@@ -49,7 +49,9 @@ function makeBusiness(S, capital, monthlyRev, monthlyCost) {
     country: 'egy', city: S.city, employees: 0, staff: [],
     monthlyRev, monthlyCost, capitalInvested: capital, reputation: 60,
     premises: { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0 },
-    misses: 0, monthsLosing: 0, foundedYear: S.year, foundedMonth: S.month
+    misses: 0, monthsLosing: 0, foundedYear: S.year, foundedMonth: S.month,
+    /* earnings only count once a month has traded (businessValuation): give the fixture one closed month */
+    lastPL: { net: monthlyRev - monthlyCost }
   };
   S.career.businesses.push(biz);
   S.career.business = biz;
@@ -123,7 +125,7 @@ console.log('--- §1c marriage 10 years + child graduating ---');
 console.log('--- §1d business sold at a profit (and NOT at a loss) ---');
 {
   const S = adultPersona();
-  const biz = makeBusiness(S, 100000, 50000, 10000); /* profitable: valuation beats capital */
+  const biz = makeBusiness(S, 100000, 50000, 10000); /* profitable: one traded month +40k net, valuation (70k + 40k*12*2.8) beats capital */
   evaluateProgress(S); /* snapshot the capital while the business is alive */
   const res = sellBusiness(S, biz.id);
   check('profitable business sells', res.ok, res.msg || '');
@@ -190,7 +192,8 @@ console.log('--- §2 panel renders level + next milestone + earned dates ---');
   check('panel Legacy Score equals computeLiveLegacyScore(S)', shown.length >= 2 && shown.every(n => n === score),
     `shown=${JSON.stringify(shown)} computed=${score}`);
   check('panel shows the same Legacy reasons', /Why your Legacy Score is/.test(html));
-  check('stakes card title renders', /What Is At Stake Right Now/.test(html));
+  /* a stake-free life renders no stakes card at all (views.js: empty card is boilerplate) */
+  check('stake-free life renders no stakes card', computeStakes(S).length === 0 && !/What Is At Stake Right Now/.test(html));
 }
 
 console.log('--- §3a stakes: a loan AND a strained marriage BOTH show ---');
@@ -205,19 +208,20 @@ console.log('--- §3a stakes: a loan AND a strained marriage BOTH show ---');
   check('marriage stake names the spouse', stakes.some(s => s.title.includes(spouse.firstName)));
   check('stakes name the consequence (debt chain)', stakes.some(s => /Miss three times/.test(s.consequence)));
   const html = renderLifeTabHtml(S, {});
+  check('stakes card title renders on a risky life', /What Is At Stake Right Now/.test(html));
   check('dashboard shows the loan', /Personal Loan/.test(html));
   check('dashboard shows the strained marriage', /is strained/.test(html));
   check('dashboard does NOT say nothing is at risk', !/Nothing is at risk right now/.test(html));
 }
 
-console.log('--- §3b stakes: a clean life shows the nothing-at-risk line ---');
+console.log('--- §3b stakes: a clean life renders no stakes card ---');
 {
   const S = adultPersona();
   marry(S, 2, 80, 85);
   const stakes = computeStakes(S);
   check('clean life has zero stakes', stakes.length === 0, JSON.stringify(stakes.map(s => s.title)));
   const html = renderLifeTabHtml(S, {});
-  check('clean life shows "Nothing is at risk right now"', /Nothing is at risk right now/.test(html));
+  check('clean life renders NO stakes card (no boilerplate)', !/What Is At Stake Right Now/.test(html) && !/Nothing is at risk right now/.test(html));
 }
 
 console.log('--- §3c stakes: other real records ---');
