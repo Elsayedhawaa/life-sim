@@ -304,6 +304,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       pl.costs = (Number(pl.costs) || 0) - saving;
       pl.supplyChainSaving = saving;
       pl.supplyChainDiscount = bulkDiscount;
+      /* The base supplies bill the discount was applied to, captured
+         before spoilage replacement stock landed in other. Exposed so
+         the W2 suite can measure the cut exactly (and for a future
+         card tooltip). Not a cost line; the identity is unchanged. */
+      pl.supplyChainBase = otherBase;
     }
   }
 

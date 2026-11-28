@@ -6,7 +6,8 @@
    (b) a broken-out business becomes a group with a head office, a
        regional manager and a supply chain;
    (c) bulk buying cuts the per-unit cost for EVERY branch (measured
-       per branch, against the base P&L);
+       per branch: the saving line is exactly the discount x the base
+       supplies bill);
    (d) brand value grows with profitable months and falls with a bad
        month (measured, exact deltas);
    (e) a business CAN fail (capital exhausted) and warns in plain
@@ -22,14 +23,14 @@
        settles zero afterwards. */
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { hashSeed } from '../src/core/rng.js';
-import { computeBusinessMonth, expandBusiness, businessMonthIndex } from '../src/systems/businessEngine.js';
+import { expandBusiness, businessMonthIndex } from '../src/systems/businessEngine.js';
 import { computeBusinessMonthFull } from '../src/systems/businessMonthly.js';
 import { openBranchOfType, branchTypeSetupCost, BRANCH_TYPES } from '../src/systems/businessBranches.js';
 import { settleHouseholdMonth } from '../src/systems/economyEngine.js';
 import { convertCurrency } from '../src/data/economy.js';
 import { listAllBusinessVentures } from '../src/systems/businessEngine.js';
 import {
-  breakoutCheck, formGroup, supplyChainDiscount, brandRevenueMult,
+  breakoutCheck, formGroup, supplyChainDiscount, brandRevenueMult, brandMoneyUnit,
   regionalManagerRevenueMult, groupBrandValue, BRAND_START_VALUE,
   renderGroupHtml, renderBrandHtml
 } from '../src/systems/businessGrowth.js';
@@ -167,18 +168,16 @@ console.log('--- (c) bulk buying cuts per-unit cost for EVERY branch ---');
   console.log(`bulk discount with 3 branches (1 warehouse): ${Math.round(discount * 100)}% (0.10 + 0.02x3 + 0.05x1 = 21%)`);
   check('bulk discount is 21% for 3 branches incl. 1 warehouse', Math.abs(discount - 0.21) < 1e-9, `got ${discount}`);
   for (const b of branches) {
-    /* Base other-costs from the base P&L (no fold), then the folded
-       other-costs with the same rng state: the fold must cut exactly
-       the bulk discount off the base line. */
-    const seed = hashSeed(31337);
-    S.rngState = seed;
-    const basePl = computeBusinessMonth(S, structuredClone(b));
-    S.rngState = seed;
+    /* v2.20-I3 redesign: the saving is its OWN subtractive P&L line
+       (pl.supplyChainSaving), not a cut to pl.other, and it is applied
+       to the base supplies bill (pl.supplyChainBase, captured before
+       spoilage replacement stock lands in other). The measured
+       contract: the saving line is exactly base bill x discount. */
     nextMonth(S);
     const pl = simMonth(S, b);
-    const expectedOther = Math.round((Number(basePl.other) || 0) * (1 - discount));
-    console.log(`${b.name} (${b.branchType || 'parent'}): base other ${basePl.other} -> folded other ${pl.other} (expected ${expectedOther}), saving ${pl.supplyChainSaving}, shock ${pl.marketShock || (pl.marketSlump ? 'slump' : 'none')}`);
-    check(`bulk buying cuts per-unit cost for ${b.branchType || 'the parent'}`, pl.supplyChainSaving > 0 && pl.other === expectedOther, `other ${pl.other} vs ${expectedOther}`);
+    const expectedSaving = Math.round((Number(pl.supplyChainBase) || 0) * discount);
+    console.log(`${b.name} (${b.branchType || 'parent'}): base bill ${pl.supplyChainBase}, other ${pl.other}, saving ${pl.supplyChainSaving} (expected ${expectedSaving}), shock ${pl.marketShock || (pl.marketSlump ? 'slump' : 'none')}`);
+    check(`bulk buying cuts per-unit cost for ${b.branchType || 'the parent'}`, pl.supplyChainSaving > 0 && pl.supplyChainSaving === expectedSaving, `saving ${pl.supplyChainSaving} vs ${expectedSaving}`);
     check(`P&L identity holds for ${b.branchType || 'the parent'}`, plIdentity(pl), `profit ${pl.profit} net ${pl.net}`);
   }
 }
@@ -206,7 +205,10 @@ console.log('--- (d) brand value grows with profit, falls with a bad month ---')
   S2.career.businesses = [biz2]; S2.career.business = biz2;
   nextMonth(S2);
   const pl1 = simMonth(S2, biz2);
-  const expectedDelta = Math.round(50 + Math.max(0, pl1.net) * 0.02);
+  /* v2.22: applyBrandMonth normalizes the net by brandMoneyUnit
+     (currency x wage scale x era factor) before the delta, so brand
+     gains mean the same across countries and years. */
+  const expectedDelta = Math.round(50 + (Math.max(0, pl1.net) / brandMoneyUnit(S2, biz2)) * 0.02);
   console.log(`exact brand delta month 1: net ${pl1.net} -> delta ${pl1.brandDelta} (expected ${expectedDelta})`);
   check('brand grows by exactly +50 + 2% of a profitable month', pl1.brandDelta === expectedDelta, `delta ${pl1.brandDelta} vs ${expectedDelta}`);
   check('brand above 1,000 moves revenue (+1% per 1,000)', Math.abs(brandRevenueMult(S2, biz2) - (1 + (biz2.brandValue - 1000) / 100000)) < 1e-9, `mult ${brandRevenueMult(S2, biz2)}`);
@@ -214,7 +216,7 @@ console.log('--- (d) brand value grows with profit, falls with a bad month ---')
   biz2.monthlyRev = 10000;
   nextMonth(S2);
   const plBad = simMonth(S2, biz2);
-  const expectedFall = -Math.round(25 + Math.abs(plBad.net) * 0.01);
+  const expectedFall = -Math.round(25 + (Math.abs(plBad.net) / brandMoneyUnit(S2, biz2)) * 0.01);
   console.log(`bad month: net ${plBad.net} -> brand delta ${plBad.brandDelta} (expected ${expectedFall}), brand ${biz2.brandValue}`);
   check('brand falls with a bad month', plBad.net < 0 && plBad.brandDelta === expectedFall && biz2.brandValue < brandAfterGood, `delta ${plBad.brandDelta} brand ${biz2.brandValue}`);
 }
@@ -317,7 +319,16 @@ console.log('--- (g) monthEffects lands exactly (W3/W4 contract) ---');
   console.log(`control revenue ${plC.revenue} costs ${plC.costs} repeatRate ${C.biz.repeatRate} morale ${C.biz.staff[0].morale}`);
   console.log(`effects revenue ${plT.revenue} costs ${plT.costs} repeatRate ${T.biz.repeatRate} morale ${T.biz.staff[0].morale}`);
   check('revenueMult x revenueAdd land exactly', plT.revenue === Math.round(plC.revenue * 1.2) + 5000, `${plT.revenue} vs ${Math.round(plC.revenue * 1.2) + 5000}`);
-  check('costAdd lands exactly', plT.costs === plC.costs + 3000, `${plT.costs} vs ${plC.costs + 3000}`);
+  /* costAdd lands exactly when it is the ONLY effect: the bundled run
+     above also bumps revenue, and extra sales buy replacement stock
+     (spoilage), so bundled costs rise by costAdd + the revenue-linked
+     restock. Isolate costAdd to measure its landing. */
+  const T2 = buildMe();
+  T2.S.rngState = hashSeed(4242);
+  nextMonth(T2.S);
+  T2.biz.monthEffects = { revenueMult: 1, revenueAdd: 0, costAdd: 3000, repeatRateDelta: 0, moraleDelta: 0, notes: ['Test effect: a careful bookkeeper.'] };
+  const plT2 = computeBusinessMonthFull(T2.S, T2.biz);
+  check('costAdd lands exactly', plT2.costs === plC.costs + 3000 && plT2.other === plC.other + 3000, `${plT2.costs} vs ${plC.costs + 3000}`);
   check('repeatRateDelta lands exactly (in the one move site)', Math.abs((T.biz.repeatRate - C.biz.repeatRate) - 0.03) < 1e-9, `${T.biz.repeatRate} vs ${C.biz.repeatRate}`);
   check('moraleDelta lands exactly', T.biz.staff[0].morale === C.biz.staff[0].morale + 5, `${T.biz.staff[0].morale} vs ${C.biz.staff[0].morale}`);
   check('notes land on the P&L breakdown', (plT.monthEffectNotes || []).includes('Test effect: a promotion brought a crowd.'), JSON.stringify(plT.monthEffectNotes));
