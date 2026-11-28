@@ -311,6 +311,13 @@ export function countryLevelNarrative(text,S){
     const esc=city.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     out=out.replace(new RegExp(`(^|[^\\p{L}])${esc}(?![\\p{L}])`,'gu'),(m,pre,off,str)=>{
       const start=off+pre.length, after=str.slice(start+city.length);
+      /* v2.24 bug fix: a person whose first name is also a city (Austin,
+         Savannah, Jackson...) kept showing as the country: the birth and
+         family lines put the role right after the name — "Austin
+         (accountant)" — so a parenthesised group after the token marks a
+         person, not a place. Other bare-name contexts ("met Austin at
+         work") still rewrite; fixing those needs real name detection. */
+      if(/^\s*\(/.test(after))return m;
       if(/^(?:['\u2019]s)?\s+[\p{Lu}&]/u.test(after.replace(/^,/,'\u0000'))&&!/^,/.test(after))return m;
       const before=str.slice(0,start);
       const pm=before.match(/(\p{L}[\p{L}.'&-]*)\s+(in|of|at)\s+$/u);
