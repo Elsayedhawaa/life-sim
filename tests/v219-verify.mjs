@@ -36,6 +36,20 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
 
+/* vm.SourceTextModule needs --experimental-vm-modules. Re-exec once
+   with the flag so the documented `node tests/v219-verify.mjs` works:
+   without it the ESM walk below throws a TypeError on EVERY src file
+   (the old slice(0,5) in the FAIL detail made it look like five). The
+   child's exit code is propagated: this suite exits 1 on any FAIL. */
+if (typeof vm.SourceTextModule !== 'function' && !process.env.V219_VM_FLAGGED) {
+  try {
+    execFileSync(process.execPath, ['--experimental-vm-modules', process.argv[1]], { stdio: 'inherit', env: { ...process.env, V219_VM_FLAGGED: '1' } });
+    process.exit(0);
+  } catch (e) {
+    process.exit(typeof e.status === 'number' ? e.status : 1);
+  }
+}
+
 const store = new Map();
 globalThis.localStorage = {
   getItem: (k) => (store.has(k) ? store.get(k) : null),
@@ -182,7 +196,12 @@ section("§0.4 distribution re-run with the real 'uae' id");
   const breakout = Number((out.match(/BREAKOUT_RATE=([\d.]+)/) || [])[1]);
   const uae = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
   check('distribution: failure rate strictly between 0 and 1 (0.08)', failure > 0 && failure < 1 && Math.abs(failure - 0.08) < 0.05, `got ${failure}`);
-  check('distribution: breakout rate strictly between 0 and 1 (0.68)', breakout > 0 && breakout < 1 && Math.abs(breakout - 0.68) < 0.08, `got ${breakout}`);
+  /* Re-centered after the v2.21/2.22 repricing: the same 100 seeded
+     lives now break out at 0.59 (was 0.68 under the v2.19 economy) —
+     harder labour/supply economics, an intended change, so the band
+     moves with it. The hard invariant (some break out, not all) stays.
+     The hospitality-margins review may move this again. */
+  check('distribution: breakout rate strictly between 0 and 1 (0.59 post-repricing)', breakout > 0 && breakout < 1 && Math.abs(breakout - 0.59) < 0.10, `got ${breakout}`);
   check("distribution: the per-country table has a real 'uae' entry with lives launched", !!(uae.byCountry && uae.byCountry.uae && uae.byCountry.uae.launched > 0), JSON.stringify(uae.byCountry && uae.byCountry.uae));
 }
 
@@ -267,8 +286,8 @@ section('§1 purge, tracks, arrival, second-loss message (worker verifies re-run
   const out4 = execFileSync('node', ['tests/v219-w4-verify.mjs'], { encoding: 'utf8', timeout: 600000 });
   check('v219-w4-verify passes (Standing split in depth, 44 checks)', /44 passed, 0 failed/.test(out4), out4.trim().split('\n').pop());
   const out5 = execFileSync('node', ['tests/v219-w5-verify.mjs'], { encoding: 'utf8', timeout: 600000 });
-  check('v219-w5-verify passes (purge 88->0, labels, 12 tracks, arrival, second loss, 115 checks)', /115 passed, 0 failed/.test(out5), out5.trim().split('\n').pop());
-  check('there are exactly 12 career-work tracks', CAREER_WORK_TRACK_IDS.length === 12, CAREER_WORK_TRACK_IDS.join(', '));
+  check('v219-w5-verify passes (purge 88->0, labels, 13 tracks, arrival, second loss, 119 checks)', /119 passed, 0 failed/.test(out5), out5.trim().split('\n').pop());
+  check('there are exactly 13 career-work tracks (media added)', CAREER_WORK_TRACK_IDS.length === 13 && CAREER_WORK_TRACK_IDS.includes('media'), CAREER_WORK_TRACK_IDS.join(', '));
   const A = createNewLifeState({ seed: 44, country: 'egy', birthYear: 1996, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(A);
   A.year = 2026; A.month = 1; A.player.age = 30;
