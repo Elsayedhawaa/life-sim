@@ -46,6 +46,7 @@ class FakeClassList {
   constructor() { this._s = new Set(); }
   add(...c) { c.forEach((x) => this._s.add(x)); }
   remove(...c) { c.forEach((x) => this._s.delete(x)); }
+  toggle(c, force) { const on = force === undefined ? !this._s.has(c) : !!force; if (on) this._s.add(c); else this._s.delete(c); return on; }
   contains(c) { return this._s.has(c); }
   toString() { return [...this._s].join(' '); }
 }
@@ -66,8 +67,12 @@ function makeEl() {
 }
 const appRoot = makeEl();
 const toastEl = makeEl();
-const docEl = { dataset: {} };
+const docEl = { dataset: {}, classList: new FakeClassList() };
 const listeners = {};
+/* main.js's boot attaches window-level listeners (pagehide, scroll);
+   the fake DOM only had document. A plain object is enough — the
+   boot never awaits a real window event in this probe. */
+globalThis.window = { addEventListener() {}, scrollTo() {} };
 globalThis.document = {
   documentElement: docEl,
   getElementById: (id) => (id === 'app' ? appRoot : id === 'toast-mount' ? toastEl : null),

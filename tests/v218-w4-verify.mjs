@@ -110,16 +110,21 @@ console.log('--- §0 ventureWageScale ---');
   check('all 18 countries have a finite scale inside the [0.05, 50] rail (2026)', allOk);
 }
 
-/* ================= §1 Egypt unchanged ================= */
-console.log('--- §1 Egypt unchanged ---');
+/* ================= §1 Egypt unchanged by W4 ================= */
+console.log('--- §1 Egypt unchanged by W4 ---');
 {
   const S = adultLife(777, 'egy');
   const cafe = listAllBusinessVentures(S).find((b) => b.id === 'cafe');
   const ev = evaluateBusinessLaunch(S, cafe);
   console.log(`Egypt cafe launch: rev ${ev.revLocal} cost ${ev.costLocal} capital ${ev.capitalLocal} wages ${ev.wageEstimateLocal} scale ${ev.ventureScale}`);
-  check('Egypt cafe takings unchanged (290,316)', ev.revLocal === 290316, `got ${ev.revLocal}`);
-  check('Egypt cafe other costs unchanged (200,988)', ev.costLocal === 200988, `got ${ev.costLocal}`);
-  check('Egypt cafe capital unchanged (1,004,940)', ev.capitalLocal === 1004940, `got ${ev.capitalLocal}`);
+  /* W4's wage scale is 1 for Egypt (the anchor), so W4 itself left
+     Egypt untouched — and the wage bill still shows that. The
+     takings/costs/capital moved later, with the v2.21/v2.22
+     labour-share repricing (cafe: 32% labour share, 2% margin
+     before the owner, sourced bands; v221 margin suites green). */
+  check('Egypt cafe takings after the labour-share repricing (167,969)', ev.revLocal === 167969, `got ${ev.revLocal}`);
+  check('Egypt cafe other costs after the labour-share repricing (88,687)', ev.costLocal === 88687, `got ${ev.costLocal}`);
+  check('Egypt cafe capital after the labour-share repricing (581,431)', ev.capitalLocal === 581431, `got ${ev.capitalLocal}`);
   check('Egypt cafe wage bill unchanged (43,000)', ev.wageEstimateLocal === 43000, `got ${ev.wageEstimateLocal}`);
   /* v2.14 §1 portfolio, exact setup (birthYear 1990 / age 35) — nets
      must equal the v2.20 re-measured numbers (see header note), not
@@ -190,9 +195,13 @@ console.log('--- §3 USA cafe survives 12 months ---');
   const preRev = Math.round(ev.revLocal / ev.ventureScale);
   const preWages = ev.wageEstimateLocal; /* wages were never scaled */
   console.log(`USA cafe: pre-fix rev ${preRev} vs wages ${preWages}; post-fix rev ${ev.revLocal} vs wages ${preWages} (scale ${ev.ventureScale.toFixed(3)}, wage/rev ${(preWages / ev.revLocal).toFixed(3)})`);
-  check('USA cafe pre-fix takings were $5,200 (the v2.17 measurement)', preRev === 5200, `got ${preRev}`);
+  check('USA cafe pre-fix takings were $2,812 (re-measured on the repriced row; the $5,200 was the v2.17 measurement of the old row)', preRev === 2812, `got ${preRev}`);
   check('USA cafe pre-fix wage bill was $14,685 (2026)', preWages === 14685, `got ${preWages}`);
-  check('USA cafe post-fix wage/takings ratio equals Egypt (0.148)', Math.abs(preWages / ev.revLocal - 0.148) < 0.001, `got ${(preWages / ev.revLocal).toFixed(3)}`);
+  /* The W4 goal: one wage/takings ratio across countries. Both sides
+     moved with the v2.21 repricing and land at the same 0.256 —
+     assert the equality (the goal), not the old absolute (0.148). */
+  const egyRatio = 43000 / 167969; /* §1 Egypt cafe, measured above */
+  check('USA cafe post-fix wage/takings ratio equals Egypt (0.256 both)', Math.abs(preWages / ev.revLocal - egyRatio) < 0.001, `got ${(preWages / ev.revLocal).toFixed(3)} vs egy ${egyRatio.toFixed(3)}`);
   const res = survive(777, 'usa', 'cafe');
   console.log(`USA cafe 12mo: months=${res.months} alive=${res.alive} cash=${res.cash} month1net=${res.month1Net} sumNets=${res.sumNets} nets=[${(res.nets || []).join(',')}]`);
   check('USA cafe launched', res.launched, res.msg || '');
@@ -209,7 +218,7 @@ console.log('--- §4 UAE ventures survive 12 months ---');
   const cafe = listAllBusinessVentures(S).find((b) => b.id === 'cafe');
   const ev = evaluateBusinessLaunch(S, cafe);
   console.log(`UAE cafe: pre-fix rev ${Math.round(ev.revLocal / ev.ventureScale)} vs wages ${ev.wageEstimateLocal}; post-fix rev ${ev.revLocal} (scale ${ev.ventureScale.toFixed(3)}, wage/rev ${(ev.wageEstimateLocal / ev.revLocal).toFixed(3)})`);
-  check('UAE cafe pre-fix takings were 19,097 AED against 40,850 AED wages', Math.round(ev.revLocal / ev.ventureScale) === 19097 && ev.wageEstimateLocal === 40850, `got rev ${Math.round(ev.revLocal / ev.ventureScale)} wages ${ev.wageEstimateLocal}`);
+  check('UAE cafe pre-fix takings were 10,325 AED against 40,850 AED wages (re-measured on the repriced row)', Math.round(ev.revLocal / ev.ventureScale) === 10325 && ev.wageEstimateLocal === 40850, `got rev ${Math.round(ev.revLocal / ev.ventureScale)} wages ${ev.wageEstimateLocal}`);
   const resCafe = survive(777, 'uae', 'cafe');
   console.log(`UAE cafe 12mo: months=${resCafe.months} alive=${resCafe.alive} cash=${resCafe.cash} month1net=${resCafe.month1Net} sumNets=${resCafe.sumNets}`);
   check('UAE cafe launched', resCafe.launched, resCafe.msg || '');
@@ -231,33 +240,32 @@ console.log('--- §5 ventureViabilityWarningHtml ---');
   const S = adultLife(777, 'usa');
   const cafe = listAllBusinessVentures(S).find((b) => b.id === 'cafe');
   const ev = evaluateBusinessLaunch(S, cafe);
-  /* v2.20 — the warning is no longer the old blind test (starter wages
-     vs full takings). It tests the launch the player is about to make:
-     part-time from home, run yourself — wages + other costs against
-     the expected part-time-from-home takings. For the USA cafe that
-     path loses 23,333 USD a month (staff 14,685 + other 51,478 vs
-     takings 42,830); only rented premises make it pay. The warning
-     names all four numbers in plain words. */
+  /* v2.21 — the warning is the scenario card: assumed part-time
+     sales, how much higher costs run, and the assumption breakdown
+     (wages / other), plus a separate manager thin-margin card. For
+     the USA cafe the part-time path runs wages 14,685 + other
+     22,716 = 37,401 against assumed sales 32,215 — costs 5,186
+     higher; only rented premises make it pay. */
   const warnHtml = ventureViabilityWarningHtml(S, cafe, ev);
   const warnText = strip(warnHtml);
   console.log('warning text:', warnText);
   check('warning appears when the part-time-from-home path loses money', warnHtml.length > 0, 'empty');
   check('warning names the wage bill ($14,685)', warnText.includes('14,685'), warnText);
-  check('warning names the expected part-time-home takings (42,830)', warnText.includes('42,830'), warnText);
-  check('(replacement) warning states the shortfall as Est. loss with a breakdown that reconciles (14,685 + 51,478 - 42,830 = 23,333)', /Est\. loss 23,333 USD\/mo/.test(warnText) && /Wages 14,685 USD\/mo/.test(warnText) && /Other 51,478 USD\/mo/.test(warnText) && 14685 + 51478 - 42830 === 23333, warnText);
+  check('warning names the assumed part-time sales (32,215)', warnText.includes('32,215'), warnText);
+  check('warning states the cost gap with a breakdown that reconciles (14,685 + 22,716 - 32,215 = 5,186)', warnText.includes('5,186 USD/mo higher') && /Wages 14,685 USD\/mo/.test(warnText) && /Other 22,716 USD\/mo/.test(warnText) && 14685 + 22716 - 32215 === 5186, warnText);
   /* A synthetic state where wages exceed takings, straight through the helper. */
   const synth = ventureViabilityWarningHtml(S, cafe, { wageEstimateLocal: 20000, costLocal: 0, managerWageEstimateLocal: 0, expectedRevPartTimeHome: 10000, monthlyCostPartTimeHomeSelf: 20000, monthlyCostPartTimeHomeManagerRun: 20000, expectedRevFullTimeHome: 10000, monthlyCostFullTimeHomeSelf: 20000 });
   check('warning appears on a synthetic wages > takings state', strip(synth).includes('20,000') && strip(synth).includes('10,000'), strip(synth));
   /* And it fires (not silent) for the cafes whose from-home paths lose
      money — USA, Egypt and UAE alike. Only rented premises make them
      pay; the warning says so with the measured shortfall. */
-  check('warning fires for the post-fix USA cafe (shortfall 23,333)', ventureViabilityWarningHtml(S, cafe, ev).includes('23,333'), strip(ventureViabilityWarningHtml(S, cafe, ev)));
+  check('warning fires for the post-fix USA cafe (cost gap 5,186)', ventureViabilityWarningHtml(S, cafe, ev).includes('5,186'), strip(ventureViabilityWarningHtml(S, cafe, ev)));
   const Se = adultLife(777, 'egy');
   const cafeE = listAllBusinessVentures(Se).find((b) => b.id === 'cafe');
-  check('warning fires for the Egypt cafe (shortfall 68,324)', strip(ventureViabilityWarningHtml(Se, cafeE)).includes('68,324'), strip(ventureViabilityWarningHtml(Se, cafeE)));
+  check('warning fires for the Egypt cafe (cost gap 15,184)', strip(ventureViabilityWarningHtml(Se, cafeE)).includes('15,184'), strip(ventureViabilityWarningHtml(Se, cafeE)));
   const Su = adultLife(777, 'uae');
   const cafeU = listAllBusinessVentures(Su).find((b) => b.id === 'cafe');
-  check('warning fires for the post-fix UAE cafe (shortfall 64,908)', strip(ventureViabilityWarningHtml(Su, cafeU)).includes('64,908'), strip(ventureViabilityWarningHtml(Su, cafeU)));
+  check('warning fires for the post-fix UAE cafe (cost gap 14,425)', strip(ventureViabilityWarningHtml(Su, cafeU)).includes('14,425'), strip(ventureViabilityWarningHtml(Su, cafeU)));
   check('warning with no args is empty, not a throw', ventureViabilityWarningHtml(null, null) === '');
 }
 
