@@ -2082,7 +2082,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
       <div style="margin-top:6px;font-size:0.86rem">
         ${slip.withheld ? `<div class="text-bad"><strong>No pay this month — withheld.</strong> <span class="muted">Your employer cannot legally pay you while your work authorisation in ${esc(cObj.name)} is not valid. Fix the visa and pay resumes; the Finance tab shows no salary line this month either.</span></div>` : ''}
         ${slip.payFrozen ? `<div class="text-gold" style="margin-top:4px"><strong>Pay frozen.</strong> <span class="muted">${esc(slip.freezeNote)}</span></div>` : ''}
-        ${!slip.withheld && slip.salaryMult !== 1 ? `<div class="muted" style="margin-top:4px">Pay is at ${Math.round(slip.salaryMult * 100)}% while ${esc((slip.salaryEventNames || []).join(', '))} lasts </div>` : ''}
+        ${!slip.withheld && slip.salaryMult !== 1 ? `<div class="muted" style="margin-top:4px">${/* v2.29 copy: grammar for one vs several world events */ (slip.salaryEventNames || []).length <= 1 ? `Pay is at ${Math.round(slip.salaryMult * 100)}% while ${esc((slip.salaryEventNames || []).join(', '))} lasts.` : `Pay is at ${Math.round(slip.salaryMult * 100)}% while these world events last: ${esc((slip.salaryEventNames || []).join(', '))}.`}</div>` : ''}
         <div>Base pay: <strong class="mono">${esc(formatMoney(slip.baseGross, S.country))}</strong>/mo</div>
         ${slip.overtimePay > 0 ? `<div>Overtime pay: <strong class="mono">+${esc(formatMoney(slip.overtimePay, S.country))}</strong>/mo <span class="muted">(20 extra hours at the overtime rate)</span></div>` : ''}
         <div>Gross paid: <strong class="mono">${esc(formatMoney(slip.gross, S.country))}</strong>/mo</div>
@@ -4010,7 +4010,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
 
       <div class="card">
         <div class="section-head">
-          <h3>10-Month ${savingsCircleWord(S.country)} — Rotating Savings Circle (ROSCA${S.country === 'egy' ? ' / MoneyFellows' : ''})</h3>
+          <h3>${/* v2.29 copy: avoid 'Savings Circle — Rotating Savings Circle' duplication abroad */ isArabMarket(S.country) ? `10-Month ${savingsCircleWord(S.country)} — Rotating Savings Circle (ROSCA${S.country === 'egy' ? ' / MoneyFellows' : ''})` : `10-Month ${savingsCircleWord(S.country)} (ROSCA)`}</h3>
           <span class="hud-pill">${S.gamiya?.active ? `Month ${S.gamiya.currentMonth}/10` : 'Interest-Free Lump Sum'}</span>
         </div>
         ${S.gamiya?.active ? `
