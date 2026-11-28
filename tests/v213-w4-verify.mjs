@@ -132,8 +132,9 @@ console.log('--- (a) income vs expenses + cash charts match the ledger ---');
   const S = adultLife();
   const html = renderFinanceTabHtml(S, { finSub: 'cashflow' });
   check('a16 empty ledger: no income chart drawn', !html.includes('data-chart="income-expenses"'));
+  /* Current plain-words wording: '<n> transactions · More history needed'. */
   check('a17 empty ledger: plain "not enough history" wording shown',
-    strip(html).includes('Not enough money history yet'));
+    strip(html).includes('More history needed'));
   check('a18 empty ledger: net-worth note says earlier years were not recorded',
     strip(html).includes('earlier years were not recorded'));
 }

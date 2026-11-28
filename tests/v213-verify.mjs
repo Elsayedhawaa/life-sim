@@ -132,7 +132,9 @@ function adultLife() {
   const clean = adultLife();
   clean.medical.lastCheckupYear = 2026; /* a 35-year-old never checked IS at risk (overdue checkup) — a clean life must have had one */
   const html2 = renderLifeTabHtml(clean, {});
-  check('7d a clean life says nothing is at risk', /Nothing is at risk right now/.test(html2));
+  /* v2.13 redesign: the stakes card vanishes entirely on a clean
+     life — "an empty 'nothing at risk' card is boilerplate". */
+  check('7d a clean life shows no stakes card at all', !/What Is At Stake Right Now/.test(html2));
 }
 
 /* --- (8) imagery on the new-life modal --- */

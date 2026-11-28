@@ -47,7 +47,7 @@ function auditPersona() {
 /* ================= §0 counts (unchanged content) ================= */
 console.log('--- §0 counts ---');
 console.log('event pool:', ALL_RANDOM_LIFE_EVENTS.length, '| venture rows:', countVentureRows(), '| business events:', BUSINESS_EVENTS.length);
-check('event pool still 574', ALL_RANDOM_LIFE_EVENTS.length === 574, `got ${ALL_RANDOM_LIFE_EVENTS.length}`); // v2.15 (coordinator merge fix): W5 added 3 memory events, 571 + 3 = 574
+check('event pool still 635', ALL_RANDOM_LIFE_EVENTS.length === 635, `got ${ALL_RANDOM_LIFE_EVENTS.length}`); // content growth: 574 at v2.15, 635 now; pinned so additions show up here
 check('55 venture types', countVentureRows() === 55, `got ${countVentureRows()}`);
 check('14 business events', BUSINESS_EVENTS.length === 14, `got ${BUSINESS_EVENTS.length}`);
 
@@ -75,7 +75,9 @@ function countDeadListings(html, buyAction) {
   const compHtml = renderRealEstateTabHtml(S, { ...ui, reSub: 'compounds' });
   check('Compounds rows offer Save for this', /Save for this/.test(compHtml));
   check('Compounds rows offer Compare', /data-action="compare-listing"/.test(compHtml));
-  check('Compounds rows offer view-cheaper toggle', /View cheaper|only what I can afford/i.test(compHtml));
+  /* v2.20+ wording: the view-cheaper toggle is now labelled
+     "Filter by deposit funding" / "Deposit within funding range". */
+  check('Compounds rows offer view-cheaper toggle', /data-action="toggle-affordable-only"/.test(compHtml));
 }
 
 /* ================= §2 Journal controls ================= */

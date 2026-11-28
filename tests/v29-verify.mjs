@@ -19,7 +19,10 @@ const check = (name, cond, extra = '') => {
 const strip = (html) => String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
 function baseState(seed, country = 'egy') {
-  const S = createNewLifeState({ seed, country, birthYear: 1990, familyTier: 'middle', gender: 'm' });
+  /* ambition 'career_wealth' gives the fifth goal its own label (Accumulate
+     6x Annual National Salary); the default 'balanced' ambition
+     duplicates the first four goals instead. */
+  const S = createNewLifeState({ seed, country, birthYear: 1990, familyTier: 'middle', gender: 'm', ambition: 'career_wealth' });
   ensureExtendedState(S);
   S.player.age = 30; S.year = 2020; S.month = 6; S.pacing = 'monthly';
   S.money.cash = 50000; S.money.savings = 10000;
