@@ -213,7 +213,7 @@ console.log('--- §4 failure chain ---');
   const S = adultLife();
   launchSmallBusiness(S, 'cafe', 'Doomed Café', { mode: 'part_time' });
   const fb = S.career.businesses[0];
-  fb.monthlyRev = 100; fb.monthlyCost = 90000;
+  fb.monthlyRev = 100; fb.monthlyCost = 40000;
   S.money.cash = 100; S.money.savings = 0;
   for (let m = 1; m <= 3; m++) {
     S.month = m;
@@ -223,7 +223,15 @@ console.log('--- §4 failure chain ---');
   }
   check('miss 3: business closed/repossessed', S.career.businesses.length === 0, `businesses=${S.career.businesses.length}`);
   check('miss 3: closure scene queued (player told)', [S.activeScene, ...(S.sceneQueue || [])].filter(Boolean).some(s => /Has Closed/.test(s.title || '')));
-  check('miss 3: salvage paid into ledger', S.ledger.some(l => l.label && /Salvage sale/.test(l.label)));
+  /* The exit waterfall (settleBusinessExitDebt) pays business debt
+     first; only the proceeds reach personal cash, via the month's
+     net. With ~131k of debt against ~175k of salvage the proceeds
+     are positive, so the ledger must show the line and it must equal
+     the waterfall's proceeds exactly. (When the debt eats the whole
+     salvage the honest ledger shows nothing — no phantom income —
+     and the journal plus the collections loan carry the story.) */
+  const proceeds = Math.round(fb.lastExitWaterfall?.proceeds ?? -1);
+  check('miss 3: salvage paid into ledger (proceeds after the debt waterfall)', proceeds > 0 && S.ledger.some(l => l.label && /Salvage sale/.test(l.label) && l.delta === proceeds), `proceeds=${proceeds}`);
 }
 
 /* ================= §5 era gates + volatility + maxLevel ================= */
@@ -421,6 +429,11 @@ console.log('--- §8 relocation + death ---');
     { id: 'st2', name: 'Omar', role: 'cook', wageLocal: 9000, morale: 70, skill: 60, hiredYear: 2023, hiredMonth: 2 }]);
   const biz2 = mkBiz('biz_2', 'Nile Bookshop', 100000, 40000, 300000, [
     { id: 'st3', name: 'Sara', role: 'clerk', wageLocal: 8000, morale: 75, skill: 65, hiredYear: 2023, hiredMonth: 1 }]);
+  /* A business being sold on relocation is an established, traded
+     business: give the fixture its last traded month (net = rev
+     100,000 - other 40,000 - wages 8,000), since the shared
+     valuation formula counts earnings only from a real lastPL. */
+  biz2.lastPL = { revenue: 100000, costs: 48000, tax: 0, net: 52000 };
   S.career.businesses = [biz1, biz2]; S.career.business = biz1;
   if (S.legal.passports[0]) S.legal.passports[0].expiresYear = S.year + 10;
   const choices = buildRelocationBusinessChoices(S);
@@ -472,6 +485,10 @@ console.log('--- §8 relocation + death ---');
   const Sn = adultLife();
   const famN = addFamily(Sn);
   const nb = mkBiz('biz_n', 'Orphan Garage', 120000, 60000, 400000, []);
+  /* Same fixture fix: an established garage has traded — lastPL net
+     60,000 (rev 120,000 - other 60,000, no staff). Valuation =
+     0.7x400,000 + 2.8x12x60,000 = 2,296,000. */
+  nb.lastPL = { revenue: 120000, costs: 60000, tax: 0, net: 60000 };
   Sn.career.businesses = [nb]; Sn.career.business = nb;
   Sn.money.cash = 200000; Sn.money.savings = 0;
   triggerPlayerDeath(Sn,'of natural causes');

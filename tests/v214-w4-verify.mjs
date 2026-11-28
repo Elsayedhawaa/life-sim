@@ -10,6 +10,9 @@ import {
   buyBusinessDueDiligence, buyBusiness, renderForSaleHtml,
   DUE_DILIGENCE_MONTHS
 } from '../src/systems/businessAcquisitions.js';
+import { serverAssetValue } from '../src/data/businessValuation.js';
+import { equipmentAssetValue } from '../src/systems/companyEquipment.js';
+import { receivableValue } from '../src/systems/companyReceivables.js';
 import {
   openBranch, sellBranch, closeBranch, listBranches, moveStaffToBranch,
   branchSetupCost, renderBranchesHtml, computeBranchMonth
@@ -48,7 +51,12 @@ function seededListing(S, hidden) {
   });
 }
 
-/* ================= (a) valuation = 0.7x capital + 2.8x annual net profit ================= */
+/* ================= (a) valuation = documented resale formula =================
+   0.7x capital + 2.8x last traded month's net x12 + retained cash +
+   server/equipment/receivable assets, x equity share. The earnings
+   basis is lastPL.net (a month that actually traded), never the
+   launch projection — launch-then-sell must not print money
+   (src/data/businessValuation.js). */
 console.log('--- (a) for-sale valuation ---');
 {
   const S = adultLife();
@@ -60,10 +68,12 @@ console.log('--- (a) for-sale valuation ---');
   const l = listings[0];
   const wages = (l.staff || []).reduce((s, e) => s + (Number(e.wageLocal) || 0), 0);
   const rent = Number(l.premises?.monthlyRentLocal) || 0;
-  const annualNet = Math.max(0, (l.monthlyRev - l.monthlyCost - wages - rent) * 12);
-  const handValuation = Math.round(l.capitalInvested * 0.7 + annualNet * 2.8);
-  console.log(`listing ${l.name}: capital ${l.capitalInvested}, monthlyRev ${l.monthlyRev}, monthlyCost(other) ${l.monthlyCost}, wages ${wages}, rent ${rent} -> annual net ${annualNet}; hand valuation ${handValuation} vs listed valuation ${l.valuation}; ask ${l.ask}`);
-  check('valuation equals 0.7x capital + 2.8x annual net profit, computed by hand', l.valuation === handValuation, `${l.valuation} vs ${handValuation}`);
+  const trueAnnualProfit = Math.max(0, Math.round((l.monthlyRev - l.monthlyCost - wages - rent) * 12));
+  const lastNet = Math.round(trueAnnualProfit / 12); /* the listing's synthetic last traded month */
+  const equity = Math.max(0, Math.min(1, (l.equityOwned ?? 100) / 100));
+  const handValuation = Math.round((Math.max(0, l.capitalInvested) * 0.7 + lastNet * 12 * 2.8 + Math.max(0, Number(l.retainedCash) || 0) + serverAssetValue(l) + equipmentAssetValue(l) + receivableValue(l)) * equity);
+  console.log(`listing ${l.name}: capital ${l.capitalInvested}, monthlyRev ${l.monthlyRev}, monthlyCost(other) ${l.monthlyCost}, wages ${wages}, rent ${rent} -> true annual profit ${trueAnnualProfit}; hand valuation ${handValuation} vs listed valuation ${l.valuation}; ask ${l.ask}`);
+  check('valuation equals the documented resale formula, computed from the listing\'s own fields', l.valuation === handValuation, `${l.valuation} vs ${handValuation}`);
   check('ask is shown and is a real number', typeof l.ask === 'number' && l.ask > 0, `ask=${l.ask}`);
   console.log(`ask vs valuation: ask ${l.ask} is ${l.ask > l.valuation ? 'ABOVE' : l.ask < l.valuation ? 'BELOW' : 'EQUAL TO'} valuation ${l.valuation}`);
   const again = listBusinessesForSale(S);

@@ -167,11 +167,19 @@ export function makeForSaleListing(S, overrides = {}) {
     pendingReview: null
   } : { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 };
 
-  /* Valuation: the game's own formula, on this exact record shape. */
-  const valuation = businessValuation(draft);
   const wages = (draft.staff || []).reduce((sum, st) => sum + (Number(st.wageLocal) || 0), 0);
   const rent = Number(draft.premises?.monthlyRentLocal) || 0;
   const trueAnnualProfit = Math.max(0, Math.round((draft.monthlyRev - draft.monthlyCost - wages - rent) * 12));
+  /* The listing is fictionally established (ageYears >= 1), so it
+     carries a synthetic last traded month built from its true
+     figures; businessValuation only counts earnings with a lastPL
+     (the launch-then-sell guard), and without one every listing
+     collapsed to 0.7x capital while its ask bought a real income
+     stream — a money printer. The record the PLAYER gets on purchase
+     still starts with lastPL null, so flipping stays worthless. */
+  draft.lastPL = { revenue: draft.monthlyRev, costs: Math.round(draft.monthlyRev - trueAnnualProfit / 12), tax: 0, net: Math.round(trueAnnualProfit / 12) };
+  /* Valuation: the game's own formula, on this exact record shape. */
+  const valuation = businessValuation(draft);
   /* The seller states the profit — and sellers exaggerate, by up to
      25%. The stated number is what the player sees; the valuation is
      built on the true one. */
