@@ -159,6 +159,9 @@ console.log('--- §3 travel ---');
   const p2 = planTrip(S, 'france');
   check('international plan names visa need + papers', p2.ok && S.tripPlans[1].visaNeeded && /Schengen/.test(S.tripPlans[1].visaLabel || '') && S.tripPlans[1].papers.some(x => /Tourist visa/.test(x)), p2.msg);
   const cashBefore = S.money.cash;
+  /* A plan departs in its planned month (2026/2); taking it earlier is
+     refused with the departure date. Travel when the month comes. */
+  S.month = S.tripPlans[0].departMonth;
   const t = takeVacationOrPilgrimage(S, 'dahab');
   check('taking the trip executes the plan', t.ok && S.tripPlans[0].status === 'taken' && S.tripPlans[0].takenYear === 2026, t.msg);
   check('trip charged money', S.money.cash < cashBefore);

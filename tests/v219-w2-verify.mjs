@@ -111,13 +111,16 @@ section('F1 — the bank-call loan restructure, end to end');
     JSON.stringify(rep.fired));
   check('F1: the scene names the real balance and the real monthly payment',
     /500,000 EGP still owed, 9,436 EGP a month/.test(S.activeScene?.text || ''), (S.activeScene?.text || '').slice(0, 120));
+  /* The restructure re-amortizes the balance over 1.5x the remaining
+     term at the existing rate (500,000 at 5%/12 over 90 months =
+     6,674), instead of the old flat 75% rule. */
   check('F1: choice 0 is the Restructure, priced at the new payment in its label',
-    /Restructure — pay 7,077 EGP\/mo instead/.test(S.activeScene?.choices[0]?.label || ''), S.activeScene?.choices[0]?.label || 'no choice');
+    /Restructure — 6,674 EGP\/mo for 90 months/.test(S.activeScene?.choices[0]?.label || ''), S.activeScene?.choices[0]?.label || 'no choice');
   const r = resolveActiveSceneChoice(S, 0);
   const loan1 = getBusinessLoan(S, biz);
   check('F1: resolving Restructure through the scene queue works', r.ok === true);
-  check('F1: monthly payment falls to exactly 75% (9,436 -> 7,077)',
-    loan1.monthlyPayment === Math.round(payBefore * 0.75) && loan1.monthlyPayment === 7077,
+  check('F1: monthly payment is the re-amortized 6,674 (9,436 -> 6,674)',
+    loan1.monthlyPayment === 6674,
     `${payBefore} -> ${loan1.monthlyPayment}`);
   check('F1: term stretches to exactly 1.5x (60 -> 90 months)',
     loan1.remainingMonths === Math.round(termBefore * 1.5) && loan1.remainingMonths === 90,
@@ -128,17 +131,17 @@ section('F1 — the bank-call loan restructure, end to end');
     S.money.creditScore === creditBefore - 5 && S.money.creditScore === 815,
     `${creditBefore} -> ${S.money.creditScore}`);
   check('F1: the journal records the restructure in plain words',
-    journalTexts(S).some((t) => /Restructured the Struggling Café loan — payments down to 7,077 EGP\/month/.test(t)));
+    journalTexts(S).some((t) => /Restructured the Struggling Café loan — 6,674 EGP\/month for 90 months at the existing rate/.test(t)));
   /* The ledger move, not just the field: the next settlement must
      charge the RESTRUCTURED payment, not the old one. */
   const balBeforeSettle = loan1.balance;
   settleHouseholdMonth(S);
   const loan2 = getBusinessLoan(S, biz);
   const interest = Math.round(balBeforeSettle * (loan1.annualRate / 12));
-  check('F1: the next settlement charges the restructured 7,077 (summary.debt, single loan)',
-    S.money.lastMonthSummary?.debt === 7077, `summary.debt ${S.money.lastMonthSummary?.debt}`);
-  check('F1: the balance falls by payment minus interest (500,000 -> 495,006) and the term ticks down (90 -> 89)',
-    loan2.balance === balBeforeSettle - 7077 + interest && loan2.balance === 495006 && loan2.remainingMonths === 89,
+  check('F1: the next settlement charges the restructured 6,674 (summary.debt, single loan)',
+    S.money.lastMonthSummary?.debt === 6674, `summary.debt ${S.money.lastMonthSummary?.debt}`);
+  check('F1: the balance falls by payment minus interest (500,000 -> 495,409) and the term ticks down (90 -> 89)',
+    loan2.balance === balBeforeSettle - 6674 + interest && loan2.balance === 495409 && loan2.remainingMonths === 89,
     `balance ${balBeforeSettle}->${loan2.balance} (interest ${interest}), term ${loan2.remainingMonths}`);
 }
 {
@@ -160,8 +163,8 @@ section('F1 — the bank-call loan restructure, end to end');
   const creditBefore = S.money.creditScore;
   resolveActiveSceneChoice(S, 0);
   const loan1 = getBusinessLoan(S, biz);
-  check('F1 (dead business): Restructure still cuts the payment to 75% and stretches the term 1.5x, credit -5',
-    loan1.monthlyPayment === Math.round(payBefore * 0.75) && loan1.remainingMonths === Math.round(termBefore * 1.5)
+  check('F1 (dead business): Restructure still re-amortizes over 1.5x the term (9,436 -> 6,674), credit -5',
+    loan1.monthlyPayment === 6674 && loan1.remainingMonths === Math.round(termBefore * 1.5)
     && S.money.creditScore === creditBefore - 5,
     `${payBefore}->${loan1.monthlyPayment}, ${termBefore}->${loan1.remainingMonths}, credit ${creditBefore}->${S.money.creditScore}`);
 }
