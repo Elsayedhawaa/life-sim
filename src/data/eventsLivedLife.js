@@ -46,7 +46,7 @@ const localPlace = S => ({
 }[S.country] || 'a small neighbourhood cafe');
 
 export const EVENTS_LIVED_LIFE = [
-  story('ev_can_winter_entry', 'A Place for Wet Boots', {minAge:18,countries:['can']},
+  story('ev_can_winter_entry', 'A Place for Wet Boots', {minAge:18,countries:['can'],months:[10,11,12,1,2,3,4]}, /* R1-1: wet-cold season only */
     S => `A cold wet evening leaves boots and coats crowded around your entrance. Tomorrow will be easier if the things you need have somewhere to dry.`, [
       ['Clear a drying spot with what you already own', 'You cleared a place for damp boots and coats using what you already had. No new furniture or equipment was bought.', {'vitals.stress':-2}],
       ['Prepare tomorrows clothes before resting', 'You set out dry clothes for tomorrow, then left the rest of the sorting for another day.', {'vitals.stress':-1}],

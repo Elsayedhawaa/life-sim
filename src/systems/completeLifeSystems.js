@@ -85,7 +85,18 @@ const HABIT_LINE_VARIANTS = {
   swim: ['Lanes, chlorine, and a proper appetite afterwards.', 'Forty lengths and a slow walk home.', 'You swam until your arms were tired, then lay in the sun.', 'A cold start in the pool, then it felt easy.'],
   read: ['Ninety pages read. Some of it stays.', 'You finished a book you had put off for months.', 'A few evenings with a good book and you lost track of the time.', 'You read slowly and underlined the parts you wanted to keep.'],
   meditate: ['Twenty quiet minutes. The noise in your head gets smaller.', 'You sat still and let the thoughts pass without chasing them.', 'A calm ten minutes before the day began.'],
-  hangout: ['No plan, three hours, and a bond that got the exercise it needed.', 'You lost an afternoon talking about nothing and it did you good.', 'A long evening with friends, and the week felt lighter after.']
+  hangout: ['No plan, three hours, and a bond that got the exercise it needed.', 'You lost an afternoon talking about nothing and it did you good.', 'A long evening with friends, and the week felt lighter after.'],
+  course: ['A certificate, some new people, and a thing you can now do.', 'Evenings of classes for a piece of paper that says you stuck with it.', 'The course ended. You know more than you did, and it shows in small ways.', 'Another course finished. The notes go on the shelf; the habit of learning stays.'],
+  haircut: ['Fresh cut, and strangers treat you differently for a week.', 'A trim, a mirror check, and a quiet nod at the result.', 'The barber took a little off and you walked out lighter.', 'New cut. People notice for two days, then it is just your hair again.'],
+  skincare: ['Clean face, no breakouts. It costs a little every month.', 'Ten minutes of routine and the mirror is a little kinder.', 'Kept up the routine, and your skin shows it.'],
+  dentist: ['Scale and polish. A smile you do not think about is a smile that works.', 'The chair, the light, the rinse, and done for another six months.', 'Clean bill from the dentist. You hear the drill in your head anyway.'],
+  club: ['A room of strangers who are not strangers by the second Tuesday.', 'You showed up, joined in, and left with two new names in your phone.', 'Same people, same table, and the evening went too fast.'],
+  volunteer: ['A morning you did not get paid for, and a reason to be up for it.', 'Hours given away, and you came home richer anyway.', 'You helped where help was short. Nobody clapped; it mattered anyway.'],
+  drink: ['Two beers become a bottle and a taxi home at two in the morning.', 'A slow evening over drinks, and a head that knows it in the morning.', 'One drink became four. The wallet and the head both paid.'],
+  smoke: ['Relief for four minutes, and a smell that stays on your coat.', 'A cigarette on the balcony, watching the street go by.', 'Another pack gone. The chest notices before the mind admits it.'],
+  gamble: ["One day's pay on the table.", 'A night at the tables. The house won, as it usually does.', 'You chased a loss and found another one.'],
+  lottery: ['A ticket, a number you will think about for six days.', 'Another ticket. The draw came and went without you.', 'You picked the same numbers again. Someone has to win, you tell yourself.'],
+  party: ['Music until sunrise and a head that pays for it on Monday.', 'A loud night, sore feet, and a story you will retell badly.', 'You danced, you laughed, you slept until noon.']
 };
 export function buyCompoundOrDistrictUnit(S, opts = {}) {
   ensureExtendedState(S);

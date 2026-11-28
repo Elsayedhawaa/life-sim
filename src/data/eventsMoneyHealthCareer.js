@@ -4401,7 +4401,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 12},
+    gates: {"minAge": 12, months: [6, 7, 8], monthsSouth: [12, 1, 2]}, /* R1-1: the text says 'all summer' */
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';

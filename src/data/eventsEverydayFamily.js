@@ -1035,7 +1035,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_heatwave_ac',
     category: 'life',
-    gates: { minAge: 20, maxAge: 80, hasHome: true },
+    gates: { minAge: 20, maxAge: 80, hasHome: true, months: [5, 6, 7, 8, 9], monthsSouth: [11, 12, 1, 2, 3] },
+    /* R1-1: a heatwave needs the hot months — May-Sep north, Nov-Mar south. */
     build: (S, ctx) => {
       const p = live(S, ctx);
       const repair = cost(S, 500);
@@ -1790,7 +1791,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_winter_holiday_lights',
     category: 'life',
-    gates: { minAge: 12, maxAge: 80, countries: ['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus'] },
+    gates: { minAge: 12, maxAge: 80, countries: ['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe'], months: [11, 12, 1] },
+    /* R1-1: lights season only, and Australia dropped — the text's coats,
+       scarves and roasted chestnuts are wrong for a December summer there
+       (GAME DESIGN, mine, 2026-11-28). */
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -3093,7 +3097,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_christmas_gathering',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 12, maxAge: 80, countries: ['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus'] },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 12, maxAge: 80, countries: ['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus'], months: [12] },
+    /* R1-1: Christmas is December everywhere on this list, including an
+       Australian summer Christmas (the text claims no weather). */
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);

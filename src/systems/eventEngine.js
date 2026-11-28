@@ -252,6 +252,16 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
   const excludeCountries = asList(g.excludeCountries);
   if (excludeCountries && excludeCountries.includes(S.country)) return false;
 
+  /* R1-1 GAME DESIGN (mine, 2026-11-28): a scene may gate on the month of
+     year (gates.months, 1-12), so seasonal text cannot fire out of season
+     (the Canada wet-boots scene used to be able to fire in July). Southern-
+     hemisphere scenes set gates.monthsSouth, used instead for southern
+     countries; without it, southern countries stay ungated. */
+  if (g.months || g.monthsSouth) {
+    const months = (['aus', 'bra'].includes(S.country) && g.monthsSouth) ? g.monthsSouth : g.months;
+    if (months && !asList(months).includes(S.month)) return false;
+  }
+
   if (g.wealth !== undefined) {
     const allowed = asList(g.wealth).map((w) => WEALTH_WORDS[w] || w);
     if (!allowed.includes(wealthBand(S).band)) return false;
