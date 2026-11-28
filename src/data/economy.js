@@ -801,9 +801,47 @@ export function noticeAndSeveranceFor(countryId, yearsService = 0) {
   return { noticeMonths: rule.noticeMonths, severanceMonths, source: rule.source, note: rule.note };
 }
 
+/* ---- Egypt payroll by era, 2021 onward ----------------------------------
+   Sources (fetched): Law 26/2020 brackets (https://investomatica.com/income-tax-calculator/egypt, ETA Law 26/2020 text
+   https://eta.gov.eg/sites/default/files/2024-03/law_no.26-2020.pdf), personal exemption 9,000 (https://aliateck.com/taxeg/pdf/eq2020),
+   2023 values from ETA circular 10/2023 (https://aliateck.com/taxeg/pdf/175-2023-10), Law 7/2024 table and 20,000 exemption
+   (https://www.deloitte.com/middle-east/en/services/tax/perspectives/amendment-to-tax-brackets-and-annual-personal-exemption.html,
+   https://taxsummaries.pwc.com/egypt/individual/taxes-on-personal-income), insurable wage caps 2021-2027
+   (https://mercans.com/resources/statutory-alerts/egypt-social-security-contribution/13-12-2020/, https://taxsummaries.pwc.com/egypt/individual/other-taxes).
+   GAME DESIGN: the game works in whole years, so 2023 uses the 1 Jul 2023 values (zero band 21,000, exemption 15,000), not the
+   three in-year steps. The high-income phase-out (lower bands drop away above 600k net a year) follows the 2024 table read in
+   Deloitte; for 2021-2023 its shape is copied with the 1m threshold from the KPMG header, not read band by band. Before 2021 the old scaled table stays. */
+const EGY_CAPS = { 2021: [1200, 8100], 2022: [1400, 9400], 2023: [1700, 10900], 2024: [2000, 12600], 2025: [2300, 14500], 2026: [2700, 16700], 2027: [3200, 19300] };
+const EGY_ERA_LAW26 = { exemption: 9000, brackets: [[15000, 0], [30000, 0.025], [45000, 0.10], [60000, 0.15], [200000, 0.20], [400000, 0.225], [Infinity, 0.25]], phase: [600000, 700000, 800000, 900000, 1000000] };
+const EGY_ERA_2023 = { exemption: 15000, brackets: [[21000, 0], [30000, 0.025], [45000, 0.10], [60000, 0.15], [200000, 0.20], [400000, 0.225], [Infinity, 0.25]], phase: [600000, 700000, 800000, 900000, 1000000] };
+const EGY_ERA_2024 = { exemption: 20000, brackets: [[40000, 0], [55000, 0.10], [70000, 0.15], [200000, 0.20], [400000, 0.225], [1200000, 0.25], [Infinity, 0.275]], phase: [600000, 700000, 800000, 900000, 1200000] };
+export function egyptPayrollEra(year) { return year >= 2024 ? EGY_ERA_2024 : year === 2023 ? EGY_ERA_2023 : EGY_ERA_LAW26; }
+export function computeEgyptPayroll(gross, year, isCitizenOrPR) {
+  const era = egyptPayrollEra(year);
+  const [minCap, maxCap] = EGY_CAPS[Math.min(2027, Math.max(2021, year))];
+  const socialPct = isCitizenOrPR ? 0.11 : 0;
+  const monthlySocial = Math.round(Math.min(Math.max(gross, minCap), maxCap) * socialPct * 100) / 100;
+  const annualNet = Math.max(0, gross * 12 - monthlySocial * 12 - era.exemption);
+  let start = 0; for (const t of era.phase) if (annualNet > t) start++;
+  let prev = 0, annualTax = 0; const taxBands = [];
+  for (let i = start; i < era.brackets.length; i++) {
+    const [top, rate] = era.brackets[i];
+    if (annualNet > prev) {
+      const inBand = Math.min(annualNet, top) - prev;
+      annualTax += inBand * rate;
+      taxBands.push({ rate, taxableMonthly: Math.round(inBand / 12 * 100) / 100, taxMonthly: Math.round(inBand * rate / 12 * 100) / 100 });
+    }
+    prev = top; if (annualNet <= top) break;
+  }
+  const monthlyTax = Math.round(annualTax / 12 * 100) / 100;
+  const net = Math.max(0, Math.round((gross - monthlyTax - monthlySocial) * 100) / 100);
+  return { gross: Math.round(gross * 100) / 100, incomeTax: monthlyTax, socialSecurity: monthlySocial, net, effectiveRate: Number(((monthlyTax + monthlySocial) / gross).toFixed(4)), taxBands, socialPct, taxFree: false };
+}
+
 export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_YEAR, isCitizenOrPR = true) {
   const gross = Math.max(0, Number(monthlyGross) || 0);
   if (gross <= 0) return { gross: 0, incomeTax: 0, socialSecurity: 0, net: 0, effectiveRate: 0, taxBands: [], socialPct: 0, taxFree: isNoPersonalIncomeTaxCountry(countryId) };
+  if (countryId === 'egy' && year >= 2021) return computeEgyptPayroll(gross, year, isCitizenOrPR);
 
   const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
   const annualGross = gross * 12;
