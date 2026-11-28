@@ -288,9 +288,10 @@ W149 scope note: the licence matrix test (tests/senior-licence.test.js) covers l
 
 Reviewer ranking, 2026-11-28: estate settlement uses one game rule everywhere — charity share first, UK-only 40% estate tax over an era-scaled 325k band, surviving spouse reserves 1/8, children split the rest equally (familyFortune/views disclose this in-UI as a game rule, not any country's succession law). Real systems differ materially (Egyptian faraid shares, French forced heirship, UK spouse allowance and home band, US state variation). Deepening means per-country succession law for 18 countries — a design decision for the user, not an unilateral fix. No change made.
 
-## Durable queue (2026-11-25 closeout)
+## Durable queue (2026-11-25 closeout; 2026-11-28 update)
 - DONE: R1-2 outcome copy (eventsLivedLife.js five lines), friend-offer degree gate, lawsuit lock reason, v218/v219 legacy classification.
-- OPEN, unclassified: v215-w3 (40 fails; fixture diff /downloads/v215-w3-fixture-repair.diff unapplied).
-- OPEN, low: R1-3 weekday text (needs user call), R1-1 month gate, annual habit journal copy repetition.
+- DONE 2026-11-28: v215-w3 passes 55/55 (the 40 fails were closed by the v218 drift-contract re-pin in 60d2422; the old fixture diff is moot).
+- DONE 2026-11-28 (bfbc2fd): R1-1 month gate (gates.months/monthsSouth in eventGatePasses; five seasonal scenes gated; Ramadan already uses real lunar dates) and habit journal rotation extended to the 11 remaining habits.
+- STILL OPEN: R1-3 weekday text (~70 scenes name a weekday; no day-of-week exists in game state) — needs the user's call: strip the weekday words or model weekdays.
 - Note: distribution pins are seeded values with tolerance (failure 0.08 +/-0.05, breakout 0.68 +/-0.08); they catch large drift, not tuning. Deterministic-roll boundary tests not written.
-- HELD (user/main approval): pension cap, childcare bill, entry-tier raises.
+- HELD (user/main approval): pension cap, childcare bill, entry-tier raises. Also held from the publisher loop: Egypt employer pension 18.75%, school-track decision, 2023+ Egypt fees, other countries' tax tables, Egyptian cafe per-country labour share (batch 19), per-country succession law (W150).
