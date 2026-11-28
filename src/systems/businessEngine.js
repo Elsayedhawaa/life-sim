@@ -335,6 +335,20 @@ export function ventureWageScale(countryId, year = 2026) {
    small US team — inside the real indie range ($150-250k/yr per
    head). */
 export const VENTURE_LABOUR_SHARE = { cafe: 0.32, restaurant: 0.32, salon: 0.45, gym: 0.384, software_studio: 0.55 };
+/* KNOWN GAP (2026-11 review, disclosed not fixed): these are US labour
+   shares, and the derivation below INVERTS them into takings
+   (homeTakings = wageBill / share). In Egypt real cafes run labour at
+   roughly 10-18% of revenue (cheap labour, imported-menu prices), so
+   the same 3 staff would realistically support about 2x the derived
+   takings (measured Egypt cafe: wage bill 43k EGP/mo -> derived
+   takings 168k/mo; a real 3-staff Cairo cafe does 300-400k). The
+   error is conservative (cafes too SMALL, never overpaying): owner-run
+   Egypt nets ~17.6k EGP/mo over 12 played months with real
+   volatility, manager-run ~2% pre-tax (matches the published 5%
+   average the 0.02 override is tuned to). A country-aware share would
+   roughly double Egyptian cafe scale and owner income — a
+   player-visible balance change that is the game author's call, so it
+   is documented here, not taken. */
 export const VENTURE_MARGIN_BEFORE_OWNER = 0.10;
 /* GAME DESIGN (mine, tuned near sourced ranges, not source-verified): cafe and restaurant keep a 2% margin before the owner (default 10%). Published pre-tax margins are about 5% on average (National Restaurant Association via Grubhub and Toast), 3-5% full service, 6-9% quick service, 0-15% overall; the 10% default left a manager-run cafe at 15-21% pre-tax in year 1. */
 /* v2.22 GAME DESIGN (mine, tuned, not source-verified): a software
