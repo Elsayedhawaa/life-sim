@@ -28,3 +28,13 @@ console.log('PASS v224-city-person-names');
 assert.equal(countryLevelNarrative('Your father Austin found a new job as an accountant in New York.', S), 'Your father Austin found a new job as an accountant in United States.');
 assert.equal(countryLevelNarrative('Your grandmother came to stay for a week.', S), 'Your grandmother came to stay for a week.');
 console.log('PASS v224-city-person-names kinship');
+
+// Proper fix: any sentence shape keeps a known person's city-name.
+S.people.test_austin = { firstName: 'Austin' };
+assert.equal(countryLevelNarrative('You met Austin at work and clicked.', S), 'You met Austin at work and clicked.');
+assert.equal(countryLevelNarrative('Austin called about the weekend.', S), 'Austin called about the weekend.');
+delete S.people.test_austin;
+// A place that shares nobody's name still rewrites (Dallas is not in the
+// US city list; Houston is, and nobody here is named Houston).
+assert.equal(countryLevelNarrative('A day in Houston', S), 'A day in United States');
+console.log('PASS v224-city-person-names proper');

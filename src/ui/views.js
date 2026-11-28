@@ -302,12 +302,21 @@ export const COUNTRY_SCENES = {
 export function countryLevelNarrative(text,S){
   let out=String(text??'');
   const entries=Object.values(COUNTRIES).flatMap(c=>(c.cities||[]).map(city=>[city,c.name]));
+  /* v2.24 proper fix: a city token that is the first name of anyone the
+     player knows (S.people is the canonical directory) is a person in the
+     journal, never the place — 'met Austin at work', 'Austin called', any
+     sentence shape. A real place mention sharing a family name (living in
+     Austin with a father named Austin) keeps the city name instead of
+     rewriting to the country: safe direction, disclosed. */
+  const personNames=new Set();
+  for(const p of Object.values(S?.people||{})){ const n=typeof p?.firstName==='string'?p.firstName.trim():''; if(n) personNames.add(n); }
   if(S.city&&!entries.some(([city])=>city===S.city))entries.push([S.city,getCountry(S.country).name]);
   entries.sort((a,b)=>b[0].length-a[0].length);
   /* Only a place is rewritten. A city inside a proper name (an institution, employer or person: "Cairo University", "Cairo Steel", "American University in Cairo") stays whole,
      decided by shape rather than by a list of nouns: a city directly followed by another capitalised word is part of a name, and so is "<Capitalised word> in/of/at <City>" in mid-sentence. */
   const isCap=w=>/^\p{Lu}/u.test(w||'');
   for(const [city,country] of entries){
+    if(personNames.has(city))continue;
     const esc=city.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     out=out.replace(new RegExp(`(^|[^\\p{L}])${esc}(?![\\p{L}])`,'gu'),(m,pre,off,str)=>{
       const start=off+pre.length, after=str.slice(start+city.length);
