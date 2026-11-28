@@ -57,3 +57,7 @@ eg.player.religion = 'muslim';
 const w2 = setEstateWillPlan(eg, 25);
 assert.ok(/Wasiyyah/.test(w2.msg), 'Egypt Muslim will keeps Wasiyyah: ' + w2.msg);
 console.log('v2.27 estate-will wording pass: Sharia terms gated, generic elsewhere');
+
+// v2.28: hawala sub-tab/remittance heading gate is render-side; assert the helper drives it.
+assert.equal(isArabMarket('tur'), false); // Turkey is not an Arab market (Will gate uses its own list)
+console.log('v2.28 hawala gate helper pass');

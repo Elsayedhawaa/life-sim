@@ -3917,7 +3917,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
     { id: 'cashflow', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Cashflow & Zakat' : 'Cashflow' },
     { id: 'banks', label: 'Banks, CDs & Loans' },
     { id: 'cards', label: `Credit Cards & BNPL (${S.creditCards.length})` },
-    { id: 'markets', label: 'Gold Vault, Stocks & Hawala' }
+    /* v2.28 GAME DESIGN (mine, unsourced): Hawala wording only in Arab markets */
+    { id: 'markets', label: isArabMarket(S.country) ? 'Gold Vault, Stocks & Hawala' : 'Gold Vault, Stocks & Remittances' }
   ], sub);
 
   const cObj = getCountry(S.country);
@@ -4299,7 +4300,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
     ${S.player.age >= 18 ? `
       <div class="card">
         <div class="section-head">
-          <h3>International Remittance & Hawala Channels</h3>
+          <h3>${isArabMarket(S.country) ? 'International Remittance & Hawala Channels' : 'International Remittance Channels'}</h3>
           <span class="muted">Wire ${esc(formatMoney(remitTicket, S.country))} home to parents</span>
         </div>
         ${REMITTANCE_CHANNELS.map(ch => `
