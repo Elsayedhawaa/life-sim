@@ -2570,7 +2570,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
     <div style="margin-top:12px">
       <strong>Your contract</strong>
       <div style="margin-top:6px;font-size:0.86rem">
-        <div>Type: <strong>${v(o.contractType)}</strong>${o.onProbation?` \u2014 month ${a.monthsInRole+1} of ${o.probationMonths} probation. While on probation the employer can end the contract quickly if the work is not up to standard; pass it and the job is permanent.`:" \u2014 probation passed."}</div>
+        <div>Type: <strong>${v(o.contractType)}</strong>${o.onProbation?` \u2014 month ${(Number(a.monthsInRole)||0)+1} of ${o.probationMonths} probation. While on probation the employer can end the contract quickly if the work is not up to standard; pass it and the job is permanent.`:" \u2014 probation passed."}</div>
         <div>Notice period: <strong>${o.notice.noticeMonths} month(s)</strong> <span class="muted">\u2014 that is what leaving really costs you; the notice is served, not skipped. ${v(o.notice.note)}</span></div>
         <div>Paid vacation: <strong>${o.leave.usedDays} used of ${o.leave.annualDays} days this year \u2014 ${o.remainingLeave} left</strong> <span class="muted">(the same balance the Take Leave buttons below and every trip spend; ${o.rules&&o.leave.extraDays>0?`includes ${o.leave.extraDays} extra day(s) you negotiated. `:""}statutory minimum here, rising with tenure)</span></div>
         <div>Sick leave: <strong>${o.rules.sickDaysPaid>0?`${o.rules.sickDaysPaid} paid days a year`:"no paid sick days by law here"}</strong> <span class="muted">${o.rules.sickDaysPaid>0?"":"\u2014 sick days come out of your leave or go unpaid."}</span></div>

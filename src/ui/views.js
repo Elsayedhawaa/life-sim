@@ -2089,7 +2089,7 @@ function renderJobContractHtml(S, job, cObj) {
     <div style="margin-top:12px">
       <strong>Your contract</strong>
       <div style="margin-top:6px;font-size:0.86rem">
-        <div>Type: <strong>${esc(ct.contractType)}</strong>${ct.onProbation ? ` — month ${job.monthsInRole + 1} of ${ct.probationMonths} probation. While on probation the employer can end the contract quickly if the work is not up to standard; pass it and the job is permanent.` : ' — probation passed.'}</div>
+        <div>Type: <strong>${esc(ct.contractType)}</strong>${ct.onProbation ? ` — month ${(Number(job.monthsInRole) || 0) + 1} of ${ct.probationMonths} probation. While on probation the employer can end the contract quickly if the work is not up to standard; pass it and the job is permanent.` : ' — probation passed.'}</div>
         <div>Notice period: <strong>${ct.notice.noticeMonths} month(s)</strong> <span class="muted">— that is what leaving really costs you; the notice is served, not skipped. ${esc(ct.notice.note)}</span></div>
         <div>Paid vacation: <strong>${ct.leave.usedDays} used of ${ct.leave.annualDays} days this year — ${ct.remainingLeave} left</strong> <span class="muted">(the same balance the Take Leave buttons below and every trip spend; ${ct.rules && ct.leave.extraDays > 0 ? `includes ${ct.leave.extraDays} extra day(s) you negotiated. ` : ''}statutory minimum here, rising with tenure)</span></div>
         <div>Sick leave: <strong>${ct.rules.sickDaysPaid > 0 ? `${ct.rules.sickDaysPaid} paid days a year` : 'no paid sick days by law here'}</strong> <span class="muted">${ct.rules.sickDaysPaid > 0 ? '' : '— sick days come out of your leave or go unpaid.'}</span></div>
