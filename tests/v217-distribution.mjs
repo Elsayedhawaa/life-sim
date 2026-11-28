@@ -68,14 +68,24 @@ function adultLife(seed, country) {
   return S;
 }
 
+/* HARNESS (same fix as the v215/v28-w2 suites): a refused choice leaves
+   the card open and the loop spins without advancing; try each option
+   until one takes - failed resolves are side-effect-free. */
+function resolveCard(S) {
+  for (let c = 0; c < (S.activeScene?.choices || []).length && S.activeScene; c++) {
+    if (resolveActiveSceneChoice(S, c).ok) return true;
+  }
+  return !S.activeScene;
+}
+
 function runMonths(S, n, biz) {
   let ran = 0;
   for (let i = 0; i < n; i++) {
     if (S.gameOver) break;
-    if (S.activeScene) { resolveActiveSceneChoice(S, 0); continue; }
+    if (S.activeScene) { if (!resolveCard(S)) break; continue; }
     advanceSingleTurn(S);
     ran++;
-    if (S.activeScene) resolveActiveSceneChoice(S, 0);
+    if (S.activeScene) resolveCard(S);
     if (!biz || biz.dead) continue;
     /* Operate it the way a player growing a business would: train the
        weakest team member when the next level's skill bar is out of
