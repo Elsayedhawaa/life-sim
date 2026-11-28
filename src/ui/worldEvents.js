@@ -47,7 +47,7 @@ export function renderWorldMarketPanelHtml(S) {
           <div class="item-row-main">
             <strong>${esc(e.name)}</strong>
             <span>${esc(ev ? eventHeadline(ev, cObj.id) : '')}</span>
-            <span class="muted">House prices ${pct(e.housePrice)} · Businesses ${pct(e.businessRevenue)} · Pay ${pct(e.salary)}${e.rateShift ? ` · Interest rates ${e.rateShift > 0 ? '+' : ''}${(e.rateShift * 100).toFixed(0)} points` : ''} · Runs ${e.startYear}–${e.endYear}</span>
+            <span class="muted">House prices ${pct(e.housePrice)} · Businesses ${pct(e.businessRevenue)} · Pay ${pct(e.salary)}${e.rateShift ? ` · Interest rates ${e.rateShift > 0 ? '+' : ''}${(e.rateShift * 100).toFixed(0)} ${Math.abs(Math.round(e.rateShift * 100)) === 1 ? 'point' : 'points'}` : ''} · Runs ${e.startYear}–${e.endYear}</span>
           </div>
         </div>`;
     }).join('');

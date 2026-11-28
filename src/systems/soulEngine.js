@@ -512,6 +512,8 @@ function npcMaybeMarry(S, person) {
   let base = person.age <= 35 ? 0.04 : person.age <= 45 ? 0.022 : 0.01;
   base *= 0.8 + person.traits.warmth / 200;
   if (person.traits.traditionalism >= 70) base *= 1.3;
+  /* GAME DESIGN (tuned, not source-verified): first marriages ramp up with age instead of starting at a flat rate at 20. Anchor: a CAPMAS marriage-statistics release gives an average bride age of about 24.6 and a groom a few years older (30+), https://metadata.capmas.gov.eg/en/index.php/catalog/279/download/475 . Men are shifted three years later than women. Applies to NPC first marriages worldwide. */
+  { const ea = person.age - (person.gender === 'm' ? 3 : 0); base *= ea < 20 ? 0.1 : ea < 22 ? 0.3 : ea < 24 ? 0.7 : 1; }
   if (npcChance(S, base)) npcMarry(S, person, false);
 }
 
