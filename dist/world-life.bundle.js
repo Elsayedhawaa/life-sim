@@ -2680,7 +2680,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${f} tracks or ${g} employers (e.g. AI, Medicine, CIB, Aramco)..." value="${v(a.jobQuery||"")}">
         <button type="button" class="btn btn-sm ${m?"btn-navy":""}" data-action="toggle-job-qual">${m?"\u2713 Qualified Only":"Show Qualified Only"}</button>
       </div>
-      ${(()=>{let w=Vo(e.country),k=xl(e.country),$=St(e.country,0),T=(k.steps||[]).length?`, rising to ${k.steps[k.steps.length-1][1]} days after ${k.steps[k.steps.length-1][0]} years`:"";return`<p class="muted">Annual leave: ${$} days \xB7 Sick leave: ${w.sickDaysPaid} paid days</p>`})()}
+      ${(()=>{let w=Vo(e.country),k=xl(e.country),$=St(e.country,0),T=(k.steps||[]).length?`, rising to ${k.steps[k.steps.length-1][1]} days after ${k.steps[k.steps.length-1][0]} years`:"";return`<p class="muted">Annual leave: ${$} days \xB7 Sick leave: ${w.sickDaysPaid} paid days \xB7 Medical insurance: ${v(w.note)}</p>`})()}
       ${y.slice(0,35).map(w=>CI(e,w)).join("")}
     </div>
   `}function II(e){let a=R(e.country),t=e.education,o=e.legal.military;return`
