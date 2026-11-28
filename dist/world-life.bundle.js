@@ -2357,7 +2357,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
                 <span>${Q>0?`${v(h(Q,e.country))}/yr`:"Free"} \xB7 ${v(z)}</span>
                 ${Q>0?`<span class="muted">${v(H)}</span>`:""}
               </div>
-              ${oe?'<span class="hud-pill">Your school</span>':pe?J.affordable?Ne?`<button class="btn btn-sm btn-primary" data-action="choose-school" data-id="${ae.id}">Choose</button>`:`<button class="btn btn-sm btn-primary" data-action="change-school" data-id="${ae.id}">Move here</button>`:`<span class="hud-pill">Can't afford \u2014 ${v(H)}</span>`:`<span class="muted" style="font-size:0.82rem">${r<6?"Starts at 6":"School years over"}</span>`}
+              ${oe?'<span class="hud-pill">Your school</span>':pe?J.affordable?Ne?`<button class="btn btn-sm btn-primary" data-action="choose-school" data-id="${ae.id}">Choose</button>`:`<button class="btn btn-sm btn-primary" data-action="change-school" data-id="${ae.id}">Move here</button>`:`<span class="hud-pill">Can't afford \u2014 ${v(H)}</span>`:`<span class="muted" style="font-size:0.82rem">${r<6?"Starts at 6":r>17?"School years over":"Not enrolled"}</span>`}
             </div>
           `}).join("")}
       </div>
@@ -2374,7 +2374,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         `}).join("");return`
         <div class="edu-tip"><strong>${v(J.label)}</strong><br>${v(J.benefit)} ${v(J.risk)}</div>
         ${Q}
-      `}).join("")})(),b=L=>tp.filter(V=>V.level===L).map(V=>{let ae=(o.clubs||[]).includes(V.id),J=L==="school"?r>=6&&r<=17&&n:!!o.university,Q=L==="school"?r<6?"Opens at age 6":"School years over":"Enrol at university first";return`
+      `}).join("")})(),b=L=>tp.filter(V=>V.level===L).map(V=>{let ae=(o.clubs||[]).includes(V.id),J=L==="school"?r>=6&&r<=17&&n:!!o.university,Q=L==="school"?r<6?"Opens at age 6":r>17?"School years over":"Enrol at a school first":"Enrol at university first";return`
       <div class="item-row">
         <div class="item-row-main">
           <strong>${v(V.label)}</strong>

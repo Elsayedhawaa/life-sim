@@ -67,9 +67,12 @@ console.log('--- §1 Compounds / Lands dead listings ---');
   check('lands: every row offers save-for-this', (lands.match(/data-action="save-for-listing"/g) || []).length === 48, `got ${(lands.match(/data-action="save-for-listing"/g) || []).length}`);
   check('compounds: every row offers compare', (comp.match(/data-action="compare-listing"/g) || []).length === 28, `got ${(comp.match(/data-action="compare-listing"/g) || []).length}`);
   check('lands: every row offers compare', (lands.match(/data-action="compare-listing"/g) || []).length === 24, `got ${(lands.match(/data-action="compare-listing"/g) || []).length}`);
-  check('compounds: view-cheaper toggle present', /data-action="toggle-affordable-only"/.test(comp) && /View cheaper/.test(comp));
-  check('lands: view-cheaper toggle present', /data-action="toggle-affordable-only"/.test(lands) && /View cheaper/.test(lands));
-  check('compounds: within-reach count shown', /within reach/.test(comp));
+  /* Later redesign renamed the toggle and the count wording: the same
+     control is now labelled "Filter by deposit funding" and the count
+     reads "N of M deposits within funding range". */
+  check('compounds: deposit-funding filter toggle present', /data-action="toggle-affordable-only"/.test(comp) && /Filter by deposit funding/.test(comp));
+  check('lands: deposit-funding filter toggle present', /data-action="toggle-affordable-only"/.test(lands) && /Filter by deposit funding/.test(lands));
+  check('compounds: within-funding-range count shown', /\d+ of \d+ deposits within funding range/.test(comp));
 }
 
 console.log('--- §2 save-for-this creates a staged goal that tracks progress ---');
@@ -118,7 +121,7 @@ console.log('--- §3 view-cheaper filters to affordable listings ---');
   const compRows = String(comp).split('<div class="item-row">').slice(1)
     .filter(r => r.includes('data-action="buy-compound-unit"'));
   const downs = compRows.map(r => Number((r.match(/data-down="(\d+)"/) || [0, 0])[1]));
-  check('every shown compound down payment fits affordable funds (or is the named cheapest)', downs.length === c.total && (downs.every(d => d <= funds) || (downs.length === 1 && /Nothing is within reach yet/.test(comp))), `downs=${downs.join(',')} funds=${funds}`);
+  check('every shown compound down payment fits affordable funds (or is the named cheapest)', downs.length === c.total && (downs.every(d => d <= funds) || (downs.length === 1 && /No deposit fits these funds yet/.test(comp))), `downs=${downs.join(',')} funds=${funds}`);
   const lands = renderRealEstateTabHtml(S, { ...ui, reSub: 'lands', reAffordableOnly: true });
   const l = countDeadListings(lands, 'buy-land');
   const landRows = String(lands).split('<div class="item-row">').slice(1)
@@ -139,7 +142,7 @@ console.log('--- §3 view-cheaper filters to affordable listings ---');
   console.log(`rich persona: funds ${richFunds}, shown ${richRows.length} of 28`);
   check('rich view-cheaper shows several but not all listings', richRows.length > 1 && richRows.length < 28, `shown=${richRows.length}`);
   check('rich view-cheaper: every shown down payment fits funds', richDowns.length === richRows.length && richDowns.every(d => d <= richFunds), `max down=${Math.max(...richDowns)} funds=${richFunds}`);
-  check('rich view-cheaper shows no cheapest-fallback note', !/Nothing is within reach yet/.test(richComp));
+  check('rich view-cheaper shows no cheapest-fallback note', !/No deposit fits these funds yet/.test(richComp));
 }
 
 console.log('--- §4 compare renders two listings side by side ---');
@@ -171,7 +174,16 @@ console.log('--- §5 dead buttons: school + room-info ---');
   const S = auditPersona();
   const edu = renderEducationTabHtml(S, {});
   check('education render at 18+ has 0 disabled school buttons', (edu.match(/<button[^>]*disabled[^>]*>/g) || []).filter(b => /School years over|Starts at 6/.test(b)).length === 0);
-  check('education render still says school years are over (plain text)', (edu.match(/School years over/g) || []).length === 12);
+  /* Later redesign: adults (18+) no longer see school club rows at all
+     (university-level clubs instead), and the school-club lock now
+     tells a school-age child who is not enrolled to enrol — the old
+     "School years over" was wrong for a 10-year-old. */
+  const kidS = createNewLifeState({ seed: 42, country: 'egy', birthYear: 2016, familyTier: 'middle', gender: 'm' });
+  ensureExtendedState(kidS);
+  kidS.year = 2026; kidS.month = 1; kidS.player.age = 10;
+  const eduKid = renderEducationTabHtml(kidS, {});
+  check('education: a not-enrolled school-age child is told "Not enrolled" (not "School years over")', !/School years over/.test(eduKid) && (eduKid.match(/Not enrolled/g) || []).length === 12, `kidLocks=${(eduKid.match(/Not enrolled/g) || []).length}`);
+  check('education render for an adult lists no school-era locks (rows moved on)', (edu.match(/School years over/g) || []).length === 0);
   // (b) room-info: the handler must open a real detail, not an info toast.
   check('room-info handler opens a room detail record', /action === 'room-info'/.test(mainSrc) && /uiState\.roomDetail\s*=/.test(mainSrc));
   check('room-info info-only toast is gone', !/roomInfoMessage\(btn\.dataset\.room/.test(mainSrc));

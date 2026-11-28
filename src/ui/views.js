@@ -1688,7 +1688,10 @@ export function renderEducationTabHtml(S, uiState = {}) {
               ${isCurrent
                 ? '<span class="hud-pill">Your school</span>'
                 : !actionOk
-                ? `<span class="muted" style="font-size:0.82rem">${age < 6 ? 'Starts at 6' : 'School years over'}</span>`
+                /* GAME DESIGN (mine, unsourced): same three-way fix as
+                   the club lock below — a school-age child who is not
+                   enrolled is told so plainly, not "School years over". */
+                ? `<span class="muted" style="font-size:0.82rem">${age < 6 ? 'Starts at 6' : age > 17 ? 'School years over' : 'Not enrolled'}</span>`
                 : !aff.affordable
                 ? `<span class="hud-pill">Can't afford — ${esc(payerLine)}</span>`
                 : canChoose
@@ -1752,8 +1755,12 @@ export function renderEducationTabHtml(S, uiState = {}) {
   const clubRows = (level) => CLUBS.filter(c => c.level === level).map(c => {
     const joined = (edu.clubs || []).includes(c.id);
     const allowed = level === 'school' ? (age >= 6 && age <= 17 && inSchool) : !!edu.university;
+    /* GAME DESIGN (mine, unsourced): a school-age child who is simply
+       not enrolled was told "School years over" — wrong, their school
+       years are NOT over. Three honest reasons: too young, not
+       enrolled, or genuinely past school age. */
     const lockReason = level === 'school'
-      ? (age < 6 ? 'Opens at age 6' : 'School years over')
+      ? (age < 6 ? 'Opens at age 6' : age > 17 ? 'School years over' : 'Enrol at a school first')
       : 'Enrol at university first';
     return `
       <div class="item-row">
