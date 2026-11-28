@@ -180,7 +180,7 @@ console.log('--- (C) every price reconciles ---');
   S.money.cash = 3_000_000;
   const launched = createBusiness(S, 'fruit_stall', 'Radwan Fruit', { mode: 'part_time' });
   const stall = S.career.businesses[0];
-  check('C1 monthlyCost stays 7,600 (was collapsed to 100)', stall.monthlyCost === 7600, `got ${stall.monthlyCost}`);
+  check('C1 monthlyCost stays 9,858 (was collapsed to 100; the v2.21-era honest conversion of the 400 USD row, 25% floor not binding)', stall.monthlyCost === 9858, `got ${stall.monthlyCost}`);
   check('C2 skill-51 manager asks 6,641/mo (was 12,474)', goingRateForSkill(S, stall, 51) === 6641, `got ${goingRateForSkill(S, stall, 51)}`);
   check('C3 launch manager estimate is the shortlist curve at skill 45 (6,394)', managerWageForBusiness(S, stall, 45) === 6394, `got ${managerWageForBusiness(S, stall, 45)}`);
   const stockHtml = renderStockSectionHtml(S, stall);
@@ -217,8 +217,10 @@ console.log('--- (C) every price reconciles ---');
   const stallBp = listAllBusinessVentures(S4).find(b => b.id === 'fruit_stall');
   const warnHtml = ventureViabilityWarningHtml(S4, stallBp);
   { const w = strip(warnHtml); const num = (re) => { const m = w.match(re); return m ? Number(m[1].replace(/,/g, '')) : NaN; };
-    const rev = num(/Revenue ([\d,]+) EGP\/mo/), wages = num(/Wages ([\d,]+) EGP\/mo/), other = num(/Other ([\d,]+) EGP\/mo/), loss = num(/Est\. loss ([\d,]+) EGP\/mo/);
-    check('C9 (replacement) launch warning shows takings, wages, other costs and an estimated loss that reconciles (wages + other - takings)', [rev, wages, other, loss].every(Number.isFinite) && Math.abs(wages + other - rev - loss) <= 1, `rev ${rev} wages ${wages} other ${other} loss ${loss}`); }
+    /* v2.21 scenario card: assumed part-time sales, the cost gap, and
+       the wages/other breakdown. */
+    const rev = num(/assumed ([\d,]+) EGP\/mo/), wages = num(/Wages ([\d,]+) EGP\/mo/), other = num(/Other ([\d,]+) EGP\/mo/), loss = num(/costs run about ([\d,]+) EGP\/mo higher/);
+    check('C9 (replacement) launch warning shows assumed sales, wages, other costs and a cost gap that reconciles (wages + other - assumed sales)', [rev, wages, other, loss].every(Number.isFinite) && Math.abs(wages + other - rev - loss) <= 1, `assumed ${rev} wages ${wages} other ${other} gap ${loss}`); }
 }
 
 /* ================= (D) header reconciles ================= */

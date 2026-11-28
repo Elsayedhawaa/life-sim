@@ -177,11 +177,14 @@ section('(e) market header still states the country-standard terms once');
 {
   const { S } = staffedLife();
   const html = renderWorkTabHtml(S);
-  check('"What every job here comes with" appears exactly once', count(html, 'What every job here comes with') === 1, `count ${count(html, 'What every job here comes with')}`);
-  const header = between(html, 'What every job here comes with', '</p>');
-  check('header states medical insurance', /medical insurance/.test(header), header.slice(0, 120));
-  check('header states annual leave', /Annual leave/.test(header));
-  check('header states sick leave', /Sick leave/.test(header));
+  /* The v2.18 purge prints the country-standard terms as one muted
+     line above the listings (instead of a "What every job here
+     comes with" header on all 35). */
+  const header = between(html, 'Annual leave:', '</p>');
+  check('the country-standard terms line appears exactly once', (html.match(/Annual leave: \d+ days · Sick leave: \d+ paid days · Medical insurance:/g) || []).length === 1, `count ${(html.match(/Annual leave: \d+ days · Sick leave: \d+ paid days · Medical insurance:/g) || []).length}`);
+  check('header states medical insurance', /Medical insurance:/.test(header), header.slice(0, 160));
+  check('header states annual leave', /Annual leave: \d+ days/.test(header));
+  check('header states sick leave', /Sick leave: \d+ paid days/.test(header));
 }
 
 /* ================= (f) ESM parse of the changed file ================= */

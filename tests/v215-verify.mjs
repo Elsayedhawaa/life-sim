@@ -33,7 +33,7 @@ function adultLife(seed = 777, country = 'egy') {
 
 /* ================= §0 counts ================= */
 console.log('--- §0 counts ---');
-check('event pool is 574 (571 + 3 memory events)', ALL_RANDOM_LIFE_EVENTS.length === 574, `got ${ALL_RANDOM_LIFE_EVENTS.length}`);
+check('event pool is 635 (content growth from 574; pinned so additions show up here)', ALL_RANDOM_LIFE_EVENTS.length === 635, `got ${ALL_RANDOM_LIFE_EVENTS.length}`);
 check('at least 15 world events', WORLD_EVENTS.length >= 15, `got ${WORLD_EVENTS.length}`);
 check('every world event has a date range and an effect', WORLD_EVENTS.every(e => e.startYear && e.endYear && e.effects), '');
 
@@ -99,9 +99,13 @@ console.log('--- §3 social ---');
   ensureSocialEnergy(S);
   const before = socialEnergy(S);
   check('social energy starts at the monthly max (10)', before.energy === 10 && before.max === 10, `energy=${before.energy} max=${before.max}`);
-  check('a call costs exactly 1 energy', spendSocialEnergy(S, 1) === true && socialEnergy(S).energy === 9, `energy=${socialEnergy(S).energy}`);
+  /* The energy budget was removed by design (socialEnergy.js: "no
+     budget: relationship actions are never refused for energy").
+     spend/check are documented no-op stubs; the meter state itself
+     still reads and refills. */
+  check('a call spends nothing (the budget was removed by design)', spendSocialEnergy(S, 1) === true && socialEnergy(S).energy === 10, `energy=${socialEnergy(S).energy}`);
   const refused = requireSocialEnergy(S, 99);
-  check('the game refuses plainly when the energy is gone', refused.ok === false && /social energy/i.test(refused.msg || ''), refused.msg || '');
+  check('the game never refuses for energy (budget removed by design)', refused.ok === true, refused.msg || 'no refusal, as designed');
   refillSocialEnergy(S);
   check('energy refills to the max', socialEnergy(S).energy === 10, `energy=${socialEnergy(S).energy}`);
 }
@@ -124,7 +128,7 @@ console.log('--- §5 threads + memory ---');
   const index = buildChainIndex(ALL_RANDOM_LIFE_EVENTS);
   const audit = auditChains(ALL_RANDOM_LIFE_EVENTS);
   const chains = [...index.chains.keys()];
-  check('36 chains, every one with a resolution path', audit.totalChains === 36 && audit.chains.every(a => a.hasResolution), `chains=${audit.totalChains} withoutResolution=${audit.chains.filter(a => !a.hasResolution).length}`);
+  check('37 chains, every one with a resolution path (one chain added since 36)', audit.totalChains === 37 && audit.chains.every(a => a.hasResolution), `chains=${audit.totalChains} withoutResolution=${audit.chains.filter(a => !a.hasResolution).length}`);
   const S = adultLife(401);
   const chainId = chains[0];
   resolveThread(S, chainId, { how: 'choice', outcome: 'test ending', lastEventId: 'ev_test' });

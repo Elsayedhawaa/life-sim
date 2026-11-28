@@ -180,6 +180,10 @@ function earned(S, id) {
   S.career.job = { employer: 'Nile Air', title: 'Cadet Pilot', track: 'aviation', level: 0, monthlyGross: 9461, startYear: 2026, monthsInRole: 1, performance: 72, workMode: 'full-time', bossId: null };
   evaluateProgress(S);
   check('6b first_job grants with a job', earned(S, 'first_job'));
+  /* The progress panel is an adult panel (ADULT_PANEL_MIN_AGE = 16):
+     a child's Life tab no longer shows it. Age the fixture up to
+     render it; the milestone stays earned. */
+  S.player.age = 17; S.year = 2015;
   const life = renderLifeTabHtml(S, {});
   check('6c panel shows the earned achievement with its date', /First Job — \w+ \d{4}/.test(life), (life.match(/First Job[^\n<]{0,40}/) || ['?'])[0]);
   check('6d panel names the next milestone', /Next milestone:/.test(life));

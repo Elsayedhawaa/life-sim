@@ -2332,7 +2332,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         const mv = vacationRuleFor(S.country);
         const base = vacationEntitlementDays(S.country, 0);
         const rise = (mv.steps || []).length ? `, rising to ${mv.steps[mv.steps.length - 1][1]} days after ${mv.steps[mv.steps.length - 1][0]} years` : '';
-        return `<p class="muted">Annual leave: ${base} days · Sick leave: ${mc.sickDaysPaid} paid days</p>`;
+        return `<p class="muted">Annual leave: ${base} days · Sick leave: ${mc.sickDaysPaid} paid days · Medical insurance: ${esc(mc.note)}</p>`;
       })()}
       ${filteredJobs.slice(0, 35).map(j => renderMarketListingHtml(S, j)).join('')}
     </div>
