@@ -549,7 +549,7 @@ export function renderHudHtml(S, flashKeys) {
               <span>${esc(statusPill)}</span>
             </div>
             <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-              <span class="hud-pill" style="font-size:0.71rem;background:#FAF4EA">Macro: ${esc(macro.label)}</span>
+              ${macro.generic ? '' : `<span class="hud-pill" style="font-size:0.71rem;background:#FAF4EA">Macro: ${esc(macro.label)}</span>`}
               <button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:0.71rem" data-action="open-appearance-studio">✎ Face &amp; Tailor</button>
               ${/* v2.16 W1 — light/dark toggle, in the header so it is on the main page on every tab. */ renderThemeToggleHtml()}
             </div>
@@ -1851,7 +1851,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
             : edu.highSchoolScore != null
             ? `${esc(cObj.examSystem.name)} Score: ${edu.highSchoolScore}%`
             : `${esc(edu.schoolName || 'School')} · Effort: ${edu.studyEffort}`}</span>
-          ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · on probation: results under 60%, one more weak year ends it':' · game renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · game student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
+          ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · on probation: results under 60%, one more weak year ends it':' · game renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · game student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
           <span class="muted">Academic skill ${Math.round(edu.academicSkill || 0)}/100 · ${esc(edu.languages.join(' · '))}${inSchool&&currentTrack?` · ${esc(currentTrack.label)}`:''}</span>
         </div>
       </div>
@@ -2067,7 +2067,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
         <div>− Social insurance: <strong class="mono">${esc(formatMoney(slip.socialSecurity, S.country))}</strong>/mo <span class="muted">(${(slip.socialPct * 100).toFixed(1)}% of gross ${S.country==='usa'?' · Social Security/Medicare, separate from 401(k)':' · pension '+esc(formatMoney(slip.pensionContribution,S.country))+'/mo'})</span></div>
         <div class="muted">Allowances included in gross</div>
         <div style="margin-top:4px">Net take-home: <strong class="mono text-good">${esc(formatMoney(slip.net, S.country))}</strong>/mo <span class="muted">(${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance${job.workMode === 'overtime' ? ' — overtime is on, so this net includes the overtime pay' : ''})</span></div>
-        <div class="muted" style="margin-top:4px">A mid-career salary in ${esc(cObj.name)} is about ${esc(formatMoney(Math.round(midMonthly), S.country))}/mo — your gross is ${ratio.toFixed(2)}× that, ${esc(verdict)}.</div>
+        <div class="muted" style="margin-top:4px">Game benchmark for a mid-career salary in ${esc(cObj.name)} that year: about ${esc(formatMoney(Math.round(midMonthly), S.country))}/mo (scaled back from the game's 2026 pay tiers, not an official statistic) — your gross is ${ratio.toFixed(2)}× that, ${esc(verdict)}.</div>
         ${homeNote}
         ${slip.employerPension > 0 ? `<div class="muted">Your employer also pays ${esc(formatMoney(slip.employerPension, S.country))}/mo into your pension on top of your gross — never deducted from you.</div>` : ''}
       </div>

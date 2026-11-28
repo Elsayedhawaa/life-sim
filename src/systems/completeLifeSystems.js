@@ -2426,7 +2426,7 @@ export function getMacroEconomicRegime(country, year) {
   if (year >= 2023) {
     return { label: 'AI & Frontier Compute Cycle', propDelta: 0.05, note: 'High premium on STEM, medical specialists & scarce land', tone: 'good' };
   }
-  return { label: 'Balanced Secular Growth Cycle', propDelta: 0.04, note: 'Steady rental yields & wage progression', tone: 'neutral' };
+  return { label: 'Balanced Secular Growth Cycle', propDelta: 0.04, note: 'Steady rental yields & wage progression', tone: 'neutral', generic: true };
 }
 
 export function renovateProperty(S, propId) {

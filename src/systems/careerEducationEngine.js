@@ -1569,7 +1569,7 @@ export function getJobContract(S) {
     leave: job.leave,
     remainingLeave: Math.max(0, job.leave.annualDays - job.leave.usedDays),
     probationMonths, onProbation, contractType, notice, shift, teamSize, directReports,
-    location: `${S.city}, ${getCountry(S.country).name}`
+    location: getCountry(S.country).name
   };
 }
 
@@ -2050,7 +2050,7 @@ export function describeJobOffer(S, job) {
     contract: `Permanent, full-time — ${contract.probationMonths} months' probation`,
     hoursPerWeek: contract.weeklyHours,
     shift: jobShiftLabel(track.industry),
-    location: `${S.city}, ${cObj.name}`,
+    location: cObj.name,
     /* v2.18 purge — only the pension stays per listing (its amounts
        vary with the salary). Medical cover, sick leave and the
        standard annual-leave days are the same for every job in the
