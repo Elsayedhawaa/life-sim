@@ -675,8 +675,11 @@ export function settleHouseholdMonth(S) {
     if (paidThisMonth && pay.net > 0) {
       /* v2.15 W4 — the ledger line says so plainly when pay is cut or
          lifted by a world event, naming the event. */
+      /* v2.29 copy: plural-aware event phrasing (was "while A, B lasts") */
       const salaryNote = salaryMult !== 1
-        ? ` — pay at ${Math.round(salaryMult * 100)}% while ${wEff.activeNames.join(', ')} lasts`
+        ? (wEff.activeNames.length <= 1
+          ? ` — pay at ${Math.round(salaryMult * 100)}% while ${wEff.activeNames.join(', ')} lasts`
+          : ` — pay at ${Math.round(salaryMult * 100)}% while these world events last: ${wEff.activeNames.join(', ')}`)
         : '';
       netDelta += addIncome(pay.net, `Salary — ${job.employer} (${job.title})${duty.grounded?' [ground duty, 50% base pay]':''}${salaryNote}`);
       summary.tax += (pay.incomeTax + pay.socialSecurity);
