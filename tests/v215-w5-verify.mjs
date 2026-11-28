@@ -26,6 +26,7 @@ import {
   recordMemory, getMemories, circlePeople, MEMORY_CAP, FAVOUR_MEMORY_KINDS, BETRAYAL_MEMORY_KINDS,
 } from '../src/systems/npcMemory.js';
 import { renderPeopleTabHtml } from '../src/ui/views.js';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 
 let pass = 0;
 let fail = 0;
@@ -56,6 +57,10 @@ check('dad-loan chain has two mutually exclusive terminal branches',
 console.log('§2 30 lives birth->52: resolved threads never re-queue');
 const COUNTRIES = ['egy', 'sau', 'uae', 'gbr', 'usa', 'deu', 'can', 'egy', 'sau', 'uae', 'jpn', 'ind', 'bra', 'fra', 'aus'];
 const TIERS = ['struggling', 'working', 'middle', 'upper_middle', 'wealthy'];
+/* HARNESS (restartable runner, verification unchanged): 30 lives is the
+   long pole, so per-life accumulators checkpoint to /tmp and a sandbox
+   restart resumes at the next life instead of rerunning. */
+const CKPT = '/tmp/v215-w5-ckpt.json';
 let livesRun = 0;
 let resolvedTotal = 0;
 let choiceResolved = 0;
@@ -63,7 +68,21 @@ let timeoutResolved = 0;
 let requeues = 0;
 let dadBothBranches = 0;
 let chainsStarted = 0;
-for (let i = 0; i < 30; i++) {
+let startI = 0;
+let s2done = false;
+try {
+  const c = JSON.parse(readFileSync(CKPT, 'utf8'));
+  if (c && c.acc) {
+    ({ livesRun, resolvedTotal, choiceResolved, timeoutResolved, requeues, dadBothBranches, chainsStarted } = c.acc);
+    startI = c.nextI || 0;
+    s2done = !!c.s2done;
+  }
+} catch {}
+const saveCkpt = (nextI, done) => writeFileSync(CKPT, JSON.stringify({
+  nextI, s2done: done,
+  acc: { livesRun, resolvedTotal, choiceResolved, timeoutResolved, requeues, dadBothBranches, chainsStarted },
+}));
+for (let i = startI; !s2done && i < 30; i++) {
   const S = createNewLifeState({
     seed: 1000 + i * 37,
     country: COUNTRIES[i % COUNTRIES.length],
@@ -94,7 +113,9 @@ for (let i = 0; i < 30; i++) {
   chainsStarted += Object.keys(S.eventFiredTurns || {}).filter((id) => CHAIN_INDEX.chains.has(id)).length;
   const sc = S.sceneCounts || {};
   if ((sc.ev_family_dad_loan_repaid_l2 || 0) >= 1 && (sc.ev_family_dad_loan_unpaid_l2 || 0) >= 1) dadBothBranches++;
+  saveCkpt(i + 1, false);
 }
+if (!s2done) saveCkpt(30, true);
 console.log(`  lives: ${livesRun}, chains started: ${chainsStarted}, threads resolved: ${resolvedTotal} (choice ${choiceResolved}, timeout ${timeoutResolved}), re-queues after resolution: ${requeues}, dad-loan both-branches lives: ${dadBothBranches}`);
 check('a resolved thread never re-queues in 30 lives', requeues === 0, `${requeues} re-queues`);
 check('the dad-loan repaid and unpaid endings never both fire', dadBothBranches === 0, `${dadBothBranches} lives`);
@@ -273,4 +294,5 @@ console.log('§8 mutually exclusive branches');
 }
 
 console.log(`\nW5 verify: ${pass} passed, ${fail} failed`);
+rmSync(CKPT, { force: true });
 process.exit(fail ? 1 : 0);
