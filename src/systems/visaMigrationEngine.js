@@ -98,6 +98,9 @@ export function transitionResidency(S, toKind, opts = {}) {
   const res = S.legal.residency;
   if (!RESIDENCY_KINDS.includes(toKind)) return { ok: false, msg: `Unknown residency kind: ${toKind}` };
   const fromKind = res.kind;
+  /* v2.31: remember the FROM permit's name before it is overwritten — a
+     Chancenkarte holder's journal should not say "post study work". */
+  const fromLabel = res.permitName || String(fromKind).replace(/_/g, ' ');
   if (fromKind === toKind && !opts.force) return { ok: true, changed: false };
   /* A citizen of country A takes a work visa / iqama in country B — that is
      the whole expat model. The only blocked move is a citizen taking a visa
@@ -128,7 +131,7 @@ export function transitionResidency(S, toKind, opts = {}) {
     ? `No permanent residency route exists for expats in ${getCountry(S.country).name} — legal years here never convert to PR or citizenship.`
     : null;
   if (!opts.silent) {
-    recordJournal(S, `Residency status: ${String(fromKind).replace(/_/g, ' ')} → ${String(toKind).replace(/_/g, ' ')}${res.permitName ? ` (${res.permitName})` : ''}.`, 'visa');
+    recordJournal(S, `Residency status: ${fromLabel} → ${String(toKind).replace(/_/g, ' ')}${res.permitName ? ` (${res.permitName})` : ''}.`, 'visa');
   }
   return { ok: true, changed: true, from: fromKind, to: toKind };
 }

@@ -1794,8 +1794,15 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
       }
     } else {
       const newKind = (S.country === 'sau' || S.country === 'uae') ? 'gulf_iqama' : 'work_visa';
+      /* GAME DESIGN (mine, unsourced) v2.31: the EU Blue Card is not any German
+         work visa — it needs the real salary bar (2024 anchors: 45,300 EUR/yr
+         standard, 41,042 EUR/yr for shortage tracks), era-scaled like the UK
+         branch above. Below the bar the correct step is a plain German work visa. */
+      const deuBlueCardBar = S.country === 'deu'
+        ? eraSalary(['medicine', 'nursing', 'teaching', 'engineering', 'software', 'pharma'].includes(jobOffer.track) ? 41042 : 45300, 'deu', S.year)
+        : 0;
       transitionResidency(S, newKind, {
-        permitName: (S.country === 'sau') ? 'Saudi Work Iqama' : (S.country === 'uae') ? 'UAE Residence Visa' : (S.country === 'deu' ? 'German EU Blue Card' : `${getCountry(S.country).adjective} Skilled Work Visa`),
+        permitName: (S.country === 'sau') ? 'Saudi Work Iqama' : (S.country === 'uae') ? 'UAE Residence Visa' : (S.country === 'deu' ? ((gross * 12) >= deuBlueCardBar ? 'German EU Blue Card' : 'German Work Visa (below the EU Blue Card salary bar)') : `${getCountry(S.country).adjective} Skilled Work Visa`),
         sponsorName: jobOffer.employer,
         sponsorArchetype: 'fair',
         expiresYear: S.year + 2,

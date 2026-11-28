@@ -138,6 +138,10 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
   return {
     title,
     kind,
+    /* v2.31: freeze the currency at build time. A card built before a
+       country move used to re-render its old-currency amounts with the new
+       country's symbol (July UK payslip shown as EUR after landing in DE). */
+    country: S.country,
     cashDelta,
     cashBalance: after.cash,
     savingsDelta,
@@ -162,11 +166,12 @@ function signedMoney(delta, country) {
 export function renderTurnResultCardHtml(S, uiState) {
   const r = uiState && uiState.turnResult;
   if (!r) return '';
+  const rc = r.country || S.country;
 
   const moneyBits = [];
   if (r.cashDelta !== 0 || r.moneyLines.length > 0 || (r.fxLines || []).length) {
     const netCls = r.cashDelta > 0 ? 'text-good' : r.cashDelta < 0 ? 'text-bad' : '';
-    const netTxt = r.cashDelta === 0 ? '±0' : signedMoney(r.cashDelta, S.country);
+    const netTxt = r.cashDelta === 0 ? '±0' : signedMoney(r.cashDelta, rc);
     const shown = r.moneyLines.slice(0, 6);
     const more = r.moneyLines.length - shown.length;
     moneyBits.push(`
@@ -175,7 +180,7 @@ export function renderTurnResultCardHtml(S, uiState) {
         ${r.cashDelta !== 0 || r.moneyLines.length || !(r.fxLines || []).length ? `<div class="muted">Cash change</div>
         <div class="trc-net mono ${netCls}">${esc(netTxt)}</div>` : ''}
         ${shown.length ? `<ul class="trc-lines">
-          ${shown.map(l => `<li><span>${esc(l.label)}</span><span class="mono ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, S.country))}</span></li>`).join('')}
+          ${shown.map(l => `<li><span>${esc(l.label)}</span><span class="mono ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, rc))}</span></li>`).join('')}
           ${more > 0 ? `<li class="muted">and ${more} more movement${more === 1 ? '' : 's'}</li>` : ''}
         </ul>` : ''}
       </div>`);
@@ -199,13 +204,13 @@ export function renderTurnResultCardHtml(S, uiState) {
   const noteBits = [];
   if (S.player.age >= 18 && num(r.cashBalance) <= 0) {
     noteBits.push(`<div class="trc-note text-bad">${r.cashBalance < 0
-      ? `Cash shortfall: ${esc(formatMoney(Math.abs(r.cashBalance), S.country))}. Being overdrawn lowers your credit score and raises stress each month. Cut costs, earn money or sell assets.`
+      ? `Cash shortfall: ${esc(formatMoney(Math.abs(r.cashBalance), rc))}. Being overdrawn lowers your credit score and raises stress each month. Cut costs, earn money or sell assets.`
       : 'No cash left. Paid activities need cash; free activities are still available.'}</div>`);
   }
   if (r.moneyLines.some(l => /Monthly (housing|living costs|debt payments|family support)/.test(l.label))) {
     noteBits.push('<span title="Bills already deducted." aria-label="Information">ⓘ</span>');
   }
-  if (r.wentWithout > 0) noteBits.push(`<div class="trc-note text-bad">You are at your credit limit, so about ${esc(formatMoney(r.wentWithout, S.country))} of this month's costs went unpaid. You went without, and your health, happiness and calm take the hit. This is not added to your debt. ${S.year <= (S.money?.bankruptUntilYear ?? -1) ? `Game relief is already in use, so new credit is closed until ${esc(String(S.money.bankruptUntilYear + 1))}: only earning or selling something helps.` : 'Game cash relief clears the debt but blocks new credit for seven years, and it is offered again each year while you stay this deep. Work and sales are in the Career and Finance tabs.'}</div>`);
+  if (r.wentWithout > 0) noteBits.push(`<div class="trc-note text-bad">You are at your credit limit, so about ${esc(formatMoney(r.wentWithout, rc))} of this month's costs went unpaid. You went without, and your health, happiness and calm take the hit. This is not added to your debt. ${S.year <= (S.money?.bankruptUntilYear ?? -1) ? `Game relief is already in use, so new credit is closed until ${esc(String(S.money.bankruptUntilYear + 1))}: only earning or selling something helps.` : 'Game cash relief clears the debt but blocks new credit for seven years, and it is offered again each year while you stay this deep. Work and sales are in the Career and Finance tabs.'}</div>`);
   if (r.sceneWaiting) noteBits.push(`<div class="trc-note">A decision is waiting for you below.</div>`);
   if (r.gameOver) noteBits.push(`<div class="trc-note">This life has ended.</div>`);
   if (quiet) noteBits.push(`<div class="trc-note muted">A quiet one. Nothing changed.</div>`);
@@ -217,7 +222,7 @@ export function renderTurnResultCardHtml(S, uiState) {
         <button type="button" class="trc-close" data-action="dismiss-turn-result" aria-label="Dismiss">×</button>
       </div>
       ${moneyBits.join('')}
-      ${S.player.age >= 18 ? `<div class="trc-note">Cash left: <strong class="mono ${r.cashBalance < 0 ? 'text-bad' : ''}">${esc(formatMoney(num(r.cashBalance), S.country))}</strong></div>` : ''}
+      ${S.player.age >= 18 ? `<div class="trc-note">Cash left: <strong class="mono ${r.cashBalance < 0 ? 'text-bad' : ''}">${esc(formatMoney(num(r.cashBalance), rc))}</strong></div>` : ''}
       ${vitalsBit}
       ${extraBit}
       ${storyBit}
