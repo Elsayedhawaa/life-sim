@@ -320,6 +320,9 @@ export function countryLevelNarrative(text,S){
       if(/^\s*\(/.test(after))return m;
       if(/^(?:['\u2019]s)?\s+[\p{Lu}&]/u.test(after.replace(/^,/,'\u0000'))&&!/^,/.test(after))return m;
       const before=str.slice(0,start);
+      /* same fix, kinship lines: 'Your father Austin found a new job' —
+         a family role right before the token marks a person. */
+      if(/(?:father|mother|brother|sister|sibling|son|daughter|wife|husband|uncle|aunt|grandmother|grandfather|grandma|grandpa|cousin|nephew|niece|friend|partner|colleague|boss|neighbou?r|Dr|Mr|Ms|Mrs)\s+$/i.test(before))return m;
       const pm=before.match(/(\p{L}[\p{L}.'&-]*)\s+(in|of|at)\s+$/u);
       if(pm){ const wb=before.slice(0,before.length-pm[0].length); const sentenceStart=!/\p{L}/u.test(wb.slice(-2).replace(/\s/g,''))||/[.!?:\u2014\u2013]\s*$/.test(wb)||wb.trim()===''; if(isCap(pm[1])&&!sentenceStart)return m; }
       return pre+country;

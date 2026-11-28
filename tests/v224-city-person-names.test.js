@@ -23,3 +23,8 @@ assert.ok(out.includes('Born in United States in 1998'), 'the place still rewrit
 assert.equal(countryLevelNarrative('He studies at Cairo University now', S), 'He studies at Cairo University now');
 
 console.log('PASS v224-city-person-names');
+
+// Kinship lines: 'Your father Austin found a new job' keeps the name too.
+assert.equal(countryLevelNarrative('Your father Austin found a new job as an accountant in New York.', S), 'Your father Austin found a new job as an accountant in United States.');
+assert.equal(countryLevelNarrative('Your grandmother came to stay for a week.', S), 'Your grandmother came to stay for a week.');
+console.log('PASS v224-city-person-names kinship');
