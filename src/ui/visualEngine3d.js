@@ -1523,7 +1523,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
         </div>
       </details>
 
-      ${style ? `<div style="padding:8px;background:#f6efdf;border-radius:12px;margin-bottom:12px"><img src="assets/homes/${style.art}" alt="${escAttr(style.name)} fictional exterior illustration" style="width:100%;max-height:330px;object-fit:contain"><p class="muted" style="font-size:.8rem;margin:4px">${escAttr(style.name)} <span title="Fictional illustration, not an exact address." aria-label="Information">ⓘ</span></p></div>` : `<div class="vis3d-stage">
+      ${style ? `<div style="padding:8px;background:#f6efdf;border-radius:12px;margin-bottom:12px"><img decoding="async" src="assets/homes/${style.art}" alt="${escAttr(style.name)} fictional exterior illustration" style="width:100%;max-height:330px;object-fit:contain"><p class="muted" style="font-size:.8rem;margin:4px">${escAttr(style.name)} <span title="Fictional illustration, not an exact address." aria-label="Information">ⓘ</span></p></div>` : `<div class="vis3d-stage">
         <canvas
           data-canvas3d="home"
           data-spec="${specJson}"

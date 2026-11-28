@@ -2986,6 +2986,6 @@ export function tickMegaSystemsMonthly(S) {
 
 export function restoreInformationScene(S,saved){
  const labels={business_quit_notice:'Acknowledge',shop_compare:'Done comparing',shop_ask:'Thanks, close advice',card_limit:'Done',trip_compare:'Done comparing'};
- if(!Object.hasOwn(labels,saved?.baseId)||typeof saved.title!=='string'||typeof saved.text!=='string')return null;
+ if(!Object.prototype.hasOwnProperty.call(labels,saved?.baseId)||typeof saved.title!=='string'||typeof saved.text!=='string')return null; /* v2.33: hasOwnProperty.call form, absent-ES2022-safe for iOS Safari <15.4 */
  return{...saved,choices:[{label:labels[saved.baseId],effect:()=>{}}]};
 }

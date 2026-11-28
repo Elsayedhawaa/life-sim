@@ -1290,7 +1290,7 @@ export function employerCandidates(country,year,trackId,industry){
  const sector=JOB_EMPLOYER_SECTORS[trackId]||industry||trackId;
  const pool=V1_COMPANIES_BY_COUNTRY?.[country]?.[sector]||[];
  // Exact catalog track is usable only when its occupation is the same.
- const direct=Object.hasOwn(CAREER_TRACKS,trackId)?getEmployersFor(country,trackId):[];
+ const direct=Object.prototype.hasOwnProperty.call(CAREER_TRACKS,trackId)?getEmployersFor(country,trackId):[]; /* v2.33: hasOwnProperty.call form, absent-ES2022-safe for iOS Safari <15.4 */
  const extra=(EXTRA_REAL_COMPANIES||[]).filter(c=>c.country===country&&(c.industry===sector||c.industry===trackId)&&(!c.founded||c.founded<=year)).map(c=>c.name);
  let names=[...new Set([...direct,...pool.filter(c=>(!c.founded||c.founded<=year)&&(!c.availableFrom||c.availableFrom<=year)).map(c=>c.name),...extra])].filter(n=>n&&!SLOP_COMPANY_RE.test(n)&&!/^Frontier AI Lab/i.test(n));
  if(['engineering','civil_eng','urban_masterplan','real_estate_dev'].includes(trackId))names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t/i.test(n));

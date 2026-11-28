@@ -282,7 +282,7 @@ function renderThemeToggleHtml() {
 function renderEditorialBannerHtml(imgFile, caption) {
   return `
     <div class="editorial-banner">
-      <img src="assets/banners/${imgFile}" alt="${esc(caption)}" loading="eager">
+      <img decoding="async" src="assets/banners/${imgFile}" alt="${esc(caption)}" loading="eager">
       <span class="editorial-banner-caption">${esc(caption)}</span>
     </div>
   `;
@@ -646,7 +646,7 @@ export function renderNavTabsHtml(S, activeTab) {
     <nav class="nav-tabs nav-tabs-illustrated" aria-label="Primary sections">
       ${tabs.map(t => `
         <button type="button" class="nav-tab-btn ${activeTab === t.id ? 'active' : ''}" data-action="switch-tab" data-tab="${t.id}">
-          <img class="nav-tile-art" src="assets/banners/${esc(navArt[t.id])}" alt="" width="128" height="62" loading="eager">
+          <img decoding="async" class="nav-tile-art" src="assets/banners/${esc(navArt[t.id])}" alt="" width="128" height="62" loading="eager">
           <span>${t.label}</span>
           ${t.badge ? `<span class="tab-badge">${t.badge}</span>` : ''}
         </button>
@@ -3050,7 +3050,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
                       const valueTxt = o.valueAdd > 1 ? `home value +${Math.round((o.valueAdd - 1) * 100)}%` : 'home value unchanged';
                       return `
                       <div class="furnish-card">
-                        <div class="furnish-art"><img src="${esc(o.drawing)}" alt="${esc(o.styleName)} style for the ${esc(rm.name)}" loading="lazy"></div>
+                        <div class="furnish-art"><img decoding="async" src="${esc(o.drawing)}" alt="${esc(o.styleName)} style for the ${esc(rm.name)}" loading="lazy"></div>
                         <div class="furnish-body">
                           <div class="furnish-name">${esc(o.styleName)}</div>
                           <p class="furnish-desc">${esc(o.description)}</p>
@@ -3385,7 +3385,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
   return `
     ${renderEditorialBannerHtml(selUnit.shape === 'chalet' ? 'coastal_summer_chalet_ink.jpg' : pickDynamicBanner(S, 'realestate', 'compounds'), `${mktCountryObj.name} Real Estate, Gated Compounds & National Housing`)}
-    ${propMarket==='usa'?`<div class="card"><img src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalCost(RURAL_CABIN.price2026,'usa',S.year),S.country))}</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p><button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalCost(RURAL_CABIN.price2026,'usa',S.year)?'':'disabled'}>Buy cabin</button></div>`:''}
+    ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalCost(RURAL_CABIN.price2026,'usa',S.year),S.country))}</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p><button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalCost(RURAL_CABIN.price2026,'usa',S.year)?'':'disabled'}>Buy cabin</button></div>`:''}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('realestate', 18)} Real Compounds, Districts & National Housing (${esc(mktCountryObj.name)})</h2>
@@ -3397,7 +3397,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         ` : `<span class="hud-pill">${allDevs.length} Developments</span>`}
       </div>
 
-      ${LOCAL_PROPERTY_STYLES.some(p=>p.country===propMarket)?`<div class="local-property-styles" style="margin:12px 0"><h3>Homes by local style</h3><p class="muted" style="font-size:.83rem">Choose a home style</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">${LOCAL_PROPERTY_STYLES.filter(p=>p.country===propMarket).map(p=>`<button type="button" class="btn" data-action="choose-property-style" data-unit="${p.id}" style="display:flex;flex-direction:column;align-items:stretch;text-align:left;white-space:normal;padding:8px;background:#faf5e9;border:${selUnit.id===p.id?'2px solid #9a523c':'1px solid #d4c7ae'}"><img src="assets/homes/${p.art}" alt="${esc(p.name)}" style="width:100%;height:145px;object-fit:contain"><strong style="font-size:.85rem">${esc(p.name)}</strong><span class="muted" style="font-size:.76rem">${p.area} m² indoor${outdoorAreaSummary(p)?` · ${outdoorAreaSummary(p)}`:''} · ${p.rooms===1?'Studio':`${p.rooms-1} bedroom${p.rooms>2?'s':''}`}</span></button>`).join('')}</div></div>`:''}
+      ${LOCAL_PROPERTY_STYLES.some(p=>p.country===propMarket)?`<div class="local-property-styles" style="margin:12px 0"><h3>Homes by local style</h3><p class="muted" style="font-size:.83rem">Choose a home style</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">${LOCAL_PROPERTY_STYLES.filter(p=>p.country===propMarket).map(p=>`<button type="button" class="btn" data-action="choose-property-style" data-unit="${p.id}" style="display:flex;flex-direction:column;align-items:stretch;text-align:left;white-space:normal;padding:8px;background:#faf5e9;border:${selUnit.id===p.id?'2px solid #9a523c':'1px solid #d4c7ae'}"><img decoding="async" src="assets/homes/${p.art}" alt="${esc(p.name)}" style="width:100%;height:145px;object-fit:contain"><strong style="font-size:.85rem">${esc(p.name)}</strong><span class="muted" style="font-size:.76rem">${p.area} m² indoor${outdoorAreaSummary(p)?` · ${outdoorAreaSummary(p)}`:''} · ${p.rooms===1?'Studio':`${p.rooms-1} bedroom${p.rooms>2?'s':''}`}</span></button>`).join('')}</div></div>`:''}
       <div class="catalog-filter-bar">
         <select class="filter-select" data-filter="reUnitId" aria-label="Unit Type">
           ${getPropertyUnits(propMarket).map(u => `<option value="${u.id}" ${u.id === selUnit.id ? 'selected' : ''}>${esc(u.name)} (${u.area}m² · ${u.shape})</option>`).join('')}
@@ -4802,7 +4802,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
   };
   const destImgFor = (v) => v.pilgrimage ? 'pilgrimage_travel.jpg'
     : (DEST_IMG_BY_ID[v.id] || DEST_IMG_BY_REGION[v.region] || 'airport_departure_terminal_ink.jpg');
-  const destImgHtml = (v) => `<img src="assets/banners/${destImgFor(v)}" alt="${esc(v.name)}" loading="lazy" style="width:72px;height:54px;object-fit:cover;border-radius:8px;flex-shrink:0">`;
+  const destImgHtml = (v) => `<img decoding="async" src="assets/banners/${destImgFor(v)}" alt="${esc(v.name)}" loading="lazy" style="width:72px;height:54px;object-fit:cover;border-radius:8px;flex-shrink:0">`;
 
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'travel'), (['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Pilgrimages, Airport Departures & World Destinations' : 'Airport Departures & World Destinations'))}
@@ -5269,7 +5269,7 @@ export function renderNewLifePreviewInnerHtml(d = {}) {
   const tier = FAMILY_TIERS[d.familyTier] ? d.familyTier : 'middle';
   const banner = { egy: 'cairo_nile_felucca_ink.jpg', che: 'switzerland_alps_lake_ink.jpg', swe: 'sweden_stockholm_archipelago_ink.jpg', tur: 'turkey_istanbul_bosphorus_ink.jpg', sau: 'city_gulf_skyline.jpg', uae: 'city_gulf_skyline.jpg', qat: 'city_gulf_skyline.jpg', kwt: 'city_gulf_skyline.jpg', jpn: 'east_asia_skyline_ink.jpg', sgp: 'east_asia_skyline_ink.jpg' }[country] || 'city_europe_west.jpg';
   const old = year <= 1985;
-  const tile = (file, alt, cap) => `<figure style="margin:0;flex:1;min-width:88px"><img src="assets/banners/${file}" alt="${esc(alt)}" loading="eager" style="width:100%;height:74px;object-fit:cover;border-radius:8px"><figcaption class="muted" style="font-size:0.78rem;margin-top:2px">${esc(cap)}</figcaption></figure>`;
+  const tile = (file, alt, cap) => `<figure style="margin:0;flex:1;min-width:88px"><img decoding="async" src="assets/banners/${file}" alt="${esc(alt)}" loading="eager" style="width:100%;height:74px;object-fit:cover;border-radius:8px"><figcaption class="muted" style="font-size:0.78rem;margin-top:2px">${esc(cap)}</figcaption></figure>`;
   return tile(banner, getCountry(country).name, getCountry(country).name)
     + tile(old ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg', old ? 'An older era street' : 'A modern city', `Born ${year}`)
     + tile('family_hearth_home_ink.jpg', FAMILY_TIERS[tier].label, FAMILY_TIERS[tier].label);

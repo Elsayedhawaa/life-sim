@@ -862,8 +862,13 @@ body {
   bottom: 0;
   left: 0;
   right: 0;
-  background: rgba(243, 239, 230, 0.92);
-  backdrop-filter: blur(10px);
+  /* v2.33: frosted-glass background blur removed from the always-on-screen
+     dock. On iOS Safari a fixed blurred background forces a re-blur of
+     everything behind it on every scroll frame (the modal backdrop blur was
+     removed earlier for the same reason). A near-opaque background keeps
+     the same look without the per-frame blur. (GAME DESIGN (mine,
+     unsourced) v2.33: 0.92 -> 0.98 opacity, no frosted glass.) */
+  background: rgba(243, 239, 230, 0.98);
   border-top: 1px solid var(--line-strong);
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   z-index: 500;
@@ -1453,7 +1458,7 @@ html[data-theme="dark"],
 #app[data-theme="dark"] .doc-stamp-bad { background: rgba(232, 103, 90, 0.14); color: #F08A7D; }
 #app[data-theme="dark"] .doc-contract { background: var(--bg-card); }
 #app[data-theme="dark"] .doc-slip { background: var(--bg-subtle); }
-#app[data-theme="dark"] .bottom-dock { background: rgba(27, 24, 21, 0.92); }
+#app[data-theme="dark"] .bottom-dock { background: rgba(27, 24, 21, 0.98); } /* v2.33: matches the light-dock blur removal */
 #app[data-theme="dark"] .form-field input,
 #app[data-theme="dark"] .form-field select { background: var(--bg-canvas); }
 #app[data-theme="dark"] .catalog-filter-bar { background: var(--bg-subtle); }

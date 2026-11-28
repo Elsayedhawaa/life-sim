@@ -64,6 +64,10 @@ execFileSync(
     '--bundle',
     '--format=iife',
     '--minify',
+    /* v2.33: es2020 target so logical assignment (??=, ||=) and other ES2021+
+       syntax is transpiled down for older iOS Safari (??= needs iOS 14+;
+       es2020 keeps the bundle parseable everywhere the game might open). */
+    '--target=es2020',
     `--outfile=${OUT_FILE}`,
   ],
   { cwd: ROOT, stdio: 'inherit' }
