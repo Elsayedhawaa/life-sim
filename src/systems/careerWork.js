@@ -85,6 +85,10 @@ function skillLevelOrInit(S, skillId, trackId) {
   if (!rec) {
     const trackExp = (S.career.trackExperience && S.career.trackExperience[trackId]) || 0;
     rec = { level: clamp(45 + Math.min(30, trackExp * 2), 0, 100), lastUsedIdx: monthIdx(S) };
+    /* v2.24: keep the readable label on the record — a craft_ id strips
+       its separators, so 'Aviation Pilot' is unrecoverable from the id. */
+    const tpl = templateForTrack(trackId);
+    rec.label = tpl ? tpl.t.skillLabel : `${prettyTrack(trackId)} work`;
     S.career.workSkills[skillId] = rec;
   }
   return rec.level;
@@ -255,6 +259,9 @@ export const CAREER_WORK_TEMPLATES = {
 
 /* V1 deep tracks and common aliases onto the twelve templates above. */
 export const CAREER_WORK_ALIASES = {
+  /* v2.24: the v2.21 pilot track was missing here, so pilots drew the
+     generic template and an unreadable 'Aviationpilot work' skill label. */
+  aviation_pilot: 'aviation',
   surgery: 'medicine', pediatrics: 'medicine', cardiology: 'medicine', dentistry: 'medicine',
   psychology: 'medicine', veterinary: 'medicine', physiotherapy: 'medicine', pharmacy: 'medicine',
   tech: 'software', web_development: 'software', mobile_app_development: 'software',
@@ -605,8 +612,16 @@ export function renderCareerWorkHtml(S) {
   ensureCareerWork(S);
   const work = S.career.currentWork;
   const last = S.career.lastWork;
+  /* v2.24: a legacy record can predate stored labels and carry a
+     separator-stripped craft_ id ('Aviationpilot work'); when it is the
+     current job's own track skill, re-derive the label from the track. */
+  const currentCraftId = job.track ? `craft_${String(job.track).replace(/[^a-z0-9]/gi, '').toLowerCase()}` : null;
   const skills = Object.entries(S.career.workSkills || {})
-    .map(([id, rec]) => ({ id, level: Math.round(rec.level) }))
+    .map(([id, rec]) => ({
+      id,
+      level: Math.round(rec.level),
+      label: rec.label || (id === currentCraftId ? `${prettyTrack(job.track)} work` : workSkillLabel(id))
+    }))
     .sort((a, b) => b.level - a.level)
     .slice(0, 4);
   const achievements = (S.career.workAchievements || []).slice(-3).reverse();
@@ -632,6 +647,6 @@ export function renderCareerWorkHtml(S) {
         <div class="muted">No open piece of work right now — the next one arrives with the new month.</div>`}
         ${last && last.status === 'done' ? `<div class="muted" style="margin-top:6px">Last finished: ${esc(last.title)} — ${esc(last.outcome)}.</div>` : ''}
         ${achievements.length ? `<div style="margin-top:8px"><strong>Visible wins (${S.career.workAchievementCount}):</strong> ${achievements.map((a) => `<div class="muted">· ${esc(a.label)} (${a.year})</div>`).join('')}</div>` : ''}
-        ${skills.length ? `<div class="muted" style="margin-top:6px">Skills that grow by doing: ${skills.map((s) => `${esc(workSkillLabel(s.id))} ${s.level}%`).join(' · ')} — a skill you never use falls a little every month.</div>` : ''}
+        ${skills.length ? `<div class="muted" style="margin-top:6px">Skills that grow by doing: ${skills.map((s) => `${esc(s.label)} ${s.level}%`).join(' · ')} — a skill you never use falls a little every month.</div>` : ''}
       </div>`;
 }
