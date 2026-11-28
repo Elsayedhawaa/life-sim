@@ -9,7 +9,7 @@
    Tiers: upper_middle, wealthy, very_wealthy. Every other tier is untouched.
    ========================================================================== */
 import { recordJournal, walletMove, queueScene } from '../core/schema.js';
-import { eraLocalCost, usdRate, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
+import { eraLocalCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
 import { estateChargePlan } from './companyEstate.js';
 import { formatMoney, getCountry } from '../data/countries.js';
 import { CARS_MEGA_CATALOG, CAR_COLORS, carSoldInCountry } from '../data/megaCarsAndShop.js';
@@ -69,10 +69,21 @@ function hash01(S, salt) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/* A 2026-USD anchor in this country's money, priced for `year`. */
+/* A 2026-USD anchor in this country's money, priced for `year`.
+   Scaled by the country's cost level vs the US — the same basket share
+   the game prices events with (economy.js eraUsdCost), so a fortune
+   buys the same LOCAL lifestyle everywhere. Raw FX made a US-anchored
+   "upper middle" fortune absurdly rich in low-cost countries: an
+   Egyptian upper-middle family drew ~837k EGP/month (~$15k, top
+   0.01%) and a child's allowance (~38k EGP) beat a senior engineer's
+   salary. With the basket share they draw ~84k EGP/month and the
+   allowance ~3.8k — upper-middle for Egypt. The US is unchanged.
+   GAME DESIGN (mine, unsourced): wealth follows the same
+   local-purchasing rule as prices. Cars are exempt by construction —
+   they are picked from the catalog in USD (carTargetUsd) and priced
+   by the showroom quote, never converted here. */
 export function fortuneLocal(S, usd2026, year = S.year) {
-  const local2026 = usd2026 * usdRate(S.country, 2026);
-  return eraLocalCost(local2026, S.country, year);
+  return eraUsdCost(usd2026, S.country, year);
 }
 
 export function hasFortune(S) { return !!S && FORTUNE_TIERS.includes(S.familyTier); }

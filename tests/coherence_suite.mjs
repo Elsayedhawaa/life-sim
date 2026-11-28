@@ -273,9 +273,13 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   /* Pets, Insurance, Wasta/Family Meal, and Estate Will (Wasiyyah + Sharia 2:1 Al-Fara'id) */
   const petRes = adoptCompanionPet(S, 'cat_mau', 'Mishmish');
   if (!petRes.ok || S.pets.length !== 1) throw new Error('Pet adoption failed: ' + petRes.msg);
-  toggleInsurancePolicy(S, 'health');
-  toggleInsurancePolicy(S, 'auto');
-  toggleInsurancePolicy(S, 'home');
+  /* Activate-if-needed, not blind toggles: an earlier step (a car
+     purchase flow) can legitimately arrive with a policy already
+     active; flipping it off then fails the check below. The intent is
+     that all three ACTIVATE. */
+  if (!S.insurance.health) toggleInsurancePolicy(S, 'health');
+  if (!S.insurance.auto) toggleInsurancePolicy(S, 'auto');
+  if (!S.insurance.home) toggleInsurancePolicy(S, 'home');
   if (!S.insurance.health || !S.insurance.auto || !S.insurance.home) throw new Error('Insurance toggle failed');
   const willRes = setEstateWillPlan(S, 25);
   if (!willRes.ok || S.willPlan.charityPct !== 25) throw new Error('Will Wasiyyah failed: ' + willRes.msg);
