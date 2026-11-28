@@ -39,3 +39,21 @@ assert.ok(/Savings Circle/.test(res.msg), 'UK under-age refusal should say Savin
 assert.ok(!/Gam'iya/.test(res.msg));
 
 console.log('v2.26 arabic-terms pass: Egypt/Arab wording gated by country, no leaks in shared paths');
+
+// v2.27: estate-will wording must not leak Wasiyyah/Sadaqah outside Sharia contexts.
+import { setEstateWillPlan } from '../src/systems/completeLifeSystems.js';
+const uk = createNewLifeState({ country: 'gbr', seed: 9 });
+ensureExtendedState(uk);
+uk.player.age = 30;
+uk.player.religion = 'christian';
+const w = setEstateWillPlan(uk, 25);
+assert.equal(w.ok, true);
+assert.ok(!/Wasiyyah|Sadaqah/.test(w.msg), 'UK Christian will msg must not use Wasiyyah/Sadaqah: ' + w.msg);
+assert.ok(!/Wasiyyah|Sadaqah/.test(uk.journal[uk.journal.length - 1].text), 'UK journal must not use Wasiyyah/Sadaqah');
+const eg = createNewLifeState({ country: 'egy', seed: 9 });
+ensureExtendedState(eg);
+eg.player.age = 30;
+eg.player.religion = 'muslim';
+const w2 = setEstateWillPlan(eg, 25);
+assert.ok(/Wasiyyah/.test(w2.msg), 'Egypt Muslim will keeps Wasiyyah: ' + w2.msg);
+console.log('v2.27 estate-will wording pass: Sharia terms gated, generic elsewhere');

@@ -4028,10 +4028,11 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         `}
       </div>
 
+      ${/* v2.27 GAME DESIGN (mine, unsourced): Wasiyyah/Sadaqah wording only for Muslim players in Sharia-explainer countries */ ''}
       <div class="card">
         <div class="section-head">
-          <h3>Insurance Policies &amp; Estate Will / Wasiyyah</h3>
-          <span class="hud-pill">${S.willPlan?.draftedYear ? `Will Notarized (${S.willPlan.charityPct}% Sadaqah)` : 'Statutory Default'}</span>
+          <h3>Insurance Policies &amp; Estate Will${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? ' / Wasiyyah' : ''}</h3>
+          <span class="hud-pill">${S.willPlan?.draftedYear ? `Will Notarized (${S.willPlan.charityPct}% ${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? 'Sadaqah' : 'Charity'})` : 'Statutory Default'}</span>
         </div>
         <div class="muted" style="margin-bottom:8px">Protect against sudden ER hospitalization, traffic collisions, and burst-pipe home water damage:</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
@@ -4056,7 +4057,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             ${[0, 10, 25, 33].map(pct => `
               <button class="btn btn-sm ${(S.willPlan?.charityPct || 0) === pct ? 'btn-navy' : ''}" data-action="set-will" data-pct="${pct}">
-                ${pct === 0 ? '100% Heirs (0% Charity)' : `${pct}% Sadaqah / Charity`}
+                ${pct === 0 ? '100% Heirs (0% Charity)' : (['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? `${pct}% Sadaqah / Charity` : `${pct}% Charity`)}
               </button>
             `).join('')}
           </div>

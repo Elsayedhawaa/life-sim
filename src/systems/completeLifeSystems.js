@@ -2401,6 +2401,9 @@ export function toggleInsurancePolicy(S, policyKey) {
 export function setEstateWillPlan(S, charityPct = 0) {
   ensureExtendedState(S);
   const pct = clamp(Number(charityPct) || 0, 0, 33); // Sharia Wasiyyah cap 1/3 (33%)!
+  /* GAME DESIGN (mine, unsourced) v2.27: Wasiyyah/Sadaqah wording only for Muslim
+     players in countries whose estate explainer uses Sharia Al-Fara'id. */
+  const shariaEstate = ['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim';
   S.willPlan.charityPct = pct;
   S.willPlan.draftedYear = S.year;
   if(!S.willPlan.reputationAwarded){
@@ -2410,11 +2413,13 @@ export function setEstateWillPlan(S, charityPct = 0) {
   recordJournal(
     S,
     pct > 0
-      ? `Notarized your Will / Wasiyyah allocating ${pct}% to charitable Sadaqah Jariyah / endowment alongside statutory heirs.`
+      ? (shariaEstate
+        ? `Notarized your Will / Wasiyyah allocating ${pct}% to charitable Sadaqah Jariyah / endowment alongside statutory heirs.`
+        : `Notarized your will allocating ${pct}% to charity alongside statutory heirs.`)
       : `Notarized your Will consolidating 100% of assets cleanly for statutory family heirs.`,
     'milestone'
   );
-  return { ok: true, msg: `Will / Wasiyyah updated (${pct}% charitable bequest)!` };
+  return { ok: true, msg: shariaEstate ? `Will / Wasiyyah updated (${pct}% charitable bequest)!` : `Will updated (${pct}% charitable bequest)!` };
 }
 
 /* ============================================================================
