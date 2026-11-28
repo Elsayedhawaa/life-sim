@@ -1346,6 +1346,9 @@ function askLabelSuffix(S, p) {
   const pr = askPreview(S, p);
   if (!pr) return '';
   if (pr.cooldown) return ` (asked recently, ${pr.monthsLeft} month${pr.monthsLeft === 1 ? '' : 's'} to wait)`;
+  /* v2.34: when the fund/gift-room cap binds, low == high and the label says
+     the one honest number instead of a repeated range. */
+  if (pr.high <= pr.low) return ` (about ${formatMoney(pr.high, S.country, true)})`;
   return ` (about ${formatMoney(pr.low, S.country, true)} to ${formatMoney(pr.high, S.country, true)})`;
 }
 

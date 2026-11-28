@@ -1524,9 +1524,15 @@ export function askPreview(S, p) {
   const f = ensureFamilyFortune(S);
   if (!f) return null;
   const ceil = askCeiling(S);
+  /* v2.34: the grant is clamped by the fund balance and the year's gift
+     room, so the shown range must be clamped by the same two caps -
+     otherwise the preview can promise more than any grant can pay. */
+  const cap = Math.max(0, Math.min(Math.round(f.fundLocal), Math.round(giftRoom(f, S))));
+  const high = Math.min(ceil, cap);
+  const low = Math.min(Math.round(ceil * 0.5), high);
   const idx = S.year * 12 + S.month;
   const cool = f.lastAskIndex != null && idx - f.lastAskIndex < DIALS.askCooldownMonths;
-  return { low: Math.round(ceil * 0.5), high: ceil, cooldown: cool, monthsLeft: cool ? DIALS.askCooldownMonths - (idx - f.lastAskIndex) : 0 };
+  return { low, high, cooldown: cool, monthsLeft: cool ? DIALS.askCooldownMonths - (idx - f.lastAskIndex) : 0 };
 }
 
 export function askFortuneParent(S, p) {

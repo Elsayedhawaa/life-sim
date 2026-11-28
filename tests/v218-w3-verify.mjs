@@ -362,7 +362,7 @@ console.log('--- §5d index.html title ---');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const m = html.match(/<title>([^<]*)<\/title>/);
   console.log('title:', m ? m[1] : '(none)');
-  check('index.html title says 2.20', !!m && m[1].includes('2.20') && !m[1].includes('2.5'), m ? m[1] : 'none');
+  check('index.html title says 2.34', !!m && m[1].includes('2.34') && !m[1].includes('2.5'), m ? m[1] : 'none');
 }
 
 console.log(`\n==== v218-w3-verify: ${pass} PASS, ${fail} FAIL ====`);

@@ -1110,8 +1110,11 @@ html.nl-open, html.nl-open body { overflow: hidden; }
   position: absolute;
   left: 12px;
   bottom: 10px;
-  background: rgba(255, 254, 250, 0.92);
-  backdrop-filter: blur(6px);
+  /* v2.34: frosted-glass blur removed - the last blurred element in the
+     stylesheet. Every blurred surface on iOS Safari costs a re-blur of
+     what is behind it on scroll; a near-opaque pill reads the same.
+     (GAME DESIGN (mine, unsourced) v2.34: 0.92 -> 0.95 opacity.) */
+  background: rgba(255, 254, 250, 0.95);
   border: 1px solid var(--line-strong);
   border-radius: 99px;
   padding: 3px 11px;

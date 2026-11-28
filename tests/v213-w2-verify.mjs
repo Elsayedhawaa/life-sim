@@ -111,7 +111,9 @@ for (const [f, where] of NEW_BANNERS) {
   check(`new image referenced by a render function: ${f}`, viewsSrc.includes(f), where);
 }
 {
-  const banners = readdirSync(new URL('../assets/banners/', import.meta.url)).filter(f => /\.(jpg|png|webp)$/.test(f));
+  /* v2.34: the responsive -w640/-w1280 variants are generated derivatives,
+     not new art - the pin counts originals only. */
+  const banners = readdirSync(new URL('../assets/banners/', import.meta.url)).filter(f => /\.(jpg|png|webp)$/.test(f) && !/-w(640|1280)\.(jpg|png|webp)$/.test(f));
   const portraits = readdirSync(new URL('../assets/portraits/', import.meta.url)).filter(f => /\.(jpg|png|webp)$/.test(f));
   const furniture = readdirSync(new URL('../assets/furniture/', import.meta.url)).filter(f => /\.(jpg|png|webp)$/.test(f));
   console.log(`counts: banners ${banners.length} (was 42), portraits ${portraits.length} (was 40), furniture ${furniture.length} (was 21), total ${banners.length + portraits.length + furniture.length} (was 119)`);

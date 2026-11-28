@@ -41,7 +41,7 @@ if (parent) {
   parent.rel.affection = 90; parent.rel.trust = 90; parent.rel.resentment = 0;
   const before = { a: parent.rel.affection, t: parent.rel.trust, r: parent.rel.respect };
   const pre = F.askPreview(A, parent);
-  assert.ok(pre.high > pre.low && pre.low > 0, 'ask preview states a range');
+  assert.ok(pre.high >= pre.low && pre.low > 0, 'ask preview states a range (a binding fund/gift-room cap can collapse it to one honest number)');
   const cash = A.money.cash, fund = A.familyFortune.fundLocal;
   const r1 = F.askFortuneParent(A, parent);
   assert.ok(r1.ok && A.money.cash > cash && A.familyFortune.fundLocal < fund, 'a granted ask moves money from the fund to the player');
