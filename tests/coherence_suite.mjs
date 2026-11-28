@@ -157,7 +157,12 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   const S = createNewLifeState({ seed: 909, country: 'egy', birthYear: 1998, familyTier: 'wealthy', gender: 'm' });
   while (S.player.age < 26) {
     advanceSingleTurn(S);
-    if (S.activeScene) resolveActiveSceneChoice(S, firstAvailableChoice(S));
+    if (S.activeScene) { /* Harness: a discretionary paid choice can be credit-locked
+       (discretionaryLock) even when its available() passes; a real player
+       then picks the free option, so the harness walks choices until one
+       resolves. Without this the scene stays open, the calendar pauses
+       (tickWorldWhileSceneOpen) and the same card is recounted as D3/D4. */
+      let _resolved=false; const _ch=S.activeScene?.choices||[]; for(let _i=0;_i<_ch.length&&!_resolved;_i++){ if(typeof _ch[_i].available==='function'&&!_ch[_i].available(S)) continue; _resolved=!!resolveActiveSceneChoice(S,_i)?.ok; } if(!_resolved) resolveActiveSceneChoice(S, firstAvailableChoice(S)); }
   }
   S.money.cash += 120000000;
   S.player.vitals.smarts = 92;
@@ -221,7 +226,12 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   const propsBefore = S.housing.properties.length;
   for (let m = 0; m < 14; m++) {
     advanceSingleTurn(S);
-    if (S.activeScene) resolveActiveSceneChoice(S, firstAvailableChoice(S));
+    if (S.activeScene) { /* Harness: a discretionary paid choice can be credit-locked
+       (discretionaryLock) even when its available() passes; a real player
+       then picks the free option, so the harness walks choices until one
+       resolves. Without this the scene stays open, the calendar pauses
+       (tickWorldWhileSceneOpen) and the same card is recounted as D3/D4. */
+      let _resolved=false; const _ch=S.activeScene?.choices||[]; for(let _i=0;_i<_ch.length&&!_resolved;_i++){ if(typeof _ch[_i].available==='function'&&!_ch[_i].available(S)) continue; _resolved=!!resolveActiveSceneChoice(S,_i)?.ok; } if(!_resolved) resolveActiveSceneChoice(S, firstAvailableChoice(S)); }
   }
   if (S.housing.properties.length <= propsBefore) {
     throw new Error('Land construction did not complete into a finished property!');
@@ -247,7 +257,12 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   const gamRes = joinGamiyaCircle(S, 'wedding', 'early');
   if (!gamRes.ok) throw new Error('Gam\'iya join failed: ' + gamRes.msg);
   advanceSingleTurn(S); // Month 2 -> Early slot collects full 10x pot!
-  if (S.activeScene) resolveActiveSceneChoice(S, firstAvailableChoice(S));
+  if (S.activeScene) { /* Harness: a discretionary paid choice can be credit-locked
+       (discretionaryLock) even when its available() passes; a real player
+       then picks the free option, so the harness walks choices until one
+       resolves. Without this the scene stays open, the calendar pauses
+       (tickWorldWhileSceneOpen) and the same card is recounted as D3/D4. */
+      let _resolved=false; const _ch=S.activeScene?.choices||[]; for(let _i=0;_i<_ch.length&&!_resolved;_i++){ if(typeof _ch[_i].available==='function'&&!_ch[_i].available(S)) continue; _resolved=!!resolveActiveSceneChoice(S,_i)?.ok; } if(!_resolved) resolveActiveSceneChoice(S, firstAvailableChoice(S)); }
   if (!S.gamiya?.receivedPot) throw new Error('Early Gam\'iya pot did not pay out in Month 2!');
 
   const pgRes = enrollPostgraduateProgram(S, 'masters_mba');
@@ -357,7 +372,12 @@ for (let i = 0; i < 30; i++) {
         defects.D5_repeatBankruptcyDuringWindow++;
       }
 
-      resolveActiveSceneChoice(S, firstAvailableChoice(S));
+      { /* Harness: a discretionary paid choice can be credit-locked
+       (discretionaryLock) even when its available() passes; a real player
+       then picks the free option, so the harness walks choices until one
+       resolves. Without this the scene stays open, the calendar pauses
+       (tickWorldWhileSceneOpen) and the same card is recounted as D3/D4. */
+      let _resolved=false; const _ch=S.activeScene?.choices||[]; for(let _i=0;_i<_ch.length&&!_resolved;_i++){ if(typeof _ch[_i].available==='function'&&!_ch[_i].available(S)) continue; _resolved=!!resolveActiveSceneChoice(S,_i)?.ok; } if(!_resolved) resolveActiveSceneChoice(S, firstAvailableChoice(S)); }
     }
 
     if (S.player.age !== lastCheckedAge) {
