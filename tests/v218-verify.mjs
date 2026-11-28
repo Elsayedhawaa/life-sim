@@ -605,7 +605,7 @@ section('§5 bugs — the named warts');
   // it asserts the title names the CURRENT version, so it is updated openly
   // with the version, not relaxed. (v2.18 had it as 2.18; the 2.5 it replaced
   // is still asserted gone.)
-  check('index.html title says 2.24 (was "World Life 2.5")', !!m && m[1].includes('2.24') && !m[1].includes('2.5'), m ? m[1] : 'none');
+  check('index.html title says 2.25 (was "World Life 2.5")', !!m && m[1].includes('2.25') && !m[1].includes('2.5'), m ? m[1] : 'none');
 }
 {
   const writers = (readFileSync(new URL('../src/systems/completeLifeSystems.js', import.meta.url), 'utf8').match(/remittedHomeEgpTotal\s*=[^=]/g) || []).length

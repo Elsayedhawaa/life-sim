@@ -90,6 +90,7 @@ import {
   PROPERTY_UNITS,
   getPropertyUnits,
   FINISHING_TIERS,
+  finishTierLabel,
   COMPOUNDS_BY_COUNTRY,
   NEIGHBORHOODS_BY_COUNTRY,
   LAND_PLOTS,
@@ -3022,7 +3023,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
             ${FINISHING_TIERS.map(ft => `
               <button type="button" class="btn btn-sm ${curProp.finishing === ft.id ? 'btn-navy' : ''}" data-action="upgrade-finish" data-pid="${curProp.id}" data-fid="${ft.id}" ${curProp.finishing === ft.id ? 'disabled' : ''}>
-                ${esc(ft.label.split('(')[0].trim())}
+                ${esc(finishTierLabel(ft, curProp.country || S.country).split('(')[0].trim())}
               </button>
               ${curProp.finishing === ft.id ? lockReason('Already your finish', 'Choose a different tier to change it') : ''}
             `).join('')}
@@ -3402,7 +3403,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
           ${getPropertyUnits(propMarket).map(u => `<option value="${u.id}" ${u.id === selUnit.id ? 'selected' : ''}>${esc(u.name)} (${u.area}m² · ${u.shape})</option>`).join('')}
         </select>
         <select class="filter-select" data-filter="reFinishId" aria-label="Finishing Tier">
-          ${FINISHING_TIERS.map(f => `<option value="${f.id}" ${f.id === selFinish.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
+          ${FINISHING_TIERS.map(f => `<option value="${f.id}" ${f.id === selFinish.id ? 'selected' : ''}>${esc(finishTierLabel(f, propMarket))}</option>`).join('')}
         </select>
         <select class="filter-select" data-filter="rePlanId" aria-label="Payment Plan">
           ${PAYMENT_PLANS.slice(0, 16).map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
@@ -3414,7 +3415,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
           ${renderHomeTypeArt(selUnit.shape, propMarket, 110, selUnit.styleId || selUnit.id)}
           <div class="muted" style="font-size:0.8rem">
-            Selected unit: <strong>${esc(selUnit.name)} (${selUnit.area} m² indoor)</strong><br>${esc(outdoorAreaSummary(selUnit))}${propertyAreas(selUnit).plotM2?` · Plot ${propertyAreas(selUnit).plotM2} m²`:``}<br> · <strong>${esc(selFinish.label)}</strong> · Plan: <strong>${esc(selPlan.label)}</strong>
+            Selected unit: <strong>${esc(selUnit.name)} (${selUnit.area} m² indoor)</strong><br>${esc(outdoorAreaSummary(selUnit))}${propertyAreas(selUnit).plotM2?` · Plot ${propertyAreas(selUnit).plotM2} m²`:``}<br> · <strong>${esc(finishTierLabel(selFinish, propMarket))}</strong> · Plan: <strong>${esc(selPlan.label)}</strong>
             ${propMarket === 'sau' && S.year >= 2019 ? ' · <em>4M+ SAR cash deed unlocks Saudi Property Premium Residency!</em>' : ''}
             ${propMarket === 'uae' && S.year >= 2019 ? ' · <em>2M+ AED deed unlocks 10-Yr UAE Golden Visa!</em>' : ''}
           </div>

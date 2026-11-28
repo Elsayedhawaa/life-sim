@@ -372,6 +372,7 @@ export const FINISHING_TIERS = [
   {
     "id": "core_shell",
     "label": "Core & Shell (Red Brick / Concrete)",
+    "labelIntl": "Core & Shell (Bare Concrete Structure)",
     "costMult": 0.8,
     "hap": -4,
     "rentMult": 0.0,
@@ -382,6 +383,7 @@ export const FINISHING_TIERS = [
   {
     "id": "semi_finished",
     "label": "Semi-Finished (Conduits & Plaster / Mahara)",
+    "labelIntl": "Semi-Finished (Wiring & Plaster)",
     "costMult": 0.9,
     "hap": -2,
     "rentMult": 0.5,
@@ -402,6 +404,7 @@ export const FINISHING_TIERS = [
   {
     "id": "super_lux",
     "label": "Super Lux (Porcelain, Gypsum Ceilings & Concealed Light)",
+    "labelIntl": "Premium Finish (Porcelain & Concealed Lighting)",
     "costMult": 1.18,
     "hap": 5,
     "rentMult": 1.22,
@@ -412,6 +415,7 @@ export const FINISHING_TIERS = [
   {
     "id": "ultra_super_lux",
     "label": "Ultra Super Lux (Herringbone Parquet, Marble & Central AC)",
+    "labelIntl": "Luxury Finish (Parquet, Marble & Central AC)",
     "costMult": 1.38,
     "hap": 9,
     "rentMult": 1.48,
@@ -432,6 +436,15 @@ export const FINISHING_TIERS = [
 ];
 PROPERTY_UNITS.push(...LOCAL_PROPERTY_STYLES.map(s=>({...s,countries:[s.country],styleId:s.id})));
 export function getPropertyUnits(country){return PROPERTY_UNITS.filter(u=>!u.countries||u.countries.includes(country));}
+
+// GAME DESIGN (mine, unsourced) v2.25: the default tier labels use Egyptian-market
+// finish-grade names ("Mahara" plaster, "Super Lux"), which read wrong for players
+// in other countries. Non-Egypt markets get neutral international labels via
+// labelIntl; Egypt keeps the authentic local terms. Tiers without labelIntl are
+// already neutral and fall back to label.
+export function finishTierLabel(ft, country){
+  return (country && country !== 'egy' && ft.labelIntl) ? ft.labelIntl : ft.label;
+}
 
 export const COMPOUNDS_BY_COUNTRY = {
   "egy": [
