@@ -103,7 +103,12 @@ console.log('--- §1 five-business portfolio (settlement) ---');
   check('ledger costs line moves exactly the P&L costs', salonCosts.length === 1 && salonCosts[0].delta === -salon.lastPL.costs, `delta ${salonCosts[0] && salonCosts[0].delta} vs costs ${salon.lastPL.costs}`);
   const revLine = ledgerLines(S, /^Business revenue — Portfolio Salon/);
   const taxLine = (S.ledger || []).filter(l => l.label && l.label.includes('Portfolio Salon') && l.delta === -salon.lastPL.tax);
-  check('P&L net identity holds through the ledger (revenue − costs − tax = net)', revLine.length === 1 && revLine[0].delta === salon.lastPL.revenue && taxLine.length >= 1 && salon.lastPL.net === salon.lastPL.revenue - salon.lastPL.costs - salon.lastPL.tax, `rev ${revLine[0] && revLine[0].delta} costs ${salon.lastPL.costs} tax ${salon.lastPL.tax} net ${salon.lastPL.net}`);
+  /* v2.22 — since the Egypt era payroll (92d0f1b), a small-profit month
+     can owe 0 income tax (profit under the exemption + 0% band after
+     social-insurance deduction), and a 0 tax month posts no tax ledger
+     line. Require the line only when tax was actually charged; the net
+     identity itself must hold either way. */
+  check('P&L net identity holds through the ledger (revenue − costs − tax = net)', revLine.length === 1 && revLine[0].delta === salon.lastPL.revenue && (salon.lastPL.tax > 0 ? taxLine.length >= 1 : taxLine.length === 0) && salon.lastPL.net === salon.lastPL.revenue - salon.lastPL.costs - salon.lastPL.tax, `rev ${revLine[0] && revLine[0].delta} costs ${salon.lastPL.costs} tax ${salon.lastPL.tax} net ${salon.lastPL.net}`);
   const totalNet = pls.reduce((s, p) => s + p.net, 0);
   console.log('five-business portfolio, month 1 nets:', pls.map(p => p.net).join(', '), '| total net:', totalNet, '| manager wages/month: 38,000');
   check('portfolio total net is a real number (not NaN)', Number.isFinite(totalNet));

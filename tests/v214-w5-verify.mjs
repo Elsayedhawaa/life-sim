@@ -204,13 +204,17 @@ console.log('--- (e) withdraw (Egypt brackets, by hand) ---');
   const S = adultLife();
   const biz = addBiz(S, mkBiz('biz_wd', 'Cash Café', 200000, 120000, 500000, { repeatRate: 0.7 }));
   biz.retainedCash = 120000; // seeded retained cash (NOT P&L money)
-  // Hand calculation, Egypt Law 91/2005 as amended (Law 7/2024), 2026 brackets:
-  // withdraw 120,000 treated as a month's profit -> annualised x12 = 1,440,000.
-  // 0% on first 40,000 = 0; 10% on 15,000 (40k-55k) = 1,500; 15% on 15,000 (55k-70k) = 2,250;
-  // 20% on 130,000 (70k-200k) = 26,000; 22.5% on 200,000 (200k-400k) = 45,000;
-  // 25% on 800,000 (400k-1.2m) = 200,000; 27.5% on 240,000 (1.2m-1.44m) = 66,000.
-  // Annual tax = 340,750 -> monthly = 28,395.83 -> rounded 28,396.
-  const expectedTax = 28396;
+  // Hand calculation, Egypt Law 91/2005 as amended (Law 7/2024), 2026 brackets,
+  // v2.22 corrected for the era payroll (92d0f1b) the naive ladder below missed:
+  // social insurance (11% of the insurable wage, capped at 16,700/mo in 2026)
+  // comes off first, then the 20,000 personal exemption, and Law 7/2024's
+  // phase-out drops every band under 25% once annual net passes 1.2m.
+  // withdraw 120,000 -> annualised 1,440,000; social 1,837/mo x12 = 22,044;
+  // net base = 1,440,000 - 22,044 - 20,000 = 1,397,956 (> 1.2m, so only the
+  // 25% and 27.5% bands apply): 1,200,000 x 25% = 300,000;
+  // 197,956 x 27.5% = 54,437.90. Annual tax = 354,437.90 -> monthly 29,536.49
+  // -> rounded 29,536. (Deloitte's Law 7/2024 table, cited in economy.js.)
+  const expectedTax = 29536;
   const expectedNet = 120000 - expectedTax;
   const cashBefore = S.money.cash;
   const r = withdrawBusinessCash(S, biz, 120000);
