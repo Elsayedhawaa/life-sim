@@ -13,7 +13,7 @@ import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoo
 import { createBusiness, listAllBusinessVentures, evaluateBusinessLaunch, BUSINESS_PART_TIME_REV_MULT } from '../src/systems/businessEngine.js';
 import { roleWageLocal, staffRolesForType } from '../src/systems/businessStaff.js';
 import { listCommercialPremises, rentBusinessPremises } from '../src/systems/businessPremises.js';
-import { hireManager } from '../src/systems/businessManager.js';
+import { hireManager, goingRateForSkill } from '../src/systems/businessManager.js';
 
 const SEEDS = [1, 2, 3, 5, 8, 13, 21, 34];
 const MONTHS = 24;
@@ -55,7 +55,10 @@ for (const v of ventures) {
     launches++;
     const biz = launched.biz;
     const mgrSkill = Number(process.argv[2]) || 60;
-    hireManager(S, biz, { name: 'Manager', skill: mgrSkill, wage: 8000, loyalty: 40 + mgrSkill / 3 });
+    /* v2.35: pay the going rate for that skill at that venture, the
+       wage the shortlist would actually quote (was a flat 8000, which
+       over-pays a micro stall's helper and under-pays a senior). */
+    hireManager(S, biz, { name: 'Manager', skill: mgrSkill, wage: goingRateForSkill(S, biz, mgrSkill), loyalty: 40 + mgrSkill / 3 });
     try {
       const units = listCommercialPremises(S).filter((u) => u.kind === 'rented').sort((a, b) => (Number(a.monthlyRentLocal) || 0) - (Number(b.monthlyRentLocal) || 0));
       if (units.length) rentBusinessPremises(S, biz, units[0].unitId);

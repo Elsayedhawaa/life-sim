@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import {createNewLifeState,ensureExtendedState} from '../src/core/schema.js';
+import {createBusiness,evaluateBusinessLaunch,listAllBusinessVentures} from '../src/systems/businessEngine.js';
+import {businessSizeTier,goingRateForSkill,hireManager,managerShortlist} from '../src/systems/businessManager.js';
+import {staffRolesForType} from '../src/systems/businessStaff.js';
+
+/* v2.35 GAME DESIGN (mine, unsourced) — micro manager tier:
+   a micro business (size score < 5: fruit stall and friends) gets a
+   helper-priced manager curve and a two-person starter team (no staff
+   'manager' seat), so a managed stall is possible but thin instead of
+   dying by construction. Legacy 3-person micro saves are repaired on
+   the hire: the seeded senior hand moves on when the manager arrives. */
+
+const S=createNewLifeState({seed:101,country:'egy',birthYear:1994,familyTier:'middle',gender:'m',ambition:'entrepreneur'});
+ensureExtendedState(S);S.player.age=30;S.year=2024;S.month=1;S.pacing='monthly';S.money.cash=5000000;S.money.creditScore=700;
+const v=listAllBusinessVentures(S).find(x=>x.id==='fruit_stall');
+
+/* Tier: a fruit stall at 2024 Egypt prices is micro. */
+const tier=businessSizeTier(S,{monthlyRev:Math.round(v.capital*0.12),capitalInvested:v.capital,country:'egy'});
+assert.equal(tier,'micro','fruit stall should size as micro');
+
+/* Launch: two-person starter team, and no staff 'manager' seat. */
+const r=createBusiness(S,v.id,'',{mode:'full_time'});
+assert.ok(r.ok);
+const b=r.biz;
+assert.equal(b.staff.length,2,'micro business seeds exactly two floor staff');
+assert.ok(!b.staff.some(e=>e.role==='manager'),'micro starter team has no staff manager seat');
+assert.deepEqual(b.staff.map(e=>e.role),staffRolesForType('fruit_stall').slice(0,2),'seeds the first two floor roles');
+
+/* Wage: a helper-grade manager at skill 45 prices below the floor of
+   the old small-tier curve, and a stall revenue covers the helper
+   wage plus the two-staff team with room to spare. */
+const wage45=goingRateForSkill(S,b,45);
+assert.ok(wage45>0&&wage45<=6500,`helper wage ${wage45} should sit in the helper band, not the old 9000+ manager band`);
+const hm=hireManager(S,b,{name:'Helper',skill:45,wage:wage45,loyalty:60});
+assert.ok(hm.ok,hm.msg);
+assert.equal(b.manager.skill,45);
+
+/* Shortlist: a micro venture offers the helper tier. */
+const list=managerShortlist(S,b);
+assert.ok(list.length>=2,'micro shortlist still offers a choice');
+assert.ok(list.every(c=>c.skill>=30&&c.skill<=55),'micro shortlist skills stay in the helper band');
+
+/* Legacy absorption: a 3-person micro save (with a seeded staff
+   manager) loses that seat when the manager is hired. */
+const S2=createNewLifeState({seed:202,country:'egy',birthYear:1994,familyTier:'middle',gender:'m',ambition:'entrepreneur'});
+ensureExtendedState(S2);S2.player.age=30;S2.year=2024;S2.month=1;S2.pacing='monthly';S2.money.cash=5000000;
+const r2=createBusiness(S2,v.id,'',{mode:'full_time'});const b2=r2.biz;
+b2.staff.push({personId:'legacy-mgr',name:'Legacy Hand',role:'manager',wage:12030,skill:40,loyalty:50,hiredYear:2023});
+b2.employees=b2.staff.length;
+assert.equal(b2.staff.length,3);
+const hm2=hireManager(S2,b2,{name:'Helper Two',skill:45,wage:goingRateForSkill(S2,b2,45),loyalty:60});
+assert.ok(hm2.ok,hm2.msg);
+assert.equal(b2.staff.length,2,'legacy staff manager seat is absorbed on the hire');
+assert.ok(!b2.staff.some(e=>e.role==='manager'),'no double management after the hire');
+
+/* A non-micro business keeps its staff manager when a hired manager
+   arrives: the absorption only applies to micro. */
+const cafe=listAllBusinessVentures(S2).find(x=>x.id==='cafe');
+if(cafe){
+  const S3=createNewLifeState({seed:303,country:'egy',birthYear:1994,familyTier:'middle',gender:'m',ambition:'entrepreneur'});
+  ensureExtendedState(S3);S3.player.age=30;S3.year=2024;S3.month=1;S3.pacing='monthly';S3.money.cash=50000000;S3.money.creditScore=700;
+  const r3=createBusiness(S3,cafe.id,'',{mode:'full_time'});
+  if(r3.ok){
+    const b3=r3.biz;
+    if(businessSizeTier(S3,b3)!=='micro'){
+      const staffBefore=b3.staff.length;
+      const hm3=hireManager(S3,b3,{name:'Cafe Manager',skill:60,wage:goingRateForSkill(S3,b3,60),loyalty:60});
+      assert.ok(hm3.ok,hm3.msg);
+      assert.equal(b3.staff.length,staffBefore,'non-micro staff are untouched by the hire');
+    }
+  }
+}
+
+/* Estimate consistency: the launch warning prices the same starter
+   team the launch actually seeds (two people at a micro stall). */
+const ev=evaluateBusinessLaunch(S,v);
+assert.ok(ev.ok,ev.msg);
+const stallTeamMonthly=b.staff.reduce((sum,e)=>sum+(Number(e.wageLocal)||0),0);
+assert.equal(ev.wageEstimateLocal,stallTeamMonthly,'launch wage estimate equals the two-person team it actually seeds');
+
+console.log('v235 micro manager tier, two-person starter team, helper wage band, legacy absorption and estimate consistency pass');

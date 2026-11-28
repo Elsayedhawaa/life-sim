@@ -165,10 +165,17 @@ export function businessSizeTier(S, biz) {
   const score = businessSizeScore(S, biz);
   if (score >= 25) return 'large';
   if (score >= 8) return 'medium';
-  return 'small';
+  /* v2.35 GAME DESIGN (mine, unsourced): a micro tier below small, for
+     stalls and carts whose takings are a few mid-salaries a month.
+     Nobody hires a shop manager for a fruit stall; the most that fits
+     is a part-time helper, paid like one (see the micro curve below),
+     so a managed stall is possible but thin. Measured: fruit_stall
+     Egypt 2024 scores 4.78 (takings 39,530 vs mid 11,991). */
+  if (score >= 5) return 'small';
+  return 'micro';
 }
 
-const TIER_INDEX = { small: 0, medium: 1, large: 2 };
+const TIER_INDEX = { micro: 0, small: 1, medium: 2, large: 3 };
 
 /* The going monthly rate for a manager of this skill in this country.
    v2.20 I3 — the wage scales to the BUSINESS, not just the country:
@@ -184,8 +191,14 @@ const TIER_INDEX = { small: 0, medium: 1, large: 2 };
    6,641/mo (was 12,474); kiosk juniors (skill 35–55) → 5,981–6,806/mo
    (was 11,583–12,573). A stall netting 4,401/mo still cannot afford
    its manager — but now the shortlist says so (managerHireWarning)
-   instead of quoting a wage three times the takings. */
+   instead of quoting a wage three times the takings.
+   v2.35 GAME DESIGN (mine, unsourced): micro tier priced like a
+   part-time helper, 0.30 + skill/100 × 0.35 of mid — skill 45 →
+   0.458 × mid (Egypt 2024: 5,486/mo against the stall's ~4,400/mo
+   pre-manager margin: possible, thin). A managed stall no longer
+   dies by construction; it just never makes anyone rich. */
 const MANAGER_WAGE_CURVES = {
+  micro: { base: 0.3, perSkill: 0.35 },
   small: { base: 0.55, perSkill: 0.5 },
   medium: { base: 0.75, perSkill: 0.8 },
   large: { base: 0.9, perSkill: 1.2 }
@@ -208,7 +221,7 @@ export function goingRateForSkill(S, biz, skill) {
 
 /* The skill band the shortlist actually draws from at each tier
    (CANDIDATE_TIERS below): the range the player will really be asked. */
-export const MANAGER_SHORTLIST_SKILL_BAND = { small: [35, 55], medium: [35, 75], large: [35, 92] };
+export const MANAGER_SHORTLIST_SKILL_BAND = { micro: [30, 55], small: [35, 55], medium: [35, 75], large: [35, 92] };
 
 export function managerWageRangeForBusiness(S, biz) {
   const tier = businessSizeTier(S, biz);
@@ -247,6 +260,9 @@ export function managerWageVsLastNet(S, biz, wage) {
    Hiring — a real shortlist of named people.
    ------------------------------------------------------------------ */
 const CANDIDATE_TIERS = [
+  /* v2.35: the helper is micro-only (maxTier) — a law firm does not
+     hire a till-minder; it hires at least a junior. */
+  { tier: 'helper', minTier: 'micro', maxTier: 'micro', skillMin: 30, skillMax: 55, line: 'A part-time helper who minds the till while you are away.' },
   { tier: 'junior', minTier: 'small', skillMin: 35, skillMax: 55, line: 'Keen, cheap, still learning the trade.' },
   { tier: 'junior', minTier: 'small', skillMin: 35, skillMax: 55, line: 'Organised and steady, no big-business experience yet.' },
   { tier: 'experienced', minTier: 'medium', skillMin: 55, skillMax: 75, line: 'Has run a shop like yours before and knows the suppliers.' },
@@ -277,7 +293,7 @@ export function managerShortlist(S, biz) {
   const bizTier = TIER_INDEX[businessSizeTier(S, biz)];
   const list = [];
   for (const spec of CANDIDATE_TIERS) {
-    if (TIER_INDEX[spec.minTier] <= bizTier) list.push(makeCandidate(S, biz, spec));
+    if (TIER_INDEX[spec.minTier] <= bizTier && (!spec.maxTier || bizTier <= TIER_INDEX[spec.maxTier])) list.push(makeCandidate(S, biz, spec));
   }
   /* A tiny business still gets a choice: at least two juniors. */
   let guard = 0;
@@ -324,7 +340,23 @@ export function hireManager(S, biz, candidate) {
   biz.ownerHoursPerWeek = 0;
   biz.unmanagedMonths = 0;
   biz.unmanagedSince = null;
-  recordJournal(S, `Hired ${candidate.name} to manage ${biz.name} (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, skill ${biz.manager.skill}, loyalty ${biz.manager.loyalty}). ${candidate.line || ''} You no longer spend your own hours running it.${wageWarning ? ` ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month — about ${formatMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month comes from your salary until it earns more.` : ''}`, 'career');
+  /* v2.35 GAME DESIGN (mine, unsourced): at a micro business the hired
+     manager takes over the senior hand's seat - a fruit stall cannot
+     carry both a staff 'manager' on a full wage and the new hire
+     (measured: with both, a stall loses ~10,000 EGP/mo and dies inside
+     a year). The seeded hand moves on, no severance: this is framed as
+     their choice, not a firing. Old saves (seeded with a 3-person team
+     including a staff manager) are repaired here, on the hire. */
+  let absorbedNote = '';
+  if (businessSizeTier(S, biz) === 'micro') {
+    const idx = (biz.staff || []).findIndex((e) => e.role === 'manager');
+    if (idx >= 0) {
+      const [leaver] = biz.staff.splice(idx, 1);
+      biz.employees = biz.staff.length;
+      absorbedNote = ` ${leaver.name}, who minded the stall day to day, moves on now that ${candidate.name} runs it.`;
+    }
+  }
+  recordJournal(S, `Hired ${candidate.name} to manage ${biz.name} (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, skill ${biz.manager.skill}, loyalty ${biz.manager.loyalty}). ${candidate.line || ''} You no longer spend your own hours running it.${absorbedNote}${wageWarning ? ` ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month — about ${formatMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month comes from your salary until it earns more.` : ''}`, 'career');
   return { ok: true, msg: `${candidate.name} now manages ${biz.name} for ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month.${wageWarningText}`, manager: biz.manager, hiringFee: wage, wageWarning };
 }
 

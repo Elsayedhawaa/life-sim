@@ -58,7 +58,7 @@ import { businessLevelCap } from './businessPremises.js';
    the same tier-scaled curve the shortlist asks on (businessManager.js),
    never from the flat staff-role rate. No cycle: businessManager.js
    never imports this file. */
-import { managerWageRangeForVenture, managerWageForBusiness } from './businessManager.js';
+import { managerWageRangeForVenture, managerWageForBusiness, businessSizeTier } from './businessManager.js';
 
 /* Weekly hours a business needs from its owner, by mode — ONE
    definition, owned by businessCapacity.js (the allocation walk).
@@ -476,9 +476,12 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      launch screen test the same numbers. */
   const midMonthly = eraSalary(getCountry(S.country).annualSalaryTiers2026.mid / 12, S.country, S.year);
   const starterRoles = staffRolesForType(bp.id);
+  /* v2.35: the estimate uses the same starter-team size the launch
+     seeds (micro businesses seed two floor staff, not three). */
+  const starterCountEst = businessSizeTier(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country }) === 'micro' ? 2 : 3;
   const wageEstimateLocal = bp.id==='tech_founder'||bp.id.startsWith('enterprise_')?0:starterRoles.length > 0
-    ? starterRoles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, S.country), 0)
-    : Math.round(midMonthly * 0.6) * 3;
+    ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, S.country), 0)
+    : Math.round(midMonthly * 0.6) * starterCountEst;
   const rentEstimateLocal = Math.round(eraSalary(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year) * 0.8);
   const trueMonthlyCostLocal = costLocal + wageEstimateLocal + rentEstimateLocal;
   /* Calibration (GAME DESIGN, tuned not sourced): 5 seeds x 24 months of full monthly settlement show a manager-run part-time home venture books about 1.2x-1.8x (median 1.5x) of the old 0.9-allowance figure once reach and repeat custom build, while its costs match the estimate within a few percent. The expected takings carry that factor, taken as 1.3 so the warning leans cautious. */
@@ -942,7 +945,15 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      business had no staff at all — no wages, no morale, nothing to
      quit — because ensureStaffArray only seeds from a legacy
      `employees` number a fresh launch never set. */
-  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, 3);
+  /* v2.35 GAME DESIGN (mine, unsourced): a micro business (fruit stall
+     and friends, size score < 5) seeds TWO floor staff, not three -
+     the third seat used to be a staff 'manager' on a full wage, and
+     with a hired manager on top the stall paid management twice and
+     died by construction (measured: 7/8 seeds dead by month 10 even
+     after the helper-priced micro manager curve). A real stall is two
+     people plus the owner's helper. */
+  const starterCount = businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3;
+  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, starterCount);
   S.career.businesses.push(biz);
   syncBusinessMirror(S);
   const hoursNote = managerOpt
