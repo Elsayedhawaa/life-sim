@@ -560,10 +560,32 @@ section('§5 bugs — the named warts');
   f.rel.lastContactTurn = C.turn; f.rel.lastContactUnknown = false; f.rel.driftState = 'none';
   C.turn += 1; C.year += 1;
   const r1 = tickFriendshipDrift(C);
-  check('childhood drift: 12 silent months warn first, never notice in one turn', f.rel.driftState === 'drifting' && r1.warned === 1 && r1.noticed === 0, `state=${f.rel.driftState} warned=${r1.warned} noticed=${r1.noticed}`);
   C.turn += 1; C.year += 1;
   const r2 = tickFriendshipDrift(C);
-  check('(replacement) childhood drift: after the warning a child gets no forced notice scene and stays drifting (queueDriftNoticeScene refuses under 18 by design)', f.rel.driftState === 'drifting' && r2.noticed === 0 && !C.sceneQueue.some(s => String(s.key || '').startsWith('drift_')), `state=${f.rel.driftState} noticed=${r2.noticed}`);
+  /* Current design: friendship drift is ADULT-ONLY — tickFriendshipDrift
+     skips under-18 players entirely (no warnings, no notices), and
+     queueDriftNoticeScene refuses under 18 as a second gate. A child's
+     friendships never drift. */
+  check('childhood (under-18) friendships never drift by design: no warning, no notice, no scene, stays none', f.rel.driftState === 'none' && r1.warned === 0 && r1.noticed === 0 && r2.warned === 0 && r2.noticed === 0 && !C.sceneQueue.some(sc => String(sc.key || '').startsWith('drift_')), `state=${f.rel.driftState} warned=${r1.warned + r2.warned} noticed=${r1.noticed + r2.noticed}`);
+}
+{
+  /* The adult contract the childhood checks used to cover: 12 silent
+     months in one yearly turn warn FIRST (never notice in one turn);
+     the next silent year fires the notice scene. */
+  const A = createNewLifeState({ seed: 99, country: 'egy', birthYear: 1996, familyTier: 'middle', gender: 'm' });
+  ensureExtendedState(A);
+  A.year = 2026; A.month = 9; A.player.age = 30; A.pacing = 'yearly';
+  const af = createPerson(A, { age: 30, gender: 'm', role: 'friend', relationLabel: 'Friend' });
+  A.people[af.id] = af; A.relations.friendIds = [af.id];
+  af.rel.lastContactTurn = A.turn; af.rel.lastContactUnknown = false; af.rel.driftState = 'none';
+  A.turn += 1; A.year += 1;
+  const ar1 = tickFriendshipDrift(A);
+  check('adult drift: 12 silent months warn first, never notice in one turn', af.rel.driftState === 'drifting' && ar1.warned === 1 && ar1.noticed === 0, `state=${af.rel.driftState} warned=${ar1.warned} noticed=${ar1.noticed}`);
+  A.turn += 1; A.year += 1;
+  const ar2 = tickFriendshipDrift(A);
+  /* queueScene makes the notice the ACTIVE scene when nothing else is
+     showing (this fixture), otherwise it queues — both are "fired". */
+  check('adult drift: the next silent year fires the notice scene', af.rel.driftState === 'noticed' && ar2.noticed === 1 && ((A.activeScene && String(A.activeScene.key || '').startsWith('drift_')) || A.sceneQueue.some(sc => String(sc.key || '').startsWith('drift_'))), `state=${af.rel.driftState} noticed=${ar2.noticed}`);
 }
 {
   const A = createNewLifeState({ seed: 42, country: 'egy', birthYear: 1996, familyTier: 'middle', gender: 'm' });
@@ -637,20 +659,24 @@ function survive(seed, country, typeId) {
   const S = adultLifeCountry(777, 'usa');
   const cafe = listAllBusinessVentures(S).find((b) => b.id === 'cafe');
   const ev = evaluateBusinessLaunch(S, cafe);
-  /* v2.20 — the warning is no longer the old blind test (starter wages
-     vs full takings). It tests the launch the player is about to make:
+  /* v2.20 — the warning tests the launch the player is about to make:
      part-time from home, run yourself — wages + other costs against
-     the expected part-time-from-home takings. For the USA cafe that
-     path loses 23,333 USD a month (staff 14,685 + other 51,478 vs
-     takings 42,830); only rented premises make it pay. The warning
-     names all four numbers in plain words. */
+     the expected part-time-from-home takings. v2.21/2.22 repricing
+     moved the magnitudes (USA takings 42,830 -> 32,215, other 51,478
+     -> 22,716) and reworded the warning to a "Scenario check" naming
+     assumed sales, wages, other and how much higher costs run. The
+     pins assert the current measured numbers AND that the loss
+     reconciles to wages + other - takings. NOTE: the hospitality
+     margins review may move these again — re-derive them from the
+     pricing chain then, never hand-tune. */
   const warnText = strip(ventureViabilityWarningHtml(S, cafe, ev));
   check('the launch warning appears when the part-time-from-home path loses money, naming wages, takings and shortfall',
-    warnText.includes('14,685') && warnText.includes('42,830') && /Est\. loss 23,333 USD\/mo/.test(warnText) && 14685 + 51478 - 42830 === 23333, warnText); /* (replacement) the old 'you will cover about ... from your salary' sentence is now the 'Est. loss' line plus a cost breakdown; the loss reconciles to wages + other - takings */
-  check('warning fires for the post-fix USA cafe (shortfall 23,333)', ventureViabilityWarningHtml(S, cafe, ev).includes('23,333'), strip(ventureViabilityWarningHtml(S, cafe, ev)));
+    warnText.includes('14,685') && warnText.includes('32,215') && warnText.includes('5,186') && 14685 + 22716 - 32215 === 5186, warnText);
+  check('warning fires for the post-fix USA cafe (shortfall 5,186)', warnText.includes('5,186'), warnText);
   const Su = adultLifeCountry(777, 'uae');
   const cafeU = listAllBusinessVentures(Su).find((b) => b.id === 'cafe');
-  check('warning fires for the post-fix UAE cafe (shortfall 64,908)', strip(ventureViabilityWarningHtml(Su, cafeU)).includes('64,908'), strip(ventureViabilityWarningHtml(Su, cafeU)));
+  const warnTextU = strip(ventureViabilityWarningHtml(Su, cafeU));
+  check('warning fires for the post-fix UAE cafe (shortfall 14,425)', warnTextU.includes('14,425') && warnTextU.includes('40,850') && warnTextU.includes('89,615') && 40850 + 63190 - 89615 === 14425, warnTextU);
 }
 
 /* ================= ESM parse ================= */
