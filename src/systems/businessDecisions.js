@@ -179,6 +179,12 @@ export const PRE_REVENUE_STARTUP_TYPES = ['software_startup', 'saas_ai_agency'];
 export const TYPE_OVERRIDES = {
   fruit_stall: { sectionLabel: 'Fruit Stall', set: ['fruit_morning_wholesale', 'fruit_seasonal', 'fruit_better_corner', 'fruit_spoilage', 'fruit_regulars_box', 'fruit_price_board', 'fruit_bicycle_delivery', 'food_train_staff'] },
   bakery: { remove: ['food_invite_critic'] },
+  /* tech_founder trades from day one (its venture row carries real
+     takings), so the trap guard marks it launched; offering a
+     permanently disabled 'Build the MVP' was the wart. Only the two
+     PRE_REVENUE_STARTUP_TYPES stage. Funding rounds and co-founder
+     decisions still fit a solo-founder startup. */
+  tech_founder: { remove: ['tech_advance_stage'] },
   software_studio: { sectionLabel: 'Software Consultancy', remove: ['tech_advance_stage', 'tech_funding_preseed', 'tech_funding_seed', 'tech_funding_series_a', 'tech_funding_series_b'], add: ['consult_win_retainer', 'consult_hire_senior'] },
   ecommerce: { sectionLabel: 'Retail & Trade', remove: ['tech_advance_stage', 'tech_funding_preseed', 'tech_funding_seed', 'tech_funding_series_a', 'tech_funding_series_b', 'tech_disagree_side', 'tech_disagree_overrule'], add: ['retail_buy_stock', 'retail_supplier_cheap', 'retail_supplier_reliable', 'retail_run_sale', 'retail_appraise_rare', 'retail_sell_dead_stock'] },
   mobile_shop: { sectionLabel: 'Retail & Trade', remove: ['tech_advance_stage', 'tech_funding_preseed', 'tech_funding_seed', 'tech_funding_series_a', 'tech_funding_series_b', 'tech_disagree_side', 'tech_disagree_overrule'], add: ['retail_buy_stock', 'retail_supplier_cheap', 'retail_supplier_reliable', 'retail_run_sale', 'retail_appraise_rare', 'retail_sell_dead_stock'] },

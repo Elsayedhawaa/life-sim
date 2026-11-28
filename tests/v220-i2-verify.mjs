@@ -56,7 +56,9 @@ const labels = (S, biz) => decisionsForBusiness(S, biz).map(d => d.label);
 const has = (S, biz, id) => ids(S, biz).includes(id);
 const hasLabel = (S, biz, label) => labels(S, biz).includes(label);
 
-/* All 55 venture types (union across eras). */
+/* All 67 venture types (union across eras): the original 55 plus
+     the 11 enterprise_ staged companies and tech_founder added in
+     v2.2x. The count is pinned so catalogue edits show up here. */
 function allTypes() {
   const map = new Map();
   for (const y of [1970, 1985, 2000, 2010, 2026]) {
@@ -66,8 +68,8 @@ function allTypes() {
   return [...map.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 const TYPES = allTypes();
-console.log(`venture types counted: ${TYPES.length} (expect 55)`);
-check('55 venture types', TYPES.length === 55, `got ${TYPES.length}`);
+console.log(`venture types counted: ${TYPES.length} (expect 67)`);
+check('67 venture types', TYPES.length === 67, `got ${TYPES.length}`);
 
 /* ================= (a) fruit stall: exactly the 8 ================= */
 console.log('--- (a) fruit stall ---');
@@ -352,7 +354,10 @@ console.log('--- (d) equity real ---');
   const sold = sellBusiness(S, biz);
   console.log(`sold co-founder biz for ${val}; cash ${cashBefore} -> ${S.money.cash}`);
   check('sale pays the diluted valuation', sold.ok && S.money.cash === cashBefore + val, sold.msg || '');
-  check('sale message names the 80% share', /80%/.test(sold.msg), sold.msg);
+  /* The exit redesign (v2.17 W2) split the wording: the toast names
+     the proceeds after bills, the journal names the gross, the
+     founder's share and the bills. */
+  check('sale toast names the proceeds, journal names the 80% share', sold.msg.includes('280,000 EGP paid to you') && S.journal.some(j => /Sold Cofounder Biz/.test(j.text) && /80% share/.test(j.text)), `${sold.msg} | journal: ${(S.journal.find(j => /Sold Cofounder Biz/.test(j.text)) || {}).text}`);
   /* Funding round dilution moves the sale price too. */
   const S2 = adultLife();
   const biz2 = mkBiz('software_startup', 'Funded Startup', 200000, 120000, 500000);
