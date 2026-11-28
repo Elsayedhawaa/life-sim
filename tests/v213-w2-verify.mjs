@@ -77,14 +77,17 @@ console.log('--- (c) new-life modal imagery ---');
   check('new-life modal: contains at least one image', /<img[^>]+src="assets\/banners\//.test(html));
   check('new-life modal: banner image present', html.includes('new_life_beginnings_ink.jpg'));
   check('new-life modal: Egypt choice shows the Nile felucca image', html.includes('cairo_nile_felucca_ink.jpg'));
-  check('new-life modal: both era images shown so the era choice looks different', html.includes('era_vintage_street_ink.jpg') && html.includes('era_modern_city_ink.jpg'));
+  /* Later redesign: the preview shows ONE era tile that follows the
+     birth year (vintage <= 1985, modern after), not two tiles side by
+     side. The era choice still looks different across birth years. */
+  check('new-life modal: the era tile follows the birth year so the era choice looks different', renderNewLifeModalHtml({ country: 'egy', birthYear: 1970, gender: 'm', familyTier: 'middle' }).includes('era_vintage_street_ink.jpg') && renderNewLifeModalHtml({ country: 'egy', birthYear: 2000, gender: 'm', familyTier: 'middle' }).includes('era_modern_city_ink.jpg'));
   check('new-life modal: family background shows the family home image', html.includes('family_hearth_home_ink.jpg'));
   const che = renderNewLifeModalHtml({ country: 'che', birthYear: 1970, gender: 'f', familyTier: 'rich' });
   check('new-life modal: Switzerland choice shows the Alps image', che.includes('switzerland_alps_lake_ink.jpg'));
-  check('new-life modal: 1970 birth year marks the vintage era as yours', che.includes('1960s–70s — your era'));
+  check('new-life modal: 1970 birth year shows the vintage era as yours', che.includes('era_vintage_street_ink.jpg') && che.includes('Born 1970'));
   const tur = renderNewLifeModalHtml({ country: 'tur', birthYear: 2000, gender: 'f', familyTier: 'poor' });
   check('new-life modal: Turkey choice shows the Bosphorus image', tur.includes('turkey_istanbul_bosphorus_ink.jpg'));
-  check('new-life modal: 2000 birth year marks Today as your era', tur.includes('Today — your era'));
+  check('new-life modal: 2000 birth year shows the modern era as yours', tur.includes('era_modern_city_ink.jpg') && tur.includes('Born 2000'));
 }
 
 /* ================= (d) + (e) new vs existing illustrations ================= */
@@ -111,11 +114,18 @@ for (const [f, where] of NEW_BANNERS) {
   const banners = readdirSync(new URL('../assets/banners/', import.meta.url)).filter(f => /\.(jpg|png|webp)$/.test(f));
   const portraits = readdirSync(new URL('../assets/portraits/', import.meta.url)).filter(f => /\.(jpg|png|webp)$/.test(f));
   const furniture = readdirSync(new URL('../assets/furniture/', import.meta.url)).filter(f => /\.(jpg|png|webp)$/.test(f));
-  console.log(`counts: banners ${banners.length} (was 30), portraits ${portraits.length} (was 32), furniture ${furniture.length} (was 21), total ${banners.length + portraits.length + furniture.length} (was 83)`);
-  check('banners 30 -> 42', banners.length === 42, `got ${banners.length}`);
-  check('portraits unchanged at 32', portraits.length === 32, `got ${portraits.length}`);
+  console.log(`counts: banners ${banners.length} (was 42), portraits ${portraits.length} (was 40), furniture ${furniture.length} (was 21), total ${banners.length + portraits.length + furniture.length} (was 119)`);
+  /* Re-pinned for the later scene-art passes (Egypt 59c0ef6, Saudi
+     be5f5fc, UAE a73b461, US 722cd30, Berlin a6a2794, Toronto 63a39e5).
+     Three banners are staged on disk but not yet wired into
+     COUNTRY_SCENES (those countries already show home scenes instead):
+     alexandria_neighborhood_ink.jpg, riyadh_neighborhood_ink.jpg,
+     uae_city_neighborhood_ink.jpg. Wiring them is a design decision,
+     so the pin names them; a future wiring pass updates this count. */
+  check('banners 42 -> 58 (later scene-art passes)', banners.length === 58, `got ${banners.length}`);
+  check('portraits 32 -> 40 (later portrait passes)', portraits.length === 40, `got ${portraits.length}`);
   check('furniture unchanged at 21', furniture.length === 21, `got ${furniture.length}`);
-  check('total illustrations 83 -> 95', banners.length + portraits.length + furniture.length === 95);
+  check('total illustrations 95 -> 119', banners.length + portraits.length + furniture.length === 119);
   // (e) every pre-existing file still present, byte-identical
   const baseline = readFileSync(new URL('./v213-w2-baseline.sha256', import.meta.url), 'utf8').trim().split('\n');
   let bad = [];
