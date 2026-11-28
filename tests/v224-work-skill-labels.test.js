@@ -56,4 +56,14 @@ function employedState(track, title) {
   assert.ok(!/Aviationpilot/.test(html));
 }
 
+// 5. The same legacy record still resolves after a job change, via trackExperience.
+{
+  const S = employedState('engineering', 'Site Engineer');
+  S.career.trackExperience = { aviation_pilot: 2, engineering: 1 };
+  S.career.workSkills.craft_aviationpilot = { level: 33, lastUsedIdx: S.year * 12 + S.month };
+  const html = renderCareerWorkHtml(S);
+  assert.ok(html.includes('Aviation Pilot work 33%'), 'legacy craft id resolves from trackExperience: ' + html.match(/Skills that grow by doing[^<]*/)?.[0]);
+  assert.ok(!/Aviationpilot/.test(html));
+}
+
 console.log('PASS v224-work-skill-labels');

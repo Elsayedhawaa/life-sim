@@ -613,14 +613,17 @@ export function renderCareerWorkHtml(S) {
   const work = S.career.currentWork;
   const last = S.career.lastWork;
   /* v2.24: a legacy record can predate stored labels and carry a
-     separator-stripped craft_ id ('Aviationpilot work'); when it is the
-     current job's own track skill, re-derive the label from the track. */
-  const currentCraftId = job.track ? `craft_${String(job.track).replace(/[^a-z0-9]/gi, '').toLowerCase()}` : null;
+     separator-stripped craft_ id ('Aviationpilot work'). Recover the
+     words from any track the player has actually worked (current job
+     included); the id alone has lost its separators. */
+  const trackByCraftId = {};
+  const knownTracks = new Set([job.track, ...Object.keys(S.career.trackExperience || {})].filter(Boolean));
+  for (const t of knownTracks) trackByCraftId[`craft_${String(t).replace(/[^a-z0-9]/gi, '').toLowerCase()}`] = t;
   const skills = Object.entries(S.career.workSkills || {})
     .map(([id, rec]) => ({
       id,
       level: Math.round(rec.level),
-      label: rec.label || (id === currentCraftId ? `${prettyTrack(job.track)} work` : workSkillLabel(id))
+      label: rec.label || (trackByCraftId[id] ? `${prettyTrack(trackByCraftId[id])} work` : workSkillLabel(id))
     }))
     .sort((a, b) => b.level - a.level)
     .slice(0, 4);
