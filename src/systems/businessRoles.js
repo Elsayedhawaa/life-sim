@@ -67,7 +67,7 @@ export const ROLE_EFFECTS = {
   /* Money-handling — the till, the books. */
   cashier:   { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.02, costAdd: -0.03, moraleDelta: 0, verb: 'runs the till — a tight till stops theft and keeps the queue moving' },
   bookkeeper:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 0, verb: 'keeps the books — fewer tax mistakes and late fees' },
-  accountant:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 0, verb: 'does the accounts — fewer tax mistakes and late fees' },
+  accountant:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 0, verb: 'does the accounts — clients stay with an accountant they trust, and the books have fewer tax mistakes' },
   /* Reach and customers. */
   driver:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'drives deliveries — further reach, more orders' },
   marketing: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'brings in new customers — word gets out' },
@@ -91,10 +91,10 @@ export const ROLE_EFFECTS = {
   vet:       { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats animals — owners come back' },
   physio:    { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats patients — good care brings them back' },
   nurse:     { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'looks after patients — good care brings them back' },
-  lawyer:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'wins cases — clients pay and recommend' },
+  lawyer:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'wins cases — clients come back and recommend the firm' },
   paralegal: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: -0.01, moraleDelta: 0, verb: 'does the casework — fewer mistakes, faster files' },
-  architect: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'designs — better plans win more projects' },
-  consultant:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'advises clients — good advice brings repeat work' },
+  architect: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'designs — a good plan wins the client the next project too' },
+  consultant:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'advises clients — good advice brings them back' },
   technician:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.05, costAdd: -0.01, moraleDelta: 0, verb: 'does the technical work — jobs done right, fewer callbacks' },
   dispatcher:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: -0.01, moraleDelta: 0, verb: 'runs the routes — vans on time, fewer wasted trips' },
   packager:  { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.03, costAdd: -0.01, moraleDelta: 0, verb: 'packs orders — fewer mistakes, faster dispatch' },
@@ -120,6 +120,28 @@ export const THEFT_FRACTION = 0.02;
 
 export function roleEffectSpec(role) {
   return ROLE_EFFECTS[String(role || '').toLowerCase()] || ROLE_EFFECTS._generic;
+}
+
+/* v2.22 GAME DESIGN (mine, unsourced; NEW LIVES ONLY, gated on
+   S.rules.repeatCap so old saves keep their numbers): professional
+   service work is relationship work — a client who trusts their
+   accountant or lawyer comes back year after year, the same way a
+   patient returns to a good doctor (the medical rows above already
+   carry repeatRate 0.02). Without a channel here a firm had no way
+   to hold clients but the monthly profit verdict: two bad months
+   started a spiral no staff could dig out of (probe at b28b820:
+   accounting_firm seed 23 bled repeat customers from 48% to 12% and
+   closed at month 20, seed 19 followed the same slope). Values sit
+   at or under the food/medical rows — the partner (accountant,
+   lawyer) holds the relationship, the support roles hold it less.
+   Symmetric in skill like every role: a BAD professional loses
+   clients at the same rate, so a poor firm still fails. */
+const PRO_REPEAT_V222 = { accountant: 0.03, lawyer: 0.03, consultant: 0.02, architect: 0.02, paralegal: 0.01 };
+
+function repeatSpecFor(S, role, spec) {
+  const base = spec.repeatRate || 0;
+  if (!S?.rules?.repeatCap) return base;
+  return Math.max(base, PRO_REPEAT_V222[String(role || '').toLowerCase()] || 0);
 }
 
 /* Plain-words hire blurb for a role — what the button says BEFORE the
@@ -177,7 +199,7 @@ export function roleEffectForEmployee(S, biz, emp) {
   const revenueMult = 1 + s * (spec.revenueMult || 0);
   const revenueAdd = Math.round(s * (spec.revenueAdd || 0) * base);
   let costAdd = Math.round(s * (spec.costAdd || 0) * base);
-  const repeatRateDelta = q * (spec.repeatRate || 0);
+  const repeatRateDelta = q * repeatSpecFor(S, emp?.role, spec);
   const moraleDelta = q * (spec.moraleDelta || 0);
   const dishonest = emp?.dishonest === true && MONEY_HANDLING_ROLES.includes(String(emp.role || '').toLowerCase());
   if(dishonest)costAdd=Math.max(0,costAdd)+Math.round(THEFT_FRACTION*base);
@@ -186,6 +208,9 @@ export function roleEffectForEmployee(S, biz, emp) {
     dishonest, quality: q, note: personEffectText(S, biz, emp, { revenueMult, revenueAdd, costAdd, repeatRateDelta, moraleDelta, dishonest, quality: q })
   };
 }
+
+/* v2.22 — the repeat note names who comes back for each trade. */
+const REPEAT_NOTE_NOUN = { accountant: 'clients', bookkeeper: 'clients', lawyer: 'clients', paralegal: 'clients', consultant: 'clients', architect: 'clients', agent: 'clients', vet: 'clients', stylist: 'clients', doctor: 'patients', dentist: 'patients', physio: 'patients', nurse: 'patients', teacher: 'students', trainer: 'members' };
 
 /* Plain-words line for one person: what they do for the business.
    Used by the staff list and by the P&L notes (same words, one source). */
@@ -196,9 +221,13 @@ export function personEffectText(S, biz, emp, precomputed) {
   const base = Math.max(0, Number(biz?.monthlyRev) || 0);
   const parts = [];
   if (Math.abs(c.repeatRateDelta) >= 0.005) {
+    /* v2.22 — name who actually comes back: clients for a firm,
+       patients for a practice, members for a gym, students for a
+       school. "Regulars" stays for shops and food. */
+    const noun = REPEAT_NOTE_NOUN[String(emp?.role || '').toLowerCase()] || 'regulars';
     parts.push(c.repeatRateDelta > 0
-      ? `regulars coming back (${pctStr(c.repeatRateDelta)})`
-      : `regulars drifting away (${pctStr(c.repeatRateDelta)})`);
+      ? `${noun} coming back (${pctStr(c.repeatRateDelta)})`
+      : `${noun} drifting away (${pctStr(c.repeatRateDelta)})`);
   }
   if (Math.abs(c.revenueMult - 1) >= 0.005) {
     parts.push(c.revenueMult > 1

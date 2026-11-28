@@ -252,13 +252,32 @@ console.log('--- §7 marketing diminishing returns (measured) ---');
   const p2 = spendMarketing(S, biz, 'flyers');
   const p3 = spendMarketing(S, biz, 'flyers');
   check('first flyer spend applies', p1.ok, p1.msg);
-  check('second spend same channel same month is worth exactly half the first', p2.ok && p2.promisedNumbers.revenueAdd === Math.round(p1.promisedNumbers.revenueAdd * 0.5), `1st ${p1.promisedNumbers.revenueAdd} vs 2nd ${p2.promisedNumbers.revenueAdd}`);
-  check('third spend is worth a quarter of the first', p3.ok && p3.promisedNumbers.revenueAdd === Math.round(p1.promisedNumbers.revenueAdd * 0.25), `1st ${p1.promisedNumbers.revenueAdd} vs 3rd ${p3.promisedNumbers.revenueAdd}`);
+  /* v2.22 — the game rounds each spend from monthlyRev with its own
+     factor, so the halved spend can differ from round(p1/2) by one
+     (double rounding); the contract is the 1 / 1/2 / 1/4 ladder, not
+     the rounding artifact. */
+  check('second spend same channel same month is worth exactly half the first', p2.ok && Math.abs(2 * p2.promisedNumbers.revenueAdd - p1.promisedNumbers.revenueAdd) <= 1, `1st ${p1.promisedNumbers.revenueAdd} vs 2nd ${p2.promisedNumbers.revenueAdd}`);
+  check('third spend is worth a quarter of the first', p3.ok && Math.abs(4 * p3.promisedNumbers.revenueAdd - p1.promisedNumbers.revenueAdd) <= 2, `1st ${p1.promisedNumbers.revenueAdd} vs 3rd ${p3.promisedNumbers.revenueAdd}`);
   check('monthEffects add the spends together', biz.monthEffects.revenueAdd - roleAddBefore === p1.promisedNumbers.revenueAdd + p2.promisedNumbers.revenueAdd + p3.promisedNumbers.revenueAdd, `${biz.monthEffects.revenueAdd - roleAddBefore}`);
   console.log('flyers: 1st +', p1.promisedNumbers.revenueAdd, '| 2nd +', p2.promisedNumbers.revenueAdd, '| 3rd +', p3.promisedNumbers.revenueAdd, '| each cost', p1.promisedNumbers.cost);
 }
 
 /* ================= §8 pricing — too high loses customers ================= */
+/* v2.22 — mirror of the fold's profit/loss term on repeat customers
+   (businessMonthly.js): profit +0.01 (the 0.8 cap is not hit in these
+   fixtures), a losing month costs depth x 0.1 clamped to [0.002, 0.02]
+   under the new-lives repeatCap rule these states run with. The twin
+   checks below subtract it so the pricing effect is measured alone. */
+function plTerm(pl) {
+  const net = Number(pl?.net) || 0;
+  if (net > 0) return 0.01;
+  if (net < 0) {
+    const rev = Number(pl?.revenue) || 0;
+    const depth = rev > 0 ? (-net / rev) : 1;
+    return -Math.min(0.02, Math.max(0.002, depth * 0.1));
+  }
+  return 0;
+}
 console.log('--- §8 pricing: too high loses customers (repeatRate, measured) ---');
 {
   /* Neutralise the staff (skill 50 = break-even) so the pricing
@@ -277,7 +296,7 @@ console.log('--- §8 pricing: too high loses customers (repeatRate, measured) --
   const rH = settleOps(tH.A, tH.bizA);
   const rH2 = settleOps(tH.B, tH.bizB);
   check('high prices: revenue is exactly base x 1.04^3', rH2.pl.revenue === Math.round(rH.pl.revenue * Math.pow(1.04, 3)), `got ${rH2.pl.revenue} vs expected ${Math.round(rH.pl.revenue * Math.pow(1.04, 3))}`);
-  check('high prices: repeatRate falls by exactly 0.036 in the fold', Math.abs((tH.bizB.repeatRate - tH.bizA.repeatRate) - (-0.036)) < 1e-9, `delta ${tH.bizB.repeatRate - tH.bizA.repeatRate}`);
+  check('high prices: repeatRate falls by exactly the pricing effect in the fold', Math.abs((tH.bizB.repeatRate - tH.bizA.repeatRate) - (-0.036 + plTerm(rH2.pl) - plTerm(rH.pl))) < 1e-9, `delta ${tH.bizB.repeatRate - tH.bizA.repeatRate}`);
   console.log('pricing high: revenue', rH.pl.revenue, '->', rH2.pl.revenue, '| repeatRate', tH.bizA.repeatRate.toFixed(3), '->', tH.bizB.repeatRate.toFixed(3));
 
   const tL = twinPair();
@@ -290,7 +309,7 @@ console.log('--- §8 pricing: too high loses customers (repeatRate, measured) --
   const rL = settleOps(tL.A, tL.bizA);
   const rL2 = settleOps(tL.B, tL.bizB);
   check('low prices: revenue is exactly base x 0.97^3', rL2.pl.revenue === Math.round(rL.pl.revenue * Math.pow(0.97, 3)), `got ${rL2.pl.revenue} vs expected ${Math.round(rL.pl.revenue * Math.pow(0.97, 3))}`);
-  check('low prices: repeatRate rises by exactly 0.018 in the fold', Math.abs((tL.bizB.repeatRate - tL.bizA.repeatRate) - 0.018) < 1e-9, `delta ${tL.bizB.repeatRate - tL.bizA.repeatRate}`);
+  check('low prices: repeatRate rises by exactly the pricing effect in the fold', Math.abs((tL.bizB.repeatRate - tL.bizA.repeatRate) - (0.018 + plTerm(rL2.pl) - plTerm(rL.pl))) < 1e-9, `delta ${tL.bizB.repeatRate - tL.bizA.repeatRate}`);
   console.log('pricing low: revenue', rL.pl.revenue, '->', rL2.pl.revenue, '| repeatRate', tL.bizA.repeatRate.toFixed(3), '->', tL.bizB.repeatRate.toFixed(3));
 }
 

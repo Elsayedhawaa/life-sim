@@ -360,7 +360,24 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     else if (pricingDir === -1) repeatDelta += 0.01;
     /* v2.21 GAME DESIGN (mine, unsourced): in new lives a profitable month stops adding repeat customers once the rate is 0.8, so profit and a manager's monthly pull alone cannot ratchet revenue up to the +20% the rate allows; skill and decisions still move it, and a losing month still lowers it. */
     if (pl.net > 0) { if (!(S.rules?.repeatCap && Number(biz.repeatRate ?? 0.5) >= 0.8)) repeatDelta += 0.01; }
-    else if (pl.net < 0) repeatDelta -= 0.02;
+    else if (pl.net < 0) {
+      /* v2.22 GAME DESIGN (mine, unsourced; NEW LIVES ONLY, same
+         repeatCap guard as the profit side above so old saves keep
+         the flat -0.02): a losing month costs repeat customers in
+         proportion to how deep the loss is — a near-break-even month
+         costs a token 0.002, a month that loses a fifth or more of
+         its revenue costs the old full 0.02. The flat penalty made
+         every loss equally fatal, so a firm in a shallow early dip
+         bled regulars as fast as one collapsing, and two bad months
+         started a spiral that profit alone could not stop (probe at
+         b28b820: accounting_firm seed 23, 48% -> 12% repeat, dead at
+         month 20). A deep loss still bleeds at the old full rate, so
+         a failing firm still fails. */
+      if (S.rules?.repeatCap) {
+        const depth = Number(pl.revenue) > 0 ? (-pl.net / pl.revenue) : 1;
+        repeatDelta -= clamp(depth * 0.1, 0.002, 0.02);
+      } else repeatDelta -= 0.02;
+    }
     repeatDelta += Number(eff.repeatRateDelta) || 0;
     /* v2.17 W2 — monthEffects (W3/W4 contract): their repeat-rate
        delta lands here, in this one place, with everything else. */
