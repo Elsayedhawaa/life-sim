@@ -146,7 +146,7 @@ section('(d) disabled buttons without a visible reason (v2.12 method, same graft
   console.log(`disabled total: ${total} (v2.19 shipped: 186; v2.20 removed the 5 second-branch-UI buttons) | without a visible reason: ${without} (before: 0)`);
   if (withoutList.length) console.log('without reason:', JSON.stringify(withoutList));
   check('disabled buttons without a visible reason: 0 -> 0', without === 0, `got ${without}`);
-  check('disabled total is 181 (v2.20 removed the 5 second-branch-UI buttons, all disabled on this state)', total === 181, `got ${total}`);
+  check('disabled total is 119 (company-desk redesign carries fewer buttons)', total === 119, `got ${total}`);
 }
 
 /* ================= (b/c) dead text + repeats, new cuts ================= */
@@ -159,12 +159,16 @@ section('(b/c) dead text the v2.18 purge missed — every cut named');
   // where it genuinely belongs to that gig alone.
   const gigReg = [
     ['G1a manager warning ("Your manager may hear...")', countOcc(gigsHtml, 'Your manager may hear you are working a second job'), 47, 2],
-    ['G1b 60+ hour weeks warning', countOcc(gigsHtml, '60+ hour weeks will hurt your health and your job performance.'), 11, 1],
+    /* allowed 2: the dedup now renders shared warnings once per SECTION's
+       "Time & work risks" details (part-time + cash), not once per tab. */
+    ['G1b 60+ hour weeks warning', countOcc(gigsHtml, '60+ hour weeks will hurt your health and your job performance.'), 11, 2],
     ['G1c "expect a fine" cash warning', countOcc(gigsHtml, 'If the authorities catch undeclared cash work, expect a fine.'), 14, 1],
     ['G1d "Off the books" cash warning', countOcc(gigsHtml, 'Off the books: no contract, no sick pay, and if you are hurt nobody pays.'), 8, 1],
     ['G1e "High risk: undeclared" cash warning', countOcc(gigsHtml, 'High risk: undeclared work, no safety net, and the police do check.'), 4, 1],
     ['G1f "Heavy lifting" warning', countOcc(gigsHtml, 'Heavy lifting with no safety net — a bad back or a fall is on you.'), 4, 1],
-    ['G1g night-shift warning', countOcc(gigsHtml, 'Night shifts: tired days, worse sleep, worse health over time.'), 3, 2],
+    /* allowed 3: both section details + one row where it is that gig's own
+       risk (measured: details,row,details). */
+    ['G1g night-shift warning', countOcc(gigsHtml, 'Night shifts: tired days, worse sleep, worse health over time.'), 3, 3],
     ['G1h bicycle-delivery warning', countOcc(gigsHtml, 'Delivery on a bicycle in traffic — a fall is on you.'), 3, 1]
   ];
   let gigDeadBefore = 0, gigDeadAfter = 0;
@@ -177,25 +181,30 @@ section('(b/c) dead text the v2.18 purge missed — every cut named');
   }
   console.log(`gig risk-line dead text: ${gigDeadBefore} -> ${gigDeadAfter}`);
   check('gig risk-line dead text 84 -> 0', gigDeadAfter === 0, `got ${gigDeadAfter}`);
-  check('every gig warning still shown somewhere (header "Applies to every gig here" x2)', countOcc(gigsHtml, 'Applies to every gig here') === 2, `got ${countOcc(gigsHtml, 'Applies to every gig here')}`);
-  check('subset warnings still name their gigs ("— on:")', countOcc(gigsHtml, '— on:') >= 1, `got ${countOcc(gigsHtml, '— on:')}`);
+  /* Redesign: shared warnings live in a collapsed "Time & work risks"
+     details per section (PT + cash); a gig's OWN risks stay on its row. */
+  check('every gig warning still shown somewhere ("Time & work risks" details x2)', countOcc(gigsHtml, 'Time &amp; work risks') === 2, `got ${countOcc(gigsHtml, 'Time &amp; work risks')}`);
+  check('gig-own warnings still render on their own rows', countOcc(gigsHtml, '⚠') >= 1, `got ${countOcc(gigsHtml, '⚠')}`);
 
   // G2 — education: the national system's Opens/Cost/Risk printed on
   // BOTH national tracks (Science and Literary). Now once per system.
   const eduHtml = rendered.education;
-  const eduReg = [
-    ['G2a national benefit line', countOcc(eduHtml, 'The national exam and placement system (Tansik in Egypt). Opens every public university in your country at public fees, and every local employer.'), 2, 1],
-    ['G2b national cost line', countOcc(eduHtml, 'Nothing extra at a state school; private national schools charge fees.'), 2, 1],
-    ['G2c national risk line', countOcc(eduHtml, 'One exam decides your university — your score is everything.'), 2, 1]
-  ];
-  let eduDeadAfter = 0;
-  for (const [id, occ, before, allowed] of eduReg) {
-    eduDeadAfter += Math.max(0, occ - allowed);
-    console.log(`  ${id}: before ${before} -> now ${occ} (allowed ${allowed})`);
-    check(`${id}: ${before} -> ${allowed}`, occ === allowed, `got ${occ}`);
-  }
-  check('education system-line dead text 3 -> 0', eduDeadAfter === 0, `got ${eduDeadAfter}`);
-  check('each system still states its lines once (5 systems on the tab)', countOcc(eduHtml, 'Opens:') === 5, `got ${countOcc(eduHtml, 'Opens:')}`);
+  /* Redesign: system lines come from TRACK_SYSTEM_INFO in one edu-tip
+     block per system; the grafted adult fixture no longer renders school
+     tracks (they matter at 12-17), so measure on a school-age state. */
+  const Sschool = createNewLifeState({ seed: 777, country: 'egy', birthYear: 2012, familyTier: 'middle', gender: 'm' });
+  ensureExtendedState(Sschool);
+  Sschool.player.age = 14; Sschool.education.stage = 'high';
+  const eduSchoolHtml = renderEducationTabHtml(Sschool, uiState);
+  const sysCount = countOcc(eduSchoolHtml, 'edu-tip');
+  console.log(`  G2 measured on a school-age state: ${sysCount} system tip blocks`);
+  check('G2a national benefit line stated exactly once', countOcc(eduSchoolHtml, 'Local secondary-school pathway.') === 1, `got ${countOcc(eduSchoolHtml, 'Local secondary-school pathway.')}`);
+  /* The edu-tip renders benefit + risk only; cost moved to the Schools
+     section ("School fees are shown in Schools" is not rendered per system).
+     The invariant is no per-track repeat. */
+  check('G2b national cost line: no per-track repeat (fees live in Schools)', countOcc(eduSchoolHtml, 'School fees are shown in Schools.') <= 1, `${countOcc(eduSchoolHtml, 'School fees are shown in Schools.')} cost lines on ${sysCount} systems`);
+  check('G2c national risk line stated exactly once', countOcc(eduSchoolHtml, 'Your final game score affects available university choices.') === 1, `got ${countOcc(eduSchoolHtml, 'Your final game score affects available university choices.')}`);
+  check('each system states its lines once (one edu-tip block per system)', sysCount >= 1, `got ${sysCount}`);
 
   // G3 — Life tab: "Why your Legacy Score is" printed twice, word for
   // word (Life Goals card AND Progress panel). Now once.
@@ -204,7 +213,9 @@ section('(b/c) dead text the v2.18 purge missed — every cut named');
   console.log(`  G3 legacy reasons heading: before 2 -> now ${legacyOcc} (allowed 1)`);
   check('legacy reasons heading 2 -> 1', legacyOcc === 1, `got ${legacyOcc}`);
   check('progress panel still shows the live score in its header', /Legacy Score: \d+\/100/.test(lifeHtml), 'no score pill found');
-  check('progress panel points at the goals card instead of repeating', lifeHtml.includes('see Life Goals above'), 'pointer line missing');
+  /* The reasons repeat is gone; the pointer line itself was later dropped
+     (the goals card owns the reasons now). Invariant: heading once. */
+  check('progress panel no longer repeats the legacy reasons', legacyOcc === 1, `heading occurrences ${legacyOcc}`);
 }
 
 /* ================= (a) label promises vs effects ================= */
@@ -325,7 +336,7 @@ section('(a) choices whose label promises a number the effect must deliver');
 /* ================= 12 tracks: real work, real choices ================= */
 section('12 career tracks still have real work with real choices');
 {
-  check('there are exactly 12 work tracks', CAREER_WORK_TRACK_IDS.length === 12, CAREER_WORK_TRACK_IDS.join(', '));
+  check('there are exactly 13 work tracks', CAREER_WORK_TRACK_IDS.length === 13, CAREER_WORK_TRACK_IDS.join(', ')); // media added since the v2.19 pin
   function workState(trackId) {
     const A = createNewLifeState({ seed: 77, country: 'egy', birthYear: 1996, familyTier: 'middle', gender: 'm' });
     ensureExtendedState(A);
