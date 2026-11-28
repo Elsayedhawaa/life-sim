@@ -326,7 +326,11 @@ export function seedStartingStaff(S, biz, count = 3) {
      wage bill exceeded it (10 of 52 ventures). Only the floor applies:
      other costs are never less than 25% of the takings. */
   if (typeof biz.monthlyCost === 'number') {
-    biz.monthlyCost = Math.max(otherCostsFloor(biz.monthlyRev), Math.round(biz.monthlyCost));
+    /* v2.22 — a labour-priced venture (cafe, restaurant, salon, gym,
+       software_studio) already carries a computed other-costs line;
+       the floor is only for rows whose own cost figure is a joke
+       number next to their takings. */
+    biz.monthlyCost = biz.labourPriced ? Math.round(biz.monthlyCost) : Math.max(otherCostsFloor(biz.monthlyRev), Math.round(biz.monthlyCost));
   }
   stampMonthEffects(S, biz);
   return seeded;

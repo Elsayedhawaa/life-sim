@@ -324,17 +324,44 @@ export function ventureWageScale(countryId, year = 2026) {
    the floor never binds (every row's own cost is already >= 25% of
    its takings); it only guards degenerate data. */
 /* Labour as a share of takings, from published benchmarks (sources in the commit notes): independent cafe 28-35% (Dripos, UK PL Coffee Shop Consulting), hair salon 40-55% (Go By The Numbers, Tangled Data), gym payroll median 38.4% (Health & Fitness Association 2025). Restaurant uses the cafe figure. GAME DESIGN: the midpoint of each range, and a 10% margin before the owner's own pay. The launch rows are priced at Egypt's level and then scaled by the wage ratio, which left a US cafe at 99k a month, 5 times a real one, and a staff bill far below a real labour share. Pricing takings from the starter wage bill keeps every country at the same labour share. */
-export const VENTURE_LABOUR_SHARE = { cafe: 0.32, restaurant: 0.32, salon: 0.45, gym: 0.384 };
+/* v2.22 GAME DESIGN (mine, tuned, not source-verified): software_studio
+   joins the labour-share pricing. A software consultancy is its people —
+   payroll is ~55-65% of revenue for small services firms; the old path
+   priced its takings from the USD row x the country wage ratio, which
+   booked a 3-person US studio ~$190k/month (~$1M/yr per consultant,
+   2-5x a real one; real indie consultancies bill $150-250k/yr per
+   head). Pricing takings from the starter wage bill like the other
+   service types lands it at ~$150k/yr billed per consultant for a
+   small US team — inside the real indie range ($150-250k/yr per
+   head). */
+export const VENTURE_LABOUR_SHARE = { cafe: 0.32, restaurant: 0.32, salon: 0.45, gym: 0.384, software_studio: 0.55 };
 export const VENTURE_MARGIN_BEFORE_OWNER = 0.10;
 /* GAME DESIGN (mine, tuned near sourced ranges, not source-verified): cafe and restaurant keep a 2% margin before the owner (default 10%). Published pre-tax margins are about 5% on average (National Restaurant Association via Grubhub and Toast), 3-5% full service, 6-9% quick service, 0-15% overall; the 10% default left a manager-run cafe at 15-21% pre-tax in year 1. */
-export const VENTURE_MARGIN_OVERRIDE = { cafe: 0.02, restaurant: 0.02 };
+/* v2.22 GAME DESIGN (mine, tuned, not source-verified): a software
+   consultancy's non-labour overhead is light (cloud, tools, licenses —
+   no inventory, no fit-out), so the formula is allowed to ask for a
+   25% operating margin before the owner's take (software agencies run
+   11-13% net, top decile 30-35% — source cited in
+   tests/v221-professional-margins.test.js) and other costs land at 20%
+   of takings. With the default 10% the formula demanded 35% overhead
+   and every manager-run seed bled. Net effect: owner-run nets well
+   for a 3-person team; manager-run is thin until the team grows past
+   the manager's cost — the shape of a real small consultancy. */
+export const VENTURE_MARGIN_OVERRIDE = { cafe: 0.02, restaurant: 0.02, software_studio: 0.25 };
 export function labourShareRepricing(bp, pricing, wageBillLocal) {
   const share = VENTURE_LABOUR_SHARE[bp && bp.id];
   if (!share || !(wageBillLocal > 0)) return pricing;
   const homeTakings = wageBillLocal / share; /* a new venture starts run from home, which books BUSINESS_HOME_REV_MULT of its takings: calibrate the labour share to what the first months really sell */
   const revLocal = Math.round(homeTakings / BUSINESS_HOME_REV_MULT);
   const k = Math.max(0.25, Math.min(2, revLocal / Math.max(1, pricing.revLocal)));
-  return { ...pricing, revLocal, capitalLocal: Math.round(pricing.capitalLocal * k), costLocal: Math.max(otherCostsFloor(revLocal), Math.round(homeTakings * (1 - share - (VENTURE_MARGIN_OVERRIDE[bp.id] ?? VENTURE_MARGIN_BEFORE_OWNER)))) };
+  /* v2.22: on the labour-share path the formula below IS the real
+     other-costs line, so the degenerate-row floor (25% of takings) does
+     not apply — for a consultancy it would force ~31% overhead where
+     the real figure is 10-20% (cloud, tools, licenses; no inventory,
+     no fit-out, working from home). A 12% floor still guards a row
+     whose share+margin add up to nonsense. Only binds for types whose
+     formula asks for less than the old floor (today: software_studio). */
+  return { ...pricing, revLocal, capitalLocal: Math.round(pricing.capitalLocal * k), costLocal: Math.max(Math.round(homeTakings * 0.12), Math.round(homeTakings * (1 - share - (VENTURE_MARGIN_OVERRIDE[bp.id] ?? VENTURE_MARGIN_BEFORE_OWNER)))) };
 }
 /* v2.21 GAME DESIGN (mine): the venture rows are USD 2026 figures. Converted at a year's exchange rate they track the currency, but the wage bill tracks local pay, and Egypt's pay in USD moved a lot (devaluations), so a venture's margin swung with the start year (measured manager-run year-1 pre-tax, Egypt: bakery 27% in 1995, -10% in 2010, 1% in 2033). Takings, capital and other costs are now also multiplied by Egypt's mid salary in USD that year over the same in 2026, so they follow pay (an anchor of 2026, so 2026 is exactly 1). Applies to ventures priced from now on; a business already running keeps its stored figures. */
 export function ventureEraFactor(year = 2026) {
@@ -875,6 +902,10 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     volatility: (typeof bp.volatility === 'number' ? bp.volatility : 0.25),
     monthlyRev: ev.revLocal,
     monthlyCost: ev.costLocal,
+    /* v2.22 — priced from the labour share, so its other-costs line is
+       already a real computed figure: the seeding floor (25% of
+       takings, meant for degenerate v1 rows) must not override it. */
+    labourPriced: !!VENTURE_LABOUR_SHARE[bp.id],
     capitalInvested: ev.capitalLocal,
     totalCapitalIn: ev.capitalLocal, /* v2.17 W2: everything ever put in (grows on expand) */
     repeatRate: 0.5,
