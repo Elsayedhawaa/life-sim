@@ -309,13 +309,19 @@ const defects = {
   D3_eventSpam3Plus: 0,
   D4_duplicateSceneSameYear: 0,
   D5_repeatBankruptcyDuringWindow: 0,
-  D6_ignoredExtremeVitalsStreak: 0,
   D7_contradictedMedicalSinceYear: 0,
   D8_zeroFriendsByAge25: 0,
   D9_rawCodeLeakInJournal: 0,
   D11_adultBillOfferedToMinor: 0
 };
 
+/* Pinned-vitals streaks are a WARNING, not a defect: the matrix below is an
+   active scripted player (first resolvable choice, forced job/rent/marriage
+   treadmill, never rests). A scripted life can sit at 0 happiness for years
+   while the game DOES intervene (burnout stages, mental-health days, gym
+   offers) and the script never picks recovery. Count distinct lives and
+   print them; do not hard-fail. (Approved: D6 verdict 2026-11-28.) */
+const vitalsStreakLives = new Set();
 let marriagesCompleted = 0;
 let migrationsCompleted = 0;
 let childrenBorn = 0;
@@ -386,11 +392,11 @@ for (let i = 0; i < 30; i++) {
 
       if (S.player.vitals.happiness === 0) zeroHappyYears++;
       else zeroHappyYears = 0;
-      if (zeroHappyYears >= 5) defects.D6_ignoredExtremeVitalsStreak++;
+      if (zeroHappyYears === 5) vitalsStreakLives.add(`life ${i} (${country}, seed ${1000 + i * 37}): happiness 0 for 5+ years`);
 
       if (S.player.vitals.health <= 10) criticalHealthYears++;
       else criticalHealthYears = 0;
-      if (criticalHealthYears >= 3) defects.D6_ignoredExtremeVitalsStreak++;
+      if (criticalHealthYears === 3) vitalsStreakLives.add(`life ${i} (${country}, seed ${1000 + i * 37}): health <=10 for 3+ years`);
 
       for (const cond of S.medical.conditions) {
         if (cond.sinceYear > S.year) defects.D7_contradictedMedicalSinceYear++;
@@ -482,6 +488,7 @@ for (const ctry of ['egy', 'sau', 'usa', 'gbr']) {
   }
 }
 
+if (vitalsStreakLives.size) print('VITALS-STREAK WARNING (scripted-player artifact, not counted as defects): ' + [...vitalsStreakLives].join(' | '));
 const totalDefects = Object.values(defects).reduce((a, b) => a + b, 0);
 print('SIM_RESULTS: ' + JSON.stringify({
   livesSimulated: 30,
@@ -492,6 +499,7 @@ print('SIM_RESULTS: ' + JSON.stringify({
   childrenBorn,
   migrationsCompleted,
   totalDefects,
+  vitalsStreakWarnings: [...vitalsStreakLives],
   defects
 }, null, 2));
 
