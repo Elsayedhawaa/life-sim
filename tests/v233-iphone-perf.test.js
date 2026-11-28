@@ -3,7 +3,7 @@
    image decoding. Guards the exact failure modes found in the v2.33 audit. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -66,4 +66,25 @@ test('shim implementations behave like the native APIs on plain data', () => {
   assert.equal(at.call([1, 2, 3], 0), 1);
   assert.equal(at.call([1, 2, 3], 5), undefined);
   assert.equal(at.call([1, 2, 3], -4), undefined);
+});
+
+test('responsive art: every manifest entry has its variant files on disk, originals intact', () => {
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'src/ui/responsiveArt.js'), 'utf8').replace(/^[\s\S]*?export const BANNER_ART_MANIFEST = /, '').replace(/;\s*$/, ''));
+  for (const [file, m] of Object.entries(manifest)) {
+    const orig = join(ROOT, 'assets/banners', file);
+    assert.ok(existsSync(orig), 'original missing: ' + file);
+    if (m.v640) {
+      const v = join(ROOT, 'assets/banners', file.replace(/\.jpg$/i, '-w640.jpg'));
+      assert.ok(existsSync(v), 'w640 missing: ' + file);
+      assert.ok(statSync(v).size < statSync(orig).size, 'w640 not smaller: ' + file);
+    }
+    if (m.v1280) assert.ok(existsSync(join(ROOT, 'assets/banners', file.replace(/\.jpg$/i, '-w1280.jpg'))), 'w1280 missing: ' + file);
+  }
+});
+
+test('responsive art: every banner img render site emits srcset via the helper', () => {
+  const src = readFileSync(join(ROOT, 'src/ui/views.js'), 'utf8');
+  const renderSites = (src.match(/<img[^`]*?bannerSrcsetAttr\(/gs) || []).length;
+  assert.ok(renderSites >= 4, 'expected >=4 img sites wired with bannerSrcsetAttr, found ' + renderSites);
+  assert.ok(src.includes("import { BANNER_ART_MANIFEST } from './responsiveArt.js'"), 'manifest imported');
 });
