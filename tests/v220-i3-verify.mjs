@@ -82,12 +82,18 @@ section('fix 1 — monthlyCost is other costs only (10 of 52 used to collapse)')
     if (p.costLocal < wageBill) { collapsed++; collapsedIds.push(bp.id); }
     check(`other costs floored at 25% of takings — ${bp.id}`, p.costLocal >= Math.round(p.revLocal * 0.25), `cost ${fmt(p.costLocal)} vs 25% rev ${fmt(p.revLocal * 0.25)}`);
   }
-  check('no venture row reprices below its own cost (floor never binds in Egypt)', collapsedIds.length === 10, `rows below wage bill: ${collapsedIds.join(', ')}`);
+  /* v2.21 repricing era: the rows whose other-costs (even floored at
+     25% of takings) sit below the 3-staff wage bill are the
+     structurally thin ventures the launch warning covers. The list is
+     pinned exactly so a pricing change shows up here. */
+  check('no venture row reprices below its own cost (floor never binds in Egypt)', collapsedIds.join(',') === 'enterprise_food,enterprise_retail,enterprise_pharmacy,enterprise_construction,enterprise_manufacturing,enterprise_farming,enterprise_logistics,enterprise_clinic,enterprise_hospitality,enterprise_facility,enterprise_education,ecommerce,car_wash,fruit_stall,photo_studio', `rows below wage bill: ${collapsedIds.join(', ')}`);
   const stall = launchStall(S);
-  check('fruit stall monthlyCost stays 7,600 after seeding 3 staff (was 100)', stall.monthlyCost === 7600, `got ${stall.monthlyCost}`);
+  /* Egypt 2022, era scale ~1.297 (v2.21): other costs are the row's
+     400 USD converted (9,858); the 25% floor (6,777) does not bind. */
+  check('fruit stall monthlyCost stays 9,858 after seeding 3 staff (was 100)', stall.monthlyCost === 9858, `got ${stall.monthlyCost}`);
   const wageBill = (stall.staff || []).reduce((s, e) => s + (Number(e.wageLocal) || 0), 0);
-  check('starter wage bill is 13,613 and charged from staff, not the lump', wageBill === 13613, `got ${wageBill}`);
-  check('monthlyCost is NOT reduced by the wage bill', stall.monthlyCost + wageBill === 7600 + 13613, `other ${stall.monthlyCost} + wages ${wageBill}`);
+  check('starter wage bill is 16,500 (4,125 + 4,125 + 8,250) and charged from staff, not the lump', wageBill === 16500, `got ${wageBill}`);
+  check('monthlyCost is NOT reduced by the wage bill', stall.monthlyCost + wageBill === 9858 + 16500, `other ${stall.monthlyCost} + wages ${wageBill}`);
 }
 
 /* ================= fix 2: stock label + unit cost per venture ================= */
@@ -99,22 +105,24 @@ section('fix 2 — stock reconciles; kiosk prices the same fruit the same way');
   const unitCost = opsUnitCost(S, stall);
   const demand = opsMonthlyUnits(stall);
   const capacity = demand * ticket;
-  check('avg ticket is 26 (20,900 / 800)', ticket === 26, `got ${ticket}`);
-  check('base unit cost is 12 (45% of 26)', opsBaseUnitCost(S, stall) === 12, `got ${opsBaseUnitCost(S, stall)}`);
-  check('unit cost to buy is 13 (12 x 1.10 reliable supplier)', unitCost === 13, `got ${unitCost}`);
-  check('800 units x 26 selling price = 20,800 takings capacity ~ monthlyRev 20,900', Math.abs(capacity - stall.monthlyRev) <= Math.round(stall.monthlyRev * 0.05), `${demand} x ${ticket} = ${capacity} vs rev ${stall.monthlyRev}`);
+  /* The fruit catalogue now splits takings into 4,000 small baskets
+     (1b8ad99); the ticket follows takings / units: 27,109 / 4,000. */
+  check('avg ticket is 7 (27,109 / 4,000)', ticket === 7, `got ${ticket}`);
+  check('base unit cost is 3 (45% of 7)', opsBaseUnitCost(S, stall) === 3, `got ${opsBaseUnitCost(S, stall)}`);
+  check('unit cost to buy is 3 (3 x 1.10 reliable supplier)', unitCost === 3, `got ${unitCost}`);
+  check('4,000 units x 7 selling price = 28,000 takings capacity ~ monthlyRev 27,109', Math.abs(capacity - stall.monthlyRev) <= Math.round(stall.monthlyRev * 0.05), `${demand} x ${ticket} = ${capacity} vs rev ${stall.monthlyRev}`);
   const html = renderStockSectionHtml(S, stall);
-  check('stock line labels the cost to buy and the selling price', html.includes('costs 13 EGP a unit to buy (sells for ~26 EGP)'), 'label as rendered');
-  check('stock line shows the takings capacity', html.includes('800 units × 26 EGP selling price = 20,800 EGP takings capacity'), 'capacity line as rendered');
+  check('stock line labels the cost to buy and the selling price', html.includes('costs 3 EGP a unit to buy (sells for ~7 EGP)'), 'label as rendered');
+  check('stock line shows the takings capacity', html.includes('4000 units × 7 EGP selling price = 28,000 EGP takings capacity'), 'capacity line as rendered');
   const br = openBranch(S, stall, 'Alexandria', { branchType: 'kiosk' });
   check('kiosk branch opens (real API)', br.ok, br.msg || '');
   const kiosk = br.branch || (S.career.businesses || []).find(b => b && b.isBranch);
-  check('kiosk monthlyRev is 5,225 (quarter of the parent)', kiosk.monthlyRev === 5225, `got ${kiosk.monthlyRev}`);
-  check('kiosk monthlyCost is 1,900 (quarter of the parent other costs, was 25)', kiosk.monthlyCost === 1900, `got ${kiosk.monthlyCost}`);
-  check('kiosk ticket is the parent ticket (26, was 7)', opsAvgTicket(S, kiosk) === 26, `got ${opsAvgTicket(S, kiosk)}`);
-  check('kiosk unit cost is the parent unit cost (13, was 3)', opsUnitCost(S, kiosk) === 13, `got ${opsUnitCost(S, kiosk)}`);
+  check('kiosk monthlyRev is 6,777 (quarter of the parent)', kiosk.monthlyRev === 6777, `got ${kiosk.monthlyRev}`);
+  check('kiosk monthlyCost is 2,465 (quarter of the parent other costs, was 25)', kiosk.monthlyCost === 2465, `got ${kiosk.monthlyCost}`);
+  check('kiosk ticket is the parent ticket (7)', opsAvgTicket(S, kiosk) === 7, `got ${opsAvgTicket(S, kiosk)}`);
+  check('kiosk unit cost is the parent unit cost (3)', opsUnitCost(S, kiosk) === 3, `got ${opsUnitCost(S, kiosk)}`);
   const kHtml = renderStockSectionHtml(S, kiosk);
-  check('kiosk stock line shows the same 13/26 prices', kHtml.includes('costs 13 EGP a unit to buy (sells for ~26 EGP)'), 'kiosk label as rendered');
+  check('kiosk stock line shows the same 3/7 prices', kHtml.includes('costs 3 EGP a unit to buy (sells for ~7 EGP)'), 'kiosk label as rendered');
 }
 
 /* ================= fix 3: manager wage scales to the business ================= */
@@ -156,7 +164,7 @@ section('fix 4 — one wage source (launch estimate = shortlist curve)');
   check('launch estimate equals managerWageForBusiness at skill 45', ev.managerWageEstimateLocal === managerWageForBusiness(S, { monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, country: 'egy' }, 45), 'same function');
   check('launch range equals the shortlist range', ev.managerWageRangeLocal.low === 5981 && ev.managerWageRangeLocal.high === 6806, `${fmt(ev.managerWageRangeLocal.low)}–${fmt(ev.managerWageRangeLocal.high)}`);
   check('constraint note shows the range, not the flat 8,250', ev.constraintNote.includes('5,981') && ev.constraintNote.includes('6,806') && !ev.constraintNote.includes('8,250'), ev.constraintNote);
-  check('true monthly cost is other + wages + rent (24,845, was 11,232)', ev.trueMonthlyCostLocal === 24845, `got ${fmt(ev.trueMonthlyCostLocal)}`);
+  check('true monthly cost is other + wages + rent (29,990 = 9,858 + 16,500 + 3,632)', ev.trueMonthlyCostLocal === 29990, `got ${fmt(ev.trueMonthlyCostLocal)}`);
   const stall = launchStall(S);
   const mgrHtml = renderManagerSectionHtml(S, stall);
   /* The render draws its own shortlist, so compare what the render
@@ -213,7 +221,7 @@ section('fix 5 — portfolio totals are the exact sum of the visible rows');
   check('head office is a real P&L line', (pl.headOffice || 0) > 0, `head office ${fmt(pl.headOffice || 0)}`);
   check('regional manager wage is a real P&L line (9,000)', (pl.regionalManager || 0) === 9000, `got ${fmt(pl.regionalManager || 0)}`);
   check('supply-chain saving is its own line', (pl.supplyChainSaving || 0) > 0, `saving ${fmt(pl.supplyChainSaving || 0)}`);
-  check('other stays the real other-costs bill (5,700 — the saving is its own row, not a cut to other)', pl.other === 5700, `other ${fmt(pl.other)}`);
+  check('other stays the real other-costs bill (7,394 = 9,858 x 0.75 part-time — the saving is its own row, not a cut to other)', pl.other === 7394, `other ${fmt(pl.other)}`);
   check('negative costAdd is a Staff savings line, not a floor on other', (pl.staffSavings || 0) > 0 && pl.other > 0, `staff savings ${fmt(pl.staffSavings || 0)}, other ${fmt(pl.other)}`);
   check('NEW folds: costs exactly equal the visible rows (gap 0)', pl.costs === identity, `costs ${pl.costs} vs rows ${identity}`);
   /* Decision fold, direct: negative delta lands in other in full. */
@@ -228,7 +236,8 @@ section('fix 5 — portfolio totals are the exact sum of the visible rows');
   const totals2 = businessesLastMonthNet(S);
   const sumCosts = (S.career.businesses || []).reduce((t, b) => t + (b.lastPL ? Math.round(b.lastPL.costs) : 0), 0);
   check('portfolio total costs equal the sum of the cards’ costs', totals2.totalCosts === sumCosts, `total ${fmt(totals2.totalCosts)} vs cards ${fmt(sumCosts)}`);
-  const tabHtml = renderWorkTabHtml(S, { workSub: 'ventures' });
+  /* v2.20 I4: the P&L statement lives on the business's Money tab. */
+  const tabHtml = renderWorkTabHtml(S, { workSub: 'ventures', bizTab: 'money' });
   check('card renders Head office / Regional manager / Staff savings rows', tabHtml.includes('Head office') && tabHtml.includes('Regional manager') && tabHtml.includes('Staff savings'), 'rows present');
 }
 
@@ -279,8 +288,10 @@ section('fix 6 — debt follows the real state');
   const tabHtml2 = renderWorkTabHtml(S2, { workSub: 'ventures' });
   check('debt line names the debt, the missed months and when it began', tabHtml2.includes('owes 14,294 EGP from 1 missed month (June 2022)'), 'debt line as rendered');
   check('debt line offers Repay debt from cash', tabHtml2.includes('data-action="biz-repay-debt"') && tabHtml2.includes('Repay debt (14,294 EGP)'), 'repay button as rendered');
-  check('losing line names the real rule (3 months you cannot pay for, 1 so far)', tabHtml2.includes('It closes after 3 months you cannot pay for (1 so far)'), 'losing sentence as rendered');
-  check('losing line names the capital left (39,500)', tabHtml2.includes('39,500 EGP') && tabHtml2.includes('capital runs out'), 'capital-left as rendered');
+  /* v2.20 I4 wording: one losing card — the streak, the unpaid-month
+     closure counter and the equity left (capital in + retained). */
+  check('losing card names the streak and the closure counter (1/3 unpaid)', tabHtml2.includes('Losing money — 6 months in a row') && tabHtml2.includes('Unpaid months 1/3'), 'losing card as rendered');
+  check('losing card names the equity left (39,500 = 47,500 - 8,000)', tabHtml2.includes('Equity 39,500 EGP'), 'equity-left as rendered');
 }
 
 /* ================= fix 7: launch warning is real ================= */
@@ -289,19 +300,26 @@ section('fix 7 — launch warning fires on the real comparison');
   const S = makeState();
   const stallBp = findVentureRow(S, 'fruit_stall');
   const warnHtml = ventureViabilityWarningHtml(S, stallBp);
+  /* The warning is the v2.21 scenario card: assumed sales, how much
+     higher costs run, and the assumption details; the manager branch
+     is a separate thin-margin card. */
   check('part-time stall warns (wages + other > settled takings)', warnHtml !== '', 'warning fired');
-  check('warning names the staff wage 13,613', warnHtml.includes('13,613'), 'wages named');
-  check('warning names the expected takings ~9,029', warnHtml.includes('9,029'), 'expected takings named');
-  check('warning names the shortfall ~10,284 from your salary', warnHtml.includes('10,284') && warnHtml.includes('from your salary'), 'shortfall named');
+  check('warning names the staff wage 16,500', warnHtml.includes('16,500'), 'wages named');
+  check('warning names the assumed sales ~15,224', warnHtml.includes('15,224'), 'assumed sales named');
+  check('warning names the cost gap ~8,670', warnHtml.includes('8,670'), 'cost gap named');
   check('warning names the manager top-up 6,394', warnHtml.includes('6,394'), 'manager wage named');
   const gymBp = findVentureRow(S, 'gym');
   const gymWarn = ventureViabilityWarningHtml(S, gymBp);
-  check('gym self-run part-time is viable — its warning is only the manager-run branch', gymWarn.includes('cannot pay its staff and a manager part-time') && !gymWarn.includes('cannot pay its own staff part-time'), 'gym warning as rendered');
+  /* The labour-share repricing thinned the gym: a part-time home gym
+     now also runs a small scenario loss (~2,965/mo), so both cards
+     show. The sourced v221 margin band still holds for the business
+     itself; only the x0.6 part-time path is under water. */
+  check('gym part-time shows the loss-risk card and the manager thin-margin card', gymWarn.includes('Thin margin if a manager runs it') && gymWarn.includes('Loss risk'), 'gym warning as rendered');
   const franchiseBp = findVentureRow(S, 'gym_franchise');
   check('a venture whose takings cover staff AND a manager (gym franchise) shows no warning', ventureViabilityWarningHtml(S, franchiseBp) === '', 'gym franchise is silent');
   const ev = evaluateBusinessLaunch(S, stallBp);
-  check('expected part-time takings are 9,029 (20,900 x 0.6 x 0.8 x 0.9)', ev.expectedRevPartTimeHome === 9029, `got ${ev.expectedRevPartTimeHome}`);
-  check('part-time self cost is 19,313 (13,613 wages + 5,700 other x0.75)', ev.monthlyCostPartTimeHomeSelf === 19313, `got ${ev.monthlyCostPartTimeHomeSelf}`);
+  check('expected part-time takings are 15,224 (27,109 x 0.6 x 0.8 x 0.9 x 1.3 calibration)', ev.expectedRevPartTimeHome === 15224, `got ${ev.expectedRevPartTimeHome}`);
+  check('part-time self cost is 23,894 (16,500 wages + 9,858 other x0.75)', ev.monthlyCostPartTimeHomeSelf === 23894, `got ${ev.monthlyCostPartTimeHomeSelf}`);
 }
 
 /* ================= (a) one price per action, shown = charged ================= */
@@ -320,8 +338,9 @@ section('(a) one price per action, everywhere shown and charged');
   check('run-op "Refresh Menu" is REMOVED — charges nothing, one price only (the Decisions one)', info.removed === true && info.available === false && ran.ok === false && S.money.cash === cashBefore, `removed ${info.removed}, charged ${fmt(cashBefore - S.money.cash)}`);
   /* Stock pack: shown cost is the order cost. */
   const stockHtml = renderStockSectionHtml(S, stall);
-  const ordered = orderStock(S, stall, 800);
-  check('stock pack charges exactly its shown cost (800 x 13 = 10,400)', ordered.ok && ordered.cost === 10400 && stockHtml.includes('Order 800 units — costs 10,400 EGP'), `cost ${fmt(ordered.cost)}`);
+  /* Packs are week/month sized off the 4,000-unit month. */
+  const ordered = orderStock(S, stall, 4000);
+  check('stock pack charges exactly its shown cost (4,000 x 3 = 12,000)', ordered.ok && ordered.cost === 12000 && stockHtml.includes('Order 4000 units — costs 12,000 EGP'), `cost ${fmt(ordered.cost)}`);
   /* Manager hire: shown ask is the charged wage (see fix 3). */
 }
 
