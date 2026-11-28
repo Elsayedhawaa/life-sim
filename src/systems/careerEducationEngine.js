@@ -1813,6 +1813,25 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
     }
   }
 
+  /* GAME DESIGN (mine, unsourced) v2.32: an existing German work-visa holder
+     whose new qualifying hire clears the Blue Card salary bar upgrades to the
+     Blue Card — the bar is salary-based, not first-visa-based. */
+  if (S.country === 'deu' && S.legal.residency.kind === 'work_visa'
+      && !S.legal.citizenships.includes('deu')
+      && S.legal.residency.permitName !== 'German EU Blue Card') {
+    const bar = eraSalary(['medicine', 'nursing', 'teaching', 'engineering', 'software', 'pharma'].includes(jobOffer.track) ? 41042 : 45300, 'deu', S.year);
+    if ((gross * 12) >= bar) {
+      transitionResidency(S, 'work_visa', {
+        permitName: 'German EU Blue Card',
+        sponsorName: jobOffer.employer,
+        sponsorArchetype: 'fair',
+        expiresYear: S.year + 2,
+        graceMonthsLeft: 0,
+        force: true
+      });
+    }
+  }
+
   const { boss } = spawnWorkplaceCast(S, jobOffer.employer, jobOffer.track, gross);
   S.career.job.bossId = boss.id;
   /* v2.8 — the contract record (leave balance, performance parts) and the

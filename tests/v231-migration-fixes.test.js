@@ -50,3 +50,16 @@ assert.ok(/GBP/.test(html), 'card built in the UK must still show GBP after the 
 assert.ok(!/EUR/.test(html.replace(/\(paid in [A-Z]+, shown in EUR\)/g, '')), 'no bare EUR on the pre-move card');
 
 console.log('v2.31 migration fixes pass: Blue Card bar, from-permit journal label, frozen turn-card currency');
+
+// 5. v2.32: existing work-visa holder upgrades to Blue Card on a qualifying hire.
+const up = deuPswState(5);
+hireIntoJob(up, { employer: 'ALDI', title: 'Store Associate', track: 'trades', level: 0 }, { partTimeOnly: false }, { exactGross: 2035 });
+assert.ok(/^German Work Visa/.test(up.legal.residency.permitName));
+hireIntoJob(up, { employer: 'Charité Berlin', title: 'House Officer', track: 'medicine', level: 0 }, { partTimeOnly: false }, { exactGross: 4000 });
+assert.equal(up.legal.residency.permitName, 'German EU Blue Card', 'qualifying hire should upgrade the permit: ' + up.legal.residency.permitName);
+// no upgrade when the new hire is still below the bar
+const noUp = deuPswState(6);
+hireIntoJob(noUp, { employer: 'ALDI', title: 'Store Associate', track: 'trades', level: 0 }, { partTimeOnly: false }, { exactGross: 2035 });
+hireIntoJob(noUp, { employer: 'EDEKA', title: 'Sales Associate', track: 'trades', level: 0 }, { partTimeOnly: false }, { exactGross: 2600 });
+assert.ok(/^German Work Visa/.test(noUp.legal.residency.permitName), 'below-bar hop stays a work visa: ' + noUp.legal.residency.permitName);
+console.log('v2.32 blue card upgrade pass');
