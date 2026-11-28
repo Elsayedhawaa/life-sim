@@ -808,6 +808,9 @@ export function noticeAndSeveranceFor(countryId, yearsService = 0) {
    (https://www.deloitte.com/middle-east/en/services/tax/perspectives/amendment-to-tax-brackets-and-annual-personal-exemption.html,
    https://taxsummaries.pwc.com/egypt/individual/taxes-on-personal-income), insurable wage caps 2021-2027
    (https://mercans.com/resources/statutory-alerts/egypt-social-security-contribution/13-12-2020/, https://taxsummaries.pwc.com/egypt/individual/other-taxes).
+   Re-verified 2026-11-28: the 2024 era table (brackets, 20,000 exemption) still matches the current law
+   (PwC Egypt tax summaries, reviewed Aug 2026; ETA Law 7/2024 text). Law 151/2026 (Jul 2026) amends
+   corporate/small-business articles only, not the salary brackets or exemption.
    GAME DESIGN: the game works in whole years, so 2023 uses the 1 Jul 2023 values (zero band 21,000, exemption 15,000), not the
    three in-year steps. The high-income phase-out (lower bands drop away above 600k net a year) follows the 2024 table read in
    Deloitte; for 2021-2023 its shape is copied with the 1m threshold from the KPMG header, not read band by band. Before 2021 the old scaled table stays. */

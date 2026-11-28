@@ -126,7 +126,8 @@ export function countryMortalityMultiplier(country, age) {
      https://ghoapi.azureedge.net/api/WHOSIS_000004 . Per 1000: Egypt 135, Saudi 87, UAE 34, UK 69, USA 105,
      Germany 65, Canada 66, Australia 61, Netherlands 54, France 68, Japan 49, Italy 50, Singapore 46, Brazil 128,
      India 164, Switzerland 44, Sweden 50, Turkiye 69. The factor is each figure over what the US-table baseline
-     gives for the same ages (111 per 1000, both sexes). The size of each factor is my fit, not a published
+     gives for the same ages (111 per 1000, both sexes). All 18 country figures re-verified
+     against the live GHO API on 2026-11-28 (an earlier review had checked only 6). The size of each factor is my fit, not a published
      multiplier. UAE is low partly because the resident population is mostly working-age migrants. From 60 to 70
      it blends into the older-age factors below, which are unchanged (1.0 for countries with no older-age table). */
   const ADULT = { egy: 1.22, sau: 0.78, uae: 0.31, gbr: 0.62, usa: 0.95, deu: 0.59, can: 0.59, aus: 0.55, nld: 0.49, fra: 0.61, jpn: 0.44, ita: 0.45, sgp: 0.41, bra: 1.15, ind: 1.48, che: 0.40, swe: 0.45, tur: 0.62 };

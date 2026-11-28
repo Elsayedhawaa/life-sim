@@ -284,6 +284,10 @@ Rungs at level 3 and above (SENIOR_RUNG_LEVEL) are no longer promoted by the yea
 W147 update: first eligibility for a senior rung queues an urgent scene ("You Are Eligible for <rung>", once per rung per job via job.seniorPromptLevel) telling the player to apply under Career, as well as the yearly journal line. Not shown while a licence check is overdue or a higher-performing rival holds the seat (the existing automatic-pause rules).
 W149 scope note: the licence matrix test (tests/senior-licence.test.js) covers licensed tracks with 5 rungs under the Egypt licence list in three record states (none, current, lapsed); other countries' licence lists and aviation medical/sim checks are covered only by the earlier real-save flow, not by that matrix. The prompt asks promotionEligibility through registerPromotionEligibility (set when careerActions loads).
 
+## W150 Simplified estate split (disclosed game rule)
+
+Reviewer ranking, 2026-11-28: estate settlement uses one game rule everywhere — charity share first, UK-only 40% estate tax over an era-scaled 325k band, surviving spouse reserves 1/8, children split the rest equally (familyFortune/views disclose this in-UI as a game rule, not any country's succession law). Real systems differ materially (Egyptian faraid shares, French forced heirship, UK spouse allowance and home band, US state variation). Deepening means per-country succession law for 18 countries — a design decision for the user, not an unilateral fix. No change made.
+
 ## Durable queue (2026-11-25 closeout)
 - DONE: R1-2 outcome copy (eventsLivedLife.js five lines), friend-offer degree gate, lawsuit lock reason, v218/v219 legacy classification.
 - OPEN, unclassified: v215-w3 (40 fails; fixture diff /downloads/v215-w3-fixture-repair.diff unapplied).
