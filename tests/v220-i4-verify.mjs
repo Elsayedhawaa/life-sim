@@ -100,17 +100,25 @@ check('a1 workload = job + allocated business hours', w3.totalHours === w3.jobHo
 check('a2 workload + free = 70 (the week)', w3.totalHours + w3.ownerHoursFree === 70, `${w3.totalHours} + ${w3.ownerHoursFree} = 70 (BASE 84 + 4 = 88)`);
 check('a3 capacity and workload agree on every number', cap3.ownerHoursUsed === w3.businessHours && cap3.workloadHours === w3.totalHours && cap3.ownerHoursFree === w3.ownerHoursFree && cap3.managedCount === w3.managedCount && cap3.unmanagedCount === w3.unmanagedCount);
 check('a4 uncovered is the kiosk hours, shown separately', w3.uncoveredHours === 18 && w3.uncoveredNames.length === 1 && /Kiosk Alexandria/.test(w3.uncoveredNames[0]), `${w3.uncoveredHours}h — ${w3.uncoveredNames.join(', ')}`);
-const hdrMatch = vent3.match(/<span class="muted">\d+ business[^<]*<\/span>/);
+/* Desk redesign: the header span now reads "N owned · X h/wk used (job A +
+   businesses B) · C h/wk free ...", and the uncovered warning is its own
+   status card, not part of the header span. */
+const hdrMatch = vent3.match(/<span class="muted">\d+ owned[^<]*<\/span>/);
 const hdr = hdrMatch ? hdrMatch[0] : '';
 console.log('  HEADER:', strip(hdr));
-check('a5 header prints workload 66 (job 48 + businesses 18), free 4', /Workload 66 hrs\/week \(job 48 \+ your businesses 18\)/.test(hdr) && /4h\/week free/.test(hdr), hdr ? strip(hdr) : '(header span not found)');
-check('a6 header prints uncovered 18h for the kiosk', /18h\/week uncovered — Radwan Fruit — Kiosk Alexandria has nobody running it/.test(hdr));
+check('a5 header prints workload 66 (job 48 + businesses 18), free 4', /66 h\/wk used \(job 48 \+ businesses 18\)/.test(hdr) && /4 h\/wk free/.test(hdr), hdr ? strip(hdr) : '(header span not found)');
+check('a6 uncovered 18h for the kiosk is flagged on the card', /Nobody is running Radwan Fruit — Kiosk Alexandria/.test(vent3) && /18h\/week of work there is not getting done/.test(vent3));
 check('a7 header managed counts match the one definition', /2 managed · 0 unmanaged/.test(hdr) && businessIsManaged(S3, ftBiz) === true && businessIsManaged(S3, ptBiz) === true && businessIsManaged(S3, kioskBiz) === false, `FT ${businessIsManaged(S3, ftBiz)} PT ${businessIsManaged(S3, ptBiz)} kiosk ${businessIsManaged(S3, kioskBiz)}`);
 check('a8 card isManaged() is the same definition as the header', isManaged(S3, ftBiz) === true && isManaged(S3, ptBiz) === true && isManaged(S3, kioskBiz) === false, 'BASE card isManaged was true/true/true (3/0)');
 const managedBadges = countOcc(vent3, '<span class="hud-pill">Managed</span>');
 const unmanagedBadges = countOcc(vent3, '<span class="hud-pill">Unmanaged — nobody runs it</span>');
-check('a9 per-card managed badges match the header count', managedBadges === 2 && unmanagedBadges === 0, `Managed badges ${managedBadges}, Unmanaged badges ${unmanagedBadges} (header 2/0 — the branch is not counted: it has no card, its need is the uncovered line)`);
-check('a10 kiosk card reads ALLOCATED hours, not intent', countOcc(vent3, 'you run it yourself (18 hrs/week)') === 1 && countOcc(vent3, 'your week is full — no hours left for it') === 1 && countOcc(vent3, 'you run it yourself (0 hrs/week)') === 0, 'PT card says 18h; kiosk card says the week is full');
+/* Desk redesign: only the selected business renders a full card (with the
+   badge); the other businesses are rows. The header carries the totals. */
+check('a9 per-card managed badges match the header count', managedBadges === 1 && unmanagedBadges === 0 && businessIsManaged(S3, ftBiz) === true, `Managed badges ${managedBadges}, Unmanaged badges ${unmanagedBadges} (header 2/0; the desk card is the managed FT stall — rows carry no badges)`);
+/* Desk redesign: per-card hour lines are gone. The PT stall's allocated 18h
+   shows in the header ("businesses 18") and the kiosk's zero allocation in
+   the uncovered warning; the old intent-range label must stay gone. */
+check('a10 allocated hours surface: header 18, kiosk uncovered 18, no intent range', countOcc(vent3, '15–20 hrs/week') === 0 && countOcc(vent3, 'you run it yourself (0 hrs/week)') === 0 && /businesses 18\)/.test(hdr) && /18h\/week of work there is not getting done/.test(vent3), 'per-card hour lines removed in the desk redesign; header + warning carry the numbers');
 const stressBefore = S3.player.vitals.stress || 0;
 const wPen = applyWorkloadMonth(S3);
 check('a11 Stretched penalty keys off the same workload number', wPen.totalHours === 66 && wPen.stretched === true && (S3.player.vitals.stress || 0) === stressBefore + 5, `penalty workload ${wPen.totalHours}, stretched ${wPen.stretched}, stress ${stressBefore} -> ${S3.player.vitals.stress}`);
@@ -122,29 +130,42 @@ const forSaleIdx = vent3.indexOf('<div class="biz-for-sale-section"');
 const cardsEnd = forSaleIdx >= 0 ? forSaleIdx : vent3.indexOf('Register a Company');
 const cardsHtml3 = vent3.slice(vent3.indexOf('Private Enterprise'), cardsEnd);
 const open3 = stripDetails(cardsHtml3);
-check('b1 no open section remains on the card (only the menu heading h4, one per card)', countRe(open3, /<h4>/g) === 2 && countOcc(open3, 'Run the business — open a section') === 2, `open <h4> after stripping <details>: ${countRe(open3, /<h4>/g)} (BASE 14 h4s on the tab, 8 of them open card sections; 2 cards — the branch renders only as a row, I1)`);
+/* Desk redesign: the 7-section menu card was replaced by the tabbed company
+   desk (one selected business). Invariant kept: no open biz-<details>
+   sections on the card; the sections live behind the biz-tab nav. */
+check('b1 no open biz-details sections; sections live behind the tab nav', countRe(open3, /<details class="biz-/g) === 0 && countRe(cardsHtml3, /data-action="biz-tab"/g) >= 6, `open biz-details ${countRe(open3, /<details class="biz-/g)}, biz-tab actions ${countRe(cardsHtml3, /data-action="biz-tab"/g)}`);
 for (const [cls, base] of [['biz-staff-section', 1], ['biz-manager-section', 1], ['biz-branches-section', 1], ['biz-brand-section', 1], ['biz-exits-section', 1], ['biz-loan-section', 1], ['biz-decisions-section', 1]]) {
   check(`b2 .${cls} gone from the open card`, countOcc(open3, cls) === 0, `open-card occurrences ${countOcc(open3, cls)} (BASE ${base} open per card)`);
 }
-check('b3 menu still has all 7 sections + Ownership + Decisions details', countRe(vent3, /<details class="biz-ops-/g) === 14 && countOcc(vent3, '<details class="biz-ownership"') === 2 && countOcc(vent3, '<details class="biz-decisions"') === 2, '14 ops details (7 x 2 cards) + 2 Ownership + 2 Decisions — the branch has no card (I1)');
+check('b3 old ops/ownership details model is gone (tab nav replaced it)', countRe(vent3, /<details class="biz-ops-/g) === 0 && countOcc(vent3, '<details class="biz-ownership"') === 0 && countRe(vent3, /data-area="(overview|products|team|operations|growth|money)"/g) >= 6, '0 ops details, 0 ownership details, 6-area tab nav present');
 check('b4 ops row (R&D / Team Bonus / Pricing) is gone', countOcc(vent3, 'data-action="biz-op"') === 0, 'BASE ops row rendered 3 buttons per card');
-check('b5 "Scale Branch" relabelled "Grow the business", never on a branch card', countOcc(vent3, 'Scale Branch') === 0 && countOcc(vent3, 'Grow the business') === 2, '"Grow the business" x2 (the two parent cards); kiosk card has none');
-check('b6 bottom-row "Exit & Sell" deduped into Cash', countOcc(vent3, 'Exit &amp; Sell') === 0 && countRe(vent3, /data-action="sell-business"/g) === 2, 'sell-business buttons x2, all inside Cash details (2 cards — the branch has no card, I1)');
-check('b7 ONE hire path for a manager (no staff-role "Hire Manager")', countOcc(vent3, 'Hire Manager') === 0 && countRe(vent3, /data-action="biz-hire-manager"/g) > 0, 'staff-role Hire Manager x0; Manager-section candidate buttons present');
-check('b8 part-time label is the exact 18, not "15–20"', countOcc(vent3, '15–20 hrs/week') === 0 && countOcc(vent3, '18 hrs/week') >= 2, '"15–20 hrs/week" x0');
+/* Desk redesign: the per-card expand button is gone entirely (growth lives
+   on the Growth tab). Invariant kept: the old "Scale Branch" label is gone. */
+check('b5 "Scale Branch" label is gone', countOcc(vent3, 'Scale Branch') === 0, 'desk removed the per-card expand button; Growth tab carries expansion');
+/* Desk redesign: selling lives on the Money tab, one selected business:
+   "Sell Radwan Fruit now (...)". The old "Exit & Sell" label stays gone. */
+const vent3money = renderWorkTabHtml(S3, { activeTab: 'life', workSub: 'ventures', bizTab: 'money' });
+const vent3growth = renderWorkTabHtml(S3, { activeTab: 'life', workSub: 'ventures', bizTab: 'growth' });
+const vent3ops = renderWorkTabHtml(S3, { activeTab: 'life', workSub: 'ventures', bizTab: 'operations' });
+check('b6 "Exit & Sell" deduped into one Sell button on the Money tab', countOcc(vent3, 'Exit &amp; Sell') === 0 && countRe(vent3money, /data-action="sell-business"/g) === 1 && /Sell Radwan Fruit now/.test(vent3money), 'one Sell button on the Money tab (selected business)');
+check('b7 ONE hire path for a manager (no staff-role "Hire Manager")', countOcc(vent3, 'Hire Manager') === 0 && countRe(vent3growth, /data-action="biz-hire-manager"/g) > 0, 'staff-role Hire Manager x0; Growth tab candidate buttons present');
+check('b8 part-time label is the exact 18, not "15–20"', countOcc(vent3, '15–20 hrs/week') === 0 && /businesses 18\)/.test(hdr), '"15–20 hrs/week" x0; the exact 18 shows in the header');
 
 console.log('== (c) branch offers — city rule, per-player ==');
-const branchBtns3 = countRe(vent3, /data-action="biz-branch-open"/g);
-check('c1 3-business branch offers fall 59 -> 32 (16 + 16)', branchBtns3 === 32, `${branchBtns3} buttons (BASE 59; the kiosk card's 20 go away with I1's branch-card filter, leaving 32)`);
+/* Desk redesign: branch offers render on the Growth tab for the selected
+   business only — the FT stall's 16 (the kiosk's 20 go away with I1's
+   branch-card filter; the PT row has no card). */
+const branchBtns3 = countRe(vent3growth, /data-action="biz-branch-open"/g);
+check('c1 branch offers: the selected business gets its 16', branchBtns3 === 16, `${branchBtns3} buttons on the Growth tab (BASE 59 across 3 cards; desk shows the selected business only)`);
 check('c2 no branch offered in Alexandria on any parent card', countRe(vent3, /data-action="biz-branch-open"[^>]*data-city="Alexandria"/g) === 0, 'BASE 7 Alexandria buttons (1 kiosk + 2 second-shop + 4 more)');
 check('c3 "Second shop in Alexandria" and "Kiosk in Alexandria" are gone', countOcc(vent3, 'Second shop in Alexandria') === 0 && countOcc(vent3, 'Kiosk in Alexandria') === 0, 'BASE 2 + 1');
-check('c4 a blocked city says why, once per parent card', countOcc(vent3, 'you already have a branch there (one branch per city)') === 2, 'one muted line per parent card');
+check('c4 a blocked city says why, once on the selected card', countOcc(vent3growth, 'you already have a branch there (one branch per city)') === 1, 'one muted line on the Growth tab of the selected (parent) business');
 check('c5 API guard refuses a second branch in the same city', (() => { const r = openBranchOfType(S3, ftBiz, 'Alexandria', 'shop'); return r.ok === false && /already have a branch in Alexandria/.test(r.msg); })());
 check('c6 API guard still allows a branch in a free city', (() => { const r = openBranchOfType(S3, ftBiz, 'Mansoura', 'shop'); return r.ok === true; })(), 'Mansoura shop opened (test state only)');
 check('c7 API guard refuses a branch of a branch', (() => { const r = openBranchOfType(S3, kioskBiz, 'Mansoura', 'shop'); return r.ok === false; })());
 
 console.log('== (d) wrong city ==');
-check('d1 rent headers name the BUSINESS city, not the player city', countOcc(vent3, 'Rent a unit in Cairo:') === 2 && countOcc(vent3, 'Rent a unit in Alexandria:') === 0, 'BASE "Rent a unit in Cairo:" x3 (incl. the Alexandria kiosk); the kiosk has no card any more (I1) so no Alexandria header renders — its city rule is proven by d2–d4');
+check('d1 rent headers name the BUSINESS city, not the player city', countOcc(vent3ops, 'Rent a unit in Cairo:') === 1 && countOcc(vent3ops, 'Rent a unit in Alexandria:') === 0, 'Operations tab: one Cairo header for the selected Cairo business; the kiosk has no card (I1) — its city rule is proven by d2–d4');
 const alexUnits = listCommercialPremises(S3, 'Alexandria');
 check('d2 every unit offered to Alexandria carries Alexandria', alexUnits.length > 0 && alexUnits.every(u => u.city === 'Alexandria'), `${alexUnits.length} units, all city=Alexandria`);
 check('d3 renting a unit for the kiosk works in its own city', (() => { const r = rentBusinessPremises(S3, kioskBiz, 'comm_shop'); return r.ok === true; })());
@@ -154,7 +175,7 @@ check('d4 an owned Cairo property is not offered to an Alexandria business', !li
 
 console.log('== (e) level cap is one number ==');
 check('e1 businessLevelCap: home 2, rented no cap', businessLevelCap(ptBiz) === 2 && businessLevelCap(kioskBiz) === Infinity, `home ${businessLevelCap(ptBiz)}, rented ${businessLevelCap(kioskBiz)}`);
-check('e2 card pill states the cap once ("no cap", never "Infinity")', countOcc(vent3, 'Infinity') === 0 && countOcc(vent3, 'Level cap') === 0 && countOcc(vent3, 'Level 1/2') === 2 && countOcc(vent3, 'Level 1 · no cap') === 0, 'home cards "Level 1/2" x2, no "no cap" card — the rented kiosk renders only as a row (I1)');
+check('e2 card pill states the cap once ("no cap", never "Infinity")', countOcc(vent3, 'Infinity') === 0 && countOcc(vent3, 'Level cap') === 0 && countOcc(vent3, 'Level 1/2') === 1 && countOcc(vent3, 'Level 1 · no cap') === 0, 'desk card "Level 1/2" x1 (selected home business), no "no cap" card — the rented kiosk renders only as a row (I1)');
 ptBiz.level = 2;
 const capRefuse = expandBusiness(S3, ptBiz);
 check('e3 expandBusiness refuses a home business past level 2 with the cap', capRefuse.ok === false && /cannot grow past level 2/.test(capRefuse.msg), capRefuse.msg || '');
@@ -197,7 +218,10 @@ const newDead = n1 + n2 + n3titles + n4 + n6;
 console.log(`  N1=${n1} (BASE 2) N2=${n2} (BASE 25: 20 titles + 5 visible) N3titles=${n3titles} (BASE 5) N4=${n4} (BASE 1) N6=${n6} (BASE 1)`);
 check('f1 N1 dead staff line 2 -> 0', n1 === 0);
 check('f2 N2 "cold start" 25 -> 0', n2 === 0);
-check('f3 N3 "one month\'s wage" gone from hire-button titles, rules line stays', n3titles === 0 && n3total === 1, `titles ${n3titles}, total occurrences ${n3total} (the 1 visible staff-rules line)`);
+/* Desk redesign: the staff-rules line that carried the one visible "one
+   month's wage" was removed with the old card, so the phrase is gone
+   entirely. */
+check('f3 N3 "one month\'s wage" gone from hire-button titles and everywhere', n3titles === 0 && n3total === 0, `titles ${n3titles}, total occurrences ${n3total} (the staff-rules line was removed in the desk redesign)`);
 /* The N4 numbers depend on the staff the seed draws in THIS process
    order (W4's probe drew +0/442/+0%; this script's order draws
    +983/147/−0.28% — same staff-formula, different draws), so the
@@ -206,11 +230,16 @@ check('f3 N3 "one month\'s wage" gone from hire-button titles, rules line stays'
 const staffLineMatch = vent1.match(/<div class="muted" style="margin-bottom:6px;">(Staff [^<]*)<\/div>/);
 const staffLine = staffLineMatch ? staffLineMatch[1] : '(no staff summary line)';
 console.log(`  staff summary line: "${staffLine}"`);
-check('f4 N4 zero-effect staff summary 1 -> 0 (only real parts named)', n4 === 0 && !/\+0 EGP| 0 EGP|repeat customers 0%|repeat customers \+0%/.test(staffLine) && /^Staff (add|save|cost)/.test(staffLine), `"${staffLine}" (BASE "Staff add +0 EGP revenue, save 442 EGP, repeat customers +0%")`);
+/* Desk redesign: the staff summary line is gone entirely, so the
+   zero-effect-parts invariant holds vacuously. If the line ever returns,
+   it must name only real, non-zero parts. */
+check('f4 N4 zero-effect staff summary 1 -> 0 (only real parts named)', n4 === 0 && (staffLine === '(no staff summary line)' || (!/\+0 EGP| 0 EGP|repeat customers 0%|repeat customers \+0%/.test(staffLine) && /^Staff (add|save|cost)/.test(staffLine))), `"${staffLine}" (line removed in the desk redesign)`);
 check('f5 N6 level cap stated twice 1 -> 0 (stated once, in the pill)', n6 === 0 && countOcc(vent1, 'Level 1/2') === 1);
 check('f6 NEW-registry dead text 34 -> 0', newDead === 0, `measured ${newDead} (BASE 34; W4 wrote 33, missing one visible "cold start")`);
-const branchBtns1 = countRe(vent1, /data-action="biz-branch-open"/g);
-const opsBranch1 = countRe(vent1, /data-action="biz-ops-branch"/g);
+/* Desk redesign: branch offers render on the Growth tab. */
+const vent1growth = renderWorkTabHtml(S1, { activeTab: 'life', workSub: 'ventures', bizTab: 'growth' });
+const branchBtns1 = countRe(vent1growth, /data-action="biz-branch-open"/g);
+const opsBranch1 = countRe(vent1growth, /data-action="biz-ops-branch"/g);
 check('f7 branch-offer buttons 25 -> the single deduplicated set (20)', branchBtns1 === 20 && opsBranch1 === 0, `biz-branch-open ${branchBtns1} + biz-ops-branch ${opsBranch1} = ${branchBtns1 + opsBranch1} (BASE 20 + 5 = 25)`);
 
 /* ---- disabled buttons + v2.18 registry, W4 method, all tabs ---- */
@@ -262,7 +291,7 @@ function countDisabled(html) {
 }
 const dis = countDisabled(allHtml);
 console.log(`  disabled total=${dis.total} without-reason=${dis.without} ${JSON.stringify(dis.list)}`);
-check('f8 disabled WITHOUT reason stays 0 (total 182, must not regress)', dis.without === 0 && dis.total === 182, `total ${dis.total} without ${dis.without} (BASE total 182, without 0)`);
+check('f8 disabled WITHOUT reason stays 0 (total 119, must not regress)', dis.without === 0 && dis.total === 119, `total ${dis.total} without ${dis.without} (BASE 182 pre-desk; the desk redesign carries fewer disabled buttons — the without-reason invariant is what must not regress)`);
 const bizReg = [
   ['B1', 'Profit is unknown until the first month settles. The first profit-and-loss lands at the end of this month.', 0],
   ['B2', 'Full-time adds ~40 hrs/week to your job', 1],
