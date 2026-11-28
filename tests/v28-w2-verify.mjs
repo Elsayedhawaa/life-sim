@@ -41,8 +41,16 @@ function lifeTo22(opts, tag) {
     /* HARNESS FIX: since the v2.10 freeze fix, an open scene runs a
        world-only tick and the player's clock never moves, so a bare
        advance loop spins forever at the first childhood scene. Resolve
-       scenes like the v215 suites do. */
-    if (S.activeScene) resolveActiveSceneChoice(S, 0);
+       scenes like the v215 suites do - the first AVAILABLE choice, since
+       some scenes gate choice 0 behind affordability and refusing it
+       leaves the scene open. */
+    if (S.activeScene) {
+      /* A player tries the card's options until one takes; failed
+         resolves are side-effect-free. */
+      for (let i = 0; i < (S.activeScene.choices || []).length && S.activeScene; i++) {
+        if (resolveActiveSceneChoice(S, i).ok) break;
+      }
+    }
     if (++n % 20 === 0) writeFileSync(f, JSON.stringify(S));
     if (n > 4000) { console.log('  SPIN GUARD: life stuck before 22'); break; }
   }

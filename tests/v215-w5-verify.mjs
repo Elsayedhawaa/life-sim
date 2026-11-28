@@ -17,6 +17,26 @@
    Exit code 1 when any check fails. */
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+
+/* HARNESS FIX: some scenes gate choices behind affordability (a wedding
+   gift) or the credit-limit discretionary lock (dad's birthday gift).
+   Refusing a choice leaves the scene open and the advance loop spins on
+   the world-only tick forever - the pre-fix suite never finished a life
+   for this reason. A player tries the card's options until one takes;
+   the harness now does the same. A card where NO option resolves is a
+   real soft-lock and is reported by the caller, not retried forever.
+   Failed resolves are side-effect-free (gameLoop returns before the
+   effect runs). */
+function resolveFirstAvailable(S) {
+  const sc = S.activeScene;
+  if (!sc) return { ok: true };
+  let last = null;
+  for (let i = 0; i < (sc.choices || []).length; i++) {
+    last = resolveActiveSceneChoice(S, i);
+    if (last.ok) return last;
+  }
+  return last || { ok: false, reason: 'no_choices' };
+}
 import {
   ALL_RANDOM_LIFE_EVENTS, CHAIN_INDEX, eventGatePasses, getRandomLifeEventById,
   collectRandomLifeEvents,
@@ -68,19 +88,20 @@ let timeoutResolved = 0;
 let requeues = 0;
 let dadBothBranches = 0;
 let chainsStarted = 0;
+let unanswerable = 0;
 let startI = 0;
 let s2done = false;
 try {
   const c = JSON.parse(readFileSync(CKPT, 'utf8'));
   if (c && c.acc) {
-    ({ livesRun, resolvedTotal, choiceResolved, timeoutResolved, requeues, dadBothBranches, chainsStarted } = c.acc);
+    ({ livesRun, resolvedTotal, choiceResolved, timeoutResolved, requeues, dadBothBranches, chainsStarted, unanswerable = 0 } = c.acc);
     startI = c.nextI || 0;
     s2done = !!c.s2done;
   }
 } catch {}
 const saveCkpt = (nextI, done) => writeFileSync(CKPT, JSON.stringify({
   nextI, s2done: done,
-  acc: { livesRun, resolvedTotal, choiceResolved, timeoutResolved, requeues, dadBothBranches, chainsStarted },
+  acc: { livesRun, resolvedTotal, choiceResolved, timeoutResolved, requeues, dadBothBranches, chainsStarted, unanswerable },
 }));
 for (let i = startI; !s2done && i < 30; i++) {
   const S = createNewLifeState({
@@ -94,9 +115,18 @@ for (let i = startI; !s2done && i < 30; i++) {
   // member scene-count sum per resolved chain, snapshotted at resolution
   const baseline = new Map();
   const chainMembers = (root) => (CHAIN_INDEX.chains.get(root) || { members: [] }).members;
+  let stalled = false;
   while (!S.gameOver && S.player.age < 52) {
     advanceSingleTurn(S);
-    if (S.activeScene) resolveActiveSceneChoice(S, 0);
+    if (S.activeScene) {
+      const r = resolveFirstAvailable(S);
+      if (r && !r.ok) {
+        unanswerable++;
+        console.log(`  STALL life ${i}: no option on "${S.activeScene?.title}" (${S.activeScene?.baseId || S.activeScene?.key}) resolves - real soft-lock, turn ${S.turn}`);
+        stalled = true;
+        break;
+      }
+    }
     // after every turn, every resolved chain's member counts must not grow
     for (const [root, rec] of Object.entries(S.threadResolutions || {})) {
       const sum = chainMembers(root).reduce((n, id) => n + ((S.sceneCounts || {})[id] || 0), 0);
@@ -120,14 +150,16 @@ console.log(`  lives: ${livesRun}, chains started: ${chainsStarted}, threads res
 check('a resolved thread never re-queues in 30 lives', requeues === 0, `${requeues} re-queues`);
 check('the dad-loan repaid and unpaid endings never both fire', dadBothBranches === 0, `${dadBothBranches} lives`);
 check('threads do resolve in real play', resolvedTotal > 0, `${resolvedTotal} resolved across 30 lives`);
+check('no card is left unanswerable (soft-lock)', unanswerable === 0, `${unanswerable} stalled lives`);
 
 /* ---------------- §3 memory present vs absent ---------------- */
 console.log('§3 one memory changes a later event outcome (twin lives, same seed)');
 function twinLife() {
   const S = createNewLifeState({ seed: 4242, country: 'egy', birthYear: 1998, familyTier: 'middle', gender: 'm' });
-  while (!S.gameOver && S.player.age < 25) {
+  let guard = 0;
+  while (!S.gameOver && S.player.age < 25 && guard++ < 3000) {
     advanceSingleTurn(S);
-    if (S.activeScene) resolveActiveSceneChoice(S, 0);
+    if (S.activeScene) resolveFirstAvailable(S);
   }
   return S;
 }
