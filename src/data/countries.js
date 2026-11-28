@@ -650,6 +650,34 @@ export function getCountry(countryId) {
   return COUNTRIES[countryId] || COUNTRIES.egy;
 }
 
+/* v2.26 — Arabic-market shared terms. The game was built Egypt-first, and a few
+   Egyptian/Arabic terms leaked into shared render paths for every country
+   (GAME DESIGN (mine, unsourced) scoping: the Arabic word stays for the three
+   deep Arab markets, other countries get a neutral English label). */
+export function isArabMarket(countryId) {
+  return ['egy', 'sau', 'uae'].includes(countryId);
+}
+
+export function instalmentsWord(countryId) {
+  return isArabMarket(countryId) ? 'Aqsat' : 'instalments';
+}
+
+/* Rotating savings circle (ROSCA) naming: Egyptian "Gam'iya" (with the Egyptian
+   hard G and the MoneyFellows reference), Gulf "Jam'iya", neutral "Savings
+   Circle" elsewhere. Names for the three circle tiers follow the same split. */
+export function savingsCircleWord(countryId) {
+  return countryId === 'egy' ? "Gam'iya" : isArabMarket(countryId) ? "Jam'iya" : 'Savings Circle';
+}
+
+export function savingsCircleTierName(countryId, tier) {
+  const egy = countryId === 'egy';
+  const arab = isArabMarket(countryId);
+  const word = savingsCircleWord(countryId);
+  if (tier === 'property') return arab ? `Big Property Down-Payment ${word}` : 'Big Property Down-Payment Circle';
+  if (tier === 'wedding') return egy ? `Marriage & Gehaz ${word}` : arab ? `Marriage ${word}` : 'Marriage Circle';
+  return arab ? `Neighborhood Trusted ${word}` : 'Neighborhood Trusted Circle';
+}
+
 export function formatMoney(amount, countryIdOrCurrency = 'egy', compact = false) {
   const n = Number(amount) || 0;
   const sign = n < 0 ? '−' : '';

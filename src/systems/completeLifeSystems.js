@@ -24,7 +24,7 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import {
   PROPERTY_UNITS,
@@ -2118,7 +2118,7 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
 /* Authentic Gam'iya (Rotating Savings & Credit Circle — ROSCA / MoneyFellows) */
 export function joinGamiyaCircle(S, tier = 'standard', slotType = 'early') {
   ensureExtendedState(S);
-  if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ to join a Gam\'iya savings circle.' };
+  if (S.player.age < 18) return { ok: false, msg: `Must be 18+ to join a ${savingsCircleWord(S.country)} savings circle.` };
   if (S.gamiya && S.gamiya.active) return { ok: false, msg: `Finish your current 10-month ${S.gamiya.name} first (${10 - S.gamiya.currentMonth}m left).` };
 
   const cObj = getCountry(S.country);
@@ -2130,7 +2130,7 @@ export function joinGamiyaCircle(S, tier = 'standard', slotType = 'early') {
 
   const potTotal = monthlyContrib * 10;
   const slotMonth = slotType === 'early' ? 2 : 10;
-  const circleName = tier === 'property' ? 'Big Property Down-Payment Gam\'iya' : tier === 'wedding' ? 'Marriage & Gehaz Gam\'iya' : 'Neighborhood Trusted Gam\'iya';
+  const circleName = savingsCircleTierName(S.country, tier);
 
   walletMove(S, -monthlyContrib, `Month 1/10 contribution: ${circleName}`, 'bank');
   S.gamiya = {
@@ -2476,7 +2476,7 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
   const netProceeds = grossSale - closingFee - debtPayoff;
 
   if (netProceeds < 0 && S.money.cash + netProceeds < 0) {
-    return { ok: false, msg: `Remaining Aqsat payoff exceeds current market offer.` };
+    return { ok: false, msg: `Remaining ${instalmentsWord(S.country)} payoff exceeds current market offer.` };
   }
 
   /* v2.15 (coordinator merge fix): a sale ends the tenancy, so a held
@@ -2508,7 +2508,7 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
   S.skills.financialIq = clamp((S.skills.financialIq || 40) + 3);
   recordJournal(
     S,
-    `Closed the sale of ${prop.name} at ${formatMoney(grossSale, S.country)} — netting ${formatMoney(netProceeds, S.country)} cash after 2.5% transfer fees${debtPayoff > 0 ? ` and ${formatMoney(debtPayoff, S.country)} Aqsat settlement` : ''}${depNote}.`,
+    `Closed the sale of ${prop.name} at ${formatMoney(grossSale, S.country)} — netting ${formatMoney(netProceeds, S.country)} cash after 2.5% transfer fees${debtPayoff > 0 ? ` and ${formatMoney(debtPayoff, S.country)} ${instalmentsWord(S.country)} settlement` : ''}${depNote}.`,
     'milestone'
   );
   return { ok: true, msg: `Sold ${prop.name}! Netted ${formatMoney(netProceeds, S.country)}.` };

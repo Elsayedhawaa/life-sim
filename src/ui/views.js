@@ -55,7 +55,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
 
 import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS } from '../core/schema.js';
 import { fitBannerToCountry } from './countryArt.js';
-import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney } from '../data/countries.js';
+import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName } from '../data/countries.js';
 import { entryDelta, entryCurrencyIsCurrent } from '../core/ledgerCurrency.js';
 import {
   eraLocalCost,
@@ -1443,7 +1443,7 @@ function renderMarriageSubtabHtml(S) {
           <div class="muted" style="margin:4px 0 10px">
             ${['egy', 'sau', 'uae'].includes(S.country) && S.housing.mode === 'parents'
               ? '⚠ Rent or buy an independent home on the Real Estate tab before celebrating your wedding!'
-              : 'Choose your wedding ceremony venue (guests will also gift Noqta / wedding cash envelopes!):'}
+              : `Choose your wedding ceremony venue (guests will also gift ${S.country === 'egy' ? 'Noqta / wedding cash envelopes' : 'wedding cash gifts'}!):`}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px">
             ${prof.venues2026.map(v => {
@@ -3147,7 +3147,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               ${renderHomeTypeArt(pr.shape || 'apartment', pr.country || S.country, 64, pr.styleId || pr.unitId || pr.id)}
               <div class="item-row-main">
                 <strong>${esc(pr.name)} (${esc(getCountry(pr.country).name)})</strong>
-                <span>Value: <strong class="mono">${esc(formatMoney(pr.valueLocal, S.country))}</strong> · Finish: ${esc((pr.finishing || 'standard').replace(/_/g, ' '))} · Condition: <strong class="${(pr.conditionPct ?? 100) < 70 ? 'text-bad' : 'text-good'}">${Math.round(pr.conditionPct ?? 100)}%</strong> ${pr.monthsLeft > 0 ? `· ${pr.monthsLeft}m Aqsat left` : '· Deed Clear'} ${pr.lastMarketChange?`· ${esc(pr.lastMarketChange.label)} (${pr.lastMarketChange.realChange>=0?'+':''}${Math.round(pr.lastMarketChange.realChange*100)}% real, game scenario)`:''} ${pr.ruralCabin?`· Rural getaway · annual tax ${esc(formatMoney(pr.annualTaxNative||0,pr.country))}, insurance ${esc(formatMoney(pr.annualInsuranceNative||0,pr.country))}, maintenance 3% of value`:""} ${pr.rentedOut ? `· [${pr.tenantMode === 'short_term' ? 'Short-Term Holiday +36%' : 'Long-Term Tenant'}]` : ''}${/* v2.11 W3: premises link on the property card */ (() => { const _b = businessUsingProperty(S, pr.id); return _b ? ` · <strong>Used by ${esc(_b.name)}</strong>` : ''; })()}</span>
+                <span>Value: <strong class="mono">${esc(formatMoney(pr.valueLocal, S.country))}</strong> · Finish: ${esc((pr.finishing || 'standard').replace(/_/g, ' '))} · Condition: <strong class="${(pr.conditionPct ?? 100) < 70 ? 'text-bad' : 'text-good'}">${Math.round(pr.conditionPct ?? 100)}%</strong> ${pr.monthsLeft > 0 ? `· ${pr.monthsLeft}m ${instalmentsWord(pr.country || S.country)} left` : '· Deed Clear'} ${pr.lastMarketChange?`· ${esc(pr.lastMarketChange.label)} (${pr.lastMarketChange.realChange>=0?'+':''}${Math.round(pr.lastMarketChange.realChange*100)}% real, game scenario)`:''} ${pr.ruralCabin?`· Rural getaway · annual tax ${esc(formatMoney(pr.annualTaxNative||0,pr.country))}, insurance ${esc(formatMoney(pr.annualInsuranceNative||0,pr.country))}, maintenance 3% of value`:""} ${pr.rentedOut ? `· [${pr.tenantMode === 'short_term' ? 'Short-Term Holiday +36%' : 'Long-Term Tenant'}]` : ''}${/* v2.11 W3: premises link on the property card */ (() => { const _b = businessUsingProperty(S, pr.id); return _b ? ` · <strong>Used by ${esc(_b.name)}</strong>` : ''; })()}</span>
               </div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:5px">
@@ -3408,7 +3408,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         <select class="filter-select" data-filter="rePlanId" aria-label="Payment Plan">
           ${PAYMENT_PLANS.slice(0, 16).map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
         </select>
-        <input type="search" class="filter-input" data-filter="reQuery" placeholder="Search Madinaty, Ras El Hekma, Bait Al-Watan, Sakani, ROSHN, Palm..." value="${esc(uiState.reQuery || '')}">
+        <input type="search" class="filter-input" data-filter="reQuery" placeholder="${esc('Search ' + ((COMPOUNDS_BY_COUNTRY[propMarket] || []).slice(0, 4).map(c => c.name).join(', ') || 'developments, districts') + '...')}" value="${esc(uiState.reQuery || '')}">
       </div>
 
       <div style="padding:10px;background:var(--bg-accent-warm);border-radius:8px;margin-bottom:10px">
@@ -3451,7 +3451,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:5px">
               <button class="btn btn-sm ${S.money.cash >= downPlayer ? 'btn-primary' : ''}" data-action="buy-compound-unit" data-unit="${selUnit.id}" data-dev="${dev.id}" data-country="${propMarket}" ${(S.player.age >= 18 && S.money.cash >= downPlayer) ? '' : 'disabled'}>
-                ${selPlan.years > 0 ? 'Sign Aqsat' : 'Buy Cash'}
+                ${selPlan.years > 0 ? (isArabMarket(propMarket) ? 'Sign Aqsat' : 'Sign Instalment Plan') : 'Buy Cash'}
               </button>
               ${(S.player.age >= 18 && S.money.cash >= downPlayer) ? '' : lockReason(S.player.age < 18 ? `You must be 18 to buy (you are ${S.player.age})` : 'Not enough cash for the down payment', S.player.age < 18 ? '' : `Need ${formatMoney(downPlayer - S.money.cash, S.country)} more — down payment ${formatMoney(downPlayer, S.country)}`)}
               <button class="btn btn-sm" data-action="save-for-listing" data-kind="compound" data-ref="${dev.id}" data-name="${esc(dev.name)}" data-full="${fullPlayer}" data-down="${downPlayer}">Save for this</button>
@@ -3988,6 +3988,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
     ${renderLedgerHistoryHtml(S, uiState)}
 
     ${S.player.age >= 18 ? `
+      ${/* v2.26 — the Zakat card itself is Muslim-only, not only its amounts */ ['muslim','islam'].includes(String(S.player.religion || '').toLowerCase()) ? `
       <div class="card">
         <div class="section-head">
           <h3>Zakat</h3>
@@ -4004,10 +4005,11 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           ${(zakat.eligible && S.credentials.zakatLastYearPaid !== S.year && S.money.cash < zakat.due) ? lockReason('Not enough cash to pay Zakat', `Need ${formatMoney(Math.round(zakat.due - S.money.cash), S.country)} more`) : !zakat.eligible && S.credentials.zakatLastYearPaid !== S.year ? lockReason('Below the Nisab threshold', 'Zakat is due only once your wealth passes 85g of 24K gold') : ''}
         </div>
       </div>
+      ` : ''}
 
       <div class="card">
         <div class="section-head">
-          <h3>10-Month Gam'iya — Rotating Savings Circle (ROSCA / MoneyFellows)</h3>
+          <h3>10-Month ${savingsCircleWord(S.country)} — Rotating Savings Circle (ROSCA${S.country === 'egy' ? ' / MoneyFellows' : ''})</h3>
           <span class="hud-pill">${S.gamiya?.active ? `Month ${S.gamiya.currentMonth}/10` : 'Interest-Free Lump Sum'}</span>
         </div>
         ${S.gamiya?.active ? `
@@ -4016,11 +4018,11 @@ export function renderFinanceTabHtml(S, uiState = {}) {
             Total Pot: <strong class="mono text-good">${esc(formatMoney(S.gamiya.potTotal, S.country))}</strong> (${S.gamiya.receivedPot ? '✓ Pot Collected!' : `Collects in Month ${S.gamiya.slotMonth}`}) · Recorded paid ${esc(formatMoney(S.gamiya.paidTotal||0,S.country))} · Unpaid shares ${esc(formatMoney(S.gamiya.arrears||0,S.country))}. Unpaid shares remain a debt at cycle end.
           </div>
         ` : `
-          <p class="muted" style="margin-bottom:8px">Pool monthly shares with 10 trusted members — pick <strong>Early Slot (Month 2)</strong> for an immediate interest-free lump sum for Shabka/down-payments, or <strong>Late Slot (Month 10)</strong> for disciplined savings!</p>
+          <p class="muted" style="margin-bottom:8px">Pool monthly shares with 10 trusted members — pick <strong>Early Slot (Month 2)</strong> for an immediate interest-free lump sum for ${S.country === 'egy' ? 'Shabka/down-payments' : 'down-payments and big purchases'}, or <strong>Late Slot (Month 10)</strong> for disciplined savings!</p>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <button class="btn btn-sm btn-primary" data-action="join-gamiya" data-tier="standard" data-slot="early">Standard Gam'iya (Early Mo. 2 Pot)</button>
-            <button class="btn btn-sm" data-action="join-gamiya" data-tier="wedding" data-slot="early">Marriage/Gehaz Gam'iya (Early Mo. 2)</button>
-            <button class="btn btn-sm" data-action="join-gamiya" data-tier="property" data-slot="early">Big Property Gam'iya (Early Mo. 2)</button>
+            <button class="btn btn-sm btn-primary" data-action="join-gamiya" data-tier="standard" data-slot="early">${savingsCircleTierName(S.country, 'standard')} (Early Mo. 2 Pot)</button>
+            <button class="btn btn-sm" data-action="join-gamiya" data-tier="wedding" data-slot="early">${savingsCircleTierName(S.country, 'wedding')} (Early Mo. 2)</button>
+            <button class="btn btn-sm" data-action="join-gamiya" data-tier="property" data-slot="early">${savingsCircleTierName(S.country, 'property')} (Early Mo. 2)</button>
             <button class="btn btn-sm" data-action="join-gamiya" data-tier="wedding" data-slot="late">Disciplined Saver (Month 10 Pot)</button>
           </div>
         `}
