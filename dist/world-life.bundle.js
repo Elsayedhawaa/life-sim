@@ -2556,7 +2556,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         ${r.overtimePay>0?`<div>Overtime pay: <strong class="mono">+${v(h(r.overtimePay,e.country))}</strong>/mo <span class="muted">(20 extra hours at the overtime rate)</span></div>`:""}
         <div>Gross paid: <strong class="mono">${v(h(r.gross,e.country))}</strong>/mo</div>
         <div style="margin-top:4px">\u2212 Income tax: <strong class="mono">${v(h(r.incomeTax,e.country))}</strong>/mo
-          ${r.taxFree?`<span class="muted">\u2014 no personal income tax in ${v(t.name)}; salaries are not taxed here.</span>`:r.incomeTax<=0?`<span class="muted">\u2014 ${v(Ib(e.country))}</span>`:`<span class="muted">${c?`first ${v(h(c.taxableMonthly,e.country))}/mo tax-free; `:""}${i.map(m=>`${Math.round(m.rate*100)}% on ${v(h(m.taxableMonthly,e.country))}/mo`).join("; ")}</span>`}
+          ${r.taxFree?`<span class="muted">\u2014 no personal income tax in ${v(t.name)}; salaries are not taxed here.</span>`:r.incomeTax<=0?`<span class="muted">\u2014 ${v(Ib(e.country))}</span>`:`<span class="muted">${c?`first ${v(h(c.taxableMonthly,e.country))}/mo tax-free; `:""}${i.map(m=>`${Number((m.rate*100).toFixed(1))}% on ${v(h(m.taxableMonthly,e.country))}/mo`).join("; ")}</span>`}
         </div>
         <div>\u2212 Social insurance: <strong class="mono">${v(h(r.socialSecurity,e.country))}</strong>/mo <span class="muted">(${(r.socialPct*100).toFixed(1)}% of gross ${e.country==="usa"?" \xB7 Social Security/Medicare, separate from 401(k)":" \xB7 pension "+v(h(r.pensionContribution,e.country))+"/mo"})</span></div>
         <div class="muted">Allowances included in gross</div>

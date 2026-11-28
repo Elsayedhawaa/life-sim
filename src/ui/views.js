@@ -2062,7 +2062,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
         <div style="margin-top:4px">− Income tax: <strong class="mono">${esc(formatMoney(slip.incomeTax, S.country))}</strong>/mo
           ${slip.taxFree ? `<span class="muted">— no personal income tax in ${esc(cObj.name)}; salaries are not taxed here.</span>`
             : slip.incomeTax <= 0 ? `<span class="muted">— ${esc(incomeTaxNote(S.country))}</span>`
-            : `<span class="muted">${freeBand ? `first ${esc(formatMoney(freeBand.taxableMonthly, S.country))}/mo tax-free; ` : ''}${taxedBands.map(b => `${Math.round(b.rate * 100)}% on ${esc(formatMoney(b.taxableMonthly, S.country))}/mo`).join('; ')}</span>`}
+            : `<span class="muted">${freeBand ? `first ${esc(formatMoney(freeBand.taxableMonthly, S.country))}/mo tax-free; ` : ''}${taxedBands.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.taxableMonthly, S.country))}/mo`).join('; ')}</span>`}
         </div>
         <div>− Social insurance: <strong class="mono">${esc(formatMoney(slip.socialSecurity, S.country))}</strong>/mo <span class="muted">(${(slip.socialPct * 100).toFixed(1)}% of gross ${S.country==='usa'?' · Social Security/Medicare, separate from 401(k)':' · pension '+esc(formatMoney(slip.pensionContribution,S.country))+'/mo'})</span></div>
         <div class="muted">Allowances included in gross</div>
