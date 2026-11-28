@@ -468,7 +468,7 @@ for (const ctry of ['egy', 'sau', 'usa', 'gbr']) {
     advanceSingleTurn(S68);
     if (S68.activeScene) {
       titles.push(S68.activeScene.title);
-      resolveActiveSceneChoice(S68, firstAvailableChoice(S68));
+      { let _r=false; const _ch=S68.activeScene?.choices||[]; for(let _i=0;_i<_ch.length&&!_r;_i++){ if(typeof _ch[_i].available==='function'&&!_ch[_i].available(S68)) continue; _r=!!resolveActiveSceneChoice(S68,_i)?.ok; } if(!_r) resolveActiveSceneChoice(S68, firstAvailableChoice(S68)); }
     }
   }
   const distinct = new Set(titles).size;
