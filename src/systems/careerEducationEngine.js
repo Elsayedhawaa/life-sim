@@ -600,7 +600,7 @@ export function universityAffordability(S, uni,majorId=null) {
   const paths = [];
   const cheap = cheapestPublicUniversity(S);
   if (cheap && cheap.id !== uni.id) {
-    paths.push(`A cheaper university: ${cheap.name} (public, ${formatMoney(eraLocalCost(cheap.annualTuition2026, S.country, S.year), S.country)}/yr).`);
+    paths.push(`A cheaper university: ${cheap.name} (public, ${formatMoney(annualUniversityBudget(S, cheap), S.country)}/yr).`);
   }
   paths.push('A full scholarship — see Named Scholarships below; winning one pays tuition in full.');
   paths.push(S.player.age<21?'Personal bank loans open at21in this game; no student-loan product is modelled.':'Finance has ordinary personal loans, subject to credit checks and repayments. No special student loan is modelled.');

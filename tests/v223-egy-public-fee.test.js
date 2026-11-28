@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { annualUniversityBudget, egyPublicFeeLocal } from '../src/data/universityCosts.js';
+import { UNIVERSITIES } from '../src/data/institutions.js';
+const cairo = UNIVERSITIES.egy.find(u => u.id === 'egy_cairo');
+const mk = (y) => { const s = createNewLifeState({ country: 'egy', seed: 4, familyTier: 'middle', birthYear: 1998, age: 0 }); ensureExtendedState(s); s.year = y; return s; };
+const f = (y) => annualUniversityBudget(mk(y), cairo);
+assert.ok(f(2016) >= 190 && f(2016) <= 210, '2016 near 200: ' + f(2016));
+assert.ok(f(2021) >= 1150 && f(2021) <= 1250, '2021 near 1,200: ' + f(2021));
+assert.ok(f(2018) > f(2017) && f(2019) > f(2018) && f(2008) < f(2016) && f(2023) > f(2021), 'monotonic');
+const old = mk(2016); delete old.rules.egyPublicFee;
+assert.ok(annualUniversityBudget(old, cairo) > 600, 'old save keeps old fee: ' + annualUniversityBudget(old, cairo));
+console.log('egy-public-fee OK', [2008, 2012, 2016, 2018, 2021, 2023, 2026].map(y => y + ':' + f(y)).join(' '));
