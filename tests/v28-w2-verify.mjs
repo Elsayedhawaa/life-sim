@@ -1,18 +1,18 @@
 /* W2 §3 verification — run through the REAL functions, counted numbers only.
    Usage: node /tmp/v28-w2-verify.mjs   (from the working-copy dir) */
-import { createNewLifeState, ensureExtendedState } from './src/core/schema.js';
-import { advanceSingleTurn, resolveActiveSceneChoice } from './src/core/gameLoop.js';
-import { listAvailableJobs, applyForJob, getMergedCareerTracks } from './src/systems/careerEducationEngine.js';
-import { settleHouseholdMonth } from './src/systems/economyEngine.js';
-import { computeMonthlyNetPay, computeOvertimePay, convertCurrency } from './src/data/economy.js';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+import { listAvailableJobs, applyForJob, getMergedCareerTracks } from '../src/systems/careerEducationEngine.js';
+import { settleHouseholdMonth } from '../src/systems/economyEngine.js';
+import { computeMonthlyNetPay, computeOvertimePay, convertCurrency } from '../src/data/economy.js';
 import {
   setWorkMode, takeOnWork, trainQualify, askForMore, requestLeave, applyPromotion,
   promotionEligibility, peopleAtWork, requestResign, walkOut, vacationBalance,
   licenceStatus, tickCareerActionsMonthly, securitySummary, ensureJobActionState,
   overtimePreview, actionPreviews
-} from './src/systems/careerActions.js';
-import { tickCareerMonthly } from './src/systems/careerEducationEngine.js';
-import { renderWorkTabHtml } from './src/ui/views.js';
+} from '../src/systems/careerActions.js';
+import { tickCareerMonthly } from '../src/systems/careerEducationEngine.js';
+import { renderWorkTabHtml } from '../src/ui/views.js';
 
 const out = [];
 const check = (name, cond, detail = '') => { out.push(`${cond ? 'PASS' : 'FAIL'} ${name} ${detail}`); if (!cond) process.exitCode = 1; };

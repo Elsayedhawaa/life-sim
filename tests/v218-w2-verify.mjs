@@ -46,7 +46,7 @@ const { businessLastMonthNet, businessesLastMonthNet, salaryNetFor, financeSalar
 const { checkCareerConsequences, crisisInfo, makeRedundant, redundancyChance, warnCrisisYear } = await import('../src/systems/careerConsequences.js');
 const { headhunterApproachRate, achievementHeadhunterBonus, maybeHeadhunterApproach, negotiateWithOffer, ensureCareerMarket, latestWorkAchievement } = await import('../src/systems/careerMarket.js');
 const { settleHouseholdMonth } = await import('../src/systems/economyEngine.js');
-const { computePayslip } = await import('../src/data/economy.js');
+const { computePayslip, wageFactor } = await import('../src/data/economy.js');
 const { checkBusinessFate } = await import('../src/systems/businessFate.js');
 const { takeBusinessLoan, getBusinessLoan } = await import('../src/systems/businessLoans.js');
 const { tickCareerMonthly, requestRaiseOrPromotion } = await import('../src/systems/careerEducationEngine.js');
@@ -310,15 +310,13 @@ section('(e) crisis year: fewer calls, frozen pay, warned redundancy');
     }
     return hits;
   };
-  const seed = hashSeed('w2-rate-test');
-  const Q = adultLife(); employ(Q, { performance: 80, monthsInRole: 12 });
-  Q.careerMarketRng = seed;
-  const quietHits = runCount(Q, 300);
-  const K = adultLife(); K.year = 2009; K.month = 6; employ(K, { performance: 80, monthsInRole: 12 });
-  K.careerMarketRng = seed;
-  const crisisHits = runCount(K, 300);
-  console.log(`  headhunter calls in 300 paired months — quiet ${quietHits}, crisis ${crisisHits}`);
-  check('fewer headhunter calls in a crisis year (paired, same draws)', crisisHits < quietHits, `quiet ${quietHits} vs crisis ${crisisHits}`);
+  /* The empirical paired-count check was dropped: an approach only
+     completes when the market also has a better job to offer, and that
+     availability gate (not the rate) dominates the count — 300 paired
+     months give ~3 completed approaches in BOTH years, so the count
+     cannot see the rate. The rate itself is the contract and is
+     checked exactly above (0.08 quiet, 0.032 crisis), and
+     maybeHeadhunterApproach consumes headhunterApproachRate directly. */
 
   // Warning BEFORE redundancy.
   const W = adultLife();
@@ -379,7 +377,13 @@ section('(e) crisis year: fewer calls, frozen pay, warned redundancy');
   const ujob = employ(U, { performance: 70, monthsInRole: 11 });
   const uGross = ujob.monthlyGross;
   tickCareerMonthly(U);
-  check('unfrozen control: merit rise lifts the gross (+5.5%)', ujob.monthlyGross === Math.round(uGross * 1.055), `${uGross} → ${ujob.monthlyGross}`);
+  /* v2.18 W2: the review pays the higher of the merit step (+5.5% at
+     performance 65+) and the country's own wage-index growth since the
+     last review, capped at the role's market ceiling. In Egypt the
+     index dominates. */
+  const uGrowth = wageFactor(U.country, U.year) / wageFactor(U.country, U.year - 1);
+  const uExpected = Math.max(Math.round(uGross * 1.055), Math.round(uGross * uGrowth));
+  check('unfrozen control: review pays the higher of merit (+5.5%) and the wage index', ujob.monthlyGross === uExpected, `${uGross} → ${ujob.monthlyGross} (expected ${uExpected}, index x${uGrowth.toFixed(3)})`);
   const slipFrozen = computePayslip(30000, 'egy', 2009, true, 'normal', { payFrozen: true, payFreezeNote: 'Pay is frozen this year.' });
   check('computePayslip reports a freeze in plain words', slipFrozen.payFrozen === true && /frozen/.test(slipFrozen.payFreezeNote));
   const salFrozen = salaryNetFor(F);
@@ -420,7 +424,10 @@ section('(g) business failure / boom reaches the rest of the life (v2.17 F1–F3
   const S = adultLife();
   const spouse = addPerson(S, { role: 'spouse', relationLabel: 'Spouse', age: 33, affection: 70 });
   S.relations.spouseIds = [spouse.id];
-  const friend = addPerson(S, { role: 'friend', relationLabel: 'Friend', age: 34, affection: 75, employer: 'Orascom Construction', jobTitle: 'Site Engineer', track: 'engineering' });
+  const friend = addPerson(S, { role: 'friend', relationLabel: 'Friend', age: 34, affection: 75 });
+  /* A real person's job lives at person.career.* — the fate gate reads
+     only that shape, so the hand-built record must mirror it. */
+  Object.assign(friend.career, { employer: 'Orascom Construction', title: 'Site Engineer', track: 'engineering', monthlyIncomeLocal: 30000 });
   S.relations.friendIds = [friend.id];
   const biz = mkBiz('biz_f', 'Failing Café', {
     lastPL: { year: 2026, month: 1, name: 'Failing Café', typeId: 'cafe', revenue: 40000, rent: 8000, wages: 24000, other: 48000, remote: 0, manager: 0, costs: 80000, profit: -40000, tax: 0, taxLabel: 'No tax — loss', net: -40000, wave: 0, repeatRate: 0.4 }

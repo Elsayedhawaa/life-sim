@@ -241,10 +241,17 @@ console.log('--- §7 salary, savings and business wires (measured) ---');
   const bB = adultLife('egy', 2009); bB.money.cash = 5_000_000;
   launchSmallBusiness(bA, 'cafe', 'Twin Café', { mode: 'part_time' });
   launchSmallBusiness(bB, 'cafe', 'Twin Café', { mode: 'part_time' });
+  /* The world fold multiplies the base revenue exactly; staff
+     monthEffects (a flat "brings in extra sales" add) land AFTER it by
+     contract, so the end-to-end ratio is not 0.85 when staff effects
+     exist. Neutralize them to measure the fold itself. */
+  bA.career.businesses[0].monthEffects = null;
+  bB.career.businesses[0].monthEffects = null;
   const pl1 = computeBusinessMonthFull(bA, bA.career.businesses[0], { worldRevenueMult: 1 });
   const pl085 = computeBusinessMonthFull(bB, bB.career.businesses[0], { worldRevenueMult: 0.85 });
   console.log(`twin café revenue: mult 1.0 -> ${pl1.revenue}, mult 0.85 -> ${pl085.revenue} (ratio ${(pl085.revenue / pl1.revenue).toFixed(3)})`);
   check('business revenue factor scales revenue', Math.abs(pl085.revenue / pl1.revenue - 0.85) < 0.01, `ratio ${(pl085.revenue / pl1.revenue).toFixed(3)}`);
+  check('the world fold records its multiplier on the P&L', pl085.worldEventRevenueMult === 0.85, `got ${pl085.worldEventRevenueMult}`);
   check('P&L identity holds with the factor (profit = revenue - costs, net = profit - tax)', pl085.profit === pl085.revenue - pl085.costs && pl085.net === pl085.profit - pl085.tax, `profit ${pl085.profit} net ${pl085.net}`);
 
   // Through the real settlement: the 2009 crisis (business 0.90) settles
@@ -256,12 +263,21 @@ console.log('--- §7 salary, savings and business wires (measured) ---');
   settleHouseholdMonth(sA); settleHouseholdMonth(sB);
   const revA = (sA.ledger || []).find((l) => /Business revenue — Settle Café/.test(l.label || ''))?.delta || 0;
   const revB = (sB.ledger || []).find((l) => /Business revenue — Settle Café/.test(l.label || ''))?.delta || 0;
-  // The café's base revenue is near-flat in nominal terms across years
-  // (measured: base 11,610 in 2007 vs 11,480 in 2009), so the raw ratio
-  // IS the crisis factor — no inflation normalisation.
-  const ratio = revB / revA;
-  console.log(`settled café revenue: 2007 ${revA} vs 2009 ${revB} (ratio ${ratio.toFixed(3)}, crisis factor 0.90)`);
-  check('settled business revenue is lower in the crisis year', ratio < 0.96 && ratio > 0.84, `ratio ${ratio.toFixed(3)}`);
+  // Era-scaled pricing grows nominal takings with inflation, so the raw
+  // 2009/2007 ratio is not the crisis factor. Normalise by each year's
+  // base revenue (same café, worldRevenueMult 1 on a fresh twin): the
+  // normalised ratio must be the crisis factor 0.90.
+  const b07 = adultLife('egy', 2007); b07.money.cash = 5_000_000;
+  const b09 = adultLife('egy', 2009); b09.money.cash = 5_000_000;
+  launchSmallBusiness(b07, 'cafe', 'Settle Café', { mode: 'part_time' });
+  launchSmallBusiness(b09, 'cafe', 'Settle Café', { mode: 'part_time' });
+  b07.career.businesses[0].monthEffects = null;
+  b09.career.businesses[0].monthEffects = null;
+  const baseA = computeBusinessMonthFull(b07, b07.career.businesses[0], { worldRevenueMult: 1 }).revenue;
+  const baseB = computeBusinessMonthFull(b09, b09.career.businesses[0], { worldRevenueMult: 1 }).revenue;
+  const ratio = (revB / baseB) / (revA / baseA);
+  console.log(`settled café revenue: 2007 ${revA} (base ${baseA}) vs 2009 ${revB} (base ${baseB}) — normalised ratio ${ratio.toFixed(3)}, crisis factor 0.90)`);
+  check('settled business revenue carries the crisis factor', Math.abs(ratio - 0.90) < 0.03, `ratio ${ratio.toFixed(3)}`);
 }
 
 /* ================= §8 the panel renders ================= */

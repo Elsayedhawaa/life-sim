@@ -196,6 +196,11 @@ const st2 = ensureJobActionState(S2); st2.warnings = 2; st2.lowPerfMonths = 2;
 S2.money.cash = 100000;
 const cash2 = S2.money.cash;
 tickCareerMonthly(S2); tickCareerActionsMonthly(S2);
+/* The third warning is delivered first; dismissal follows on the next
+   monthly tick (deliberate: they must not land in the same month). */
+if (S2.activeScene) resolveActiveSceneChoice(S2, 0);
+tickCareerActionsMonthly(S2);
+if (S2.activeScene) resolveActiveSceneChoice(S2, 0);
 const expectedSev = Math.round(j2.monthlyGross * 4); // Egypt: 2 months/yr x 2 yrs
 check('3rd warning dismisses with Egypt severance (4 months pay)', !S2.career.employed && S2.money.cash === cash2 + expectedSev,
   `employed=${S2.career.employed} cash ${cash2}->${S2.money.cash} expectedSev=${expectedSev} ref=${JSON.stringify(S2.career.lastReference)}`);

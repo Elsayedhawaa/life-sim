@@ -13,7 +13,9 @@ const { getMergedCareerTracks } = await import('../src/systems/careerEducationEn
 function life(seed, track) {
   const S = createNewLifeState({ seed, country: 'egy', birthYear: 1990, familyTier: 'middle', gender: 'm', ambition: 'entrepreneur' });
   ensureExtendedState(S); S.player.age = 34; S.year = 2024; S.month = 6; S.pacing = 'monthly'; S.money.cash = 2000000;
-  S.people.fr1 = { id: 'fr1', fullName: 'Omar Adel', alive: true, age: 34, employer: 'Orascom Construction', jobTitle: 'Site Engineer', track, rel: { affection: 68, trust: 60, respect: 60 } };
+  /* A person's job lives at person.career.* (createPerson shape); the
+     friendWithRealJob gate reads only that real shape. */
+  S.people.fr1 = { id: 'fr1', fullName: 'Omar Adel', alive: true, age: 34, career: { employer: 'Orascom Construction', title: 'Site Engineer', track, monthlyIncomeLocal: 30000 }, rel: { affection: 68, trust: 60, respect: 60 } };
   S.relations.friendIds = ['fr1'];
   S.career.businesses = [{ id: 'biz_h', name: 'Hawaa Cafe', typeId: 'cafe', country: 'egy', city: 'Cairo', level: 2, maxLevel: 5, monthlyRev: 30000, monthlyCost: 20000, capitalInvested: 500000, repeatRate: .5, mode: 'part_time', staff: [], premises: { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 }, loanId: null, misses: 0, debtLocal: 0, monthsLosing: 12, buffs: {}, lastOpUsed: {}, history: [], remote: false, foundedYear: 2023, foundedMonth: 1, pricingMode: 'balanced', dead: true, deathCause: 'losses', lastPL: { revenue: 10000, costs: 20000, tax: 0, net: -10000 } }];
   return S;

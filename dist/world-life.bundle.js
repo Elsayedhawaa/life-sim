@@ -2476,7 +2476,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
 
     ${o.degrees.length?"":`    <details class="card edu-section" ><summary>Scholarships</summary>
       <p class="muted">Tuition awards <span title="Eligibility and outcomes are game estimates." aria-label="Information">\u24D8</span></p>
-      ${j||'<p class="muted">No undergraduate scholarship route is modelled in this country yet. Postgraduate awards are not wired and are not offered.</p>'}
+      ${j||'<p class="muted">No undergraduate scholarship route is modelled in this country yet. Postgraduate awards are not offered here yet.</p>'}
     </details>`}
 
     ${o.university?`    <details class="card edu-section" ><summary>Internships</summary>

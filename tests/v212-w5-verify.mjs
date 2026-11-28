@@ -29,9 +29,10 @@ const verbsIn = (html) => {
 function resolveChoice(S, needle) {
   const sc = S.activeScene;
   if (!sc) return { ok: false, msg: 'no active scene' };
-  const visible = sc.choices.filter(c => typeof c.available !== 'function' || c.available(S));
-  const idx = visible.findIndex(c => String(typeof c.label === 'function' ? c.label(S) : c.label).includes(needle));
-  if (idx < 0) return { ok: false, msg: `no choice matching "${needle}" in: ${visible.map(c => c.label).join(' | ')}` };
+  /* Index must be into the FULL choices array (resolveActiveSceneChoice
+     counts unavailable choices too); filtering only decides visibility. */
+  const idx = sc.choices.findIndex(c => (typeof c.available !== 'function' || c.available(S)) && String(typeof c.label === 'function' ? c.label(S) : c.label).includes(needle));
+  if (idx < 0) return { ok: false, msg: `no choice matching "${needle}" in: ${sc.choices.map(c => c.label).join(' | ')}` };
   return resolveActiveSceneChoice(S, idx);
 }
 
@@ -81,8 +82,8 @@ console.log('--- §0 verb counts (audit method) ---');
   console.log('Pets verbs:', JSON.stringify(pets));
   check('Circle 1 -> 6 gameplay verbs', Object.keys(circle).length === 6, `got ${Object.keys(circle).length}`);
   for (const v of ['npc-interact', 'npc-call', 'npc-visit', 'npc-gift', 'npc-ask-help', 'npc-talk']) check(`Circle offers ${v}`, !!circle[v]);
-  check('Children 1 -> 5 gameplay verbs', Object.keys(children).length === 5, `got ${Object.keys(children).length}`);
-  for (const v of ['child-program', 'child-play', 'child-teach', 'child-outing', 'child-homework']) check(`Children offers ${v}`, !!children[v]);
+  check('Children 1 -> 7 gameplay verbs', Object.keys(children).length === 7, `got ${Object.keys(children).length}`);
+  for (const v of ['child-program', 'child-play', 'child-teach', 'child-outing', 'child-homework', 'child-support-action', 'child-school-year']) check(`Children offers ${v}`, !!children[v]);
   check('Pets 1 -> 5 gameplay verbs', Object.keys(pets).length === 5, `got ${Object.keys(pets).length}`);
   for (const v of ['adopt-pet', 'pet-feed', 'pet-play', 'pet-train', 'pet-vet']) check(`Pets offers ${v}`, !!pets[v]);
 
@@ -175,7 +176,10 @@ console.log('--- §3 Circle: Give a gift ---');
   const poor = adultLife(); poor.money.cash = 0;
   const sp3 = addPerson(poor, { age: 30, gender: 'f', role: 'spouse', relationLabel: 'Wife' });
   const rp = openGiftScene(poor, sp3.id);
-  check('gift refused when broke, reason names the money', !rp.ok && /cannot afford/.test(rp.msg), rp.msg);
+  /* Broke is not a refusal: the scene still opens so you can give warm
+     words (free), but no buy or cash choice is offered. */
+  const brokeChoices = (poor.activeScene?.choices || []).map(c => String(typeof c.label === 'function' ? c.label(poor) : c.label));
+  check('gift scene when broke offers only warm words', rp.ok && brokeChoices.length === 1 && brokeChoices[0].includes('warm words'), brokeChoices.join(' | ') || rp.msg);
 }
 
 /* ================= §4 Circle: Ask for help ================= */
@@ -265,6 +269,7 @@ console.log('--- §6 Children ---');
   check('teach moves child smarts +5', kid.vitals.smarts === sm0 + 5, `${sm0} -> ${kid.vitals.smarts}`);
   const S2 = adultLife(); S2.player.vitals.smarts = 30;
   const k2 = addPerson(S2, { age: 10, gender: 'f', role: 'child', relationLabel: 'Daughter' });
+  S2.relations.childIds = [k2.id];
   const rt2 = teachChild(S2, k2.id);
   check('teach refused when your smarts are 30%, reason names 50%', !rt2.ok && /50%/.test(rt2.msg) && /30%/.test(rt2.msg), rt2.msg);
   const cost = childOutingCostLocal(S);
@@ -274,6 +279,7 @@ console.log('--- §6 Children ---');
   check('outing costs money', S.money.cash === cash0 - cost, `${cash0} -> ${S.money.cash}`);
   check('outing moves child happiness +8', kid.vitals.happiness === hap1 + 8, `${hap1} -> ${kid.vitals.happiness}`);
   const toddler = addPerson(S, { age: 3, gender: 'm', role: 'child', relationLabel: 'Son' });
+  S.relations.childIds.push(toddler.id);
   const ro2 = takeChildOut(S, toddler.id);
   check('outing refused for a 3-year-old, plain reason', !ro2.ok && /too young for outings/.test(ro2.msg), ro2.msg);
   const sm1 = kid.vitals.smarts;
@@ -284,6 +290,7 @@ console.log('--- §6 Children ---');
   const rh2 = helpChildWithHomework(S, toddler.id);
   check('homework refused before school, plain reason', !rh2.ok && /not in school yet/.test(rh2.msg), rh2.msg);
   const adult = addPerson(S, { age: 20, gender: 'm', role: 'child', relationLabel: 'Son' });
+  S.relations.childIds.push(adult.id);
   const rh3 = helpChildWithHomework(S, adult.id);
   check('homework refused after school, plain reason', !rh3.ok && /finished school/.test(rh3.msg), rh3.msg);
 }

@@ -165,13 +165,15 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   /* Buy Compound Unit + Furnish Rooms -> Verify Gehaz -> Qa'ima & Wedding chain! */
   const buyRes = buyCompoundOrDistrictUnit(S, { country: 'egy', devId: 'egy_madinaty', unitId: 'egy_standalone', finishId: 'super_lux', planId: 'cash' });
   if (!buyRes.ok) throw new Error('Compound purchase failed: ' + buyRes.msg);
-  const propId = S.housing.properties[0].id;
+  /* The bought unit is the purchase result's prop, never properties[0] —
+     a wealthy family can already own a home, which sits at index 0. */
+  const propId = buyRes.prop.id;
   furnishPropertyRoom(S, propId, 'living', 'luxury');
   furnishPropertyRoom(S, propId, 'bedroom', 'luxury');
   furnishPropertyRoom(S, propId, 'kitchen', 'luxury');
   /* Since 37b0631 a pool and a wing share the plot's garden, so the wing is built first. */
   const expRes = expandPropertyFootprint(S, propId);
-  if (!expRes.ok || !S.housing.properties[0].hasExtension) throw new Error('Wing extension failed: ' + expRes.msg);
+  if (!expRes.ok || !buyRes.prop.hasExtension) throw new Error('Wing extension failed: ' + expRes.msg);
   installPropertyUpgrade(S, propId, 'solar');
   installPropertyUpgrade(S, propId, 'pool');
   setPropertyFacadePalette(S, propId, 'najdi_sandstone');

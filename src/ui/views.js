@@ -1907,7 +1907,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
 
     ${!edu.degrees.length?`    <details class="card edu-section" ><summary>Scholarships</summary>
       <p class="muted">Tuition awards <span title="Eligibility and outcomes are game estimates." aria-label="Information">ⓘ</span></p>
-      ${scholarshipRows||'<p class="muted">No undergraduate scholarship route is modelled in this country yet. Postgraduate awards are not wired and are not offered.</p>'}
+      ${scholarshipRows||'<p class="muted">No undergraduate scholarship route is modelled in this country yet. Postgraduate awards are not offered here yet.</p>'}
     </details>`:''}
 
     ${edu.university?`    <details class="card edu-section" ><summary>Internships</summary>
