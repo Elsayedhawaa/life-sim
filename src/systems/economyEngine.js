@@ -8,6 +8,7 @@ import{childFoodEquivalent,residentAdultChildren}from './custodyCosts.js';
 import{propertyMarketYear}from './propertyMarketRisk.js';
 import{flyingDutyStatus}from './dutyEligibility.js';
 import{settleUSRetirement}from './usRetirement.js';
+import { returnToWorkPartTime } from './parentRetirement.js';
 import {RURAL_CABIN} from '../data/ruralCabin.js';
 import {settleChildSupportMonth} from './divorceModel.js';
 import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses } from './educationFunding.js';
@@ -1518,6 +1519,33 @@ export function settleHouseholdMonth(S) {
       recipient.career.savingsLocal += Math.round(convertCurrency(S.money.remittanceMonthlyLocal, S.country, recipient.residenceCountry, S.year));
       if (S.month === 6) {
         rememberDeed(S, recipient, 'helped_money', `Sent steady monthly support all year.`, { affection: 6, respect: 6, resentment: -8 });
+      }
+    }
+  }
+
+  /* 13b. v336 W105 — FUNDED PARENT RETIREMENT PLEDGES. Each active pledge
+     charges the player the converted top-up and credits the parent's
+     savings (the same treatment remittances get). A month the money is not
+     there counts a miss; three misses cancel the pledge, and a retirement
+     that RELIED on it ends in a recorded part-time return to work. */
+  for (const pid of [S.relations?.fatherId, S.relations?.motherId]) {
+    const par = pid ? S.people[pid] : null;
+    const sup = par?.career?.retirementSupport;
+    if (!par || !par.alive || !sup || !sup.active) continue;
+    const charge = Math.round(convertCurrency(sup.monthlyNative, sup.country || par.residenceCountry || S.country, S.country, S.year));
+    if (S.money.cash + netDelta >= charge) {
+      netDelta -= charge;
+      summary.support += charge;
+      par.career.savingsLocal = (Number(par.career.savingsLocal) || 0) + sup.monthlyNative;
+      sup.missed = 0;
+    } else {
+      sup.missed = (sup.missed || 0) + 1;
+      if (sup.missed === 1) rememberDeed(S, par, 'refused_help', 'The retirement support you promised did not arrive this month.', { trust: -4, resentment: 3 });
+      if (sup.missed >= 3) {
+        sup.active = false;
+        rememberDeed(S, par, 'refused_help', 'You stopped the retirement support you had promised.', { affection: -8, trust: -10, resentment: 8 });
+        if (par.career.title === 'Retired' && sup.relied) returnToWorkPartTime(S, par, sup);
+        else recordJournal(S, `Three missed months: the retirement pledge to your ${par.role} is cancelled.`, 'family');
       }
     }
   }

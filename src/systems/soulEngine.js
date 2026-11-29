@@ -857,14 +857,25 @@ export function tickNpcAutonomyYearly(S) {
       const npcSavings = Number(person.career.savingsLocal) || 0;
       const canAffordToStop = npcSavings >= annual * 5;
       const mustKeepWorking = npcSavings < annual;
-      const retires = person.age >= 70 || (person.age >= 64 && !mustKeepWorking) || (person.age >= 60 && canAffordToStop);
+      /* v336 W105: an active player pledge to top up the pension (the other
+         48% of this income, charged monthly to the player) lets a parent
+         60+ stop even when their own savings could not carry it. The
+         'relied' flag records that the retirement counts on the pledge:
+         if it lapses, the part-time return-to-work consequence fires. */
+      const sup = person.career.retirementSupport;
+      const fundedByPlayer = !!(sup && sup.active && person.age >= 60);
+      const retires = person.age >= 70 || (person.age >= 64 && !mustKeepWorking) || (person.age >= 60 && canAffordToStop) || fundedByPlayer;
       if (retires) {
         person.career.retiredYear = S.year; /* recorded transition: a real income dropped to the pension rate */
         person.career.previousIncomeLocal = person.career.monthlyIncomeLocal;
         person.career.title = 'Retired';
+        const relied = fundedByPlayer && !canAffordToStop && (person.age < 64 || mustKeepWorking);
+        if (sup && relied) sup.relied = true;
         person.career.monthlyIncomeLocal = Math.round(person.career.monthlyIncomeLocal * 0.52);
         const kin = person.role === 'father' || person.role === 'mother';
-        if (kin) {
+        if (kin && relied) {
+          recordJournal(S, `Your ${person.role} retired at ${person.age} because you promised to top up the pension — about half the old salary now comes from you, every month.`, 'family');
+        } else if (kin) {
           recordJournal(S, person.age < 64
             ? `Your ${person.role} retired early at ${person.age} — the savings were there to stop working (${formatMoney(npcSavings, person.residenceCountry || S.country)} put by). The pension is about half the last salary.`
             : person.age >= 70

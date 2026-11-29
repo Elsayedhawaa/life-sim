@@ -3,6 +3,7 @@ import { discretionaryLock } from '../core/discretionary.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
+import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,getAutoInsuranceTier,monthlyAutoInsurancePremium}from'../systems/economyEngine.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -1712,6 +1713,20 @@ function renderNpcCardHtml(S, p) {
           if (!gq.ok || gq.keeperId !== p.id) return '';
           const shown = gq.options.slice(0, 8);
           return `<details class="cause-block"><summary>Buy your parents a home — cash, title in their names</summary><p class="muted">A home in ${esc(gq.countryName)}, paid outright from your cash and recorded as your parents' own asset: they pay its upkeep from their savings (0.5% of its value a year), a surviving parent keeps it, and when both are gone its value folds into their estate before the ordinary inheritance settlement.${gq.currentHome ? ' Their current home’s recorded value returns to their savings.' : ''} Outright only — a home still on your instalment plan would be your asset, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m² — ${esc(formatMoney(o.pricePlayer, S.country))}</span></div><button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy outright</button></div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
+        })()}
+      ${/* v336 W105 — funded parent retirement: the pledge (48% pension
+           top-up, the mirror of the model's own 52% pension rule), its
+           running state, and an honest cancel route. */
+        (() => {
+          if (p.role !== 'father' && p.role !== 'mother') return '';
+          const sup = p.career?.retirementSupport;
+          if (sup?.active) {
+            const monthly = Math.round(convertCurrency(sup.monthlyNative, sup.country || p.residenceCountry || S.country, S.country, S.year));
+            return `<div class="muted" style="font-size:0.8rem;margin-top:4px">You fund their retirement: <strong>${esc(formatMoney(monthly, S.country))}/month</strong>, topping the pension up to the full salary.${sup.missed > 0 ? ` <span class="text-bad">Missed ${sup.missed} month${sup.missed > 1 ? 's' : ''} — three cancel the pledge.</span>` : ''} <button class="btn btn-sm" data-action="cancel-parent-retirement" data-id="${p.id}">End the pledge</button></div>`;
+          }
+          const rq = retirementSupportQuote(S, p.id);
+          if (!rq.ok) return '';
+          return `<div class="muted" style="font-size:0.8rem;margin-top:4px">Still working at ${p.age} (${esc(formatMoney(rq.incomeLocal, rq.country))}/mo there). The pension would pay about half; you can pledge the other half — <strong>${esc(formatMoney(rq.monthlyPlayer, S.country))}/month</strong> from your money, every month, so they can stop.${rq.retiresNow ? '' : ' They keep working until 60 at the earliest.'} <button class="btn btn-sm ${S.money.cash >= rq.monthlyPlayer ? 'btn-primary' : ''}" data-action="fund-parent-retirement" data-id="${p.id}" ${S.money.cash >= rq.monthlyPlayer ? '' : 'disabled'}>Fund their retirement</button></div>`;
         })()}
       <div class="npc-meters">
         ${vitalBarHtml('Affection', p.rel.affection, '#C84B31')}

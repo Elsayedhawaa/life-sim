@@ -45,6 +45,7 @@ import{enrollChildCourse,enrollChildSchoolYear}from './systems/educationFunding.
 import{requestSupportReview}from './systems/divorceModel.js';
 import {buyRuralCabin} from './systems/economyEngine.js';
 import { buyParentsHomeGift } from './systems/parentHousing.js';
+import { fundParentRetirement, cancelParentRetirementSupport } from './systems/parentRetirement.js';
 import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
@@ -1861,6 +1862,16 @@ if (typeof document !== 'undefined') {
     if(action==='repair-player-rental'){handleActionResult(repairPlayerRentalDamage(S,btn.dataset.id));return;}
     if (action === 'rent-home') {
       handleActionResult(rentHousingUnit(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'fund-parent-retirement') {
+      handleActionResult(fundParentRetirement(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'cancel-parent-retirement') {
+      handleActionResult(cancelParentRetirementSupport(S, btn.dataset.id));
       return;
     }
 
