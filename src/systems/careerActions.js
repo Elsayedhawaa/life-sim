@@ -982,8 +982,12 @@ function completeNoticeResignation(S) {
 function dismissForCause(S) {
   const job = S.career.job;
   if (!job) return;
-  const { severanceMonths, source } = noticeAndSeveranceFor(S.country, yearsService(S));
+  const { noticeMonths, severanceMonths, source } = noticeAndSeveranceFor(S.country, yearsService(S));
   const severance = Math.round(job.monthlyGross * severanceMonths);
+  /* v2.40 — dismissal after warnings is still an ordinary employer-ended
+     contract, so the notice period is paid in lieu (gross misconduct, which
+     waives notice, is not what the three-warnings path models). */
+  const noticePay = Math.round(job.monthlyGross * noticeMonths);
   const boss = bossOf(S);
   const employer = job.employer;
   S.career.employed = false;
@@ -993,7 +997,10 @@ function dismissForCause(S) {
   if (severance > 0) {
     walletMove(S, severance, `Severance after dismissal — ${employer}`, 'career');
   }
-  recordJournal(S, `Dismissed from ${employer} after three formal warnings${severance > 0 ? ` — ${formatMoney(severance, S.country)} severance paid (${source === 'law' ? 'by law' : 'modelled practice'})` : ' — no severance is owed under local rules'}. Your reference will say you were dismissed.`, 'career');
+  if (noticePay > 0) {
+    walletMove(S, noticePay, `Notice pay in lieu after dismissal — ${employer} (${noticeMonths} month(s), ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
+  }
+  recordJournal(S, `Dismissed from ${employer} after three formal warnings — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month(s))` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'modelled practice'}). Your reference will say you were dismissed.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */
