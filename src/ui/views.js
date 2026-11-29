@@ -139,7 +139,8 @@ import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath } from '../systems/marriageFamilyEngine.js';
-import { actionPreviews, securitySummary } from '../systems/careerActions.js';
+import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
+import { permitRenewalQuote } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -908,6 +909,56 @@ export function renderLifeTabHtml(S, uiState = {}) {
     `;
   }
 
+  /* v2.49 W117 — LIFE-AT-A-GLANCE DASHBOARD (GAME DESIGN, all mine,
+     disclosed): the Timeline's first card answers two questions at a
+     glance: "where am I in my life?" (country, year, chapter, the next
+     unfinished beat) and "what needs my decision now?" — a short ordered
+     list of RECORDED, actionable states: an overdue or missing licence,
+     a residency permit due for renewal, zakat due, no work at 18+. Every
+     item is read from live recorded state (licenceStatus,
+     permitRenewalQuote, computeZakatDueLocal, career/education flags),
+     never invented; each button goes to the screen that resolves it.
+     Design calls: an open scene is NOT listed (the decision-focus view
+     already owns it); max 3 items with an overflow count; order is fixed
+     by urgency (blocked work > legal status > duties > no work); the
+     HUD's portrait/vitals are not duplicated (the HUD owns identity and
+     vitals; this card owns orientation and decisions); there is no score
+     and no judgement wording. */
+  const dashboardDecisions = (() => {
+    const items = [];
+    if (S.gameOver) return items;
+    const ls = licenceStatus(S);
+    if (ls.lapsed) items.push({ label: 'Licence check overdue — promotion and overtime are blocked', tab: 'work', cta: 'Train & Licences' });
+    else if (ls.required && !ls.held) items.push({ label: `Your job needs ${ls.required.label} — you do not hold it yet`, tab: 'work', cta: 'Train & Licences' });
+    try { const prq = permitRenewalQuote(S); if (prq.ok) items.push({ label: `${prq.permitName} is due for renewal`, tab: 'world', cta: 'Passport' }); } catch (_) {}
+    if (zakat.eligible && S.credentials.zakatLastYearPaid !== S.year) items.push({ label: `Zakat for ${S.year} is due (${formatMoney(zakat.due, S.country, true)})`, action: 'pay-zakat', cta: 'Pay now' });
+    const noWork = S.player.age >= 18 && !S.career?.employed && !S.career?.job && !S.education?.university && !S.postgrad?.active && !S.career?.retired;
+    if (noWork) items.push({ label: 'No work right now', tab: 'work', cta: 'Job market' });
+    return items;
+  })();
+  const nextBeat = chapter.beats.find(b => b.state !== 'done');
+  const dashboardHtml = !S.gameOver ? `
+    <div class="card card-elevated glance-card">
+      <div class="glance-grid">
+        <div class="glance-left">
+          <div class="glance-kicker">${esc(cObj.name)} · ${S.year} · ${esc(chapter.name)}</div>
+          <div class="glance-beat">${nextBeat ? `Next: ${esc(countryLevelNarrative(nextBeat.text, S))}` : 'Every beat of this chapter is behind you.'}</div>
+        </div>
+        <div class="glance-right">
+          <div class="glance-decisions-head">Needs your decision</div>
+          ${dashboardDecisions.length === 0
+            ? '<div class="muted" style="font-size:0.84rem">Nothing waiting — advance when ready.</div>'
+            : dashboardDecisions.slice(0, 3).map(d => `
+              <div class="glance-decision">
+                <span>${esc(d.label)}</span>
+                ${d.action ? `<button type="button" class="btn btn-primary btn-sm" data-action="${esc(d.action)}">${esc(d.cta)}</button>` : `<button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="${esc(d.tab)}">${esc(d.cta)} &rsaquo;</button>`}
+              </div>`).join('')
+              + (dashboardDecisions.length > 3 ? `<div class="muted" style="font-size:0.78rem">+${dashboardDecisions.length - 3} more</div>` : '')}
+        </div>
+      </div>
+    </div>
+  ` : '';
+
   const timelineBanner = pickDynamicBanner(S, 'life');
   const seasonLabel = chapter.name;
   const bannerHtml = !S.gameOver
@@ -1022,7 +1073,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
       <p class="muted" style="font-size:0.8rem">Read from your recorded history only — what happened, not a judgement of your life.</p>
     </div>`;
   })() : '';
-  return `${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
+  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
