@@ -3,7 +3,7 @@ import { discretionaryLock } from '../core/discretionary.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine } from '../systems/familyFortune.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
-import{personalLoanGates}from'../systems/economyEngine.js';
+import{personalLoanGates,getAutoInsuranceTier,monthlyAutoInsurancePremium}from'../systems/economyEngine.js';
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
 import{renderCompliance}from'../systems/companyCompliance.js';
@@ -105,7 +105,8 @@ import {
   CAR_COLORS,
   CARS_MEGA_CATALOG, carSoldInCountry,
   SHOP_MEGA_CATALOG,
-  BNPL_PROVIDERS
+  BNPL_PROVIDERS,
+  CAR_INSURANCE_TIERS, carInsuranceLaw
 } from '../data/megaCarsAndShop.js';
 import {
   V1_BANKS,
@@ -4181,9 +4182,14 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           <button class="btn btn-sm ${S.insurance?.health ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
             ${S.insurance?.health ? '✓ Private Health Insurance' : '+ Private Health Insurance'} (${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.foodAdult * 0.22, S.country, S.year), S.country))}/mo)
           </button>
-          <button class="btn btn-sm ${S.insurance?.auto ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="auto">
-            ${S.insurance?.auto ? '✓ Full Auto Insurance' : '+ Full Auto Insurance'} (${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.transport * 0.45, S.country, S.year), S.country))}/mo)
-          </button>
+          ${(() => { /* v325 — per-tier car cover with the real per-country
+             legality table; premium quoted live from the household's actual
+             cars (tier rate x current value x class risk). */ const _tier = getAutoInsuranceTier(S); const _law = carInsuranceLaw(S.country, S.year); const _prem = monthlyAutoInsurancePremium(S); return `
+          <div style="margin-bottom:6px"><strong>Car insurance:</strong> ${esc(CAR_INSURANCE_TIERS[_tier].label)}${_prem > 0 ? ` — <strong class="mono">${esc(formatMoney(_prem, S.country))}</strong>/mo for ${S.cars.length} car${S.cars.length > 1 ? 's' : ''}` : S.cars.length === 0 ? ' — no cars yet' : ''}
+            <span class="muted">· ${_law.mandatory ? `Third-party cover compulsory in ${esc(getCountry(S.country).name)} since ${_law.from} (${esc(_law.note)})` : `No insurance mandate in ${esc(getCountry(S.country).name)} in ${S.year} (compulsory from ${_law.from}: ${esc(_law.note)})`}</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+            ${Object.entries(CAR_INSURANCE_TIERS).map(([key, t]) => `<button class="btn btn-sm ${_tier === key ? 'btn-navy' : ''}" data-action="set-auto-insurance" data-tier="${key}" ${_tier === key ? 'disabled' : ''}>${t.mult === 0 ? '' : `${(t.mult * 100).toFixed(1)}%/yr · `}${esc(t.label)}${key === 'none' && _law.mandatory ? ' ⚠ illegal here' : ''}</button>`).join('')}
+          </div>`; })()}
           <button class="btn btn-sm ${S.insurance?.home ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="home">
             ${S.insurance?.home ? '✓ Home & Plumbing Insurance' : '+ Home & Plumbing Insurance'} (${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.utilities * 0.28, S.country, S.year), S.country))}/mo)
           </button>

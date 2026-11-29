@@ -17,8 +17,8 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
    21K gold hedging, off-plan developer Aqsat, mortgages, and real debt laws.
    ========================================================================== */
 
-import { clamp, rand } from '../core/rng.js';
-import { nextId, recordJournal, walletMove, moveBalance, recordLedgerEntry, queueScene, FAMILY_TIERS } from '../core/schema.js';
+import { clamp, rand, chance } from '../core/rng.js';
+import { nextId, recordJournal, walletMove, moveBalance, recordLedgerEntry, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import {
   eraLocalCost,
@@ -35,7 +35,7 @@ import {
   housePriceFactor,
 } from '../data/economy.js';
 import { getHousingFor, getCarsForYear, getBanksFor } from '../data/institutions.js';
-import { SHOP_MEGA_CATALOG } from '../data/megaCarsAndShop.js';
+import { SHOP_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw } from '../data/megaCarsAndShop.js';
 import { GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './businessEngine.js';
@@ -258,12 +258,59 @@ export function carImportDutyMult(S, isLuxuryNonEv) {
   return (S.country === 'egy' && isLuxuryNonEv) ? 1.75 : 1.0;
 }
 
+/* v325 — the household's car cover tier. Legacy saves only have the binary
+   S.insurance.auto flag: map it once (on = comprehensive, the tier the old
+   "Full Auto Insurance" button described; off = none) and mirror the old
+   boolean so legacy readers (crash events, event gates) keep working. */
+export function getAutoInsuranceTier(S) {
+  const t = S.insurance?.autoTier;
+  if (t && CAR_INSURANCE_TIERS[t]) return t;
+  return S.insurance?.auto ? 'compreh' : 'none';
+}
+
+export function setAutoInsuranceTier(S, tier) {
+  ensureExtendedState(S);
+  if (!CAR_INSURANCE_TIERS[tier]) return { ok: false, msg: 'Unknown cover tier.' };
+  if (S.player.age < 18) return { ok: false, msg: 'Adults 18+ only.' };
+  S.insurance.autoTier = tier;
+  S.insurance.auto = tier !== 'none'; /* legacy mirror, see getAutoInsuranceTier */
+  const t = CAR_INSURANCE_TIERS[tier];
+  const law = carInsuranceLaw(S.country, S.year);
+  const warn = tier === 'none' && law.mandatory && (S.cars || []).length > 0
+    ? ` Warning: driving uninsured is illegal in ${getCountry(S.country).name} since ${law.from} — checkpoints can fine you.` : '';
+  recordJournal(S, `Car insurance set to: ${t.label}.${warn}`, 'money');
+  return { ok: true, msg: `Car insurance: ${t.label}.${warn}` };
+}
+
+/* v325 — monthly premium across the household's cars: annual premium is the
+   tier multiplier (CAR_INSURANCE_TIERS, share of the car's CURRENT value) x
+   a class risk factor. GAME DESIGN, disclosed: class risk normalises the
+   catalogue's per-class insurance rate at mid-size (0.035), so economy cars
+   pay ~0.86x and luxury ~1.37x of the tier rate; the era/local scaling comes
+   free because valueLocal is already era- and country-true. */
+export function monthlyAutoInsurancePremium(S) {
+  const t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)];
+  if (!t || !t.mult) return 0;
+  let total = 0;
+  for (const car of S.cars || []) {
+    const classAdj = (CAR_CLASSES[car.class]?.insurance || 0.035) / 0.035;
+    total += Math.round((Number(car.valueLocal) || 0) * t.mult * classAdj / 12);
+  }
+  return total;
+}
+
 /* ONE car-purchase core (D2): both catalogues price the car their own way,
    then finish here — licence gate, cash/loan, record, happiness, journal. */
 export function finalizeCarPurchase(S, car, opts = {}) {
   const hasChauffeur = S.housing.staff.some(s => s.roleKey === 'driver');
   if ((!S.drivingLicence.valid || S.drivingLicence.expiresYear <= S.year) && !hasChauffeur) {
     return { ok: false, msg: 'Pass/renew your Driving Licence first (or hire a Private Chauffeur)!' };
+  }
+  /* v325 — where third-party cover is compulsory the sale needs a policy
+     first (CAR_INSURANCE_LAW, real statutes per country). */
+  const insLawSale = carInsuranceLaw(S.country, S.year);
+  if (insLawSale.mandatory && getAutoInsuranceTier(S) === 'none') {
+    return { ok: false, msg: `Third-party car insurance is compulsory in ${getCountry(S.country).name} since ${insLawSale.from} (${insLawSale.note}). Choose a cover tier on the Finance tab first.` };
   }
   const fullPrice = Math.round(car.fullPrice || 0);
   const monthlyUpkeep = Math.round(car.monthlyUpkeep || 0);
@@ -635,11 +682,34 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   const cBasket = getCountry(S.country).monthlyBasket2026;
   let insTotal = 0;
   if (S.insurance?.health) insTotal += eraLocalCost(cBasket.foodAdult * 0.22, S.country, S.year);
-  if (S.insurance?.auto && S.cars.length > 0) insTotal += eraLocalCost(cBasket.transport * 0.45, S.country, S.year);
   if (S.insurance?.home) insTotal += eraLocalCost(cBasket.utilities * 0.28, S.country, S.year);
   if (insTotal > 0 && avail() >= insTotal) {
     summary.living += insTotal;
     d -= insTotal;
+  }
+  /* v325 — car insurance now bills per car from the cover tier and the
+     car's real value (replacing the old flat basket share that charged the
+     same for a Fiat and a Ferrari). Own bucket + own recap line, matching
+     v324's service-charge pattern. GAME DESIGN, disclosed: if the month's
+     cash can't cover the premium it is skipped (policy lapses that month)
+     — the same forgiving pattern the health/home lines above use. */
+  const autoInsMonth = monthlyAutoInsurancePremium(S);
+  if (autoInsMonth > 0 && avail() >= autoInsMonth) {
+    summary.autoIns += autoInsMonth;
+    d -= autoInsMonth;
+  }
+  /* v325 — driving uninsured where third-party cover is compulsory carries
+     a monthly checkpoint risk. GAME DESIGN, disclosed: 4% per month, fine
+     era-scaled from the law row's 2026 USD anchor; a household chauffeur
+     does not exempt the player here (the car is still uninsured — game
+     call, keeps the rule readable). */
+  const insLaw = carInsuranceLaw(S.country, S.year);
+  if (insLaw.mandatory && (S.cars || []).length > 0 && getAutoInsuranceTier(S) === 'none' && chance(S, 0.04)) {
+    const fine = Math.max(1, Math.round(eraUsdCost(insLaw.fineUsd2026, S.country, S.year)));
+    d -= fine;
+    summary.autoIns += fine;
+    S.autoInsFined = true;
+    recordJournal(S, `Traffic checkpoint: fined ${formatMoney(fine, S.country)} for driving uninsured — third-party cover is compulsory here (${insLaw.note}).`, 'money');
   }
   if (S.pets && S.pets.length > 0) {
     const petCost = S.pets.reduce((sum, pt) => sum + Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), 0);
@@ -792,7 +862,7 @@ export function settleHouseholdMonth(S) {
   if (!S || S.player.age < 18) return;
 
   const cObj = getCountry(S.country);
-  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0 };
+  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0 };
   let netDelta = 0;
   /* v2.15 W2 — this month's pension amounts, captured in §1 from the
      pay that actually landed and accrued into the pot at the end of
@@ -1529,6 +1599,7 @@ export function settleHouseholdMonth(S) {
   }
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.service) walletMove(S, -summary.service, `Home service charges (${S.month}/${S.year})`, 'monthly_settlement');
+  if (summary.autoIns) { const _t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]; walletMove(S, -summary.autoIns, S.autoInsFined ? `Car insurance + uninsured-driving fine (${S.month}/${S.year})` : `Car insurance — ${_t ? _t.label : 'No insurance'} on ${S.cars.length} car${S.cars.length > 1 ? 's' : ''} (${S.month}/${S.year})`, 'monthly_settlement'); S.autoInsFined = false; }
   const ccSettle = S.money._childcareSettle; S.money._childcareSettle = null;
   if (summary.living - bizSettleCosts - (ccSettle?.amount || 0)) walletMove(S, -(summary.living - bizSettleCosts - (ccSettle?.amount || 0)), `Monthly living costs (${S.month}/${S.year})`, 'monthly_settlement');
   if (ccSettle) walletMove(S, -ccSettle.amount, `Nursery / childcare for ${ccSettle.kids} child${ccSettle.kids > 1 ? 'ren' : ''} under 6 — both parents working (${S.month}/${S.year})`, 'monthly_settlement');

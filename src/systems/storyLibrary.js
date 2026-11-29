@@ -11,6 +11,7 @@ import { recordJournal, ambitionProgress, walletMove, moveBalance, ensureExtende
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed } from './soulEngine.js';
+import { getAutoInsuranceTier } from './economyEngine.js';
 
 export function collectExtendedLifeScenes(S, addOnce) {
   ensureExtendedState(S);
@@ -437,7 +438,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       addOnce('st_traffic_fender_bender', () => {
         const car = S.cars[0];
         const fixCost = Math.max(80, Math.round(car.valueLocal * 0.08));
-        const insured = !!S.insurance?.auto;
+        const insured = ['compreh', 'compreh_pl'].includes(getAutoInsuranceTier(S)); /* v325: only comprehensive tiers cover own bodywork */
         return {
           key: 'st_traffic_fender_bender',
           category: 'money',

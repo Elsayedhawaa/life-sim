@@ -77,7 +77,8 @@ import {
   moveOutAndLeaseProperty,
   togglePropertyRental,
   buyVehicle,
-  sellVehicle
+  sellVehicle,
+  setAutoInsuranceTier
 } from './systems/economyEngine.js';
 import {
   enrollInUniversity,
@@ -981,6 +982,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'toggle-insurance') {
       handleActionResult(toggleInsurancePolicy(S, btn.dataset.key));
+      return;
+    }
+
+    if (action === 'set-auto-insurance') { /* v325 — per-tier car cover */
+      handleActionResult(setAutoInsuranceTier(S, btn.dataset.tier));
       return;
     }
 

@@ -52,7 +52,7 @@ const afterCrashCover = {
       title: 'Driving Without Cover',
       text: `Since the crash${c ? ` that cost ${formatMoney(c.repair, S.country)} to repair` : ''}, every drive reminds you that you have no auto insurance. A policy would be added to your monthly costs.`,
       choices: [
-        { label: 'Take out auto insurance', effect: (st) => { st.insurance.auto = true; st.player.vitals.stress = clamp(st.player.vitals.stress - 3); recordJournal(st, 'You took out auto insurance after the crash. The premium is now part of your monthly costs.', 'money'); } },
+        { label: 'Take out auto insurance', effect: (st) => { st.insurance.autoTier = 'compreh'; st.insurance.auto = true; /* v325: tier + legacy mirror */ st.player.vitals.stress = clamp(st.player.vitals.stress - 3); recordJournal(st, 'You took out auto insurance after the crash. The premium is now part of your monthly costs.', 'money'); } },
         { label: 'Stay uninsured for now', effect: (st) => { recordJournal(st, 'You decided to keep driving without auto insurance after the crash.', 'money'); } },
       ],
     };

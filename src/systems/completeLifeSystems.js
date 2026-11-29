@@ -45,7 +45,8 @@ import {
   CAR_MODS,
   CARS_MEGA_CATALOG, carSoldInCountry,
   SHOP_MEGA_CATALOG,
-  BNPL_PROVIDERS
+  BNPL_PROVIDERS,
+  CAR_LICENCE_RULES
 } from '../data/megaCarsAndShop.js';
 import {
   V1_CREDIT_CARDS,
@@ -801,12 +802,19 @@ export function startCustomConstructionOnLand(S, ownedLandId, projectTypeId = 'v
 
 export function obtainOrRenewDrivingLicence(S) {
   ensureExtendedState(S);
-  if (S.player.age < 18) return { ok: false, msg: 'Minimum driving licence age is 18.' };
-  const fee = Math.round(eraUsdCost(160, S.country, S.year));
+  /* v325 — the catalogue's per-country CAR_LICENCE_RULES (fee, pass rate,
+     minimum age for a class-B car licence) finally drive the exam; before
+     this the function used one hardcoded 160-USD fee, 86% pass and age 18
+     for the whole world. Countries without a row fall back to a disclosed
+     GAME DESIGN default (300 local-2026 fee, 60% pass, age 18). */
+  const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 }, passBase: 0.6, ageMin: { B: 18 }, gameDefault: true };
+  const ageMin = rule.ageMin?.B ?? 18;
+  if (S.player.age < ageMin) return { ok: false, msg: `Minimum driving licence age in ${getCountry(S.country).name} is ${ageMin}.` };
+  const fee = Math.round(eraLocalCost(rule.costs.B, S.country, S.year));
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for traffic department test & licence.` };
 
   walletMove(S, -fee, 'Driving licence exam & issuance', 'lifestyle');
-  if (!S.drivingLicence.valid && !chance(S, 0.86)) {
+  if (!S.drivingLicence.valid && !chance(S, rule.passBase ?? 0.6)) {
     recordJournal(S, `Clipped a cone during parallel parking at the traffic test — retake next month.`, 'life');
     return { ok: false, msg: 'Failed road test parallel-parking check — try again!' };
   }

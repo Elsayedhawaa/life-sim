@@ -5,6 +5,7 @@
    S.majorEvents so later events can be gated on it. Nothing here invents a
    change: if the state did not change, nothing is announced. */
 import { chance, randInt } from '../core/rng.js';
+import { getAutoInsuranceTier } from './economyEngine.js';
 import { queueScene, recordJournal, walletMove } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 
@@ -178,7 +179,11 @@ export function tickCarCrashes(S) {
   const severity = chance(S, 0.15) ? 'serious' : chance(S, 0.5) ? 'moderate' : 'minor';
   const share = severity === 'serious' ? 0.25 : severity === 'moderate' ? 0.12 : 0.05;
   const repair = Math.max(1, Math.round((car.valueLocal || 0) * share));
-  const insured = !!S.insurance?.auto;
+  /* v325 — tier-aware claims: comprehensive tiers cover own damage (15%
+     deductible, unchanged from the old binary model); third-party tiers
+     pay the OTHER party, so your own repair is full price; no policy =
+     full price. */
+  const insured = ['compreh', 'compreh_pl'].includes(getAutoInsuranceTier(S));
   const due = insured ? Math.round(repair * 0.15) : repair;
   const cash = Math.max(0, Number(S.money?.cash) || 0);
   const paid = Math.min(due, cash);
