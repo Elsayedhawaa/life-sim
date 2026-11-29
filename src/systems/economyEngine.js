@@ -662,6 +662,15 @@ export function settleHouseholdMonth(S) {
     recordJournal(S, `With no valid work authorisation in ${cObj.name}, your employer cannot legally pay you this month — salary is withheld until your status is regularised.`, 'visa');
   }
   if (legallyEmployed) S.money._salaryWithheldNoted = false;
+  /* v2.47 — the same rule, said plainly for companies: while undocumented
+     the businesses below settle NOTHING (no revenue, no costs) — say so
+     once per lapse instead of freezing them silently. */
+  const liveBizCount = (S.career.businesses || []).filter(b => b && !b.dead).length;
+  if (!legallyEmployed && liveBizCount > 0 && !S.money._bizFrozenNoted) {
+    S.money._bizFrozenNoted = true;
+    recordJournal(S, `Your ${liveBizCount === 1 ? 'company is' : `${liveBizCount} companies are`} frozen: with no valid status in ${cObj.name} they cannot legally trade, so there are no sales and no running costs until your papers are fixed.`, 'visa');
+  }
+  if (legallyEmployed) S.money._bizFrozenNoted = false;
   if (legallyEmployed && S.career.employed && S.career.job) {
     const job = S.career.job;
     /* A dated statutory minimum wage (see STATUTORY_MIN_WAGE_ROWS) lifts any

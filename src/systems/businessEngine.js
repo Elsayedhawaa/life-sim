@@ -32,6 +32,7 @@ export { businessValuation } from '../data/businessValuation.js';
    ========================================================================== */
 
 import { rand, clamp } from '../core/rng.js';
+import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, computeMonthlyNetPay, eraSalary } from '../data/economy.js';
@@ -828,10 +829,44 @@ export function applyWorkloadMonth(S) {
 /* ------------------------------------------------------------------ *
    Launch / expand / sell / close.
    ------------------------------------------------------------------ */
+/* v2.47 — one legal-status rule for ALL earning. The salary gate
+   (canLegallyEarnSalary) already withholds pay and freezes trading for an
+   undocumented player; registration itself was still open, which let a
+   deported player found a company the same month. Now the registry refuses
+   the filing, and the one real-world workaround is a designed mechanic:
+   an adult family member who IS a citizen here can front the registration
+   in their own name (they hold 51% — it is legally theirs) until the
+   player's status is fixed, then regulariseBusinessOwnership moves it back.
+   DESIGN CALL (disclosed): the transfer back is free and instant — family
+   fronting is modelled as trust, not a legal battle. */
+export function eligibleFronters(S) {
+  const out = [];
+  for (const p of Object.values(S.people || {})) {
+    if (!p || !p.alive) continue;
+    if (!['spouse', 'parent', 'sibling', 'child'].includes(p.role)) continue;
+    const age = S.year - (p.birthYear ?? (S.year - 30));
+    if (age < 18) continue;
+    if (!(p.citizenships || []).includes(S.country)) continue;
+    out.push({ id: p.id, name: p.fullName || p.firstName || 'Family member', role: p.role });
+  }
+  return out;
+}
+
 export function createBusiness(S, typeId, customName = '', opts = {}) {
   ensureExtendedState(S);
   migrateBusinesses(S);
   if ((S.player?.age ?? 0) < 19) return { ok: false, msg: 'Must be an adult to register a company.' };
+  let frontedBy = null;
+  if (!canLegallyEarnSalary(S)) {
+    const fronter = opts.frontedBy ? (S.people || {})[opts.frontedBy] : null;
+    if (fronter && eligibleFronters(S).some(f => f.id === fronter.id)) {
+      frontedBy = fronter;
+    } else {
+      const who = eligibleFronters(S);
+      const names = who.map(f => `${f.name} (${f.role})`).join(', ');
+      return { ok: false, msg: `The registry refuses the filing: your residency here does not allow you to register a company. Fix your status first (Passport tab)${who.length ? `, or have it registered in the name of an adult family member who is a citizen — ${names}. It would be legally theirs until your status is fixed` : ''}.` , needsFronter: who.length > 0 };
+    }
+  }
   /* No number cap (v2.14 §1): as many businesses as you can staff
      with managers plus run yourself within your hours. */
   const bp = findVentureRow(S, typeId);
@@ -954,6 +989,14 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      people plus the owner's helper. */
   const starterCount = businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3;
   if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, starterCount);
+  if (frontedBy) {
+    /* Fronted registration: the family member is the legal owner on
+       paper (51%), the player keeps 49% and runs it. */
+    biz.registeredOwnerId = frontedBy.id;
+    biz.equityOwned = 49;
+    biz.familyCoOwners = (biz.familyCoOwners || []).concat([{ personId: frontedBy.id, equityPercent: 51 }]);
+    recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name — your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed.`, 'business');
+  }
   S.career.businesses.push(biz);
   syncBusinessMirror(S);
   const hoursNote = managerOpt
@@ -1348,4 +1391,19 @@ export function runBusinessOp(S, bizRef, opIdRaw) {
   biz.pricingMode = nextDir === 1 ? 'premium' : 'value';
   recordJournal(S, `${biz.name} repositioned to ${nextDir === 1 ? 'premium pricing (+9% revenue, +3% costs)' : 'value pricing (−7% revenue, −3% costs)'}: ${info.effect}.`, 'work');
   return { ok: true, msg: `${biz.name}: now ${nextDir === 1 ? 'premium' : 'value'} positioning. Can change again next month.` };
+}
+
+/* v2.47 — once the player's status is valid, a fronted registration moves
+   back to their name (see createBusiness). */
+export function regulariseBusinessOwnership(S, bizId) {
+  const biz = (S.career.businesses || []).find(b => b && b.id === bizId);
+  if (!biz) return { ok: false, msg: 'No such company.' };
+  if (!biz.registeredOwnerId) return { ok: false, msg: 'This company is already registered in your name.' };
+  if (!canLegallyEarnSalary(S)) return { ok: false, msg: 'Your status still does not allow you to hold the registration.' };
+  const owner = (S.people || {})[biz.registeredOwnerId];
+  biz.familyCoOwners = (biz.familyCoOwners || []).filter(c => c.personId !== biz.registeredOwnerId);
+  biz.equityOwned = Math.min(100, (biz.equityOwned ?? 49) + 51);
+  biz.registeredOwnerId = null;
+  recordJournal(S, `${owner ? (owner.fullName || owner.firstName) : 'Your family member'} signed ${biz.name} over to you — your residency is valid now, so the registration moves into your name.`, 'business');
+  return { ok: true, msg: `${biz.name} is now registered in your name.` };
 }

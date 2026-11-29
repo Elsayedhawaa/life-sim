@@ -132,6 +132,7 @@ import {
 } from '../data/megaCareerEduMedical.js';
 import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal } from '../systems/soulEngine.js';
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
+import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary } from '../systems/careerActions.js';
@@ -139,8 +140,8 @@ import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome } from '../systems/storyLibrary.js';
-import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, resolveCurrentHome, livingBasketPreview } from '../systems/economyEngine.js';
-import { migrateBusinesses, evaluateBusinessLaunch, computeWorkload, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
+import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, resolveCurrentHome, livingBasketPreview, canLegallyEarnSalary } from '../systems/economyEngine.js';
+import { migrateBusinesses, evaluateBusinessLaunch, computeWorkload, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, eligibleFronters } from '../systems/businessEngine.js';
 /* v2.14 — management capacity (W1), manager (W2), per-industry decisions
    (W3), buying + branches (W4), exits + cash (W5). The hard cap is gone:
    the limit is hours + manager salaries now, not a number. */
@@ -2297,6 +2298,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
               <span>${esc(cObj.name)} · ${S.career.yearsExperience} yrs experience · ${job.monthsInRole} months in this role (since ${job.startYear})</span>
             </div>
           </div>
+          ${renderEmployerCompanyHtml(S) /* v2.47 — the employer as a real firm, with the cause chain behind its standing */}
           ${renderCareerWorkHtml(S)}
         </section>
         <section data-desk="pay">
@@ -2682,6 +2684,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
         <span class="hud-pill">${biz.enterprise?`${biz.enterprise.stage} · ${mgrName?esc(`Run by ${mgrName}`):biz.mode==='full_time'?'Full-time owner':'Part-time owner'}`:biz.tech?`${biz.tech.stage==='live'?'Trading':'Pre-launch'} · ${mgrName?esc(`Run by ${mgrName}`):biz.mode==='full_time'?'Full-time founder':'Part-time founder'}`:`${Number.isFinite(levelCap)?`Level ${biz.level}/${levelCap}`:`Level ${biz.level}`} · ${esc(modeLabel)}`}</span>
         <span class="hud-pill">${managedBadge}</span>
         ${!businessIsManaged(S,biz)?'<span class="biz-alert">Management hours uncovered</span>':''}
+        ${!canLegallyEarnSalary(S)?'<span class="biz-alert">Frozen — no valid work status: no trading until your papers are fixed</span>':''}
       </div>
       <div class="biz-subtitle">${esc(getCountry(biz.country||S.country).name)} · ${esc(biz.premises?.label||'Home based')} · ${staffCount} ${staffCount===1?'employee':'employees'}</div>
       <nav class="biz-work-tabs" aria-label="Company area">${[['overview','Overview'],['products','Products'],['team','Team'],['operations','Operations'],['growth','Growth'],['money','Money']].map(([id,label])=>`<button class="${businessTab===id?'active':''}" aria-pressed="${businessTab===id}" data-action="biz-tab" data-area="${id}">${label}</button>`).join('')}</nav>
@@ -2700,7 +2703,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
       ${losingHtml}${debtHtml}
       <section class="biz-next"><div><small>NEXT REVIEW</small><h4>${biz.enterprise&&biz.enterprise.niche===null?'Choose your market':biz.enterprise&&biz.enterprise.stage==='ready'?'Ready to open':companyOutOfStock(biz)?'Out of stock':biz.enterprise&&biz.enterprise.stage!=='trading'?'Prepare for opening':biz.tech&&!biz.tech.niche?'Choose your first product':biz.tech&&biz.tech.stage!=='live'?'Build, test, then release':!businessIsManaged(S,biz)?'Appoint a manager':!pl?'Prepare for opening month':(biz.monthsLosing||0)>0?'Review your costs':'Review your product prices'}</h4><p>${companyOutOfStock(biz)?'There is nothing left to sell, so sales are zero while wages and rent still run. Order stock on the Products tab; it arrives and is paid next month.':biz.enterprise&&biz.enterprise.stage==='ready'?(companyOpenBlocker(biz)?'Preparation is finished, but it cannot open yet: '+companyOpenBlocker(biz)+'. Wages and other costs keep running meanwhile.':'Preparation is finished, but nothing sells until you press Open for business on the Products tab. Wages and other costs keep running meanwhile.'):!businessIsManaged(S,biz)?'Nobody is covering all the required hours.':!pl?'Check the team and prices, then advance one month.':'Decisions now affect the next trading month.'}</p></div><button class="btn btn-primary" data-action="biz-tab" data-area="${biz.tech||biz.enterprise?'products':!businessIsManaged(S,biz)||!pl?'team':(biz.monthsLosing||0)>0?'money':'products'}">${biz.tech||biz.enterprise?'Open product':!businessIsManaged(S,biz)?'Find manager':!pl?'Review team':(biz.monthsLosing||0)>0?'See costs':'Set prices'}</button></section>
       ${biz.lastPL?.safetyNotes?.length?`<div class="biz-alert">${biz.lastPL.safetyNotes.map(esc).join(' · ')}</div>`:''}
-      <details class="biz-company-info"><summary>Company facts</summary>Founded ${MONTH_NAMES[(biz.foundedMonth||1)-1]} ${biz.foundedYear} · Capital ${esc(formatMoney(biz.capitalInvested,S.country))}<div class="biz-mode-control"><button class="btn" data-action="biz-mode" data-biz="${biz.id}" data-mode="${biz.mode==='full_time'?'part_time':'full_time'}">Switch to ${biz.mode==='full_time'?'part-time':'full-time'}</button></div></details>
+      <details class="biz-company-info"><summary>Company facts</summary>Founded ${MONTH_NAMES[(biz.foundedMonth||1)-1]} ${biz.foundedYear} · Capital ${esc(formatMoney(biz.capitalInvested,S.country))}${biz.registeredOwnerId?`<div class="muted">Registered owner on paper: <strong>${esc(S.people?.[biz.registeredOwnerId]?.fullName||'A family member')}</strong> (51%) — your status did not allow you to hold the registration at launch.${canLegallyEarnSalary(S)?'':' Fix your status to move it into your name.'}</div>${canLegallyEarnSalary(S)?`<button class="btn btn-sm" data-action="biz-regularise" data-biz="${biz.id}">Move the registration into my name</button>`:''}`:''}<div class="biz-mode-control"><button class="btn" data-action="biz-mode" data-biz="${biz.id}" data-mode="${biz.mode==='full_time'?'part_time':'full_time'}">Switch to ${biz.mode==='full_time'?'part-time':'full-time'}</button></div></details>
       `:''}
       ${businessTab==='money'?`<section class="biz-statement"><h4>Last monthly statement</h4>${biz.enterprise?'<p class="muted">Cash-basis game statement: stock purchases and project inputs count when paid, not when sold. Net here is operating cash after game tax, not accrual accounting profit.</p>':''}${plHtml}${historyHtml}${debtHtml}</section>`:''}
       ${renderOperationsMenuHtml(S, biz, {
@@ -2760,11 +2763,19 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
       ? ` data-mgr-name="${esc(pickedMgr.name)}" data-mgr-skill="${pickedMgr.skill}" data-mgr-wage="${pickedMgr.wage}" data-mgr-loyalty="${pickedMgr.loyalty}" data-mgr-person="${esc(pickedMgr.personId || '')}"`
       : '';
     const dupAttr = allowDup ? ' data-allow-dup="1"' : '';
-    const launchBtns = `
+    /* v2.47 — one legal-status rule for earning: without valid status the
+       registry refuses the filing; the real workaround (a citizen family
+       member fronts it, legally theirs at 51% until your status is fixed)
+       is offered on the row. */
+    const canEarn = canLegallyEarnSalary(S);
+    const fronters = canEarn ? [] : eligibleFronters(S);
+    const launchBtns = canEarn ? `
         <div style="display:flex;flex-direction:column;gap:6px">
           <button class="btn btn-sm btn-primary" data-action="launch-business" data-type="${bp.id}" data-mode="full_time" data-runby="${runBy}"${mgrAttrs}${dupAttr}>Launch full-time</button>
           <button class="btn btn-sm" data-action="launch-business" data-type="${bp.id}" data-mode="part_time" data-runby="${runBy}"${mgrAttrs}${dupAttr}>Launch part-time</button>
-        </div>`;
+        </div>` : `
+        <div class="muted" style="margin-top:4px">The registry refuses the filing while your residency is not valid. Fix your status (Passport tab)${fronters.length ? ', or register it in a citizen family member\'s name — they legally own it (51%) until your status is fixed:' : '.'}</div>
+        ${fronters.map(f => `<button class="btn btn-sm" data-action="launch-business" data-type="${bp.id}" data-mode="part_time" data-runby="${runBy}"${mgrAttrs}${dupAttr} data-frontedby="${esc(f.id)}">Register in ${esc(f.name)}'s name (${esc(f.role)})</button>`).join('')}`;
     const runByHtml = `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">
           <span class="muted">Who runs it?</span>

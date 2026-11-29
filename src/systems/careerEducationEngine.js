@@ -1,3 +1,4 @@
+import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
 import { isSeriousCondition } from './mortalityModel.js';
 import { payShape, payRatio } from './payShape.js';
 import { familyNameInterviewPoints, internshipReferencePoints } from './familyName.js';
@@ -1302,6 +1303,7 @@ export function recentlyDismissedFrom(S){return ((S&&S.career&&S.career.dismisse
 function pickRealCompanyForTrack(country,year,trackId,industry,S){
  let names=employerCandidates(country,year,trackId,industry);
  const barred=recentlyDismissedFrom(S);const open=names.filter(n=>!barred.includes(n));if(open.length)names=open;
+ names=liveEmployerNames(S,country,names); /* v2.47 — a folded firm hires nobody */
  return names.length?names[(year+trackId.length*3)%names.length]:null;
 }
 
@@ -1776,6 +1778,12 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
     workMode: 'normal',
     bossId: null
   };
+  /* v2.47 — the employer is a real firm in the save, not just a name:
+     link the job to its roster company (the family post is not one). */
+  if (S.career.job.id !== 'family_company_post') {
+    const co = findOrCreateCompany(S, S.career.job.employer, S.career.job.track);
+    if (co) S.career.job.companyId = co.id;
+  }
 
   /* If on PSW / Chancenkarte / Grace Period in a host country and hired in skilled role, upgrade to Sponsored Work Visa! */
   if (['post_study_work', 'grace_period'].includes(S.legal.residency.kind) && !S.legal.citizenships.includes(S.country)) {

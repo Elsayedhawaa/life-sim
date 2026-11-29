@@ -34,6 +34,7 @@ import { restoreKeysScene, restoreHomeScene } from '../systems/familyFortune.js'
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
 import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually } from '../systems/economyEngine.js';
+import { tickCompaniesMonthly, findOrCreateCompany } from '../systems/npcCompanies.js';
 /* v2.15 W3 — social energy: the yearly childhood turn refills the budget
    (childhood has no monthly settlement to do it). */
 import { restoreDriftNoticeScene, refillSocialEnergy } from '../systems/socialEnergy.js'; /* v2.15 W3 */
@@ -190,6 +191,20 @@ function migrateV245FamilyBoss(S) {
   }
 }
 
+/* v2.47 — link an existing job to its persistent company (npcCompanies.js).
+   Old saves hold only the employer NAME; the roster entry is found or
+   created from it. The family company post is not a roster firm. */
+function migrateV247Companies(S) {
+  if (!S || !S.career?.job) return;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v247Companies) return;
+  S.migrations.v247Companies = true;
+  const job = S.career.job;
+  if (job.companyId || job.id === 'family_company_post' || !job.employer) return;
+  const c = findOrCreateCompany(S, job.employer, job.track);
+  if (c) job.companyId = c.id;
+}
+
 export function loadGameFromStorage() {
   try {
     if (typeof localStorage === 'undefined') return null;
@@ -208,6 +223,7 @@ export function loadGameFromStorage() {
       migrateV245HouseRebase(parsed);
       migrateV245PpmRebase(parsed);
       migrateV245FamilyBoss(parsed);
+      migrateV247Companies(parsed);
       const pending = parsed.activeScene;
       parsed.activeScene = restore(pending);
       parsed.sceneQueue = (parsed.sceneQueue || []).map(restore).filter(Boolean);
@@ -451,6 +467,7 @@ export function advanceSingleTurn(S) {
       offerJobRecordRepair(S); /* old placeholder job record: the player decides, nothing is rewritten for them */
       tickFamilyFortuneMonthly(S); /* v2.21 — seeds the fortune the first time, releases the trust at 18/21/25 */
       settleHouseholdMonth(S);
+      tickCompaniesMonthly(S); /* v2.47 — employer firms drift with the world, warn, shed staff, fold */
       checkBusinessFate(S); /* v2.17 W5 §6 — a failing or booming business reaches the rest of the life (bank, spouse, friends) */
       checkCareerConsequences(S); /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy */
       tickMegaSystemsMonthly(S);

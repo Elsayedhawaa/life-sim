@@ -34,6 +34,7 @@ import{companyAction}from './systems/companyLifecycle.js';
 import{techAction}from './systems/techStartup.js';
 import{openInternationalBusiness}from './systems/businessInternational.js';
 import{launchBusinessProduct}from './systems/businessProducts.js';
+import { regulariseBusinessOwnership } from './systems/businessEngine.js';
 import{improveBusiness}from './systems/businessImprovements.js';
 import{toggleEmployeeBenefit}from './systems/businessBenefits.js';
 import{answerEmployeeRequest,manageEmployee}from './systems/businessPeople.js';
@@ -753,8 +754,16 @@ if (typeof document !== 'undefined') {
         mode: btn.dataset.mode || 'part_time',
         runBy,
         ...(manager ? { manager } : {}),
-        ...(btn.dataset.allowDup === '1' ? { allowDuplicate: true } : {})
+        ...(btn.dataset.allowDup === '1' ? { allowDuplicate: true } : {}),
+        ...(btn.dataset.frontedby ? { frontedBy: btn.dataset.frontedby } : {})
       }));
+      return;
+    }
+
+    /* v2.47 — a fronted registration moves into the player's name once
+       their status is valid again. */
+    if (action === 'biz-regularise') {
+      handleActionResult(regulariseBusinessOwnership(S, btn.dataset.biz));
       return;
     }
 

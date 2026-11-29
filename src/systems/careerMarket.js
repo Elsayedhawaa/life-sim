@@ -30,6 +30,7 @@ import{recordUSCoveredEarnings}from './usRetirement.js';
    downstream lands exactly where it did before this round.
    ========================================================================== */
 
+import { liveEmployerNames } from './npcCompanies.js';
 import { payRatio } from './payShape.js';
 import { randInt, clamp, hashSeed } from '../core/rng.js';
 import { recordJournal, walletMove, moveBalance, ensureExtendedState, createPerson } from '../core/schema.js';
@@ -525,7 +526,7 @@ function buildHeadhunterOffer(S) {
   const mk = ensureCareerMarket(S);
   /* A firm that has just filled the role does not ring again the next year. An employer that approached you in the last 3 years is skipped; when every other employer in the track has, nobody calls this time. GAME DESIGN (not a real-world figure): 3 years. */
   const recent = (mk.recentOfferEmployers || []).filter(r => S.year - r.year < 3).map(r => r.employer);
-  const pool = getEmployersFor(S.country, job.track).filter(n => n && n !== job.employer && !recent.includes(n));
+  const pool = liveEmployerNames(S, S.country, getEmployersFor(S.country, job.track)).filter(n => n && n !== job.employer && !recent.includes(n)); /* v2.47 — folded firms make no offers */
   let employer = pool.length ? cmPick(S, pool) : null;
   if (!employer && sameTrack && sameTrack.employer !== job.employer && !recent.includes(sameTrack.employer) && !getEmployersFor(S.country, job.track).length) employer = sameTrack.employer;
   if (!employer) return null;
