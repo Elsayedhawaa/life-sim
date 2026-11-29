@@ -141,6 +141,7 @@ import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome } from '../systems/storyLibrary.js';
 import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, resolveCurrentHome, livingBasketPreview, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
+import { storyLines } from '../systems/lifeStory.js';
 import { migrateBusinesses, evaluateBusinessLaunch, computeWorkload, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, eligibleFronters } from '../systems/businessEngine.js';
 /* v2.14 — management capacity (W1), manager (W2), per-industry decisions
    (W3), buying + branches (W4), exits + cash (W5). The hard cap is gone:
@@ -941,7 +942,25 @@ export function renderLifeTabHtml(S, uiState = {}) {
   if (S.activeScene) {
     return `<div class="decision-focus">${topHtml}<p class="decision-pause-note">Choose a response before advancing your life. You can still check the other tabs.</p><details class="decision-background"><summary>Your life at a glance</summary>${chapterHtml}${glanceHtml}</details></div>`;
   }
-  return `${bannerHtml}${topHtml}${chapterHtml}${routineHtml}${glanceHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
+  /* v3 S2 — "This month in your life": the story before the dashboard.
+     Lines are honest derivations (journal entries + live world state);
+     each carries a Why path to the card that owns its cause chain. */
+  const storyHtml = !S.gameOver ? (() => {
+    const lines = storyLines(S);
+    if (!lines.length) return '';
+    return `
+    <div class="card card-elevated life-story">
+      <div class="section-head">
+        <h2>${icon('life', 18)} This ${S.pacing === 'monthly' ? 'month' : 'year'} in your life</h2>
+        <span class="muted mono">${esc(cObj.name)} · ${S.year}</span>
+      </div>
+      ${lines.map(l => `
+        <div class="story-line">${esc(l.text)} <button type="button" class="story-why" data-action="switch-tab" data-tab="${esc(l.tab)}">Why &rsaquo;</button></div>
+      `).join('')}
+    </div>`;
+  })() : '';
+
+  return `${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${routineHtml}${glanceHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to

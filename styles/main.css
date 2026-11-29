@@ -1658,3 +1658,9 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .bank-cause { margin-top: 4px; }
 .bank-cause summary { cursor: pointer; font-size: 0.88rem; }
 .bank-cause .cause-row { font-size: 0.88rem; margin: 4px 0; }
+
+/* v3 S2 — This month in your life (story strip) */
+.life-story .story-line { padding: 7px 2px; border-bottom: 1px dashed #ddd2bd; font-size: 0.98rem; }
+.life-story .story-line:last-child { border-bottom: 0; }
+.life-story .story-why { background: none; border: 0; color: #7a6f5c; font-size: 0.85rem; cursor: pointer; padding: 0 2px; text-decoration: underline dotted; }
+.life-story .story-why:hover { color: #4c463b; }
