@@ -133,4 +133,18 @@ function life(country, homeCountry = country) {
   assert.ok(!h2.includes('Hawala Broker'), 'no hawala row on the Germany corridor');
 }
 
+/* 8 — "Home in Egypt" achievement only fires for Egyptian-home lives. */
+{
+  const foreignBuyer = life('usa', 'bra');
+  foreignBuyer.housing.properties = [{ id: 'px', country: 'egy', name: 'Cairo flat' }];
+  evaluateProgress(foreignBuyer);
+  const earned = (foreignBuyer.progress.achievements || []).map(a => a.id || a);
+  assert.ok(!earned.includes('bought_apartment_egy'), 'a Brazilian-home player buying in Egypt does not earn Home in Egypt');
+  const egyptian = life('sau', 'egy');
+  egyptian.housing.properties = [{ id: 'py', country: 'egy', name: 'Cairo flat' }];
+  evaluateProgress(egyptian);
+  const earned2 = (egyptian.progress.achievements || []).map(a => a.id || a);
+  assert.ok(earned2.includes('bought_apartment_egy'), 'an Egyptian abroad buying back home earns it');
+}
+
 console.log('v2.42 country-blind sweep tests pass');

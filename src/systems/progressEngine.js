@@ -330,7 +330,8 @@ const CONDITIONS = {
   three_children: S => (S?.relations?.childIds || []).length >= 3,
   first_million: S => computeNetWorthLocal(S) >= wealthMilestoneThresholdLocal(S, 1000000),
   ten_million: S => computeNetWorthLocal(S) >= wealthMilestoneThresholdLocal(S, 10000000),
-  bought_apartment_egy: S => (S?.housing?.properties || []).some(p => p && p.country === 'egy'),
+  /* v2.42 — "Home in Egypt" is the Egyptian-expat milestone; a player whose home country is not Egypt buying Egyptian property is a foreign purchase, not a homecoming, so the achievement only fires for Egyptian-home lives. */
+  bought_apartment_egy: S => S?.homeCountry === 'egy' && (S?.housing?.properties || []).some(p => p && p.country === 'egy'),
   /* v2.16 W2 — lived abroad once (tracked in scanTravel) and back home now. */
   returned_home: S => !!S?.progress?._livedAbroad && !!S?.country && !!S?.homeCountry && S.country === S.homeCountry,
   gold_stash: S => (Number(S?.money?.goldGrams21k) || 0) >= 50,
