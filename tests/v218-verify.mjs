@@ -56,6 +56,7 @@ const { CAREER_WORK_TRACK_IDS, assignCareerWork, resolveCareerWork, getWorkSkill
 const { getPerformanceDashboard, promotionScoreParts, headhunterApproachRate, maybeHeadhunterApproach, ensureCareerMarket } = await import('../src/systems/careerMarket.js');
 const { spawnWorkplaceCast } = await import('../src/systems/soulEngine.js');
 const { checkCareerConsequences, crisisInfo, makeRedundant, redundancyChance, fireJobLossReactions } = await import('../src/systems/careerConsequences.js');
+const { noticeAndSeveranceFor } = await import('../src/data/economy.js');
 const { businessLastMonthNet, salaryNetFor, financeSalaryLine } = await import('../src/systems/moneyTruth.js');
 const { settleHouseholdMonth } = await import('../src/systems/economyEngine.js');
 const { renderOperationsMenuHtml } = await import('../src/systems/businessOperations.js');
@@ -332,8 +333,14 @@ function jobLossState() {
   W.career.crisisWarnings.financial_crisis_2008 = { year: 2009, month: 5 };
   check('redundancy risk is real a month after the warning (3%/mo)', redundancyChance(W, crisisInfo(W)) === 0.03, `chance ${redundancyChance(W, crisisInfo(W))}`);
   const cashBefore = W.money.cash;
+  /* v2.40 added notice pay in lieu on top of severance, so the cash delta is
+     severance + notice pay. The old pin expected severance only and went stale
+     the day notice pay shipped; the engine behavior is pinned by
+     v240-notice-pay.test.js. */
+  const pinNotice = noticeAndSeveranceFor(W.country, Math.floor((Number(W.career.job.monthsInRole) || 0) / 12));
+  const pinNoticePay = Math.round((Number(W.career.job.monthlyGross) || 0) * pinNotice.noticeMonths);
   const red = makeRedundant(W, { force: true });
-  check('redundancy fires and pays real severance', red.ok && W.money.cash === cashBefore + red.severance && red.severance > 0, `severance ${red.severance}`);
+  check('redundancy fires and pays real severance + notice pay in lieu', red.ok && red.severance > 0 && W.money.cash === cashBefore + red.severance + pinNoticePay, `severance ${red.severance}, notice ${pinNoticePay}, cash ${cashBefore}->${W.money.cash}`);
 }
 {
   /* MERGE DEFECT 1 — the job-offers scene fired twice in one calendar
