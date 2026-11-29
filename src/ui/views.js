@@ -5713,3 +5713,56 @@ export function renderChapterOneHtml(S) {
     </div>
   `;
 }
+
+/* v2.49 W118 — YEAR IN REVIEW (GAME DESIGN, all mine, disclosed): when a
+   single advance turns the calendar year, a cinematic card closes the
+   year that just ended. Every word is recorded state: the highlights are
+   that year's journal entries (milestones first, newest first, up to
+   three, verbatim), the money line is the change between the two
+   recorded net-worth snapshots recordFinanceHistorySnapshot takes at the
+   first render of each year (disclosed as "at the turn of the year"),
+   and the art is the game's existing painted banner. Design calls: the
+   review fires only on single advances (fast-forward keeps its own
+   summary card), only when the turn did not pause for a scene (a waiting
+   decision owns the screen), and never at game over (the legacy screen
+   owns that moment); a year with no recorded entries says so honestly
+   instead of inventing a highlight. */
+export function renderYearReviewHtml(S, endedYear) {
+  const cObj = getCountry(S.country);
+  const ey = Number(endedYear);
+  const endedAge = Math.max(0, (S.player?.age ?? 0) - (S.year - ey));
+  const entries = (S.journal || []).filter(j => j && j.year === ey && j.text);
+  const seen = new Set();
+  const highlights = [];
+  for (const preferMilestone of [true, false]) {
+    for (const j of entries) {
+      if (highlights.length >= 3) break;
+      if (preferMilestone && j.category !== 'milestone') continue;
+      const key = j.text.slice(0, 80);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      highlights.push(j.text);
+    }
+  }
+  const snaps = Array.isArray(S.financeHistory) ? S.financeHistory : [];
+  const endSnap = snaps.find(h => Number(h.year) === ey + 1);
+  const startSnap = snaps.find(h => Number(h.year) === ey);
+  const delta = (endSnap && startSnap) ? Math.round(endSnap.netWorth - startSnap.netWorth) : null;
+  const banner = pickDynamicBanner(S, 'life');
+  return `
+    <div class="chapter-one-backdrop">
+      <div class="chapter-one-card year-review-card">
+        <div class="chapter-one-art year-review-art">
+          <img decoding="async" src="assets/banners/${banner}"${bannerSrcsetAttr(banner, '(max-width: 700px) 100vw, 560px')} alt="${esc(cObj.name)} in ${ey}" loading="eager">
+        </div>
+        <div class="chapter-one-kicker">${ey} — A Year of Your Life</div>
+        <h2 class="chapter-one-name" style="font-size:1.35rem">Age ${endedAge} in ${esc(cObj.name)}</h2>
+        ${highlights.length
+          ? `<div class="year-review-highlights">${highlights.map(t => `<div class="year-review-line">${esc(t)}</div>`).join('')}</div>`
+          : `<p class="muted" style="margin:0 0 14px">A quiet year — the record holds nothing remarkable, and that is the honest record.</p>`}
+        ${delta != null ? `<div class="year-review-money ${delta >= 0 ? 'text-good' : 'text-bad'}">Net worth ${delta >= 0 ? 'grew' : 'fell'} ${esc(formatMoney(Math.abs(delta), S.country, true))} over the year<span class="muted"> (recorded at each year's turn)</span></div>` : ''}
+        <button type="button" class="btn btn-primary chapter-one-begin" data-action="close-year-review">Continue into ${ey + 1}</button>
+      </div>
+    </div>
+  `;
+}

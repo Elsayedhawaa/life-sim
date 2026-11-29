@@ -335,7 +335,7 @@ import {
   renderLifestyleTabHtml,
   renderWorldTabHtml,
   renderBottomDockHtml,
-  renderNewLifeModalHtml, renderNewLifePreviewInnerHtml, renderChapterOneHtml, tabVisibleForAge,
+  renderNewLifeModalHtml, renderNewLifePreviewInnerHtml, renderChapterOneHtml, renderYearReviewHtml, tabVisibleForAge,
   eraClassForYear,
   recordFinanceHistorySnapshot,
   /* v2.16 W1 — light/dark theme: the saved theme is the source of truth. */
@@ -402,6 +402,7 @@ const uiState = {
   showNewLifeModal: firstSession,
   nlStep: 1,        /* v2.49 W116 — current step of the 3-step opening (1 story / 2 family / 3 name) */
   chapterOne: false, /* v2.49 W116 — show the Chapter One birth card after a life starts */
+  yearReview: null,  /* v2.49 W118 — the ended year to review, or null */
   propMarket: 'local',
   gulfTarget: 'uae',
   vis3dTilt: 0,
@@ -466,7 +467,7 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
   // v2.13 W4 — era skin: one class on the app root, driven by S.year only.
   for (const c of ['era-1960s', 'era-1970s', 'era-1980s', 'era-1990s', 'era-2000s', 'era-2010s', 'era-2020s']) root.classList.remove(c);
   root.classList.add(eraClassForYear(S.year));
-  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || !!uiState.chapterOne);
+  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || !!uiState.chapterOne || uiState.yearReview != null);
   recordFinanceHistorySnapshot(S); // v2.13 W4: one net-worth snapshot per year
 
   if (!tabVisibleForAge(uiState.activeTab, S.player?.age)) uiState.activeTab = 'life';
@@ -490,6 +491,7 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
     ${renderBottomDockHtml(S, uiState.activeTab)}
     ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft, step: uiState.nlStep }) : ''}
     ${uiState.chapterOne ? renderChapterOneHtml(S) : ''}
+    ${uiState.yearReview != null ? renderYearReviewHtml(S, uiState.yearReview) : ''}
   `;
 
   for(const panel of root.querySelectorAll('details[data-panel]'))if(openPanels.includes(panel.dataset.panel))panel.open=true;
@@ -663,6 +665,12 @@ if (typeof document !== 'undefined') {
 
     if (action === 'close-chapter-one') {
       uiState.chapterOne = false;
+      renderApp();
+      return;
+    }
+
+    if (action === 'close-year-review') {
+      uiState.yearReview = null;
       renderApp();
       return;
     }
@@ -1272,10 +1280,15 @@ if (typeof document !== 'undefined') {
     /* ---- TURN ADVANCEMENT & SCENES ---- */
     if (action === 'advance-one') {
       const before = snapshotTurn(S);
+      const yearBefore = S.year;
       const res = advanceSingleTurn(S);
       try { evaluateProgress(S); } catch (_) {}
       uiState.turnResult = buildTurnResult(S, before, S.pacing === 'monthly' ? 'month' : 'year');
       if (res.pausedForScene || res.gameOver) uiState.activeTab = 'life';
+      /* v2.49 W118 — the year-in-review card: only on a single advance that
+         turned the calendar, never over a waiting scene or the legacy
+         screen (they own those moments). */
+      if (S.year > yearBefore && !res.pausedForScene && !S.gameOver) uiState.yearReview = yearBefore;
       renderApp();
       return;
     }

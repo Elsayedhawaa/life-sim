@@ -1774,3 +1774,11 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .glance-decision:first-of-type { border-top: none; }
 .glance-decision .btn { flex-shrink: 0; }
 @media (max-width: 700px) { .glance-grid { grid-template-columns: 1fr; } }
+
+/* ---------- v2.49 W118 — YEAR IN REVIEW ---------- */
+.year-review-art img { width: 100%; height: 150px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-soft); display: block; }
+.year-review-highlights { margin: 0 auto 14px; max-width: 46ch; text-align: left; }
+.year-review-line { padding: 7px 0; border-top: 1px dashed var(--line-soft); font-size: 0.95rem; line-height: 1.5; }
+.year-review-line:first-child { border-top: none; }
+.year-review-money { font-size: 0.92rem; margin-bottom: 16px; }
+.year-review-money .muted { font-size: 0.76rem; margin-left: 4px; }

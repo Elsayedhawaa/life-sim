@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>World Life — main screen mockup (after)</title>
+<link rel="stylesheet" href="styles/main.css">
+<style>
+  body { background: #f3ede2; }
+  .mock { max-width: 1100px; margin: 18px auto; padding: 0 14px; }
+  .chapter { position: relative; border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
+  .chapter img { width: 100%; height: 210px; object-fit: cover; display: block; }
+  .chapter .cap { position: absolute; left: 16px; bottom: 12px; background: rgba(255,253,248,.92); border-radius: 10px; padding: 8px 14px; }
+  .chapter .cap h1 { font-family: 'Bebas Neue'; font-size: 1.7rem; margin: 0; letter-spacing: .02em; }
+  .chapter .cap span { font-size: .9rem; color: #5c554a; }
+  .story .line { padding: 7px 2px; border-bottom: 1px dashed #ddd2bd; font-size: 1rem; }
+  .story .line:last-child { border-bottom: 0; }
+  .story .why { color: #7a6f5c; font-size: .85rem; }
+  .cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .cast .who { background: #fffdf8; border: 1px solid #e5dcc8; border-radius: 12px; padding: 10px; }
+  .cast .who img { width: 100%; height: 84px; object-fit: cover; border-radius: 8px; }
+  .cast .who b { display: block; margin-top: 6px; font-size: .95rem; }
+  .cast .who i { display: block; font-style: normal; color: #7a6f5c; font-size: .82rem; }
+  .cast .who em { display: block; font-style: normal; font-size: .82rem; margin-top: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip { flex: 1 1 160px; background: #fffdf8; border: 1px solid #e5dcc8; border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+  .chip b { font-family: 'JetBrains Mono'; font-size: 1.05rem; }
+  .chip span { display: block; color: #7a6f5c; font-size: .82rem; margin-top: 2px; }
+  .chip .why { font-size: .8rem; color: #7a6f5c; margin-top: 6px; border-top: 1px dashed #ddd2bd; padding-top: 6px; }
+  h2.sec { font-family: 'Bebas Neue'; letter-spacing: .03em; margin: 18px 0 8px; }
+  .mocknote { color: #9a8f79; font-size: .8rem; text-align: center; margin: 16px 0; }
+</style>
+</head>
+<body>
+<div class="mock">
+
+  <div class="chapter">
+    <img src="assets/banners/alexandria_neighborhood_ink.jpg" alt="">
+    <div class="cap">
+      <h1>Alexandria, 1963 &mdash; Sami, 8</h1>
+      <span>A schoolboy at Coll&egrave;ge Saint Marc &middot; the year your father changed jobs</span>
+    </div>
+  </div>
+
+  <h2 class="sec">This month in your life</h2>
+  <div class="story card" style="padding: 10px 14px;">
+    <div class="line">Your father started at the Alexandria Port Authority &mdash; the family income rose to 42&pound; a month. <span class="why">Why: he passed the clerk exam in February &rsaquo;</span></div>
+    <div class="line">Your teacher Mme H&egrave;l&egrave;ne moved you to the front row; your studies are growing +1.6 a year. <span class="why">Why: Saint Marc&rsquo;s teaching quality &times;1.32, your effort normal &rsaquo;</span></div>
+    <div class="line">Your neighbour Uncle Mahmoud&rsquo;s bakery is struggling; he may close it by summer. <span class="why">Why: flour prices up 11% this year &rsaquo;</span></div>
+  </div>
+
+  <h2 class="sec">Your world</h2>
+  <div class="cast">
+    <div class="who"><img src="assets/portraits/p_mature_man.jpg" alt=""><b>Ali, 41</b><i>your father</i><em>New clerk at the Port Authority; proud, tired.</em></div>
+    <div class="who"><img src="assets/portraits/p_mw_hijab_mother.jpg" alt=""><b>Fatma, 36</b><i>your mother</i><em>Runs the home on 30&pound; a month; saving for your brother&rsquo;s shoes.</em></div>
+    <div class="who"><img src="assets/portraits/p_mature_woman.jpg" alt=""><b>Mme H&egrave;l&egrave;ne</b><i>your teacher, Saint Marc</i><em>Thinks you are quick; wants you in the French track.</em></div>
+    <div class="who"><img src="assets/portraits/p_mm_wali_mustache.jpg" alt=""><b>Mahmoud, 55</b><i>your neighbour, the baker</i><em>Worried; his bakery is 4 months from closing.</em></div>
+    <div class="who"><img src="assets/portraits/p_ym_beard_exec.jpg" alt=""><b>Banque Misr, Raml branch</b><i>your family&rsquo;s bank</i><em>Pays 3.1% on the family&rsquo;s 180&pound; savings.</em></div>
+    <div class="who"><img src="assets/portraits/p_egypt_elder_woman.jpg" alt=""><b>Hagga Sania, 68</b><i>your landlady</i><em>Old-law rent, 2&pound;/mo; her son wants the flat back.</em></div>
+  </div>
+
+  <h2 class="sec">Your numbers &mdash; tap any one</h2>
+  <div class="chips">
+    <div class="chip"><b>14&pound; cash</b><span>family, in hand</span><div class="why">42&pound; in (father&rsquo;s wage) &minus; 28&pound; out (basket 22, rent 2, school 4) &rsaquo;</div></div>
+    <div class="chip"><b>Health 92%</b><span>strong</span><div class="why">Age 8 baseline, good diet (comfortable basket), no illness this year &rsaquo;</div></div>
+    <div class="chip"><b>Happiness 85%</b><span>content</span><div class="why">+ father&rsquo;s new job, + front-row praise, &minus; brother fever in May &rsaquo;</div></div>
+    <div class="chip"><b>Studies 52/100</b><span>projected exam 56%</span><div class="why">School +1.6/yr &middot; effort +1.5 &middot; ability +0.9 &rsaquo;</div></div>
+  </div>
+
+  <p class="mocknote">Design mockup only, hand-written content in the game&rsquo;s own style and art. The tabs survive behind this screen as depth; nothing here replaces them.</p>
+
+</div>
+</body>
+</html>
