@@ -2319,6 +2319,17 @@ export const PET_CATALOG = [
   { id: 'falcon_saker', label: 'Peregrine / Saker Falcon', usd: 6800, upkeepUsd: 190, hap: 12 }
 ];
 
+/* v321 GAME DESIGN: a new animal lifts the household less when the home
+   already has animals: 1st pet the full boost, 2nd half, 3rd and 4th a
+   quarter (at least 1). Stress relief steps down with it: -8/-4/-2/-2.
+   Numbers are a game call, not a study. One rule, read by both the
+   adoption itself and the catalogue's boost preview. */
+export function petAdoptionBoost(S, spec) {
+  const nth = (S.pets || []).length;
+  const dim = nth === 0 ? 1 : nth === 1 ? 0.5 : 0.25;
+  return { nth, dim, hapBoost: Math.max(1, Math.round(spec.hap * dim)), stressRelief: [8, 4, 2, 2][Math.min(nth, 3)] };
+}
+
 export function adoptCompanionPet(S, petId, customName = '') {
   ensureExtendedState(S);
   const spec = PET_CATALOG.find(p => p.id === petId);
@@ -2329,6 +2340,8 @@ export function adoptCompanionPet(S, petId, customName = '') {
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} adoption & vet setup fee.` };
 
   { const paid = purchase(S, cost, `Adopted ${spec.label}`, 'cash', { category: 'lifestyle' }); if (!paid.ok) return paid; }
+  /* v321: computed BEFORE the push, from the animals already home. */
+  const { nth, dim, hapBoost, stressRelief } = petAdoptionBoost(S, spec);
   const petName = (customName && customName.trim()) || pick(S, ['Sultan', 'Luna', 'Zaki', 'simba', 'Noor', 'Bella', 'Faris', 'Milo']);
   S.pets.push({
     id: nextId(S, 'pet'),
@@ -2341,10 +2354,10 @@ export function adoptCompanionPet(S, petId, customName = '') {
        petStats() fills the defaults). */
     health: 80, happiness: 75, obedience: 45
   });
-  S.player.vitals.happiness = clamp(S.player.vitals.happiness + spec.hap);
-  S.player.vitals.stress = clamp(S.player.vitals.stress - 8);
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness + hapBoost);
+  S.player.vitals.stress = clamp(S.player.vitals.stress - stressRelief);
   recordJournal(S, `Welcomed ${petName} (${spec.label}) into your home!`, 'life');
-  return { ok: true, msg: `Adopted ${petName} (${spec.label})!` };
+  return { ok: true, msg: `Adopted ${petName} (${spec.label})!${dim < 1 ? ` A smaller lift than your first — the house already has ${nth === 1 ? 'an animal' : nth + ' animals'}.` : ''}` };
 }
 
 /* ============================================================================

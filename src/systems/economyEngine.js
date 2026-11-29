@@ -223,13 +223,19 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   // THIS car (not a generic bankruptcy seizure of every luxury car).
   const carLoan = S.money.loans.find(l => l.assetKind === 'car' && !l.carId && l.label === `Auto Loan: ${car.name}`);
   if (carLoan) carLoan.carId = owned.id;
+  /* v321 GAME DESIGN: the same household diminishing returns as pets —
+     the first car lifts happiness in full, the second half, every further
+     car a quarter (at least 1). A game call, not a study. */
+  const nthCar = S.cars.length;
+  const carDim = nthCar === 0 ? 1 : nthCar === 1 ? 0.5 : 0.25;
+  const carHapBoost = Math.max(1, Math.round((car.happinessBoost ?? 4) * carDim));
   S.cars.push(owned);
-  S.player.vitals.happiness = clamp(S.player.vitals.happiness + (car.happinessBoost ?? 4));
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness + carHapBoost);
   if (car.tier === 'luxury' || car.tier === 'executive' || ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) {
     emitFact(S, 'LUXURY_PURCHASE', { itemName: owned.name });
   }
   recordJournal(S, `Picked up the keys to a ${owned.name} (${formatMoney(fullPrice, S.country)}).`, 'lifestyle');
-  return { ok: true, msg: `Bought ${owned.name}!`, car: owned };
+  return { ok: true, msg: `Bought ${owned.name}!${carDim < 1 ? ` A smaller lift than your first — the garage already had ${nthCar === 1 ? 'a car' : nthCar + ' cars'}.` : ''}`, car: owned };
 }
 
 /* ONE property-purchase core (D1): both catalogues price the home their own
