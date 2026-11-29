@@ -329,6 +329,37 @@ export function choicesForWork(work) {
 /* Assignment — one piece of work a month, at most one open at a time.*/
 /* ------------------------------------------------------------------ */
 
+/* v2.44 — the aviation two-sector day is home-hub-dynamic: a German pilot
+   flies Berlin–Zürich, not Cairo–Dubai. The hub and weather flavor are
+   per-country GAME DESIGN flavor (plausible short-haul routes); egy keeps
+   the original Cairo–Dubai wording verbatim. */
+const AVIATION_ROUTES = {
+  egy: { hub: 'Dubai', weather: 'over the Gulf' },
+  sau: { hub: 'Dubai', weather: 'over the Gulf' },
+  uae: { hub: 'Doha', weather: 'over the Gulf' },
+  gbr: { hub: 'Paris', weather: 'over the Channel' },
+  usa: { hub: 'Chicago', weather: 'over the plains' },
+  deu: { hub: 'Zürich', weather: 'over the Alps' },
+  can: { hub: 'New York', weather: 'over the Great Lakes' },
+  aus: { hub: 'Melbourne', weather: 'over the Tasman' },
+  nld: { hub: 'London', weather: 'over the North Sea' },
+  fra: { hub: 'Milan', weather: 'over the Alps' },
+  jpn: { hub: 'Seoul', weather: 'over the sea' },
+  ita: { hub: 'Barcelona', weather: 'over the Mediterranean' },
+  sgp: { hub: 'Jakarta', weather: 'over the Java Sea' },
+  bra: { hub: 'Rio de Janeiro', weather: 'along the coast' },
+  ind: { hub: 'Delhi', weather: 'over the Western Ghats' },
+  che: { hub: 'Milan', weather: 'over the Alps' },
+  swe: { hub: 'Copenhagen', weather: 'over the Baltic' },
+  tur: { hub: 'Athens', weather: 'over the Aegean' }
+};
+function aviationRouteFor(S) {
+  const home = S.city || S.homeCity || 'Cairo';
+  const r = AVIATION_ROUTES[S.country] || { hub: 'Dubai', weather: 'over the Gulf' };
+  if (S.country === 'egy') return null; /* template wording already Cairo–Dubai */
+  return { home, hub: r.hub, weather: r.weather };
+}
+
 export function assignCareerWork(S) {
   ensureCareerWork(S);
   const job = S.career?.job;
@@ -336,7 +367,20 @@ export function assignCareerWork(S) {
   if (S.career.currentWork) return S.career.currentWork;
   const found = templateForTrack(job.track);
   const t = found ? found.t : genericTemplate(S);
-  const variant = cwPick(S, t.variants) || t.variants[0];
+  let variant = cwPick(S, t.variants) || t.variants[0];
+  if (found && found.key === 'aviation') {
+    const route = aviationRouteFor(S);
+    if (route && /Cairo/.test(variant.title + variant.detail + variant.achievement)) {
+      const map = s => String(s)
+        .replace(/Cairo to Dubai/, `${route.home} to ${route.hub}`)
+        .replace(/Cairo\u2013Dubai|Cairo-Dubai/g, `${route.home}\u2013${route.hub}`)
+        .replace(/Dubai\u2013Cairo|Dubai-Cairo/g, `${route.hub}\u2013${route.home}`)
+        .replace(/Weather over the Gulf/, `Weather ${route.weather}`)
+        .replace(/bad Gulf weather/, `bad weather ${route.weather}`)
+        .replace(/Cairo/g, route.home); /* no global Dubai replace: Dubai is a legitimate home city for uae */
+      variant = { ...variant, title: map(variant.title), detail: map(variant.detail), achievement: map(variant.achievement) };
+    }
+  }
   const skillLevel = skillLevelOrInit(S, t.skillId, job.track);
   S.career.workSeq += 1;
   const work = {

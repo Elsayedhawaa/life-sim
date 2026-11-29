@@ -56,16 +56,60 @@ export const MBO_LOAN_MAX_MULT = 60;      /* bank lends up to 60x monthly wage *
 export const FRANCHISE_BAD_REPEAT_COST = 0.06;      /* repeat rate lost at once when a franchisee goes bad */
 export const FRANCHISE_REVOKE_REPEAT_RECOVERY = 0.03; /* repeat rate won back at once when revoked */
 
-const TRADE_BUYERS = [
-  'Al Mansour Holdings', 'Orascom Development', 'EFG Hermes Ventures',
-  'Sawiris Family Office', 'Cairo Capital Partners', 'Nile Growth Fund',
-  'Alexandria Trading Group', 'Delta Investment Company', 'Gulf Meridian Capital',
-  'Heliopolis Business Group'
-];
-const FRANCHISEE_NAMES = [
-  'Karim Haddad', 'Mona El Sherif', 'Omar Fathy', 'Layla Nasser',
-  'Hassan Mahmoud', 'Sara Abdel Aziz', 'Tarek Ibrahim', 'Nadia Kamal'
-];
+/* v2.44 — trade buyers and franchisees are country-flavored now: a Swedish
+   cafe is bought by a Swedish holding and franchised to a Swede, not by a
+   Cairo fund. The egy pools keep the original list verbatim (real Egyptian
+   market names are authentic there). Every other country's names are
+   INVENTED-but-plausible (GAME DESIGN, not real firms or people). Unknown
+   countries fall back to neutral invented names. */
+const TRADE_BUYERS_BY_COUNTRY = {
+  egy: ['Al Mansour Holdings', 'Orascom Development', 'EFG Hermes Ventures',
+    'Sawiris Family Office', 'Cairo Capital Partners', 'Nile Growth Fund',
+    'Alexandria Trading Group', 'Delta Investment Company', 'Gulf Meridian Capital',
+    'Heliopolis Business Group'],
+  sau: ['Al Rashed Holdings', 'Desert Gate Capital', 'Wadi Investments', 'Jeddah United Trading', 'Rub al Khali Partners'],
+  uae: ['Emirates Pearl Holdings', 'Marina Gate Capital', 'Falcon Dunes Investments', 'Creek Side Partners', 'Palm Crescent Group'],
+  gbr: ['Thamesbridge Capital', 'Whitfield & Sons Holdings', 'Northern Counties Ventures', 'Albion Trade Partners', 'Cotswold Family Office'],
+  usa: ['Heartland Capital Group', 'Blue Ridge Partners', 'Great Lakes Holdings', 'Maple Street Ventures', 'Summit Trail Investments'],
+  deu: ['Rheinufer Beteiligungen', 'Lindenberg Familienholding', 'Nordwerk Kapital', 'Spreebogen Invest', 'Alster Handelsgruppe'],
+  can: ['Northwood Capital', 'St. Lawrence Holdings', 'Prairie Sky Ventures', 'Granville Street Partners', 'Maple Harbour Group'],
+  aus: ['Southern Cross Holdings', 'Harbourlight Capital', 'Outback Ridge Ventures', 'Coral Bay Partners', 'Wattle Grove Investments'],
+  nld: ['Grachtenpunt Participaties', 'Noordzee Handelsmaatschappij', 'Polderzicht Investeringen', 'Oranje Dijk Capital', 'Merwede Groep'],
+  fra: ['Rive Gauche Participations', 'Maison Verneuil Capital', 'Lavande & Cie', 'Quartier Latin Holdings', 'Soleil Levant Investissements'],
+  jpn: ['Sakura Ridge Holdings', 'Hikari Capital Partners', 'Kitsune Trading Group', 'Aoyama Family Investments', 'Fujimi Ventures'],
+  ita: ['Colline Toscane Investimenti', 'Gruppo Bellavista', 'Famiglia Moretti Holding', 'Riviera Chiara Capital', 'Ponte Vecchio Partners'],
+  sgp: ['Merlion Gate Capital', 'Orchard Rise Holdings', 'Harbourfront Ventures', 'Katong Trading House', 'Bukit Timah Investments'],
+  bra: ['Serra Verde Participações', 'Atlântico Sul Capital', 'Família Costa Holding', 'Ipê Amarelo Investimentos', 'Pedra Bonita Empreendimentos'],
+  ind: ['Ganga Crest Holdings', 'Deccan Plateau Ventures', 'Mehra Family Investments', 'Lotus Bazaar Capital', 'Western Ghats Partners'],
+  che: ['Alpenlicht Beteiligungen', 'Vierwaldstätter Kapital', 'Zürichsee Anlagen', 'Rothorn Familienholding', 'Silberhorn Invest AG'],
+  swe: ['Björklund Holding', 'Norrström Kapitalförvaltning', 'Vänern Invest', 'Åre Fjäll Kapital', 'Dalahäst Ventures'],
+  tur: ['Boğaziçi Yatırım Holding', 'Anadolu Kapital Grubu', 'Yıldız Family Office', 'Ege Kıyı Girişim', 'Toros Ticaret Grubu']
+};
+const TRADE_BUYERS_FALLBACK = ['Meridian Trade Partners', 'Harbourline Holdings', 'Stonebridge Capital Group', 'Cornerstone Family Office', 'Clearwater Ventures'];
+const FRANCHISEE_NAMES_BY_COUNTRY = {
+  egy: ['Karim Haddad', 'Mona El Sherif', 'Omar Fathy', 'Layla Nasser',
+    'Hassan Mahmoud', 'Sara Abdel Aziz', 'Tarek Ibrahim', 'Nadia Kamal'],
+  sau: ['Fahad Al-Otaibi', 'Noura Al-Qahtani', 'Sultan Al-Harbi', 'Reem Al-Dossary', 'Khalid Al-Mutairi', 'Hessa Al-Shammari'],
+  uae: ['Mariam Al Blooshi', 'Hamdan Al Mansoori', 'Latifa Al Suwaidi', 'Rashid Al Falasi', 'Shaikha Al Nuaimi', 'Saeed Al Kaabi'],
+  gbr: ['Oliver Ashworth', 'Poppy Whitfield', 'George Pemberton', 'Imogen Hartley', 'Alfie Thornton', 'Florence Calloway'],
+  usa: ['Chad Miller', 'Ashley Brooks', 'Brandon Hayes', 'Kayla Sullivan', 'Tyler Bennett', 'Megan Doyle'],
+  deu: ['Jonas Berger', 'Lena Hoffmann', 'Felix Wagner', 'Miriam Schäfer', 'Tobias Krüger', 'Hanna Vogel'],
+  can: ['Liam Tremblay', 'Sophie MacDonald', 'Noah Gagnon', 'Emma Roy', 'Ethan Bouchard', 'Ava Lachance'],
+  aus: ['Jack Callaghan', 'Ruby Donovan', 'Cooper Reid', 'Isla Murphy', 'Lachlan Byrne', 'Matilda Fraser'],
+  nld: ['Daan van der Berg', 'Fleur Janssen', 'Sem de Vries', 'Lotte Bakker', 'Luuk Visser', 'Sanne Mulder'],
+  fra: ['Hugo Moreau', 'Camille Lefebvre', 'Louis Girard', 'Chloé Rousseau', 'Jules Fontaine', 'Manon Petit'],
+  jpn: ['Haruto Sato', 'Yui Nakamura', 'Ren Kobayashi', 'Aoi Takahashi', 'Sota Watanabe', 'Hina Ito'],
+  ita: ['Lorenzo Ricci', 'Giulia Marchetti', 'Matteo Ferraro', 'Aurora Greco', 'Leonardo Bruno', 'Alice Conti'],
+  sgp: ['Wei Ming Tan', 'Xin Yi Lim', 'Arjun Rajan', 'Nurul Aisyah', 'Jun Hao Ng', 'Priya Menon'],
+  bra: ['Thiago Almeida', 'Larissa Souza', 'Gabriel Ferreira', 'Beatriz Cardoso', 'Rafael Nogueira', 'Camila Duarte'],
+  ind: ['Arjun Mehta', 'Ananya Iyer', 'Rohan Deshmukh', 'Priya Nair', 'Vikram Chauhan', 'Sneha Kulkarni'],
+  che: ['Noah Frei', 'Léa Brunner', 'Matteo Weber', 'Emma Keller', 'Luca Steiner', 'Mia Roth'],
+  swe: ['Oscar Lindqvist', 'Ebba Nilsson', 'William Bergström', 'Alma Johansson', 'Gustav Sjöberg', 'Elin Andersson'],
+  tur: ['Emir Yılmaz', 'Zeynep Kaya', 'Yusuf Demir', 'Elif Şahin', 'Kerem Çelik', 'Defne Arslan']
+};
+const FRANCHISEE_NAMES_FALLBACK = ['Jordan Ellis', 'Alex Morgan', 'Sam Reyes', 'Robin Vance', 'Casey Liu', 'Jamie Ortiz'];
+function tradeBuyersFor(country) { return TRADE_BUYERS_BY_COUNTRY[country] || TRADE_BUYERS_FALLBACK; }
+function franchiseeNamesFor(country) { return FRANCHISEE_NAMES_BY_COUNTRY[country] || FRANCHISEE_NAMES_FALLBACK; }
 
 function esc(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -132,7 +176,8 @@ export function tradeSaleOffer(S, bizRef, opts = {}) {
   if (marketSwing >= 0.04) reasons.push('the market for small businesses is hot this year');
   else if (marketSwing <= -0.04) reasons.push('the market for small businesses is cold this year');
   factor = clamp(factor, 0.7, 1.25);
-  const buyer = opts.buyer || TRADE_BUYERS[Math.floor(rand(S) * TRADE_BUYERS.length)];
+  const buyers = tradeBuyersFor(S.country);
+  const buyer = opts.buyer || buyers[Math.floor(rand(S) * buyers.length)];
   const offer = Math.max(1, Math.round(valuation * factor));
   const above = offer >= valuation;
   const offerRec = {
@@ -425,7 +470,8 @@ export function franchiseBusiness(S, bizRef, opts = {}) {
   }
   const fee = Math.max(10000, Math.round((Number(biz.monthlyRev) || 0) * 3));
   const monthlyRoyalty = Math.max(100, Math.round((Number(biz.monthlyRev) || 0) * FRANCHISE_ROYALTY_RATE));
-  const name = opts.name || FRANCHISEE_NAMES[Math.floor(rand(S) * FRANCHISEE_NAMES.length)];
+  const names = franchiseeNamesFor(S.country);
+  const name = opts.name || names[Math.floor(rand(S) * names.length)];
   const franchisee = {
     id: nextId(S, 'fran'), name, status: 'good',
     fee, monthlyRoyalty, sinceYear: S.year, sinceMonth: S.month
