@@ -13,7 +13,8 @@ import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from '../systems/
    "Voice" here is living TEXT dialogue, never audio.
    ========================================================================== */
 
-import { chance, clamp, pick, randInt } from '../core/rng.js';
+import { chance, clamp, pick, rand, randInt } from '../core/rng.js';
+import { pickFirstName } from '../data/names.js';
 import { recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
@@ -3209,31 +3210,153 @@ export const EVENTS_EVERYDAY_FAMILY = [
     },
   },
   {
+    /* W123: the uncle is a narrated relative (the model has no
+       extended-family person records). His first name is generated once
+       here and persisted only if the player invests
+       (S.extendedKin.shopUncle), so the _l2/_l3 follow-ups name the same
+       man. The invested money is no longer a vanishing cost: the engine
+       records the cashDelta on resolve (W122), and the stake rides the
+       familyLoans outcome/settlement ledger, keyed by this event id
+       (disclosed reuse — mechanically a recorded cash outflow with a
+       settlement marker). The follow-ups read the RECORDED amount; a
+       save without a recorded invest choice (pre-W122) never grows a
+       sequel, because the amount cannot be invented honestly. */
     id: 'ev_family_uncle_investment',
     category: 'family',
     gates: { minAge: 25, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
     build: (S, ctx) => {
       const p = live(S, ctx);
+      const uncleName = pickFirstName(S.country, 'm', () => rand(S));
       const ask = stakeCost(S, 3000);
       return {
         key: 'ev_family_uncle_investment', category: 'family',
         title: 'An Uncle With a Business Idea',
-        text: `Your uncle has a business idea — a shop, in a good spot, guaranteed to make money, he says. He needs partners, and he is offering you a share for ${formatMoney(ask, S.country)}. He has had three ideas like this before. Two of them failed quietly.`,
+        text: `Your uncle ${uncleName} has a business idea — a shop, in a good spot, guaranteed to make money, he says. He needs partners, and he is offering you a share for ${formatMoney(ask, S.country)}. He has had three ideas like this before. Two of them failed quietly.`,
         choices: [
           { label: `Invest ${formatMoney(ask, S.country)} — trust him`, effect: (st) => {
-              walletMove(st, -ask, `Investment in uncle's shop`, 'money');
+              walletMove(st, -ask, `Investment in uncle ${uncleName}'s shop`, 'money');
+              st.extendedKin ??= {};
+              st.extendedKin.shopUncle = { firstName: uncleName, investedYear: st.year, investedMonth: st.month };
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
-              recordJournal(st, `Your uncle pitched a shop idea and you invested ${formatMoney(ask, st.country)} in it.`, 'family');
+              recordJournal(st, `Your uncle ${uncleName} pitched a shop idea and you invested ${formatMoney(ask, st.country)} in it.`, 'family');
           } },
           { label: 'Ask to see the numbers first', effect: (st) => {
               st.skills.financialIq = clamp(st.skills.financialIq + 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `Your uncle pitched a shop idea; you asked to see the numbers before putting money in.`, 'family');
+              recordJournal(st, `Your uncle ${uncleName} pitched a shop idea; you asked to see the numbers before putting money in.`, 'family');
           } },
           { label: 'Say no — you have seen his last two ideas', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `Your uncle pitched another shop idea and you said no, remembering his last two.`, 'family');
+              recordJournal(st, `Your uncle ${uncleName} pitched another shop idea and you said no, remembering his last two.`, 'family');
+          } },
+        ],
+      };
+    },
+  },
+  {
+    /* W123 follow-up: the stake resolves against the recorded amount.
+       Gates require the recorded invest choice (afterChoices [0]) at
+       least 12 months back. Odds are GAME DESIGN taken from the scene's
+       own narration ("three ideas, two failed" -> 35% thriving); payout
+       bands (profit 120-160%, partial recovery 20-50%) are GAME DESIGN
+       too. Every branch either settles the stake on the ledger or, for
+       "let it ride", routes to the _l3 resolution — no money appears or
+       vanishes without a journal line naming the recorded amount. */
+    id: 'ev_family_uncle_investment_l2',
+    category: 'family',
+    gates: { minAge: 25, afterEvent: 'ev_family_uncle_investment', afterChoices: [0], afterEventMinTurns: 12 },
+    build: (S, ctx) => {
+      const uncleName = S.extendedKin?.shopUncle?.firstName || null;
+      const him = uncleName ? `your uncle ${uncleName}` : 'your uncle';
+      const o = S.eventOutcomes?.['ev_family_uncle_investment'];
+      /* afterChoices [0] guarantees the record; the max(1) guard only
+         keeps formatMoney sane if a hand-edited save zeroed it. */
+      const amount = Math.max(1, Math.round(-(o?.cashDelta || 0)));
+      const thriving = chance(S, 0.35);
+      if (thriving) {
+        const profit = Math.round((amount * randInt(S, 120, 160)) / 100);
+        return {
+          key: 'ev_family_uncle_investment_l2', category: 'family',
+          title: 'News From the Shop',
+          text: `${him} calls, barely able to sit still: the shop has found its footing. Customers keep coming, the books are black, and your share of ${formatMoney(amount, S.country)} has real profit on it now. He offers to buy you out at ${formatMoney(profit, S.country)} — or you can leave the stake in and see what another year brings.`,
+          choices: [
+            { label: `Take the buyout — ${formatMoney(profit, S.country)}`, effect: (st) => {
+                walletMove(st, profit, `Buyout of the stake in uncle ${uncleName || 'your uncle'}'s shop`, 'money');
+                settleLoan(st, 'ev_family_uncle_investment', 'repaid_with_profit');
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
+                st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
+                recordJournal(st, `${him}'s shop turned a profit; you sold your ${formatMoney(amount, st.country)} stake back for ${formatMoney(profit, st.country)}.`, 'family');
+            } },
+            { label: 'Let the stake ride for another year', effect: (st) => {
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
+                st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+                recordJournal(st, `${him}'s shop was doing well; you left your ${formatMoney(amount, st.country)} stake in for another year.`, 'family');
+            } },
+          ],
+        };
+      }
+      const recovery = Math.round((amount * randInt(S, 20, 50)) / 100);
+      return {
+        key: 'ev_family_uncle_investment_l2', category: 'family',
+        title: 'The Shop Is Struggling',
+        text: `${him} asks to meet, and he looks older than last year. The shop is bleeding money — the good spot turned out to be a street nobody crosses. He can scrape together ${formatMoney(recovery, S.country)} of your ${formatMoney(amount, S.country)} if you pull out now. Or you can stand by him and accept that the money is gone.`,
+        choices: [
+          { label: `Pull out for what's left — ${formatMoney(recovery, S.country)}`, effect: (st) => {
+              walletMove(st, recovery, `Partial recovery from uncle ${uncleName || 'your uncle'}'s shop`, 'money');
+              settleLoan(st, 'ev_family_uncle_investment', 'partial_recovery');
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+              recordJournal(st, `${him}'s shop failed; you pulled out with ${formatMoney(recovery, st.country)} of your ${formatMoney(amount, st.country)} stake.`, 'family');
+          } },
+          { label: 'Stand by him — the money is gone', effect: (st) => {
+              settleLoan(st, 'ev_family_uncle_investment', 'written_off');
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
+              st.values.familyDevotion = clamp(st.values.familyDevotion + 4);
+              recordJournal(st, `${him}'s shop failed; you wrote off your ${formatMoney(amount, st.country)} stake and stood by him.`, 'family');
+          } },
+        ],
+      };
+    },
+  },
+  {
+    /* W123: the "let it ride" branch resolves a year later. Win odds
+       45% and the 200-260% buyout band are GAME DESIGN. The amount is
+       still the RECORDED stake from the root event. */
+    id: 'ev_family_uncle_investment_l3',
+    category: 'family',
+    gates: { minAge: 25, afterEvent: 'ev_family_uncle_investment_l2', afterChoices: [1], afterEventMinTurns: 12 },
+    build: (S, ctx) => {
+      const uncleName = S.extendedKin?.shopUncle?.firstName || null;
+      const him = uncleName ? `your uncle ${uncleName}` : 'your uncle';
+      const o = S.eventOutcomes?.['ev_family_uncle_investment'];
+      const amount = Math.max(1, Math.round(-(o?.cashDelta || 0)));
+      if (chance(S, 0.45)) {
+        const buyout = Math.round((amount * randInt(S, 200, 260)) / 100);
+        return {
+          key: 'ev_family_uncle_investment_l3', category: 'family',
+          title: 'The Shop Takes Off',
+          text: `The gamble paid. ${him}'s shop is now the kind of place people queue outside, and a competitor wants to buy it. Your original ${formatMoney(amount, S.country)} stake comes out at ${formatMoney(buyout, S.country)}. He insists you take every note of it.`,
+          choices: [
+            { label: `Take the buyout — ${formatMoney(buyout, S.country)}`, effect: (st) => {
+                walletMove(st, buyout, `Buyout of the stake in uncle ${uncleName || 'your uncle'}'s shop`, 'money');
+                settleLoan(st, 'ev_family_uncle_investment', 'repaid_big');
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
+                st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
+                recordJournal(st, `${him}'s shop took off; your ${formatMoney(amount, st.country)} stake paid back ${formatMoney(buyout, st.country)}.`, 'family');
+            } },
+          ],
+        };
+      }
+      return {
+        key: 'ev_family_uncle_investment_l3', category: 'family',
+        title: 'The Shop Closes',
+        text: `The second year undid the first. ${him} closes the shop with his head down, and there is nothing left to divide. Your ${formatMoney(amount, S.country)} went with it. He cannot look at you when he says sorry.`,
+        choices: [
+          { label: 'Accept it — it was a gamble', effect: (st) => {
+              settleLoan(st, 'ev_family_uncle_investment', 'lost');
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
+              recordJournal(st, `${him}'s shop closed; your ${formatMoney(amount, st.country)} stake went with it.`, 'family');
           } },
         ],
       };
