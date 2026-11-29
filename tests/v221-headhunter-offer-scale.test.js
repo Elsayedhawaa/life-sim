@@ -5,6 +5,7 @@ const {createNewLifeState,ensureExtendedState}=await import('../src/core/schema.
 const {advanceSingleTurn,resolveActiveSceneChoice}=await import('../src/core/gameLoop.js');
 const {maybeHeadhunterApproach}=await import('../src/systems/careerMarket.js');
 const {getMergedCareerTracks}=await import('../src/systems/careerEducationEngine.js');
+const {payRatio}=await import('../src/systems/payShape.js');
 const C=['egy','sau','uae','gbr','usa','deu','can','aus','nld','fra','jpn','ita','sgp','bra','ind','che','swe','tur'];
 let r=5;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;
 let n=0,worst=0;const t0=Date.now();
@@ -14,9 +15,15 @@ for(let seed=1;seed<=18&&Date.now()-t0<60000;seed++){
     if(s.career?.employed&&s.career.job&&s.year!==last){last=s.year;
       const c=JSON.parse(JSON.stringify({...s,activeScene:null}));const j=c.career.job;const res=maybeHeadhunterApproach(c,{force:true,ignorePerformance:true});
       const o=c.career.market?.offer;
-      if(res.ok&&o){n++;const rungs=getMergedCareerTracks(c.year)[j.track].rungs;const cur=rungs.find(q=>q.level===j.level),nx=rungs.find(q=>q.level===o.level);
-        const step=cur&&nx?Math.max(1,nx.mult/cur.mult):1;const ratio=o.monthlyGross/(j.monthlyGross*step);worst=Math.max(worst,ratio);
-        assert.ok(ratio<=1.31,`offer ${o.monthlyGross} vs pay ${j.monthlyGross} x rung step ${step.toFixed(2)} is ${ratio.toFixed(2)}x (max 1.30)`);}
+      if(res.ok&&o){n++;const trackDef=getMergedCareerTracks(c.year)[j.track];const rungs=trackDef.rungs;const cur=rungs.find(q=>q.level===j.level),nx=rungs.find(q=>q.level===o.level);
+        /* Mirror buildHeadhunterOffer exactly: the rung step is payRatio (the
+           promotion ratio used in-game), not the raw mult ratio. The offer is
+           Math.round(gross x step x premium), premium < 1.30, so rounding can
+           add at most half a minor unit — slack scales with 1/(gross x step),
+           which matters on tiny early-era salaries. */
+        const step=cur&&nx?Math.max(1,payRatio(c.country,j.track,trackDef.payMult||1,cur.mult,nx.mult)):1;const ratio=o.monthlyGross/(j.monthlyGross*step);worst=Math.max(worst,ratio);
+        const slack=0.51/(j.monthlyGross*step);
+        assert.ok(ratio<=1.30+slack,`offer ${o.monthlyGross} vs pay ${j.monthlyGross} x rung step ${step.toFixed(2)} is ${ratio.toFixed(2)}x (max 1.30 + rounding)`);}
     }
     if(!s.activeScene){advanceSingleTurn(s);continue}
     try{resolveActiveSceneChoice(s,Math.floor(rnd()*(s.activeScene.choices?.length||1)))}catch(e){s.activeScene=null}
