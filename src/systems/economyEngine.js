@@ -65,6 +65,30 @@ const LIFESTYLE_MULTS = {
   lavish: 2.25
 };
 
+/* v2.45.x — live preview for the Lifestyle Standard row. His bug: clicking
+   Frugal/Lavish "did nothing" because the statement shows the last SETTLED
+   month, which only moves after the next advance. This mirrors the lifestyle-
+   sensitive part of the monthly settlement basket (section 11 below) so the
+   row can say what the clicked standard costs NOW. Cars, tuition and other
+   add-ons are excluded: they do not scale with the standard. */
+export function livingBasketPreview(S, mode) {
+  const cObj = getCountry(S.country);
+  const mult = LIFESTYLE_MULTS[mode] || 1.0;
+  const coResidentSpouses = (S.relations?.spouseIds || [])
+    .map(id => S.people?.[id])
+    .filter(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && sp.residenceCountry === S.country); /* mirrors the settlement's coResidentSpouses exactly */
+  const livingWithParentsFree = S.housing?.mode === 'parents' && (S.player?.age ?? 0) < 24 && coResidentSpouses.length === 0;
+  if (livingWithParentsFree) {
+    return Math.round(eraLocalCost((cObj.monthlyBasket2026.transport + cObj.monthlyBasket2026.phoneInternet) * mult, S.country, S.year));
+  }
+  const adults = 1 + coResidentSpouses.length + residentAdultChildren(S).length;
+  const baseFood = cObj.monthlyBasket2026.foodAdult * adults + cObj.monthlyBasket2026.foodChild * childFoodEquivalent(S);
+  const baseUtil = S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5 : cObj.monthlyBasket2026.utilities;
+  const baseTrans = (S.cars || []).length > 0 ? 0 : cObj.monthlyBasket2026.transport;
+  return Math.round(eraLocalCost((baseFood + baseUtil + baseTrans + cObj.monthlyBasket2026.phoneInternet) * mult, S.country, S.year));
+}
+
+
 export function isCitizenOrPermanentInCurrentCountry(S) {
   // D9: this answers the TAX question (citizen/PR tax treatment), not the
   // WORK question — canLegallyWorkInCurrentCountry() in careerEducationEngine
