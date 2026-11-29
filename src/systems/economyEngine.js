@@ -792,7 +792,7 @@ export function settleHouseholdMonth(S) {
   if (!S || S.player.age < 18) return;
 
   const cObj = getCountry(S.country);
-  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0 };
+  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0 };
   let netDelta = 0;
   /* v2.15 W2 — this month's pension amounts, captured in §1 from the
      pay that actually landed and accrued into the pot at the end of
@@ -1316,6 +1316,23 @@ export function settleHouseholdMonth(S) {
     const monthly=Math.round(convertCurrency(costs/12,p.country,S.country,S.year));netDelta-=monthly;summary.housing+=monthly;
   }
 
+  /* v324 — home service charges: the catalogue's monthlyService2026 (240
+     rows) finally feeds the money loop; before this no system read it.
+     Every owned home with a service figure pays it monthly, CPI-scaled
+     (eraLocalCost) in the home's own currency, converted to the player's.
+     GAME DESIGN, disclosed: the owner pays even while the home is leased
+     out (the region's common landlord-pays-service rule); rural cabins
+     carry their own tax/insurance/maintenance block above instead. */
+  for (const p of S.housing.properties || []) {
+    if (p.ruralCabin || !p.catalogId) continue;
+    const row = getHousingFor(p.country || S.country, S.year).find(h => h.id === p.catalogId);
+    const svc2026 = Number(row?.monthlyService2026) || 0;
+    if (svc2026 <= 0) continue;
+    const svc = Math.round(convertCurrency(eraLocalCost(svc2026, p.country || S.country, S.year), p.country || S.country, S.country, S.year));
+    if (svc <= 0) continue;
+    netDelta -= svc; summary.service += svc;
+  }
+
   /* 11. HOUSEHOLD LIVING BASKET (Food, Utilities, Transport/Car, Kids, Lifestyle) */
   const coResidentKids = S.relations.childIds
     .map(id => S.people[id])
@@ -1511,6 +1528,7 @@ export function settleHouseholdMonth(S) {
     }
   }
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
+  if (summary.service) walletMove(S, -summary.service, `Home service charges (${S.month}/${S.year})`, 'monthly_settlement');
   const ccSettle = S.money._childcareSettle; S.money._childcareSettle = null;
   if (summary.living - bizSettleCosts - (ccSettle?.amount || 0)) walletMove(S, -(summary.living - bizSettleCosts - (ccSettle?.amount || 0)), `Monthly living costs (${S.month}/${S.year})`, 'monthly_settlement');
   if (ccSettle) walletMove(S, -ccSettle.amount, `Nursery / childcare for ${ccSettle.kids} child${ccSettle.kids > 1 ? 'ren' : ''} under 6 — both parents working (${S.month}/${S.year})`, 'monthly_settlement');
