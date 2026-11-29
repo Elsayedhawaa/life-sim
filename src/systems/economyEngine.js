@@ -1481,6 +1481,39 @@ export function settleHouseholdMonth(S) {
     S.player.vitals.stress = Math.max(40, clamp(S.player.vitals.stress - 2));
   }
 
+  /* v3.3 (GAME DESIGN numbers, not a housing survey): the home feeds the
+     people living in it. Businesses already model workspace crowding;
+     the player's home fed nothing — eight in a studio felt like two in
+     a villa. Count the co-resident household with the SAME residence
+     rules as food billing and the childcare bill (spouse at home,
+     resident minor and adult children, parents when the mode is the
+     family home) against the home's rooms: an owned home's recorded
+     rooms, otherwise the shape's allowance — studio 1, apartment 3,
+     duplex 5, villa 8 (game allowances). More than two people per room
+     costs 1 happiness and adds 1 stress each month; past three, two of
+     each. Journal on tier change only. */
+  {
+    const SHAPE_ROOMS = { studio: 1, apartment: 3, duplex: 5, villa: 8 };
+    const spousesHome = (S.relations?.spouseIds || []).map(id => S.people[id]).filter(p => p && p.alive && p.relationshipProgress?.stage !== 'separated' && p.residenceCountry === S.country).length;
+    const minorsHome = (S.relations?.childIds || []).map(id => S.people[id]).filter(ch => ch && ch.alive && ch.age < 19 && ch.residenceCountry === S.country && ch.householdWith !== 'ex_spouse' && (!ch.householdWith || ch.householdWith === 'player')).length;
+    const parentsHome = S.housing.mode === 'parents' ? [S.relations?.fatherId, S.relations?.motherId].map(id => id && S.people[id]).filter(p => p && p.alive).length : 0;
+    const household = 1 + spousesHome + minorsHome + residentAdultChildren(S).length + parentsHome;
+    const ownHome = S.housing.mode === 'owned' ? (S.housing.properties || []).find(p => p.id === S.housing.currentHomeId) : null;
+    const rooms = Math.max(1, Number(ownHome?.rooms) || SHAPE_ROOMS[S.housing.currentShape] || 3);
+    const crowdTier = household / rooms > 3 ? 'heavy' : household / rooms > 2 ? 'light' : 'none';
+    const prevCrowdTier = S.housing.crowdingTier || 'none';
+    S.housing.crowdingTier = crowdTier;
+    S.housing.crowdingRooms = rooms; S.housing.crowdingHousehold = household;
+    if (crowdTier !== 'none') {
+      const hit = crowdTier === 'heavy' ? 2 : 1;
+      S.player.vitals.happiness = clamp(S.player.vitals.happiness - hit);
+      S.player.vitals.stress = clamp(S.player.vitals.stress + hit);
+      if (crowdTier !== prevCrowdTier) recordJournal(S, `${household} of you in ${rooms === 1 ? 'one room' : `${rooms} rooms`} — the crowding is wearing on the household (happiness −${hit}, stress +${hit} each month; a game rule). A bigger place lifts it.`, 'housing');
+    } else if (prevCrowdTier !== 'none') {
+      recordJournal(S, 'Room to breathe — the crowding on the household has lifted.', 'housing');
+    }
+  }
+
   /* 15. REAL INSOLVENCY, EVICTION & BANKRUPTCY CONSEQUENCES */
   if (S.money.cash < 0||summary.rentArrearsAdded>0) {
     S.money.creditScore = clamp(S.money.creditScore - 12, 300, 850);

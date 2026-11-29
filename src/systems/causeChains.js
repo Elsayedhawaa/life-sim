@@ -63,6 +63,10 @@ export function vitalCauseRows(S, key) {
     if (S.career?.employed && S.career.job?.workMode === 'overtime') {
       rows.push({ label: 'Your work', detail: 'Overtime pays more but strains your mood and body.' });
     }
+    if (S.housing?.crowdingTier && S.housing.crowdingTier !== 'none') {
+      const hit = S.housing.crowdingTier === 'heavy' ? 2 : 1;
+      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`} — the crowding costs ${hit} happiness and adds ${hit} stress every month (game rule). A bigger place lifts it.` });
+    }
     for (const j of journalThisYear(S, ['family', 'relationship', 'life', 'milestone'])) rows.push({ label: 'Lately', detail: j.text });
     if (!rows.length) rows.push({ label: 'Right now', detail: 'Nothing big is pulling your mood either way — no illness, no strain, no recent joy or loss.' });
   }
