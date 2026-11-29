@@ -1179,7 +1179,7 @@ export function siblingAssetsLine(S, id) {
 /* Parents' home and car. A couple shares ONE household home (held by the living father, else the mother); each living parent has a car.
    Rich tiers: the home and car are a recorded SUBSET of the estate's otherLocal (marked estate:true). Buying or replacing one moves value inside the estate,
    so net worth and cash are unchanged, and the total of recorded assets never exceeds otherLocal. Other tiers pay from the parent's own savings and take the old one back at its recorded value.
-   Choices that are game rules, not instructed: a home costs at most 25% and a car at most 3% of the pool (otherLocal, or savings), only to something over twice what they hold (same as siblings);
+   Choices that are game rules, not instructed: a home costs at most 25% and a car at most 3% of the pool (otherLocal, or savings), only to something over twice what they hold (same as siblings) — except a FIRST non-estate home, which costs at most 60% of savings (v320, see below);
    each year a home is revalued with the country's inflation and housing market (the same factor as otherLocal) and a car loses 10% (taken out of otherLocal for estate cars).
    When a parent dies the car, and the home if no parent survives, goes back to the estate (nothing to do, it was inside otherLocal) or to the parent's savings, BEFORE the existing settlement; a surviving parent takes over the home. */
 const CAR_DEPRECIATION = 0.10;
@@ -1216,7 +1216,16 @@ export function syncParentAssets(S) {
     const mism = x => !!x && !!x.estate !== est; /* never replace an estate asset with a savings-funded one or the reverse: the trade-in would be credited to the wrong pool */
     if (id === keeper && !mism(p.assets.home)) {
       const cur = assetIn(p.assets.home, R, S.year), base = pool() + (est ? 0 : cur);
-      const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > cur * 2 && x.price > 0 && x.price <= base * 0.25 && (est || base >= x.price * 4) && room(x.price, cur)).sort((x, y) => y.price - x.price);
+      /* v320 GAME DESIGN: a FIRST family home is not an upgrade. Ordinary
+         parents put what they have into it, so a first home costs at most
+         60% of the keeper's savings (the 25% / 4x rule still governs every
+         later upgrade, and estate homes are unchanged). Before this, the
+         recorded family home was unreachable for non-estate parents: the
+         4x bar never clears on NPC incomes, so the whole home path in this
+         function was dead for ordinary families — no home seeded, none
+         ever bought, whatever their savings or the player's gifts. */
+      const firstHome = !p.assets.home && !est;
+      const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > cur * 2 && x.price > 0 && (firstHome ? x.price <= base * 0.60 : (x.price <= base * 0.25 && (est || base >= x.price * 4))) && room(x.price, cur)).sort((x, y) => y.price - x.price);
       if (up.length) { const t = up[0]; if (!est) p.career.savingsLocal = base - t.price; const had = !!p.assets.home; p.assets.home = { id: t.h.id, kind: t.h.kind, tier: t.h.tier, price: t.price, country: R, year: S.year, estate: est };
         n++; if (seeded) { const d = `${t.h.tier ? t.h.tier + ' ' : ''}${String(t.h.kind || 'home').replace(/_/g, ' ')}`; recordJournal(S, `${word} ${had ? 'moved the family into a better home' : 'bought a home'}: ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth ${formatMoney(t.price, R)}${est ? ' (part of the family estate, no cash paid out)' : ''}.`, 'family'); } }
     }
