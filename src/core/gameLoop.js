@@ -472,6 +472,23 @@ export function advanceSingleTurn(S) {
 
 /* Smart Fast-Forward: runs up to N months (e.g., 12 months = 1 Full Year) and
    immediately stops the moment a decision card or crisis requires the player! */
+/* v2.45: scenes a fast-forward may answer for the player (the 'Skip ahead
+   advances 1 month only' bug was the skip stopping at every news card).
+   World news: the economic effects apply either way; the card only asks
+   how you take the news, and choice 0 is the neutral 'Carry on'. Pure
+   acknowledgement cards: one choice that only acknowledges. Anything with
+   real options (money, relationships, direction) still stops the skip.
+   DESIGN CALL, disclosed. */
+function sceneIsSkippableDuringFastForward(scene) {
+  if (!scene) return false;
+  if (scene.category === 'world') return true;
+  const choices = scene.choices || [];
+  if (choices.length === 1 && typeof choices[0].label !== 'function') {
+    if (/carry on|understood|^ok$|^okay$|continue|got it|acknowledge|keep going/i.test(String(choices[0].label || ''))) return true;
+  }
+  return false;
+}
+
 export function fastForwardTurns(S, maxSteps = 12) {
   if (!S || S.gameOver || S.activeScene) return { stepsRun: 0, pausedForScene: !!S.activeScene };
   if (S.player.age < 18) {
@@ -480,9 +497,14 @@ export function fastForwardTurns(S, maxSteps = 12) {
   }
   let stepsRun = 0;
   for (let i = 0; i < maxSteps; i++) {
+    while (S.activeScene && sceneIsSkippableDuringFastForward(S.activeScene)) {
+      const r = resolveActiveSceneChoice(S, 0);
+      if (!r.ok) break;
+    }
+    if (S.activeScene || S.gameOver) break;
     const res = advanceSingleTurn(S);
     stepsRun += 1;
-    if (res.pausedForScene || res.gameOver) break;
+    if (res.gameOver) break;
   }
   return { stepsRun, pausedForScene: !!S.activeScene };
 }

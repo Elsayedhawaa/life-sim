@@ -71,6 +71,8 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
     title = 'Decision result';
   } else if (kind === 'fastforward') {
     title = `${stepsRun} month${stepsRun === 1 ? '' : 's'} later — ${monthLabel(S)}, age ${after.age}`;
+    /* Say WHY a skip stopped early, or it reads as 'Skip ahead only does 1 month'. */
+    if (S.activeScene) title += ` — stopped at a decision that needs you: ${S.activeScene.title || 'open card'}`;
   } else if (S.pacing === 'monthly') {
     title = `${monthLabel(S)} · Age ${after.age}`;
   } else {
