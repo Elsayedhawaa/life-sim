@@ -54,6 +54,12 @@ export function computeLifeReflection(S){
       if(m.kind==='broke_promise')brokePromises++;
     }
   }
+  /* W108 missed opportunities — the record holds the no's, never what they
+     would have become. Count resolved event choices whose recorded label is
+     a decline; the catalogue's real decline labels start with these verbs
+     (checked against src/data/events*.js). Threshold 3, GAME DESIGN. */
+  const DECLINE=/^(say no|say not|decline|refuse|turn (it|them|him|her|the offer|that) down|walk away|let it (go|pass)|not now)/i;
+  const declined=(S.eventHistory||[]).filter(r=>r&&typeof r.choiceLabel==='string'&&DECLINE.test(r.choiceLabel.trim())).length;
   const vals=S.values||{};
   const famVal=vals.familyDevotion??65,integ=vals.integrity??60,ambVal=vals.ambitionDrive??60;
   const threads=[];
@@ -63,6 +69,7 @@ export function computeLifeReflection(S){
   if(integ>=70&&brokePromises>=2)threads.push({id:'values_integrity_gap',title:'Integrity is a stated cornerstone, and broken promises are on the record.',detail:`${brokePromises} recorded broken promises.`});
   const monthsInRole=S.career?.job?.monthsInRole||0;
   if(ambVal>=70&&monthsInRole>=96)threads.push({id:'values_work_gap',title:'Ambition is a stated driver, and the record shows the same seat for years.',detail:`${Math.floor(monthsInRole/12)} years in the current role without a recorded promotion.`});
+  if(declined>=3)threads.push({id:'missed',title:`${declined} recorded times you let an offer pass.`,detail:'Offers, asks and invitations you declined. The record holds the no\'s, not what they would have become.'});
   if(showedUp>=2)threads.push({id:'showed_up',title:'You showed up for people.',detail:`${showedUp} recorded times you helped, visited, gave, or kept your word.`});
   if(letDown>=2)threads.push({id:'let_down',title:'Some people remember being let down.',detail:`${letDown} recorded times you refused, neglected, or broke your word.`});
   if(closeBonds>=1)threads.push({id:'bonds',title:`${closeBonds} close ${closeBonds===1?'bond':'bonds'} right now.`,detail:'People whose affection for you runs deep.'});
@@ -101,7 +108,65 @@ export function queueReflectionScene(S, chapter) {
   if (!S || !chapter || (S.player?.age || 0) < 40) return false;
   const r = computeLifeReflection(S);
   if (!r.hasRecords) return false;
+  /* W108 later-life reflection: entering twilight (65+ or retired) is the
+     life review — once per life, and it quotes the player's OWN recorded
+     resolutions from earlier reflection scenes. */
+  if (chapter.id === 'twilight') return queueScene(S, buildLifeReviewScene(S, chapter, r));
   return queueScene(S, buildReflectionScene(S, chapter, r));
+}
+
+const RESOLUTION_WORDS = {
+  reconnect: 'you called the friends who drifted',
+  reflect: 'you wrote down what those years taught you',
+  forward: 'you closed the book and looked ahead',
+  legacy: 'you passed on what you learned',
+  rest: 'you let the record be what it is'
+};
+
+function buildLifeReviewScene(S, chapter, r) {
+  const names = r.lapsedIds.map(id => S.people[id]?.firstName).filter(Boolean);
+  const past = (S.reflections || []).filter(x => x && RESOLUTION_WORDS[x.choice]);
+  const pastLine = past.length
+    ? ` You have answered this record before: ${past.map(x => `at ${x.year}, ${RESOLUTION_WORDS[x.choice]}`).join('; ')}.`
+    : '';
+  const lines = r.threads.map(t => t.title).join(' ');
+  return {
+    key: `life_review_${S.year}`,
+    baseId: 'life_review',
+    maxPerLife: 1,
+    category: 'milestone',
+    title: 'A Life, Looked Back On',
+    text: `${chapter.name}. The whole record is on the table now. ${lines}${pastLine}${r.lapsedIds.length ? ` ${names.slice(0, 2).join(' and ')}${r.lapsedIds.length > 2 ? ` and ${r.lapsedIds.length - 2} more` : ''} ${r.lapsedIds.length === 1 ? 'is' : 'are'} still out there.` : ''} Nothing here is a verdict — it is what happened. How do you want to hold it?`,
+    choices: [
+      ...(r.lapsedIds.length ? [{
+        label: `Call the ones still here (${r.lapsedIds.length})`,
+        effect: (st) => {
+          for (const id of r.lapsedIds) {
+            const p = st.people[id];
+            if (p?.alive) reachOutToDriftingFriend(st, p);
+          }
+          recordLifeResolution(st, chapter, r, 'reconnect');
+        }
+      }] : []),
+      {
+        label: 'Pass on what you learned',
+        effect: (st) => {
+          st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2, 0, 100);
+          recordJournal(st, `You told the people around you what the record of your life taught you — the showed-up times, the no's, the people who drifted. It landed as a gift, not a lecture.`, 'milestone');
+          recordLifeResolution(st, chapter, r, 'legacy');
+        }
+      },
+      {
+        label: 'Rest — the record is what it is',
+        effect: (st) => {
+          st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1, 0, 100);
+          st.player.vitals.stress = clamp(st.player.vitals.stress - 2, 0, 100);
+          recordJournal(st, `You made peace with the record of your life as it stands — the whole of it, none of it a verdict.`, 'milestone');
+          recordLifeResolution(st, chapter, r, 'rest');
+        }
+      }
+    ]
+  };
 }
 
 function buildReflectionScene(S, chapter, r) {
@@ -151,7 +216,7 @@ function buildReflectionScene(S, chapter, r) {
 
 function recordLifeResolution(S, chapter, r, choice) {
   (S.reflections ??= []).push({
-    year: S.year, month: S.month, chapterId: chapter.id, choice,
+    year: S.year, month: S.month, chapterId: chapter.id, chapterName: chapter.name, choice,
     threads: r.threads.map(t => t.id)
   });
 }
