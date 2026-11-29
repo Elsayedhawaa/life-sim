@@ -2259,6 +2259,34 @@ export function tickCareerMonthly(S) {
     job.performanceParts.quality = clamp(job.performanceParts.quality + 0.4, 0, 100);
   }
 
+  /* v3.1 (GAME DESIGN numbers, not medical findings): health feeds back
+     into work. Work pace already moves health every month (the workMode
+     block above); until this block nothing flowed back, so a player at
+     15 health performed exactly like one at 95. Now poor health drags
+     performance — the one number reviews, raises, the promotion bar and
+     dismissal warnings all read — and each unmanaged serious condition
+     adds a smaller drag. Managing a condition lifts its share; recovering
+     health lifts the base drag. Sized so a fully healthy player feels
+     nothing, and the worst realistic month (1 base + 0.75 conditions)
+     still loses to an overtime push (+1.5). */
+  const healthNow = S.player.vitals.health;
+  const unmanagedSerious = (S.medical?.conditions || []).filter(c => isSeriousCondition(c.id) && !c.managed).length;
+  const healthDrag = (healthNow < 30 ? 1 : healthNow < 50 ? 0.5 : 0) + Math.min(0.75, unmanagedSerious * 0.25);
+  const prevDragTier = job.healthDragTier || 'none';
+  job.healthPerfDrag = healthDrag;
+  job.healthDragTier = healthDrag >= 1 ? 'heavy' : healthDrag > 0 ? 'light' : 'none';
+  if (healthDrag > 0) {
+    job.performance = clamp(job.performance - healthDrag, 0, 100);
+    job.performanceParts.attendance = clamp(job.performanceParts.attendance - healthDrag, 0, 100);
+    if (job.healthDragTier !== prevDragTier) {
+      recordJournal(S, job.healthDragTier === 'heavy'
+        ? 'Your health is badly hurting your work — attendance and reviews are suffering. Poor health drags performance each month until you recover (a game rule, sized for play).'
+        : 'Your health is starting to tell at work — performance takes a small monthly drag until you recover (a game rule, sized for play).', 'career');
+    }
+  } else if (prevDragTier !== 'none') {
+    recordJournal(S, 'Back to full strength at work — the health drag on your performance has lifted.', 'career');
+  }
+
   /* Annual experience & promotion review every 12 months in role */
   if (job.monthsInRole % 12 === 0) {
     S.career.yearsExperience = (S.career.yearsExperience || 0) + 1;

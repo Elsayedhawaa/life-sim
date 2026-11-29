@@ -112,6 +112,10 @@ export function salaryCauseRows(S) {
   }
   if (job.performance != null) {
     rows.push({ label: 'Your performance', detail: `Rated ${Math.round(job.performance)}/100 at work — reviews and raises follow it.` });
+    if ((job.healthPerfDrag || 0) > 0) {
+      const drag = Math.round(job.healthPerfDrag * 100) / 100;
+      rows.push({ label: 'Health drag', detail: `Poor health is dragging your performance by ${drag} a month (game rule): it falls every month until your health recovers, and each unmanaged serious condition adds a little more. Treatment and rest lift the drag.` });
+    }
   }
   for (const j of (S.journal || []).filter(j => j && j.category === 'career' && j.text && /raise|promotion|re-index/i.test(j.text)).slice(-3)) {
     rows.push({ label: String(j.year), detail: j.text });
