@@ -60,7 +60,7 @@ import {
 } from './core/gameLoop.js';
 import { getCountry, formatMoney } from './data/countries.js';
 import { eraLocalCost, convertCurrency } from './data/economy.js';
-import { getUniversitiesFor } from './data/institutions.js';
+import { getUniversitiesFor, getBanksFor } from './data/institutions.js';
 import { interactWithPerson, fulfillPromise, callPerson, visitPerson, openGiftScene, openAskHelpScene, openConversationScene } from './systems/soulEngine.js';
 import {
   depositToSavings,
@@ -1896,6 +1896,7 @@ if (typeof document !== 'undefined') {
 
     if (action === 'switch-bank') {
       S.money.bankName = btn.dataset.name;
+      { const bRow = getBanksFor(S.country, S.year).find(b => b.name === S.money.bankName); if (bRow) S.money.bankId = bRow.id; }
       showToast(`Switched primary banking to ${S.money.bankName}.`);
       saveGameToStorage(S);
       renderApp();

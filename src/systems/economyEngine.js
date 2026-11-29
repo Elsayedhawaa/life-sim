@@ -618,6 +618,59 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
 }
 
 /* Settle one adult month (18+ ONLY) — transparent, penny-exact, zero ghost charges */
+/* v2.48 — the bank you chose matters. Every BANKS row carries its own
+   savingsRate (a real field, previously written but never read: switching
+   banks only changed the name string). The bank's rate is read as a FACTOR
+   against the country's policy anchor, never as an absolute rate:
+   factor = the bank's own rate / the mean rate of banks available in the
+   country that year, clamped to [0.6, 1.4]. DESIGN CALL (game balance, not
+   a real-world figure): the clamp keeps a bank choice meaningful (±40%)
+   without letting it overpower the era's inflation regime, and dividing by
+   the country mean keeps each country's average saver exactly where the
+   old policy-only rate put them. */
+export function bankRateFactorFor(S, bank) {
+  const banks = getBanksFor(S.country, S.year);
+  if (!bank || !banks.length) return 1;
+  const mean = banks.reduce((a, b) => a + (Number(b.savingsRate) || 0), 0) / banks.length;
+  if (!(mean > 0)) return 1;
+  return Math.max(0.6, Math.min(1.4, (Number(bank.savingsRate) || mean) / mean));
+}
+export function bankRateFactor(S) {
+  const banks = getBanksFor(S.country, S.year);
+  /* Prefer the name (what the player sees and switches); the id is only a
+     fallback, so a save whose two fields disagree follows the visible one. */
+  const mine = banks.find(b => b.name === S.money.bankName) || banks.find(b => b.id === S.money.bankId);
+  return bankRateFactorFor(S, mine);
+}
+
+/* What a given bank actually pays on savings this year, policy anchor,
+   bank factor and world shift all in — the one number the Bank tab shows
+   per bank, so the button and the settlement can never disagree. */
+export function bankEffectiveCdRate(S, termYears = 1) {
+  const rates = eraDepositRates(S.country, S.year);
+  const base = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
+  return Math.max(0.001, base * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
+}
+export function bankEffectiveSavingsRate(S, bank) {
+  const rates = eraDepositRates(S.country, S.year);
+  return Math.max(0.001, rates.savings * bankRateFactorFor(S, bank) + (worldEventEffects(S, S.country).rateShift || 0));
+}
+
+/* The cause chain behind this month's savings yield, for the Finance tab's
+   "what this rate is made of". */
+export function savingsRateCauseRows(S) {
+  const rates = eraDepositRates(S.country, S.year);
+  const wShift = worldEventEffects(S, S.country).rateShift || 0;
+  const factor = bankRateFactor(S);
+  const apy = Math.max(0.001, rates.savings * factor + wShift);
+  const rows = [];
+  rows.push({ label: 'The era', detail: `${S.country.toUpperCase()} ${S.year}: the policy anchor for savings is ${(rates.savings * 100).toFixed(1)}% a year, set by the country's inflation regime.` });
+  rows.push({ label: S.money.bankName || 'Your bank', detail: factor === 1 ? 'Pays the country average — no better, no worse.' : factor > 1 ? `Pays above the country average: ×${factor.toFixed(2)} on the anchor.` : `Pays below the country average: ×${factor.toFixed(2)} on the anchor.` });
+  if (wShift) rows.push({ label: 'World events', detail: `${wShift > 0 ? '+' : ''}${(wShift * 100).toFixed(1)} points from what is happening in the world this year.` });
+  rows.push({ label: 'Your rate', detail: `${(apy * 100).toFixed(1)}% a year, paid monthly. On ${formatMoney(S.money.savings, S.country)} saved that is about ${formatMoney(Math.round(S.money.savings * apy / 12), S.country)} a month.` });
+  return rows;
+}
+
 export function settleHouseholdMonth(S) {
   reviewPersonalReceivables(S);
   if(S)reconcilePlayerLease(S);
@@ -962,11 +1015,11 @@ export function settleHouseholdMonth(S) {
     }
   }
 
-  /* 7. BANK SAVINGS & CERTIFICATES OF DEPOSIT (SHAHADAT) INTEREST */
+/* 7. BANK SAVINGS & CERTIFICATES OF DEPOSIT (SHAHADAT) INTEREST */
   const rates = eraDepositRates(S.country, S.year);
   /* v2.15 W4 — a world event moves the rate: the 2008 crisis cut rates,
      so savings earn less that year; Egypt's 2024 float raised them. */
-  const savRate = Math.max(0.001, rates.savings + wEff.rateShift);
+  const savRate = Math.max(0.001, rates.savings * bankRateFactor(S) + wEff.rateShift); /* v2.48 — the named bank's own rate, not only the policy anchor */
   if (S.money.savings > 0) {
     const savYield = Math.round((S.money.savings * (savRate / 12)) * 100) / 100;
     if (savYield > 0) {
@@ -1595,7 +1648,9 @@ export function buyBankCertificate(S, amount, termYears = 1) {
      pays that moved rate for its whole term (the rate is locked at
      opening, like a real certificate). */
   const baseCdRate = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
-  const annualRate = Math.max(0.001, Number((baseCdRate + worldEventEffects(S, S.country).rateShift).toFixed(4)));
+  /* v2.48 — the certificate is opened at YOUR bank, so its generosity
+     factor prices the certificate too (same factor as savings). */
+  const annualRate = Math.max(0.001, Number((baseCdRate * bankRateFactor(S) + worldEventEffects(S, S.country).rateShift).toFixed(4)));
   { const paid = purchase(S, amt, `Opened ${termYears}-Year Bank Certificate (${(annualRate * 100).toFixed(1)}% APY)`, 'cash', { category: 'bank' }); if (!paid.ok) return paid; }
   S.money.certificates.push({
     id: nextId(S, 'cd'),

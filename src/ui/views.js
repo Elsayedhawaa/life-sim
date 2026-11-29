@@ -140,7 +140,7 @@ import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome } from '../systems/storyLibrary.js';
-import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, resolveCurrentHome, livingBasketPreview, canLegallyEarnSalary } from '../systems/economyEngine.js';
+import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, resolveCurrentHome, livingBasketPreview, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
 import { migrateBusinesses, evaluateBusinessLaunch, computeWorkload, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, eligibleFronters } from '../systems/businessEngine.js';
 /* v2.14 — management capacity (W1), manager (W2), per-industry decisions
    (W3), buying + branches (W4), exits + cash (W5). The hard cap is gone:
@@ -4162,12 +4162,13 @@ function renderBanksSubtabHtml(S, cObj) {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         ${banksHere.slice(0, 6).map(b => `
-          <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.shortName || b.name)}</button>
+          <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.shortName || b.name)} · ${(bankEffectiveSavingsRate(S, b) * 100).toFixed(1)}%</button>
         `).join('')}
       </div>
       <div class="item-row">
         <div class="item-row-main">
-          <strong>Savings Account (${(rates.savings * 100).toFixed(1)}% APY)</strong>
+          <strong>Savings Account (${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(1)}% APY at ${esc(S.money.bankName || 'your bank')})</strong>
+          <details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rates are game numbers anchored to each country's inflation era; the per-bank spread is set for play, not quoted from real banks.</p></details>
           <span>Balance: <strong class="mono">${esc(formatMoney(S.money.savings, S.country))}</strong> (auto-protects against overdrafts)</span>
           ${(() => {
             const dep = Number(S.money.savingsDepositsTotal) || 0;
@@ -4191,7 +4192,7 @@ function renderBanksSubtabHtml(S, cObj) {
       </div>
       <div class="item-row">
         <div class="item-row-main">
-          <strong>High-Yield Bank Certificate (${(rates.cd1Yr * 100).toFixed(1)}% APY${cdsHere[0] ? ` · ${cdsHere[0].name}` : ''})</strong>
+          <strong>High-Yield Bank Certificate (${(bankEffectiveCdRate(S, 1) * 100).toFixed(1)}% APY${cdsHere[0] ? ` · ${cdsHere[0].name}` : ''})</strong>
           <span>Active CDs: ${S.money.certificates.length} (${esc(formatMoney(S.money.certificates.reduce((a, c) => a + c.principal, 0), S.country))})</span>
         </div>
         <button class="btn btn-primary btn-sm" data-action="buy-cd" ${S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? '' : 'disabled'}>

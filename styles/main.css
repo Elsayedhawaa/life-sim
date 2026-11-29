@@ -1653,3 +1653,8 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .school-cause { margin-top: 4px; }
 .school-cause summary { cursor: pointer; font-size: 0.88rem; }
 .school-cause .cause-row { font-size: 0.88rem; margin: 4px 0; }
+
+/* v2.48 — bank rate cause chain */
+.bank-cause { margin-top: 4px; }
+.bank-cause summary { cursor: pointer; font-size: 0.88rem; }
+.bank-cause .cause-row { font-size: 0.88rem; margin: 4px 0; }
