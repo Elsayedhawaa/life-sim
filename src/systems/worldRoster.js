@@ -142,7 +142,10 @@ export function syncWorld(S) {
   // 5. The landlord: a standalone person, generated once per rented home.
   if (S.housing?.mode === 'rent' && (S.housing.monthlyRent || 0) > 0) {
     const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
-    const id = `person:landlord:${homeKey}`;
+    /* v3 S4b — the landlord slot follows S.housing.landlordEntityId, so when
+       one landlord dies and the heir inherits (homeLandlord.js), the roster
+       link moves to the heir. The first landlord still gets the home-key id. */
+    const id = S.housing.landlordEntityId || `person:landlord:${homeKey}`;
     if (!world.entities[id]) {
       const gender = hash01(id + ':g') < 0.45 ? 'f' : 'm';
       const rng = salt => () => hash01(id + ':' + salt);
@@ -174,7 +177,7 @@ export function syncWorld(S) {
       if (l.as === 'employer') return e.id === keepEmployer;
       if (l.as === 'school') return e.id === keepSchool;
       if (l.as === 'bank') return e.id === keepBank;
-      if (l.as === 'landlord') return renting && e.id === `person:landlord:${S.housing.currentHomeId || S.housing.currentHomeName || 'home'}`;
+      if (l.as === 'landlord') return renting && e.id === (S.housing.landlordEntityId || `person:landlord:${S.housing.currentHomeId || S.housing.currentHomeName || 'home'}`);
       if (l.as === 'teacher') {
         const cur = (S.education?.schoolId && (S.player?.age ?? 99) < 18) ? `person:teacher:${S.education.schoolId}:${S.education.stage || 'primary'}` : null;
         return e.id === cur;
@@ -266,7 +269,7 @@ export function castMembers(S) {
   }
   if (S.housing?.mode === 'rent' && (S.housing.monthlyRent || 0) > 0) {
     const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
-    push(`person:landlord:${homeKey}`, 'realestate', 'Your landlord', null, 'realestate');
+    push(S.housing.landlordEntityId || `person:landlord:${homeKey}`, 'realestate', 'Your landlord', null, 'realestate');
   }
   return cast;
 }
