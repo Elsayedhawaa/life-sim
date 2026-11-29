@@ -1757,7 +1757,12 @@ export function scoreJobInterview(S, jobOffer) {
   const referenceBonus = S.career.job?.actionState?.reference
     ? Math.min(10, S.career.job.actionState.reference.strength / 10)
     : 0;
-  const score = smarts * 0.55 + Math.min(30, expYears * 4) + charismaBonus + wastaBonus + attireBonus + referenceBonus + familyNameInterviewPoints(S) + internshipReferencePoints(S) + randInt(S, 5, 32);
+  /* v319 GAME DESIGN: panels quietly read age as risk past 50 (ageism,
+     not ability): −0.4 interview points per year over 50, capped at −8.
+     Under 50: no effect. Numbers are a game call, not a study. */
+  const age = S.player?.age ?? 25;
+  const agePenalty = age > 50 ? Math.min(8, (age - 50) * 0.4) : 0;
+  const score = smarts * 0.55 + Math.min(30, expYears * 4) + charismaBonus + wastaBonus + attireBonus + referenceBonus + familyNameInterviewPoints(S) + internshipReferencePoints(S) + randInt(S, 5, 32) - agePenalty;
   const parts = [
     { key: 'knowledge', value: smarts },
     { key: 'experience', value: Math.min(100, expYears * 12) },
@@ -1765,10 +1770,14 @@ export function scoreJobInterview(S, jobOffer) {
   ];
   const weakest = parts.reduce((a, b) => (b.value < a.value ? b : a)).key;
   const hired = score >= 46;
+  /* Say when age actually cost the offer: without the penalty they
+     would have cleared the bar. */
+  const ageCostThem = !hired && agePenalty > 0 && (score + agePenalty) >= 46;
+  const ageLine = ageCostThem ? ` The panel also quietly weighed your age (${Math.round(age)}) against you — without that, the offer was yours.` : '';
   const reason = hired
     ? `Interview score ${Math.round(score)}/100 (needed 46) — ${jobOffer.employer} offered you the job.`
-    : `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${weakest === 'knowledge' ? 'Smarts' : weakest === 'experience' ? 'years of experience' : 'Charisma'} and try again.`;
-  return { score, hired, weakest, reason };
+    : `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${weakest === 'knowledge' ? 'Smarts' : weakest === 'experience' ? 'years of experience' : 'Charisma'} and try again.${ageLine}`;
+  return { score, hired, weakest, reason, agePenalty, ageCostThem };
 }
 
 /* The gross on the offer letter: a student-visa hire is part-time only at
@@ -1932,7 +1941,11 @@ export function resolveJobInterview(S, jobOffer, approach = 'preparation') {
   else if (approach === 'charm') mod = Math.max(-6, Math.min(8, Math.round(((S.skills?.charisma || 45) - 45) / 5)));
   const score = base.score + mod;
   if (score < 46) {
-    const reason = `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${base.weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${base.weakest === 'knowledge' ? 'Smarts' : base.weakest === 'experience' ? 'years of experience' : 'Charisma'} and try again.`;
+    /* v319: same age-cost line as the one interview rule — the scene
+       path must never tell a different story than applyForJob. */
+    const ageLine = (base.agePenalty > 0 && (score + base.agePenalty) >= 46)
+      ? ` The panel also quietly weighed your age (${Math.round(S.player?.age ?? 0)}) against you — without that, the offer was yours.` : '';
+    const reason = `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${base.weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${base.weakest === 'knowledge' ? 'Smarts' : base.weakest === 'experience' ? 'years of experience' : 'Charisma'} and try again.${ageLine}`;
     recordJournal(S, `Interviewed at ${jobOffer.employer} for ${jobOffer.title}, but another candidate edged you out.`, 'career');
     S.career.lastApplication = {
       employer: jobOffer.employer, title: jobOffer.title, hired: false,
