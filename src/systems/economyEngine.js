@@ -30,6 +30,8 @@ import {
   computeOvertimePay,
   inflationRate,
   statutoryMinMonthlyGross,
+  eraLocalHouseCost,
+  housePriceFactor,
 } from '../data/economy.js';
 import { getHousingFor, getCarsForYear, getBanksFor } from '../data/institutions.js';
 import { SHOP_MEGA_CATALOG } from '../data/megaCarsAndShop.js';
@@ -278,10 +280,14 @@ export function tickAssetsAnnually(S) {
   for (const prop of S.housing.properties) {
     const pCountry = prop.country || S.country;
     const inf = inflationRate(pCountry, S.year) / 100;
+    /* v2.45: owned homes ride the BIS house-price curve, not CPI — a Tokyo
+       flat really did LOSE nominal value through the 1990s, and a 1989 UK
+       home 4.9x'ed by 2026. Rents (below) stay CPI-indexed. */
+    const hInf = housePriceFactor(pCountry, S.year) / Math.max(1e-9, housePriceFactor(pCountry, S.year - 1)) - 1;
     const market=propertyMarketYear(S,pCountry);
     const realGain=market.realChange;
     prop.lastMarketChange={year:S.year,realChange:realGain,label:market.label};
-    prop.nativeValue = Math.round(prop.nativeValue * (1 + Math.max(-.30, inf + realGain)));
+    prop.nativeValue = Math.round(prop.nativeValue * (1 + Math.max(-.30, hInf + realGain)));
     if(prop.ruralCabin){const ratio=eraLocalCost(10000,pCountry,S.year)/eraLocalCost(10000,pCountry,S.year-1);prop.annualTaxNative=Math.round((prop.annualTaxNative||0)*ratio);prop.annualInsuranceNative=Math.round((prop.annualInsuranceNative||0)*ratio);}
     prop.nativeMonthlyRent = Math.round(prop.nativeMonthlyRent * (1 + Math.max(0, inf)));
     prop.valueLocal = Math.round(convertCurrency(prop.nativeValue, pCountry, S.country, S.year));
@@ -1748,7 +1754,10 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
   const item = list.find(h => h.id === catalogId);
   if (!item) return { ok: false, msg: 'Property not found.' };
 
-  const nativePrice = Math.round(eraLocalCost(item.price2026, targetCountry, S.year) * worldEventEffects(S, targetCountry).housePrice);
+  /* v2.45: purchase prices scale with the BIS house-price factor (a 1989 UK
+     home was ~20% of its 2026 price, not the CPI-implied ~35%); rents stay
+     on CPI — real rents tracked consumer prices, not purchase prices. */
+  const nativePrice = Math.round(eraLocalHouseCost(item.price2026, targetCountry, S.year) * worldEventEffects(S, targetCountry).housePrice);
   const nativeRentYield = Math.round(eraLocalCost(item.monthlyRent2026, targetCountry, S.year) * worldEventEffects(S, targetCountry).housePrice);
 
   if (!useInstallments) {
@@ -1839,6 +1848,29 @@ export function togglePropertyRental(S, propId) {
     return { ok: true, msg: `Took ${prop.name} off the rental market. ${ended.msg || ''}` };
   }
   return { ok: true, msg: prop.rentedOut ? `Listed ${prop.name} for tenant rental income.` : `Took ${prop.name} off the rental market.` };
+}
+
+/* v2.45 (parent-approved): one-tap "Move out & lease" for the lived-in home.
+   Before, a player living in their only-owned home saw no lease action at all.
+   Needs another owned, tenant-free, same-country home to move into; otherwise
+   a clear message about what's needed. */
+export function moveOutAndLeaseProperty(S, propId) {
+  const prop = S.housing.properties.find(p => p.id === propId);
+  if (!prop) return { ok: false, msg: 'Property not found.' };
+  if (!(prop.id === S.housing.currentHomeId && S.housing.mode === 'owned')) {
+    return { ok: false, msg: 'You do not live in this home.' };
+  }
+  if (prop.ruralCabin) return { ok: false, msg: 'This rural getaway is personal-use only in the simplified model.' };
+  const alt = S.housing.properties.find(p => p.id !== prop.id && p.country === S.country && !p.ruralCabin && !p.landlord?.tenant);
+  if (!alt) {
+    return { ok: false, msg: 'You need somewhere else to live first — buy or sign a lease on another home, then you can lease this one out.' };
+  }
+  const mv = moveIntoOwnedProperty(S, alt.id);
+  if (!mv.ok) return mv;
+  const lease = togglePropertyRental(S, prop.id);
+  if (!lease.ok) return lease;
+  recordJournal(S, `Moved into ${alt.name} and leased out ${prop.name}.`, 'milestone');
+  return { ok: true, msg: `Moved into ${alt.name}. ${lease.msg}`, alt, prop };
 }
 
 export function buyVehicle(S, carCatalogId, opts = {}) {
@@ -2003,7 +2035,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
 export function buyRuralCabin(S){
   if(S.player.age<18)return{ok:false,msg:'Property ownership opens at18.'};
   if(S.country!=='usa')return{ok:false,msg:'The rural cabin listing is available while living in the USA.'};
-  const price=eraLocalCost(RURAL_CABIN.price2026,'usa',S.year);
+  const price=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year); // v2.45 house-price factor
   const result=finalizePropertyPurchase(S,{catalogId:RURAL_CABIN.id,name:RURAL_CABIN.name,shape:'cabin',country:'usa',city:'Rural Pennsylvania',tier:'modest',rooms:3,areaM2:109,nativeValue:price,nativeMonthlyRent:0,downInPlayerLocal:price},null,{moveIn:false});
   if(result.ok){result.prop.rentedOut=false;result.prop.ruralCabin=true;result.prop.styleId=RURAL_CABIN.id;result.prop.annualTaxNative=eraLocalCost(RURAL_CABIN.tax2026,'usa',S.year);result.prop.annualInsuranceNative=eraLocalCost(RURAL_CABIN.insurance2026,'usa',S.year);result.prop.maintenanceRate=.03;recordJournal(S,'Purchased a rural getaway, not a rental-income machine. Cabin property tax, insurance and maintenance are charged monthly. Prices and costs are game estimates, not a current quote.','housing');}
   return result;

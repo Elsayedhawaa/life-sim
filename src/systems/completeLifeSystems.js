@@ -25,7 +25,8 @@ import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
-import { eraLocalCost, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
+import { eraLocalCost, eraLocalHouseCost, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
+import { eraLoanRates, monthlyMortgagePayment } from './worldEvents.js';
 import {
   PROPERTY_UNITS,
   FINISHING_TIERS,
@@ -126,7 +127,8 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   const finish = FINISHING_TIERS.find(f => f.id === opts.finishId) || FINISHING_TIERS[2];
   const plan = PAYMENT_PLANS.find(p => p.id === opts.planId) || PAYMENT_PLANS[0];
 
-  const basePpmLocal = eraLocalCost(dev.ppm2026, targetCountry, S.year);
+  /* v2.45: BIS house-price factor, not CPI (see economy.js HOUSE_PRICE_FACTOR_SERIES). */
+  const basePpmLocal = eraLocalHouseCost(dev.ppm2026, targetCountry, S.year);
   let rawNativePrice = Math.round(basePpmLocal * pricedPropertyArea(unit) * unit.priceMult * finish.costMult * (plan.totalMarkup || 1.0));
 
   /* Saudi Sakani 150,000 SAR Non-Refundable State Grant for First Home! */
@@ -146,10 +148,24 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   const downInPlayer = Math.round(convertCurrency(nativeDown, targetCountry, S.country, S.year));
 
   const months = (plan.years || 0) * 12;
-  const nativeRem = months > 0 ? (rawNativePrice - nativeDown) : 0;
-  const nativeMonthlyInst = months > 0 ? Math.round(nativeRem / months) : 0;
+  /* v2.45: bank-mortgage plans (aprModel) amortise at the era's real
+     mortgage rate — the plan's aprModel field was dead data before, so a
+     "25-year bank mortgage" charged 0% interest in every era. Developer
+     plans keep their flat disclosed markup (Aqsat style). */
+  let nativeRem = months > 0 ? (rawNativePrice - nativeDown) : 0;
+  let nativeMonthlyInst = months > 0 ? Math.round(nativeRem / months) : 0;
+  if (months > 0 && plan.aprModel) {
+    const rate = eraLoanRates(targetCountry, S.year).mortgageRate + ((Number(plan.aprAdd) || 0) / 100);
+    nativeMonthlyInst = Math.round(monthlyMortgagePayment(rawNativePrice - nativeDown, plan.years, rate));
+    nativeRem = Math.round(nativeMonthlyInst * months);
+  }
   /* GAME DESIGN: an instalment plan's mark-up is the cost of credit, not a bigger house. The home is worth its cash price (the plan's mark-up removed); only the debt carries the mark-up. Cash discounts are unchanged. buyProperty already works this way. */
   const marketNative = (plan.totalMarkup || 1) > 1 ? Math.round(rawNativePrice / plan.totalMarkup) : rawNativePrice;
+  /* v2.45: for an amortised mortgage the interest share of the debt is
+     (total repayments - principal), disclosed on the deed as markupShare. */
+  const mortgageInterestShare = months > 0 && plan.aprModel && nativeRem > 0
+    ? Math.min(0.9, Math.max(0, (nativeRem - (rawNativePrice - nativeDown)) / nativeRem))
+    : 0;
   const nativeRent = Math.round((marketNative * (dev.rentalYieldPct || 0.065) * finish.rentMult) / 12);
 
   // Pricing and state grants stay here; the purchase itself goes through the
@@ -176,7 +192,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     nativeMonthlyRent: nativeRent,
     downInPlayerLocal: downInPlayer,
     happinessBoost: Math.max(2, finish.hap + 4)
-  }, months > 0 ? { months, nativeRemaining: nativeRem, nativeMonthlyInst, planKind: plan.label, markupShare: nativeRem > 0 ? Math.min(0.9, Math.max(0, (rawNativePrice - marketNative) / nativeRem)) : 0 } : null,
+  }, months > 0 ? { months, nativeRemaining: nativeRem, nativeMonthlyInst, planKind: plan.aprModel ? `${plan.label} at ${((eraLoanRates(targetCountry, S.year).mortgageRate + ((Number(plan.aprAdd) || 0) / 100)) * 100).toFixed(1)}%/yr` : plan.label, markupShare: plan.aprModel ? mortgageInterestShare : (nativeRem > 0 ? Math.min(0.9, Math.max(0, (rawNativePrice - marketNative) / nativeRem)) : 0) } : null,
   { moveIn: finish.canLive && opts.moveIn !== false });
   if (!res.ok) return res;
   const prop = res.prop;
@@ -717,7 +733,7 @@ export function purchaseLandPlot(S, landId) {
   if (!plot) return { ok: false, msg: 'Land plot unavailable.' };
 
   const area = plot.minArea || 400;
-  const nativeCost = eraLocalCost(plot.ppm2026 * area, plot.country, S.year);
+  const nativeCost = eraLocalHouseCost(plot.ppm2026 * area, plot.country, S.year); // v2.45: land scales with house prices, not CPI
   const costInPlayer = Math.round(convertCurrency(nativeCost, plot.country, S.country, S.year));
   if (S.money.cash < costInPlayer) return { ok: false, msg: `Need ${formatMoney(costInPlayer, S.country)} to buy ${plot.name} (${area} m²).` };
 

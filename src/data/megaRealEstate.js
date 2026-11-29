@@ -4722,12 +4722,18 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
     }
   ],
   "gbr": [
+    /* v2.45: re-anchored from the 25,000|120 filler tuple (which priced
+       Birmingham above Notting Hill) to 2026 market levels: JQ avg flat
+       ~£207k (Rightmove sold prices, 2025-11) ≈ £3.8k/m² with new-builds;
+       Bedminster BS3 avg £392k (Land Registry via housepricedashboard) ≈
+       £3.6k/m²; Glasgow West End avg £304k (Rightmove) ≈ £3.6k/m². Rents:
+       calibrated city 1-2 bed monthly rents per m². */
     {
       "id": "nbh_gbr_birmingham_jewellery_quarter",
       "name": "Jewellery Quarter",
       "city": "Birmingham",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 3800,
+      "rentPpm2026": 22.0,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4735,8 +4741,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_gbr_bristol_bedminster",
       "name": "Bedminster",
       "city": "Bristol",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 3600,
+      "rentPpm2026": 23.0,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4744,8 +4750,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_gbr_glasgow_west_end",
       "name": "West End",
       "city": "Glasgow",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 3600,
+      "rentPpm2026": 19.0,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -6996,24 +7002,27 @@ export const PAYMENT_PLANS = [
   },
   {
     "id": "mortgage_bank_15",
-    "label": "15-Year Bank Mortgage (16%)",
+    "label": "15-Year Bank Mortgage",
     "downPct": 0.2,
     "years": 15,
-    "totalMarkup": 1.9
+    "totalMarkup": 1,
+    "aprModel": "country_mortgage"
   },
   {
     "id": "mortgage_bank",
-    "label": "20-Year Bank Mortgage (18%)",
+    "label": "20-Year Bank Mortgage",
     "downPct": 0.2,
     "years": 20,
-    "totalMarkup": 2.1
+    "totalMarkup": 1,
+    "aprModel": "country_mortgage"
   },
   {
     "id": "mortgage_bank_25",
-    "label": "25-Year Bank Mortgage (20%)",
+    "label": "25-Year Bank Mortgage",
     "downPct": 0.15,
     "years": 25,
-    "totalMarkup": 2.45
+    "totalMarkup": 1,
+    "aprModel": "country_mortgage"
   },
   {
     "id": "usa_fha_30",

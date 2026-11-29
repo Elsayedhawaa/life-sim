@@ -69,8 +69,10 @@ import {
   inflationRate,
   contractRuleFor,
   vacationEntitlementDays, eraUsdCost,
-  vacationRuleFor
+  vacationRuleFor,
+  eraLocalHouseCost
 } from '../data/economy.js';
+import { eraLoanRates, monthlyMortgagePayment } from '../systems/worldEvents.js';
 import {
   MAJORS,
   EMPLOYERS,
@@ -3196,6 +3198,12 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               ${(pr.country === S.country && S.housing.currentHomeId !== pr.id) ? `<button class="btn btn-primary btn-sm" data-action="move-into-prop" data-id="${pr.id}">Move In</button>` : ''}
               ${S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-rent-prop" data-id="${pr.id}">${pr.rentedOut ? 'Stop Lease' : 'Lease Out'}</button>` : ''}
               ${S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-tenant-mode" data-id="${pr.id}">${pr.tenantMode === 'short_term' ? 'Switch Long-Term' : 'Holiday Let (+36%)'}</button>` : ''}
+              ${/* v2.45: the home you live in used to show NO lease button at all —
+                 users read the card header ("rent out to tenants") and found nothing.
+                 Show the action disabled with the way through. */ ''}
+              ${/* v2.45: lived-in home offers the one-tap move-out-and-lease
+                 when another owned home is available, else the requirement. */ ''}
+              ${S.housing.currentHomeId === pr.id && !pr.ruralCabin ? (S.housing.properties.some(p2 => p2.id !== pr.id && p2.country === S.country && !p2.ruralCabin && !p2.landlord?.tenant) ? `<button class="btn btn-sm" data-action="move-out-lease-prop" data-id="${pr.id}">Move out &amp; Lease Out</button>` : `<button class="btn btn-sm" disabled>Move out &amp; Lease Out</button> ${lockReason('You live in this home', 'To rent it to tenants you need somewhere else to live: buy or sign a lease on another home first. Then this button moves you and leases this one out in one tap.')}`) : ''}
               <button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" ${pr.salePending?'disabled':''}>${pr.salePending?'Sale pending':'List for sale · ~3 mo'}</button> <span title="2.5% closing fee; condition affects price." aria-label="Information">ⓘ</span>
             </div>
           </div>
@@ -3279,13 +3287,28 @@ export function affordableFundsLocal(S) {
    markups, converted into the player's currency; the down payment is
    the plan's down share (full cash when the plan has no instalments). */
 function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
-  const basePpm = eraLocalCost(dev.ppm2026 || 35000, propMarket, S.year);
+  /* v2.45: property prices scale with the BIS house-price factor, not CPI
+     (a 1989 UK home was ~20% of its 2026 price, not ~35%). */
+  const basePpm = eraLocalHouseCost(dev.ppm2026 || 35000, propMarket, S.year);
   const rawNative = Math.round(basePpm * pricedPropertyArea(selUnit) * selUnit.priceMult * selFinish.costMult * (selPlan.totalMarkup || 1.0));
   const downPct = selPlan.years > 0 ? Math.max(0.05, Number(selPlan.downPct ?? 0.10)) : 1.0;
   const downPlayer = Math.round(convertCurrency(rawNative * downPct, propMarket, S.country, S.year));
   const fullPlayer = Math.round(convertCurrency(rawNative, propMarket, S.country, S.year));
-  const monthlyPlayer = selPlan.years > 0 ? Math.round((fullPlayer - downPlayer) / (selPlan.years * 12)) : 0;
+  /* v2.45: bank-mortgage plans (aprModel) amortise at the era's real
+     mortgage rate instead of the old 0%-interest flat division. */
+  let monthlyPlayer = selPlan.years > 0 ? Math.round((fullPlayer - downPlayer) / (selPlan.years * 12)) : 0;
+  if (selPlan.years > 0 && selPlan.aprModel) {
+    const rate = eraMortgageApr(propMarket, S.year, selPlan);
+    const nativeMonthly = monthlyMortgagePayment(rawNative - Math.round(rawNative * downPct), selPlan.years, rate);
+    monthlyPlayer = Math.round(convertCurrency(nativeMonthly, propMarket, S.country, S.year));
+  }
   return { fullPlayer, downPlayer, monthlyPlayer, areaM2: selUnit.area };
+}
+
+/* v2.45: the APR a bank-mortgage plan charges in this country and year:
+   the era mortgage rate plus any plan add-on (e.g. FHA insurance). */
+export function eraMortgageApr(countryId, year, plan) {
+  return eraLoanRates(countryId, year).mortgageRate + ((Number(plan?.aprAdd) || 0) / 100);
 }
 
 export function propertyPaymentBudgetHtml(S, monthly) {
@@ -3299,7 +3322,7 @@ export function propertyPaymentBudgetHtml(S, monthly) {
 
 function landListingPrice(S, pl) {
   const area = pl.minArea || 400;
-  const nativeCost = eraLocalCost(pl.ppm2026 * area, pl.country, S.year);
+  const nativeCost = eraLocalHouseCost(pl.ppm2026 * area, pl.country, S.year);
   const costPlayer = Math.round(convertCurrency(nativeCost, pl.country, S.country, S.year));
   return { costPlayer, areaM2: area };
 }
@@ -3425,7 +3448,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
   return `
     ${renderEditorialBannerHtml(selUnit.shape === 'chalet' ? 'coastal_summer_chalet_ink.jpg' : pickDynamicBanner(S, 'realestate', 'compounds'), `${mktCountryObj.name} Real Estate, Gated Compounds & National Housing`)}
-    ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalCost(RURAL_CABIN.price2026,'usa',S.year),S.country))}</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p><button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalCost(RURAL_CABIN.price2026,'usa',S.year)?'':'disabled'}>Buy cabin</button></div>`:''}
+    ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),S.country))}</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p><button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year)?'':'disabled'}>Buy cabin</button></div>`:''}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('realestate', 18)} Real Compounds, Districts & National Housing (${esc(mktCountryObj.name)})</h2>
@@ -3446,7 +3469,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
           ${FINISHING_TIERS.map(f => `<option value="${f.id}" ${f.id === selFinish.id ? 'selected' : ''}>${esc(finishTierLabel(f, propMarket))}</option>`).join('')}
         </select>
         <select class="filter-select" data-filter="rePlanId" aria-label="Payment Plan">
-          ${PAYMENT_PLANS.slice(0, 16).map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
+          ${PAYMENT_PLANS.slice(0, 16).map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}${p.aprModel ? ` (${(eraMortgageApr(propMarket, S.year, p) * 100).toFixed(1)}%/yr est. ${S.year})` : ''}</option>`).join('')}
         </select>
         <input type="search" class="filter-input" data-filter="reQuery" placeholder="${esc('Search ' + ((COMPOUNDS_BY_COUNTRY[propMarket] || []).slice(0, 4).map(c => c.name).join(', ') || 'developments, districts') + '...')}" value="${esc(uiState.reQuery || '')}">
       </div>
@@ -3484,7 +3507,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer ? `· ${esc(dev.developer)}` : ''} (${esc(mktCountryObj.name)})</strong>
                 <span>Total: <strong class="mono">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : 'Full Cash'} ${dev.program ? `· [${esc(dev.program.toUpperCase())}]` : ''}</span>
-                <span>${esc(outdoorAreaSummary(selUnit))} · Outdoor upkeep ${esc(formatMoney(Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)),S.country))}/yr game budget</span>
+                <span>${esc(outdoorAreaSummary(selUnit))} · Outdoor upkeep ${esc(formatMoney(Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)),S.country))}/yr game budget</span>
                 ${saving ? `<span class="text-good">Saving for this — see Life Goals on the Timeline tab.</span>` : ''}
                 ${propertyPaymentBudgetHtml(S,monthlyPlayer)}
               </div>

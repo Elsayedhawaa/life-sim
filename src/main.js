@@ -73,6 +73,7 @@ import {
   rentHousingUnit,
   buyProperty,
   moveIntoOwnedProperty,
+  moveOutAndLeaseProperty,
   togglePropertyRental,
   buyVehicle,
   sellVehicle
@@ -1859,6 +1860,10 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'move-out-lease-prop') {
+      handleActionResult(moveOutAndLeaseProperty(S, btn.dataset.id));
+      return;
+    }
     if (action === 'toggle-rent-prop') {
       handleActionResult(togglePropertyRental(S, btn.dataset.id));
       return;

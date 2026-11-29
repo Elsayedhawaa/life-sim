@@ -34,7 +34,7 @@
    event this life has lived through.
    ========================================================================== */
 
-import { eraLocalCost } from '../data/economy.js';
+import { eraLocalCost, eraLocalHouseCost } from '../data/economy.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { queueScene, recordJournal, ensureExtendedState } from '../core/schema.js';
 import { WORLD_EVENTS, POLICY_RATE_ANCHORS, eventHeadline, eventMeaning } from '../data/worldEvents.js';
@@ -163,7 +163,7 @@ export function worldRateShift(S, countryId) {
    the 2008 crisis really does make the same house cheaper. */
 export function worldHousePrice(S, countryId, price2026) {
   const cid = countryId || (S && S.country);
-  const base = eraLocalCost(price2026, cid, S ? S.year : 2026);
+  const base = eraLocalHouseCost(price2026, cid, S ? S.year : 2026); // v2.45: house-price factor, not CPI
   const mult = worldEventEffects(S, cid).housePrice;
   return Math.round(base * mult);
 }

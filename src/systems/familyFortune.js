@@ -9,7 +9,7 @@
    Tiers: upper_middle, wealthy, very_wealthy. Every other tier is untouched.
    ========================================================================== */
 import { recordJournal, walletMove, queueScene } from '../core/schema.js';
-import { eraLocalCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
+import { eraLocalCost, eraLocalHouseCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
 import { estateChargePlan } from './companyEstate.js';
 import { formatMoney, getCountry } from '../data/countries.js';
 import { CARS_MEGA_CATALOG, CAR_COLORS, carSoldInCountry } from '../data/megaCarsAndShop.js';
@@ -123,7 +123,7 @@ export function protectParentAssets(S) {
     const holder = parentIds(S).map(id => S.people?.[id]).find(p => p?.assets?.home?.estate);
     if (holder) {
       const v = assetIn(holder.assets.home, R, S.year), budget = v - d;
-      const opt = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalCost(h.price2026, R, S.year)) })).filter(x => x.price > 0 && x.price <= budget && x.price < v).sort((x, y) => y.price - x.price)[0];
+      const opt = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > 0 && x.price <= budget && x.price < v).sort((x, y) => y.price - x.price)[0];
       if (opt) { holder.assets.home = { id: opt.h.id, kind: opt.h.kind, tier: opt.h.tier, price: opt.price, country: R, year: S.year, estate: true }; recordJournal(S, `Your parents sold the family home and moved to a smaller one, to cover the family's costs.`, 'family'); }
       else { delete holder.assets.home; recordJournal(S, `Your parents sold the family home to cover the family's costs and now rent.`, 'family'); }
       n++;
@@ -531,7 +531,7 @@ export function offerFirstHome(S) {
   if (age < DIALS.homeGiftAge || age > 30) return null;
   const ceiling = f.netWorthLocal * perChildHomeCapPct(S) * DIALS.homeAimShare[f.tier];
   const list = getHousingFor(S.country, S.year);
-  const priced = list.map(h => ({ h, price: Math.round(eraLocalCost(h.price2026, S.country, S.year)) })).filter(x => x.price > 0 && x.price <= ceiling).sort((a, b) => b.price - a.price);
+  const priced = list.map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, S.country, S.year)) })).filter(x => x.price > 0 && x.price <= ceiling).sort((a, b) => b.price - a.price);
   if (!priced.length) return null;
   const top = priced[0];
   f.homeGifted = true;
@@ -684,7 +684,7 @@ export function offerDepositHelp(S) {
   if (age < 24 || age > 30) return null;
   if ((S.housing?.properties || []).length) { f.depositDone = true; return null; }
   if (S.activeScene || (S.sceneQueue || []).length) return null;
-  const list = getHousingFor(S.country, S.year).map(h => Math.round(eraLocalCost(h.price2026, S.country, S.year))).filter(x => x > 0).sort((a, b) => a - b);
+  const list = getHousingFor(S.country, S.year).map(h => Math.round(eraLocalHouseCost(h.price2026, S.country, S.year))).filter(x => x > 0).sort((a, b) => a - b);
   if (!list.length) return null;
   const entry = list[Math.floor(list.length * 0.25)];
   const pct = 0.2 + hash01(S, 83) * 0.2;
@@ -731,7 +731,7 @@ function bigAskParent(S) {
 }
 function bigAskWant(S, f, kind) {
   if (kind === 'house') {
-    const list = getHousingFor(S.country, S.year).map(h => Math.round(eraLocalCost(h.price2026, S.country, S.year))).filter(x => x > 0).sort((a, b) => a - b);
+    const list = getHousingFor(S.country, S.year).map(h => Math.round(eraLocalHouseCost(h.price2026, S.country, S.year))).filter(x => x > 0).sort((a, b) => a - b);
     if (!list.length) return 0;
     return Math.round(list[Math.floor(list.length * 0.4)] * 0.5);
   }
@@ -1137,7 +1137,7 @@ export function syncSiblingAssets(S) {
     p.assets = p.assets || {};
     if (sav > 0) {
       const curH = assetIn(p.assets.home, R, S.year), sa = sav + curH; /* upgrading sells the old one at its recorded value, so nothing is created */
-      const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalCost(h.price2026, R, S.year)) })).filter(x => x.price > curH * 2 && x.price > 0 && x.price <= sa * 0.25 && sa >= x.price * 4).sort((x, y) => y.price - x.price);
+      const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > curH * 2 && x.price > 0 && x.price <= sa * 0.25 && sa >= x.price * 4).sort((x, y) => y.price - x.price);
       if (up.length) { const t = up[0]; p.career.savingsLocal = sa - t.price; p.assets.home = { id: t.h.id, kind: t.h.kind, tier: t.h.tier, price: t.price, country: R, year: S.year }; n++; }
     }
     const sav2 = Number(p.career.savingsLocal) || 0;
@@ -1196,7 +1196,7 @@ export function syncParentAssets(S) {
     const mism = x => !!x && !!x.estate !== est; /* never replace an estate asset with a savings-funded one or the reverse: the trade-in would be credited to the wrong pool */
     if (id === keeper && !mism(p.assets.home)) {
       const cur = assetIn(p.assets.home, R, S.year), base = pool() + (est ? 0 : cur);
-      const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalCost(h.price2026, R, S.year)) })).filter(x => x.price > cur * 2 && x.price > 0 && x.price <= base * 0.25 && (est || base >= x.price * 4) && room(x.price, cur)).sort((x, y) => y.price - x.price);
+      const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > cur * 2 && x.price > 0 && x.price <= base * 0.25 && (est || base >= x.price * 4) && room(x.price, cur)).sort((x, y) => y.price - x.price);
       if (up.length) { const t = up[0]; if (!est) p.career.savingsLocal = base - t.price; const had = !!p.assets.home; p.assets.home = { id: t.h.id, kind: t.h.kind, tier: t.h.tier, price: t.price, country: R, year: S.year, estate: est };
         n++; if (seeded) { const d = `${t.h.tier ? t.h.tier + ' ' : ''}${String(t.h.kind || 'home').replace(/_/g, ' ')}`; recordJournal(S, `${word} ${had ? 'moved the family into a better home' : 'bought a home'}: ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth ${formatMoney(t.price, R)}${est ? ' (part of the family estate, no cash paid out)' : ''}.`, 'family'); } }
     }
