@@ -55,7 +55,7 @@ import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessP
 import { tickLandlordMonth, landlordRentForMonth, findTenant, endTenancy } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
-import { worldEventEffects, eraLoanRates, monthlyMortgagePayment } from './worldEvents.js';
+import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, crisisSalaryMultForTrack, crisisExposureNote } from './worldEvents.js';
 /* v2.15 W2 — career market: the pension pot accrues in the settlement. */
 import { accruePensionMonth, pensionSlipFor } from './careerMarket.js';
 
@@ -760,7 +760,7 @@ export function settleHouseholdMonth(S) {
     /* v2.15 W4 — a world event moves pay while it lasts: a crisis cuts it,
        an oil boom lifts it. The payslip still runs on the adjusted gross,
        so tax and social insurance follow the real pay. */
-    const salaryMult = wEff.salary;
+    const salaryMult = crisisSalaryMultForTrack(wEff.salary, job.track); /* v3.4: sector exposure scales the event cut */
     const gross = Math.round((job.monthlyGross*duty.payFraction + overtimeGross) * salaryMult);
     const isCit = isCitizenOrPermanentInCurrentCountry(S);
     const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit);
@@ -782,8 +782,8 @@ export function settleHouseholdMonth(S) {
       /* v2.29 copy: plural-aware event phrasing (was "while A, B lasts") */
       const salaryNote = salaryMult !== 1
         ? (wEff.activeNames.length <= 1
-          ? ` — pay at ${Math.round(salaryMult * 100)}% while ${wEff.activeNames.join(', ')} lasts`
-          : ` — pay at ${Math.round(salaryMult * 100)}% while these world events last: ${wEff.activeNames.join(', ')}`)
+          ? ` — pay at ${Math.round(salaryMult * 100)}% while ${wEff.activeNames.join(', ')} lasts${crisisExposureNote(wEff.salary, job.track)}`
+          : ` — pay at ${Math.round(salaryMult * 100)}% while these world events last: ${wEff.activeNames.join(', ')}${crisisExposureNote(wEff.salary, job.track)}`)
         : '';
       netDelta += addIncome(pay.net, `Salary — ${job.employer} (${job.title})${duty.grounded?' [ground duty, 50% base pay]':''}${salaryNote}`);
       summary.tax += (pay.incomeTax + pay.socialSecurity);

@@ -35,7 +35,7 @@ import {
   pensionShareFor,
   EMPLOYER_PENSION_PCT
 } from '../data/economy.js';
-import { worldEventEffects } from './worldEvents.js';
+import { worldEventEffects, crisisSalaryMultForTrack } from './worldEvents.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 
 /* ------------------------------------------------------------------ */
@@ -141,7 +141,7 @@ export function salaryNetFor(S) {
     return { ...empty, hasJob: true, withheld: true, payFrozen: frozen, freezeNote, workMode: job.workMode || 'normal' };
   }
   const wEff = worldEventEffects(S, S.country);
-  const salaryMult = wEff.salary || 1;
+  const salaryMult = crisisSalaryMultForTrack(wEff.salary || 1, job.track); /* v3.4: sector exposure scales the event cut */
   const overtimePay = job.workMode === 'overtime' ? computeOvertimePay(job, S.country) : 0;
   const baseGross = Math.max(0, Math.round(Number(job.monthlyGross) || 0));
   const gross = Math.round((baseGross + overtimePay) * salaryMult);

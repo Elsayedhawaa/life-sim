@@ -111,6 +111,28 @@ export function eventAffectsCountry(ev, countryId) {
   return null;
 }
 
+/* v3.4 (GAME DESIGN, not a sourced figure): a downturn's salary effect
+   differs by line of work. Until now one salary multiplier hit every job
+   in the country the same — a nurse and a mortgage trader took the same
+   95%. The shape is real (2008 hit finance and construction hardest
+   while health and education held up); the numbers are game design for
+   play. Exposed tracks feel the event half again as much, sheltered
+   tracks half as much, everything else unchanged. */
+export const TRACK_CRISIS_EXPOSURE = {
+  finance: 1.5, trades: 1.5,
+  medicine: 0.5, pharma: 0.5, teaching: 0.5
+};
+export function crisisSalaryMultForTrack(baseMult, track) {
+  const f = TRACK_CRISIS_EXPOSURE[track] ?? 1;
+  return 1 + (baseMult - 1) * f;
+}
+/* The payslip note's add-on when a job's line of work moves the cut. */
+export function crisisExposureNote(baseMult, track) {
+  const f = TRACK_CRISIS_EXPOSURE[track] ?? 1;
+  if (f === 1 || baseMult === 1) return '';
+  return f > 1 ? ' — your line of work feels it harder than most' : ' — your line of work is sheltered from the worst of it';
+}
+
 function monthIndex(year, month) {
   return Math.floor(Number(year) || 0) * 12 + Math.floor(Number(month) || 1);
 }

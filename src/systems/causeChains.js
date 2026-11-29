@@ -18,6 +18,7 @@
      numbers are game numbers.
    ========================================================================== */
 import { formatMoney } from '../data/countries.js';
+import { worldEventEffects, crisisSalaryMultForTrack, crisisExposureNote } from './worldEvents.js';
 import { inflationRate } from '../data/economy.js';
 import { fitnessBand } from './mortalityModel.js';
 import { entityFor } from './worldRoster.js';
@@ -113,6 +114,11 @@ export function salaryCauseRows(S) {
   rows.push({ label: 'The job', detail: `${job.title} at ${job.employer}, since ${job.startYear}. Your gross pay is ${formatMoney(job.monthlyGross, S.country)} a month.` });
   if (job.payIndexYear && job.payIndexYear !== job.startYear) {
     rows.push({ label: 'Prices move pay', detail: `Pay follows the year's price level — yours was last re-indexed in ${job.payIndexYear}, so an old salary is never left behind by inflation.` });
+  }
+  const wEff = worldEventEffects(S, S.country);
+  if ((wEff.salary || 1) !== 1) {
+    const exposureNote = crisisExposureNote(wEff.salary, job.track);
+    rows.push({ label: 'The world outside', detail: `${wEff.activeNames.join(', ')}: pay across the country is at ${Math.round((wEff.salary || 1) * 100)}% while it lasts — yours is at ${Math.round(crisisSalaryMultForTrack(wEff.salary, job.track) * 100)}%${exposureNote}.` });
   }
   if (job.performance != null) {
     rows.push({ label: 'Your performance', detail: `Rated ${Math.round(job.performance)}/100 at work — reviews and raises follow it.` });
