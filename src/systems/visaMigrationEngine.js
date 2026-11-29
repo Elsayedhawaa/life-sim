@@ -174,6 +174,10 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
       residencyObj,
       moveHousehold,
       after: opts.after || null,
+      /* v2.45: WHY the move is happening (deportation, voluntary departure
+         after an inspection, ...). Shown in plain words on the business
+         decision card so a forced move never arrives unexplained. */
+      reason: opts.reason || null,
       remaining: getBusinesses(S).map(b => b.id),
       decided: {}
     };
@@ -326,8 +330,8 @@ function buildRelocationBusinessScene(S, choice) {
     relocationBusinessSnapshot:{bizId:choice.bizId,destCountry:pending.destCountry},
     maxPerLife: 99,
     category: 'visa',
-    title: `Your business before you move: ${choice.name}`,
-    text: `${destObj.name} move waits for ${remaining}/${total} business ${remaining===1?'decision':'decisions'}. ${choice.name} stays in ${originObj.name}. ${profitLine} Keep: 70% revenue, manager ${formatMoney(choice.remoteManagerWage,choice.currency)}/month, reputation slips. Sell or close ends ownership${choice.staffCount>0?`; ${choice.staffCount} staff lose their jobs on closure`:''}.`,
+    title: `Before you move: decide about ${choice.name}`,
+    text: `${pending.reason ? pending.reason + ' ' : ''}Before the move to ${destObj.name}, decide what happens to ${choice.name}${total>1?` (business ${total-remaining+1} of ${total})`:''}. ${choice.name} stays in ${originObj.name}. ${profitLine} Keep it and a manager runs it for ${formatMoney(choice.remoteManagerWage,choice.currency)}/month — you keep 70% of revenue and its reputation slips. Sell or close it and you stop owning it${choice.staffCount>0?`; ${choice.staffCount} staff lose their jobs on closure`:''}.`,
     choices: [
       {
         label: `Keep ${choice.name} — manage it from abroad (70% revenue, ${formatMoney(choice.remoteManagerWage, choice.currency)}/mo manager)`,
@@ -343,6 +347,61 @@ function buildRelocationBusinessScene(S, choice) {
       }
     ]
   };
+}
+
+/* v2.45: an immigration inspection on an undocumented life opens this
+   scene instead of deporting instantly. Plain words, realistic outs. */
+function buildDeportationScene(S) {
+  const cObj = getCountry(S.country), homeObj = getCountry(S.homeCountry);
+  const snap = { country: S.country, homeCountry: S.homeCountry, year: S.year, month: S.month };
+  const lawyerFee = Math.round(convertCurrency(2500, 'usa', S.country, S.year));
+  const finish = (st, reason, banned) => {
+    st.legal.deportationCase = null;
+    st.player.vitals.happiness = clamp(st.player.vitals.happiness - 12);
+    if (banned) {
+      st.legal.entryBans ??= {};
+      st.legal.entryBans[snap.country] = st.year + 5; // enforcement lands with the legal-status routes task
+    }
+    executeCountryRelocation(st, snap.homeCountry, { kind: 'citizen' }, true, { reason });
+  };
+  return {
+    key: `deportation_${snap.country}_${snap.year}_${snap.month}`,
+    baseId: 'deportation_case',
+    deportationSnapshot: snap,
+    maxPerLife: 99,
+    category: 'visa',
+    title: 'Caught overstaying — immigration inspection',
+    text: `An immigration inspection found your expired ${cObj.adjective} permit. Overstaying in ${cObj.name} means removal back to ${homeObj.name}. You can leave on your own terms now, or hire a lawyer (${formatMoney(lawyerFee, cObj.currency || S.currency)}) to argue your case — if the appeal fails you are deported and banned from re-entering ${cObj.name} for 5 years.`,
+    choices: [
+      { label: `Leave for ${homeObj.name} on your own terms`,
+        effect: (st) => { finish(st, `You chose to leave ${cObj.name} after immigration caught your expired permit.`, false); } },
+      { label: `Hire an immigration lawyer (${formatMoney(lawyerFee, cObj.currency || S.currency)})`,
+        available: (st) => st.money.cash >= lawyerFee,
+        effect: (st) => {
+          walletMove(st, -lawyerFee, 'Immigration lawyer appeal', 'visa');
+          if (chance(st, 0.5)) {
+            st.legal.deportationCase = null;
+            transitionResidency(st, 'grace_period', { permitName: 'Appeal Won (60-Day Grace)', graceMonthsLeft: 2 });
+            recordJournal(st, 'Your lawyer won a stay of removal — you have 60 days to legalize your status.', 'visa');
+          } else {
+            recordJournal(st, 'The appeal failed — you are deported and banned from re-entry for 5 years.', 'visa');
+            finish(st, `Immigration caught your expired permit and your appeal failed — you are being deported to ${homeObj.name}.`, true);
+          }
+        } },
+      { label: 'Stay and keep your head down',
+        effect: (st) => {
+          st.legal.deportationCase = null;
+          st.player.vitals.stress = clamp(st.player.vitals.stress + 10);
+          recordJournal(st, 'You lay low after the inspection — the risk of another one stays.', 'visa');
+        } }
+    ]
+  };
+}
+export function restoreDeportationScene(S, saved) {
+  const snap = saved?.deportationSnapshot;
+  if (!snap) return null;
+  if (S.country !== snap.country || S.legal.residency.kind !== 'undocumented' || !S.legal.deportationCase) return null;
+  return buildDeportationScene(S);
 }
 
 function queueRelocationBusinessScene(S) {
@@ -1041,14 +1100,19 @@ export function tickVisaAndLegalMonthly(S) {
     return;
   }
 
-  /* Undocumented Raid / Deportation Risk + Small Cash Hustle */
+  /* Undocumented: informal cash hustle + monthly inspection risk.
+     v2.45: an inspection no longer deports instantly and silently. A scene
+     explains WHY in plain words (the user's 'I didn't click anything to
+     move' bug) and offers realistic outs; a deferred business card then
+     carries the same reason. */
   if (res.kind === 'undocumented') {
     const hustlePay = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest * 0.85, S.country, S.year);
     walletMove(S, hustlePay, 'Undocumented informal cash work', 'money');
-    if (chance(S, 0.09)) {
-      recordJournal(S, `Immigration inspection caught your expired permit in ${getCountry(S.country).name} — fined and deported back to ${getCountry(S.homeCountry).name}.`, 'visa');
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness - 18);
-      executeCountryRelocation(S, S.homeCountry, { kind: 'citizen' }, true);
+    if (!S.legal.deportationCase && chance(S, 0.09)) {
+      S.legal.deportationCase = { year: S.year, month: S.month, country: S.country };
+      recordJournal(S, `Immigration inspection caught your expired permit in ${getCountry(S.country).name} — removal proceedings started.`, 'visa');
+      const scene = buildDeportationScene(S);
+      if (scene) queueScene(S, scene, true);
     }
     return;
   }
