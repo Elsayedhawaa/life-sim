@@ -2,6 +2,7 @@ import { lenderCreditScore, familyNameCreditPoints, familyNameInterviewPoints } 
 import { discretionaryLock } from '../core/discretionary.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine } from '../systems/familyFortune.js';
+import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,getAutoInsuranceTier,monthlyAutoInsurancePremium}from'../systems/economyEngine.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -1700,6 +1701,18 @@ function renderNpcCardHtml(S, p) {
       </div>
 
       ${renderPersonRequest(S,p)}
+      ${/* v335 W104 — the real buy-your-parents-a-home route, on the
+           home-keeper parent's card only (the household holds one recorded
+           title). Cash only, title in the parents' names, upkeep from their
+           savings, estate transfer through the ordinary inheritance path.
+           The eight cheapest homes are listed to keep the card compact. */
+        (() => {
+          if (p.role !== 'father' && p.role !== 'mother') return '';
+          const gq = parentsHomeGiftOptions(S);
+          if (!gq.ok || gq.keeperId !== p.id) return '';
+          const shown = gq.options.slice(0, 8);
+          return `<details class="cause-block"><summary>Buy your parents a home — cash, title in their names</summary><p class="muted">A home in ${esc(gq.countryName)}, paid outright from your cash and recorded as your parents' own asset: they pay its upkeep from their savings (0.5% of its value a year), a surviving parent keeps it, and when both are gone its value folds into their estate before the ordinary inheritance settlement.${gq.currentHome ? ' Their current home’s recorded value returns to their savings.' : ''} Outright only — a home still on your instalment plan would be your asset, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m² — ${esc(formatMoney(o.pricePlayer, S.country))}</span></div><button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy outright</button></div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
+        })()}
       <div class="npc-meters">
         ${vitalBarHtml('Affection', p.rel.affection, '#C84B31')}
         ${vitalBarHtml('Respect', p.rel.respect, '#1D3557')}

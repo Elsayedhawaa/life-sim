@@ -1185,7 +1185,9 @@ export function siblingAssetsLine(S, id) {
 const CAR_DEPRECIATION = 0.10;
 const parentIds = S => [S.relations?.fatherId, S.relations?.motherId].filter(Boolean);
 const roleWord = p => p.role === 'mother' ? 'mother' : 'father';
-const homeKeeper = S => { const ids = parentIds(S).filter(id => S.people?.[id]?.alive); return ids.length ? ids.sort((a, b) => (S.people[a].role === 'father' ? 0 : 1) - (S.people[b].role === 'father' ? 0 : 1))[0] : null; };
+/* v335 W104: exported so the parent-housing gift route (parentHousing.js)
+   records a bought home on the same keeper this module's own flows use. */
+export const homeKeeper = S => { const ids = parentIds(S).filter(id => S.people?.[id]?.alive); return ids.length ? ids.sort((a, b) => (S.people[a].role === 'father' ? 0 : 1) - (S.people[b].role === 'father' ? 0 : 1))[0] : null; };
 const estateAssetSum = (S, R) => parentIds(S).reduce((t, id) => { const a = S.people?.[id]?.assets; return t + [a?.home, a?.car].reduce((u, x) => u + (x && x.estate ? assetIn(x, R, S.year) : 0), 0); }, 0);
 export function foldParentAssets(S, p) {
   const a = p?.assets; if (!a || (!a.home && !a.car)) return 0;
@@ -1245,7 +1247,17 @@ export function revalueParentAssets(S) {
     const p = S.people?.[id]; const a = p?.assets; if (!p?.alive || !a || (!a.home && !a.car)) continue;
     if (a.revalYear === S.year) continue; a.revalYear = S.year;
     const R = p.residenceCountry || S.country, infl = inflationRate(R, S.year) / 100, mkt = propertyMarketYear(S, R).realChange;
-    if (a.home) { const old = a.home.price; a.home.price = Math.max(1, Math.round(old * (1 + infl + mkt))); n++; }
+    if (a.home) { const old = a.home.price; a.home.price = Math.max(1, Math.round(old * (1 + infl + mkt))); n++;
+      /* v335 W104 DESIGN CALL: a recorded home costs real upkeep — 0.5% of
+         its recorded value a year, paid from the owning parent's own
+         savings, floored at zero (parents do not go into upkeep debt in
+         this model; the number is a game rule, not a study). Estate homes
+         are exempt: their costs sit inside the estate's own books. */
+      if (!a.home.estate) {
+        const due = Math.round(a.home.price * 0.005);
+        if (due > 0) { p.career = p.career || {}; const sav = Math.max(0, Number(p.career.savingsLocal) || 0); p.career.savingsLocal = sav - Math.min(sav, due); }
+      }
+    }
     if (a.car) { const old = a.car.price, nv = Math.round(old * (1 - CAR_DEPRECIATION)); a.car.price = nv; if (a.car.estate && f) { f.otherLocal = Math.max(0, f.otherLocal - Math.round(convertCurrency(old - nv, a.car.country || R, S.country, S.year))); sync(f); } n++; }
   }
   return n;

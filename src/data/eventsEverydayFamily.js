@@ -2884,6 +2884,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
     category: 'family',
     gates: { requiredPeople: ['mom', 'dad'], minAge: 35, maxAge: 70 },
     build: (S, ctx) => {
+      /* v335 W104: while a living parent owns a recorded home (assets.home —
+         their own purchase or the player's gift), an event that 'sells the
+         family home' would move no recorded asset and pretend a sale that
+         never happens. Suppressed until the model has a real sale route. */
+      const ownsHome = [S.relations?.fatherId, S.relations?.motherId].some(id => S.people?.[id]?.alive && S.people[id].assets?.home);
+      if (ownsHome) return null;
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
       const dadName = nm(p.dad, 'your father');
