@@ -9,7 +9,7 @@ import { createNewLifeState } from '../src/core/schema.js';
 import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
 import { listAvailableJobs, applyForJob, uniSupportsMajor } from '../src/systems/careerEducationEngine.js';
 import { introducePartnerProspect, proposeEngagement, celebrateWedding } from '../src/systems/marriageFamilyEngine.js';
-import { rentHousingUnit, buyGold21k } from '../src/systems/economyEngine.js';
+import { rentHousingUnit, buyGold21k, setAutoInsuranceTier } from '../src/systems/economyEngine.js';
 import { applyGulfWorkChannel, applyStudyAbroad, hasValidPassport, renewPassport } from '../src/systems/visaMigrationEngine.js';
 import { getHousingFor } from '../src/data/institutions.js';
 import { interactWithPerson } from '../src/systems/soulEngine.js';
@@ -195,6 +195,10 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   /* Licence + 3D Showroom Car + Credit Card + BNPL Shop + Stock + Zakat + Hajj */
   S.drivingLicence.valid = true;
   S.drivingLicence.expiresYear = S.year + 10;
+  /* v325: Egypt mandates third-party cover before any sale — pick a tier
+     through the real action, the way the UI now requires. */
+  const tierRes = setAutoInsuranceTier(S, 'tp');
+  if (!tierRes.ok) throw new Error('Insurance tier selection failed: ' + tierRes.msg);
   const carRes = buyShowroomCar(S, 'car_0', 'luxury', 2, false);
   if (!carRes.ok) throw new Error('Showroom car purchase failed: ' + carRes.msg);
 
