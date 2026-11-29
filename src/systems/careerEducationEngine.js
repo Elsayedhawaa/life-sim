@@ -1760,6 +1760,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
 
   S.career.employed = true;
   S.career.unemployedMonths = 0;
+  S.career.unemployment = null; /* v2.38 — re-employment ends the benefit */
   S.career.retired = false;
   S.career.job = {
     employer: jobOffer.employer,

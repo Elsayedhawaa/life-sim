@@ -877,6 +877,23 @@ export function settleHouseholdMonth(S) {
     netDelta += addIncome(S.career.monthlyPension, 'Retirement pension');
   }
 
+  /* 4b. UNEMPLOYMENT BENEFIT (v2.38) — per-country insurance created by an
+     involuntary job loss in makeRedundant. Pays only while out of work and
+     not retired; re-employment (hireIntoJob) and retirement end it. */
+  const ub = S.career.unemployment;
+  if (ub && ub.monthsLeft > 0) {
+    if (S.career.retired) {
+      S.career.unemployment = null;
+    } else if (!S.career.employed) {
+      netDelta += addIncome(ub.monthlyBenefit, `Unemployment benefit (${ub.monthsLeft} month(s) left)`);
+      ub.monthsLeft -= 1;
+      if (ub.monthsLeft <= 0) {
+        recordJournal(S, `Your unemployment benefit has run its full course${ub.lastEmployer ? ` after ${ub.lastEmployer}` : ''} — no further monthly payments.`, 'money');
+        S.career.unemployment = null;
+      }
+    }
+  }
+
   /* 5. PARENTAL UNIVERSITY POCKET ALLOWANCE (Strictly ages out at 23 or graduation!) */
   if (S.money.parentalAllowanceActive) {
     if (S.player.age >= 23 || (!S.education.university && S.education.stage !== 'graduated_high')) {
@@ -1878,6 +1895,10 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   { const o = S.money.savings, n = convertCurrency(o, fromCountry, toCountry, S.year); fxMove('savings', o, n, `Currency conversion, savings: ${formatMoney(o, fromCountry)} became ${formatMoney(n, toCountry)} (a change of currency, not a cost)`); }
   S.money.remittanceMonthlyLocal = Math.round(convertCurrency(S.money.remittanceMonthlyLocal, fromCountry, toCountry, S.year));
   for(const key of ['statePensionMonthly','privateDrawdownMonthly'])if(Number.isFinite(S.career[key]))S.career[key]=Math.max(0,Math.round(convertCurrency(S.career[key],fromCountry,toCountry,S.year)));
+  /* v2.38 — unemployment insurance is tied to the country that insured the
+     job; leaving the country ends the claim (ILOE/ALG/a-kassa all stop or
+     lapse when you move abroad, except narrow EU portability we do not model). */
+  if(S.career.unemployment){recordJournal(S,`Moving to ${getCountry(toCountry).name} ends your unemployment benefit claim — the scheme only covers work in its own country.`,'money');S.career.unemployment=null;}
   S.career.monthlyPension=Math.max(0,Math.round(convertCurrency(S.career.monthlyPension||0,fromCountry,toCountry,S.year)));
   const pension=S.career.market?.pension;
   if(pension){

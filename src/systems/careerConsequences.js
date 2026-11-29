@@ -51,7 +51,7 @@
 import { clamp, hashSeed } from '../core/rng.js';
 import { recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { convertCurrency, noticeAndSeveranceFor } from '../data/economy.js';
+import { convertCurrency, noticeAndSeveranceFor, unemploymentBenefitFor, computeMonthlyNetPay, eraLocalCost } from '../data/economy.js';
 import { activeWorldEvents, worldEventEffects } from './worldEvents.js';
 import { spouseOf } from './businessFate.js';
 
@@ -279,6 +279,22 @@ export function makeRedundant(S, opts = {}) {
   S.career.job = null;
   S.career.unemployedMonths = 0;
   if (severance > 0) walletMove(S, severance, `Severance after redundancy — ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
+  /* v2.38 — unemployment insurance starts after an involuntary loss with
+     >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
+     Resignation and dismissal-for-cause never create this record. */
+  const ubRule = unemploymentBenefitFor(S.country);
+  if (ubRule && (Number(job.monthsInRole) || 0) >= 12) {
+    const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency?.kind === 'permanent_resident';
+    const base = ubRule.flat2026
+      ? eraLocalCost(ubRule.flat2026, S.country, S.year)
+      : Math.round(computeMonthlyNetPay(gross, S.country, S.year, isCit).net * ubRule.shareOfNet);
+    const cap = ubRule.cap2026 ? eraLocalCost(ubRule.cap2026, S.country, S.year) : Infinity;
+    const monthlyBenefit = Math.max(0, Math.min(base, cap));
+    if (monthlyBenefit > 0) {
+      S.career.unemployment = { monthlyBenefit, monthsLeft: ubRule.months, startedYear: S.year, startedMonth: S.month, lastEmployer: employer };
+      recordJournal(S, `Your unemployment insurance starts: ${formatMoney(monthlyBenefit, S.country)}/month for up to ${ubRule.months} months while you are out of work (${ubRule.note}).`, 'career');
+    }
+  }
   shiftVitals(S, { stress: 10, happiness: -8 });
   recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis — ${severance > 0 ? `${formatMoney(severance, S.country)} severance paid (${severanceMonths} months' pay).` : 'no severance is owed under local rules.'}${redundancyBurdens(S)}`, 'career');
   const scene=buildRedundancyScene(S,{employer,title,severance,severanceMonths,country:S.country,year:S.year,month:S.month});

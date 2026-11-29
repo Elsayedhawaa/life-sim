@@ -305,6 +305,7 @@ export function createNewLifeState(opts = {}) {
       yearsExperience: 0,
       trackExperience: {},  // track -> years
       unemployedMonths: 0,
+      unemployment: null,  // v2.38: { monthlyBenefit, monthsLeft, startedYear, startedMonth, lastEmployer } after an involuntary job loss
       business: null,       // { id, typeId, name, country, employees, monthlyRev, monthlyCost, capitalInvested, repeatRate }
       businesses: [],       // v2.11: the real list — business above is a live mirror (= businesses[0] or null)
       retired: false,
