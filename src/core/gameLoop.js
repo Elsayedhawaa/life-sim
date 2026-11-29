@@ -33,7 +33,7 @@ import { restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePi
 import { restoreKeysScene, restoreHomeScene } from '../systems/familyFortune.js';
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
-import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually } from '../systems/economyEngine.js';
+import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually, redenominateTurkishLiraAt2005, migrateTurLiraOldUnits } from '../systems/economyEngine.js';
 import { tickCompaniesMonthly, findOrCreateCompany } from '../systems/npcCompanies.js';
 import { tickWorld } from '../systems/worldRoster.js';
 import { tickHomeLandlord, restoreHomeLandlordScene } from '../systems/homeLandlord.js';
@@ -223,6 +223,7 @@ export function loadGameFromStorage() {
         return restoreRandomLifeScene(parsed, scene);
       };
       migrateV245HouseRebase(parsed);
+      migrateTurLiraOldUnits(parsed); /* pre-2005 Turkish saves re-expressed in old lira */
       migrateV245PpmRebase(parsed);
       migrateV245FamilyBoss(parsed);
       migrateV247Companies(parsed);
@@ -393,8 +394,10 @@ export function advanceSingleTurn(S) {
   if (S.player.age < 18) {
     /* ---- YEARLY CHILDHOOD TURN ---- */
     S.pacing = 'yearly';
+    const prevYearChild = S.year;
     S.year += 1;
     S.month = 9; // School year anchor
+    redenominateTurkishLiraAt2005(S, prevYearChild); /* Law 5083: six zeros drop on crossing into 2005 */
     ageAllPeople(S);
 
     emitHistoricalHeadlineIfAny(S);
@@ -437,8 +440,10 @@ export function advanceSingleTurn(S) {
     let crossedNewYear = false;
     if (S.month > 12) {
       S.month = 1;
+      const prevYearAdult = S.year;
       S.year += 1;
       crossedNewYear = true;
+      redenominateTurkishLiraAt2005(S, prevYearAdult); /* Law 5083 */
     }
 
     /* Birth-month ageing (one site — see ageAllPeople above) */

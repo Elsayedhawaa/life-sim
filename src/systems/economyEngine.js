@@ -160,6 +160,98 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
   return { ok: false, msg: `Unknown payment method: ${method}` };
 }
 
+/* Turkish lira redenomination (REAL, sourced: Law No. 5083, 1 new lira =
+   1,000,000 old lira from 1 Jan 2005; see liraDenominationFactor in
+   data/economy.js). The game quotes pre-2005 Turkish money in old lira, so
+   every stored lira amount must change unit exactly twice in a long life:
+   x1,000,000 once for saves written before this model existed
+   (migrateTurLiraOldUnits, load-time), and /1,000,000 once when the life
+   crosses into 2005 (redenominateTurkishLiraAt2005, year-cross) — the same
+   conversion real accounts underwent. Only lira-denominated containers
+   move: the player's wallet/career only while resident in Turkey, and
+   Turkish properties, loans and NPC careers wherever the player lives.
+   Ledger history and journal lines written before the crossing keep their
+   old-lira numbers — they describe the past in the past's unit, disclosed
+   in the crossing journal line. */
+export function scaleStoredTurkishLira(S, f) {
+  if (!S || !S.money) return;
+  const r = x => Math.max(0, Math.round((Number(x) || 0) * f));
+  const inTur = S.country === 'tur';
+  if (inTur) {
+    S.money.cash = r(S.money.cash);
+    S.money.savings = r(S.money.savings);
+    S.money.remittanceMonthlyLocal = r(S.money.remittanceMonthlyLocal);
+    S.housing.monthlyRent = r(S.housing.monthlyRent);
+    for (const key of ['statePensionMonthly', 'privateDrawdownMonthly', 'monthlyPension']) if (Number.isFinite(S.career[key])) S.career[key] = r(S.career[key]);
+    if (S.career.job && Number.isFinite(S.career.job.monthlyGross)) S.career.job.monthlyGross = r(S.career.job.monthlyGross);
+    if (S.career.unemployment && Number.isFinite(S.career.unemployment.monthlyBenefit)) S.career.unemployment.monthlyBenefit = r(S.career.unemployment.monthlyBenefit);
+    const pension = S.career.market?.pension;
+    if (pension) {
+      for (const key of ['pot', 'employeeTotal', 'employerTotal', 'growthTotal']) pension[key] = r(pension[key]);
+      if (pension.paidOut) for (const key of ['pot', 'monthlyTopUp', 'remaining']) pension.paidOut[key] = r(pension.paidOut[key]);
+      for (const row of pension.history || []) for (const key of ['employee', 'employer', 'growth', 'pot']) if (Number.isFinite(row[key])) row[key] = r(row[key]);
+    }
+    for (const car of S.cars || []) { car.valueLocal = r(car.valueLocal); car.monthlyUpkeep = r(car.monthlyUpkeep); }
+    for (const plan of S.bnplPlans || []) { plan.balanceRemaining = r(plan.balanceRemaining); plan.monthlyPay = r(plan.monthlyPay); }
+    for (const couple of S.marriage?.couples || []) for (const key of ['mahrPrompt', 'mahrPromptPaid', 'mahrDeferred', 'mahrDeferredPaid', 'qaimaValueLocal']) if (Number.isFinite(couple.money?.[key])) couple.money[key] = r(couple.money[key]);
+    for (const contract of S.marriage?.contracts || []) for (const key of ['mahrPrompt', 'mahrPromptPaid', 'mahrDeferred', 'mahrDeferredPaid', 'qaimaValueLocal']) if (Number.isFinite(contract[key])) contract[key] = r(contract[key]);
+  }
+  for (const loan of S.money.loans || []) if (loan.country === 'tur' || (inTur && !loan.country)) {
+    loan.balance = r(loan.balance); loan.monthlyPayment = r(loan.monthlyPayment);
+  }
+  for (const cd of S.money.certificates || []) if ((cd.country || S.country) === 'tur') cd.principal = r(cd.principal);
+  for (const prop of S.housing?.properties || []) if ((prop.country || S.country) === 'tur') {
+    prop.nativeValue = r(prop.nativeValue);
+    prop.nativeMonthlyRent = r(prop.nativeMonthlyRent);
+    prop.nativeInstallmentRemaining = r(prop.nativeInstallmentRemaining);
+    prop.nativeMonthlyInstallment = r(prop.nativeMonthlyInstallment);
+    prop.outdoorAnnualNative = r(prop.outdoorAnnualNative);
+    prop.valueLocal = Math.round(convertCurrency(prop.nativeValue || 0, prop.country || S.country, S.country, S.year));
+    prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining || 0, prop.country || S.country, S.country, S.year));
+  }
+  for (const p of Object.values(S.people || {})) {
+    if (!p || !p.career || (p.residenceCountry || S.country) !== 'tur') continue;
+    p.career.monthlyIncomeLocal = r(p.career.monthlyIncomeLocal);
+    p.career.savingsLocal = r(p.career.savingsLocal);
+    if (Number.isFinite(p.career.previousIncomeLocal)) p.career.previousIncomeLocal = r(p.career.previousIncomeLocal);
+  }
+}
+
+/* Load-time migration: saves written before this model stored pre-2005
+   Turkish money in near-zero new-lira terms (a 1980 salary rounded to 0).
+   Multiply those stored values into old lira once, matching the unit the
+   era functions now quote. Saves at/after 2005 stored new-lira values that
+   remain valid, so they are untouched. */
+export function migrateTurLiraOldUnits(S) {
+  if (!S || !S.money) return;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v323TurLira) return;
+  S.migrations.v323TurLira = true;
+  if (S.year >= 2005) return;
+  const touchesTur = S.country === 'tur'
+    || (S.housing?.properties || []).some(p => (p.country || S.country) === 'tur')
+    || Object.values(S.people || {}).some(p => p && (p.residenceCountry || S.country) === 'tur');
+  if (!touchesTur) return;
+  scaleStoredTurkishLira(S, 1000000);
+  recordJournal(S, 'Turkish lira correction: money in Turkey before 2005 is now counted in the old lira of the time (the 2005 redenomination, 1 new lira = 1,000,000 old lira, is modeled). Your saved Turkish balances were re-expressed in old lira; nothing was gained or lost.', 'money');
+}
+
+/* Year-cross: a life that reaches 2005 redenominates every stored lira
+   amount once — the real conversion every Turkish account underwent. */
+export function redenominateTurkishLiraAt2005(S, prevYear) {
+  if (!S || !S.money) return;
+  if (!(prevYear < 2005 && S.year >= 2005)) return;
+  S.migrations = S.migrations || {};
+  if (S.migrations.turLiraRedenominated) return; /* a life crosses 2005 once */
+  S.migrations.turLiraRedenominated = true;
+  const touchesTur = S.country === 'tur'
+    || (S.housing?.properties || []).some(p => (p.country || S.country) === 'tur')
+    || Object.values(S.people || {}).some(p => p && (p.residenceCountry || S.country) === 'tur');
+  if (!touchesTur) return;
+  scaleStoredTurkishLira(S, 1 / 1000000);
+  recordJournal(S, 'Turkey dropped six zeros from the lira (Law No. 5083): 1,000,000 old lira is now 1 new lira. Every Turkish balance, wage, rent and mortgage in your life was divided by a million, exactly as real accounts were — the value is unchanged, only the unit. Older ledger lines still read in old lira.', 'money');
+}
+
 /* One import-duty rule for cars (was 1.65 in buyVehicle, 1.75 in the
    showroom, for the same rule). Non-EV luxury imports pay 1.75x in Egypt. */
 export function carImportDutyMult(S, isLuxuryNonEv) {

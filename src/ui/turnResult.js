@@ -83,13 +83,22 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
   /* A move to another country converts the balances. Old and new amounts are in different currencies, so they are never subtracted from each other:
      the change shown is against the old balance converted at the same rate, and the conversion is its own line (old amount to new amount). */
   const moved = before.country && before.country !== S.country;
-  const conv = v => moved ? Math.round(convertCurrency(v, before.country, S.country, S.year) * 100) / 100 : v;
+  /* Turkey's 2005 redenomination (Law No. 5083): balances at the turn's
+     start are old lira, at its end new lira. Like a country move, the two
+     units are never subtracted — the old balance is divided by 1,000,000
+     first, and the unit change is its own line. */
+  const redenom = !moved && before.country === 'tur' && S.country === 'tur' && (Number(before.year) || 0) < 2005 && S.year >= 2005;
+  const conv = v => moved ? Math.round(convertCurrency(v, before.country, S.country, S.year) * 100) / 100 : redenom ? Math.round(v / 10000) / 100 : v;
   const cashDelta = Math.round((after.cash - conv(before.cash)) * 100) / 100;
   const savingsDelta = Math.round((after.savings - conv(before.savings)) * 100) / 100;
   const fxLines = [];
   if (moved) {
     if (before.cash) fxLines.push(`Cash: ${formatMoney(before.cash, before.country)} became ${formatMoney(conv(before.cash), S.country)}`);
     if (before.savings) fxLines.push(`Savings: ${formatMoney(before.savings, before.country)} became ${formatMoney(conv(before.savings), S.country)}`);
+  }
+  if (redenom) {
+    if (before.cash) fxLines.push(`Lira redenomination: cash ${formatMoney(before.cash, 'tur')} (old lira) is ${formatMoney(conv(before.cash), 'tur')} in new lira — the value is unchanged`);
+    if (before.savings) fxLines.push(`Lira redenomination: savings ${formatMoney(before.savings, 'tur')} (old lira) is ${formatMoney(conv(before.savings), 'tur')} in new lira — the value is unchanged`);
   }
   const moves = new Map();
   let wentWithout = 0;

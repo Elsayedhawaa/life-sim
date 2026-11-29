@@ -534,7 +534,9 @@ export function createNewLifeState(opts = {}) {
   }
   // v2.45: brand-new lives are priced on the house-price curve from the start,
   // so they must skip the one-time v2.45 house-value re-base migration.
-  S.migrations = { ...(S.migrations || {}), v245HouseRebase: true };
+  // v323: brand-new lives are also created in old-lira units already (Turkey
+  // pre-2005), so they skip the old-save lira re-expression too.
+  S.migrations = { ...(S.migrations || {}), v245HouseRebase: true, v323TurLira: true };
 
   return S;
 }

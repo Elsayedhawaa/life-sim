@@ -314,9 +314,15 @@ const FX_PER_USD_ANCHORS = {
     [2010, 7.20], [2015, 8.44], [2020, 9.20], [2026, 9.50]
   ],
   tur: [
-    /* New lira (TRY); pre-2005 values are old lira / 1,000,000 after the 2005 redenomination. */
-    [1960, 0.000009], [1970, 0.000015], [1980, 0.00009], [1990, 0.0026], [2000, 0.625],
-    [2005, 1.34], [2010, 1.50], [2015, 2.72], [2020, 7.01], [2022, 16.58], [2024, 32.79], [2026, 43.00]
+    /* New lira (TRY); pre-2005 values are old lira / 1,000,000 after the 2005
+       redenomination. Hyperinflation years carry yearly anchors (TCMB/OECD
+       annual average USD rates) because linear interpolation overshoots
+       badly when prices double every year. */
+    [1960, 0.000009], [1970, 0.000015], [1980, 0.00009], [1990, 0.0026],
+    [1994, 0.0298], [1995, 0.0458], [1996, 0.0814], [1997, 0.1519], [1998, 0.2607],
+    [1999, 0.4188], [2000, 0.625], [2001, 1.228], [2002, 1.512], [2003, 1.50],
+    [2004, 1.425], [2005, 1.34], [2010, 1.50], [2015, 2.72], [2020, 7.01],
+    [2022, 16.58], [2024, 32.79], [2026, 43.00]
   ]
 };
 
@@ -495,7 +501,7 @@ export function housePriceFactor(countryId, year) {
 /* Price a 2026-denominated local PROPERTY amount in a historical or future
    year. Same rounding convention as eraLocalCost, on the house-price factor. */
 export function eraLocalHouseCost(amount2026Local, countryId, year) {
-  const raw = (Number(amount2026Local) || 0) * housePriceFactor(countryId, year);
+  const raw = (Number(amount2026Local) || 0) * housePriceFactor(countryId, year) * liraDenominationFactor(countryId, year);
   if (raw <= 0) return 0;
   if (raw < 10) return Math.round(raw * 100) / 100;
   if (raw < 200) return Math.round(raw);
@@ -508,7 +514,9 @@ export function usdRate(countryId, year) {
   if (cid === 'usa') return 1.0;
   const y = Number(year) || REFERENCE_YEAR;
   const base = interpolateCurve(FX_PER_USD_ANCHORS[cid], Math.min(y, REFERENCE_YEAR));
-  if (y <= REFERENCE_YEAR) return base;
+  /* Pre-2005 Turkey: old lira per USD (1998 anchor 0.26 new lira = 260,724
+     old lira per USD — matches the historic rate). */
+  if (y <= REFERENCE_YEAR) return base * liraDenominationFactor(cid, y);
   /* Post-2026 PPP drift: high-inflation currencies drift gently relative to USD */
   if (cid === 'sau' || cid === 'uae') return base; // USD-pegged Gulf currencies
   const localP = priceFactor(cid, y);
@@ -535,9 +543,24 @@ export function wageFactor(countryId, year) {
   return pFactor * rw;
 }
 
+/* Turkish lira redenomination (REAL, sourced): Law No. 5083 (Resmî Gazete
+   31 Jan 2004, in force 1 Jan 2005) made 1 new lira (YTL, later TRY) equal
+   to 1,000,000 old lira (TRL). Every 2026 anchor in this file is NEW lira,
+   so unadjusted era scaling expresses a 1980 Turkish wage as a fraction of
+   one lira and the rounding below zeroed it — a Turkish life before ~1990
+   earned literally 0. The game therefore quotes pre-2005 Turkish money in
+   OLD lira, the unit people actually used then (ÇSGB minimum-wage table:
+   5,400 TL/month in 1980, 35,437,500 TL in 1997, 444,150,000 TL in 2004;
+   https://www.csgb.gov.tr/Media/14angt4p/netbrutasgari.pdf). Stored balances
+   are divided by 1,000,000 once when a life crosses into 2005, exactly like
+   the real redenomination (see scaleStoredTurkishLira in economyEngine.js). */
+export function liraDenominationFactor(countryId, year) {
+  return countryId === 'tur' && (Number(year) || REFERENCE_YEAR) < 2005 ? 1000000 : 1;
+}
+
 /* Price a 2026-denominated local expense cleanly in historical or future year */
 export function eraLocalCost(amount2026Local, countryId, year) {
-  const raw = (Number(amount2026Local) || 0) * priceFactor(countryId, year);
+  const raw = (Number(amount2026Local) || 0) * priceFactor(countryId, year) * liraDenominationFactor(countryId, year);
   if (raw <= 0) return 0;
   if (raw < 10) return Math.round(raw * 100) / 100;
   if (raw < 200) return Math.round(raw);
@@ -615,10 +638,10 @@ export function statutoryMinMonthlyGross(countryId, year, options = {}) {
   if (!row) return 0;
   if (options.datedOnly || row !== rows[rows.length - 1]) return row.monthly;
   const base = wageFactor(countryId, row.year) || 1;
-  return Math.round(row.monthly * (wageFactor(countryId, year) / base));
+  return Math.round(row.monthly * (wageFactor(countryId, year) / base) * liraDenominationFactor(countryId, year));
 }
 export function eraSalary(salary2026Local, countryId, year) {
-  const raw = (Number(salary2026Local) || 0) * wageFactor(countryId, year);
+  const raw = (Number(salary2026Local) || 0) * wageFactor(countryId, year) * liraDenominationFactor(countryId, year);
   if (raw <= 0) return 0;
   if (raw < 100) return Math.round(raw);
   return Math.round(raw / 10) * 10;
