@@ -1,4 +1,5 @@
 import {playerDepositValue} from '../systems/playerTenancy.js';
+import { ensureWorld } from '../systems/worldRoster.js';
 import{ownedCompanyNetValue}from'../systems/companyLiability.js';
 import { businessValuation } from '../data/businessValuation.js';
 /* ============================================================================
@@ -1450,6 +1451,9 @@ export function ensureExtendedState(S) {
     if (pr.conditionPct === undefined) pr.conditionPct = 100;
     if (!pr.tenantMode) pr.tenantMode = 'long_term';
   }
+    /* v3 S1 — the living-world roster: index every person, company,
+     school, bank and landlord into S.world (idempotent, additive only). */
+  ensureWorld(S);
   return S;
 }
 

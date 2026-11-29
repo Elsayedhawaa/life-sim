@@ -35,6 +35,7 @@ import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jo
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
 import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually } from '../systems/economyEngine.js';
 import { tickCompaniesMonthly, findOrCreateCompany } from '../systems/npcCompanies.js';
+import { tickWorld } from '../systems/worldRoster.js';
 /* v2.15 W3 — social energy: the yearly childhood turn refills the budget
    (childhood has no monthly settlement to do it). */
 import { restoreDriftNoticeScene, refillSocialEnergy } from '../systems/socialEnergy.js'; /* v2.15 W3 */
@@ -468,6 +469,7 @@ export function advanceSingleTurn(S) {
       tickFamilyFortuneMonthly(S); /* v2.21 — seeds the fortune the first time, releases the trust at 18/21/25 */
       settleHouseholdMonth(S);
       tickCompaniesMonthly(S); /* v2.47 — employer firms drift with the world, warn, shed staff, fold */
+      tickWorld(S); /* v3 S1 — the world roster stays in sync; entities act in S4 */
       checkBusinessFate(S); /* v2.17 W5 §6 — a failing or booming business reaches the rest of the life (bank, spouse, friends) */
       checkCareerConsequences(S); /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy */
       tickMegaSystemsMonthly(S);

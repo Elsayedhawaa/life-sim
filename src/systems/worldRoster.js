@@ -1,0 +1,187 @@
+/* ==========================================================================
+   v3 slice S1 — ONE ROSTER FOR THE LIVING WORLD (worldRoster.js)
+
+   Until now the world was strings: employers were company names on a job
+   record (persistent since v2.47 as S.companies), a school was an id on the
+   education record, a bank was a name on the money record, a landlord was
+   the bare number housing.landlordStrictness. This module is the single
+   roster every one of them lives in: S.world.entities, one entity per
+   person, company, school, bank and landlord, each with links to the
+   player (father, boss, teacher's school, banker, landlord, friend).
+
+   DESIGN CALLS (disclosed, not real-world data):
+   - The roster is an INDEX, not a second source of truth. People stay
+     canonical in S.people, companies in S.companies, schools/banks in the
+     data tables; a roster entity carries refId pointing at its record.
+     Only entities that had no record anywhere (today: the landlord) are
+     "standalone" — the roster itself is their home.
+   - Links are rebuilt from live state on every sync, but a link that
+     survives keeps its original `since`, and an entity is never deleted
+     while it has history — a dead father stays in the world.
+   - The landlord gets a culturally plausible generated name (names.js,
+     seeded deterministically by the home id so it never changes mid-save).
+     He becomes a full character who acts in slice S4; here he only exists.
+   ========================================================================== */
+import { pickFirstName, pickFamilyName } from '../data/names.js';
+
+const WORLD_VERSION = 1;
+
+/* Small deterministic hash -> [0,1), so generated landlord names are stable
+   per home without touching the game's rng stream. */
+function hash01(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 100000) / 100000;
+}
+
+function putEntity(world, id, patch) {
+  const existing = world.entities[id];
+  world.entities[id] = existing ? { ...existing, ...patch, links: patch.links ?? existing.links } : { id, links: [], ...patch };
+  return world.entities[id];
+}
+
+function setLink(entity, as, since) {
+  const found = entity.links.find(l => l.to === 'player' && l.as === as);
+  if (found) return;
+  entity.links = entity.links.filter(l => !(l.to === 'player' && l.as === as)) ;
+  entity.links.push({ to: 'player', as, since });
+}
+
+/* Rebuild the index from live state. Idempotent: safe to call on every load
+   and every tick; preserves entity history and link `since` values. */
+export function syncWorld(S) {
+  const world = S.world;
+  if (!world || world.version !== WORLD_VERSION) return world;
+
+  // 1. People (canonical records live in S.people)
+  for (const p of Object.values(S.people || {})) {
+    if (!p || !p.id) continue;
+    const e = putEntity(world, `person:${p.id}`, {
+      kind: 'person', refId: p.id,
+      name: p.fullName || `${p.firstName || ''} ${p.familyName || ''}`.trim() || 'Unknown',
+      country: p.residenceCountry || S.country,
+      bornYear: p.birthYear ?? null,
+      alive: p.alive !== false,
+    });
+    if (p.id !== 'player') {
+      /* A person's role toward the player can change (partner -> spouse ->
+         ex). Keep the surviving link's `since`, drop the stale one. */
+      const role = p.role || 'acquaintance';
+      const prev = e.links.find(l => l.to === 'player');
+      e.links = e.links.filter(l => l.to !== 'player');
+      setLink(e, role, prev && prev.as === role ? prev.since : null);
+    }
+  }
+
+  // 2. The employer company (canonical record in S.companies, v2.47)
+  const companyId = S.career?.job?.companyId;
+  if (companyId) {
+    const rec = S.companies?.byCountry?.[S.country]?.find?.(c => c.id === companyId)
+      || Object.values(S.companies?.byCountry || {}).flat().find(c => c.id === companyId);
+    const e = putEntity(world, `company:${companyId}`, {
+      kind: 'company', refId: companyId,
+      name: rec?.name || S.career.job.company || 'Employer',
+      country: S.country,
+      foundedYear: rec?.founded ?? null,
+      alive: rec ? rec.status !== 'folded' : true,
+    });
+    setLink(e, 'employer', S.career.job.hiredYear ?? null);
+  }
+
+  // 3. The school (canonical row in the SCHOOLS data table)
+  if (S.education?.schoolId) {
+    const e = putEntity(world, `school:${S.education.schoolId}`, {
+      kind: 'school', refId: S.education.schoolId,
+      name: S.education.schoolName || 'School',
+      country: S.country,
+      alive: true,
+    });
+    setLink(e, 'school', null);
+  }
+
+  // 4. The bank (canonical row in the BANKS data table)
+  if (S.money?.bankId || S.money?.bankName) {
+    const key = S.money.bankId || S.money.bankName;
+    const e = putEntity(world, `bank:${key}`, {
+      kind: 'bank', refId: key,
+      name: S.money.bankName || 'Bank',
+      country: S.country,
+      alive: true,
+    });
+    setLink(e, 'bank', null);
+  }
+
+  // 5. The landlord: a standalone person, generated once per rented home.
+  if (S.housing?.mode === 'rent' && (S.housing.monthlyRent || 0) > 0) {
+    const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
+    const id = `person:landlord:${homeKey}`;
+    if (!world.entities[id]) {
+      const gender = hash01(id + ':g') < 0.45 ? 'f' : 'm';
+      const rng = salt => () => hash01(id + ':' + salt);
+      const first = pickFirstName(S.country, gender, rng('f'));
+      const family = pickFamilyName(S.country, rng('l'));
+      putEntity(world, id, {
+        kind: 'person', standalone: true,
+        name: `${first} ${family}`,
+        gender,
+        country: S.country,
+        bornYear: S.year - 45 - Math.floor(hash01(id + ':a') * 30),
+        alive: true,
+        generated: true, /* name is generated for play, not a real person */
+      });
+    }
+    setLink(world.entities[id], 'landlord', null);
+  }
+
+  /* Prune institutional links that no longer hold (job changed, school
+     left, bank switched, moved out). The ENTITY stays in the world with its
+     history; only the stale link to the player is dropped. */
+  const keepEmployer = S.career?.job?.companyId ? `company:${S.career.job.companyId}` : null;
+  const keepSchool = S.education?.schoolId ? `school:${S.education.schoolId}` : null;
+  const keepBank = (S.money?.bankId || S.money?.bankName) ? `bank:${S.money.bankId || S.money.bankName}` : null;
+  const renting = S.housing?.mode === 'rent' && (S.housing?.monthlyRent || 0) > 0;
+  for (const e of Object.values(world.entities)) {
+    e.links = e.links.filter(l => {
+      if (l.to !== 'player') return true;
+      if (l.as === 'employer') return e.id === keepEmployer;
+      if (l.as === 'school') return e.id === keepSchool;
+      if (l.as === 'bank') return e.id === keepBank;
+      if (l.as === 'landlord') return renting && e.id === `person:landlord:${S.housing.currentHomeId || S.housing.currentHomeName || 'home'}`;
+      return true;
+    });
+  }
+
+  return world;
+}
+
+export function ensureWorld(S) {
+  if (!S.world || S.world.version !== WORLD_VERSION) {
+    S.world = { version: WORLD_VERSION, entities: {} };
+  }
+  return syncWorld(S);
+}
+
+/* Lookups used by the story screen (S2) and cast cards (S3). */
+export function entitiesLinkedToPlayer(S, as = null) {
+  const world = ensureWorld(S);
+  return Object.values(world.entities).filter(e =>
+    e.links.some(l => l.to === 'player' && (!as || l.as === as)));
+}
+export function entityFor(S, id) {
+  const world = ensureWorld(S);
+  return world.entities[id] || null;
+}
+
+/* Monthly world tick — S1 skeleton: the roster stays in sync and standalone
+   people age with the calendar. Entities acting on their own (the landlord
+   selling, the friend drifting) is slice S4 and lands behind proof. */
+export function tickWorld(S) {
+  syncWorld(S);
+  const world = S.world;
+  for (const e of Object.values(world.entities)) {
+    if (e.kind === 'person' && e.alive && e.bornYear != null) {
+      e.age = Math.max(0, S.year - e.bornYear);
+    }
+  }
+  return world;
+}
