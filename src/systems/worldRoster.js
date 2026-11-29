@@ -23,6 +23,9 @@
      He becomes a full character who acts in slice S4; here he only exists.
    ========================================================================== */
 import { pickFirstName, pickFamilyName } from '../data/names.js';
+import { driftGapMonths, BEST_FRIEND_AFFECTION } from './socialEnergy.js';
+import { inflationRate } from '../data/economy.js';
+import { recordJournal } from '../core/schema.js';
 
 const WORLD_VERSION = 1;
 
@@ -164,6 +167,29 @@ export function syncWorld(S) {
     setLink(world.entities[id], 'landlord', null);
   }
 
+  // 6. The neighbours: one household next door per home, generated once
+  // (disclosed), with a small livelihood the year's prices can hurt. They
+  // never take or give money in S4 — they make the street alive.
+  if ((S.housing?.currentHomeId || S.housing?.currentHomeName) && (S.player?.age ?? 0) >= 6) {
+    const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
+    const id = `person:neighbour:${homeKey}`;
+    if (!world.entities[id]) {
+      const TRADES = ['baker', 'tailor', 'teacher', 'mechanic', 'nurse', 'shopkeeper'];
+      const gender = hash01(id + ':g') < 0.5 ? 'f' : 'm';
+      const rng = salt => () => hash01(id + ':' + salt);
+      putEntity(world, id, {
+        kind: 'person', standalone: true, generated: true,
+        name: `${pickFirstName(S.country, gender, rng('f'))} ${pickFamilyName(S.country, rng('l'))}`,
+        gender, country: S.country,
+        bornYear: S.year - 30 - Math.floor(hash01(id + ':a') * 30),
+        alive: true,
+        trade: TRADES[Math.floor(hash01(id + ':t') * TRADES.length)],
+        livelihood: 'doing fine',
+      });
+    }
+    setLink(world.entities[id], 'neighbour', null);
+  }
+
   /* Prune institutional links that no longer hold (job changed, school
      left, bank switched, moved out). The ENTITY stays in the world with its
      history; only the stale link to the player is dropped. */
@@ -178,6 +204,10 @@ export function syncWorld(S) {
       if (l.as === 'school') return e.id === keepSchool;
       if (l.as === 'bank') return e.id === keepBank;
       if (l.as === 'landlord') return renting && e.id === (S.housing.landlordEntityId || `person:landlord:${S.housing.currentHomeId || S.housing.currentHomeName || 'home'}`);
+      if (l.as === 'neighbour') {
+        const cur = (S.housing?.currentHomeId || S.housing?.currentHomeName) ? `person:neighbour:${S.housing.currentHomeId || S.housing.currentHomeName}` : null;
+        return e.id === cur;
+      }
       if (l.as === 'teacher') {
         const cur = (S.education?.schoolId && (S.player?.age ?? 99) < 18) ? `person:teacher:${S.education.schoolId}:${S.education.stage || 'primary'}` : null;
         return e.id === cur;
@@ -218,6 +248,28 @@ export function tickWorld(S) {
       e.age = Math.max(0, S.year - e.bornYear);
     }
   }
+  /* v3 S4e — the neighbour's livelihood turns once a year with the
+     country's prices (design call, disclosed): above 15% inflation a small
+     trade starts to struggle with a 25% yearly chance; below 8% a
+     struggling trade recovers with a 15% chance; a closed trade stays
+     closed. Every turn writes one journal line naming the neighbour and
+     the reason — that line is what the story strip shows. */
+  const linkedNeighbour = Object.values(world.entities).find(e => e.standalone && e.trade && e.links.some(l => l.as === 'neighbour'));
+  if (linkedNeighbour && linkedNeighbour.alive !== false && linkedNeighbour._livelihoodYear !== S.year) {
+    linkedNeighbour._livelihoodYear = S.year;
+    const cpi = Math.max(0, inflationRate(S.country, S.year));
+    const roll = hash01(linkedNeighbour.id + ':' + S.year);
+    if (linkedNeighbour.livelihood === 'doing fine' && cpi > 15 && roll < 0.25) {
+      linkedNeighbour.livelihood = 'struggling';
+      recordJournal(S, `Your neighbour ${linkedNeighbour.name}, the ${linkedNeighbour.trade}, is struggling — prices are up about ${cpi.toFixed(0)}% this year and the ${linkedNeighbour.trade === 'baker' ? 'bakery' : linkedNeighbour.trade + "'s trade"} feels it first.`, 'world');
+    } else if (linkedNeighbour.livelihood === 'struggling' && cpi < 8 && roll < 0.15) {
+      linkedNeighbour.livelihood = 'doing fine';
+      recordJournal(S, `Your neighbour ${linkedNeighbour.name}'s ${linkedNeighbour.trade === 'baker' ? 'bakery' : 'trade'} is back on its feet as prices settle.`, 'world');
+    } else if (linkedNeighbour.livelihood === 'struggling' && cpi > 20 && roll > 0.9) {
+      linkedNeighbour.livelihood = 'closed';
+      recordJournal(S, `Your neighbour ${linkedNeighbour.name} had to close the ${linkedNeighbour.trade === 'baker' ? 'bakery' : 'shop'} — prices never came down in time.`, 'world');
+    }
+  }
   return world;
 }
 
@@ -236,7 +288,7 @@ export function castMembers(S) {
   const cast = [];
   const push = (id, icon, role, state, tab) => {
     const e = world.entities[id];
-    if (e && cast.length < 6) cast.push({ id, icon, name: e.name, role, state, tab, alive: e.alive !== false });
+    if (e && cast.length < 8) cast.push({ id, icon, name: e.name, role, state, tab, alive: e.alive !== false });
   };
 
   // Family first — the people the player comes home to.
@@ -250,6 +302,25 @@ export function castMembers(S) {
       (p.relationLabel || p.role || 'Family').toLowerCase().replace(/^./, c => c.toUpperCase()),
       p.alive === false ? `Died ${p.deathYear ?? ''}`.trim() : `${age}${p.residenceCountry && p.residenceCountry !== S.country ? ` · in ${p.residenceCountry.toUpperCase()}` : ''}`,
       'people');
+  }
+
+  /* v3 S4d — friends join the cast. The drift mechanics already live in
+     socialEnergy.js (warmth, the reach-out-or-let-go notice scene); the
+     card only reports their state honestly: a close friend, or how long
+     the silence has been. */
+  const friends = (S.relations?.friendIds || [])
+    .map(id => S.people?.[id])
+    .filter(p => p && p.alive !== false)
+    .sort((a, b) => (b.rel?.affection || 0) - (a.rel?.affection || 0))
+    .slice(0, 2);
+  for (const f of friends) {
+    const aff = f.rel?.affection || 0;
+    const gap = driftGapMonths(S, f);
+    const state = aff >= BEST_FRIEND_AFFECTION ? 'A close friend'
+      : gap >= 24 ? `Not spoken in ${Math.floor(gap / 12)} years`
+      : gap >= 12 ? 'Not spoken in a year'
+      : null;
+    push(`person:${f.id}`, 'people', 'Your friend', state, 'people');
   }
 
   // Then the institutions of daily life.
@@ -279,6 +350,13 @@ export function castMembers(S) {
   if (S.housing?.mode === 'rent' && (S.housing.monthlyRent || 0) > 0) {
     const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
     push(S.housing.landlordEntityId || `person:landlord:${homeKey}`, 'realestate', 'Your landlord', null, 'realestate');
+  }
+  if ((S.housing?.currentHomeId || S.housing?.currentHomeName) && (S.player?.age ?? 0) >= 6) {
+    const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
+    const n = world.entities[`person:neighbour:${homeKey}`];
+    if (n) push(n.id, 'realestate', 'Your neighbour',
+      [n.trade ? `the ${n.trade}` : null, n.livelihood && n.livelihood !== 'doing fine' ? n.livelihood : null].filter(Boolean).join(' · ') || null,
+      'realestate');
   }
   return cast;
 }
