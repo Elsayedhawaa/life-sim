@@ -86,7 +86,8 @@ function life(country = 'egy', seed = 3) {
   const mother = raw.world.entities[`person:${raw.relations.motherId}`];
   assert.ok(mother && mother.alive === false, 'dead mother preserved in the roster');
   assert.equal(mother.links[0].as, 'mother', 'dead mother keeps her link — she stays in the story');
-  assert.equal(Object.keys(raw.world.entities).filter(k => k.startsWith('person:')).length, Object.keys(raw.people).length, 'every person indexed');
+  const personEntities = Object.values(raw.world.entities).filter(e => e.kind === 'person' && !e.standalone);
+  assert.equal(personEntities.length, Object.keys(raw.people).length, 'every person indexed');
 }
 
 // 6. tickWorld ages standalone people and keeps the roster in sync.

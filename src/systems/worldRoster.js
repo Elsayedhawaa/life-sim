@@ -99,6 +99,34 @@ export function syncWorld(S) {
     setLink(e, 'school', null);
   }
 
+  // 3b. The teacher: a standalone person per school and stage (a new school
+  // or a move from primary to preparatory brings a new teacher; the old one
+  // stays in the world). Name and temperament are generated for play from a
+  // deterministic hash — disclosed flavor, never a real person, and in S4a
+  // the teacher carries no number effects.
+  if (S.education?.schoolId && (S.player?.age ?? 99) < 18) {
+    const stage = S.education.stage || 'primary';
+    const tid = `person:teacher:${S.education.schoolId}:${stage}`;
+    if (!world.entities[tid]) {
+      const gender = hash01(tid + ':g') < 0.5 ? 'f' : 'm';
+      const rng = salt => () => hash01(tid + ':' + salt);
+      const first = pickFirstName(S.country, gender, rng('f'));
+      const family = pickFamilyName(S.country, rng('l'));
+      const TEMPERAMENTS = ['strict but fair', 'warm', 'demanding', 'patient'];
+      putEntity(world, tid, {
+        kind: 'person', standalone: true,
+        name: `${first} ${family}`,
+        gender,
+        country: S.country,
+        bornYear: S.year - 25 - Math.floor(hash01(tid + ':a') * 30),
+        alive: true,
+        generated: true,
+        temperament: TEMPERAMENTS[Math.floor(hash01(tid + ':t') * TEMPERAMENTS.length)],
+      });
+    }
+    setLink(world.entities[tid], 'teacher', null);
+  }
+
   // 4. The bank (canonical row in the BANKS data table)
   if (S.money?.bankId || S.money?.bankName) {
     const key = S.money.bankId || S.money.bankName;
@@ -147,6 +175,10 @@ export function syncWorld(S) {
       if (l.as === 'school') return e.id === keepSchool;
       if (l.as === 'bank') return e.id === keepBank;
       if (l.as === 'landlord') return renting && e.id === `person:landlord:${S.housing.currentHomeId || S.housing.currentHomeName || 'home'}`;
+      if (l.as === 'teacher') {
+        const cur = (S.education?.schoolId && (S.player?.age ?? 99) < 18) ? `person:teacher:${S.education.schoolId}:${S.education.stage || 'primary'}` : null;
+        return e.id === cur;
+      }
       return true;
     });
   }
@@ -226,6 +258,8 @@ export function castMembers(S) {
   }
   if (S.education?.schoolId && (S.player?.age ?? 99) < 18) {
     push(`school:${S.education.schoolId}`, 'graduation', 'Your school', null, 'education');
+    const t = world.entities[`person:teacher:${S.education.schoolId}:${S.education?.stage || 'primary'}`];
+    if (t) push(t.id, 'graduation', 'Your teacher', t.temperament ? `${Math.max(0, S.year - (t.bornYear ?? S.year))} · ${t.temperament}` : null, 'education');
   }
   if (S.money?.bankId || S.money?.bankName) {
     push(`bank:${S.money.bankId || S.money.bankName}`, 'finance', 'Your bank', null, 'finance');
