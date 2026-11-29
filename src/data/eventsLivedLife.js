@@ -143,7 +143,7 @@ export const EVENTS_LIVED_LIFE = [
   story('ev_lived_interview_after', 'After You Press Send',
     { ...techHunt, afterEvent: 'ev_lived_interview_practice', afterEventMinTurns: 1 },
     'You return to the example you prepared. The employer has not promised anything, but the next application no longer starts from a blank page.', [
-      ['Reuse the honest example where it fits', 'You kept your real example as a starting point and adapted it to another suitable application.', { 'vitals.stress': -2 }],
+      ['Reuse the honest example where it fits', 'You reused your honest interview example — the small, true one — as the answer in the next application.', { 'vitals.stress': -2 }],
       ['Take a proper break before continuing', 'You closed the applications for the evening. Rest did not cancel the work you had already done.', { 'vitals.stress': -5 }],
     ], { category: 'career' }),
   story('ev_lived_comparison', 'Everyone Seems Ahead', { minAge: 18, minYear: 2010 },
