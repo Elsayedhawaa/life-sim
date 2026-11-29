@@ -50,7 +50,7 @@ import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
 import { tickMarriageAndFamilyMonthly,restoreDivorceDecision } from '../systems/marriageFamilyEngine.js';
 import { tickHealthAndMortalityYearly, pickCuratedLifeScene,restoreCuratedLifeScene } from '../systems/healthDirectorEngine.js';
-import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome } from '../systems/storyLibrary.js';
+import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
 import { checkBusinessFate } from '../systems/businessFate.js';
 /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy. */
@@ -293,7 +293,7 @@ export function refreshGoalsProgress(S) {
       g.done = true;
     }
     if (g.id === 'g_ambition') {
-      if(ambitionProgress(S).complete)g.done=true;
+      if(ambitionProgress(S,careerRankPct(S)).complete)g.done=true;
     }
     /* v2.12 item 1 — a save-for-this goal is done when the money is saved:
        liquid funds (cash + savings) reach the goal's target price. */

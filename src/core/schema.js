@@ -547,9 +547,36 @@ export function createNewLifeState(opts = {}) {
    state — so stages never go stale and refreshGoalsProgress's done-rules
    in gameLoop.js are untouched. */
 /* One concrete goal evaluator. Progress is not a judgement of a life. */
-export function ambitionProgress(S){
+/* W108 ambition rebalance — a chosen ambition's meter must measure what its
+   own label promises, from recorded state, and never read as a verdict on a
+   life (the queue's rule: single/childless is not failure). All GAME DESIGN,
+   disclosed:
+   - family_dynasty ("Honor parents, build a lasting marriage, and pass real
+     assets to your children") used to count only kids+homes. Now four
+     quarters matching its description: a real marriage (current or widowed),
+     children, a RECORDED act of honoring a parent (a deed memory on the
+     father/mother — pre-record lives simply have none recorded), and an
+     owned property as the estate asset.
+   - career_wealth ("executive or specialist ranks AND real-estate & gold
+     wealth") used to count only net worth. Now half net worth vs the 6x
+     benchmark and half career rank; the rank fraction is passed in by the
+     caller (careerRankPct in storyLibrary) because schema cannot import the
+     career-track data without a module cycle. rankPct null (no current job)
+     counts 0 with the reason saying so. */
+export function hasHonoredParents(S){
+ const ids=[S.relations?.fatherId,S.relations?.motherId].filter(Boolean);
+ const HONOR=['helped_money','gift','supported_crisis','visited','kept_promise'];
+ return ids.some(id=>(S.people?.[id]?.rel?.memories||[]).some(m=>HONOR.includes(m.kind)));
+}
+export function ambitionProgress(S,rankPct=null){
  const kids=(S.relations?.childIds||[]).length,homes=(S.housing?.properties||[]).length;
- if(S.ambition==='family_dynasty')return{pct:(kids?50:0)+(homes?50:0),complete:kids>0&&homes>0,reason:`${kids} children · ${homes} homes owned.`};
+ if(S.ambition==='family_dynasty'){
+  const married=(S.relations?.spouseIds||[]).length>0||(S.relations?.widowedSpouseIds||[]).length>0;
+  const honored=hasHonoredParents(S);
+  const q=[['a lasting marriage',married],['children',kids>0],['honoring your parents (recorded)',honored],['an estate asset (a home owned)',homes>0]];
+  const met=q.filter(([,ok])=>ok).length;
+  return{pct:met*25,complete:met===4,reason:`${met}/4: ${q.map(([l,ok])=>`${ok?'✓':'○'} ${l}`).join(' · ')}. A chosen ambition's checklist, not a measure of a life.`};
+ }
  if(S.ambition==='entrepreneur'){const n=S.career?.business?.employees||0;return{pct:Math.min(100,Math.round(n/6*100)),complete:n>=6,reason:`Team: ${n}/6 employees.`};}
  if(S.ambition==='global_passport'){const done=S.country!==S.homeCountry||(S.legal?.citizenships||[]).length>1||S.legal?.residency?.kind==='permanent_resident'&&S.country!==S.homeCountry;return{pct:done?100:0,complete:done,reason:done?'International-life goal reached.':'Live abroad or gain another citizenship.'};}
  if(S.ambition==='balanced'){
@@ -557,7 +584,10 @@ export function ambitionProgress(S){
  return{pct:done*25,complete:done===4,reason:`${done}/4 goals reached: education, work, home and a trusted circle. These milestones do not measure fulfilment.`};
  }
  const target=Math.max(1,eraSalary(getCountry(S.country).annualSalaryTiers2026.mid,S.country,S.year)*6),worth=computeNetWorthLocal(S);
- return{pct:Math.max(0,Math.min(100,Math.round(worth/target*100))),complete:worth>=target,reason:`Net worth ${formatMoney(worth,S.country)} / ${formatMoney(target,S.country)}.`};
+ const worthPct=Math.max(0,Math.min(100,Math.round(worth/target*100)));
+ const rank=rankPct==null?0:Math.max(0,Math.min(100,Math.round(rankPct)));
+ const pct=Math.round((worthPct+rank)/2);
+ return{pct,complete:worth>=target&&rank>=100,reason:`Net worth ${formatMoney(worth,S.country)} / ${formatMoney(target,S.country)} (${worthPct}%) · career rank ${rankPct==null?'none — no current job':rank+'%'}. A chosen ambition's checklist, not a measure of a life.`};
 }
 
 export function buildStarterGoals(S) {
@@ -575,14 +605,19 @@ export function buildStarterGoals(S) {
     ]
     : S.ambition === 'family_dynasty'
     ? [
-      { id: 's1', label: 'Marry', check: 'is_married' },
-      { id: 's2', label: 'Have a child', check: 'has_child' },
-      { id: 's3', label: 'Own a family home', check: 'owns_home' }
+      { id: 's1', label: 'Marry (a lasting marriage)', check: 'married_or_widowed' },
+      { id: 's2', label: 'Honor your parents — a recorded act', check: 'honored_parents' },
+      { id: 's3', label: 'Have a child', check: 'has_child' },
+      { id: 's4', label: 'Own a family home', check: 'owns_home' }
     ]
     : S.ambition==='balanced' ? [
       {id:'s1',label:'Education and work goals',check:'balanced_work'},
       {id:'s2',label:'Home goal',check:'balanced_home'},
       {id:'s3',label:'Trusted circle goal',check:'balanced_circle'}
+    ] : S.ambition==='career_wealth' ? [
+      { id: 's1', label: 'Reach the top rung of your career track', check: 'top_of_career_track' },
+      { id: 's2', label: 'Reach 3× the national annual salary in net worth', check: 'worth_3x_salary' },
+      { id: 's3', label: 'Reach 6× the national annual salary in net worth', check: 'worth_6x_salary' }
     ] : [
       { id: 's1', label: 'Build savings of your own', check: 'has_savings' },
       { id: 's2', label: 'Reach 3× the national annual salary in net worth', check: 'worth_3x_salary' },
@@ -630,7 +665,7 @@ export function buildStarterGoals(S) {
         ? 'Launch a Profitable Company Employing a Team'
         : S.ambition === 'family_dynasty'
         ? 'Raise Thriving Children & Build Generational Estate Assets'
-        : S.ambition==='balanced'?'Reach Education, Work, Home & Trusted Circle Goals':'Accumulate 6× Annual National Salary in Net Worth',
+        : S.ambition==='balanced'?'Reach Education, Work, Home & Trusted Circle Goals':S.ambition==='career_wealth'?'Reach the Top of Your Field & 6× Salary Net Worth':'Accumulate 6× Annual National Salary in Net Worth',
       done: false,
       stages: ambitionStages
     }

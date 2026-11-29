@@ -54,7 +54,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
    ========================================================================== */
 
 import { computeLifeReflection } from '../systems/lifeReflection.js';
-import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS } from '../core/schema.js';
+import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents } from '../core/schema.js';
 import { fitBannerToCountry } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord } from '../data/countries.js';
 import { entryDelta, entryCurrencyIsCurrent } from '../core/ledgerCurrency.js';
@@ -141,7 +141,7 @@ import { actionPreviews, securitySummary } from '../systems/careerActions.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
-import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome } from '../systems/storyLibrary.js';
+import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome } from '../systems/storyLibrary.js';
 import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
 import { vitalCauseRows, rentCauseRows, salaryCauseRows, relationshipCauseRows } from '../systems/causeChains.js';
 import { storyLines } from '../systems/lifeStory.js';
@@ -785,7 +785,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
         <span class="hud-pill">Fitness <strong>${Math.round(S.skills?.fitness || 45)}</strong></span>
         <span class="hud-pill">Creativity <strong>${Math.round(S.skills?.creativity || 30)}</strong></span>
         ${S.player.age >= 12 ? `<span class="hud-pill">Network <strong>${Math.round(S.skills?.wasta || 15)}</strong></span>`: ''}
-        ${S.player.age >= 12 ? `<span class="muted" style="font-size:0.75rem;margin-left:auto">Values — Integrity: <strong>${Math.round(S.values?.integrity || 60)}</strong> · Family: <strong>${Math.round(S.values?.familyDevotion || 65)}</strong> · Ambition: <strong>${Math.round(S.values?.ambitionDrive || 55)}</strong></span>` : ''}
+        ${S.player.age >= 12 ? `<span class="muted" style="font-size:0.75rem;margin-left:auto">Values — Integrity: <strong>${Math.round(S.values?.integrity || 60)}</strong> · Family: <strong>${Math.round(S.values?.familyDevotion || 65)}</strong> · Ambition: <strong>${Math.round(S.values?.ambitionDrive || 60)}</strong></span>` : ''}
       </div>
 
       ${S.player.age >= 16 ? `
@@ -1198,7 +1198,10 @@ export function goalStageProgress(S, g) {
       case 'has_business': return !!S.career.business;
       case 'team_of_six': return (S.career.business?.employees || 0) >= 6;
       case 'is_married': return S.relations.spouseIds.length > 0;
+      case 'married_or_widowed': return S.relations.spouseIds.length > 0 || (S.relations.widowedSpouseIds || []).length > 0;
+      case 'honored_parents': return hasHonoredParents(S);
       case 'has_child': return S.relations.childIds.length > 0;
+      case 'top_of_career_track': return (careerRankPct(S) ?? 0) >= 100;
       case 'worth_3x_salary': return netWorth >= annualBenchmark * 3;
       case 'worth_6x_salary': return netWorth >= annualBenchmark * 6;
       default: return false;

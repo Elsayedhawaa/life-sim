@@ -1,3 +1,4 @@
+import { getMergedCareerTracks } from './careerEducationEngine.js';
 import { queueReflectionScene } from './lifeReflection.js';
 import{buildWaterDamageScene}from'./homeWaterDamage.js';
 /* ============================================================================
@@ -983,9 +984,26 @@ export function noteChapterChange(S, chapter) {
   return true;
 }
 
+/* W108 rebalance — career-rank progress for the career_wealth ambition,
+   computed here because the career-track data lives in
+   careerEducationEngine and schema.js cannot import it without a cycle.
+   100 = top rung of the current track; otherwise the share of rungs
+   climbed. No current job → null (the meter says so, never guesses). */
+export function careerRankPct(S) {
+  const job = S?.career?.job;
+  if (!job || !job.track) return null;
+  try {
+    const track = getMergedCareerTracks(S.year)[job.track];
+    if (!track || !Array.isArray(track.rungs) || !track.rungs.length) return null;
+    const top = Math.max(...track.rungs.map(r => Number(r.level) || 0));
+    if (top <= 0) return 100;
+    return Math.round(Math.min(1, (Number(job.level) || 0) / top) * 100);
+  } catch (_) { return null; }
+}
+
 /* Chosen goals stay open at any age. Completed milestones remain recorded. */
 export function ambitionStatus(S) {
- const progress=ambitionProgress(S),goal=(S.goals||[]).find(g=>g.id==='g_ambition');
+ const progress=ambitionProgress(S,careerRankPct(S)),goal=(S.goals||[]).find(g=>g.id==='g_ambition');
  const achieved=!!goal?.done||progress.complete;
  return{label:goal?.label||LIFE_AMBITIONS[S.ambition]?.label||'Chosen goal',pct:achieved?100:progress.pct,state:achieved?'achieved':'in_progress',reason:goal?.done&&!progress.complete?'Reached earlier in this life. Current circumstances may have changed.':progress.reason,canFail:false,failNote:'No age deadline.'};
 }
