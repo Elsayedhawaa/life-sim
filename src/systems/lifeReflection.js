@@ -37,7 +37,32 @@ export function computeLifeReflection(S){
       }
     }else if((p.rel?.affection||0)>=60||['father','mother','sibling','child','spouse','friend'].includes(p.role))lost++;
   }
+  /* W108 values slice — stated values vs recorded deeds. S.values are
+     bumped by event choices (what the player's life professes); the mirror
+     now reads them against the deed record. Gates sit ABOVE/BELOW the
+     schema defaults (integrity 60, family 65, ambition 60) so a value that
+     never moved cannot accuse or praise: ≥70 means events pushed it up,
+     ≤50 means events pushed it down. All thresholds GAME DESIGN, disclosed.
+     Tone rule: the mirror states the record; it never scolds. */
+  const FAMILY_ROLES=new Set(['father','mother','sibling','child','spouse']);
+  let familyShown=0,familyLet=0,brokePromises=0;
+  for(const p of people){
+    const fam=FAMILY_ROLES.has(p.role);
+    for(const m of (p.rel?.memories||[])){
+      if(fam&&['helped_money','gift','supported_crisis','visited','kept_promise'].includes(m.kind))familyShown++;
+      if(fam&&['refused_help','neglected','insulted','broke_promise'].includes(m.kind))familyLet++;
+      if(m.kind==='broke_promise')brokePromises++;
+    }
+  }
+  const vals=S.values||{};
+  const famVal=vals.familyDevotion??65,integ=vals.integrity??60,ambVal=vals.ambitionDrive??60;
   const threads=[];
+  if(famVal>=70&&familyShown>=3)threads.push({id:'values_family_true',title:'Family is your stated first value, and the record backs it.',detail:`${familyShown} recorded times you showed up for family.`});
+  else if(famVal>=70&&familyLet>=2)threads.push({id:'values_family_gap',title:'Family is your stated first value, with hard moments on the record.',detail:`${familyLet} recorded times family was refused, neglected, or let down.`});
+  else if(famVal<=50&&familyShown>=3)threads.push({id:'values_family_quiet',title:'You never named family your center, but the record shows you showed up anyway.',detail:`${familyShown} recorded times you showed up for family.`});
+  if(integ>=70&&brokePromises>=2)threads.push({id:'values_integrity_gap',title:'Integrity is a stated cornerstone, and broken promises are on the record.',detail:`${brokePromises} recorded broken promises.`});
+  const monthsInRole=S.career?.job?.monthsInRole||0;
+  if(ambVal>=70&&monthsInRole>=96)threads.push({id:'values_work_gap',title:'Ambition is a stated driver, and the record shows the same seat for years.',detail:`${Math.floor(monthsInRole/12)} years in the current role without a recorded promotion.`});
   if(showedUp>=2)threads.push({id:'showed_up',title:'You showed up for people.',detail:`${showedUp} recorded times you helped, visited, gave, or kept your word.`});
   if(letDown>=2)threads.push({id:'let_down',title:'Some people remember being let down.',detail:`${letDown} recorded times you refused, neglected, or broke your word.`});
   if(closeBonds>=1)threads.push({id:'bonds',title:`${closeBonds} close ${closeBonds===1?'bond':'bonds'} right now.`,detail:'People whose affection for you runs deep.'});
