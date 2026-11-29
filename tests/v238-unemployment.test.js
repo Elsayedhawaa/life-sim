@@ -111,4 +111,18 @@ function employedState(country, gross, monthsInRole) {
   assert.equal(ub.monthlyBenefit, Math.min(Math.round(computeMonthlyNetPay(42000, 'swe', 2026, true).net * 0.8), eraLocalCost(27200, 'swe', 2026)));
 }
 
-console.log('v2.38 unemployment insurance: per-country creation, monthly payment, exhaustion, re-employment gate, resignation/short-tenure/no-scheme exclusions, caps and flat rates all pass');
+/* 11. The active claim is visible on the Career tab */
+{
+  const v = await import('../src/ui/views.js');
+  const s = employedState('deu', 8000, 24);
+  makeRedundant(s, { force: true });
+  const html = v.renderWorkTabHtml(s, { workSub: 'jobs' });
+  assert.ok(html.includes('Unemployment Insurance'), 'benefit card renders on the Career tab');
+  assert.ok(html.includes('2,547'), 'benefit amount renders');
+  assert.ok(html.includes('12 month(s) left'), 'months-left pill renders');
+  const s2 = employedState('sgp', 9000, 36);
+  makeRedundant(s2, { force: true });
+  assert.ok(!v.renderWorkTabHtml(s2, { workSub: 'jobs' }).includes('Unemployment Insurance'), 'no card where no scheme exists');
+}
+
+console.log('v2.38 unemployment insurance: per-country creation, monthly payment, exhaustion, re-employment gate, resignation/short-tenure/no-scheme exclusions, caps, flat rates and the Career tab card all pass');

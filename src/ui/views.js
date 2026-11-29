@@ -2343,6 +2343,22 @@ export function renderWorkTabHtml(S, uiState = {}) {
     </div>
   ` : '';
 
+  /* v2.38 — the active unemployment-insurance claim, visible on the Career
+     tab instead of only inside the month summary. */
+  const ub = S.career.unemployment;
+  const unemploymentBenefitHtml = ub && ub.monthsLeft > 0 ? `
+    <div class="card">
+      <div class="section-head">
+        <h3>Unemployment Insurance</h3>
+        <span class="hud-pill">${ub.monthsLeft} month(s) left</span>
+      </div>
+      <div class="muted">
+        Paying <strong>${esc(formatMoney(ub.monthlyBenefit, S.country))}</strong> a month while you are out of work${ub.lastEmployer ? `, after the redundancy from ${esc(ub.lastEmployer)}` : ''} (since ${ub.startedYear}).
+        It stops if you take a job, retire, or move to another country. Per-country scheme, simplified for play.
+      </div>
+    </div>
+  ` : '';
+
   const q = String(uiState.jobQuery || '').trim().toLowerCase();
   const onlyQual = !!uiState.jobOnlyQualified;
   const filteredJobs = allJobs.map((j, origIdx) => ({ ...j, origIdx })).filter(j => {
@@ -2357,6 +2373,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
     ${careerBanner}
     ${nav}
     ${withheldHtml}
+    ${unemploymentBenefitHtml}
     ${renderSecondLossNoteHtml(S)}
     ${currentJobHtml}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Ground duty</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
