@@ -26,7 +26,9 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
 import { chance } from './rng.js';
 import { recordJournal, queueScene, ambitionProgress, computeNetWorthLocal, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, convertCurrency } from '../data/economy.js';
+import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency } from '../data/economy.js';
+import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
+import { getHousingFor } from '../data/institutions.js';
 import { restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
 import { restoreKeysScene, restoreHomeScene } from '../systems/familyFortune.js';
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
@@ -124,6 +126,48 @@ function migrateV245HouseRebase(S) {
   }
 }
 
+/* v2.45.x: one-time per-m2 rebase of OWNED homes. The first rebase put
+   values on the house-price curve, but inflated catalog 2026 anchors rode
+   along (a 1989 Notting Hill flat stayed ~GBP 1.37M). Basis: district
+   per-m2 when the listing name names a district, else the catalog's own
+   per-m2; anything with no known basis is left untouched. Mortgage
+   balances scale with the value change. Runs on every save once, new
+   lives included: for catalog-consistent homes the rebase is a no-op. */
+function migrateV245PpmRebase(S) {
+  if (!S || !S.housing || !Array.isArray(S.housing.properties)) return;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v245PpmRebase) return;
+  S.migrations.v245PpmRebase = true;
+  let touched = 0;
+  for (const prop of S.housing.properties) {
+    const c = prop.country || S.country;
+    const area = Math.max(30, Number(prop.areaM2) || 0);
+    if (!area || !(Number(prop.nativeValue) > 0)) continue;
+    const rows = NEIGHBORHOODS_BY_COUNTRY[c] || [];
+    const dMatch = rows.find(r => prop.name && r.name && prop.name.includes(r.name));
+    let ppm = dMatch?.ppm2026 || 0;
+    if (!ppm && prop.catalogId) {
+      const cat = (getHousingFor(c, S.year) || []).find(h => h.id === prop.catalogId);
+      if (cat && cat.price2026 && cat.areaM2) ppm = cat.price2026 / Math.max(30, cat.areaM2);
+    }
+    if (!ppm) continue;
+    const rebased = Math.round(eraLocalHouseCost(ppm * area, c, S.year));
+    if (rebased > 0 && Math.abs(rebased - prop.nativeValue) / prop.nativeValue > 0.03) {
+      const ratio = rebased / prop.nativeValue;
+      prop.nativeValue = rebased;
+      if (Number(prop.nativeInstallmentRemaining) > 0) {
+        prop.nativeInstallmentRemaining = Math.round(prop.nativeInstallmentRemaining * ratio);
+        prop.nativeMonthlyInstallment = Math.round((prop.nativeMonthlyInstallment || 0) * ratio);
+      }
+      prop.valueLocal = Math.round(convertCurrency(rebased, c, S.country, S.year));
+      touched++;
+    }
+  }
+  if (touched > 0) {
+    recordJournal(S, `Market correction: ${touched} owned ${touched === 1 ? 'home was' : 'homes were'} re-valued at real ${S.year} district per-m2 prices (mortgage balances moved with them).`, 'money');
+  }
+}
+
 export function loadGameFromStorage() {
   try {
     if (typeof localStorage === 'undefined') return null;
@@ -140,6 +184,7 @@ export function loadGameFromStorage() {
         return restoreRandomLifeScene(parsed, scene);
       };
       migrateV245HouseRebase(parsed);
+      migrateV245PpmRebase(parsed);
       const pending = parsed.activeScene;
       parsed.activeScene = restore(pending);
       parsed.sceneQueue = (parsed.sceneQueue || []).map(restore).filter(Boolean);

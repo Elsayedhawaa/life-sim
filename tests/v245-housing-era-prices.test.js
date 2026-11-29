@@ -138,7 +138,7 @@ for (const [cid, rows] of Object.entries(NEIGHBORHOODS_BY_COUNTRY)) {
   const item = list[0];
   const oldValue = Math.round(eraLocalCost(item.price2026, 'gbr', 1989)); // CPI-scaled: the bug
   S.housing.properties.push({
-    id: 'prop_old', catalogId: item.id, name: item.name, country: 'gbr',
+    id: 'prop_old', catalogId: item.id, name: item.name, country: 'gbr', areaM2: item.areaM2,
     nativeValue: oldValue, valueLocal: oldValue, nativeMonthlyRent: 500,
     nativeInstallmentRemaining: 100000, nativeMonthlyInstallment: 900, monthsLeft: 240
   });
@@ -198,6 +198,41 @@ async function testNewLifeSkipsRebase() {
   const gift2026 = giftedHomeEraPrice('gbr', 2026, nh);
   assert.equal(gift2026, 13000 * 140, '2026 value is area x district ppm');
 }
+
+/* 8. Per-m2 rebase of owned homes: inflated anchors correct down,
+      consistent homes are untouched, unknown bases untouched, runs once. */
+async function testPpmRebase() {
+  const S = createNewLifeState({ country: 'gbr', birthYear: 1949, seed: 3 });
+  S.cash = 5000000; S.age = 40; S.currentYear = 1989; S.year = 1989; S.month = 10;
+  delete S.migrations.v245HouseRebase; // pre-2.45 save: both migrations run
+  S.housing.properties.push(
+    { id: 'p_inflated', catalogId: 'lm_london_notting_hill', name: 'Notting Hill Garden Flat', shape: 'apartment',
+      country: 'gbr', city: 'London', rooms: 4, areaM2: 140,
+      nativeValue: 1368467, nativeInstallmentRemaining: 800000, nativeMonthlyInstallment: 7000, monthsLeft: 200 },
+    { id: 'p_ok', catalogId: 'std_gbr_0', name: 'Zone 3 Studio Flat', shape: 'apartment',
+      country: 'gbr', city: 'London', rooms: 2, areaM2: 75, nativeValue: 58220 },
+    { id: 'p_unknown', catalogId: null, name: 'A Handmade Cottage', shape: 'cottage',
+      country: 'gbr', city: 'Nowhere', rooms: 2, areaM2: 90, nativeValue: 77777 }
+  );
+  globalThis.localStorage = { getItem: () => JSON.stringify(S), setItem() {}, removeItem() {} };
+  const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
+  const loaded = loadGameFromStorage();
+  const infl = loaded.housing.properties.find(p => p.id === 'p_inflated');
+  assert.ok(infl.nativeValue >= 250000 && infl.nativeValue <= 420000,
+    `inflated Notting Hill home rebased to £${infl.nativeValue} (was 1,368,467)`);
+  assert.ok(infl.nativeInstallmentRemaining < 800000, 'mortgage scaled down with the correction');
+  const ok = loaded.housing.properties.find(p => p.id === 'p_ok');
+  assert.ok(Math.abs(ok.nativeValue - 58220) / 58220 < 0.35,
+    `catalog-consistent home roughly unchanged (£${ok.nativeValue})`);
+  const unk = loaded.housing.properties.find(p => p.id === 'p_unknown');
+  const curveOnly = Math.round(77777 * (housePriceFactor('gbr', 1989) / priceFactor('gbr', 1989)));
+  assert.equal(unk.nativeValue, curveOnly, 'unknown basis keeps only the house-curve rebase');
+  assert.equal(loaded.migrations.v245PpmRebase, true, 'flag set');
+  const again = loadGameFromStorage();
+  assert.equal(again.housing.properties.find(p => p.id === 'p_inflated').nativeValue, infl.nativeValue, 'runs once only');
+  delete globalThis.localStorage;
+}
+await testPpmRebase();
 
 await testNewLifeSkipsRebase();
 console.log('v245-housing-era-prices: all assertions passed');
