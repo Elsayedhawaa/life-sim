@@ -22,6 +22,7 @@ import { nextId, recordJournal, walletMove, moveBalance, recordLedgerEntry, queu
 import { getCountry, formatMoney } from '../data/countries.js';
 import {
   eraLocalCost,
+  eraUsdCost,
   eraSalary,
   convertCurrency,
   goldPricePerGram,
@@ -496,6 +497,17 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       S.gamiya = null;
       if(!gm.arrears)S.money.creditScore = clamp(S.money.creditScore + 12, 300, 850);
     }
+  }
+
+  /* Nursery / childcare bill for working parents (source anchors and
+     conditions disclosed above childcareMonthlyCost) */
+  const ccBill = childcareMonthlyCost(S);
+  if (ccBill.total > 0) {
+    summary.living += ccBill.total;
+    d -= ccBill.total;
+    S.money._childcareSettle = { amount: ccBill.total, kids: ccBill.kids };
+  } else {
+    S.money._childcareSettle = null;
   }
 
   /* Creator channel income, home-clinic fees, syndicate pension */
@@ -1401,7 +1413,9 @@ export function settleHouseholdMonth(S) {
     }
   }
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
-  if (summary.living - bizSettleCosts) walletMove(S, -(summary.living - bizSettleCosts), `Monthly living costs (${S.month}/${S.year})`, 'monthly_settlement');
+  const ccSettle = S.money._childcareSettle; S.money._childcareSettle = null;
+  if (summary.living - bizSettleCosts - (ccSettle?.amount || 0)) walletMove(S, -(summary.living - bizSettleCosts - (ccSettle?.amount || 0)), `Monthly living costs (${S.month}/${S.year})`, 'monthly_settlement');
+  if (ccSettle) walletMove(S, -ccSettle.amount, `Nursery / childcare for ${ccSettle.kids} child${ccSettle.kids > 1 ? 'ren' : ''} under 6 — both parents working (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.debt - bizSettleSeverancePaid) walletMove(S, -(summary.debt - bizSettleSeverancePaid), `Monthly debt payments (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.support) walletMove(S, -summary.support, `Monthly family support (${S.month}/${S.year})`, 'monthly_settlement');
 
@@ -1552,6 +1566,53 @@ export function childPocketMoneyMonthly(S) {
   if (!((dad && dad.alive) || (mom && mom.alive))) return 0;
   const share = CHILD_POCKET_SHARE[S.familyTier] ?? 0.18;
   return eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * share, S.country, S.year);
+}
+
+/* Nursery / childcare — a real recurring monthly bill for working parents of
+   pre-school children.
+   Conditions (GAME DESIGN, disclosed): charged per co-resident child under 6
+   while the player is employed AND there is no co-resident spouse out of work
+   (a stay-at-home parent covers care; grandparents and childminders are not
+   modelled). Per-child monthly anchors, era-scaled from their source year:
+   EGY 1,500 EGP (2025) — egyptke.com nursery price survey, 21 Sep 2025
+   (https://www.egyptke.com/17578): 250-1,000 EGP/mo in modest districts,
+   2,000-3,000 in mid-range ones; the anchor is their middle.
+   GBR £691/mo before 2025, £305/mo from 2025 — Coram Family and Childcare
+   Survey 2025 (https://www.coramfamilyandchildcare.org.uk/research/childcare-survey-2025/):
+   25h/week nursery for under-3s averaged £159.61/week in 2024, £70.51/week in
+   2025 after the funded-hours expansion; x52/12. England figures applied to
+   gbr as the survey's national average (Scotland/Wales differ, not modelled).
+   USA $800/mo (2024) — Care.com Cost of Care Report 2025
+   (https://www.care.com/c/2025-cost-of-care-report/): the typical parent paid
+   at least $9,600 on child care in 2024.
+   Every other country: flat USD 400/mo 2026-equivalent (GAME DESIGN DEFAULT —
+   no country source read). */
+function childcareAnchorLocal(countryId, year) {
+  const scale = (anchor, c, anchorYear) => Math.round(anchor * eraLocalCost(1000, c, year) / eraLocalCost(1000, c, anchorYear));
+  if (countryId === 'egy') return scale(1500, 'egy', 2025);
+  if (countryId === 'gbr') return year >= 2025 ? scale(305, 'gbr', 2025) : scale(691, 'gbr', 2024);
+  if (countryId === 'usa') return scale(800, 'usa', 2024);
+  return eraUsdCost(400, countryId, year);
+}
+const CHILDCARE_SOURCE_NOTE = {
+  egy: 'Egypt private-nursery range (egyptke survey, Sep 2025)',
+  gbr: 'Coram Childcare Survey 2025, 25h/week nursery for under-3s',
+  usa: 'Care.com Cost of Care Report 2025',
+};
+export function childcareMonthlyCost(S) {
+  if (!S || !S.player || !S.career?.employed || !S.career?.job) return { total: 0, kids: 0 };
+  const spouse = (S.relations?.spouseIds || [])
+    .map(id => S.people?.[id])
+    .find(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && (sp.residenceCountry || S.country) === S.country);
+  if (spouse && !(Number(spouse.career?.monthlyIncomeLocal) > 0)) return { total: 0, kids: 0 };
+  const kids = (S.relations?.childIds || []).filter(id => {
+    const c = S.people?.[id];
+    return c && c.alive && c.age < 6 && (c.residenceCountry || S.country) === S.country;
+  });
+  if (!kids.length) return { total: 0, kids: 0 };
+  const per = childcareAnchorLocal(S.country, S.year);
+  return { total: Math.round(per * kids.length), kids: kids.length, per,
+    sourceNote: CHILDCARE_SOURCE_NOTE[S.country] || 'game default, no country source read' };
 }
 
 export function settleChildAllowanceYear(S) {
