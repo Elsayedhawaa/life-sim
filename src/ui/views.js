@@ -144,7 +144,7 @@ import { permitRenewalQuote } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
-import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome } from '../systems/storyLibrary.js';
+import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
 import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
 import { vitalCauseRows, rentCauseRows, salaryCauseRows, relationshipCauseRows } from '../systems/causeChains.js';
 import { storyLines } from '../systems/lifeStory.js';
@@ -687,6 +687,59 @@ export function renderNavTabsHtml(S, activeTab) {
   `;
 }
 
+/* v2.46 W119 — STORYBOOK HERO (part of the W119 visual makeover; every
+   design call here is mine, disclosed, unsourced):
+   - The Timeline opens like a book chapter title page: the home country's
+     painted banner full-bleed on top, melting into the page paper, with the
+     current chapter as a large display-serif title (Fraunces, vendored in
+     fonts/ under the OFL). The art is PROMOTED from the nav thumbnails, not
+     newly generated: no new assets, free.
+   - Countries without a mapped banner fall back to the existing
+     life_stages_ink.jpg art — never a missing image.
+   - The kicker line restates facts already on screen (place, date, age) plus
+     the chapter's ordinal word ("Chapter Three") — nothing invented.
+   - chapterAccentCssVar gives each chapter one ink accent colour, set as a
+     CSS variable on the app shell so the hero kicker, the active nav tab and
+     choice numerals share one quiet thread of colour. Palette reuses the
+     existing brand inks (contrast-checked in v2.16 W3 for light mode).
+   - Shown on the Timeline tab only, never over the legacy (game-over)
+     screen — that screen keeps its own closing design. */
+const CHAPTER_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const CHAPTER_ACCENTS = {
+  childhood: '#8A5C0E',
+  school: '#1D3557',
+  first_steps: '#186A47',
+  building: '#A63820',
+  family: '#B42318',
+  long_middle: '#1D3557',
+  twilight: '#8A5C0E'
+};
+export function chapterAccentCssVar(S) {
+  const ch = getCurrentChapter(S);
+  return CHAPTER_ACCENTS[ch.id] || '#A63820';
+}
+export function renderStorybookHeroHtml(S) {
+  const chapter = getCurrentChapter(S);
+  const cObj = getCountry(S.country);
+  const img = NL_COUNTRY_BANNER[S.homeCountry] || NL_COUNTRY_BANNER[S.country] || 'life_stages_ink.jpg';
+  const idx = LIFE_CHAPTERS.findIndex(c => c.id === chapter.id);
+  const word = CHAPTER_WORDS[idx >= 0 ? idx : 0] || 'One';
+  const dateStr = S.pacing === 'monthly'
+    ? `${MONTH_NAMES[(S.month - 1) % 12]} ${S.year}`
+    : `Year ${S.year}`;
+  return `
+    <div class="sb-hero" data-chapter="${esc(chapter.id)}">
+      <img decoding="async" class="sb-hero-art" src="assets/banners/${esc(img)}"${bannerSrcsetAttr(img, '(max-width: 1100px) 100vw, 1400px')} alt="" loading="eager">
+      <div class="sb-hero-scrim" aria-hidden="true"></div>
+      <div class="sb-hero-text">
+        <div class="sb-hero-kicker">Chapter ${esc(word)} &middot; ${esc(cObj.name)} &middot; ${esc(eraNameForYear(S.year))} &middot; ${esc(dateStr)} &middot; Age ${S.player.age}</div>
+        <h1 class="sb-hero-title">${esc(chapter.name)}</h1>
+        <div class="sb-hero-sub">${esc(chapter.meaning)}</div>
+      </div>
+    </div>
+  `;
+}
+
 /* ============================================================================
    TAB 1: TIMELINE, DAILY ACTIVITIES, GOALS & MEMOIR JOURNAL
    ========================================================================== */
@@ -959,18 +1012,20 @@ export function renderLifeTabHtml(S, uiState = {}) {
     </div>
   ` : '';
 
-  const timelineBanner = pickDynamicBanner(S, 'life');
-  const seasonLabel = chapter.name;
-  const bannerHtml = !S.gameOver
-    ? renderEditorialBannerHtml(timelineBanner, `${cObj.name} · ${S.year} · ${eraNameForYear(S.year)} (${seasonLabel})`)
-    : '';
+  /* v2.46 W119 (design call, mine, disclosed): the storybook hero above the
+     HUD now owns the Timeline's painted slot and its place/era/date caption,
+     so the old editorial banner is not repeated here. Other tabs keep their
+     editorial banners. */
+  const bannerHtml = '';
+  /* v2.46 W119 (design call, mine): the storybook hero now carries the
+     chapter's name and meaning as the title page, so this card keeps only
+     the working part — where the player stands against the chapter's beats. */
   const chapterHtml = !S.gameOver ? `
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>${icon('life', 18)} ${esc(chapter.name)}</h2>
+        <h2>${icon('life', 18)} Where you stand</h2>
         <span class="muted mono">Age ${S.player.age}</span>
       </div>
-      <div style="font-size:0.9rem">${esc(chapter.meaning)}</div>
       <div style="margin-top:8px">
         ${chapter.beats.map(b => `
           <div style="font-size:0.85rem;padding:2px 0">${b.state === 'done' ? '✓' : '○'} ${esc(countryLevelNarrative(b.text,S))}</div>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>World Life 2.45 — A Real Life Simulator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23C84B31'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23FFFDF9' stroke-width='2.4'/><path d='M7 16h18M16 7a14 14 0 0 1 0 18 14 14 0 0 1 0-18z' fill='none' stroke='%23FFFDF9' stroke-width='2'/></svg>">
+  <link rel="stylesheet" href="styles/main.css?v=a095e0da92ef">
+<style>*,*::before,*::after{animation:none!important;transition:none!important}</style></head>
+<body>
+  <div id="toast-mount" aria-live="polite"></div>
+  <div id="app"></div>
+  <!-- v2.33 compat shims for older iOS Safari (<15.4), which lacks
+       structuredClone / Array.prototype.at. Must run BEFORE the bundle:
+       some modules call structuredClone at load time. The fallback is a
+       JSON round-trip, which is exact for the plain-data structs the game
+       clones (open scenes hold functions and are never cloned - cloneWorld
+       strips them). Without this, those paths threw on older iPhones.
+       (GAME DESIGN (mine, unsourced) v2.33: degraded-but-working beats
+       dead on old Safari.) -->
+  <script>
+    if (typeof globalThis.structuredClone !== 'function') {
+      globalThis.structuredClone = function (v) { return v == null ? v : JSON.parse(JSON.stringify(v)); };
+    }
+    if (!Array.prototype.at) {
+      Array.prototype.at = function (i) { const n = this.length >>> 0; const k = i >= 0 ? i : n + i; return (k >= 0 && k < n) ? this[k] : undefined; };
+    }
+  </script>
+  <!-- Bundled classic script (built by scripts/build.mjs from src/).
+       Loads over file:// — double-click index.html, no server needed. -->
+  <script src="qa-inject-dash1.js"></script><script src="dist/world-life.bundle.js?v=116c2d5d4d64"></script>
+<script>window.addEventListener("load",()=>{setTimeout(()=>{const b=document.querySelector('[data-action="switch-tab"][data-tab="realestate"]');if(b)b.click();},900);});</script></body>
+</html>

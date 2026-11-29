@@ -1782,3 +1782,341 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .year-review-line:first-child { border-top: none; }
 .year-review-money { font-size: 0.92rem; margin-bottom: 16px; }
 .year-review-money .muted { font-size: 0.76rem; margin-left: 4px; }
+
+
+/* ============================================================================
+   v2.46 W119 — THE STORYBOOK MAKEOVER
+   A full visual redesign layer (appended last, so it wins the cascade).
+   Direction: "a living storybook" — the game reads as the illustrated memoir
+   of the player's life instead of a pastel card dashboard.
+
+   DESIGN CALLS (all mine, disclosed, unsourced):
+   1. TYPOGRAPHY. Fraunces (variable display serif, OFL-licensed, vendored in
+      fonts/ so file:// and offline play keep working; system serif stack is
+      the fallback) becomes the voice of every heading, title and choice.
+      DM Sans stays for body/UI text, JetBrains Mono for numbers.
+   2. THE HERO. The Timeline opens as a chapter title page: the home
+      country's existing painted banner goes full-bleed at the top and melts
+      into the page paper through a gradient scrim in the page's own canvas
+      colour (era- and dark-theme aware via --era-canvas / --bg-canvas).
+      No new art assets; the painted illustrations are promoted, not replaced.
+   3. CHAPTER ACCENTS. One ink accent per life chapter, carried by
+      --chapter-accent (set inline on .app-shell from recorded chapter state):
+      the hero kicker, the active nav underline, choice numerals and the
+      glance kicker share it. Values reuse the v2.16 W3 contrast-checked
+      brand inks.
+   4. NAV AS A FILMSTRIP. The tab bar drops its pastel button cards: a quiet
+      baseline rule, art tiles with the serif label beneath, the active tab
+      marked by an accent underline and a small lift. The art stays.
+   5. CARDS AS JOURNAL PAGES. Flat paper surfaces, hairline ink borders,
+      deeper padding, section heads ruled like a ledger. The HUD becomes a
+      masthead (transparent, ruled below) instead of a floating card.
+   6. BUTTONS. Pill-shaped; primary is solid ink that takes the chapter
+      accent on hover. Scene choices become numbered rows (01, 02) like
+      options set in type.
+   7. MOTION. One short rise-and-fade for the hero lines and for overlays
+      and decision scenes when they appear; no perpetual animation (page
+      content re-renders on every action, so cards must NOT re-animate —
+      played QA lesson). prefers-reduced-motion turns all of it off.
+   8. What does NOT change: layout structure, DOM ids/classes, tab order,
+      dark theme and era recolouring (the layer reads their variables),
+      the bottom dock, and every game behaviour. Purely visual.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../fonts/Fraunces-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../fonts/Fraunces-Italic-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Charter, Georgia, serif;
+  --chapter-accent: #A63820;
+  --sb-paper-text: #F7F1E3;
+}
+
+/* ---------- 2. The hero (chapter title page) ---------- */
+.sb-hero {
+  position: relative;
+  margin: -16px -18px 18px;
+  min-height: 240px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-ink);
+}
+.sb-hero-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.92) contrast(1.03);
+}
+.sb-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--era-canvas, var(--bg-canvas)) 52%, transparent 96%);
+}
+.sb-hero-text {
+  position: relative;
+  padding: 70px 24px 16px;
+  max-width: 780px;
+}
+.sb-hero-kicker {
+  font-family: 'DM Sans', -apple-system, sans-serif;
+  font-weight: 700;
+  font-size: 0.68rem;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--chapter-accent);
+  margin-bottom: 5px;
+}
+.sb-hero-title {
+  font-family: var(--font-display);
+  font-weight: 560;
+  font-size: clamp(2rem, 5.4vw, 3.3rem);
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  color: var(--era-ink, var(--ink-main));
+}
+.sb-hero-sub {
+  margin-top: 7px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+  max-width: 58ch;
+}
+
+/* ---------- 1. Serif voice on every heading ---------- */
+h1, h2, h3,
+.section-head h3,
+.hud-identity-text h1,
+.scene-card h2,
+.chapter-one-card h1,
+.chapter-one-card h2,
+.modal h2, .modal h3,
+.modal-sheet h2, .modal-sheet h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.005em;
+}
+.section-head h3 { font-size: 1.26rem; font-weight: 600; }
+.hud-identity-text h1 { font-size: 1.42rem; font-weight: 620; }
+.glance-kicker {
+  color: var(--chapter-accent) !important;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* ---------- 5a. The HUD becomes a masthead ---------- */
+.hud-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line-strong);
+  padding: 4px 4px 16px;
+  margin-bottom: 18px;
+}
+.hud-identity svg {
+  border-radius: 50%;
+  border: 2px solid var(--era-ink, var(--ink-main));
+  background: var(--bg-subtle);
+}
+
+/* ---------- 4. Nav as a filmstrip ---------- */
+.nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 0;
+  margin-bottom: 18px;
+}
+.nav-tabs-illustrated .nav-tab-btn,
+.nav-tab-btn {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 2px 2px 10px;
+  gap: 7px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-secondary);
+}
+.nav-tabs-illustrated .nav-tile-art {
+  width: 104px;
+  height: 52px;
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
+  filter: saturate(0.88);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+.nav-tab-btn span {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.nav-tab-btn:hover:not(.active) .nav-tile-art { transform: translateY(-2px); filter: none; }
+.nav-tab-btn.active {
+  border-bottom-color: var(--chapter-accent);
+  color: var(--era-ink, var(--ink-main));
+}
+.nav-tab-btn.active .nav-tile-art {
+  transform: translateY(-2px);
+  filter: none;
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- 5b. Cards as journal pages ---------- */
+.card {
+  background: var(--era-card, var(--bg-card));
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 1px 0 rgba(20, 20, 19, 0.03), 0 16px 34px -22px rgba(20, 20, 19, 0.28);
+  margin-bottom: 18px;
+}
+.section-head {
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+/* ---------- 6. Buttons ---------- */
+.btn {
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  letter-spacing: 0.015em;
+  transition: all 0.16s ease;
+}
+.btn-primary {
+  background: var(--ink-main);
+  border-color: var(--ink-main);
+  color: var(--sb-paper-text);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--chapter-accent);
+  border-color: var(--chapter-accent);
+  color: #FFFDF9;
+}
+.btn-navy { border-radius: 999px; }
+
+/* ---------- Decision scenes set in type ---------- */
+.decision-focus .scene-card {
+  border: 1px solid var(--line-ink);
+  border-radius: 16px;
+  padding: 26px 24px;
+  background: var(--era-card, var(--bg-card));
+  box-shadow: var(--shadow-elevated);
+}
+.scene-card h2 { font-size: 1.72rem; line-height: 1.15; font-weight: 600; }
+.scene-kicker {
+  color: var(--chapter-accent);
+  letter-spacing: 0.2em;
+  font-weight: 800;
+}
+.scene-body { font-size: 1.02rem; line-height: 1.62; }
+.scene-choices { counter-reset: sb-choice; }
+.scene-choices .choice-btn {
+  counter-increment: sb-choice;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-card);
+  padding: 14px 16px;
+  font-size: 0.98rem;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.scene-choices .choice-btn::before {
+  content: counter(sb-choice, decimal-leading-zero);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--chapter-accent);
+  flex-shrink: 0;
+}
+.scene-choices .choice-btn:hover:not(:disabled) {
+  border-color: var(--ink-main);
+  transform: translateX(3px);
+}
+
+/* ---------- Overlays share the serif voice ---------- */
+.chapter-one-card .chapter-one-kicker,
+.chapter-one-card .year-review-kicker {
+  letter-spacing: 0.22em;
+}
+.chapter-one-begin { font-family: var(--font-display); font-size: 1.05rem; }
+
+/* ---------- 7. Motion (appearance only, reduced-motion safe) ---------- */
+@keyframes sb-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+/* entrance motion scoped to real tab arrivals (see main.js sb-enter) */
+.sb-enter .sb-hero-text > * { animation: sb-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.sb-enter .sb-hero-text > *:nth-child(2) { animation-delay: 0.08s; }
+.sb-enter .sb-hero-text > *:nth-child(3) { animation-delay: 0.16s; }
+.sb-scene-enter .decision-focus .scene-card,
+#new-life-modal > div,
+.modal-backdrop .chapter-one-card,
+.chapter-one-backdrop .chapter-one-card {
+  animation: sb-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-enter .sb-hero-text > *,
+  .sb-scene-enter .decision-focus .scene-card,
+  #new-life-modal > div,
+  .modal-backdrop .chapter-one-card,
+  .chapter-one-backdrop .chapter-one-card { animation: none; }
+  .btn, .nav-tab-btn .nav-tile-art, .scene-choices .choice-btn { transition: none; }
+}
+
+/* ---------- Dark theme: keep the accent legible ---------- */
+#app[data-theme="dark"] .sb-hero-kicker,
+#app[data-theme="dark"] .scene-kicker,
+#app[data-theme="dark"] .glance-kicker,
+#app[data-theme="dark"] .scene-choices .choice-btn::before {
+  filter: brightness(1.55) saturate(1.1);
+}
+#app[data-theme="dark"] .btn-primary {
+  background: var(--sb-paper-text);
+  border-color: var(--sb-paper-text);
+  color: #1C1917;
+}
+#app[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  background: var(--chapter-accent);
+  border-color: var(--chapter-accent);
+  color: #FFFDF9;
+}
+
+/* ---------- Mobile-first tightening ---------- */
+@media (max-width: 640px) {
+  /* mobile: the hero becomes a book plate — the painted art gets a clear
+     130px strip on top, the title block sits on the paper below it, with a
+     short melt between them (desktop keeps the full-bleed melt). */
+  .sb-hero { min-height: 0; margin: -16px -18px 14px; display: block; }
+  .sb-hero-art { position: relative; display: block; height: 130px; }
+  .sb-hero-scrim { background: linear-gradient(to bottom, transparent 55%, var(--era-canvas, var(--bg-canvas)) 100%); }
+  .sb-hero-text { padding: 0 16px 14px; margin-top: -26px; }
+  .sb-hero-text { padding: 54px 16px 12px; }
+  .nav-tabs { gap: 4px 12px; }
+  .nav-tabs-illustrated .nav-tile-art { width: 74px; height: 42px; }
+  .nav-tab-btn span { font-size: 0.82rem; }
+  .scene-card h2 { font-size: 1.38rem; }
+  .card { padding: 16px; }
+}

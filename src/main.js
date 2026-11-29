@@ -326,6 +326,8 @@ import {
 import {
   renderHudHtml,
   renderNavTabsHtml,
+  renderStorybookHeroHtml,
+  chapterAccentCssVar,
   renderLifeTabHtml,
   renderEducationTabHtml,
   renderPeopleTabHtml,
@@ -471,6 +473,17 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
   recordFinanceHistorySnapshot(S); // v2.13 W4: one net-worth snapshot per year
 
   if (!tabVisibleForAge(uiState.activeTab, S.player?.age)) uiState.activeTab = 'life';
+  /* v2.46 W119: the hero's entrance motion plays only when the player really
+     arrives on a tab — renderApp rebuilds the DOM on every action, so an
+     unscoped CSS animation would replay on every keystroke and advance
+     (played QA lesson). */
+  const tabJustEntered = uiState._lastRenderedTab !== uiState.activeTab;
+  uiState._lastRenderedTab = uiState.activeTab;
+  /* Same rule for a decision scene: its rise plays when the scene appears,
+     not on every re-render while it waits. */
+  const sceneKey = S.activeScene ? (S.activeScene.id || S.activeScene.title || 'scene') : null;
+  const sceneJustOpened = sceneKey != null && uiState._lastSceneKey !== sceneKey;
+  uiState._lastSceneKey = sceneKey;
   let tabContent = '';
   if (uiState.activeTab === 'life') tabContent = renderLifeTabHtml(S, uiState);
   else if (uiState.activeTab === 'education') tabContent = renderEducationTabHtml(S, uiState);
@@ -483,7 +496,9 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
   else tabContent = renderLifeTabHtml(S, uiState);
 
   root.innerHTML = `
-    <div class="app-shell">
+    <div class="app-shell${tabJustEntered ? ' sb-enter' : ''}${sceneJustOpened ? ' sb-scene-enter' : ''}" style="--chapter-accent:${chapterAccentCssVar(S)}">
+      ${/* v2.46 W119: the storybook chapter-title hero opens the Timeline tab (never the legacy screen). */ ''}
+      ${uiState.activeTab === 'life' && !S.gameOver ? renderStorybookHeroHtml(S) : ''}
       ${renderHudHtml(S, uiState.statFlash)}
       ${renderNavTabsHtml(S, uiState.activeTab)}
       <main id="main-content">${renderTurnResultCardHtml(S, uiState)}${tabContent}</main>
