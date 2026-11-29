@@ -3393,7 +3393,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         <div class="muted" style="font-size:0.8rem;margin-top:2px">At ${v(e.money.lifestyleMode||"comfortable")}, the living basket runs about <strong>${v(h(oh(e,e.money.lifestyleMode),e.country))}/mo</strong> for this household now (frugal ${v(h(oh(e,"frugal"),e.country))} \xB7 lavish ${v(h(oh(e,"lavish"),e.country))}). The statement above shows last month's settled numbers; the new standard moves them from next month.</div>
         ${["wealthy","very_wealthy"].includes(e.familyTier)&&!(e.money.remittanceMonthlyLocal>0)?"":`
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
-          <span class="muted" style="font-size:0.8rem">Standing Parent Support:</span>
+          <span class="muted" style="font-size:0.8rem">Monthly support you send your parents:</span>
           ${[0,.5,1.2].map(c=>{let i=c===0?0:W(r.monthlyBasket2026.foodAdult*c,e.country,e.year);return`<button class="btn btn-sm ${Math.abs(e.money.remittanceMonthlyLocal-i)<5?"btn-navy":""}" data-action="set-remit" data-amt="${i}">${c===0?"None":`${h(i,e.country)}/mo`}</button>`}).join("")}
         </div>`}
       `:""}

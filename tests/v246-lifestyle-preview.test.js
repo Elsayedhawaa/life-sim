@@ -43,13 +43,13 @@ function life(tier, country = 'gbr', birthYear = 1965, seed = 5) {
 //    always visible while a transfer runs (so it can be cancelled).
 {
   const rich = life('very_wealthy');
-  assert.ok(!/Standing Parent Support/.test(renderFinance(rich, {})), 'hidden on a wealthy life');
+  assert.ok(!/support you send your parents/.test(renderFinance(rich, {})), 'hidden on a wealthy life');
   rich.money.remittanceMonthlyLocal = 142;
-  assert.ok(/Standing Parent Support/.test(renderFinance(rich, {})), 'visible while a transfer runs');
+  assert.ok(/support you send your parents/.test(renderFinance(rich, {})), 'visible while a transfer runs');
   const mid = life('middle');
-  assert.ok(/Standing Parent Support/.test(renderFinance(mid, {})), 'visible for ordinary families');
+  assert.ok(/support you send your parents/.test(renderFinance(mid, {})), 'visible for ordinary families');
   const upper = life('upper_middle');
-  assert.ok(/Standing Parent Support/.test(renderFinance(upper, {})), 'visible for upper-middle families');
+  assert.ok(/support you send your parents/.test(renderFinance(upper, {})), 'visible for upper-middle families');
 }
 
 console.log('ok v246 lifestyle preview');
