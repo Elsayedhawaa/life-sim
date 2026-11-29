@@ -809,15 +809,39 @@ export function tickNpcAutonomyYearly(S) {
     } else if (person.age >= 12 && person.age < 18 && !person.career.monthlyIncomeLocal) {
       person.career.title = 'Secondary Student';
     } else if (person.age >= 18 && person.age < 22 && !person.career.monthlyIncomeLocal) {
-      person.career.title = 'University Student';
-    } else if (person.age === 22 && (!person.career.monthlyIncomeLocal || ['Unemployed', 'Seeking Work', 'University Student'].includes(person.career.title))) {
+      /* v3.2: the 18-22 label follows the actual funded-education record.
+         Only an active parent-funded course (or a completed one, not yet
+         22) makes a university student. Everyone else is a school leaver;
+         before this, every 18-22 NPC was called a university student with
+         no enrollment anywhere. Saves from before this change flip the
+         label once, honestly: no enrollment was ever recorded. */
+      const studying = !!person.parentFundedCourse && !person.parentFundedCourse.paused && person.parentFundedCourse.monthsRemaining > 0;
+      person.career.title = (studying || person.education?.degree) ? 'University Student' : 'School Leaver';
+    } else if (person.age === 22 && (!person.career.monthlyIncomeLocal || ['Unemployed', 'Seeking Work', 'University Student', 'School Leaver'].includes(person.career.title))) {
+      /* v3.2 (GAME DESIGN, disclosed): the schooling the player actually
+         paid for feeds the first job. A completed funded course (the
+         degree) moves pay into a graduate band (x1.35) with a graduate
+         title; six or more prepaid international-school years add a
+         smaller premium (x1.10). Ordinary local schooling is the free
+         default, so an empty schoolHistory is NOT a punishment — the
+         prepaid years are the extra, not the baseline. */
+      const hasDegree = !!person.education?.degree;
+      const intlYears = (person.schoolHistory || []).filter(h => h.tier === 'international').length;
       const entryPay = eraSalary(pCountry.annualSalaryTiers2026.entry / 12, person.residenceCountry, S.year);
-      const mult = 0.75 + (person.traits.ambition / 140);
-      person.career.title = person.vitals.smarts >= 78 ? 'Analyst' : 'Operations Coordinator';
+      let mult = 0.75 + (person.traits.ambition / 140);
+      let path = 'finished school';
+      if (hasDegree) {
+        mult *= 1.35;
+        person.career.title = person.vitals.smarts >= 70 ? 'Graduate Analyst' : 'Graduate Trainee';
+        path = 'graduated with the degree you funded';
+      } else {
+        person.career.title = person.vitals.smarts >= 78 ? 'Analyst' : 'Operations Coordinator';
+        if (intlYears >= 6) { mult *= 1.10; path = 'finished the international schooling you funded'; }
+      }
       person.career.monthlyIncomeLocal = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
       person.career.savingsLocal = Math.round(person.career.monthlyIncomeLocal * 2);
       if (person.role === 'child') {
-        recordJournal(S, `Your ${person.gender === 'f' ? 'daughter' : 'son'} ${person.firstName} graduated and started working as ${withArticle(person.career.title.toLowerCase())} (${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo).`, 'relationship');
+        recordJournal(S, `Your ${person.gender === 'f' ? 'daughter' : 'son'} ${person.firstName} ${path} and started working as ${withArticle(person.career.title.toLowerCase())} (${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo).`, 'relationship');
       }
     } else if (person.age > 22 && person.age < 63 && person.career.monthlyIncomeLocal > 0) {
       indexNpcIncome(S, person); /* era-index before the career raise: pay keeps pace with the price/wage level */
