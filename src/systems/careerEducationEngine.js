@@ -1763,6 +1763,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
   S.career.unemployment = null; /* v2.38 — re-employment ends the benefit */
   S.career.retired = false;
   S.career.job = {
+    id: jobOffer.id, /* v2.45.x - keep the offer id: the family company post marker and the country_track_level ids used to be dropped here */
     employer: jobOffer.employer,
     title: workAuth.partTimeOnly ? `Part-Time ${jobOffer.title}` : jobOffer.title,
     employmentFraction: workAuth.partTimeOnly ? 0.45 : 1,

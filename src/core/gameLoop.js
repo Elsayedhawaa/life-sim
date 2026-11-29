@@ -168,6 +168,28 @@ function migrateV245PpmRebase(S) {
   }
 }
 
+/* v2.45.x — saves that already hold the family company post were hired with a
+   generated manager NPC as boss, so work events (and the old generic dismissal
+   cards) named a stranger inside the family's own firm. Repoint the boss to a
+   living parent, matching what resolvePlace now does at hire. Runs once per
+   save; a post whose boss is already a parent is untouched. */
+function migrateV245FamilyBoss(S) {
+  if (!S || !S.career?.job) return;
+  const famCo = S.familyFortune?.company?.name;
+  const isFamPost = S.career.job.id === 'family_company_post' || (!!famCo && S.career.job.employer === famCo);
+  if (!isFamPost) return;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v245FamilyBoss) return;
+  S.migrations.v245FamilyBoss = true;
+  S.career.job.id = 'family_company_post'; /* old saves lost the marker at hire */
+  const dad = S.people?.[S.relations?.fatherId], mom = S.people?.[S.relations?.motherId];
+  const owner = (dad?.alive && dad) || (mom?.alive && mom) || null;
+  if (owner && S.career.job.bossId !== owner.id) {
+    S.career.job.bossId = owner.id;
+    recordJournal(S, `At ${S.career.job.employer || 'the family company'}, ${owner.firstName} is the one you answer to — it is the family firm.`, 'family');
+  }
+}
+
 export function loadGameFromStorage() {
   try {
     if (typeof localStorage === 'undefined') return null;
@@ -185,6 +207,7 @@ export function loadGameFromStorage() {
       };
       migrateV245HouseRebase(parsed);
       migrateV245PpmRebase(parsed);
+      migrateV245FamilyBoss(parsed);
       const pending = parsed.activeScene;
       parsed.activeScene = restore(pending);
       parsed.sceneQueue = (parsed.sceneQueue || []).map(restore).filter(Boolean);

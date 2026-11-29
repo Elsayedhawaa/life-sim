@@ -637,6 +637,11 @@ export function resolvePlace(S, yes) {
   if (!yes) { recordJournal(S, `You chose your own path. The door at ${f.company.name} stays open.`, 'family'); return { ok: true, taken: false }; }
   if (S.career?.employed && S.career?.job) { recordJournal(S, 'You took another job first, so the family post is not taken. The door stays open.', 'family'); return { ok: false, taken: false }; }
   hireIntoJob(S, companyPost(S, f), { partTimeOnly: false }, {});
+  /* v2.45.x — at the family company your boss is the parent who runs it, so
+     work events name your mother or father, not a generated manager. */
+  const dadP = S.people?.[S.relations?.fatherId], momP = S.people?.[S.relations?.motherId];
+  const ownerP = (dadP?.alive && dadP) || (momP?.alive && momP) || null;
+  if (ownerP && S.career?.job) S.career.job.bossId = ownerP.id;
   f.work.fullSince = S.year; f.work.hiredAbs = S.year * 12 + (S.month || 1); f.work.stint = false;
   recordJournal(S, `You joined ${f.company.name} full time. Each completed year you work there earns service shares, prorated by the months worked.`, 'career');
   return { ok: true, taken: true };
@@ -1377,6 +1382,7 @@ export function buildKeysScene(S) {
   };
 }
 export function restoreKeysScene(S, saved) {
+  if (saved && saved.key === 'family_dismissal' && S.familyFortune?.company && (S.career?.job?.id === 'family_company_post' || S.career?.job?.employer === S.familyFortune.company.name)) return buildFamilyDismissalScene(S);
   return saved && saved.key === 'family_keys' && S.familyFortune?.carOffer ? buildKeysScene(S) : null;
 }
 
@@ -1439,13 +1445,83 @@ export function resolveKeys(S, how) {
   return { how, owned, agreed: how === 'ask' };
 }
 
+/* v2.45.x — The family can end the player's post at the family company.
+   Before this, generic employer-dismissal events fired on the family post with a
+   generated NPC manager as the actor ("your boss, Heba" firing you from your own
+   family's firm). Those events are now gated out (familyPost:false in
+   eventEngine.js), and this scene is the only involuntary way the post ends: a
+   parent does it, in plain words. Leaving cleanup (service-share vesting) stays
+   with checkWorkQuit, which keys off no longer working at the company. */
+export function offerFamilyDismissal(S) {
+  const f = S.familyFortune;
+  if (!f || !f.company || f.inherited) return null;
+  if (S.career?.job?.id !== 'family_company_post' && S.career?.job?.employer !== f.company.name) return null; /* id OR employer: saves from before the id was kept match by name */
+  if (S.activeScene || (S.sceneQueue || []).length) return null;
+  const w = f.work;
+  if (!w || !w.fullSince || w.hiredAbs == null) return null;
+  const nowAbs = S.year * 12 + (S.month || 1);
+  if (nowAbs - w.hiredAbs < 12) return null; /* a year of grace before the family can lose patience */
+  if (w.dismissalGraceUntilAbs != null && nowAbs < w.dismissalGraceUntilAbs) return null; /* promised one more chance, still inside it */
+  const tight = isTightYear(f, S);
+  const perf = Number(S.career.job.performance) || 65;
+  let p = tight ? 0.02 : 0.004;
+  if (perf < 50) p += 0.01;
+  if (hash01(S, 913 + nowAbs) >= p) return null; /* one deterministic draw per month, so a tight year genuinely raises the odds */
+  queueScene(S, buildFamilyDismissalScene(S), true);
+  return true;
+}
+export function buildFamilyDismissalScene(S) {
+  const f = S.familyFortune;
+  const co = f.company.name;
+  const dadP = S.people?.[S.relations?.fatherId], momP = S.people?.[S.relations?.motherId];
+  const parent = (dadP?.alive && dadP) || (momP?.alive && momP) || null;
+  if (!parent) return null;
+  const tight = isTightYear(f, S);
+  const reason = tight
+    ? `${co} has had a hard year, and the family is cutting costs. Your post is one of the cuts.`
+    : `The family has talked it over: they want you to build your own path, not coast on the family name at ${co}.`;
+  return {
+    key: 'family_dismissal', category: 'family', title: 'A hard conversation',
+    text: `${parent.firstName} asks you to sit down after work. ${reason} Your post ends this month. The service shares you have already earned stay yours; no new ones accrue. ${parent.firstName} is clear that this is business, not family: nothing changes between you at home. You can accept it and leave with your head up, or ask for one more chance — but if the answer is no, the conversation is harder next time at the dinner table.`,
+    choices: [
+      { label: 'Accept it and clear your desk', effect: st => resolveFamilyDismissal(st, false) },
+      { label: 'Ask for one more chance', effect: st => resolveFamilyDismissal(st, true) }
+    ]
+  };
+}
+export function resolveFamilyDismissal(S, plead) {
+  const f = S.familyFortune;
+  const co = f?.company?.name || 'the family company';
+  const dadP = S.people?.[S.relations?.fatherId], momP = S.people?.[S.relations?.motherId];
+  const parent = (dadP?.alive && dadP) || (momP?.alive && momP) || null;
+  const endJob = st => { st.career.job = null; st.career.employed = false; st.career.unemployedMonths = 0; };
+  if (!plead) {
+    endJob(S);
+    recordJournal(S, `${parent ? parent.firstName : 'Your family'} ended your post at ${co}. You accepted it and cleared your desk. The service shares you earned stay yours, and nothing changes at home.`, 'family');
+    return { ok: true, kept: false };
+  }
+  /* One more chance: a coin the family flips on how convincing you are. A win
+     buys twelve months with a warning flag; a loss ends the post and costs a
+     little trust with the parent who had to say no twice. */
+  if (hash01(S, 917 + S.year * 12 + (S.month || 1)) < 0.5) {
+    if (f.work) f.work.dismissalGraceUntilAbs = S.year * 12 + (S.month || 1) + 12;
+    if (S.career.job) S.career.job.performance = Math.max(Number(S.career.job.performance) || 65, 55);
+    recordJournal(S, `You asked for one more chance at ${co}, and ${parent ? parent.firstName : 'the family'} gave it: twelve months to prove the post earns its keep. There will not be a third conversation.`, 'family');
+    return { ok: true, kept: true };
+  }
+  endJob(S);
+  if (parent?.rel) parent.rel.trust = Math.max(0, (parent.rel.trust ?? 50) - 4);
+  recordJournal(S, `You asked for one more chance at ${co}, but the answer was no. The post ends. The service shares you earned stay yours; the ask cost a little of ${parent ? parent.firstName : 'the family'}'s patience.`, 'family');
+  return { ok: true, kept: false };
+}
+
 /* The three releases are checked every year; this also covers a birthday that lands mid-year. */
 export function tickFamilyFortuneMonthly(S) {
   { const f0 = hasFortune(S) ? S.familyFortune : null; if (f0) protectParentAssets(S); }
   syncParentAssets(S);
   const f = ensureFamilyFortune(S);
   if (!f) return;
-  checkWorkQuit(S, f); syncSiblingStanding(S, f); syncSiblingAssets(S); syncSiblingCompanies(S); stintSummerCost(S, f); offerPlaceAtTable(S); offerSeedGift(S); offerIntroduction(S); offerWeddingHelp(S); offerDepositHelp(S); offerBigAsk(S); offerSiblingVenture(S); checkVentureMaturity(S, f); offerConnectedInternship(S); tickConnectedInternship(S, f); offerInternConvert(S); deliverSuccessionTalk(S, f);
+  checkWorkQuit(S, f); syncSiblingStanding(S, f); syncSiblingAssets(S); syncSiblingCompanies(S); stintSummerCost(S, f); offerPlaceAtTable(S); offerFamilyDismissal(S); offerSeedGift(S); offerIntroduction(S); offerWeddingHelp(S); offerDepositHelp(S); offerBigAsk(S); offerSiblingVenture(S); checkVentureMaturity(S, f); offerConnectedInternship(S); tickConnectedInternship(S, f); offerInternConvert(S); deliverSuccessionTalk(S, f);
   const age = S.player?.age ?? 0;
   for (const [releaseAge, share] of DIALS.trustRelease) {
     const key = 'at' + releaseAge;

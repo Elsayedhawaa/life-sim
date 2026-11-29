@@ -5933,7 +5933,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_career_restructure',
     category: 'career',
     repeatable: false,
-    gates: {"minAge": 26, "hasJob": true},
+    gates: {"minAge": 26, "hasJob": true, "familyPost": false},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -6961,7 +6961,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_career_fired',
     category: 'career',
     repeatable: false,
-    gates: { requiredPeople: ['boss'],"minAge": 24, "hasJob": true},
+    gates: { requiredPeople: ['boss'],"minAge": 24, "hasJob": true, "familyPost": false},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -6978,7 +6978,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_fired',
         category: 'career',
         title: "You Are Let Go",
-        text: `${bossName} asks you to sit down, and the words come slowly: the company is cutting costs, and your role is gone. You have a month’s pay of ${formatMoney(A, S.country)}, a reference, and a desk to clear by Friday. Simulation: take the package now, or dispute withheld pay through a separate paid claim; either way this job ends.`,
+        text: `${bossName} asks you to sit down, and the words come slowly: the company is cutting costs, and your role is gone. You have a month’s pay of ${formatMoney(A, S.country)}, a reference, and a desk to clear by Friday. Take the package and it is yours today. Or keep your paperwork and claim the unpaid package in court — that costs a retainer and about three months of waiting, and the job ends either way.`,
         choices: [
           {
             label: "Take the package and start again",
@@ -7659,7 +7659,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_career_early_retirement',
     category: 'career',
     repeatable: false,
-    gates: {"minAge": 55, "hasJob": true},
+    gates: {"minAge": 55, "hasJob": true, "familyPost": false},
     build: (S, ctx) => {
       const job=S.career.job;if(!S.career.employed||!job)return null;
       const amount=Math.max(0,Math.round(job.monthlyGross||0))*6,negotiated=Math.round(amount*1.25),id=job.id;

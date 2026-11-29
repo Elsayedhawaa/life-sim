@@ -280,6 +280,15 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
     const has = !!(S.career.employed && S.career.job);
     if (has !== !!g.hasJob) return false;
   }
+  /* v2.45.x — a post at the player's own family company (id 'family_company_post',
+     hired through "A place at the table") is excluded from generic employer
+     events: a generated manager NPC cannot fire you from your family's firm.
+     The family company has its own dismissal path in familyFortune.js. */
+  if (g.familyPost !== undefined) {
+    const isFam = S.career.job?.id === 'family_company_post'
+      || (!!S.familyFortune?.company?.name && !!S.career.job && S.career.job.employer === S.familyFortune.company.name);
+    if (isFam !== !!g.familyPost) return false;
+  }
   if (Array.isArray(g.jobTrackIn)) {
     const j = S.career.job;
     if (!j || !g.jobTrackIn.includes(j.track)) return false;

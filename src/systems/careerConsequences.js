@@ -263,6 +263,10 @@ export function redundancyChance(S, info) {
 export function makeRedundant(S, opts = {}) {
   const job = S?.career?.job;
   if (!S?.career?.employed || !job) return { ok: false, msg: 'You are not employed.' };
+  /* v2.45.x — the family company post is never cut by the generic crisis
+     redundancy roll; the family has its own dismissal scene (familyFortune.js)
+     where a parent does it in plain words. */
+  if (job.id === 'family_company_post') return { ok: false, msg: 'The family company post is handled by the family, not a crisis redundancy.' };
   const info = crisisInfo(S);
   const p = redundancyChance(S, info);
   if (!opts.force && p <= 0) return { ok: false, msg: 'No redundancy risk right now — no crisis, or no warning yet.' };

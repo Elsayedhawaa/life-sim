@@ -18,6 +18,10 @@ const bad=[
  /* v2.37: institutions carry real names (feeBasis discloses the
     budget is not a quote); no placeholder "Fictional" universities. */
  ['src/data/institutions.js',/"name": "[^"]*Fictional/],
+ /* v2.45.x: dismissal cards speak in-world — no "Simulation:" meta or
+    legalese. Consequences belong in plain sentences on the card. */
+ ['src/data/eventsEmploymentDispute.js',/Simulation:|No automatic extra damages/],
+ ['src/data/eventsMoneyHealthCareer.js',/Simulation:/],
 ];
 for(const [f,re] of bad){const m=read(f).match(re);assert.ok(!m,`${f} still has system-voice text: ${m&&m[0]}`);}
 console.log('ok v221 plain prose');
