@@ -2596,7 +2596,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(S.money.loans.some(l=>l.narrativeKind==='payday'))return null;
       const A=eraUsdCost(5000, S.country, S.year),B=eraUsdCost(2000, S.country, S.year);
-      return{key:'ev_money_payday_loan_shop',category:'money',title:'The Loan Shop on the Corner',text:`Fictional game terms: borrow ${formatMoney(A,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',A).balance,S.country)} on the next monthly turn. 20% one-time markup. Missed-payment fees and collections apply.`,choices:[{label:`Borrow ${formatMoney(A,S.country)}`,effect:st=>bookNarrativeLoan(st,'payday',A)},{label:`Borrow ${formatMoney(B,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',B).balance,S.country)}`,effect:st=>bookNarrativeLoan(st,'payday',B)},{label:'Walk away',effect:st=>{}}]};
+      return{key:'ev_money_payday_loan_shop',category:'money',title:'The Loan Shop on the Corner',text:`A shopfront lender offers fast cash, simplified for play: borrow ${formatMoney(A,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',A).balance,S.country)} on the next monthly turn. 20% one-time markup. Missed-payment fees and collections apply.`,choices:[{label:`Borrow ${formatMoney(A,S.country)}`,effect:st=>bookNarrativeLoan(st,'payday',A)},{label:`Borrow ${formatMoney(B,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',B).balance,S.country)}`,effect:st=>bookNarrativeLoan(st,'payday',B)},{label:'Walk away',effect:st=>{}}]};
     },
   },
   {
@@ -11100,7 +11100,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const child=(S.relations.childIds||[]).map(id=>S.people[id]).find(p=>p?.alive&&p.age>=6&&p.age<18&&!(p.schoolEnrollment?.until>S.year*12+S.month));if(!child)return null;
       const local=childSchoolQuote(S,child.id),international=childSchoolQuote(S,child.id,'international');
-      return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a fictional game school in ${getCountry(local.country).name}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
+      return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a modeled private school in ${getCountry(local.country).name}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
     },
   },
   {
@@ -12050,7 +12050,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(!(S.money.narrativeLoanHistory||[]).some(l=>l.narrativeKind==='payday'&&l.settled)||S.money.loans.some(l=>l.narrativeKind==='payday'))return null;
       const A=eraUsdCost(3000, S.country, S.year),B=eraUsdCost(1000, S.country, S.year);
-      return{key:'ev_back_loan_shop_returns_l2',category:'money',title:'Another Loan Shop Offer',text:`Your recorded prior loan is settled. New fictional terms: 20% one-time markup, due next monthly turn. Borrow ${formatMoney(A,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',A).balance,S.country)}.`,choices:[{label:'Borrow the larger amount',effect:st=>bookNarrativeLoan(st,'payday',A)},{label:'Refuse',effect:st=>{}},{label:'Borrow the smaller amount',effect:st=>bookNarrativeLoan(st,'payday',B)}]};
+      return{key:'ev_back_loan_shop_returns_l2',category:'money',title:'Another Loan Shop Offer',text:`Your recorded prior loan is settled. New terms, simplified for play: 20% one-time markup, due next monthly turn. Borrow ${formatMoney(A,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',A).balance,S.country)}.`,choices:[{label:'Borrow the larger amount',effect:st=>bookNarrativeLoan(st,'payday',A)},{label:'Refuse',effect:st=>{}},{label:'Borrow the smaller amount',effect:st=>bookNarrativeLoan(st,'payday',B)}]};
     },
   },
   {

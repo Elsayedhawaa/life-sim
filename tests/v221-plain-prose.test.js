@@ -8,6 +8,13 @@ const bad=[
  ['src/ui/views.js',/Recorded damage ·|No recorded dispute/],
  ['src/systems/recordedDebtPayments.js',/Recorded debt payment/],
  ['src/systems/healthDirectorEngine.js',/game counseling session\. No cure/],
+ /* v2.36: entity names and scene copy must not call themselves
+    fictional/game — disclosure lives in muted notes, not in names
+    that appear inside narrative sentences. */
+ ['src/systems/healthDirectorEngine.js',/fictional counseling|Game Emergency Aid|game emergency aid|fictional emergency aid/],
+ ['src/systems/narrativeLoans.js',/Fictional loan shop|Game student loan|Narrative loan disbursement/],
+ ['src/systems/educationFunding.js',/[Gg]ame student loan|fictional four-year course/],
+ ['src/data/eventsMoneyHealthCareer.js',/Fictional game terms|fictional game school|New fictional terms/],
 ];
 for(const [f,re] of bad){const m=read(f).match(re);assert.ok(!m,`${f} still has system-voice text: ${m&&m[0]}`);}
 console.log('ok v221 plain prose');
