@@ -678,6 +678,12 @@ export function savingsCircleTierName(countryId, tier) {
   return arab ? `Neighborhood Trusted ${word}` : 'Neighborhood Trusted Circle';
 }
 
+/* v2.42 — flavor word for the local currency unit, so ledger copy does not say "pound" to a Germany or Japan life. Singular, lowercase. */
+export function currencyUnitWord(countryId) {
+  const code = (COUNTRIES[countryId]?.currency || 'USD').toUpperCase();
+  return ({ EGP: 'pound', GBP: 'pound', EUR: 'euro', USD: 'dollar', CAD: 'dollar', AUD: 'dollar', SGD: 'dollar', JPY: 'yen', SAR: 'riyal', AED: 'dirham', CHF: 'franc', SEK: 'krona', BRL: 'real', INR: 'rupee', TRY: 'lira' })[code] || 'unit';
+}
+
 export function formatMoney(amount, countryIdOrCurrency = 'egy', compact = false) {
   const n = Number(amount) || 0;
   const sign = n < 0 ? '−' : '';

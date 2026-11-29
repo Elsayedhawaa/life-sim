@@ -55,7 +55,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
 
 import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS } from '../core/schema.js';
 import { fitBannerToCountry } from './countryArt.js';
-import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName } from '../data/countries.js';
+import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord } from '../data/countries.js';
 import { entryDelta, entryCurrencyIsCurrent } from '../core/ledgerCurrency.js';
 import {
   eraLocalCost,
@@ -3887,7 +3887,7 @@ function renderLedgerHistoryHtml(S, uiState = {}) {
   return `
     <div class="card">
       <div class="section-head">
-        <h3>Transaction History — every pound traced</h3>
+        <h3>Transaction History — every ${currencyUnitWord(S.country)} traced</h3>
         <span class="hud-pill mono">Cash: ${esc(formatMoney(S.money.cash, S.country))} · Savings: ${esc(formatMoney(S.money.savings, S.country))}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
@@ -3896,7 +3896,7 @@ function renderLedgerHistoryHtml(S, uiState = {}) {
         `).join('')}
       </div>
       ${shown.length === 0 ? `
-        <p class="muted">No transactions ${filter === 'all' ? 'yet' : 'in this filter'} — every pound you earn or spend will appear here, with the balance it left behind.</p>
+        <p class="muted">No transactions ${filter === 'all' ? 'yet' : 'in this filter'} — every ${currencyUnitWord(S.country)} you earn or spend will appear here, with the balance it left behind.</p>
       ` : `
         <div class="muted">${shown.length} / ${entries.length} transactions</div>
         ${shown.map(e => {
@@ -4372,7 +4372,8 @@ export function renderLifestyleTabHtml(S, uiState = {}) {
     { id: 'appearance', label: 'Face & Tailor Studio' },
     { id: 'shop', label: `Shopping (${SHOP_MEGA_CATALOG.length})` },
     { id: 'pets', label: `Pets & Companions (${(S.pets || []).length})` },
-    { id: 'travel', label: `Trips, Hajj & Umrah (${ALL_VACATIONS.length})` },
+    /* v2.42 — subtab label names Hajj only for Muslim players (card inside is gated the same way); others see a neutral trips label. */
+    { id: 'travel', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? `Trips, Hajj & Umrah (${ALL_VACATIONS.length})` : `Trips & Vacations (${ALL_VACATIONS.length})` },
     { id: 'medical', label: 'Hospitals, LASIK & IVF' },
     { id: 'legal', label: 'Courts & Crime' }
   ].filter(s => ageNow >= (LIFESTYLE_SUB_MIN_AGE[s.id] || 0));

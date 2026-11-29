@@ -97,6 +97,19 @@ function life(country, homeCountry = country) {
   const hC = v.renderLifestyleTabHtml(chr, { lifeSub: 'travel' });
   assert.ok(!hC.includes('Nusuk Hajj'), 'non-Muslim player does not see the pilgrimage card');
   assert.ok(hC.includes('Domestic & World Vacations'), 'vacations still render');
+  assert.ok(hM.includes('Trips, Hajj &amp; Umrah'), 'Muslim subtab label names the pilgrimage');
+  assert.ok(hC.includes('Trips &amp; Vacations'), 'non-Muslim subtab label stays neutral');
+  assert.ok(!hC.includes('Trips, Hajj &amp; Umrah'), 'non-Muslim subtab label does not name Hajj');
+}
+
+/* 6b — ledger copy uses the local currency unit, not "pound" everywhere. */
+{
+  const deu = life('deu');
+  const h = v.renderFinanceTabHtml(deu, { finSub: 'cashflow' });
+  assert.ok(h.includes('every euro traced'), 'Germany reads euros');
+  assert.ok(!h.includes('every pound traced'), 'no GBP flavor outside pound currencies');
+  const egy = life('egy');
+  assert.ok(v.renderFinanceTabHtml(egy, { finSub: 'cashflow' }).includes('every pound traced'), 'Egypt keeps the pound flavor');
 }
 
 /* 7 — remittance panel render: hidden at home, titled to the corridor abroad. */
