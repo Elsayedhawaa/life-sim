@@ -23,6 +23,8 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import {
   eraLocalCost,
   eraUsdCost,
+  priceFactor,
+  usdRate,
   eraSalary,
   convertCurrency,
   goldPricePerGram,
@@ -35,7 +37,7 @@ import {
   housePriceFactor,
 } from '../data/economy.js';
 import { getHousingFor, getCarsForYear, getBanksFor } from '../data/institutions.js';
-import { SHOP_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw } from '../data/megaCarsAndShop.js';
+import { SHOP_MEGA_CATALOG, CARS_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw, fuelPriceUsd2026PerLitre } from '../data/megaCarsAndShop.js';
 import { GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './businessEngine.js';
@@ -299,6 +301,42 @@ export function monthlyAutoInsurancePremium(S) {
   return total;
 }
 
+/* v326 — the car's own catalogue row (mega showroom) when it has one. */
+export function carCatalogRow(car) {
+  return car?.catalogId ? CARS_MEGA_CATALOG.find(c => c.id === car.catalogId) || null : null;
+}
+
+/* v326 — per-model annual depreciation: the catalogue's depreciationPct
+   (real spread 10-20%/yr across the 1,111 rows). Cars from older
+   catalogues carry no figure and keep the old flat 11% (disclosed
+   fallback). */
+export function carDepreciationPct(car) {
+  const pct = Number(carCatalogRow(car)?.depreciationPct);
+  return pct > 0 ? pct : 11;
+}
+
+/* v326 — monthly fuel cost from the car's own mpg. GAME DESIGN anchors,
+   all disclosed: 12,000 km driven per year; mpg is the catalogue's US
+   figure converted to km/L; pre-catalogue cars without an mpg figure use
+   28 mpg (typical mid-2010s fleet average); EVs pay 35% of an equivalent
+   30-mpg petrol car's cost (home-charging electricity vs petrol per km —
+   game rule). Pump price: FUEL_PRICE_USD_2026_PER_LITRE (approximate
+   late-2025 anchors) deflated by US CPI only and converted at the year's
+   exchange rate — petrol is a globally traded commodity, so the local
+   cost-of-living basket discount (eraUsdCost) would under-price it
+   severalfold (checked against 2010 Egypt: real 92-octane ~1.85 EGP/L;
+   this path gives ~1.6 EGP/L, the basket path ~0.27). Disclosed
+   simplification: no oil-price shocks, pump price tracks US CPI. */
+export function monthlyCarFuelCost(S, car) {
+  const row = carCatalogRow(car);
+  const kmPerMonth = 12000 / 12;
+  const priceL = fuelPriceUsd2026PerLitre(S.country) * priceFactor('usa', S.year) * usdRate(S.country, S.year);
+  if (row?.ev) return Math.max(1, Math.round(kmPerMonth / (30 * 1.609344 / 3.785411784) * priceL * 0.35));
+  const mpg = Number(row?.mpg) > 0 ? Number(row.mpg) : 28;
+  const kmPerL = mpg * 1.609344 / 3.785411784;
+  return Math.max(1, Math.round(kmPerMonth / kmPerL * priceL));
+}
+
 /* ONE car-purchase core (D2): both catalogues price the car their own way,
    then finish here — licence gate, cash/loan, record, happiness, journal. */
 export function finalizeCarPurchase(S, car, opts = {}) {
@@ -468,10 +506,13 @@ export function tickAssetsAnnually(S) {
   for (const car of S.cars) {
     car.condition = clamp((car.condition ?? 95) - 5, 20, 100);
     const inf = Math.max(0, inflationRate(S.country, S.year) / 100);
-    /* Cars depreciate ~10% in real terms per year, partially offset in nominal high-inflation regimes */
+    /* v326 — per-model depreciation: the catalogue's depreciationPct
+       replaces the old flat 11% (carDepreciationPct keeps 11% as the
+       fallback for pre-catalogue cars). Same nominal high-inflation
+       offset as before. */
     car.valueLocal = Math.max(
       Math.round(eraLocalCost(800, S.country, S.year)),
-      Math.round(car.valueLocal * (1 - 0.11 + inf * 0.65))
+      Math.round(car.valueLocal * (1 - carDepreciationPct(car) / 100 + inf * 0.65))
     );
   }
 }
@@ -862,7 +903,7 @@ export function settleHouseholdMonth(S) {
   if (!S || S.player.age < 18) return;
 
   const cObj = getCountry(S.country);
-  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0 };
+  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0 };
   let netDelta = 0;
   /* v2.15 W2 — this month's pension amounts, captured in §1 from the
      pay that actually landed and accrued into the pot at the end of
@@ -1424,6 +1465,11 @@ export function settleHouseholdMonth(S) {
 
   for (const car of S.cars) {
     { const up = Math.round(car.monthlyUpkeep || 0); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) monthlyLiving += up; } /* family-covered upkeep comes out of the fund, never from nowhere */
+    /* v326 — fuel from the car's own mpg (monthlyCarFuelCost). Billed
+       through its own bucket (not monthlyLiving) so the recap shows it
+       once, matching v324/v325. The family fund covers it under the same
+       rule as maintenance upkeep. */
+    { const fuel = monthlyCarFuelCost(S, car); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, fuel))) { netDelta -= fuel; summary.carFuel += fuel; } }
   }
 
   // The funding shown before enrollment is the funding used for billing.
@@ -1600,6 +1646,7 @@ export function settleHouseholdMonth(S) {
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.service) walletMove(S, -summary.service, `Home service charges (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.autoIns) { const _t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]; walletMove(S, -summary.autoIns, S.autoInsFined ? `Car insurance + uninsured-driving fine (${S.month}/${S.year})` : `Car insurance — ${_t ? _t.label : 'No insurance'} on ${S.cars.length} car${S.cars.length > 1 ? 's' : ''} (${S.month}/${S.year})`, 'monthly_settlement'); S.autoInsFined = false; }
+  if (summary.carFuel) walletMove(S, -summary.carFuel, `Car fuel (${S.month}/${S.year})`, 'monthly_settlement');
   const ccSettle = S.money._childcareSettle; S.money._childcareSettle = null;
   if (summary.living - bizSettleCosts - (ccSettle?.amount || 0)) walletMove(S, -(summary.living - bizSettleCosts - (ccSettle?.amount || 0)), `Monthly living costs (${S.month}/${S.year})`, 'monthly_settlement');
   if (ccSettle) walletMove(S, -ccSettle.amount, `Nursery / childcare for ${ccSettle.kids} child${ccSettle.kids > 1 ? 'ren' : ''} under 6 — both parents working (${S.month}/${S.year})`, 'monthly_settlement');
