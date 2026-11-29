@@ -739,6 +739,15 @@ export function renderLifeTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const cObj = getCountry(S.country);
 
+  /* v2.10 — the Timeline is headed by the current chapter, not a month
+     label. The chapter is derived from live state every render, and a
+     change writes one milestone journal line (noteChapterChange).
+     W108: this runs BEFORE topHtml is built because a chapter change can
+     queue the reflection scene (noteChapterChange -> queueReflectionScene);
+     detecting the change after topHtml rendered an empty scene frame for
+     one paint (played defect in QA). */
+  const chapter = getCurrentChapter(S);
+  noteChapterChange(S, chapter);
   let topHtml = '';
   if (S.gameOver) {
     topHtml = renderLegacyScreenHtml(S);
@@ -898,11 +907,6 @@ export function renderLifeTabHtml(S, uiState = {}) {
   }
 
   const timelineBanner = pickDynamicBanner(S, 'life');
-  /* v2.10 — the Timeline is headed by the current chapter, not a month
-     label. The chapter is derived from live state every render, and a
-     change writes one milestone journal line (noteChapterChange). */
-  const chapter = getCurrentChapter(S);
-  noteChapterChange(S, chapter);
   const seasonLabel = chapter.name;
   const bannerHtml = !S.gameOver
     ? renderEditorialBannerHtml(timelineBanner, `${cObj.name} · ${S.year} · ${eraNameForYear(S.year)} (${seasonLabel})`)

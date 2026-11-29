@@ -1,3 +1,4 @@
+import { queueReflectionScene } from './lifeReflection.js';
 import{buildWaterDamageScene}from'./homeWaterDamage.js';
 /* ============================================================================
    World Life Complete Edition — Deep Narrative, Psychological & Cultural Library
@@ -972,6 +973,13 @@ export function noteChapterChange(S, chapter) {
   if (S._chapterId === chapter.id) return false;
   S._chapterId = chapter.id;
   recordJournal(S, `A new chapter begins: ${chapter.name}. ${chapter.meaning}`, 'milestone');
+  /* W108: the chapter change is the one honest trigger for the reflection
+     scene, and this function is the single place a change is recorded
+     (gameLoop turn end and the Timeline render both call it). Queueing
+     here means the render path cannot consume the transition silently.
+     Gates live in queueReflectionScene (age 40+, recorded evidence,
+     one per chapter). */
+  try { queueReflectionScene(S, chapter); } catch (_) {}
   return true;
 }
 

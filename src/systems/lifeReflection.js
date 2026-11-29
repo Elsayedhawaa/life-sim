@@ -15,6 +15,7 @@
 export function computeLifeReflection(S){
   const people=Object.values(S.people||{}).filter(p=>p&&p.id!=='player');
   const friendIds=new Set(S.relations?.friendIds||[]);
+  const lapsedIds=[];
   let showedUp=0,letDown=0,closeBonds=0,lapsed=0,lost=0;
   const now=S.year*12+(S.month||1);
   for(const p of people){
@@ -32,7 +33,7 @@ export function computeLifeReflection(S){
         const drifted=p.rel?.driftState==='drifting'||p.rel?.driftState==='noticed';
         const known=p.rel?.lastContactYear&&!p.rel?.lastContactUnknown;
         const months=known?now-(p.rel.lastContactYear*12+(p.rel.lastContactMonth||1)):null;
-        if(drifted||(months!==null&&months>=24))lapsed++;
+        if(drifted||(months!==null&&months>=24)){lapsed++;lapsedIds.push(p.id);}
       }
     }else if((p.rel?.affection||0)>=60||['father','mother','sibling','child','spouse','friend'].includes(p.role))lost++;
   }
@@ -47,5 +48,85 @@ export function computeLifeReflection(S){
     if(closeBonds>=2)threads.push({id:'solitude',title:'A life lived unmarried, not unloved.',detail:'No spouse or children on record, and real close bonds besides — chosen solitude, not isolation.'});
     else if(lapsed>=2||letDown>=2)threads.push({id:'isolation',title:'Your circle has been narrowing.',detail:'Few close bonds, and quiet or strained relationships on record.'});
   }
-  return{threads,hasRecords:showedUp+letDown+lost>0||closeBonds>0};
+  return{threads,lapsedIds,hasRecords:showedUp+letDown+lost>0||closeBonds>0};
+}
+
+
+/* ---------------------------------------------------------------------------
+   W108 slice 2 — the reflection SCENE at a life-stage transition.
+   The Looking-back card mirrors; this scene lets the player ANSWER the mirror
+   once per chapter (40+), with choices that change real state:
+   - "Call the friends who drifted" reuses the drift system's own reach-out
+     (socialEnergy cost, honest journal when energy runs out) — the reflection
+     IS the contact, no new repair mechanic invented.
+   - "Write it down" / "look ahead" record a resolution on S.reflections
+     (year, chapter, thread ids, choice) so later-life reflection can quote
+     what the player decided — data for the next slice, journalled now.
+   Stat nudges (+2 happiness / -2 stress on write-it-down, -1 stress on
+   look-ahead) are GAME DESIGN, small, and disclosed here.
+   Gates: chapter change (fired from gameLoop where noteChapterChange reports
+   the change), age 40+, recorded evidence exists. One per chapter
+   (baseId keyed by chapter id, maxPerLife 1); titles carry the chapter name
+   so the D3 title cap (3/life) cannot strand a later chapter's scene. */
+import { queueScene, recordJournal } from '../core/schema.js';
+import { clamp } from '../core/rng.js';
+import { reachOutToDriftingFriend } from './socialEnergy.js';
+
+export function queueReflectionScene(S, chapter) {
+  if (!S || !chapter || (S.player?.age || 0) < 40) return false;
+  const r = computeLifeReflection(S);
+  if (!r.hasRecords) return false;
+  return queueScene(S, buildReflectionScene(S, chapter, r));
+}
+
+function buildReflectionScene(S, chapter, r) {
+  const names = r.lapsedIds.map(id => S.people[id]?.firstName).filter(Boolean);
+  const lapsedLine = r.lapsedIds.length
+    ? ` ${names.slice(0, 2).join(' and ')}${r.lapsedIds.length > 2 ? ` and ${r.lapsedIds.length - 2} more` : ''} drifted out of touch.`
+    : '';
+  const lines = r.threads.map(t => t.title).join(' ');
+  return {
+    key: `life_reflection_${chapter.id}_${S.year}`,
+    baseId: `life_reflection_${chapter.id}`,
+    maxPerLife: 1,
+    category: 'milestone',
+    title: `Looking back — ${chapter.name}`,
+    text: `A new chapter begins, and the one behind you is on the record. ${lines}${lapsedLine} What do you do with that?`,
+    choices: [
+      ...(r.lapsedIds.length ? [{
+        label: `Call the ${r.lapsedIds.length === 1 ? 'friend' : 'friends'} who drifted (${r.lapsedIds.length})`,
+        effect: (st) => {
+          for (const id of r.lapsedIds) {
+            const p = st.people[id];
+            if (p?.alive) reachOutToDriftingFriend(st, p);
+          }
+          recordLifeResolution(st, chapter, r, 'reconnect');
+        }
+      }] : []),
+      {
+        label: 'Write down what these years taught you',
+        effect: (st) => {
+          st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2, 0, 100);
+          st.player.vitals.stress = clamp(st.player.vitals.stress - 2, 0, 100);
+          recordJournal(st, `You sat with what the record of your years shows and wrote it down. It reads like a life, not a verdict.`, 'milestone');
+          recordLifeResolution(st, chapter, r, 'reflect');
+        }
+      },
+      {
+        label: 'Close the book on it and look ahead',
+        effect: (st) => {
+          st.player.vitals.stress = clamp(st.player.vitals.stress - 1, 0, 100);
+          recordJournal(st, `You closed the book on the last stretch of your life and looked ahead to ${chapter.name}.`, 'milestone');
+          recordLifeResolution(st, chapter, r, 'forward');
+        }
+      }
+    ]
+  };
+}
+
+function recordLifeResolution(S, chapter, r, choice) {
+  (S.reflections ??= []).push({
+    year: S.year, month: S.month, chapterId: chapter.id, choice,
+    threads: r.threads.map(t => t.id)
+  });
 }
