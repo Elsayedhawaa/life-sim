@@ -998,9 +998,9 @@ function dismissForCause(S) {
     walletMove(S, severance, `Severance after dismissal — ${employer}`, 'career');
   }
   if (noticePay > 0) {
-    walletMove(S, noticePay, `Notice pay in lieu after dismissal — ${employer} (${noticeMonths} month(s), ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
+    walletMove(S, noticePay, `Notice pay in lieu after dismissal — ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
   }
-  recordJournal(S, `Dismissed from ${employer} after three formal warnings — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month(s))` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'modelled practice'}). Your reference will say you were dismissed.`, 'career');
+  recordJournal(S, `Dismissed from ${employer} after three formal warnings — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'modelled practice'}). Your reference will say you were dismissed.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */

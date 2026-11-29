@@ -283,7 +283,7 @@ export function makeRedundant(S, opts = {}) {
   S.career.job = null;
   S.career.unemployedMonths = 0;
   if (severance > 0) walletMove(S, severance, `Severance after redundancy — ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
-  if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu — ${employer} (${noticeMonths} month(s), ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
+  if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu — ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
   /* v2.38 — unemployment insurance starts after an involuntary loss with
      >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
      Resignation and dismissal-for-cause never create this record. */
@@ -301,7 +301,7 @@ export function makeRedundant(S, opts = {}) {
     }
   }
   shiftVitals(S, { stress: 10, happiness: -8 });
-  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance (${severanceMonths} months' pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month(s))` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
+  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance (${severanceMonths} months' pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
   const scene=buildRedundancyScene(S,{employer,title,severance,severanceMonths,noticePay,noticeMonths,country:S.country,year:S.year,month:S.month});
   /* Same employer, same year, second redundancy: the scene has a
      fixed title ("Made Redundant at X"), so a second queue would
@@ -659,7 +659,7 @@ export function buildRedundancyScene(S,q){
     maxPerLife: 3,
     category: 'career',
     title: `Made Redundant at ${employer}`,
-    text: `${employer} called you in today. The crisis has cut their work, and your role is gone — ${title}, finished at the end of the month. ${[severance > 0 ? `They pay ${formatMoney(severance, country)} severance (${severanceMonths} months' pay)` : '', noticePay > 0 ? `${severance > 0 ? 'plus' : 'They pay'} ${formatMoney(noticePay, country)} notice pay in lieu (${noticeMonths || 0} month(s))` : ''].filter(Boolean).join(' ') || 'There is no severance under local rules.'} The pay cheques stop now, but the mortgage, the family and the visa do not.`,
+    text: `${employer} called you in today. The crisis has cut their work, and your role is gone — ${title}, finished at the end of the month. ${[severance > 0 ? `They pay ${formatMoney(severance, country)} severance (${severanceMonths} months' pay).` : '', noticePay > 0 ? `${severance > 0 ? 'Plus' : 'They pay'} ${formatMoney(noticePay, country)} notice pay in lieu (${noticeMonths || 0} month${noticeMonths === 1 ? '' : 's'}).` : ''].filter(Boolean).join(' ') || 'There is no severance under local rules.'} The pay cheques stop now, but the mortgage, the family and the visa do not.`,
     redundancySnapshot:q,
     choices: [
       {
