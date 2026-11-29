@@ -71,7 +71,7 @@
 import { V1_ACHIEVEMENTS, ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { computeNetWorthLocal, recordJournal } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
-import { convertCurrency } from '../data/economy.js';
+import { convertCurrency, costLevelVsUsa } from '../data/economy.js';
 import { getMergedCareerTracks } from '../systems/careerEducationEngine.js';
 
 /* XP per achievement. Levels (cumulative XP): L1 0, L2 100, L3 250, L4 450,
@@ -152,12 +152,47 @@ function marriedYears(S, couple) {
   return (Number(S.year) - Number(entry.year)) + ((Number(S.month || 1) - m) / 12);
 }
 
-function netWorthInEgp(S) {
+/* v2.41 — wealth milestones: a million of WHAT? The old trigger converted
+   net worth to EGP at market FX, so "First Million" fired at about
+   18,000 CHF / 17,900 USD — a few months of ordinary saving in a rich
+   country, no milestone at all. The threshold is now the local
+   PURCHASING-POWER equivalent of the EGP amount, using the game's own 2026
+   basket ratio (costLevelVsUsa), the same convention as eraUsdCost:
+   1M EGP of Egyptian purchasing power is about $187k in the USA, 122k EUR
+   in Germany, 188k CHF in Switzerland, 13.8M JPY in Japan. Egypt is
+   unchanged at exactly 1M EGP. */
+export function wealthMilestoneThresholdLocal(S, egpAmount) {
   try {
-    return convertCurrency(computeNetWorthLocal(S), S.country, 'egy', S.year);
-  } catch (_) {
-    return computeNetWorthLocal(S);
-  }
+    const clE = costLevelVsUsa('egy');
+    const clC = costLevelVsUsa(S.country);
+    if (clE > 0 && clC > 0) return convertCurrency(egpAmount, 'egy', S.country, S.year) * (clC / clE);
+  } catch (_) {}
+  return convertCurrency(egpAmount, 'egy', S.country, S.year);
+}
+
+/* v2.41 — milestone texts that named EGP or Egypt for every country now
+   speak in the player's own currency / home country. Thresholds and
+   tracking stay in EGP-equivalent internally; only the wording changes. */
+export function achievementDescFor(S, id) {
+  const def = achievementById(id);
+  if (!def) return '';
+  const c = S?.country;
+  try {
+    if (id === 'first_million' || id === 'ten_million') {
+      const egp = id === 'first_million' ? 1_000_000 : 10_000_000;
+      if (c === 'egy') return `Saved ${egp.toLocaleString('en-US')} EGP.`;
+      const local = Math.round(wealthMilestoneThresholdLocal(S, egp));
+      return `Net worth passed ${formatMoney(local, c)} — the local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
+    }
+    if (id === 'helped_family' && c && c !== 'egy') {
+      const local = Math.round(convertCurrency(500_000, 'egy', c, S?.year));
+      return `Sent home the equivalent of 500,000 EGP (about ${formatMoney(local, c)}) to family.`;
+    }
+    if (id === 'bought_apartment_egy' && S?.homeCountry && S.homeCountry !== 'egy') {
+      return 'Bought property in Egypt.';
+    }
+  } catch (_) {}
+  return def.desc;
 }
 
 function isTopOfTrack(S) {
@@ -285,8 +320,8 @@ const CONDITIONS = {
   married: S => marriedCouples(S).length > 0,
   first_child: S => (S?.relations?.childIds || []).length > 0,
   three_children: S => (S?.relations?.childIds || []).length >= 3,
-  first_million: S => netWorthInEgp(S) >= 1000000,
-  ten_million: S => netWorthInEgp(S) >= 10000000,
+  first_million: S => computeNetWorthLocal(S) >= wealthMilestoneThresholdLocal(S, 1000000),
+  ten_million: S => computeNetWorthLocal(S) >= wealthMilestoneThresholdLocal(S, 10000000),
   bought_apartment_egy: S => (S?.housing?.properties || []).some(p => p && p.country === 'egy'),
   /* v2.16 W2 — lived abroad once (tracked in scanTravel) and back home now. */
   returned_home: S => !!S?.progress?._livedAbroad && !!S?.country && !!S?.homeCountry && S.country === S.homeCountry,
@@ -370,7 +405,7 @@ function grant(S, progress, id) {
   if (progress.achievements.some(a => a && a.id === id)) return false;
   progress.achievements.push({ id, year: S.year, month: S.month });
   try {
-    recordJournal(S, `Milestone — ${def.label}: ${def.desc}`, 'milestone');
+    recordJournal(S, `Milestone — ${def.label}: ${achievementDescFor(S, id)}`, 'milestone');
   } catch (_) {}
   return true;
 }
@@ -447,7 +482,7 @@ export function getProgress(S) {
   const xp = totalXp(progress.achievements);
   const level = levelForXp(xp);
   const earned = progress.achievements
-    .map(a => ({ ...(achievementById(a.id) || { id: a.id, label: a.id, desc: '' }), year: a.year, month: a.month, xp: xpForAchievement(a.id) }))
+    .map(a => ({ ...(achievementById(a.id) || { id: a.id, label: a.id, desc: '' }), desc: achievementDescFor(S, a.id), year: a.year, month: a.month, xp: xpForAchievement(a.id) }))
     .sort((a, b) => (a.year - b.year) || (a.month - b.month));
   const nextDef = (V1_ACHIEVEMENTS || []).find(d => d && d.id
     && !progress.achievements.some(a => a && a.id === d.id));
@@ -460,7 +495,7 @@ export function getProgress(S) {
     earned,
     total: (V1_ACHIEVEMENTS || []).length,
     next: nextDef ? {
-      id: nextDef.id, label: nextDef.label, desc: nextDef.desc,
+      id: nextDef.id, label: nextDef.label, desc: achievementDescFor(S, nextDef.id),
       icon: nextDef.icon || '', xp: xpForAchievement(nextDef.id)
     } : null
   };
