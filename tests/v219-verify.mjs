@@ -82,11 +82,15 @@ await import('../src/main.js');
 /* ================= §0.1 the scenes drop is drift, not a dead scene ================= */
 section('§0.1 the 146-vs-151 scenes drop is traced to drift');
 {
-  const out = execFileSync('node', ['tests/coherence_suite.mjs'], { encoding: 'utf8', timeout: 600000 });
-  const min = Number((out.match(/"minDistinctScenes68Yr":\s*(\d+)/) || [])[1]);
-  const defects = Number((out.match(/"totalDefects":\s*(\d+)/) || [])[1]);
-  check('coherence min distinct scenes has not dropped below the traced 146 floor (now higher as scenes were added)', min >= 146, `got ${min}`);
-  check('coherence totalDefects is 0', defects === 0, `got ${defects}`);
+  /* v2.42 split (approved by main): the coherence exec moved OUT of this
+     suite into its own long slot. The 30-life birth-to-52 matrix alone costs
+     ~24s on a single core, which made v219-verify ~39s and unreliable inside
+     a 25s budget. The matrix itself is unchanged; run the long slot with:
+         node tests/coherence_suite.mjs
+     and require minDistinctScenes68Yr >= 146 and totalDefects === 0.
+     What stays here is a cheap guard that the long slot is intact. */
+  const coh = readFileSync('tests/coherence_suite.mjs', 'utf8');
+  check('coherence long slot intact: 30-life matrix present (run standalone: node tests/coherence_suite.mjs)', /for \(let i = 0; i < 30; i\+\+\)/.test(coh) && coh.includes('minDistinctScenes68Yr') && coh.includes('totalDefects'), 'matrix markers present');
   const data = readFileSync('src/data/eventsMoneyHealthCareer.js', 'utf8')
     + readFileSync('src/systems/careerConsequences.js', 'utf8')
     + readFileSync('src/systems/storyLibrary.js', 'utf8')
