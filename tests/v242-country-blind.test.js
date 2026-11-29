@@ -100,6 +100,12 @@ function life(country, homeCountry = country) {
   assert.ok(hM.includes('Trips, Hajj &amp; Umrah'), 'Muslim subtab label names the pilgrimage');
   assert.ok(hC.includes('Trips &amp; Vacations'), 'non-Muslim subtab label stays neutral');
   assert.ok(!hC.includes('Trips, Hajj &amp; Umrah'), 'non-Muslim subtab label does not name Hajj');
+  /* domestic-first: a German life sees German destinations before Egypt's */
+  const hDeu = v.renderLifestyleTabHtml(life('deu'), { lifeSub: 'travel' });
+  const iDeu = hDeu.search(/Bavaria|Black Forest|Berlin|Germany/i);
+  const iEgy = hDeu.search(/Sharm El Sheikh|North Coast \(Sahel\)/i);
+  assert.ok(iDeu > -1, 'German destinations render for a German life');
+  assert.ok(iEgy === -1 || iDeu < iEgy, 'domestic destinations lead the list');
 }
 
 /* 6b — ledger copy uses the local currency unit, not "pound" everywhere. */
