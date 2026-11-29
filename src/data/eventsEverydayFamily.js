@@ -6992,6 +6992,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const frName = nm(p.friend, 'a close friend');
       return {
         key: 'ev_friend_borrow_car', category: 'friends',
+        eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Asks to Borrow Your Car`,
         text: `${frName} needs to move a wardrobe across town this weekend and asks if they can borrow your car. They promise to bring it back with fuel and in one piece — and they have borrowed it twice before without incident.`,
         choices: [
@@ -7010,15 +7011,19 @@ export const EVENTS_EVERYDAY_FAMILY = [
     },
   },
   {
+    /* W123: they can only bring YOUR car back scratched if you
+       actually lent it (afterChoices [0]) — driving them yourself
+       grows no crash. Friend pinned from the borrow scene. */
     id: 'ev_friend_crashes_car',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, hasCar: true, afterEvent: 'ev_friend_borrow_car', afterEventMinTurns: 3 },
+    gates: { requiredPeople: ['friend'], minAge: 20, hasCar: true, afterEvent: 'ev_friend_borrow_car', afterChoices: [0], afterEventMinTurns: 3 },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
       const repair = cost(S, 800);
       return {
         key: 'ev_friend_crashes_car', category: 'friends',
+        eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Scratched Your Car`,
         text: `${frName} brings your car back with a long scratch down the passenger door and a dent you cannot miss. They are already apologising before they have even turned the engine off — it was a narrow street, a parked van, a moment of bad luck.`,
         choices: [
@@ -7443,6 +7448,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
     },
   },
   {
+    /* W123: this used to NARRATE a loan that never left the wallet and
+       a later resurface that repaid a fresh random amount — money from
+       nothing. Now the root is the actual request (the loan is the
+       recorded choice), the disappearance is the _l1 gated on the
+       recorded outflow, and the resurface repays the RECORDED amount
+       through the loan ledger. Writing the debt off settles it, and a
+       settled debt never resurfaces. Old saves recorded no cashDelta
+       for this event, so loanOutstanding keeps every sequel dormant
+       there — no invented receivables (disclosed). */
     id: 'ev_friend_borrows_disappears',
     category: 'friends',
     gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
@@ -7452,50 +7466,90 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const loan = cost(S, 1500);
       return {
         key: 'ev_friend_borrows_disappears', category: 'friends',
-        title: `${frName} Borrows Money — Then Vanishes`,
-        text: `${frName} borrows ${formatMoney(loan, S.country)} from you for an emergency, promises to pay it back in a month — and then disappears. No calls, no messages, no sign of them. The month passes, then another, and the friendship starts to feel like a price you paid.`,
+        eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
+        title: `${frName} Needs to Borrow Money`,
+        text: `${frName} is at your door with an emergency and no one else to ask: ${formatMoney(loan, S.country)}, paid back in a month, they promise. You have known them long enough to want to say yes — and long enough to wonder.`,
         choices: [
-          { label: 'Write it off and write them off too', effect: (st) => {
-              if (p.friend) rememberDeed(st, p.friend, 'broke_promise', 'Borrowed money and vanished.', { affection: -15, trust: -15, resentment: 12 });
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness - 5);
-              st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
-              recordJournal(st, `${frName} borrowed ${formatMoney(loan, st.country)} and vanished; you wrote off the money and the friendship.`, 'friends');
+          { label: `Lend the ${formatMoney(loan, S.country)}`, effect: (st) => {
+              walletMove(st, -loan, `Loan to ${frName}`, 'money');
+              if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Lent them money for an emergency.', { affection: 8, trust: 8 });
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
+              recordJournal(st, `You lent ${frName} ${formatMoney(loan, st.country)} for an emergency; they promised it back within a month.`, 'friends');
           } },
-          { label: 'Keep trying to reach them — something might be wrong', effect: (st) => {
-              if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Kept trying to reach them after they vanished.', { affection: 3, trust: 4 });
-              st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
-              recordJournal(st, `${frName} borrowed money and vanished; you kept trying to reach them, worried something was wrong.`, 'friends');
+          { label: 'Refuse — it is too much to risk', effect: (st) => {
+              if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Refused them an emergency loan.', { affection: -5, trust: -4, resentment: 4 });
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+              recordJournal(st, `${frName} asked to borrow ${formatMoney(loan, st.country)} for an emergency and you refused.`, 'friends');
           } },
         ],
       };
     },
   },
   {
-    id: 'ev_friend_disappears_resurface',
+    /* W123: the disappearance only follows a RECORDED loan still on the
+       books (afterChoices [0] + loanOutstanding). */
+    id: 'ev_friend_borrows_disappears_l1',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_borrows_disappears', afterEventMinTurns: 6 },
+    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_borrows_disappears', afterChoices: [0], afterEventMinTurns: 2, loanOutstanding: { event: 'ev_friend_borrows_disappears', minMonths: 1 } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
-      const owed = cost(S, 1500);
+      const amount = Math.max(1, loanFromOutcome(S, 'ev_friend_borrows_disappears')?.amount || 0);
+      return {
+        key: 'ev_friend_borrows_disappears_l1', category: 'friends',
+        eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
+        title: `${frName} Has Vanished`,
+        text: `The month ${frName} promised to pay back the ${formatMoney(amount, S.country)} has passed, and then another. No calls, no messages, no sign of them. The friendship starts to feel like a price you paid.`,
+        choices: [
+          { label: 'Write it off and write them off too', effect: (st) => {
+              settleLoan(st, 'ev_friend_borrows_disappears', 'written_off');
+              if (p.friend) rememberDeed(st, p.friend, 'broke_promise', 'Borrowed money and vanished.', { affection: -15, trust: -15, resentment: 12 });
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness - 5);
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
+              recordJournal(st, `${frName} borrowed ${formatMoney(amount, st.country)} and vanished; you wrote off the money and the friendship.`, 'friends');
+          } },
+          { label: 'Keep trying to reach them — something might be wrong', effect: (st) => {
+              if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Kept trying to reach them after they vanished.', { affection: 3, trust: 4 });
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
+              recordJournal(st, `${frName} vanished owing you ${formatMoney(amount, st.country)}; you kept trying to reach them, worried something was wrong.`, 'friends');
+          } },
+        ],
+      };
+    },
+  },
+  {
+    /* W123: the resurface repays the RECORDED loan, and only while it
+       is still outstanding — a written-off debt never walks back
+       through the door. All three choices settle the ledger. */
+    id: 'ev_friend_disappears_resurface',
+    category: 'friends',
+    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_borrows_disappears_l1', afterEventMinTurns: 6, loanOutstanding: { event: 'ev_friend_borrows_disappears', minMonths: 4 } },
+    build: (S, ctx) => {
+      const p = live(S, ctx);
+      const frName = nm(p.friend, 'a close friend');
+      const owed = Math.max(1, loanFromOutcome(S, 'ev_friend_borrows_disappears')?.amount || 0);
       return {
         key: 'ev_friend_disappears_resurface', category: 'friends',
+        eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Resurfaces`,
         text: `Out of nowhere, ${frName} is standing at your door — thinner, older, and ashamed. They apologise for disappearing: things fell apart, they were too embarrassed to face you, and they have come to pay back the ${formatMoney(owed, S.country)} they owe you. Every note of it.`,
         choices: [
           { label: 'Take the money and forgive them', effect: (st) => {
               walletMove(st, owed, `Loan repaid by ${frName}`, 'money');
+              settleLoan(st, 'ev_friend_borrows_disappears', 'repaid');
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Came back and repaid the loan.', { affection: 10, trust: 11, resentment: -10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `${frName} resurfaced after a year away and paid back the ${formatMoney(owed, st.country)} they owed you. You forgave them.`, 'friends');
           } },
           { label: 'Refuse the money — the friendship is what mattered', effect: (st) => {
+              settleLoan(st, 'ev_friend_borrows_disappears', 'forgiven');
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Came back to repay; you refused the money.', { affection: 13, trust: 12, resentment: -12 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               recordJournal(st, `${frName} resurfaced to repay what they owed; you refused the money — the friendship is what mattered.`, 'friends');
           } },
           { label: 'Tell them it is too late — the friendship is over', effect: (st) => {
               walletMove(st, owed, `Loan repaid by ${frName}`, 'money');
+              settleLoan(st, 'ev_friend_borrows_disappears', 'repaid_too_late');
               if (p.friend) rememberDeed(st, p.friend, 'broke_promise', 'Came back too late; the friendship is over.', { affection: -10, trust: -8, resentment: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `${frName} resurfaced to repay the money; you took it and told them the friendship is over.`, 'friends');
@@ -8011,9 +8065,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
     },
   },
   {
+    /* W123: the repair bill only arrives if the scratch was forgiven
+       unpaid (afterChoices [0]) — if they already paid, no second
+       bill. */
     id: 'ev_friend_crashes_car_l2',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, hasCar: true, afterEvent: 'ev_friend_crashes_car', afterEventMinTurns: 3 },
+    gates: { requiredPeople: ['friend'], minAge: 20, hasCar: true, afterEvent: 'ev_friend_crashes_car', afterChoices: [0], afterEventMinTurns: 3 },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'your friend');
@@ -8079,7 +8136,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_disappears_resurface_l2',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_disappears_resurface', afterEventMinTurns: 6 },
+    /* W123: "back for good" only follows forgiveness — never the
+       friendship-is-over branch. */
+    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_disappears_resurface', afterChoices: [0, 1], afterEventMinTurns: 6 },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'your friend');
