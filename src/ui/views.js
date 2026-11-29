@@ -53,6 +53,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
    100% of V1's Deep Catalogs + 50% Researched Expansion + 3D & BitLife Visuals.
    ========================================================================== */
 
+import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS } from '../core/schema.js';
 import { fitBannerToCountry } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord } from '../data/countries.js';
@@ -1001,7 +1002,21 @@ export function renderLifeTabHtml(S, uiState = {}) {
     </div>`;
   })() : '';
 
-  return `${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
+  /* W108 prototype — "Looking back": a read-only mirror of the recorded
+     life for players 40+. Every line comes from computeLifeReflection's
+     evidence counts (deed memories, contact/drift stamps, household); the
+     card appears only when records exist, and never scores the life. */
+  const reflectionHtml = !S.gameOver && S.player.age >= 40 ? (() => {
+    const { threads, hasRecords } = computeLifeReflection(S);
+    if (!hasRecords || !threads.length) return '';
+    return `
+    <div class="card life-reflection">
+      <div class="section-head"><h2>${icon('life', 18)} Looking back</h2><span class="muted mono">Age ${S.player.age}</span></div>
+      ${threads.map(t => `<div class="story-line"><strong>${esc(t.title)}</strong> <span class="muted">${esc(t.detail)}</span></div>`).join('')}
+      <p class="muted" style="font-size:0.8rem">Read from your recorded history only — what happened, not a judgement of your life.</p>
+    </div>`;
+  })() : '';
+  return `${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
