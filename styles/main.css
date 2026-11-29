@@ -1677,3 +1677,89 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .world-cast .cast-name { display: block; font-weight: 700; font-size: 0.95rem; }
 .world-cast .cast-role { display: block; color: #7a6f5c; font-size: 0.82rem; margin-top: 2px; }
 .world-cast .cast-state { display: block; font-size: 0.82rem; margin-top: 4px; }
+
+/* ---------- v2.49 W116 — OPENING EXPERIENCE (3-step new-life + Chapter One) ---------- */
+.nl-sheet { max-width: 640px; }
+.nl-step-label { margin: 2px 0 6px; }
+.nl-dots { display: flex; gap: 6px; margin-bottom: 12px; }
+.nl-dot { width: 26px; height: 4px; border-radius: 2px; background: var(--line-soft); }
+.nl-dot.done { background: var(--brand-emerald); }
+.nl-dot.on { background: var(--brand-terracotta, #C84B31); }
+
+.nl-hero { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-strong); }
+.nl-hero img { display: block; width: 100%; height: 168px; object-fit: cover; }
+.nl-hero-caption {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 22px 14px 9px;
+  background: linear-gradient(transparent, rgba(20, 20, 19, 0.78));
+  color: #FFFDF9;
+}
+.nl-hero-caption strong { font-size: 1.02rem; }
+.nl-hero-caption span { font-size: 0.8rem; opacity: 0.92; }
+.nl-hero-side { display: flex; gap: 8px; margin-top: 8px; }
+.nl-hero-tile { margin: 0; flex: 1; min-width: 0; }
+.nl-hero-tile img { width: 100%; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-soft); display: block; }
+.nl-hero-tile figcaption { color: var(--ink-secondary); font-size: 0.78rem; margin-top: 2px; }
+
+.nl-tier-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.nl-tier-card {
+  display: flex; flex-direction: column; gap: 3px;
+  border: 1px solid var(--line-strong); border-radius: 10px;
+  padding: 10px 12px; cursor: pointer; background: var(--bg-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.nl-tier-card input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nl-tier-card strong { font-size: 0.92rem; }
+.nl-tier-card span { color: var(--ink-secondary); font-size: 0.78rem; line-height: 1.4; }
+.nl-tier-card.selected, .nl-tier-card:has(input:checked) {
+  border-color: var(--brand-terracotta, #C84B31);
+  box-shadow: 0 0 0 2px rgba(200, 75, 49, 0.22);
+}
+
+.nl-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-top: 14px; padding-top: 12px;
+  border-top: 1px dashed var(--line-soft);
+}
+.nl-continue { min-width: 150px; padding: 11px; }
+
+.chapter-one-backdrop {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(20, 20, 19, 0.82);
+  overscroll-behavior: contain;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.chapter-one-card {
+  background: var(--bg-card); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg); box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
+  max-width: 560px; width: 100%; max-height: 92vh; max-height: 92dvh;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 22px; text-align: center;
+}
+.chapter-one-art { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; margin-bottom: 16px; }
+.chapter-one-art img { width: 100%; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-soft); display: block; }
+.chapter-one-kicker {
+  font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--brand-terracotta, #C84B31); font-weight: 700; margin-bottom: 4px;
+}
+.chapter-one-name { margin: 0 0 2px; font-size: 1.7rem; }
+.chapter-one-where { color: var(--ink-secondary); font-size: 0.9rem; margin-bottom: 14px; }
+.chapter-one-birth {
+  font-size: 1.02rem; line-height: 1.6; margin: 0 auto 18px; max-width: 44ch;
+}
+.chapter-one-begin { min-width: 200px; padding: 12px; font-size: 1rem; }
+
+@media (max-width: 620px) {
+  .nl-tier-grid { grid-template-columns: 1fr; }
+  .nl-hero img { height: 132px; }
+  .chapter-one-art img { height: 92px; }
+  .chapter-one-name { font-size: 1.4rem; }
+}
+
+/* W116 fixes (played QA): .form-grid's display:grid beat the UA [hidden]
+   rule, so every step panel showed at once; and form-label uppercase
+   leaked into the tier cards. */
+.nl-step[hidden] { display: none !important; }
+.nl-tier-card, .nl-tier-card strong, .nl-tier-card span { text-transform: none; letter-spacing: normal; }

@@ -5472,16 +5472,51 @@ export function renderBottomDockHtml(S, activeTab = 'life') {
    is chosen: the birth country, the era the birth year falls in, and a family
    tile captioned with the chosen background. main.js patches it live as the
    form changes; the form itself is never re-rendered while the player edits. */
+/* v2.49 W116 — THE OPENING EXPERIENCE (GAME DESIGN, all mine, disclosed):
+   the first 60 seconds are no longer a 9-field settings form. The same
+   choices now play as a three-step opening — 1 Where your story begins,
+   2 The family you are born into, 3 Your name & your dream — with the
+   painted art as the hero, and Start This Life lands on a Chapter One
+   birth card built ONLY from recorded state (the birth journal entry
+   written by createNewLifeState; the parents, jobs and siblings it names
+   are the real generated ones). No new systems, no new art assets, no
+   invented text. All field names/ids and the submit contract in main.js
+   are unchanged: steps are progressive disclosure over the same single
+   form (hidden panels stay in the DOM, so the draft-sync FormData read
+   in main.js keeps working), and the family-tier radios carry the same
+   name="familyTier" the old select used. */
+const NL_COUNTRY_BANNER = { egy: 'cairo_nile_felucca_ink.jpg', che: 'switzerland_alps_lake_ink.jpg', swe: 'sweden_stockholm_archipelago_ink.jpg', tur: 'turkey_istanbul_bosphorus_ink.jpg', sau: 'city_gulf_skyline.jpg', uae: 'city_gulf_skyline.jpg', qat: 'city_gulf_skyline.jpg', kwt: 'city_gulf_skyline.jpg', jpn: 'east_asia_skyline_ink.jpg', sgp: 'east_asia_skyline_ink.jpg' };
+
+/* Family-tier one-liners: plain statements of what each tier's recorded
+   fields already mean (salaryMult / schoolPref / homeMode in FAMILY_TIERS,
+   schema.js) — a description of the starting position, never a promise of
+   outcomes. GAME DESIGN copy, disclosed. */
+const NL_TIER_NOTES = {
+  struggling:   'Money is tight from the first month. State school; a modest rented home.',
+  working:      'A modest wage covers the basics with little left over. State school; a modest rented home.',
+  middle:       'A comfortable family-owned home and a private-school place.',
+  upper_middle: 'Professional salaries, real savings, an upscale family home and private school.',
+  wealthy:      'Established money: a villa, international schooling and a safety net for decades.',
+  very_wealthy: 'Dynasty money: a palace, international schooling and wealth that outlasts generations.'
+};
+
 export function renderNewLifePreviewInnerHtml(d = {}) {
   const country = COUNTRIES[d.country] ? d.country : 'egy';
   const year = Number(d.birthYear) || 1998;
   const tier = FAMILY_TIERS[d.familyTier] ? d.familyTier : 'middle';
-  const banner = { egy: 'cairo_nile_felucca_ink.jpg', che: 'switzerland_alps_lake_ink.jpg', swe: 'sweden_stockholm_archipelago_ink.jpg', tur: 'turkey_istanbul_bosphorus_ink.jpg', sau: 'city_gulf_skyline.jpg', uae: 'city_gulf_skyline.jpg', qat: 'city_gulf_skyline.jpg', kwt: 'city_gulf_skyline.jpg', jpn: 'east_asia_skyline_ink.jpg', sgp: 'east_asia_skyline_ink.jpg' }[country] || 'city_europe_west.jpg';
+  const banner = NL_COUNTRY_BANNER[country] || 'city_europe_west.jpg';
   const old = year <= 1985;
-  const tile = (file, alt, cap) => `<figure style="margin:0;flex:1;min-width:88px"><img decoding="async" src="assets/banners/${file}"${bannerSrcsetAttr(file, '(max-width: 600px) 28vw, 110px')} alt="${esc(alt)}" loading="eager" style="width:100%;height:74px;object-fit:cover;border-radius:8px"><figcaption class="muted" style="font-size:0.78rem;margin-top:2px">${esc(cap)}</figcaption></figure>`;
-  return tile(banner, getCountry(country).name, getCountry(country).name)
-    + tile(old ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg', old ? 'An older era street' : 'A modern city', `Born ${year}`)
-    + tile('family_hearth_home_ink.jpg', FAMILY_TIERS[tier].label, FAMILY_TIERS[tier].label);
+  const cName = getCountry(country).name;
+  const tile = (file, alt, cap) => `<figure class="nl-hero-tile"><img decoding="async" src="assets/banners/${file}"${bannerSrcsetAttr(file, '(max-width: 600px) 40vw, 160px')} alt="${esc(alt)}" loading="eager"><figcaption>${esc(cap)}</figcaption></figure>`;
+  return `
+    <div class="nl-hero">
+      <img decoding="async" src="assets/banners/${banner}"${bannerSrcsetAttr(banner, '(max-width: 700px) 100vw, 640px')} alt="${esc(cName)}" loading="eager">
+      <div class="nl-hero-caption"><strong>${esc(cName)}</strong><span>${esc(FAMILY_TIERS[tier].label)} · born ${year}</span></div>
+    </div>
+    <div class="nl-hero-side">
+      ${tile(old ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg', old ? 'An older era street' : 'A modern city', old ? 'An older era' : 'The modern era')}
+      ${tile('family_hearth_home_ink.jpg', FAMILY_TIERS[tier].label, FAMILY_TIERS[tier].label)}
+    </div>`;
 }
 
 export function renderNewLifeModalHtml(defaults = {}) {
@@ -5494,101 +5529,135 @@ export function renderNewLifeModalHtml(defaults = {}) {
   const selFamily = defaults.familyName || '';
   const selSkin = String(defaults.skinToneIdx ?? '-1');
   const selFace = String(defaults.faceShapeIdx ?? '');
-  /* v2.16 Worker 3 — theme control on the new-life modal: the player
-     chooses their theme before they choose their life. The modal reuses
-     renderThemeToggleHtml() — the exact same Light/Dark control as the
-     header — so the two can never drift. It reads the theme from the
-     theme store (getSavedTheme(): localStorage key
-     world_life_2_theme, default light), never from a save — no life
-     may exist yet. */
-  /* v2.13 Worker 2 — new-life imagery (ink/watercolor, decorative only).
-     Banner: a road at dawn, a life beginning. Choice previews: the chosen
-     country's scene, both eras side by side (vintage street vs modern
-     city, so the era choice looks different), and the family home. */
+  const step = Math.min(3, Math.max(1, Number(defaults.step) || 1));
+  const NL_STEPS = ['Where your story begins', 'The family you are born into', 'Your name & your dream'];
 
   return `
     <div class="modal-backdrop" id="new-life-modal">
-      <div class="modal-sheet">
-        ${renderEditorialBannerHtml('new_life_beginnings_ink.jpg', 'Begin a New Life — a road at dawn, a life ahead of you')}
-        <div id="nl-preview" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${renderNewLifePreviewInnerHtml({ country: selCountry, birthYear: selYear, familyTier: selTier })}</div>
+      <div class="modal-sheet nl-sheet">
         <div class="section-head">
           <h2>Begin a New Life</h2>
           <button class="btn btn-sm" data-action="close-new-life">Close</button>
         </div>
-        <p class="muted">Choose where your life begins. Study, work, build relationships and live with the results. Laws, prices and institutions are simplified for play.</p>
-        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px">
-          <span style="font-size:0.85rem"><strong>Theme:</strong></span>
-          ${renderThemeToggleHtml()}
-          <span class="muted" style="font-size:0.78rem">Applies to the whole game.</span>
-        </div>
+        <p class="muted nl-step-label">Step ${step} of 3 — <strong>${esc(NL_STEPS[step - 1])}</strong></p>
+        <div class="nl-dots" aria-hidden="true">${NL_STEPS.map((s, i) => `<span class="nl-dot ${i + 1 === step ? 'on' : ''} ${i + 1 < step ? 'done' : ''}"></span>`).join('')}</div>
+        <div id="nl-preview" style="margin-bottom:12px">${renderNewLifePreviewInnerHtml({ country: selCountry, birthYear: selYear, familyTier: selTier })}</div>
 
-        <form id="new-life-form" class="form-grid">
-          <div class="form-field">
-            <label for="nl-country">Birth Country (${COUNTRY_IDS.length} available)</label>
-            <select id="nl-country" name="country">
-              ${COUNTRY_IDS.map(cid => {
-                const c = COUNTRIES[cid];
-                return `<option value="${cid}" ${cid === selCountry ? 'selected' : ''}>${esc(c.name)} (${c.currency})${c.tier === 1 ? ' ★ Deep' : ''}</option>`;
-              }).join('')}
-            </select>
+        <form id="new-life-form">
+          <div class="form-grid nl-step" data-step="1" ${step === 1 ? '' : 'hidden'}>
+            <div class="form-field full">
+              <label for="nl-country">Birth Country (${COUNTRY_IDS.length} available)</label>
+              <select id="nl-country" name="country">
+                ${COUNTRY_IDS.map(cid => {
+                  const c = COUNTRIES[cid];
+                  return `<option value="${cid}" ${cid === selCountry ? 'selected' : ''}>${esc(c.name)} (${c.currency})${c.tier === 1 ? ' ★ Deep' : ''}</option>`;
+                }).join('')}
+              </select>
+            </div>
+
+            <div class="form-field full">
+              <label for="nl-year">Birth Year (1965–2008)</label>
+              <input id="nl-year" name="birthYear" type="number" min="1965" max="2008" value="${selYear}">
+              <span class="muted" style="font-size:0.78rem">The year you are born sets the world you grow up in — prices, schools and laws of that era. Simplified for play.</span>
+            </div>
           </div>
 
-          <div class="form-field">
-            <label for="nl-year">Birth Year (1965–2008)</label>
-            <input id="nl-year" name="birthYear" type="number" min="1965" max="2008" value="${selYear}">
+          <div class="form-grid nl-step" data-step="2" ${step === 2 ? '' : 'hidden'}>
+            <div class="form-field full">
+              <label id="nl-tier-label">Family Background</label>
+              <div class="nl-tier-grid" role="radiogroup" aria-labelledby="nl-tier-label">
+                ${Object.entries(FAMILY_TIERS).map(([k, v]) => `
+                  <label class="nl-tier-card ${k === selTier ? 'selected' : ''}">
+                    <input type="radio" name="familyTier" value="${k}" ${k === selTier ? 'checked' : ''}>
+                    <strong>${esc(v.label)}</strong>
+                    <span>${esc(NL_TIER_NOTES[k] || '')}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
           </div>
 
-          <div class="form-field">
-            <label for="nl-gender">Gender</label>
-            <select id="nl-gender" name="gender">
-              <option value="m" ${selGender === 'm' ? 'selected' : ''}>Male</option>
-              <option value="f" ${selGender === 'f' ? 'selected' : ''}>Female</option>
-            </select>
+          <div class="form-grid nl-step" data-step="3" ${step === 3 ? '' : 'hidden'}>
+            <div class="form-field">
+              <label for="nl-gender">Gender</label>
+              <select id="nl-gender" name="gender">
+                <option value="m" ${selGender === 'm' ? 'selected' : ''}>Male</option>
+                <option value="f" ${selGender === 'f' ? 'selected' : ''}>Female</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="nl-first">First Name (blank = authentic random)</label>
+              <input id="nl-first" name="firstName" type="text" value="${esc(selFirst)}" autocomplete="off" placeholder="Auto-pick cultural name">
+            </div>
+
+            <div class="form-field">
+              <label for="nl-family">Family Surname (blank = random)</label>
+              <input id="nl-family" name="familyName" type="text" value="${esc(selFamily)}" autocomplete="off" placeholder="Auto-pick family surname">
+            </div>
+
+            <div class="form-field">
+              <label for="nl-skin">Complexion</label>
+              <select id="nl-skin" name="skinToneIdx">
+                <option value="-1" ${selSkin === '-1' ? 'selected' : ''}>Authentic Regional Default</option>
+                ${SKIN_PALETTES.map(sk => `<option value="${sk.id}" ${selSkin === String(sk.id) ? 'selected' : ''}>${esc(sk.label)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="nl-faceshape">Facial Bone Structure</label>
+              <select id="nl-faceshape" name="faceShapeIdx">
+                ${FACE_SHAPES.map(fs => `<option value="${fs.id}" ${selFace === String(fs.id) ? 'selected' : ''}>${esc(fs.label)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-field full">
+              <label for="nl-ambition">Core Life Ambition</label>
+              <select id="nl-ambition" name="ambition">
+                ${Object.values(LIFE_AMBITIONS).map(a => `<option value="${a.id}" ${a.id === selAmbition ? 'selected' : ''}>${esc(a.label)} — ${esc(a.desc)}</option>`).join('')}
+              </select>
+            </div>
           </div>
 
-          <div class="form-field">
-            <label for="nl-tier">Family Background</label>
-            <select id="nl-tier" name="familyTier">
-              ${Object.entries(FAMILY_TIERS).map(([k, v]) => `<option value="${k}" ${k === selTier ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label for="nl-first">First Name (blank = authentic random)</label>
-            <input id="nl-first" name="firstName" type="text" value="${esc(selFirst)}" autocomplete="off" placeholder="Auto-pick cultural name">
-          </div>
-
-          <div class="form-field">
-            <label for="nl-family">Family Surname (blank = random)</label>
-            <input id="nl-family" name="familyName" type="text" value="${esc(selFamily)}" autocomplete="off" placeholder="Auto-pick family surname">
-          </div>
-
-          <div class="form-field">
-            <label for="nl-skin">Complexion</label>
-            <select id="nl-skin" name="skinToneIdx">
-              <option value="-1" ${selSkin === '-1' ? 'selected' : ''}>Authentic Regional Default</option>
-              ${SKIN_PALETTES.map(sk => `<option value="${sk.id}" ${selSkin === String(sk.id) ? 'selected' : ''}>${esc(sk.label)}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label for="nl-faceshape">Facial Bone Structure</label>
-            <select id="nl-faceshape" name="faceShapeIdx">
-              ${FACE_SHAPES.map(fs => `<option value="${fs.id}" ${selFace === String(fs.id) ? 'selected' : ''}>${esc(fs.label)}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-field full">
-            <label for="nl-ambition">Core Life Ambition</label>
-            <select id="nl-ambition" name="ambition">
-              ${Object.values(LIFE_AMBITIONS).map(a => `<option value="${a.id}" ${a.id === selAmbition ? 'selected' : ''}>${esc(a.label)} — ${esc(a.desc)}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-field full" style="margin-top:6px;display:flex;flex-direction:row;gap:8px">
-            <button type="submit" class="btn btn-primary" style="flex:1;padding:11px">Start This Life</button>
+          <div class="nl-nav">
+            ${step > 1 ? `<button type="button" class="btn" data-action="nl-step-back">Back</button>` : `<span style="display:flex;align-items:center;flex-wrap:wrap;gap:8px"><span style="font-size:0.85rem"><strong>Theme:</strong></span>${renderThemeToggleHtml()}</span>`}
+            ${step < 3
+              ? `<button type="button" class="btn btn-primary nl-continue" data-action="nl-step-next">Continue</button>`
+              : `<button type="submit" class="btn btn-primary nl-continue">Start This Life</button>`}
           </div>
         </form>
+      </div>
+    </div>
+  `;
+}
+
+/* The Chapter One birth card, shown once when a new life begins. Every
+   word on it is recorded state: the birth line is the milestone journal
+   entry createNewLifeState writes (city, country, year, the real parents
+   and their real generated jobs, siblings), the chapter name comes from
+   getCurrentChapter, the art is the country's existing painted banner.
+   Nothing here is generated for show. */
+export function renderChapterOneHtml(S) {
+  const cObj = getCountry(S.country);
+  const chapter = getCurrentChapter(S);
+  const banner = NL_COUNTRY_BANNER[S.country] || 'city_europe_west.jpg';
+  const eraArt = S.year <= 1985 ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg';
+  const entries = S.journal || [];
+  let birth = null;
+  for (let i = entries.length - 1; i >= 0; i--) { if (entries[i] && entries[i].category === 'milestone') { birth = entries[i]; break; } }
+  return `
+    <div class="chapter-one-backdrop">
+      <div class="chapter-one-card">
+        <div class="chapter-one-art">
+          <img decoding="async" src="assets/banners/${banner}"${bannerSrcsetAttr(banner, '(max-width: 700px) 100vw, 560px')} alt="${esc(cObj.name)}" loading="eager">
+          <img decoding="async" src="assets/banners/${eraArt}"${bannerSrcsetAttr(eraArt, '(max-width: 700px) 40vw, 220px')} alt="The era you were born into" loading="eager">
+          <img decoding="async" src="assets/banners/family_hearth_home_ink.jpg"${bannerSrcsetAttr('family_hearth_home_ink.jpg', '(max-width: 700px) 40vw, 220px')} alt="The family home" loading="eager">
+        </div>
+        <div class="chapter-one-kicker">Chapter One — ${esc(chapter.name)}</div>
+        <h2 class="chapter-one-name">${esc(S.player.fullName)}</h2>
+        <div class="chapter-one-where">${esc(S.city)}, ${esc(cObj.name)} · ${S.year}</div>
+        ${birth ? `<p class="chapter-one-birth">${esc(birth.text)}</p>` : ''}
+        <button type="button" class="btn btn-primary chapter-one-begin" data-action="close-chapter-one">Begin the Story</button>
       </div>
     </div>
   `;

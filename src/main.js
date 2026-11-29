@@ -335,7 +335,7 @@ import {
   renderLifestyleTabHtml,
   renderWorldTabHtml,
   renderBottomDockHtml,
-  renderNewLifeModalHtml, renderNewLifePreviewInnerHtml, tabVisibleForAge,
+  renderNewLifeModalHtml, renderNewLifePreviewInnerHtml, renderChapterOneHtml, tabVisibleForAge,
   eraClassForYear,
   recordFinanceHistorySnapshot,
   /* v2.16 W1 — light/dark theme: the saved theme is the source of truth. */
@@ -400,6 +400,8 @@ const uiState = {
   lifeSub: 'cars',
   worldSub: 'passports',
   showNewLifeModal: firstSession,
+  nlStep: 1,        /* v2.49 W116 — current step of the 3-step opening (1 story / 2 family / 3 name) */
+  chapterOne: false, /* v2.49 W116 — show the Chapter One birth card after a life starts */
   propMarket: 'local',
   gulfTarget: 'uae',
   vis3dTilt: 0,
@@ -464,7 +466,7 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
   // v2.13 W4 — era skin: one class on the app root, driven by S.year only.
   for (const c of ['era-1960s', 'era-1970s', 'era-1980s', 'era-1990s', 'era-2000s', 'era-2010s', 'era-2020s']) root.classList.remove(c);
   root.classList.add(eraClassForYear(S.year));
-  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal);
+  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || !!uiState.chapterOne);
   recordFinanceHistorySnapshot(S); // v2.13 W4: one net-worth snapshot per year
 
   if (!tabVisibleForAge(uiState.activeTab, S.player?.age)) uiState.activeTab = 'life';
@@ -486,7 +488,8 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
       <main id="main-content">${renderTurnResultCardHtml(S, uiState)}${tabContent}</main>
     </div>
     ${renderBottomDockHtml(S, uiState.activeTab)}
-    ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft }) : ''}
+    ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft, step: uiState.nlStep }) : ''}
+    ${uiState.chapterOne ? renderChapterOneHtml(S) : ''}
   `;
 
   for(const panel of root.querySelectorAll('details[data-panel]'))if(openPanels.includes(panel.dataset.panel))panel.open=true;
@@ -638,6 +641,28 @@ if (typeof document !== 'undefined') {
 
     if (action === 'open-new-life') {
       uiState.showNewLifeModal = true;
+      uiState.nlStep = 1;
+      renderApp();
+      return;
+    }
+
+    /* v2.49 W116 — opening-experience step navigation. Steps only change
+       which panel of the single form is visible; no state is written until
+       the final submit. */
+    if (action === 'nl-step-next') {
+      uiState.nlStep = Math.min(3, (uiState.nlStep || 1) + 1);
+      renderApp();
+      return;
+    }
+
+    if (action === 'nl-step-back') {
+      uiState.nlStep = Math.max(1, (uiState.nlStep || 1) - 1);
+      renderApp();
+      return;
+    }
+
+    if (action === 'close-chapter-one') {
+      uiState.chapterOne = false;
       renderApp();
       return;
     }
@@ -2215,6 +2240,14 @@ if (typeof document !== 'undefined') {
   document.addEventListener('submit', (e) => {
     if (e.target && e.target.id === 'new-life-form') {
       e.preventDefault();
+      /* v2.49 W116 — Enter inside an early-step field must advance the
+         opening, never start the life before step 3 (played risk: Enter in
+         the birth-year field submitted the form). */
+      if ((uiState.nlStep || 1) < 3) {
+        uiState.nlStep = Math.min(3, (uiState.nlStep || 1) + 1);
+        renderApp();
+        return;
+      }
       if (nlSaveTimer) { clearTimeout(nlSaveTimer); nlSaveTimer = null; }
       const fd = new FormData(e.target);
       const country = String(fd.get('country') || 'egy');
@@ -2251,8 +2284,13 @@ if (typeof document !== 'undefined') {
       clearNewLifeDraft();
       resetLifeScopedUi(uiState);
       uiState.activeTab = 'life';
+      uiState.nlStep = 1;
+      /* v2.49 W116 — the Chapter One birth card replaces the old welcome
+         toast as the first thing a new life sees (design call: one
+         greeting, not two). Its words are the recorded birth journal
+         entry, so no text is invented for the card. */
+      uiState.chapterOne = true;
       saveGameToStorage(S);
-      showToast(`Welcome to the world, ${S.player.fullName}!`);
       renderApp();
     }
   });
