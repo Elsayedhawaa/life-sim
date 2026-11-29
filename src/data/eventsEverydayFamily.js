@@ -6679,6 +6679,13 @@ export const EVENTS_EVERYDAY_FAMILY = [
     },
   },
   {
+    /* W123: the friend is a real person, pinned via eventParticipantIds
+       so the _l2/_l3 follow-ups resolve THIS friend (never the first
+       living friend of the day) and never fire if they have died — with
+       the founder gone the stake is left unsettled rather than invented
+       (disclosed limit; the thread closes via the 36-month stale rule).
+       The stake itself rides the W122 outcome record and the familyLoans
+       settlement ledger, same disclosed reuse as the uncle's shop. */
     id: 'ev_friend_business_invest',
     category: 'friends',
     gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
@@ -6688,6 +6695,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const ask = stakeCost(S, 2500);
       return {
         key: 'ev_friend_business_invest', category: 'friends',
+        eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Starts a Business`,
         text: `${frName} has quit their job to start a business — a real plan, real customers already waiting, and a gap in the funding of ${formatMoney(ask, S.country)}. They are offering you a share if you come in now. They believe in this completely. So do you, mostly.`,
         choices: [
@@ -6701,6 +6709,111 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Cheered them on, but did not invest.', { affection: 4, trust: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${frName} started a business; you cheered them on, but kept your money out of it.`, 'friends');
+          } },
+        ],
+      };
+    },
+  },
+  {
+    /* W123 follow-up: resolves the recorded stake against the recorded
+       friend. Works odds 40% ("a real plan, real customers waiting"
+       reads stronger than the uncle's third idea) and payout bands
+       (buyout 130-170%, recovery 20-50%) are GAME DESIGN, disclosed;
+       recovery band kept identical to the uncle's — no fake precision.
+       Every branch settles the ledger or routes to _l3. */
+    id: 'ev_friend_business_invest_l2',
+    category: 'friends',
+    gates: { requiredPeople: ['friend'], minAge: 25, afterEvent: 'ev_friend_business_invest', afterChoices: [0], afterEventMinTurns: 12 },
+    build: (S, ctx) => {
+      const p = live(S, ctx);
+      const frName = nm(p.friend, 'your friend');
+      const o = S.eventOutcomes?.['ev_friend_business_invest'];
+      const amount = Math.max(1, Math.round(-(o?.cashDelta || 0)));
+      if (chance(S, 0.4)) {
+        const buyout = Math.round((amount * randInt(S, 130, 170)) / 100);
+        return {
+          key: 'ev_friend_business_invest_l2', category: 'friends',
+          title: `${frName}'s Business Is Working`,
+          text: `${frName} shows you the books over coffee: the business is working. The customers who were waiting stayed, and more came. Your ${formatMoney(amount, S.country)} share is worth ${formatMoney(buyout, S.country)} now, and ${frName} can buy you out — or you can stay in for the next year.`,
+          choices: [
+            { label: `Take the buyout — ${formatMoney(buyout, S.country)}`, effect: (st) => {
+                walletMove(st, buyout, `Buyout of the stake in ${frName}'s business`, 'money');
+                settleLoan(st, 'ev_friend_business_invest', 'repaid_with_profit');
+                if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Cashed out of their business with a profit.', { affection: 4, trust: 4 });
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
+                recordJournal(st, `${frName}'s business worked; you sold your ${formatMoney(amount, st.country)} stake back for ${formatMoney(buyout, st.country)}.`, 'friends');
+            } },
+            { label: 'Stay in for the next year', effect: (st) => {
+                if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Stayed invested in their business.', { affection: 5, trust: 5 });
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
+                st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+                recordJournal(st, `${frName}'s business was working; you kept your ${formatMoney(amount, st.country)} stake in for another year.`, 'friends');
+            } },
+          ],
+        };
+      }
+      const recovery = Math.round((amount * randInt(S, 20, 50)) / 100);
+      return {
+        key: 'ev_friend_business_invest_l2', category: 'friends',
+        title: `${frName}'s Business Is Failing`,
+        text: `${frName} asks to talk, and it takes them a minute to start. The customers who were waiting did not stay. The business is folding, and ${frName} can return ${formatMoney(recovery, S.country)} of your ${formatMoney(amount, S.country)} from what is left. They look like they have not slept.`,
+        choices: [
+          { label: `Take what's left — ${formatMoney(recovery, S.country)}`, effect: (st) => {
+              walletMove(st, recovery, `Partial recovery from ${frName}'s business`, 'money');
+              settleLoan(st, 'ev_friend_business_invest', 'partial_recovery');
+              if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Took partial recovery when their business folded.', { affection: -2, trust: 2 });
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+              recordJournal(st, `${frName}'s business folded; you took back ${formatMoney(recovery, st.country)} of your ${formatMoney(amount, st.country)} stake.`, 'friends');
+          } },
+          { label: 'Tell them to keep it — they need it more', effect: (st) => {
+              settleLoan(st, 'ev_friend_business_invest', 'written_off');
+              if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Wrote off the stake when their business folded.', { affection: 10, trust: 10 });
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
+              recordJournal(st, `${frName}'s business folded; you wrote off your ${formatMoney(amount, st.country)} stake and told them to keep what was left.`, 'friends');
+          } },
+        ],
+      };
+    },
+  },
+  {
+    /* W123: the "stay in" branch resolves a year later. Win odds 45%,
+       buyout band 200-260% — GAME DESIGN, same as the uncle's third
+       year. Amount still the RECORDED stake from the root event. */
+    id: 'ev_friend_business_invest_l3',
+    category: 'friends',
+    gates: { requiredPeople: ['friend'], minAge: 25, afterEvent: 'ev_friend_business_invest_l2', afterChoices: [1], afterEventMinTurns: 12 },
+    build: (S, ctx) => {
+      const p = live(S, ctx);
+      const frName = nm(p.friend, 'your friend');
+      const o = S.eventOutcomes?.['ev_friend_business_invest'];
+      const amount = Math.max(1, Math.round(-(o?.cashDelta || 0)));
+      if (chance(S, 0.45)) {
+        const buyout = Math.round((amount * randInt(S, 200, 260)) / 100);
+        return {
+          key: 'ev_friend_business_invest_l3', category: 'friends',
+          title: `${frName} Sells the Business`,
+          text: `The second year made the first look small. A bigger company wants ${frName}'s business, and your ${formatMoney(amount, S.country)} stake comes out at ${formatMoney(buyout, S.country)}. ${frName} rings you before the ink is dry, laughing.`,
+          choices: [
+            { label: `Take the payout — ${formatMoney(buyout, S.country)}`, effect: (st) => {
+                walletMove(st, buyout, `Payout from the sale of ${frName}'s business`, 'money');
+                settleLoan(st, 'ev_friend_business_invest', 'repaid_big');
+                if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Rode their business to a sale.', { affection: 6, trust: 6 });
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
+                recordJournal(st, `${frName} sold the business; your ${formatMoney(amount, st.country)} stake paid back ${formatMoney(buyout, st.country)}.`, 'friends');
+            } },
+          ],
+        };
+      }
+      return {
+        key: 'ev_friend_business_invest_l3', category: 'friends',
+        title: `${frName}'s Business Closes`,
+        text: `The second year took back the first. ${frName} closes the business, and there is nothing left to divide — your ${formatMoney(amount, S.country)} went with it. They apologise like it was theirs to give back.`,
+        choices: [
+          { label: 'Tell them it was worth the gamble', effect: (st) => {
+              settleLoan(st, 'ev_friend_business_invest', 'lost');
+              if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Lost the stake and held no grudge.', { affection: 8, trust: 8 });
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
+              recordJournal(st, `${frName}'s business closed; your ${formatMoney(amount, st.country)} stake went with it.`, 'friends');
           } },
         ],
       };

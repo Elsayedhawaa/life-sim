@@ -38,6 +38,7 @@ export const RECURRING_CHAINS = [];
 /* Plain-words labels for each chain root, used in time-out endings. */
 export const CHAIN_LABELS = {
   ev_family_uncle_investment: "your uncle's shop",
+  ev_friend_business_invest: "your friend's business",
   ev_family_dad_loan_request: "your father's loan",
   ev_family_mom_birthday_forgot: "your mother's forgotten birthday",
   ev_family_dad_health_scare: "your father's health scare",
