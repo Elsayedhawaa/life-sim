@@ -102,6 +102,36 @@ function buildHighSchoolStrategyScene(S) {
     };
 }
 
+/* v2.47.2 — the named school matters: its own academicBoost (a real field
+   on every SCHOOLS row, previously written but never read) scales the tier
+   baseline, so two private schools genuinely differ and a weak private can
+   lag a strong state school. DESIGN CALL (game balance, not a real-world
+   figure): baselines chosen so the average school in each tier keeps the
+   old flat value (state 0.8, private ~1.5 at the mean 1.32-1.58 boost,
+   international ~2.4) — era balance is unchanged, only the spread is new. */
+const SCHOOL_TIER_BASE = { state: 0.8, private: 1.0, international: 1.5 };
+export function schoolYearlyBoost(S, school) {
+  const tier = school?.tier || S?.education?.schoolTier || 'state';
+  const base = SCHOOL_TIER_BASE[tier] ?? 0.8;
+  return Math.round(base * (Number(school?.academicBoost) || 1) * 100) / 100;
+}
+
+/* The cause chain behind a school year's growth, for the Education tab's
+   "what this school does for you": each input in plain words. */
+export function schoolGrowthCauseRows(S) {
+  const edu = S.education;
+  const school = getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId);
+  const rows = [];
+  rows.push({ label: school ? school.name : 'Your school', detail: school
+    ? `${school.tier === 'state' ? 'State' : school.tier === 'private' ? 'Private' : 'International'} school in ${school.city || 'your city'}, teaching quality ×${Number(school.academicBoost) || 1} — that is +${schoolYearlyBoost(S, school)} a year on its own.`
+    : `Tier baseline only: +${schoolYearlyBoost(S, null)} a year.` });
+  rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Hard study: +3.5 a year, and it trains your mind (+stress too).' : edu.studyEffort === 'normal' ? 'Normal effort: +1.5 a year.' : 'Coasting: −1.0 a year.' });
+  rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? '+2.2 a year while it is paid for.' : 'None this year.' });
+  rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100 adjust growth by ${(((S.player.vitals.smarts) - 55) * 0.06).toFixed(2)} a year.` });
+  rows.push({ label: 'Where it lands', detail: `Projected leaving-exam score today: ${examProjection(S)}/100 (68% studies, 26% ability, plus effort and tutoring at exam time).` });
+  return rows;
+}
+
 export function tickEducationYearly(S) {
   const age = S.player.age;
   const cObj = getCountry(S.country);
@@ -147,7 +177,7 @@ export function tickEducationYearly(S) {
 
   /* Annual Academic Skill growth during K-12 */
   if (['primary', 'middle', 'high'].includes(edu.stage)) {
-    const schoolBoost = edu.schoolTier === 'international' ? 2.4 : edu.schoolTier === 'private' ? 1.5 : 0.8;
+    const schoolBoost = schoolYearlyBoost(S, getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId)); /* v2.47.2 — the named school's own quality, not a flat tier number */
     const effortBoost = edu.studyEffort === 'hard' ? 3.5 : edu.studyEffort === 'normal' ? 1.5 : -1.0;
     const tutorBoost = edu.privateTutoring ? 2.2 : 0;
     edu.academicSkill = clamp(edu.academicSkill + schoolBoost + effortBoost + tutorBoost + (S.player.vitals.smarts - 55) * 0.06, 25, 99);
