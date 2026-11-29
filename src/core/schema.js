@@ -531,6 +531,9 @@ export function createNewLifeState(opts = {}) {
   if (Array.isArray(opts.inheritedProperties) && opts.inheritedProperties.length) {
     S.housing.properties.push(...opts.inheritedProperties);
   }
+  // v2.45: brand-new lives are priced on the house-price curve from the start,
+  // so they must skip the one-time v2.45 house-value re-base migration.
+  S.migrations = { ...(S.migrations || {}), v245HouseRebase: true };
 
   return S;
 }

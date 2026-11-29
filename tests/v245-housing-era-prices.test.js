@@ -133,6 +133,7 @@ for (const [cid, rows] of Object.entries(NEIGHBORHOODS_BY_COUNTRY)) {
 {
   const { eraLocalCost } = await import('../src/data/economy.js');
   const S = richLife('gbr', 1989);
+  delete S.migrations.v245HouseRebase; // simulate a pre-2.45 save
   const list = getHousingFor('gbr', 1989);
   const item = list[0];
   const oldValue = Math.round(eraLocalCost(item.price2026, 'gbr', 1989)); // CPI-scaled: the bug
@@ -158,4 +159,26 @@ for (const [cid, rows] of Object.entries(NEIGHBORHOODS_BY_COUNTRY)) {
   delete globalThis.localStorage;
 }
 
+async function testNewLifeSkipsRebase() {
+  // Regression: a life created on v2.45 is already house-curve priced; loading
+  // it must NOT re-run the re-base (played proof caught this double-correction).
+  const fresh = createNewLifeState({ country: 'gbr', birthYear: 1989, seed: 1 });
+  fresh.cash = 500000; fresh.age = 40; fresh.currentYear = 1989;
+  assert.equal(fresh.migrations.v245HouseRebase, true, 'new life carries the migration flag');
+  fresh.housing.properties.push({
+    id: 'prop_new', catalogId: 'flat_studio', name: 'Zone 3 Studio Flat', shape: 'studio',
+    country: 'gbr', city: 'London', rooms: 2, areaM2: 45,
+    nativeValue: 58220, rentedOut: false
+  });
+  globalThis.localStorage = {
+    getItem: () => JSON.stringify(fresh), setItem() {}, removeItem() {}
+  };
+  const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
+  const loaded = loadGameFromStorage();
+  const prop = loaded.housing.properties.find(p => p.id === 'prop_new');
+  assert.equal(prop.nativeValue, 58220, 'new-engine save keeps its house-curve value on load');
+  delete globalThis.localStorage;
+}
+
+await testNewLifeSkipsRebase();
 console.log('v245-housing-era-prices: all assertions passed');
