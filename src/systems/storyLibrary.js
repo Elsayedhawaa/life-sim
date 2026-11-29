@@ -682,7 +682,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
             }
           },
           {
-            label: 'Commit to visiting every Friday to handle heavy errands yourself',
+            label: 'Commit to visiting every week to handle heavy errands yourself',
             effect: (st) => {
               rememberDeed(st, agingParent, 'visited', 'Showed up faithfully every week in their later years.', { affection: 14, trust: 12 });
               recordJournal(st, `You made weekly visits to ${agingParent.firstName} non-negotiable, carrying the heavy lifting yourself.`, 'family');

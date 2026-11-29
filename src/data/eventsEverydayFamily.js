@@ -1231,18 +1231,18 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_oversleep_weekend', category: 'life',
         title: 'Sleeping Until Noon',
-        text: `You wake up on a Saturday to find it is already noon. The whole morning is gone — the market is closing, the sun is high, and you have slept through the best part of the day in your city.`,
+        text: `You wake up to find it is already noon. The whole morning is gone — the market is closing, the sun is high, and you have slept through the best part of the day in your city.`,
         choices: [
           { label: 'Enjoy it — you clearly needed the sleep', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              recordJournal(st, `You slept until noon on a Saturday and decided you had clearly needed it.`, 'life');
+              recordJournal(st, `You slept until noon and decided you had clearly needed it.`, 'life');
           } },
           { label: 'Feel guilty and rush to do everything at once', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              recordJournal(st, `You slept until noon on a Saturday and spent the rest of the day rushing to catch up.`, 'life');
+              recordJournal(st, `You slept until noon and spent the rest of the day rushing to catch up.`, 'life');
           } },
         ],
       };
@@ -3473,7 +3473,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_babysit_niece', category: 'family',
         title: `${sibName} Asks You to Babysit`,
-        text: `${sibName} calls with a favour: they have a wedding to go to on Saturday, and they need someone to watch the kids for the evening. "You are their favourite," they say, which is almost certainly not true — but the kids do like you.`,
+        text: `${sibName} calls with a favour: they have a wedding to go to, and they need someone to watch the kids for the evening. "You are their favourite," they say, which is almost certainly not true — but the kids do like you.`,
         choices: [
           { label: 'Say yes — an evening with the kids', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'supported_crisis', 'Babysat the kids for an evening.', { affection: 8, trust: 6 });
@@ -3481,10 +3481,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `You babysat ${sibName}'s kids for an evening so they could go to a wedding.`, 'family');
           } },
-          { label: 'Say no — Saturday is your only free night', effect: (st) => {
+          { label: 'Say no — that is your only free night this week', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Would not babysit the kids.', { affection: -5, trust: -4, resentment: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `${sibName} asked you to babysit the kids on Saturday and you said no.`, 'family');
+              recordJournal(st, `${sibName} asked you to babysit the kids and you said no.`, 'family');
           } },
         ],
       };
@@ -4819,13 +4819,13 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_friends_over', category: 'marriage',
         title: `${spName} Wants Friends Over`,
-        text: `${spName} wants to invite friends over for dinner on Friday — a full table, music, the good plates. You love your friends, but the house needs cleaning, the shopping needs doing, and Friday is already busy.`,
+        text: `${spName} wants to invite friends over for dinner — a full table, music, the good plates. You love your friends, but the house needs cleaning, the shopping needs doing, and the week is already busy.`,
         choices: [
           { label: 'Say yes — a full house is a happy house', effect: (st) => {
               walletMove(st, -cost(st, 250), 'Dinner for friends at home', 'money');
               if (p.spouse) rememberDeed(st, p.spouse, 'gift', 'Said yes to friends over for dinner.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
-              recordJournal(st, `${spName} wanted friends over for dinner; you said yes, and the house was full on Friday.`, 'marriage');
+              recordJournal(st, `${spName} wanted friends over for dinner; you said yes, and the house was full.`, 'marriage');
           } },
           { label: 'Say not this week — it is too much', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Said no to friends over for dinner.', { affection: -4, trust: -3, resentment: 3 });
@@ -5717,7 +5717,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_party', category: 'children',
         title: `${chName} Wants to Go to a Party`,
-        text: `${chName} wants to go to a party on Friday night — at a house you do not know, with friends you have only half-met, until late. They say everyone is going, and that you are the only parent who would say no.`,
+        text: `${chName} wants to go to a party at night — at a house you do not know, with friends you have only half-met, until late. They say everyone is going, and that you are the only parent who would say no.`,
         choices: [
           { label: 'Say yes — with a time to be home and a phone call', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 7); p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 5); }
@@ -5742,8 +5742,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const chName = nm(p.teen || p.child, 'your teenager');
       return {
         key: 'ev_child_teen_party_followup', category: 'children',
-        title: 'Friday Night, After the Party',
-        text: `It is past midnight on Friday and ${chName} has just come home from the party — on time, as agreed, smelling of music and other people's perfume. They are buzzing, full of stories, and they actually tell you about the night instead of disappearing upstairs.`,
+        title: 'After the Party, Past Midnight',
+        text: `It is past midnight and ${chName} has just come home from the party — on time, as agreed, smelling of music and other people's perfume. They are buzzing, full of stories, and they actually tell you about the night instead of disappearing upstairs.`,
         choices: [
           { label: 'Listen to the stories and thank them for keeping their word', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 8); p.child.rel.trust = clamp(p.child.rel.trust + 9); }
@@ -6898,7 +6898,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_bet_challenge', category: 'friends',
         title: `${frName} Challenges You to a Bet`,
-        text: `${frName} is convinced their team will win on Sunday, and they want to bet on it — ${formatMoney(stake, S.country)}, winner takes all, loser cooks dinner. They are grinning like they have already won.`,
+        text: `${frName} is convinced their team will win this weekend, and they want to bet on it — ${formatMoney(stake, S.country)}, winner takes all, loser cooks dinner. They are grinning like they have already won.`,
         choices: [
           { label: `Take the bet (${formatMoney(stake, S.country)})`, effect: (st) => {
               if (chance(st, 0.5)) {
@@ -7072,19 +7072,19 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_help_moving', category: 'friends',
         title: `${frName} Is Moving House`,
-        text: `${frName} is moving house on Saturday and needs hands — boxes, a sofa down three flights of stairs, a van that is smaller than they thought. They ask if you will help. Saturday is your only day off this week.`,
+        text: `${frName} is moving house this weekend and needs hands — boxes, a sofa down three flights of stairs, a van that is smaller than they thought. They ask if you will help. It is your only day off this week.`,
         choices: [
-          { label: 'Give up your Saturday and help', effect: (st) => {
-              if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Gave up a Saturday to help them move house.', { affection: 11, trust: 10 });
+          { label: 'Give up your day off and help', effect: (st) => {
+              if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Gave up a day off to help them move house.', { affection: 11, trust: 10 });
               st.player.vitals.health = clamp(st.player.vitals.health + 2);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `${frName} was moving house on Saturday; you gave up your day off and helped carry everything.`, 'friends');
+              recordJournal(st, `${frName} was moving house; you gave up your day off and helped carry everything.`, 'friends');
           } },
           { label: 'Say you cannot — your weekend is already gone', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Would not help them move house.', { affection: -6, trust: -5, resentment: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `${frName} asked for help moving house on Saturday and you said you cannot.`, 'friends');
+              recordJournal(st, `${frName} asked for help moving house and you said you cannot.`, 'friends');
           } },
         ],
       };
@@ -7723,11 +7723,11 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_party_followup_l2', category: 'children',
         title: `${chName} Wants a Later Curfew`,
-        text: `The party went well, and now ${chName} wants more: a later curfew on Fridays, and a weekend trip with friends to the coast. They have a whole speech ready about trust.`,
+        text: `The party went well, and now ${chName} wants more: a later curfew on party nights, and a weekend trip with friends to the coast. They have a whole speech ready about trust.`,
         choices: [
           { label: 'Allow the later curfew, with rules', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 8); p.child.rel.trust = clamp(p.child.rel.trust + 10); }
-              recordJournal(st, `You allowed ${chName} a later curfew on Fridays, with rules they agreed to.`, 'children');
+              recordJournal(st, `You allowed ${chName} a later curfew on party nights, with rules they agreed to.`, 'children');
           } },
           { label: `Allow the trip, and pay for their share (${formatMoney(trip, S.country)})`, effect: (st) => {
               walletMove(st, -trip, `Weekend trip for ${chName}`, 'money');

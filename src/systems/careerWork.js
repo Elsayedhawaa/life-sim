@@ -182,7 +182,7 @@ export const CAREER_WORK_TEMPLATES = {
     skillId: 'site', skillLabel: 'Site management', deadlineMonths: 2,
     variants: [
       { title: 'Pour the slab for the new tower block', detail: 'Forty cubic metres of concrete, a night pour, and a crew of twenty. If the mix is wrong or the pour stalls, the whole floor is lost — and so is the week.', achievement: 'Delivered a forty-cubic-metre night pour without a hitch' },
-      { title: 'Inspect the steelwork before the client walks the site', detail: 'The client is coming on Thursday and the steel has to be right. Walk every joint, check the drawings against what is actually built, and sign it off — or stop the job.', achievement: 'Signed off the steelwork after catching a bad joint the drawings missed' }
+      { title: 'Inspect the steelwork before the client walks the site', detail: 'The client is coming and the steel has to be right. Walk every joint, check the drawings against what is actually built, and sign it off — or stop the job.', achievement: 'Signed off the steelwork after catching a bad joint the drawings missed' }
     ],
     hardLabel: 'Run the night pour yourself',
     difficultLabel: 'Ask for the site with the safety record nobody wants',
@@ -225,7 +225,7 @@ export const CAREER_WORK_TEMPLATES = {
   hospitality: {
     skillId: 'service', skillLabel: 'Service', deadlineMonths: 1,
     variants: [
-      { title: 'Run a wedding banquet for 300 guests', detail: 'A Saturday wedding, 300 guests, a menu the kitchen has never cooked at this size, and a bride whose family is watching everything. Run the floor so the night feels effortless.', achievement: 'Ran a 300-guest wedding banquet without a hitch' },
+      { title: 'Run a wedding banquet for 300 guests', detail: 'A weekend wedding, 300 guests, a menu the kitchen has never cooked at this size, and a bride whose family is watching everything. Run the floor so the night feels effortless.', achievement: 'Ran a 300-guest wedding banquet without a hitch' },
       { title: 'Handle a fully booked weekend with half the staff', detail: 'Two waiters called in sick on the busiest weekend of the season and the hotel is full. Rearrange the rota, keep the guests happy, and do not let the kitchen fall behind.', achievement: 'Held a fully booked weekend together with half the staff' }
     ],
     hardLabel: 'Run the big banquet yourself',
@@ -237,7 +237,7 @@ export const CAREER_WORK_TEMPLATES = {
     skillId: 'craft', skillLabel: 'Craft', deadlineMonths: 1,
     variants: [
       { title: 'Fix a family\'s boiler in the middle of winter', detail: 'A family with two small children has no heating and the temperature is dropping. Diagnose it properly — a bodged fix on a gas boiler can kill.', achievement: 'Got a family\'s heating back on in a freezing week, done properly' },
-      { title: 'Rewire a shop before it opens on Monday', detail: 'A shop owner opens on Monday and the wiring fails its test on Friday. Rewire the fault, test every circuit, and sign it safe — or tell her she cannot open.', achievement: 'Rewired a shop over a weekend and signed it safe for opening day' }
+      { title: 'Rewire a shop before it opens', detail: 'A shop owner opens in days and the wiring fails its test at the last minute. Rewire the fault, test every circuit, and sign it safe — or tell her she cannot open.', achievement: 'Rewired a shop over a weekend and signed it safe for opening day' }
     ],
     hardLabel: 'Take the emergency call-out yourself',
     difficultLabel: 'Ask for the job with the failed safety test',

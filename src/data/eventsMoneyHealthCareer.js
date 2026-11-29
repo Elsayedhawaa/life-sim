@@ -449,8 +449,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_money_school_fees_due',
         category: 'money',
-        title: "School Fees Are Due on Monday",
-        text: `${childName}’s school sends the note home: fees of ${formatMoney(A, S.country)} are due on Monday, or ${childName} cannot sit the new term. The school office is firm — they have heard every excuse before.`,
+        title: "School Fees Are Due",
+        text: `${childName}’s school sends the note home: fees of ${formatMoney(A, S.country)} are due this week, or ${childName} cannot sit the new term. The school office is firm — they have heard every excuse before.`,
         choices: [
           {
             label: "Pay the fees in full",
@@ -5463,11 +5463,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Work Saturday only",
+            label: "Work one weekend day",
             effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You worked Saturday only, and kept Sunday for your family.`, 'career');
+              recordJournal(st, `You worked one day of the weekend and kept the other for your family.`, 'career');
             },
           },
           {
@@ -6978,7 +6978,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_fired',
         category: 'career',
         title: "You Are Let Go",
-        text: `${bossName} asks you to sit down, and the words come slowly: the company is cutting costs, and your role is gone. You have a month’s pay of ${formatMoney(A, S.country)}, a reference, and a desk to clear by Friday. Take the package and it is yours today. Or keep your paperwork and claim the unpaid package in court — that costs a retainer and about three months of waiting, and the job ends either way.`,
+        text: `${bossName} asks you to sit down, and the words come slowly: the company is cutting costs, and your role is gone. You have a month’s pay of ${formatMoney(A, S.country)}, a reference, and a desk to clear by the end of the week. Take the package and it is yours today. Or keep your paperwork and claim the unpaid package in court — that costs a retainer and about three months of waiting, and the job ends either way.`,
         choices: [
           {
             label: "Take the package and start again",
@@ -8141,7 +8141,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
               if (st.skills) st.skills.fitness = clamp(st.skills.fitness + (+4));
               if (ctx.friend) rememberDeed(st, ctx.friend, 'event', 'Join the football team', { affection: (+3) });
-              recordJournal(st, `You joined the school football team. Practice twice a week, matches on Saturdays.`, 'school');
+              recordJournal(st, `You joined the school football team. Practice twice a week, matches on weekends.`, 'school');
             },
           },
           {
@@ -8831,7 +8831,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_friend_moves',
         category: 'school',
         title: `${frName} Is Moving Away`,
-        text: `${frName}, your friend from school, is moving away. ${frName}'s family leaves after Friday, and neither of you knows what to say about it.`,
+        text: `${frName}, your friend from school, is moving away. ${frName}'s family leaves at the end of the week, and neither of you knows what to say about it.`,
         choices: [
           {
             label: "Promise to stay in touch",
@@ -9312,7 +9312,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_lunch_money',
         category: 'school',
         title: "Lunch Money Runs Out",
-        text: `Your lunch money runs out on Wednesday, and there are two days left in the week. The canteen does not give credit, and your friends are sharing — but not quite enough.`,
+        text: `Your lunch money runs out midweek, with two days still to go. The canteen does not give credit, and your friends are sharing — but not quite enough.`,
         choices: [
           {
             label: `Tell ${momName} honestly`,
@@ -9605,7 +9605,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_group_project',
         category: 'school',
         title: "The Group Project from Hell",
-        text: `Your group project has four members, and two of them have done nothing. The deadline is Friday, the presentation is yours to give, and the grade is shared — fairly or not.`,
+        text: `Your group project has four members, and two of them have done nothing. The deadline is days away, the presentation is yours to give, and the grade is shared — fairly or not.`,
         choices: [
           {
             label: "Do the missing work yourself",
@@ -9764,11 +9764,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Take it, but only Sundays",
+            label: "Take it, but weekends only",
             effect: (st) => {
-              walletMove(st, +B, 'Take it, but only Sundays', 'school');
+              walletMove(st, +B, 'Take it, but weekends only', 'school');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You took the café job on Sundays only, for ${formatMoney(B, S.country)} a month, and kept Saturdays for study.`, 'school');
+              recordJournal(st, `You took the café job for one weekend day, for ${formatMoney(B, S.country)} a month, and kept the other day for study.`, 'school');
             },
           },
           {
@@ -9811,7 +9811,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_thesis',
         category: 'school',
         title: "The Thesis Deadline",
-        text: `The thesis is due in a month, and you have written half of it. The library closes at midnight, your supervisor wants a draft by Friday, and the words will not come.`,
+        text: `The thesis is due in a month, and you have written half of it. The library closes at midnight, your supervisor wants a draft this week, and the words will not come.`,
         choices: [
           {
             label: "Write every day, no excuses",
@@ -10069,7 +10069,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_dorm_party',
         category: 'school',
         title: "A Party in the Dorms",
-        text: `The dorm party is legendary: music, everyone you know, and the kind of night people talk about for years. Your exam is on Monday. The party is tonight.`,
+        text: `The dorm party is legendary: music, everyone you know, and the kind of night people talk about for years. Your exam is tomorrow. The party is tonight.`,
         choices: [
           {
             label: "Go and enjoy it",

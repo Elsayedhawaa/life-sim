@@ -1334,11 +1334,11 @@ export function interactWithPerson(S, personId, action, opts = {}) {
     const mealCost = S.player.age < 18 ? 0 : eraLocalCost(cObj.monthlyBasket2026.foodAdult * 0.25, S.country, S.year);
     if (mealCost > 0 && S.money.cash < mealCost) return { ok: false, msg: `Need ${formatMoney(mealCost, S.country)} to host lunch.` };
     spendEnergy(); /* v2.15 W3 */
-    if (mealCost > 0) walletMove(S, -mealCost, `Hosted Friday family lunch with ${p.firstName}`, 'family');
-    rememberDeed(S, p, 'visited', `Hosted a warm Friday family table.`, { affection: 10, trust: 7, resentment: -9 });
+    if (mealCost > 0) walletMove(S, -mealCost, `Hosted the weekly family lunch with ${p.firstName}`, 'family');
+    rememberDeed(S, p, 'visited', `Hosted a warm family table.`, { affection: 10, trust: 7, resentment: -9 });
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
     S.player.vitals.stress = clamp(S.player.vitals.stress - 6);
-    recordJournal(S, `Gathered around a long Friday meal with ${p.fullName} — laughter and home cooking melted the week’s stress.`, 'family');
+    recordJournal(S, `Gathered around a long family meal with ${p.fullName} — laughter and home cooking melted the week’s stress.`, 'family');
     return { ok: true, msg: `Warm family meal with ${p.firstName}!` };
   }
 

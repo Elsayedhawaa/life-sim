@@ -6946,7 +6946,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "perks": [],
         "culture": "retail, customer-facing",
         "drama": [
-          "closed Sundays — and proud of it"
+          "closed one day a week — and proud of it"
         ],
         "retirement": {
           "type": "pension",
@@ -19748,7 +19748,7 @@ export const V1_ACTIVITIES = [
       "happiness": 1
     },
     "looks": 3,
-    "line": "Two hours of weights and the mirror looks different by Friday."
+    "line": "Two hours of weights and the mirror looks different by the end of the week."
   },
   {
     "id": "swim",
@@ -19877,7 +19877,7 @@ export const V1_ACTIVITIES = [
       "social": 4,
       "happiness": 2
     },
-    "line": "A room of strangers who are not strangers by the second Tuesday."
+    "line": "A room of strangers who are not strangers by the second visit."
   },
   {
     "id": "volunteer",
@@ -19973,7 +19973,7 @@ export const V1_ACTIVITIES = [
       "social": 3
     },
     "looks": -1,
-    "line": "Music until sunrise and a head that pays for it on Monday."
+    "line": "Music until sunrise and a head that pays for it the next morning."
   }
 ];
 export const V1_HABITS = {

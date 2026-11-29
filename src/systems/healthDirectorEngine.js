@@ -619,7 +619,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
           category: 'life',
           speakerId: dad.id,
           title: 'Crisp Notes on Holiday Morning',
-          text: `After family breakfast, ${dad.firstName} presses crisp ${holidayWord} banknotes (${formatMoney(giftPocket, S.country)}) into your palm with a grin: "Spend it wisely — or don’t come crying by Friday!"`,
+          text: `After family breakfast, ${dad.firstName} presses crisp ${holidayWord} banknotes (${formatMoney(giftPocket, S.country)}) into your palm with a grin: "Spend it wisely — or don’t come crying to me later!"`,
           choices: [
             {
               label: `Tuck ${formatMoney(giftPocket, S.country)} away into your savings tin`,
@@ -973,7 +973,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         category: 'family',
         speakerId: spouse.id,
         title: 'Unsolicited Family Opinions',
-        text: `After Friday lunch, relatives offer pointed opinions on how you and ${spouse.firstName} manage your household budget, furniture, and career priorities.`,
+        text: `After the family lunch, relatives offer pointed opinions on how you and ${spouse.firstName} manage your household budget, furniture, and career priorities.`,
         choices: [
           {
             label: `Draw a polite, united boundary alongside ${spouse.firstName}`,
