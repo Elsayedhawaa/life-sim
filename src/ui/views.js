@@ -141,6 +141,7 @@ import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome } from '../systems/storyLibrary.js';
 import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, resolveCurrentHome, livingBasketPreview, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
+import { vitalCauseRows, rentCauseRows, salaryCauseRows, relationshipCauseRows } from '../systems/causeChains.js';
 import { storyLines } from '../systems/lifeStory.js';
 import { castMembers } from '../systems/worldRoster.js';
 import { migrateBusinesses, evaluateBusinessLaunch, computeWorkload, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, eligibleFronters } from '../systems/businessEngine.js';
@@ -981,7 +982,24 @@ export function renderLifeTabHtml(S, uiState = {}) {
     </div>`;
   })() : '';
 
-  return `${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${routineHtml}${glanceHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
+  /* v3 S5a — "Your numbers": every vital chip answers what caused it,
+     one tap, same cause-chain pattern as the employer/school/bank cards. */
+  const numbersHtml = !S.gameOver ? (() => {
+    const vitals = [
+      ['health', 'Health', S.player.vitals.health],
+      ['happiness', 'Happiness', S.player.vitals.happiness],
+      ['smarts', 'Smarts', S.player.vitals.smarts],
+      ['peace', 'Peace of Mind', Math.max(0, 100 - (S.player.vitals.stress || 0))],
+    ];
+    return `
+    <div class="card your-numbers">
+      <div class="section-head"><h2>${icon('life', 18)} Your numbers</h2></div>
+      ${vitals.map(([key, label, val]) => `
+        <details class="cause-block"><summary>${esc(label)}: <strong class="mono">${Math.round(Math.max(0, Math.min(100, val || 0)))}%</strong> — what moves it</summary>${vitalCauseRows(S, key).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">${label === 'Peace of Mind' ? 'Peace of Mind' : label} is a game number; the drivers listed are the ones the game itself applies.</p></details>`).join('')}
+    </div>`;
+  })() : '';
+
+  return `${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
@@ -1664,6 +1682,7 @@ function renderNpcCardHtml(S, p) {
         ${vitalBarHtml('Trust', p.rel.trust, '#1B734E')}
         ${vitalBarHtml('Resentment', p.rel.resentment, '#B42318')}
       </div>
+      ${/* v3 S5a — the bond answers what caused it: contact, drift, memories. */ `<details class="cause-block"><summary>Why the bond is where it is</summary>${relationshipCauseRows(S, p).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Bond numbers are game numbers; they move with what you do together and with time apart.</p></details>`}
       ${/* v2.15 W3 — a drifting relationship warns here, before it breaks, and names what stops the drift. */ renderDriftWarningHtml(S, p)}
 
       <div class="npc-actions">
@@ -2152,6 +2171,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
         ${slip.payFrozen ? `<div class="text-gold" style="margin-top:4px"><strong>Pay frozen.</strong> <span class="muted">${esc(slip.freezeNote)}</span></div>` : ''}
         ${!slip.withheld && slip.salaryMult !== 1 ? `<div class="muted" style="margin-top:4px">${/* v2.29 copy: grammar for one vs several world events */ (slip.salaryEventNames || []).length <= 1 ? `Pay is at ${Math.round(slip.salaryMult * 100)}% while ${esc((slip.salaryEventNames || []).join(', '))} lasts.` : `Pay is at ${Math.round(slip.salaryMult * 100)}% while these world events last: ${esc((slip.salaryEventNames || []).join(', '))}.`}</div>` : ''}
         <div>Base pay: <strong class="mono">${esc(formatMoney(slip.baseGross, S.country))}</strong>/mo</div>
+        ${/* v3 S5a — why the gross itself is what it is: hiring, re-indexes, performance, raises. */ `<details class="cause-block"><summary>Why this pay</summary>${salaryCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Pay is a game number anchored to each year's price level; the rung benchmark above is the game's own scale, not an official statistic.</p></details>`}
         ${slip.overtimePay > 0 ? `<div>Overtime pay: <strong class="mono">+${esc(formatMoney(slip.overtimePay, S.country))}</strong>/mo <span class="muted">(20 extra hours at the overtime rate)</span></div>` : ''}
         <div>Gross paid: <strong class="mono">${esc(formatMoney(slip.gross, S.country))}</strong>/mo</div>
         <div style="margin-top:4px">− Income tax: <strong class="mono">${esc(formatMoney(slip.incomeTax, S.country))}</strong>/mo
@@ -3225,6 +3245,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
       </div>
       <p style="font-size:0.92rem;line-height:1.55;margin:6px 0">${whereLiveLine}</p>
       <p style="font-size:0.92rem;line-height:1.55;margin:6px 0">${whereOwnerLine} ${whereCostLine}</p>
+      ${/* v3 S5a — the rent answers what caused it: regime, reviews, landlord. */ (S.housing.mode === 'rent' && S.housing.monthlyRent > 0) ? `<details class="cause-block"><summary>What this rent is made of</summary>${rentCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rent is a game number inside the country's rent regime; a review is the landlord's choice each year, not automatic.</p></details>` : ''}
       <p class="muted" style="font-size:0.85rem;line-height:1.55">Family-owned · Furnishing unavailable</p>
       ${S.housing.properties.length ? `<p style="font-size:0.85rem;line-height:1.55">${S.housing.properties.length} properties owned</p>` : ''}
       `}

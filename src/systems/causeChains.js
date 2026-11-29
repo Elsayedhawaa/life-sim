@@ -1,0 +1,135 @@
+/* ==========================================================================
+   v3 slice S5a — CAUSE CHAINS for the numbers on screen (causeChains.js)
+
+   The overhaul's standing acceptance test: any number on screen answers
+   "what caused this?" in one tap, in plain words, with a disclosure line
+   where a number is set for play. The employer (v2.47), school (v2.47.2)
+   and bank (v2.48) cards already do this; this module extends the same
+   pattern to the four vitals, rent, salary and relationship bonds.
+
+   DESIGN CALLS (disclosed):
+   - Every row is an honest live-state derivation: the drivers listed are
+     the ones the game's own systems apply (aging, conditions, drift,
+     reviews). Nothing here invents a cause that no system applies.
+   - The chains describe current drivers, not a delta ledger: the game
+     does not record per-cause vital deltas, so the rows name what pushes
+     the number now (and recent journal lines for what happened lately).
+   - Each block ends with a muted disclosure: vitals, rent, pay and bond
+     numbers are game numbers.
+   ========================================================================== */
+import { formatMoney } from '../data/countries.js';
+import { inflationRate } from '../data/economy.js';
+import { fitnessBand } from './mortalityModel.js';
+import { entityFor } from './worldRoster.js';
+import { driftGapMonths, quietSpan } from './socialEnergy.js';
+
+function journalThisYear(S, categories, match) {
+  return (S.journal || [])
+    .filter(j => j && j.year === S.year && j.text
+      && (!categories || categories.includes(j.category))
+      && (!match || match.test(j.text)))
+    .slice(-3);
+}
+
+export function vitalCauseRows(S, key) {
+  const p = S.player;
+  const rows = [];
+  const conds = S.medical?.conditions || [];
+  if (key === 'health') {
+    const fit = fitnessBand(S.skills?.fitness);
+    if (p.age < 38 && conds.length === 0 && p.vitals.health < 92) {
+      rows.push({ label: 'Your age', detail: `At ${p.age} with no medical conditions your body still recovers on its own — about +2 a year.` });
+    } else if (p.age < 50) {
+      rows.push({ label: 'Your age', detail: `At ${p.age} the body holds its own — no age decline yet, and no youth recovery either.` });
+    } else {
+      rows.push({ label: 'Your age', detail: `From 50 the body wears down each year. Your fitness (${fit}) sets how fast — fit people lose health about half as fast as frail ones.` });
+    }
+    for (const c of conds) {
+      const hit = Math.round((c.annualHealthHit || 0) * (c.managed ? 0.35 : 1));
+      if (hit > 0) rows.push({ label: c.label, detail: `Costs about ${hit} health a year${c.managed ? ' — managed, so about a third of what it would cost untreated' : ' — unmanaged'}.` });
+    }
+    for (const j of journalThisYear(S, ['health'])) rows.push({ label: `This ${S.pacing === 'monthly' ? 'year' : 'year'}`, detail: j.text });
+  }
+  if (key === 'happiness') {
+    for (const c of conds) {
+      const hit = Math.round((c.annualHappinessHit || 0) * (c.managed ? 0.35 : 1));
+      if (hit > 0) rows.push({ label: c.label, detail: `Weighs on your mood — about ${hit} a year${c.managed ? ' even managed' : ', unmanaged'}.` });
+    }
+    const spouse = S.marriage?.spouseId ? S.people?.[S.marriage.spouseId] : null;
+    if (spouse?.alive !== false && spouse) {
+      const aff = spouse.rel?.affection ?? 50;
+      rows.push({ label: 'Your marriage', detail: aff >= 70 ? `${spouse.firstName} is close to you (${Math.round(aff)}% affection) — a daily source of happiness.` : aff >= 40 ? `Things with ${spouse.firstName} are steady (${Math.round(aff)}% affection).` : `The distance between you and ${spouse.firstName} (${Math.round(aff)}% affection) wears on you.` });
+    }
+    if (S.career?.employed && S.career.job?.workMode === 'overtime') {
+      rows.push({ label: 'Your work', detail: 'Overtime pays more but strains your mood and body.' });
+    }
+    for (const j of journalThisYear(S, ['family', 'relationship', 'life', 'milestone'])) rows.push({ label: 'Lately', detail: j.text });
+    if (!rows.length) rows.push({ label: 'Right now', detail: 'Nothing big is pulling your mood either way — no illness, no strain, no recent joy or loss.' });
+  }
+  if (key === 'smarts') {
+    const edu = p.education?.degree || S.education?.degree;
+    if (edu) rows.push({ label: 'Your education', detail: `${edu} — formal study built the base.` });
+    else if ((p.age ?? 99) < 18 && S.education?.schoolName) rows.push({ label: 'Your education', detail: `You are still at school (${S.education.schoolName}) — this is where smarts grow fastest.` });
+    else rows.push({ label: 'Your education', detail: 'No finished degree — smarts grow slowly from books, courses and work.' });
+    rows.push({ label: 'Your habits', detail: 'Reading and evening courses grow it; it rarely falls.' });
+  }
+  if (key === 'peace') {
+    const stress = p.vitals.stress ?? 0;
+    rows.push({ label: 'What it is', detail: `Peace of Mind is 100 minus your stress (${Math.round(stress)} now).` });
+    const loans = S.money?.loans || [];
+    const debt = loans.reduce((a, l) => a + (l.outstanding || l.balance || 0), 0);
+    if (debt > 0) rows.push({ label: 'Debt', detail: `${formatMoney(debt, S.country)} outstanding — owing money keeps stress up.` });
+    if (S.career?.employed && S.career.job?.workMode === 'overtime') rows.push({ label: 'Your work', detail: 'Overtime hours raise stress month by month.' });
+    if (!S.career?.employed && !S.career?.retired && (p.age ?? 0) >= 18 && !S.education?.schoolId) rows.push({ label: 'No work', detail: 'Having no income of your own keeps stress up.' });
+    if (stress < 30) rows.push({ label: 'Right now', detail: 'Little is pressing on you — a steady routine and no heavy debts keep stress low.' });
+  }
+  return rows;
+}
+
+export function rentCauseRows(S) {
+  const rows = [];
+  if (S.housing?.mode !== 'rent' || !(S.housing.monthlyRent > 0)) return rows;
+  const homeName = S.housing.currentHomeName || 'your home';
+  const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
+  const landlord = entityFor(S, S.housing.landlordEntityId || `person:landlord:${homeKey}`);
+  rows.push({ label: 'The rent', detail: `${formatMoney(S.housing.monthlyRent, S.country)} a month for ${homeName}${landlord ? `, collected by your landlord ${landlord.name}` : ''}.` });
+  const cap = S.country === 'egy' ? 2 : 8;
+  const cpi = Math.max(0, inflationRate(S.country, S.year));
+  rows.push({ label: 'The rent regime', detail: `A landlord here can review the rent once a year at most, by at most this year's prices (inflation is ${cpi.toFixed(1)}% in ${S.year}) and never more than ${cap}% at a time.` });
+  for (const j of (S.journal || []).filter(j => j && j.text && /raised the rent/i.test(j.text)).slice(-3)) {
+    rows.push({ label: String(j.year), detail: j.text });
+  }
+  return rows;
+}
+
+export function salaryCauseRows(S) {
+  const rows = [];
+  const job = S.career?.job;
+  if (!S.career?.employed || !job) return rows;
+  rows.push({ label: 'The job', detail: `${job.title} at ${job.employer}, since ${job.startYear}. Your gross pay is ${formatMoney(job.monthlyGross, S.country)} a month.` });
+  if (job.payIndexYear && job.payIndexYear !== job.startYear) {
+    rows.push({ label: 'Prices move pay', detail: `Pay follows the year's price level — yours was last re-indexed in ${job.payIndexYear}, so an old salary is never left behind by inflation.` });
+  }
+  if (job.performance != null) {
+    rows.push({ label: 'Your performance', detail: `Rated ${Math.round(job.performance)}/100 at work — reviews and raises follow it.` });
+  }
+  for (const j of (S.journal || []).filter(j => j && j.category === 'career' && j.text && /raise|promotion|re-index/i.test(j.text)).slice(-3)) {
+    rows.push({ label: String(j.year), detail: j.text });
+  }
+  return rows;
+}
+
+export function relationshipCauseRows(S, p) {
+  const rows = [];
+  if (!p?.rel) return rows;
+  const gap = driftGapMonths(S, p);
+  if (gap >= 6) rows.push({ label: 'Time apart', detail: `You have not really been in touch for ${quietSpan(gap)} — bonds cool with silence.` });
+  else if (gap <= 2) rows.push({ label: 'In touch', detail: 'You have been in touch recently — contact keeps the bond warm.' });
+  const aff = p.rel.affection ?? 50;
+  rows.push({ label: 'The bond', detail: aff >= 70 ? `${p.firstName} is one of your closest people (${Math.round(aff)}% affection).` : aff >= 40 ? `The bond with ${p.firstName} is steady (${Math.round(aff)}% affection).` : `The bond with ${p.firstName} has worn thin (${Math.round(aff)}% affection).` });
+  if ((p.rel.resentment || 0) > 10) rows.push({ label: 'Resentment', detail: `${p.firstName} holds something against you (${Math.round(p.rel.resentment)}% resentment) — an apology can clear it.` });
+  for (const m of (p.rel.memories || []).slice(0, 3)) {
+    rows.push({ label: String(m.year), detail: m.summary });
+  }
+  return rows;
+}
