@@ -4768,7 +4768,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_gbr_notting_hill",
       "name": "Notting Hill",
       "city": "London",
-      "ppm2026": 16000,
+      "ppm2026": 13000,
       "rentPpm2026": 77,
       "tier": "standard",
       "launchYear": 1960

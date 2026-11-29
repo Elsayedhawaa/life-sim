@@ -25,7 +25,7 @@ import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
-import { eraLocalCost, eraLocalHouseCost, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
+import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { eraLoanRates, monthlyMortgagePayment } from './worldEvents.js';
 import {
   PROPERTY_UNITS,
@@ -2684,7 +2684,8 @@ export function expandPropertyFootprint(S, propId) {
   const areas=propertyAreas(prop);
   if(['apartment','studio','penthouse','duplex','family_duplex','commercial','land'].includes(prop.shape))return {ok:false,msg:'A ground wing extension needs a private-house plot, not this unit type.'};
   if(areas.gardenM2<45)return {ok:false,msg:'A45m²wing needs at least45m²of private planted garden within the existing plot.'};
-  const cost = Math.max(1500, Math.round(prop.valueLocal * 0.14));
+  /* v2.45: priced as construction (45 m2 x era build cost per m2), never as a share of the home's market value. */
+  const cost = Math.max(1500, Math.round(45 * eraBuildCostPerM2(S.country, S.year)));
   if (S.money.cash < cost) {
     return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for municipal permit & +45 m² structural extension.` };
   }

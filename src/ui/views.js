@@ -70,7 +70,7 @@ import {
   contractRuleFor,
   vacationEntitlementDays, eraUsdCost,
   vacationRuleFor,
-  eraLocalHouseCost
+  eraLocalHouseCost, eraBuildCostPerM2
 } from '../data/economy.js';
 import { eraLoanRates, monthlyMortgagePayment } from '../systems/worldEvents.js';
 import {
@@ -3160,7 +3160,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               <strong>6. Municipal Structural Wing Extension (+45 m²):</strong> Adds +1 Suite &amp; +19% Deed Valuation
             </div>
             <button type="button" class="btn btn-sm ${curProp.hasExtension ? 'btn-navy' : 'btn-primary'}" data-action="expand-prop" data-pid="${curProp.id}" ${curProp.hasExtension ? 'disabled' : ''}>
-              ${curProp.hasExtension ? '✓ +45 m² Wing Added' : `Build +45 m² Wing (${esc(formatMoney(Math.max(1500, Math.round(curProp.valueLocal * 0.14)), S.country, true))})`}
+              ${curProp.hasExtension ? '✓ +45 m² Wing Added' : `Build +45 m² Wing (${esc(formatMoney(Math.max(1500, Math.round(45 * eraBuildCostPerM2(S.country, S.year))), S.country, true))})`}
             </button>
           </div>
         </div>

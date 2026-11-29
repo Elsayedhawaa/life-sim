@@ -10,6 +10,7 @@
    ========================================================================== */
 import { recordJournal, walletMove, queueScene } from '../core/schema.js';
 import { eraLocalCost, eraLocalHouseCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
+import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
 import { estateChargePlan } from './companyEstate.js';
 import { formatMoney, getCountry } from '../data/countries.js';
 import { CARS_MEGA_CATALOG, CAR_COLORS, carSoldInCountry } from '../data/megaCarsAndShop.js';
@@ -523,6 +524,20 @@ export function settleSuccession(S) {
   return { share: each + stakeValue, cash: each, stakePct: stakeEach };
 }
 
+/* v2.45: a gifted home is valued as area x district per-m2 price on the
+   house-price curve, NOT as a scaled catalog 2026 value (catalog anchors can
+   be inflated, which put a 1989 Notting Hill gift over GBP 1.3M). District
+   ppm comes from the neighborhood table (matching district name in the
+   listing name first, then city), falling back to the catalog's own
+   price-per-m2 when no district row exists. */
+export function giftedHomeEraPrice(country, year, h) {
+  const area = Math.max(30, Number(h.areaM2) || 100);
+  const rows = NEIGHBORHOODS_BY_COUNTRY[country] || [];
+  const match = rows.find(r => h.name && h.name.includes(r.name)) || rows.find(r => r.city === h.city);
+  const ppm2026 = match?.ppm2026 || (Number(h.price2026) || 0) / area;
+  return Math.round(eraLocalHouseCost(ppm2026 * area, country, year));
+}
+
 /* First home: offered at 22 to wealthy and very_wealthy families. The family hands over a finished asset from the estate. */
 export function offerFirstHome(S) {
   const f = ensureFamilyFortune(S);
@@ -531,7 +546,7 @@ export function offerFirstHome(S) {
   if (age < DIALS.homeGiftAge || age > 30) return null;
   const ceiling = f.netWorthLocal * perChildHomeCapPct(S) * DIALS.homeAimShare[f.tier];
   const list = getHousingFor(S.country, S.year);
-  const priced = list.map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, S.country, S.year)) })).filter(x => x.price > 0 && x.price <= ceiling).sort((a, b) => b.price - a.price);
+  const priced = list.map(h => ({ h, price: giftedHomeEraPrice(S.country, S.year, h) })).filter(x => x.price > 0 && x.price <= ceiling).sort((a, b) => b.price - a.price);
   if (!priced.length) return null;
   const top = priced[0];
   f.homeGifted = true;

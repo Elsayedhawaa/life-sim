@@ -554,6 +554,14 @@ export function eraUsdCost(amountUsd, countryId, year) {
   return eraLocalCost(local2026, countryId, year);
 }
 
+/* v2.45: era construction cost per m2 (extensions, renovations, builds).
+   2026 anchor USD 1,900/m2 - typical US/UK extension build cost - converted
+   the usual way (country cost level x CPI). DESIGN CALL, disclosed: build
+   costs track CPI, never the house-price curve and never the home's value. */
+export function eraBuildCostPerM2(countryId, year) {
+  return eraUsdCost(1900, countryId, year);
+}
+
 /* Price a 2026-denominated local salary cleanly in historical or future year */
 /* Statutory private-sector minimum monthly GROSS wage, only where a source was
    verified. Rows are dated (year + month) legal figures, never applied before

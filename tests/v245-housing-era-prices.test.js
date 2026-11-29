@@ -180,5 +180,24 @@ async function testNewLifeSkipsRebase() {
   delete globalThis.localStorage;
 }
 
+/* 6. Wing extension is priced as construction, not as a share of home value. */
+{
+  const { eraBuildCostPerM2 } = await import('../src/data/economy.js');
+  const wing1989 = Math.round(45 * eraBuildCostPerM2('gbr', 1989));
+  const wing2026 = Math.round(45 * eraBuildCostPerM2('gbr', 2026));
+  assert.ok(wing1989 >= 15000 && wing1989 <= 30000, `45m2 wing in 1989 £${wing1989} in the real 15-30k band`);
+  assert.ok(wing2026 >= 45000 && wing2026 <= 85000, `45m2 wing in 2026 £${wing2026} realistic`);
+}
+
+/* 7. Gifted homes are valued area x district per-m2 on the house curve. */
+{
+  const { giftedHomeEraPrice } = await import('../src/systems/familyFortune.js');
+  const nh = getHousingFor('gbr', 1989).find(h => h.name === 'Notting Hill Garden Flat');
+  const gift = giftedHomeEraPrice('gbr', 1989, nh);
+  assert.ok(gift >= 250000 && gift <= 420000, `1989 Notting Hill gift £${gift} in the top-London band (was £2,338,578 on the user's save)`);
+  const gift2026 = giftedHomeEraPrice('gbr', 2026, nh);
+  assert.equal(gift2026, 13000 * 140, '2026 value is area x district ppm');
+}
+
 await testNewLifeSkipsRebase();
 console.log('v245-housing-era-prices: all assertions passed');
