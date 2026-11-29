@@ -110,8 +110,7 @@ import {
   V1_CERTIFICATES,
   V1_CREDIT_CARDS,
   V1_LOAN_PRODUCTS,
-  GLOBAL_MARKET_ASSETS,
-  REMITTANCE_CHANNELS
+  GLOBAL_MARKET_ASSETS
 } from '../data/megaFinanceAndMarkets.js';
 import {
   PROFESSIONAL_LICENSES,
@@ -185,7 +184,8 @@ import {
   ROOM_SPECIALTY_REMODELS,
   furnishingOptions,
   postgradFee,
-  postgradParentsCanPay
+  postgradParentsCanPay,
+  remittanceChannelsFor
 } from '../systems/completeLifeSystems.js';
 import { icon } from './icons.js';
 /* v2.15 W4 — the world & markets panel on the Finance tab. */
@@ -4276,17 +4276,21 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
 
 function renderMarketsAndGoldSubtabHtml(S, cObj) {
   const goldG = goldPricePerGram(S.country, S.year, 21);
+  /* v2.42 — 21K is the consumer gold standard in Egypt and the Gulf only;
+     everywhere else the vault is labelled as plain gold. Pricing is
+     unchanged (21K purity basis, the game's single gold ladder). */
+  const goldWord = ['egy', 'sau', 'uae', 'tur'].includes(S.country) ? '21K gold' : 'gold';
   const investTicket = Math.max(100, eraLocalCost(cObj.monthlyBasket2026.rentStandard, S.country, S.year));
   const remitTicket = Math.max(50, eraLocalCost(cObj.monthlyBasket2026.foodAdult, S.country, S.year));
 
   return `
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>Gold Bullion Vault (21K Spot: ${esc(formatMoney(goldG, S.country))}/g)</h2>
+        <h2>Gold Bullion Vault (${goldWord === 'gold' ? 'Spot' : '21K Spot'}: ${esc(formatMoney(goldG, S.country))}/g)</h2>
         <span class="hud-pill mono text-gold">${S.money.goldGrams21k}g Held</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
-        <div><strong class="mono">${S.money.goldGrams21k}g</strong> <span class="muted">of 21K gold held</span></div>
+        <div><strong class="mono">${S.money.goldGrams21k}g</strong> <span class="muted">of ${goldWord} held</span></div>
         <div>
           <div class="muted" style="margin-bottom:8px">Vault Valuation: <strong class="mono">${esc(formatMoney(Math.round(S.money.goldGrams21k * goldG), S.country))}</strong></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -4336,13 +4340,13 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
       `).join('')}
     </div>
 
-    ${S.player.age >= 18 ? `
+    ${(() => { const remit = S.player.age >= 18 ? remittanceChannelsFor(S) : { show: false }; return remit.show ? `
       <div class="card">
         <div class="section-head">
           <h3>${isArabMarket(S.country) ? 'International Remittance & Hawala Channels' : 'International Remittance Channels'}</h3>
-          <span class="muted">Wire ${esc(formatMoney(remitTicket, S.country))} home to parents</span>
+          <span class="muted">Wire ${esc(formatMoney(remitTicket, S.country))} to ${esc(remit.recipient.parent.firstName || 'your parent')} in ${esc(getCountry(remit.recipient.country)?.name || remit.recipient.country)}</span>
         </div>
-        ${REMITTANCE_CHANNELS.map(ch => `
+        ${remit.channels.map(ch => `
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(ch.label)}</strong>
@@ -4353,7 +4357,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
           </div>
         `).join('')}
       </div>
-    ` : ''}
+    ` : ''; })()}
   `;
 }
 
@@ -4873,6 +4877,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
     </div>
     ` : ''}
 
+    ${/* v2.42 — the pilgrimage card itself is Muslim-only, like the Zakat card (v2.26); the banner title already was. */ ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? `
     <div class="card card-elevated">
       <div class="section-head">
         <h2>Official Nusuk Hajj & Umrah Pilgrimages</h2>
@@ -4908,6 +4913,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
         `;
       }).join('')}
     </div>
+    ` : ''}
 
     <div class="card">
       <div class="section-head">

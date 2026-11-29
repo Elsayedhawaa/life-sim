@@ -694,7 +694,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
       const grams=Math.floor(S.money.goldGrams21k||0);if(grams<1)return null;
       const half=Math.max(1,Math.floor(grams/2));
-      return{key:'ev_money_gold_rise',category:'money',title:'Check Your Gold Sale Quote',text:`You hold ${grams}g of 21K gold. Sell through the current market quote with the 1.5% dealer spread, or keep holding. No extra price jump is invented by this scene.`,choices:[{label:`Sell ${grams}g at market`,effect:st=>sellGold21k(st,grams)},{label:'Keep the gold',effect:st=>{}},{label:`Sell ${half}g at market`,effect:st=>sellGold21k(st,half)}]};
+      return{key:'ev_money_gold_rise',category:'money',title:'Check Your Gold Sale Quote',text:`You hold ${grams}g of ${['egy','sau','uae','tur'].includes(S.country)?'21K gold':'gold'}. Sell through the current market quote with the 1.5% dealer spread, or keep holding. No extra price jump is invented by this scene.`,choices:[{label:`Sell ${grams}g at market`,effect:st=>sellGold21k(st,grams)},{label:'Keep the gold',effect:st=>{}},{label:`Sell ${half}g at market`,effect:st=>sellGold21k(st,half)}]};
     },
   },
   {

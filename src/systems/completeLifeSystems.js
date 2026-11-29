@@ -1154,12 +1154,38 @@ export function liquidateMarketAsset(S, assetId) {
   return { ok: true, msg: `Sold ${pos.name} for ${formatMoney(proceeds, S.country)}!` };
 }
 
+/* v2.42 — international remittance makes sense only when a living parent
+   actually lives in another country; the Standing Parent Support row
+   already covers same-country help. Channel availability follows the
+   corridor: InstaPay is Egyptian rails, and the parallel-market hawala
+   bonus models Egypt's official/parallel FX gap, so both are Egypt-bound
+   only. SWIFT and a licensed exchange house work anywhere. */
+export function remittanceRecipient(S) {
+  const parent = [S?.people?.[S?.relations?.motherId], S?.people?.[S?.relations?.fatherId]].find(p => p?.alive);
+  if (!parent) return null;
+  return { parent, country: parent.residenceCountry || S.country };
+}
+export function remittanceChannelsFor(S) {
+  const rec = remittanceRecipient(S);
+  if (!rec || rec.country === S.country) return { show: false, recipient: rec, channels: [] };
+  const channels = REMITTANCE_CHANNELS.filter(ch => {
+    if (ch.id === 'instapay_official') return rec.country === 'egy';
+    if (ch.id === 'informal_hawala') return rec.country === 'egy';
+    return true;
+  }).map(ch => ch.id === 'exchange_house' ? { ...ch, label: 'Licensed Exchange House / Western Union' } : ch);
+  return { show: true, recipient: rec, channels };
+}
+
 export function remittanceQuote(S,channelId,amountLocal){
   const ch=REMITTANCE_CHANNELS.find(c=>c.id===channelId),amount=Number(amountLocal);
   if(!ch||S.year<ch.availableFrom||!Number.isSafeInteger(amount)||amount<=0||S.money.cash<amount)return{ok:false,msg:'Transfer unavailable or insufficient cash.'};
   const recipient=[S.people[S.relations.motherId],S.people[S.relations.fatherId]].find(p=>p?.alive);
   if(!recipient)return{ok:false,msg:'No living parent to receive the transfer.'};
-  const recipientCountry=recipient.residenceCountry||S.country,fee=amount*ch.feePct;
+  const recipientCountry=recipient.residenceCountry||S.country;
+  /* v2.42 — corridor check: Egypt-only channels (InstaPay, parallel-market
+     hawala) refuse non-Egypt-bound transfers, same rule as the panel. */
+  if(!remittanceChannelsFor(S).channels.some(c=>c.id===ch.id))return{ok:false,msg:'That channel does not serve this corridor.'};
+  const fee=amount*ch.feePct;
   const received=Math.round(convertCurrency((amount-fee)*(1+ch.fxBonusPct),S.country,recipientCountry,S.year));
   return{ok:true,amount,fee,received,recipientId:recipient.id,recipientName:recipient.firstName,recipientCountry,channelId:ch.id};
 }
@@ -1417,6 +1443,7 @@ export { CONSULAR_TOURIST_VISAS, needsTouristVisaFor, applyConsularTouristVisa }
 /* The same price takeVacationOrPilgrimage charges, so a plan's money line
    is the money the trip actually costs — never a second formula. */
 export function tripCostLocal(S, dest) {
+  dest = vacationFor(S, dest);
   if (dest.pilgrimage === 'hajj') {
     return S.country === 'sau'
       ? eraLocalCost(dest.domesticSar || 9500, 'sau', S.year)
@@ -1434,6 +1461,7 @@ export function tripCostLocal(S, dest) {
 }
 
 export function tripLeaveImpact(S,dest) {
+  dest = vacationFor(S, dest);
   const job=S.career?.employed&&S.career.job;
   if(!job)return {unpaidDays:0,lostPay:0};
   const annual=job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country,Math.floor((job.monthsInRole||0)/12));
@@ -1442,7 +1470,17 @@ export function tripLeaveImpact(S,dest) {
   return {unpaidDays,lostPay:Math.round(computeMonthlyNetPay(job.monthlyGross,S.country,S.year,true).net/30*unpaidDays)};
 }
 
+/* v2.42 — the "Visit Family" trip goes to the player's home country, not
+   a hardcoded Egypt (a German's family is not in Cairo). vacationFor
+   patches that one row's country at quote/plan/book/render time; every
+   consumer of ALL_VACATIONS rows for a specific life goes through it. */
+export function vacationFor(S, v) {
+  if (v && v.id === 'home' && S?.homeCountry) return { ...v, country: S.homeCountry };
+  return v;
+}
+
 export function tripExecutionQuote(S,dest){
+ dest = vacationFor(S, dest);
  const now=S.year*12+S.month,days=dest.days_typical||5;
  const calendarDays=new Date(Date.UTC(S.year,S.month,0)).getUTCDate();
  const used=S.travelCalendar?.at===now?S.travelCalendar.daysUsed:0;
@@ -1455,7 +1493,7 @@ export function tripExecutionQuote(S,dest){
 
 export function planTrip(S, destId) {
   ensureExtendedState(S);
-  const dest = ALL_VACATIONS.find(v => v.id === destId);
+  const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
   if (dest.pilgrimage === 'hajj' && S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj — there is nothing left to plan.' };
   if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${dest.name} — take that trip instead of planning it twice.` };
@@ -1506,9 +1544,9 @@ export function planTrip(S, destId) {
 
 export function compareTrips(S, destId, otherId) {
   ensureExtendedState(S);
-  const dest = ALL_VACATIONS.find(v => v.id === destId);
+  const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
-  let other = otherId ? ALL_VACATIONS.find(v => v.id === otherId) : null;
+  let other = otherId ? vacationFor(S, ALL_VACATIONS.find(v => v.id === otherId)) : null;
   if (!other || other.id === dest.id) {
     /* Next leisure destination after this one — a real second place, never
        the same row twice. */
@@ -1540,7 +1578,7 @@ export function compareTrips(S, destId, otherId) {
 
 export function takeVacationOrPilgrimage(S, destId) {
   ensureExtendedState(S);
-  const dest = ALL_VACATIONS.find(v => v.id === destId);
+  const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
   if(S.player.age<18)return {ok:false,msg:'Independent trips start at age 18. Minors travel with family.'};
 

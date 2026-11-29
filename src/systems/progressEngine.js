@@ -255,7 +255,15 @@ function scanTravel(S, progress) {
     const label = String(entry.label || '');
     if (!label.startsWith('Trip: ')) continue;
     progress._tripsSeen.push(entry.id);
-    const destCountry = byName.get(label.slice('Trip: '.length));
+    /* v2.42 — the "Visit Family" trip goes to the player's home country;
+       its static data row carries 'egy' from the Egypt-only days, so map
+       it by name here. (The v2.42 rename also matches the old label.)
+       Its country code is resolved per life in vacationFor() everywhere
+       else. */
+    const tripName = label.slice('Trip: '.length);
+    const destCountry = (tripName === 'Visit Family (Home)' || tripName === ' (Visit Family)')
+      ? S?.homeCountry
+      : byName.get(tripName);
     if (!destCountry) continue;
     if (!progress._visitedCountries.includes(destCountry)) progress._visitedCountries.push(destCountry);
     if (destCountry === S?.homeCountry && S?.country && S.country !== S.homeCountry) {
