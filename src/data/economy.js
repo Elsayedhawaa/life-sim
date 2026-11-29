@@ -563,6 +563,36 @@ export function eraBuildCostPerM2(countryId, year) {
 }
 
 /* Price a 2026-denominated local salary cleanly in historical or future year */
+
+/* Earliest age the player can retire and start drawing a pension, per country.
+   Sources (fetched 2026-11-29): OECD Pensions at a Glance 2025, Table 3.5
+   "Current early and normal retirement ages" (https://www.oecd.org/en/publications/pensions-at-a-glance-2025_e40274c1-en/full-report/current-retirement-ages_0f63b747.html)
+   for the OECD rows — the EARLY column where a general early-pension age exists,
+   else the normal age; ISSA pensionable-ages database (https://www.issa.int/databases/country-profiles/pensionable-ages)
+   for egy/sau/uae/bra/ind; CPF Board for sgp (https://www.cpf.gov.sg/member/infohub/educational-resources/what-is-the-cpf-life-payout-age).
+   GAME DESIGN (disclosed simplifications): (1) whole years — OECD fractional ages
+   rounded (usa 66.7->67, deu 66.2->66, fra 64.3->64); (2) the game's pension is a
+   simplified shared accrual with no early-claim reduction, EXCEPT the US, which
+   models the 62/67/70 reduction-deferral curve for real in usRetirement.js;
+   (3) contribution-years conditions on early ages (deu 35y, fra full career) are
+   dropped — the age alone gates; (4) [m, f] rows differ by gender (ita, che, bra,
+   tur); (5) tur uses the statutory 60/58 — the OECD 2024 NRA of 52/49 reflects
+   legacy EYT grandfathering that a young player today will never see (new
+   entrants trend toward 65); (6) aus uses the superannuation preservation age 60,
+   not the Age Pension 67, because retiring at 60 on super is the real-world path;
+   (7) sau 58 is the GOSI age for current contributors — the 2024 law's changes
+   apply to new employees only. */
+const STATUTORY_RETIREMENT_AGE = {
+  egy: 60, sau: 58, uae: 60, gbr: 66, usa: 62, deu: 63, can: 60, aus: 60,
+  nld: 67, fra: 64, jpn: 60, ita: [65, 64], sgp: 65, bra: [65, 62], ind: 58,
+  che: [63, 62], swe: 63, tur: [60, 58],
+};
+export function statutoryRetirementAge(countryId, gender = 'm') {
+  const row = STATUTORY_RETIREMENT_AGE[countryId];
+  if (row == null) return 60; // unlisted countries: GAME DEFAULT, not a law
+  return Array.isArray(row) ? row[gender === 'f' ? 1 : 0] : row;
+}
+
 /* Statutory private-sector minimum monthly GROSS wage, only where a source was
    verified. Rows are dated (year + month) legal figures, never applied before
    they took effect.

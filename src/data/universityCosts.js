@@ -8,11 +8,20 @@ const internationalUsd={egy:7000,sau:12000,uae:22000,gbr:32000,usa:42000,deu:600
    Anchors: 2016/17 regular faculties about EGP 160-260 a year (Cairo University president: Commerce 160, https://gate.ahram.org.eg/News/1238778.aspx ;
    Dar al-Ulum 174-259, https://shbabbek.com/show/120650 ) -> 200; 2021/22 about 925-1,700 (https://shbabbek.com/show/196370 , https://www.elwekalanews.com/707350 ) -> 1,200.
    2017-2020: geometric interpolation between the anchors (the real year-by-year path was not read). Before 2016: 200 scaled down by the game's
-   price index. After 2021: 1,200 scaled by the same index (2023+ fees not verified). Medicine and other course factors still multiply it. */
+   price index. Medicine and other course factors still multiply it.
+   2023+ verified 2026-11-29: Damanhur University Commerce faculty's own 2025/26 registration notice collects EGP 1,865 for regular
+   (entezam) study (https://co.dmu.edu.eg/media/news/pdfs/ — official university PDF); Aldostor's 2026/27 roundup puts regular
+   theoretical faculties (Arts, Law, Commerce, Education, Media, Alsun, Social Work) at 1,500-3,500 (https://www.dostor.org/5691119).
+   Anchors: 2025 -> 1,900 (the 1,865 official figure, rounded), 2026 -> 2,500 (mid of the 2026/27 range). 2021-2025 geometric
+   interpolation; after 2026 the 2,500 anchor follows the game's price index (GAME DESIGN assumption — future fees unannounced).
+   Note: single-figure press lines like El Watan's "400-500 for regular" (Sep 2024) quote the base tuition component only, not the
+   collected registration amount the 2021 anchor and the Damanhur notice measure, so they are not used as anchors. */
 export function egyPublicFeeLocal(year) {
   if (year <= 2016) return 200 * eraLocalCost(3000, 'egy', year) / eraLocalCost(3000, 'egy', 2016);
   if (year < 2021) return 200 * Math.pow(6, (year - 2016) / 5);
-  return 1200 * eraLocalCost(3000, 'egy', year) / eraLocalCost(3000, 'egy', 2021);
+  if (year <= 2025) return 1200 * Math.pow(1900 / 1200, (year - 2021) / 4);
+  if (year === 2026) return 2500;
+  return 2500 * eraLocalCost(3000, 'egy', year) / eraLocalCost(3000, 'egy', 2026);
 }
 export function isCalibratedEgyPublic(S, uni) { return !!(uni && uni.country === 'egy' && uni.sector === 'public' && S && S.rules && S.rules.egyPublicFee === true); }
 export function annualInternationalBudget(S,uni,majorId){

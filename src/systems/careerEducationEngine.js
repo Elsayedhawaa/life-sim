@@ -20,7 +20,7 @@ import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, moveBalance, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraSalary, wageFactor, statutoryMinMonthlyGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates } from '../data/economy.js';
+import { eraSalary, wageFactor, statutoryMinMonthlyGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge } from '../data/economy.js';
 import {
   MAJORS,
   CAREER_TRACKS,
@@ -2464,7 +2464,8 @@ export function resignCurrentJob(S) {
 
 export function retireFromCareer(S) {
   if(S.career.retired)return {ok:false,msg:'You are already retired.'};
-  if (S.player.age < 58) return { ok: false, msg: 'Standard retirement starts from age 58+.' };
+  const retireAge = statutoryRetirementAge(S.country, S.player.gender);
+  if (S.player.age < retireAge) return { ok: false, msg: `Standard retirement starts from age ${retireAge} in ${getCountry(S.country).name}.` };
   /* v2.8 — projectedPension is the one formula: the Benefits card shows
      this same number before you retire. */
   const proj = projectedPension(S);

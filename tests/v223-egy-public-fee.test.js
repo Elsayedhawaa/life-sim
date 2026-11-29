@@ -7,7 +7,9 @@ const mk = (y) => { const s = createNewLifeState({ country: 'egy', seed: 4, fami
 const f = (y) => annualUniversityBudget(mk(y), cairo);
 assert.ok(f(2016) >= 190 && f(2016) <= 210, '2016 near 200: ' + f(2016));
 assert.ok(f(2021) >= 1150 && f(2021) <= 1250, '2021 near 1,200: ' + f(2021));
+assert.ok(f(2025) >= 1820 && f(2025) <= 1990, '2025 near 1,900 (Damanhur Commerce official 1,865): ' + f(2025));
+assert.ok(f(2026) >= 2400 && f(2026) <= 2620, '2026 near 2,500 (Aldostor 2026/27 range 1,500-3,500): ' + f(2026));
 assert.ok(f(2018) > f(2017) && f(2019) > f(2018) && f(2008) < f(2016) && f(2023) > f(2021), 'monotonic');
 const old = mk(2016); delete old.rules.egyPublicFee;
 assert.ok(annualUniversityBudget(old, cairo) > 600, 'old save keeps old fee: ' + annualUniversityBudget(old, cairo));
-console.log('egy-public-fee OK', [2008, 2012, 2016, 2018, 2021, 2023, 2026].map(y => y + ':' + f(y)).join(' '));
+console.log('egy-public-fee OK', [2008, 2012, 2016, 2018, 2021, 2023, 2025, 2026, 2027].map(y => y + ':' + f(y)).join(' '));
