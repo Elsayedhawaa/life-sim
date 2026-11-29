@@ -28,7 +28,7 @@
 import { clamp, hashSeed, rand } from '../core/rng.js';
 import { recordJournal } from '../core/schema.js';
 import { getCountry } from '../data/countries.js';
-import { CAREER_TRACKS, getEmployersFor } from '../data/institutions.js';
+import { CAREER_TRACKS, getEmployersFor, EMPLOYERS } from '../data/institutions.js';
 import { V1_COMPANIES_BY_COUNTRY, EXTRA_REAL_COMPANIES } from '../data/megaCareerEduMedical.js';
 import { worldEventEffects } from './worldEvents.js';
 import { makeRedundant } from './careerConsequences.js';
@@ -76,16 +76,67 @@ export function employerSeedMap(country, year) {
   return map;
 }
 
+/* v2.47.1 — brand-scale floor: a name the data itself calls large never
+   seeds as a 15-person shop (the "Barclays, about 15 staff" nit). Signals,
+   in order: the V1 pool entry's own culture/prestige/pay fields; the name
+   appearing in 3+ career-track employer lists (a firm that hires across
+   tracks is not small). DESIGN CALL (game heuristic, not real headcounts):
+   floored firms get large-class ranges; everyone else keeps the seeded roll. */
+function employerScaleHints(country, year) {
+  const hints = {};
+  const pools = V1_COMPANIES_BY_COUNTRY?.[country] || {};
+  for (const list of Object.values(pools)) {
+    for (const c of list || []) {
+      const nm = typeof c === 'string' ? c : c?.name;
+      if (!nm || typeof c === 'string') continue;
+      if (c.founded && c.founded > year) continue;
+      if (/large|multinational|global/i.test(c.culture || '') || (c.prestige || 0) >= 3 || (c.payMult || 1) >= 1.3 || (c.salaryMult || 1) >= 1.3) {
+        hints[nm] = 'large';
+      } else if ((c.stability || 0) >= 0.85) {
+        hints[nm] = hints[nm] || 'mid';
+      }
+    }
+  }
+  const freq = {};
+  for (const list of Object.values(EMPLOYERS?.[country] || {})) {
+    for (const n of list || []) freq[n] = (freq[n] || 0) + 1;
+  }
+  for (const [n, k] of Object.entries(freq)) {
+    if (k >= 3) hints[n] = 'large';
+  }
+  return hints;
+}
+
 function seedCountryRoster(S, country) {
   const store = ensureCompanies(S);
-  if (store.byCountry[country]) return store.byCountry[country];
+  if (store.byCountry[country]) {
+    /* v2.47.1 — rosters seeded before the brand-scale floor get upgraded in
+       place (ids and health untouched, so job links survive). */
+    if (!store.scaleFloorV1) {
+      store.scaleFloorV1 = true;
+      for (const [cc, ros] of Object.entries(store.byCountry)) {
+        const h2 = employerScaleHints(cc, S.year);
+        for (const c of ros) {
+          const floor = h2[c.name];
+          if (!floor) continue;
+          const h = nameHash(c.name, cc);
+          if (floor === 'large' && c.sizeClass !== 'large') { c.sizeClass = 'large'; c.headcount = 800 + (h % 7200); }
+          else if (floor === 'mid' && c.sizeClass === 'small') { c.sizeClass = 'mid'; c.headcount = 60 + (h % 500); }
+        }
+      }
+    }
+    return store.byCountry[country];
+  }
   const roster = [];
+  const hints = employerScaleHints(country, S.year);
   for (const [name, sector] of Object.entries(employerSeedMap(country, S.year))) {
     const h = nameHash(name, country);
-    const sizeClass = ['small', 'mid', 'large'][h % 3];
+    const seededClass = ['small', 'mid', 'large'][h % 3];
+    const floor = hints[name];
+    const sizeClass = floor === 'large' ? 'large' : floor === 'mid' && seededClass === 'small' ? 'mid' : seededClass;
     const headcount = sizeClass === 'small' ? 12 + (h % 40)
       : sizeClass === 'mid' ? 60 + (h % 500)
-      : 600 + (h % 4000);
+      : 800 + (h % 7200); /* large: 800-7,999 — clearly a big employer next to a 15-person shop */
     const baselineHealth = 55 + (h % 25); /* 55-79 */
     roster.push({
       id: `co_${country}_${(h % 46656).toString(36)}_${roster.length}`,
