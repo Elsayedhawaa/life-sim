@@ -843,20 +843,49 @@ export function tickNpcAutonomyYearly(S) {
       if (person.role === 'child') {
         recordJournal(S, `Your ${person.gender === 'f' ? 'daughter' : 'son'} ${person.firstName} ${path} and started working as ${withArticle(person.career.title.toLowerCase())} (${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo).`, 'relationship');
       }
-    } else if (person.age > 22 && person.age < 63 && person.career.monthlyIncomeLocal > 0) {
-      indexNpcIncome(S, person); /* era-index before the career raise: pay keeps pace with the price/wage level */
-      /* The era index above already carries price AND real-wage growth, and
-         promotions (+18%, capped at Principal) carry seniority. A further
-         1.5-4% every year compounded on top of both, so a mother who started
-         near the market line (34k INR/mo in 1998) earned ~8x the market line
-         by 2026. GAME DESIGN: no extra annual raise beyond index + promotions. */
-      const saveRate = person.traits.materialism > 70 ? 0.06 : 0.16;
-      person.career.savingsLocal += Math.round(person.career.monthlyIncomeLocal * 12 * saveRate);
-    } else if (person.age === 64 && person.career.monthlyIncomeLocal > 0 && person.career.title !== 'Retired') {
-      person.career.retiredYear = S.year; /* recorded transition: a real income dropped to the pension rate */
-      person.career.previousIncomeLocal = person.career.monthlyIncomeLocal;
-      person.career.title = 'Retired';
-      person.career.monthlyIncomeLocal = Math.round(person.career.monthlyIncomeLocal * 0.52);
+    } else if (person.age > 22 && person.career.monthlyIncomeLocal > 0 && person.career.title !== 'Retired') {
+      /* v322 GAME DESIGN (numbers a game call, not a pension study):
+         retirement timing reads the NPC's actual money instead of firing
+         at exactly 64 for everyone. From 60, savings of at least 5x the
+         annual income mean they can afford to stop, so they retire early.
+         From 64, savings under one year's income mean they cannot afford
+         to stop, so they keep working — latest 70, when they retire
+         regardless. The pension stays 52% of the last income, as before.
+         A worker who stays on past 62 still gets the era index and saves;
+         before this, nothing happened at 63 and everyone stopped at 64. */
+      const annual = person.career.monthlyIncomeLocal * 12;
+      const npcSavings = Number(person.career.savingsLocal) || 0;
+      const canAffordToStop = npcSavings >= annual * 5;
+      const mustKeepWorking = npcSavings < annual;
+      const retires = person.age >= 70 || (person.age >= 64 && !mustKeepWorking) || (person.age >= 60 && canAffordToStop);
+      if (retires) {
+        person.career.retiredYear = S.year; /* recorded transition: a real income dropped to the pension rate */
+        person.career.previousIncomeLocal = person.career.monthlyIncomeLocal;
+        person.career.title = 'Retired';
+        person.career.monthlyIncomeLocal = Math.round(person.career.monthlyIncomeLocal * 0.52);
+        const kin = person.role === 'father' || person.role === 'mother';
+        if (kin) {
+          recordJournal(S, person.age < 64
+            ? `Your ${person.role} retired early at ${person.age} — the savings were there to stop working (${formatMoney(npcSavings, person.residenceCountry || S.country)} put by). The pension is about half the last salary.`
+            : person.age >= 70
+              ? `Your ${person.role} finally retired at ${person.age} — working past seventy was never the plan, but the savings were not there sooner. The pension is about half the last salary.`
+              : `Your ${person.role} retired at ${person.age}. The pension is about half the last salary.`, 'family');
+        }
+      } else {
+        indexNpcIncome(S, person); /* era-index before the career raise: pay keeps pace with the price/wage level */
+        /* The era index above already carries price AND real-wage growth, and
+           promotions (+18%, capped at Principal) carry seniority. A further
+           1.5-4% every year compounded on top of both, so a mother who started
+           near the market line (34k INR/mo in 1998) earned ~8x the market line
+           by 2026. GAME DESIGN: no extra annual raise beyond index + promotions. */
+        const saveRate = person.traits.materialism > 70 ? 0.06 : 0.16;
+        person.career.savingsLocal += Math.round(person.career.monthlyIncomeLocal * 12 * saveRate);
+        const kin = person.role === 'father' || person.role === 'mother';
+        if (kin && person.age >= 64 && mustKeepWorking && !person.career.keptWorkingNoted) {
+          person.career.keptWorkingNoted = true; /* journal once, not every year */
+          recordJournal(S, `Your ${person.role} is ${person.age} but keeps working — the savings are not there to retire on yet.`, 'family');
+        }
+      }
     }
 
     /* v2.10 — NPCs live their own lives. Parents and the player's own
