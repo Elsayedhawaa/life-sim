@@ -3090,15 +3090,14 @@ export const UNIVERSITIES = {
   "usa": [
     {
       "id": "usa_state",
-      "name": "Fictional State University",
+      "name": "State University",
       "country": "usa",
       "sector": "public",
       "annualTuition2026": 15000,
       "cutoff": 60,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
-      "fictional": true
+      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_uc_berkeley",
@@ -3753,39 +3752,36 @@ export const UNIVERSITIES = {
   "ind": [
     {
       "id": "ind_iit",
-      "name": "Fictional Institute of Technology",
+      "name": "IIT Delhi",
       "country": "ind",
       "sector": "public",
       "annualTuition2026": 150000,
       "cutoff": 95,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
-      "fictional": true
+      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ind_nit",
-      "name": "Fictional National Technology Institute",
+      "name": "NIT Trichy",
       "country": "ind",
       "sector": "public",
       "annualTuition2026": 150000,
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
-      "fictional": true
+      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ind_private_uni",
-      "name": "Fictional Private University",
+      "name": "Manipal Institute of Technology",
       "country": "ind",
       "sector": "private",
       "annualTuition2026": 400000,
       "cutoff": 60,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
-      "fictional": true
+      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "che": [

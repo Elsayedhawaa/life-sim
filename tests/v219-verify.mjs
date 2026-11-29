@@ -314,7 +314,7 @@ section('ESM parse + bundle + title');
   const bundle = readFileSync('dist/world-life.bundle.js', 'utf8');
   check('bundle has 0 import/export statements and 0 server addresses', !/^import |^export /m.test(bundle) && !/https?:\/\/(localhost|127\.0\.0\.1|192\.168)/.test(bundle));
   const title = (readFileSync('index.html', 'utf8').match(/<title>([^<]*)<\/title>/) || [])[1] || '';
-  check('index.html title says 2.36', title.includes('2.36'), title);
+  check('index.html title says 2.37', title.includes('2.37'), title);
 }
 
 console.log(`\n==== v219-verify: ${pass} PASS, ${fail} FAIL ====`);

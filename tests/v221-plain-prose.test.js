@@ -15,6 +15,9 @@ const bad=[
  ['src/systems/narrativeLoans.js',/Fictional loan shop|Game student loan|Narrative loan disbursement/],
  ['src/systems/educationFunding.js',/[Gg]ame student loan|fictional four-year course/],
  ['src/data/eventsMoneyHealthCareer.js',/Fictional game terms|fictional game school|New fictional terms/],
+ /* v2.37: institutions carry real names (feeBasis discloses the
+    budget is not a quote); no placeholder "Fictional" universities. */
+ ['src/data/institutions.js',/"name": "[^"]*Fictional/],
 ];
 for(const [f,re] of bad){const m=read(f).match(re);assert.ok(!m,`${f} still has system-voice text: ${m&&m[0]}`);}
 console.log('ok v221 plain prose');
