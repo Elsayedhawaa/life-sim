@@ -1664,3 +1664,11 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .life-story .story-line:last-child { border-bottom: 0; }
 .life-story .story-why { background: none; border: 0; color: #7a6f5c; font-size: 0.85rem; cursor: pointer; padding: 0 2px; text-decoration: underline dotted; }
 .life-story .story-why:hover { color: #4c463b; }
+
+/* v3 S3 — Your world (cast row) */
+.world-cast .cast-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.world-cast .cast-chip { flex: 0 0 150px; background: #fffdf8; border: 1px solid #e5dcc8; border-radius: 12px; padding: 10px 12px; text-align: left; cursor: pointer; font: inherit; }
+.world-cast .cast-chip:hover { border-color: #c9bfa4; }
+.world-cast .cast-name { display: block; font-weight: 700; font-size: 0.95rem; }
+.world-cast .cast-role { display: block; color: #7a6f5c; font-size: 0.82rem; margin-top: 2px; }
+.world-cast .cast-state { display: block; font-size: 0.82rem; margin-top: 4px; }

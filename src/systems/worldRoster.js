@@ -185,3 +185,54 @@ export function tickWorld(S) {
   }
   return world;
 }
+
+/* ==========================================================================
+   v3 slice S3 — YOUR WORLD (cast cards)
+
+   The entities linked to the player, as the cast of the main screen. Every
+   card is a roster entity with one honest line of state — nothing invented:
+   people show their age and whether they are alive, the employer shows its
+   health, the school its teaching growth, the bank the rate it pays, the
+   landlord the rent they collect. Deeper state (the landlord's plans, the
+   friend's drift) is slice S4.
+   ========================================================================== */
+export function castMembers(S) {
+  const world = ensureWorld(S);
+  const cast = [];
+  const push = (id, icon, role, state, tab) => {
+    const e = world.entities[id];
+    if (e && cast.length < 6) cast.push({ id, icon, name: e.name, role, state, tab, alive: e.alive !== false });
+  };
+
+  // Family first — the people the player comes home to.
+  const rel = S.relations || {};
+  const famSlots = [rel.fatherId, rel.motherId, ...(rel.spouseIds || []), rel.partnerId, ...(rel.childIds || [])].filter(Boolean);
+  for (const pid of famSlots) {
+    const p = S.people?.[pid];
+    if (!p) continue;
+    const age = p.alive !== false ? Math.max(0, S.year - (p.birthYear ?? S.year)) : null;
+    push(`person:${pid}`, 'people',
+      (p.relationLabel || p.role || 'Family').toLowerCase().replace(/^./, c => c.toUpperCase()),
+      p.alive === false ? `Died ${p.deathYear ?? ''}`.trim() : `${age}${p.residenceCountry && p.residenceCountry !== S.country ? ` · in ${p.residenceCountry.toUpperCase()}` : ''}`,
+      'people');
+  }
+
+  // Then the institutions of daily life.
+  if (S.career?.job?.companyId) {
+    const e = world.entities[`company:${S.career.job.companyId}`];
+    const rec = S.companies?.byCountry?.[S.country]?.find?.(c => c.id === S.career.job.companyId);
+    if (e) push(e.id, 'work', 'Your employer',
+      rec ? `Health ${Math.round(rec.health ?? 0)}/100` : 'Your workplace', 'work');
+  }
+  if (S.education?.schoolId && (S.player?.age ?? 99) < 18) {
+    push(`school:${S.education.schoolId}`, 'graduation', 'Your school', null, 'education');
+  }
+  if (S.money?.bankId || S.money?.bankName) {
+    push(`bank:${S.money.bankId || S.money.bankName}`, 'finance', 'Your bank', null, 'finance');
+  }
+  if (S.housing?.mode === 'rent' && (S.housing.monthlyRent || 0) > 0) {
+    const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
+    push(`person:landlord:${homeKey}`, 'realestate', 'Your landlord', null, 'realestate');
+  }
+  return cast;
+}

@@ -142,6 +142,7 @@ import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome } from '../systems/storyLibrary.js';
 import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, resolveCurrentHome, livingBasketPreview, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
 import { storyLines } from '../systems/lifeStory.js';
+import { castMembers } from '../systems/worldRoster.js';
 import { migrateBusinesses, evaluateBusinessLaunch, computeWorkload, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, eligibleFronters } from '../systems/businessEngine.js';
 /* v2.14 — management capacity (W1), manager (W2), per-industry decisions
    (W3), buying + branches (W4), exits + cash (W5). The hard cap is gone:
@@ -960,7 +961,27 @@ export function renderLifeTabHtml(S, uiState = {}) {
     </div>`;
   })() : '';
 
-  return `${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${routineHtml}${glanceHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
+  /* v3 S3 — "Your world": the cast of the story, one honest state line
+     each, every card a roster entity linked to the player. */
+  const castHtml = !S.gameOver ? (() => {
+    const cast = castMembers(S);
+    if (cast.length < 2) return '';
+    return `
+    <div class="card world-cast">
+      <div class="section-head"><h2>${icon('people', 18)} Your world</h2></div>
+      <div class="cast-row">
+        ${cast.map(c => `
+          <button type="button" class="cast-chip" data-action="switch-tab" data-tab="${esc(c.tab)}">
+            <span class="cast-name">${esc(c.name)}</span>
+            <span class="cast-role">${esc(c.role)}</span>
+            ${c.state ? `<span class="cast-state">${esc(c.state)}</span>` : ''}
+          </button>
+        `).join('')}
+      </div>
+    </div>`;
+  })() : '';
+
+  return `${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${routineHtml}${glanceHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
