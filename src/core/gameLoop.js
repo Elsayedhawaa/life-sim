@@ -26,7 +26,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
 import { chance } from './rng.js';
 import { recordJournal, queueScene, ambitionProgress, computeNetWorthLocal, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraSalary, goldPricePerGram } from '../data/economy.js';
+import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, convertCurrency } from '../data/economy.js';
 import { restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
 import { restoreKeysScene, restoreHomeScene } from '../systems/familyFortune.js';
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
@@ -88,6 +88,42 @@ export function saveGameToStorage(S) {
   } catch (_) {}
 }
 
+/* v2.45 — one-time save migration: property values bought under the old
+   CPI-only era scaling are re-based onto the BIS house-price curve. Old
+   values ≈ anchor2026 × priceFactor(now) (purchase scaling + CPI annual
+   revaluation), so dividing by the CPI factor and multiplying by the house
+   factor at the current year recovers the corrected value with finish,
+   condition and world-event moves preserved multiplicatively. Signed
+   instalment/mortgage balances scale by the same ratio so nobody ends up
+   underwater because of the correction (design call, disclosed). Rents and
+   rental yields stay CPI-scaled — real rents tracked consumer prices. */
+function migrateV245HouseRebase(S) {
+  if (!S || !S.housing || !Array.isArray(S.housing.properties)) return;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v245HouseRebase) return;
+  S.migrations.v245HouseRebase = true;
+  let touched = 0;
+  for (const prop of S.housing.properties) {
+    const c = prop.country || S.country;
+    const cpi = priceFactor(c, S.year);
+    const hpi = housePriceFactor(c, S.year);
+    if (!(cpi > 0) || Math.abs(hpi - cpi) / cpi < 0.02) continue;
+    const ratio = hpi / cpi;
+    if (Number.isFinite(prop.nativeValue) && prop.nativeValue > 0) {
+      prop.nativeValue = Math.max(1, Math.round(prop.nativeValue * ratio));
+      touched++;
+    }
+    if (Number.isFinite(prop.nativeInstallmentRemaining) && prop.nativeInstallmentRemaining > 0) {
+      prop.nativeInstallmentRemaining = Math.round(prop.nativeInstallmentRemaining * ratio);
+      prop.nativeMonthlyInstallment = Math.round((prop.nativeMonthlyInstallment || 0) * ratio);
+    }
+    prop.valueLocal = Math.round(convertCurrency(prop.nativeValue || 0, c, S.country, S.year));
+  }
+  if (touched > 0) {
+    recordJournal(S, `Market correction: historical house prices now follow real property-price history, so ${touched} owned ${touched === 1 ? 'home was' : 'homes were'} re-valued to true ${S.year} levels (mortgage balances moved with them).`, 'money');
+  }
+}
+
 export function loadGameFromStorage() {
   try {
     if (typeof localStorage === 'undefined') return null;
@@ -103,6 +139,7 @@ export function loadGameFromStorage() {
         if (!scene.eventId) return restoreKeysScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
         return restoreRandomLifeScene(parsed, scene);
       };
+      migrateV245HouseRebase(parsed);
       const pending = parsed.activeScene;
       parsed.activeScene = restore(pending);
       parsed.sceneQueue = (parsed.sceneQueue || []).map(restore).filter(Boolean);

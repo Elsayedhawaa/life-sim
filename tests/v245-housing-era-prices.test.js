@@ -128,4 +128,34 @@ for (const [cid, rows] of Object.entries(NEIGHBORHOODS_BY_COUNTRY)) {
   assert.ok(rent.label && rent.label.includes(rent.tenantName), 'rent line names the tenant');
 }
 
+/* 5. Save migration: homes bought under CPI-only scaling re-base onto the
+   house-price curve on first load, mortgage balances move with them. */
+{
+  const { eraLocalCost } = await import('../src/data/economy.js');
+  const S = richLife('gbr', 1989);
+  const list = getHousingFor('gbr', 1989);
+  const item = list[0];
+  const oldValue = Math.round(eraLocalCost(item.price2026, 'gbr', 1989)); // CPI-scaled: the bug
+  S.housing.properties.push({
+    id: 'prop_old', catalogId: item.id, name: item.name, country: 'gbr',
+    nativeValue: oldValue, valueLocal: oldValue, nativeMonthlyRent: 500,
+    nativeInstallmentRemaining: 100000, nativeMonthlyInstallment: 900, monthsLeft: 240
+  });
+  globalThis.localStorage = {
+    getItem: () => JSON.stringify(S), setItem() {}, removeItem() {}
+  };
+  const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
+  const loaded = loadGameFromStorage();
+  assert.ok(loaded, 'save loads');
+  const prop = loaded.housing.properties.find(p => p.id === 'prop_old');
+  const expected = eraLocalHouseCost(item.price2026, 'gbr', 1989);
+  assert.ok(Math.abs(prop.nativeValue - expected) / expected < 0.03, `migrated £${prop.nativeValue} ≈ house-curve £${expected} (was CPI £${oldValue})`);
+  assert.ok(prop.nativeInstallmentRemaining < 100000, 'mortgage balance scaled with the correction');
+  assert.equal(loaded.migrations.v245HouseRebase, true, 'migration flagged');
+  const again = loadGameFromStorage();
+  const prop2 = again.housing.properties.find(p => p.id === 'prop_old');
+  assert.equal(prop2.nativeValue, prop.nativeValue, 'migration runs once only');
+  delete globalThis.localStorage;
+}
+
 console.log('v245-housing-era-prices: all assertions passed');
