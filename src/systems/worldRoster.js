@@ -259,6 +259,15 @@ export function castMembers(S) {
     if (e) push(e.id, 'work', 'Your employer',
       rec ? `Health ${Math.round(rec.health ?? 0)}/100` : 'Your workplace', 'work');
   }
+  /* v3 S4c — the boss is a person, not a title. They already act (review
+     and warning scenes name them); here they join the cast. A dead boss
+     leaves the card — the employer card still carries the firm. */
+  const bossId = S.career?.job?.bossId || S.relations?.bossId;
+  if (S.career?.employed && bossId && S.people?.[bossId]?.alive !== false) {
+    const rec = S.companies?.byCountry?.[S.country]?.find?.(c => c.id === S.career.job.companyId);
+    push(`person:${bossId}`, 'work', 'Your boss',
+      rec ? `${rec.name || 'the firm'} · health ${Math.round(rec.health ?? 0)}/100` : null, 'work');
+  }
   if (S.education?.schoolId && (S.player?.age ?? 99) < 18) {
     push(`school:${S.education.schoolId}`, 'graduation', 'Your school', null, 'education');
     const t = world.entities[`person:teacher:${S.education.schoolId}:${S.education?.stage || 'primary'}`];

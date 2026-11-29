@@ -46,8 +46,10 @@ export function storyLines(S) {
     const company = S.career?.employed ? companyOfJob(S) : null;
     if (company) {
       const status = companyStatusLabel(company.health);
+      const boss = S.people?.[S.career?.job?.bossId || S.relations?.bossId];
+      const bossBit = boss?.alive !== false && boss ? ` Your boss ${boss.firstName} runs the floor.` : '';
       lines.push({
-        text: `At ${company.name}, where you work, things are ${status.toLowerCase()} — the firm is at ${Math.round(company.health)}/100 health.`,
+        text: `At ${company.name}, where you work, things are ${status.toLowerCase()} — the firm is at ${Math.round(company.health)}/100 health.${bossBit}`,
         tab: 'work',
       });
     }
