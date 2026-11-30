@@ -10,6 +10,7 @@ import {chargeFamilyEducation} from './educationFunding.js';
    ========================================================================== */
 
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
+import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
@@ -201,6 +202,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
 
   S.country = destCountry;
   S.city = destObj.cities[0];
+  if (!(S.sceneQueue || []).some(x => x && x.key === 'settle_choice')) queueScene(S, buildSettleScene(S)); /* v393: choose where to live */
 
   /* End local job unless the caller sets up the new job right after */
   S.career.employed = false;

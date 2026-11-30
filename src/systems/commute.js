@@ -96,3 +96,20 @@ export function jobReach(S, job) {
   if (hasCar) return { met: true, reason: 'Work like this is in the city, and your car gets you there' };
   return { met: false, reason: `Work like this is mostly in the city. From ${where === 'village' ? 'a village' : 'a small town'} you would need a car to reach it` };
 }
+
+/* v393 MOVING HOME. DESIGN CALL (mine, disclosed): when the life moves to another country, the player picks the kind of place
+   to live in (city centre, suburb, small town, village). Rents and prices are not changed by this choice. Only job reach and
+   the commute read it. Moving clears the job's saved commute so the question is asked again. */
+const SETTLE_LABEL = { city_centre: 'In the city centre', suburb: 'In a suburb', small_town: 'In a small town', village: 'In a village' };
+export function buildSettleScene(S) {
+  const pick = k => st => {
+    st.housing.settlement = k;
+    if (st.career?.job) st.career.job.commute = null;
+    recordJournalCapped(st, 'settle_choice', [`You chose to live ${SETTLE_LABEL[k].replace('In', 'in')}.`, `You settled ${SETTLE_LABEL[k].replace('In', 'in')}.`], 'milestone', 3);
+  };
+  return {
+    key: 'settle_choice', baseId: 'settle_choice', maxPerLife: 6, category: 'housing', title: 'Where to Live',
+    text: `You have moved to ${S.city}. Before you look for work, you decide what kind of place to live in. A village has few buses and few city jobs. The city centre is busy and closer to work.`,
+    choices: Object.keys(SETTLE_LABEL).map(k => ({ label: SETTLE_LABEL[k], effect: pick(k) })),
+  };
+}
