@@ -24,7 +24,7 @@ export function tickWorkplaceHard(S) {
   for (const t of list) {
     const age = now - t.from;
     if (t.kind === 'silent_year') {
-      if (age >= 12) { bump(S, -6); recordJournalCapped(S, 'hard_silent_year', ['A year of saying nothing. Your last review called you "steady", not "ready".'], 'career', 2); } else keep.push(t);
+      if (age >= 12) { bump(S, -6); recordJournalCapped(S, 'hard_silent_year', ['A year of saying nothing. Nothing about your role changed.'], 'career', 2); } else keep.push(t);
     } else if (t.kind === 'dread') {
       if (age >= 1 && age <= t.months) stress(S, 1);
       if (age < t.months) keep.push(t); else recordJournalCapped(S, 'hard_dread_end', ['Going in on Monday got easier. You still sit where you can see the door.'], 'career', 2);
@@ -105,18 +105,25 @@ export const EVENTS_WORKPLACE_HARD = [
         text: `${boss} has started making remarks about you in front of the team. Then come messages late at night that you do not answer. Everyone laughs a little too quickly, and nobody says anything to ${boss}. You are the one dreading Monday.`,
         choices: [
           { label: 'Report it to HR or the owner', effect(st) {
-            const heard = perf(st) >= 60;
+            /* v392 DESIGN CALL (mine, tuning): a report is heard when there is evidence kept (messages and dates written down, here or in an earlier case) or when your standing is strong (75+). A weak performer who documented it is still heard. Firm size is not recorded for the life's job, so it is not used. */
+            const documented = !!st.hardLife?.harassRecords;
+            const heard = documented || perf(st) >= 75;
             if (heard) { rememberDeed(st, ctx.boss, 'insulted', `You reported ${boss}.`, { respect: -8, resentment: 10 }); stress(st, 3); }
             else { stress(st, 8); }
-            recordJournalCapped(st, 'hard_harass', [heard ? `${boss} kept making remarks and sending late messages. You reported it. It was written down and ${boss} was spoken to. The messages stopped.` : `${boss} kept making remarks and sending late messages. You reported it. It was written down and nothing changed.`, `Another report about ${boss}.`], 'career', 2);
+            recordJournalCapped(st, 'hard_harass', [heard ? `${boss} kept making remarks and sending late messages. You reported it. It was written down and ${boss} was spoken to. The messages stopped.` : `${boss} kept making remarks and sending late messages. You reported it with nothing written down. It was noted and nothing changed.`, `Another report about ${boss}.`], 'career', 2);
           } },
           { label: 'Ask to move to another team, or start looking', effect(st) {
             bump(st, -3); stress(st, -3);
             recordJournalCapped(st, 'hard_harass', [`${boss} kept making remarks and sending late messages. You asked to move teams, and it cost you some standing.`, `You moved away from ${boss} again.`], 'career', 2);
           } },
           { label: 'Put up with it and keep records', effect(st) {
-            st.player.vitals.health = clamp(st.player.vitals.health - 2); stress(st, 10); addTimer(st, { kind: 'dread', months: 12 });
+            st.player.vitals.health = clamp(st.player.vitals.health - 2); stress(st, 10); addTimer(st, { kind: 'dread', months: 12 }); st.hardLife.harassRecords = true;
             recordJournalCapped(st, 'hard_harass', [`${boss} kept making remarks and sending late messages. You kept every message and told no one.`, `${boss} again. You kept the messages.`], 'career', 2);
+          } },
+          { label: 'Write it all down with dates, then report it', effect(st) {
+            st.hardLife ??= { timers: [] }; st.hardLife.harassRecords = true; stress(st, 5);
+            rememberDeed(st, ctx.boss, 'insulted', `You reported ${boss} with the messages and dates.`, { respect: -6, resentment: 8 });
+            recordJournalCapped(st, 'hard_harass', [`${boss} kept making remarks and sending late messages. You wrote down the dates, kept the messages and reported it. It was taken seriously and ${boss} was spoken to.`, `You reported ${boss} again, with the messages.`], 'career', 2);
           } },
         ],
       };
@@ -129,7 +136,7 @@ export const EVENTS_WORKPLACE_HARD = [
       const boss = ctx.boss.firstName;
       return {
         key: 'ev_hard_favouritism', category: 'career', title: 'Passed Over',
-        text: `You trained the new hire eight months ago. This morning ${boss} announces them as team lead, someone ${boss} has known for years. Your last review said you were ready. Nobody asked you.`,
+        text: `This morning ${boss} announces a new team lead, someone ${boss} has known for years. Your recent reviews have been good. Nobody asked you.`,
         choices: [
           { label: `Ask ${boss} why`, effect(st) {
             const strong = perf(st) >= 75;

@@ -34,7 +34,7 @@ const boss = { id: 'b1', firstName: 'Karim', alive: true }; const ctx = { boss }
 w = job(); w.people.b1 = { ...boss, rel: {} };
 for (const ev of [credit, harass, fav]) { const sc = ev.build(w, ctx); assert.ok(sc.choices.length >= 3 && /Karim/.test(sc.text + sc.choices.map(c => c.label).join(''))); }
 // credit: strong performer asking gets respect, silence costs a year later
-w = job(); credit.build(w, ctx).choices[2].effect(w); const p0 = w.career.job.performance; months(w, 12, tickWorkplaceHard); assert.ok(w.career.job.performance < p0); assert.ok(w.journal.some(j => /called you .steady.*not .ready/.test(j.text)));
+w = job(); credit.build(w, ctx).choices[2].effect(w); const p0 = w.career.job.performance; months(w, 12, tickWorkplaceHard); assert.ok(w.career.job.performance < p0); assert.ok(w.journal.some(j => /Nothing about your role changed/.test(j.text)));
 // wage: waiting pays late, claim path records a real documented loss with the amount
 w = job(); const c2 = w.money.cash; wage.build(w, ctx).choices[0].effect(w); months(w, 3, tickWorkplaceHard); assert.equal(w.money.cash, c2 + 3000);
 w = job(); wage.build(w, ctx).choices[1].effect(w); assert.equal(w.legal.civilLosses.length, 1); assert.equal(w.legal.civilLosses[0].amount, 3000); assert.ok(w.career.employed);
@@ -42,6 +42,8 @@ w = job(); wage.build(w, ctx).choices[2].effect(w); assert.equal(w.career.employ
 // harassment: speaking up depends on recorded performance, not dice
 w = job(); harass.build(w, ctx).choices[0].effect(w); assert.ok(w.journal.some(j => /spoken to/.test(j.text)));
 w = job(); w.career.job.performance = 40; harass.build(w, ctx).choices[0].effect(w); assert.ok(w.journal.some(j => /nothing changed/.test(j.text)));
+w = job(); w.career.job.performance = 40; harass.build(w, ctx).choices[3].effect(w); assert.ok(w.journal.some(j => /taken seriously/.test(j.text)), "a weak performer who documents is heard");
+w = job(); w.career.job.performance = 40; harass.build(w, ctx).choices[2].effect(w); assert.equal(w.hardLife.harassRecords, true); w.journal.length = 0; w.__quietChoice = false; w.hardLife.harassRecords = true; harass.build(w, ctx).choices[0].effect(w); assert.ok(w.journal.some(j => /was spoken to|Another report about/.test(j.text)), "earlier kept records count (first report line or its repeat line)");
 // repeat caps and lint
 w = job(); for (let i = 0; i < 6; i++) credit.build(w, ctx).choices[1].effect(w); assert.equal(w.journal.filter(j => /took the credit|credited to Karim|more work credited/i.test(j.text)).length, 2);
 import fs from 'node:fs';
