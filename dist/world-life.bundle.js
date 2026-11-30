@@ -2773,7 +2773,9 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       `:""}
 
       ${t.degrees.length>0?`
-        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft);display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+        
+        <div class="exam-card" style="margin:12px 0 4px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-sizing:border-box;max-width:100%">
+          <div style="width:100%;font-weight:800;font-size:0.95rem;color:#141413">Professional association and further study</div>
           <button class="btn btn-sm ${e.syndicate?.registered?"":"btn-primary"}" data-action="register-syndicate" ${e.syndicate?.registered||e.money.cash<Math.round(C(185,"usa",e.country,e.year))?"disabled":""}>
             ${e.syndicate?.registered?`\u2713 ${b(e.syndicate.name)}`:`Join professional association \xB7 ${b(h(Math.round(C(185,"usa",e.country,e.year)),e.country))}`}
           </button>
@@ -3529,6 +3531,8 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
           <h3>${pn(e.country)?`10-Month ${Ms(e.country)}: Rotating Savings Circle (ROSCA${e.country==="egy"?" / MoneyFellows":""})`:`10-Month ${Ms(e.country)} (ROSCA)`}</h3>
           <span class="hud-pill">${e.gamiya?.active?`Month ${e.gamiya.currentMonth}/10`:"Interest-Free Lump Sum"}</span>
         </div>
+        
+        <div class="exam-card" style="margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;box-sizing:border-box;max-width:100%">
         ${e.gamiya?.active?`
           <div class="muted">
             Active: <strong>${b(e.gamiya.name)}</strong> \xB7 Share: <strong class="mono">${b(h(e.gamiya.monthlyContribution,e.country))}/mo</strong> \xB7
@@ -3543,6 +3547,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
             <button class="btn btn-sm" data-action="join-gamiya" data-tier="wedding" data-slot="late">Disciplined Saver (Month 10 Pot)</button>
           </div>
         `}
+        </div>
       </div>
 
       

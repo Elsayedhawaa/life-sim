@@ -3322,7 +3322,9 @@ function renderEduAndLicensingHtml(S) {
       ` : ''}
 
       ${edu.degrees.length > 0 ? `
-        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft);display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+        ${/* v401 DESIGN CALL (mine): the loose button row sits in one cream card with a heading; buttons, fees and lock lines are unchanged. */ ''}
+        <div class="exam-card" style="margin:12px 0 4px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-sizing:border-box;max-width:100%">
+          <div style="width:100%;font-weight:800;font-size:0.95rem;color:#141413">Professional association and further study</div>
           <button class="btn btn-sm ${S.syndicate?.registered ? '' : 'btn-primary'}" data-action="register-syndicate" ${S.syndicate?.registered || S.money.cash<Math.round(convertCurrency(185,'usa',S.country,S.year)) ? 'disabled' : ''}>
             ${S.syndicate?.registered ? `✓ ${esc(S.syndicate.name)}` : `Join professional association · ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year)),S.country))}`}
           </button>
@@ -5135,6 +5137,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           <h3>${/* v2.29 copy: avoid 'Savings Circle: Rotating Savings Circle' duplication abroad */ isArabMarket(S.country) ? `10-Month ${savingsCircleWord(S.country)}: Rotating Savings Circle (ROSCA${S.country === 'egy' ? ' / MoneyFellows' : ''})` : `10-Month ${savingsCircleWord(S.country)} (ROSCA)`}</h3>
           <span class="hud-pill">${S.gamiya?.active ? `Month ${S.gamiya.currentMonth}/10` : 'Interest-Free Lump Sum'}</span>
         </div>
+        ${/* v401 DESIGN CALL (mine): the circle's state sits in one cream card, same words and buttons. */ ''}
+        <div class="exam-card" style="margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;box-sizing:border-box;max-width:100%">
         ${S.gamiya?.active ? `
           <div class="muted">
             Active: <strong>${esc(S.gamiya.name)}</strong> · Share: <strong class="mono">${esc(formatMoney(S.gamiya.monthlyContribution, S.country))}/mo</strong> ·
@@ -5149,6 +5153,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
             <button class="btn btn-sm" data-action="join-gamiya" data-tier="wedding" data-slot="late">Disciplined Saver (Month 10 Pot)</button>
           </div>
         `}
+        </div>
       </div>
 
       ${/* v2.27 GAME DESIGN (mine, unsourced): Wasiyyah/Sadaqah wording only for Muslim players in Sharia-explainer countries */ ''}
