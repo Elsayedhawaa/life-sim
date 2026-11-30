@@ -137,17 +137,29 @@ export function renderWorldMapHtml(S) {
     grid += `<line x1="0" y1="${y}" x2="${MAP_WIDTH}" y2="${y}" stroke="${strong ? 'rgba(29,53,87,0.20)' : 'rgba(29,53,87,0.08)'}" stroke-width="${strong ? 1.4 : 1}"/>`;
   }
 
+  /* v371 — the map is drawn on a 720x360 canvas and shown in a 390px column,
+     so everything in it rendered at about 54%: 4.5px dots and 4.4px country
+     codes, which is a smudge on the phone the game is played on. The geometry
+     stays exact (a world map has to keep its shape); the marks are now drawn
+     for the scale they are shown at — bigger dots, 18-unit country codes that
+     land near 10px on a phone, a halo behind each code so it stays readable
+     where neighbours crowd (Europe), and a thicker outline on the dot itself.
+     Only the countries you actually have a relationship with carry a code:
+     labelling all 18 piled eight codes on top of each other over Europe, and
+     the legend already names every country you have not been to.
+     Design call: the surface stays the same light stock in both themes, so the
+     ink needs no dark override. */
   const dots = COUNTRY_IDS.map(id => {
     const pt = projectCountry(id);
     if (!pt) return '';
     const st = status[id];
     const col = MAP_STATUS[st].color;
     const cObj = getCountry(id);
-    const r = st === 'none' ? 4.5 : 6.5;
+    const r = st === 'none' ? 8 : 11;
     return `<g data-country="${esc(id)}" data-status="${esc(st)}">
       <title>${esc(cObj.name)} (${esc(COUNTRY_CAPITAL_COORDS[id].capital)}) — ${esc(MAP_STATUS[st].label)}</title>
-      <circle cx="${pt.x}" cy="${pt.y}" r="${r}" fill="${col}" stroke="rgba(20,20,19,0.45)" stroke-width="1"/>
-      <text x="${pt.x}" y="${pt.y + r + 10}" text-anchor="middle" font-size="9" font-weight="700" fill="#524C43">${esc(cObj.flagCode)}</text>
+      <circle cx="${pt.x}" cy="${pt.y}" r="${r}" fill="${col}" stroke="rgba(20,20,19,0.55)" stroke-width="1.8"/>
+      ${st === 'none' ? '' : `<text x="${pt.x}" y="${pt.y + r + 17}" text-anchor="middle" font-size="18" font-weight="700" fill="#3A352E" stroke="#EDF2F5" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${esc(cObj.flagCode)}</text>`}
     </g>`;
   }).join('');
 
