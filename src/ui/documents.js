@@ -159,6 +159,9 @@ export function renderPassportVisualHtml(S) {
   `;
 }
 
+/* v412 (mine, disclosed): the spread pins a cream background but used to inherit the theme text
+   color, so Dark turned the identity fields cream-on-cream. The container now pins the same ink
+   as the compact booklet above (wl-passport-visual), one declaration, no Dark-only branch. */
 export function renderPassportDocumentHtml(S) {
   const passports = S.legal.passports?.length
     ? S.legal.passports
@@ -294,7 +297,7 @@ export function renderPassportDocumentHtml(S) {
       : null;
 
     return `
-      <div class="passport-spread" style="display:grid;grid-template-columns:180px 1fr;border:1.5px solid rgba(20,20,19,0.34);border-radius:14px;overflow:hidden;margin-bottom:14px;box-shadow:0 10px 26px -10px rgba(20,20,19,0.18);background:#FCF9F2">
+      <div class="passport-spread" style="display:grid;grid-template-columns:180px 1fr;border:1.5px solid rgba(20,20,19,0.34);border-radius:14px;overflow:hidden;margin-bottom:14px;box-shadow:0 10px 26px -10px rgba(20,20,19,0.18);background:#FCF9F2;color:#26221B">
         <!-- LEFT PANEL: GOLD-FOIL EMBOSSED NATIONAL E-PASSPORT COVER -->
         <div style="background:${coverColor};color:#E8C872;padding:14px 12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;border-right:2px solid rgba(0,0,0,0.28)">
           <div>
