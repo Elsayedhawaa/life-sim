@@ -1965,6 +1965,79 @@ function divorceSummaryHtml(S){
   return (S.marriage.divorceOrders||[]).map(o=>{const kids=o.childIds.filter(id=>S.people[id]?.alive&&S.people[id].age<18).length;const money=x=>esc(formatMoney(convertCurrency(x||0,o.country,S.country,S.year),S.country));return `<div class="card"><strong>Family settlement</strong> <span title="Estimated game rules; local law varies." aria-label="Information">ⓘ</span><div class="muted">${esc(S.people[o.spouseId]?.fullName||'Former spouse')} · ${o.year}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0"><div>Support<br><strong>${money(o.monthlySupport*kids/Math.max(1,o.childIds.length))}/mo</strong></div><div>Arrears<br><strong>${money(o.arrears)}</strong></div><div>Custody<br><strong>${o.custody==='spouse'?'Other parent':o.custody==='player'?'With you':'Shared'} · ${kids} ${kids===1?'child':'children'}</strong></div><div>Paid by<br><strong>${o.payer==='player'?'You':'Other parent'}</strong></div></div><button class="btn btn-sm" data-action="support-review" data-id="${o.id}" ${o.reviewPending?'disabled':''}>${o.reviewPending?'Review pending':'Review support'}</button><details style="margin-top:10px"><summary>Settlement details</summary><p>Legal fees: ${money(o.legalFees)}<br>Asset award: ${money(o.spouseAward)}</p><div>Sold: ${(o.soldAssets||[]).map(p=>esc(p.name)).join(', ')||'None'}</div><div>Kept: ${(o.keptAssets||[]).map(p=>esc(p.name)).join(', ')||'None'}</div><div>Transfers: ${(o.financialTransfers||[]).map(a=>esc(a.kind)+' '+(a.percent!=null?a.percent+'%':money(a.value))).join(', ')||'None'}</div></details></div>`;}).join('');
 }
 
+/* v373 — a childless household, told straight.
+   The card used to be one muted sentence with a stale pointer ("Lifestyle →
+   Medical"; the tab is called "Hospitals, LASIK & IVF") and a
+   "Fertility: 82%" pill that read like an 82% chance each try. The engine
+   (tickMarriageAndFamilyMonthly) uses the score as a MULTIPLIER on an
+   age-banded monthly chance, needs a co-resident spouse of the other sex who
+   wants children, and stops modelling own-egg conception at 46; IVF has the
+   same spouse requirement. So the empty state now states the chain instead of
+   pointing at a screen that would refuse. GAME DESIGN (mine, unsourced): say
+   what the number is and what has to be true first — no percentage that is
+   not a percentage. Same ruled index component as v372. */
+function renderChildrenReadinessHtml(S) {
+  const spouses = S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive);
+  const atHome = spouses.find(sp => sp.residenceCountry === S.country && sp.gender !== S.player.gender);
+  const mind = atHome ? spouseMind(S, atHome) : null;
+  const fert = Math.round(S.medical?.fertilityScore ?? 82);
+  const ivf = (V1_FERTILITY_TREATMENTS || []).find(f => f.id === 'ivf_cycle');
+  const ivfCost = ivf ? fertilityCostLocal(S, ivf) : 0;
+  const rows = [];
+
+  rows.push({
+    state: atHome ? 'ok' : 'open',
+    label: 'A spouse living with you',
+    detail: atHome ? `Married to ${atHome.fullName}`
+      : spouses.length ? 'Your spouse lives in another country'
+      : 'Not yet — you are single'
+  });
+
+  if (atHome) {
+    rows.push({
+      state: mind?.wantsChildren ? 'ok' : 'open',
+      label: `Whether ${atHome.firstName} wants children`,
+      detail: mind?.wantsChildren ? 'Says yes — the household plans for it'
+        : `${atHome.firstName} does not want children`
+    });
+  }
+
+  rows.push({
+    state: S.marriage.tryingForBaby ? 'ok' : 'open',
+    label: 'Try for a Baby',
+    detail: S.marriage.tryingForBaby ? 'On — the monthly chance is rolled'
+      : atHome ? 'Off — switch it on below' : 'Opens after the wedding'
+  });
+
+  rows.push({
+    state: 'info',
+    label: 'Fertility ' + fert + ' of 100',
+    detail: 'Scales the monthly chance against a baseline of 85 — it is not a percent per try'
+  });
+
+  rows.push({
+    state: 'info',
+    label: 'The mother\'s age sets the odds',
+    detail: 'Under 32 is the strongest band; the chance roughly halves by the late thirties and falls again after 42; own-egg conception is not modelled from 46'
+  });
+
+  rows.push({
+    state: 'info',
+    label: 'IVF, if it does not happen on its own',
+    detail: ivf
+      ? `Also needs a spouse at home · ${ivf.label} ${formatMoney(ivfCost, S.country)} · ${Math.round(ivf.successPct * 100)} in 100 a cycle · Lifestyle → Hospitals, LASIK & IVF`
+      : 'Under Lifestyle → Hospitals, LASIK & IVF'
+  });
+
+  return `
+    <p class="ready-lead">No children in this household yet.</p>
+    <div class="ready-list">
+      <div class="ready-kicker">Before there is a child here</div>
+      ${rows.map(r => `<div class="ready-row is-${r.state}"><span class="ready-mark" aria-hidden="true">${r.state === 'ok' ? '✓' : r.state === 'open' ? '○' : '•'}</span><span class="ready-main"><strong>${esc(r.label)}</strong><span>${esc(r.detail)}</span></span></div>`).join('')}
+    </div>
+  `;
+}
+
 function renderChildrenSubtabHtml(S) {
   const kids = S.relations.childIds.map(id => S.people[id]).filter(c => c && c.alive);
   const nurseries = (V1_CHILD_NURSERIES || []).slice(0, 4);
@@ -1975,9 +2048,9 @@ function renderChildrenSubtabHtml(S) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('people', 18)} Children</h2>
-        <span class="hud-pill">Fertility: ${Math.round(S.medical.fertilityScore)}%</span>
+        <span class="hud-pill">Fertility ${Math.round(S.medical.fertilityScore)} of 100</span>
       </div>
-      ${kids.length === 0 ? `<p class="muted">You have no children yet. Marry and enable "Try for a Baby" (or visit IVF Fertility under Lifestyle → Medical).</p>` : ''}
+      ${kids.length === 0 ? renderChildrenReadinessHtml(S) : ''}
       ${kids.map(ch => `
         <div class="npc-card" style="margin-bottom:10px">
           <div class="npc-top">
