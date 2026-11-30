@@ -396,7 +396,10 @@ const uiState = {
   newLifeDraft: loadNewLifeDraft(),
   activeTab: 'life',
   peopleSub: 'circle',
-  workSub: 'jobs',
+  /* v370 — left open on purpose: views.js picks the section from the age
+     (a minor lands on Part-Time & Cash Gigs, an adult on the Job Market), and
+     a tap on a sub-tab sets this for good. */
+  workSub: null,
   reSub: 'myhome',
   finSub: 'cashflow',
   lifeSub: 'cars',

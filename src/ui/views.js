@@ -2840,7 +2840,14 @@ function renderSecondLossNoteHtml(S) {
 
 export function renderWorkTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
-  const sub = uiState.workSub || 'jobs';
+  /* v370 — a minor lands on the section they can actually use.
+     Design call: under 18 the Job Market section is one honest sentence
+     pointing at Part-Time & Cash Gigs, so opening the Career tab on that
+     sentence made the whole tab look empty while 33 real gigs sat one tap
+     away. The default section is now the gigs for a minor and the Job Market
+     for everyone else; the Job Market section keeps its gate sentence
+     untouched for anyone who taps back to it. */
+  const sub = uiState.workSub || (S.player.age < 18 ? 'gigs' : 'jobs');
   const allJobs = listAvailableJobs(S);
   const allVentures = listAllBusinessVentures(S);
 
