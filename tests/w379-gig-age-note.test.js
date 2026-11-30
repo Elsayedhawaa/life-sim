@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const v = fs.readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
 const c = fs.readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
 assert.ok(v.includes("const ageLock = !ev.available"), 'age-only lock detected');
-assert.ok(v.includes("const btn = ageLock ? ''"), 'pill dropped for age lock');
+assert.ok(v.includes("const btn = (ageLock || (!ev.available && ev.lockReason)) ? ''"), 'pill dropped for any lock, the reason shows once on the card face (v398)');
 assert.ok(v.includes('Dimmed gigs open at'), 'single note');
 assert.ok(v.includes("ageNote(ptEvs)") && v.includes("ageNote(cashEvs)"), 'note on both lists');
 assert.ok(v.includes("ev.requirements.map"), 'requirements still listed');

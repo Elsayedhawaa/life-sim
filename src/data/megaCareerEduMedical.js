@@ -17364,7 +17364,7 @@ export const LANGUAGE_EXAMS = [
   },
   {
     "id": "tcf_canada",
-    "label": "TCF / TEF French Proficiency (Boosts Canada CRS!)",
+    "label": "TCF / TEF French Proficiency",
     "lang": "French B2",
     "feeUsd": 280,
     "validityYears": 2,

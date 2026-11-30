@@ -2846,6 +2846,8 @@ function jobReqIcon(state) {
 /* v398 EXAM CARD. DESIGN CALL (mine): language exams and licensing boards share one cream paper card. The left icon is the status
    (green check once held, red cross when blocked, none-needed shows an amber arrow when the exam can be sat now), then title, a line of facts,
    figures for fee and validity, a Requirements list with green or red rows, and the button. Facts, fees and lock reasons are the engine's own. */
+/* v398: "a" or "an" by first letter of the degree name (an engineering degree, a law degree). */
+function withArticle(w) { const t = String(w || ''); return (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t; }
 function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn }) {
   const ink = 'color:#141413', sub = 'color:#524C43', lab = `font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${sub}`;
   const state = held ? 'met' : lock ? 'blocked' : 'missing';
@@ -3369,7 +3371,7 @@ function renderEduAndLicensingHtml(S) {
           /* v2.7 — a board that needs a degree or a language says so instead
              of offering a live button that refuses after the click. */
           const lock = held ? null
-            : lic.reqDegree && !S.education.degrees.includes(lic.reqDegree) ? `Needs a ${degreeLabel(lic.reqDegree)} degree`
+            : lic.reqDegree && !S.education.degrees.includes(lic.reqDegree) ? `Needs ${withArticle(degreeLabel(lic.reqDegree))} degree`
             : lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))) ? `Needs current ${lic.reqLang}`
             : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month?'Already sat this board this month'
             : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}`
@@ -3377,12 +3379,12 @@ function renderEduAndLicensingHtml(S) {
           const degOk = !lic.reqDegree || S.education.degrees.includes(lic.reqDegree);
           const langOk = !lic.reqLang || hasCurrentLanguage(S, new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
           const reqs = held ? [] : [
-            ...(lic.reqDegree ? [{ met: degOk, text: `${degreeLabel(lic.reqDegree)} degree` }] : []),
+            ...(lic.reqDegree ? [{ met: degOk, text: `${degreeLabel(lic.reqDegree).replace(/^./, c => c.toUpperCase())} degree` }] : []),
             ...(lic.reqLang ? [{ met: langOk, text: `Current ${lic.reqLang}` }] : []),
             { met: (S.money.cash || 0) >= fee, text: `Fee in cash: you hold ${formatMoney(S.money.cash || 0, S.country)}` },
           ];
           return examCardHtml({
-            title: lic.label, facts: `${lic.reqDegree || lic.reqLang ? 'Needs ' + [lic.reqDegree ? `a ${degreeLabel(lic.reqDegree)} degree` : '', lic.reqLang ? `current ${lic.reqLang}` : ''].filter(Boolean).join(' and ') : 'Open to anyone'}${tier1 ? ' · Tier-1 UK or US licence: exam exempt' : ''}`,
+            title: lic.label, facts: `${lic.reqDegree || lic.reqLang ? 'Needs ' + [lic.reqDegree ? `${withArticle(degreeLabel(lic.reqDegree))} degree` : '', lic.reqLang ? `current ${lic.reqLang}` : ''].filter(Boolean).join(' and ') : 'Open to anyone'}${tier1 ? ' · Tier-1 UK or US licence: exam exempt' : ''}`,
             figs: [['FEE', `<span class="mono" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`]],
             reqs, held, heldText: 'LICENSED', lock,
             btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit Board</button>`,
@@ -3765,7 +3767,7 @@ function renderSideGigsSubtabHtml(S) {
        ages come from each gig's own recorded minimum; every gig, requirement
        and number stays, and the Requirements list still shows the reason. */
     const ageLock = !ev.available && /^You are \d+: this gig needs \d+\+$/.test(String(ev.lockReason || ''));
-    const btn = ageLock ? '' : !ev.available
+    const btn = (ageLock || (!ev.available && ev.lockReason)) ? '' : !ev.available
       ? `<span class="hud-pill" style="white-space:normal;overflow-wrap:anywhere;max-width:100%">${esc(ev.lockReason)}</span>`
       : workedThisMonth
         ? `<span class="hud-pill">Worked this month</span>`
