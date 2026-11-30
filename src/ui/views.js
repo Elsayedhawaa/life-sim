@@ -5534,7 +5534,7 @@ export function renderGettingAroundHtml(S) {
   } else {
     right = `<div style="flex:1;min-width:150px"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITH A CAR</div><div style="font-size:0.82rem;${sub};padding-top:4px">You do not own one. Once you buy one, its fuel, upkeep and insurance show here next to the cost of going without.</div></div>`;
   }
-  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px"><div style="font-weight:800;margin-bottom:8px;${ink}">Getting around</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div></div>`;
+  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px"><div style="font-weight:800;margin-bottom:2px;${ink}">Getting around</div><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(({ city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' })[S.housing?.settlement] || 'a suburb')}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div></div>`;
 }
 
 export function renderGarageHtml(S) {

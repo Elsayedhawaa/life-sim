@@ -1444,6 +1444,14 @@ export function ensureExtendedState(S) {
   if (!S.eventFiredTurns) S.eventFiredTurns = {};
   if (!S.housing.staff) S.housing.staff = [];
   if (!S.housing.currentShape) S.housing.currentShape = 'apartment';
+  /* v393 WHERE YOU LIVE. DESIGN CALL (mine, disclosed): the life had no record of settlement size. It now holds one of
+     city centre, suburb, small town, village. It is set once from the life's seed (a hash, so no draw is taken from the
+     life's random stream and no other outcome shifts). The weights (25/35/25/15) are my tuning numbers, not statistics about
+     any country. Moving home will let the player choose it (next step). Job reach and the commute read this field. */
+  if (!S.housing.settlement) {
+    const h = ((Number(S.seed) || 0) * 2654435761 >>> 0) % 100;
+    S.housing.settlement = h < 25 ? 'city_centre' : h < 60 ? 'suburb' : h < 85 ? 'small_town' : 'village';
+  }
   if (!S.drivingLicence) S.drivingLicence = { valid: false, issuedYear: null, expiresYear: null };
   if (!S.inventory) S.inventory = [];
   if (!S.bnplPlans) S.bnplPlans = [];

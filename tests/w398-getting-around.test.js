@@ -15,3 +15,6 @@ h = renderGettingAroundHtml(s);
 assert.ok(/YOUR CAR/.test(h) && /Fuel/.test(h) && /Upkeep/.test(h) && /Insurance/.test(h) && /Monthly total/.test(h) && /not counted above/.test(h));
 assert.ok(!/commute|minutes/i.test(h), 'no commute-time claim: the life holds no commute data');
 console.log('w398 ok');
+assert.ok(['city_centre', 'suburb', 'small_town', 'village'].includes(s.housing.settlement));
+assert.ok(/You live in/.test(renderGettingAroundHtml(s)));
+console.log('w398 settlement ok');
