@@ -1058,12 +1058,23 @@ html.nl-open, html.nl-open body { overflow: hidden; }
      fit one 390px row; scrolling hid the first two behind the active one and cut
      a label mid-word at the edge. Two rows show every tab. */
   flex-wrap: wrap;
-  gap: 0 2px;
+  /* v367 — the baseline is drawn by the tabs themselves, not by the bar. A bar
+     that wraps needs one rule per row, otherwise the single bar border sits far
+     below row one and the active tab's underline floats mid-block, which read as
+     a stray divider and made the row look like a table of contents. With the
+     tabs owning the rule, each row closes properly and the active tab's segment
+     is the accent. */
+  /* v367 — two ruled columns instead of ragged wrapped lines. Every row then
+     closes with a rule that runs the full width, so the strip reads as an index
+     of sections rather than a list of headings, and a three-tab tab gets a
+     full-width last row instead of a stub. */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
   margin-bottom: 14px;
   padding: 0;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--line-strong);
   border-radius: 0;
 }
 .subtab-bar::-webkit-scrollbar { display: none; }
@@ -1072,17 +1083,21 @@ html.nl-open, html.nl-open body { overflow: hidden; }
   padding: 8px 10px;
   border-radius: 0;
   border: 0;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  /* v367 — every tab carries the hairline, so the rule runs unbroken across a
+     row and closes under the last tab of it. */
+  border-bottom: 1px solid var(--line-strong);
   background: transparent;
   color: var(--ink-secondary);
   font-family: inherit;
   font-size: 0.79rem;
   font-weight: 700;
-  white-space: nowrap;
+  white-space: normal; /* a long label wraps inside its cell instead of overflowing */
+  text-align: left;
   cursor: pointer;
   transition: color 0.12s ease, border-color 0.12s ease;
 }
+/* An odd last tab takes the whole row, so no row ends with a half rule. */
+.subtab-pill:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .subtab-pill:hover {
   background: transparent;
@@ -1092,7 +1107,11 @@ html.nl-open, html.nl-open body { overflow: hidden; }
 .subtab-pill.active {
   background: transparent;
   border-color: transparent;
-  border-bottom-color: var(--brand-terracotta, #C84B31);
+  /* v367 — the current section is the one interactive accent in the app, in
+     every era. The era accent was ink for the modern era, so the underline read
+     as a divider rather than as "you are here". */
+  border-bottom: 2px solid var(--brand-terracotta, #C84B31);
+  padding-bottom: 7px; /* 1px less, so the 2px rule does not push the row down */
   color: var(--ink-main);
   box-shadow: none;
 }
@@ -1380,10 +1399,9 @@ html.nl-open, html.nl-open body { overflow: hidden; }
 #app.era-2000s .section-head h2, #app.era-2000s .section-head h3,
 #app.era-2010s .section-head h2, #app.era-2010s .section-head h3,
 #app.era-2020s .section-head h2, #app.era-2020s .section-head h3 { color: var(--era-ink); }
-#app.era-1960s .subtab-pill.active, #app.era-1970s .subtab-pill.active,
-#app.era-1980s .subtab-pill.active, #app.era-1990s .subtab-pill.active,
-#app.era-2000s .subtab-pill.active, #app.era-2010s .subtab-pill.active,
-#app.era-2020s .subtab-pill.active { background: transparent; border-color: transparent; border-bottom-color: var(--era-accent); color: var(--ink-main); }
+/* v367: the era no longer repaints the sub-tab strip. Its accent underline is
+   the app's interactive accent in every era (see .subtab-pill.active); era
+   colour stays on the painted surfaces and section headings. */
 
 /* Banner treatment: pre-1980 is sepia and muted, the 80s/90s are warm,
    the 2020s are crisp with no filter at all. */
