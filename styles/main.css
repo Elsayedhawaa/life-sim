@@ -2731,3 +2731,67 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 @media (max-width: 560px) {
   .mcb-shelf { grid-template-columns: 1fr; }
 }
+
+/* ---------- W360 THE PASSBOOK (Bank & Debt) ----------
+   A leather passbook: cover with the bank's name and the holder's own name,
+   then a printed ledger page. DESIGN CALLS (mine, unsourced): leather brown
+   and cream stock are hardcoded so the object looks the same in Light and
+   Dark (same rule as the desk, garage, pen, deed paper and cabinet), with
+   explicit ink on the cream page so Dark cannot wash the figures out; the
+   only "chrome" is the dashed rule between ledger lines, which is a passbook
+   convention, not a claim about the account. */
+.pbk-book {
+  border-radius: 14px;
+  background: #4A2E1B;
+  border: 1px solid #33200F;
+  padding: 8px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 4px rgba(20, 20, 19, 0.12), 0 12px 26px -14px rgba(20, 20, 19, 0.35);
+}
+.pbk-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 10px;
+}
+.pbk-kicker { font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase; color: #D8BE93; font-weight: 700; }
+.pbk-bank { font-family: var(--font-editorial); font-size: 1.16rem; font-weight: 700; color: #FBF1DC; line-height: 1.2; }
+.pbk-holder { font-size: 0.8rem; color: #EBD8B6; letter-spacing: 0.03em; }
+.pbk-meta { font-size: 0.7rem; color: #C9AE84; }
+.pbk-pages {
+  background: #F7EFDD;
+  border-radius: 8px;
+  padding: 9px 12px 10px;
+  color: #2A2015;
+  box-shadow: inset 0 0 0 1px #E2D2AE, inset 0 12px 18px -14px rgba(74, 46, 27, 0.55);
+}
+.pbk-ledger { width: 100%; border-collapse: collapse; }
+.pbk-ledger th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.79rem;
+  color: #4A3A26;
+  padding: 5px 0;
+  border-bottom: 1px dashed #DCCBA6;
+}
+.pbk-ledger td {
+  text-align: right;
+  font-weight: 700;
+  font-size: 0.83rem;
+  color: #2A2015;
+  padding: 5px 0;
+  border-bottom: 1px dashed #DCCBA6;
+}
+.pbk-owed { color: #9C3A22; }
+.pbk-posted { margin: 8px 0 0; font-size: 0.73rem; line-height: 1.45; color: #5C4A32; }
+@media (max-width: 560px) {
+  .pbk-bank { font-size: 1.05rem; }
+  .pbk-ledger th, .pbk-ledger td { font-size: 0.78rem; }
+}
+/* W360 desktop: a passbook is a spread, not a banner - on wide screens the
+   leather cover takes a left column and the ledger page sits beside it, so
+   the cover does not stretch into an empty brown band. */
+@media (min-width: 900px) {
+  .pbk-book { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 8px; align-items: stretch; }
+  .pbk-cover { justify-content: center; }
+}

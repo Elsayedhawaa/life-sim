@@ -4753,6 +4753,55 @@ export function renderFinanceTabHtml(S, uiState = {}) {
   `;
 }
 
+/* W360 THE PASSBOOK (design calls, mine, unsourced): the Bank & Debt subtab
+   opens as a passbook - a leather cover with the bank's name and the holder's
+   own name, then a printed ledger of what the bank holds and what it is owed.
+   Every figure is read from the save (cash, savings, certificates, loans);
+   nothing is estimated, projected or invented, and no account number is
+   printed because the game has none. The pages below the cover are the same
+   account rows and the same actions as before - the passbook is a frame, not
+   a rewrite. */
+export function renderBankPassbookHeaderHtml(S) {
+  const certTotal = (S?.money?.certificates || []).reduce((a, c) => a + (Number(c.principal) || 0), 0);
+  const loanTotal = (S?.money?.loans || []).reduce((a, l) => a + (Number(l.balance) || 0), 0);
+  const rows = [
+    { label: 'Cash in hand', value: S?.money?.cash || 0 },
+    { label: 'Savings account', value: S?.money?.savings || 0 },
+    { label: `Bank certificates (${(S?.money?.certificates || []).length})`, value: certTotal },
+    { label: `Loans outstanding (${(S?.money?.loans || []).length})`, value: loanTotal, owed: true }
+  ];
+  const dep = Number(S?.money?.savingsDepositsTotal) || 0;
+  const wd = Number(S?.money?.savingsWithdrawalsTotal) || 0;
+  const intr = Number(S?.money?.savingsInterestTotal) || 0;
+  const posted = [];
+  if (dep > 0) posted.push(`Deposits <strong class="mono">+${esc(formatMoney(dep, S.country))}</strong>`);
+  if (intr > 0) posted.push(`Interest earned <strong class="mono">+${esc(formatMoney(intr, S.country))}</strong>`);
+  if (wd > 0) posted.push(`Withdrawals <strong class="mono">−${esc(formatMoney(wd, S.country))}</strong>`);
+  const postedLine = posted.length
+    ? posted.join(' · ')
+    : (S?.money?.savings > 0
+      ? 'No movements posted since this record began — the savings balance was already here.'
+      : 'No movements posted yet — nothing has been deposited into this account.');
+  return `
+    <div class="pbk-book">
+      <div class="pbk-cover">
+        <span class="pbk-kicker">Passbook</span>
+        <span class="pbk-bank">${esc(S?.money?.bankName || 'National Bank')}</span>
+        <span class="pbk-holder">${esc(S?.player?.fullName || 'Account holder')}</span>
+        <span class="pbk-meta">Kept at ${esc(S?.city || '')}${S?.city ? ' · ' : ''}${esc(S?.year ? String(S.year) : '')}</span>
+      </div>
+      <div class="pbk-pages">
+        <table class="pbk-ledger">
+          <tbody>
+            ${rows.map(r => `<tr><th scope="row">${esc(r.label)}</th><td class="mono${r.owed && r.value > 0 ? ' pbk-owed' : ''}">${esc(formatMoney(r.value, S.country))}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        <p class="pbk-posted">${postedLine}</p>
+      </div>
+    </div>
+  `;
+}
+
 function renderBanksSubtabHtml(S, cObj) {
   const rates = eraDepositRates(S.country, S.year);
   const banksHere = V1_BANKS[S.country] || V1_BANKS.usa || [];
@@ -4761,9 +4810,11 @@ function renderBanksSubtabHtml(S, cObj) {
   const staffTerms = staffLoanTerms(S);
 
   return `
+    ${renderBankPassbookHeaderHtml(S)}
+    <div class="pbk-pages-body">
     <div class="card card-elevated">
       <div class="section-head">
-        <h3>${esc(S.money.bankName || banksHere[0]?.name || 'National Bank')} — Deposits & Certificates</h3>
+        <h3>Deposits &amp; Certificates</h3>
         <span class="hud-pill mono">Credit Score: ${S.money.creditScore}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
@@ -4845,6 +4896,7 @@ function renderBanksSubtabHtml(S, cObj) {
         })() : ''}
       </div>
     ` : ''}
+    </div>
   `;
 }
 
