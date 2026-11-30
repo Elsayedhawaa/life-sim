@@ -73,10 +73,12 @@ export function conditionWord(c) {
 }
 
 /* What a Resell actually pays. Appreciating assets ignore condition (gold
-   does not wear); everything else scales with it. */
+   does not wear); consumables have no second-hand market at all (nobody
+   buys a half-used dish soap); everything else scales with condition. */
 export function effectiveResaleLocal(S, inv) {
   if (!inv) return 0;
   if (inv.appreciates) return Math.max(0, Math.round(inv.valueLocal || 0));
+  if (isConsumableItem(catalogEntryFor(inv))) return 0;
   return Math.max(0, Math.round((inv.valueLocal || 0) * shopItemCondition(S, inv) / 100));
 }
 
@@ -169,10 +171,22 @@ export function restoreShopWearScene(S, scene) {
 /* Monthly tick (gameLoop, after tickMegaSystemsMonthly): at most ONE scene a
    month, for the first item that crossed into Failing this month. Choices are
    real: repair charges, sell removes, keep does nothing. Consumables never
-   cross: their condition is pinned at 100. */
+   cross: their condition is pinned at 100. Instead they DEPLETE here: once a
+   consumable has been owned past its months it is used up and leaves the
+   inventory with one quiet journal line (no scene - soap is not news). This
+   also heals legacy saves whose consumables sat at 'Worn out 0%'. */
 export function tickShopWearOut(S) {
   if (!S.player || S.player.age < 18) return;
   if (!Array.isArray(S.inventory) || !S.inventory.length) return;
+  for (let i = S.inventory.length - 1; i >= 0; i--) {
+    const inv = S.inventory[i];
+    const cat = catalogEntryFor(inv);
+    if (!isConsumableItem(cat)) continue;
+    if (ownedMonths(S, inv) >= Math.max(1, cat.durabilityMonths)) {
+      S.inventory.splice(i, 1);
+      recordJournal(S, `Your ${inv.name} is used up and was thrown out.`, 'lifestyle');
+    }
+  }
   const monthKey = S.year * 12 + S.month;
   if (S._shopWearSceneMonth === monthKey) return;
   for (const inv of S.inventory) {

@@ -79,7 +79,7 @@ import { settleDepositOnSale } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase } from './economyEngine.js';
-import { effectiveResaleLocal } from './shopWearOut.js';
+import { effectiveResaleLocal, isConsumableItem } from './shopWearOut.js';
 import { startPregnancy } from './marriageFamilyEngine.js';
 
 /* ============================================================================
@@ -924,8 +924,23 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   });
   // Owned assets are never silently deleted when the inventory grows.
 
-  S.player.vitals.happiness = clamp(S.player.vitals.happiness + Math.min(8, item.hap));
-  if (item.looks > 0) S.player.vitals.looks = clamp(S.player.vitals.looks + item.looks);
+  /* v405 revision: consumables deplete and get rebought, so their vitals
+     bump applies only once per depletion window per product - otherwise a
+     4-USD soap would farm happiness monthly. First buy (or a rebuy after the
+     last one ran out) still feels good; restocking early does not. */
+  const consumableWindow = isConsumableItem(item) ? Math.max(1, item.durabilityMonths) : 0;
+  let skipVitalsBump = false;
+  if (consumableWindow) {
+    S._consumableBought = S._consumableBought || {};
+    const monthKey = S.year * 12 + S.month;
+    const last = S._consumableBought[item.id];
+    skipVitalsBump = last != null && monthKey - last < consumableWindow;
+    S._consumableBought[item.id] = monthKey;
+  }
+  if (!skipVitalsBump) {
+    S.player.vitals.happiness = clamp(S.player.vitals.happiness + Math.min(8, item.hap));
+    if (item.looks > 0) S.player.vitals.looks = clamp(S.player.vitals.looks + item.looks);
+  }
   if (item.priceUsd2026 >= 4500) emitFact(S, 'LUXURY_PURCHASE', { itemName: `${item.brand} ${item.name}` });
 
   /* v2.12 W6: buying a wished item clears it from the wishlist. */

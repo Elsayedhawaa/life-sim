@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { SHOP_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
 import { purchaseShopCatalogItem, shopItemPriceLocal } from '../src/systems/completeLifeSystems.js';
-import { shopItemCondition, repairShopItem, repairCostLocal, tickShopWearOut, restoreShopWearScene, isConsumableItem, ownedMonths } from '../src/systems/shopWearOut.js';
+import { shopItemCondition, repairShopItem, repairCostLocal, tickShopWearOut, restoreShopWearScene, isConsumableItem, ownedMonths, effectiveResaleLocal } from '../src/systems/shopWearOut.js';
 
 const fresh = (seed = 7) => {
   const S = createNewLifeState({ seed, country: 'usa', birthYear: 1990, gender: 'm' });
@@ -135,6 +135,49 @@ const fireWearScene = S => {
   assert.equal(scene.invId, 'inv_legacy', 'the card carries the item id for restore');
 }
 
+/* 6b. consumables deplete: used up and thrown out, never immortal stock,
+   and they have no second-hand market (main's realism bar) */
+{
+  const S = fresh();
+  purchaseShopCatalogItem(S, 'sh_683', 'cash'); /* dish soap, 1 month */
+  const inv = S.inventory[0];
+  assert.equal(effectiveResaleLocal(S, inv), 0, 'no resale value on a consumable');
+  assert.equal(S.inventory.length, 1);
+  advance(S, 1); /* one month old = used up */
+  tickShopWearOut(S);
+  assert.equal(S.inventory.length, 0, 'used-up consumable left the inventory');
+  assert.ok((S.journal || []).some(j => JSON.stringify(j).includes('used up')), 'one quiet journal line records it');
+  /* legacy save: a soap owned 14 months depletes on the next tick */
+  const L = fresh();
+  L.inventory.push({ id: 'inv_old_soap', catalogId: 'sh_683', name: 'Dish soap and sponge pack', category: 'essentials', boughtYear: 2023, boughtMonth: 4, valueLocal: 2 });
+  tickShopWearOut(L);
+  assert.equal(L.inventory.length, 0, 'legacy worn-out soap is cleaned up');
+}
+
+/* 6c. no vitals farming: a consumable's bump applies once per depletion window */
+{
+  const S = fresh();
+  const hap0 = S.player.vitals.happiness;
+  purchaseShopCatalogItem(S, 'sh_694', 'cash'); /* detergent, hap 1, 1 month */
+  const hap1 = S.player.vitals.happiness;
+  assert.ok(hap1 > hap0, 'first buy still feels good');
+  purchaseShopCatalogItem(S, 'sh_694', 'cash'); /* immediate restock */
+  assert.equal(S.player.vitals.happiness, hap1, 'restocking inside the window grants nothing');
+  advance(S, 2); /* window passed */
+  purchaseShopCatalogItem(S, 'sh_694', 'cash');
+  assert.ok(S.player.vitals.happiness > hap1, 'a fresh bottle after it ran out counts again');
+}
+
+/* 6d. perfume is consumed, fashion wears at honest horizons */
+{
+  assert.ok(isConsumableItem(cat('sh_789')), 'perfume is a consumable');
+  assert.ok(cat('sh_741').durabilityMonths >= 24, 'underwear lasts about 2 years');
+  assert.ok(cat('sh_700').durabilityMonths >= 36, 'everyday clothes last about 3 years');
+  assert.ok(cat('sh_706').durabilityMonths >= 60, 'an occasion suit lasts 5+ years');
+  /* clothes still mend and resell: not consumables */
+  assert.ok(!isConsumableItem(cat('sh_706')), 'a suit is not a consumable');
+}
+
 /* 7. starter-home essentials carry realistic working lives (months) */
 {
   const atLeast = (id, months, why) => assert.ok(cat(id).durabilityMonths >= months, `${id} ${cat(id).name}: ${cat(id).durabilityMonths}mo, expected >= ${months} (${why})`);
@@ -149,4 +192,4 @@ const fireWearScene = S => {
   assert.equal(worst.length, 0, 'no essentials durable wears out inside two years: ' + worst.map(i => i.id).join(','));
 }
 
-console.log('w426 ok - wear realism: consumables used up, repair gated + wear-priced, card survives reload, Sell works, drop-cap safe, real household lives');
+console.log('w426 ok - wear realism: consumables deplete with no resale/farming, repair gated + wear-priced, card survives reload, Sell works, drop-cap safe, real household and fashion lives');
