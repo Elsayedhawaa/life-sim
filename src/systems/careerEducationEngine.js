@@ -1,4 +1,5 @@
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
+import { worldEventEffects } from './worldEvents.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
 import { payShape, payRatio } from './payShape.js';
@@ -1519,7 +1520,10 @@ export function staffLoanTerms(S) {
   const eligible = !!(S.career?.employed && job && (industry === 'finance' || industry === 'banking' || job.track === 'finance'));
   const rates = eraDepositRates(S.country, S.year);
   const staffRate = Number(rates.cd1Yr.toFixed(4));
-  const standardRate = Number((rates.cd1Yr + 0.055).toFixed(4));
+  /* v404 review fix: the "usual personal rate" shown next to the staff rate is personalLoanRate's
+     formula (cd1Yr + margin + world-event shift), so the staff card and the personal loan cards
+     name the same number. Before this, the shift was missing here and the two disagreed. */
+  const standardRate = Number((rates.cd1Yr + 0.055 + (worldEventEffects(S, S.country).rateShift || 0)).toFixed(4));
   return { eligible, staffRate, standardRate };
 }
 

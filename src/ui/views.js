@@ -5301,7 +5301,8 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
     })}
     ${examCardHtml({
       title: 'High-Yield Bank Certificate',
-      facts: `${cdsHere[0] ? esc(cdsHere[0].name) : 'bank certificate'}`,
+      facts: `1-year certificate at ${esc(S.money.bankName || 'your bank')}`, /* v404 review fix: Lock books a 1-year certificate at the player's own bank
+          (buy-cd -> buyBankCertificate(S, amt, 1)); the card used to name cdsHere[0], a catalog product Lock never books. */
       figs: [['APY', `${(bankEffectiveCdRate(S, 1) * 100).toFixed(1)}%`], ['ACTIVE CDS', `${S.money.certificates.length} (${esc(formatMoney(S.money.certificates.reduce((a, c) => a + c.principal, 0), S.country))})`], ['LOCK', esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year), S.country))]],
       chip: S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? ['#2F6B4F', 'CAN LOCK'] : ['#A8741A', 'NEED CASH'],
       btn: `<button class="btn btn-primary btn-sm" data-action="buy-cd" ${S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? '' : 'disabled'}>Lock ${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year), S.country))}</button>
@@ -5332,7 +5333,6 @@ ${examCardHtml({
               ${personalLoanGates(S) ? lockReason(personalLoanGates(S), '') : ''}`,
               reqs: []
             })}
-            </div>
           `;
         }).join('')}
         ${staffTerms.eligible ? (() => {
@@ -5347,7 +5347,6 @@ ${examCardHtml({
               ${personalLoanGates(S) ? lockReason(personalLoanGates(S), '') : ''}`,
               reqs: []
             })}
-            </div>
           `;
         })() : ''}
       </div>
@@ -5427,10 +5426,9 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
               { text: `Age 21+ to apply (you are ${S.player.age})`, met: S.player.age >= 21 }
             ],
             held, heldText: 'IN WALLET',
-            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#A8741A', 'UNDER 21'] : ['#2F6B4F', 'OPEN'],
+            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#A8741A', 'UNDER 21'] : S.money.creditScore < (spec.reqScore || 580) ? ['#B03A2E', 'SCORE SHORT'] : ['#2F6B4F', 'CAN APPLY'],
             btn: `<button class="btn btn-sm ${held ? '' : 'btn-primary'}" data-action="open-card" data-id="${spec.id}" ${(held || tooYoung) ? 'disabled' : ''}>${held ? '✓ In Wallet' : 'Apply'}</button>`
           })}
-          </div>
         `;
       }).join('')}
     </div>
