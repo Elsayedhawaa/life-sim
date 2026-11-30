@@ -6282,6 +6282,7 @@ function renderCourtsAndCrimeSubtabHtml(S) {
         <h2>${icon('gavel', 18)} Civil & Labor Courts</h2>
         <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal Record on File' : 'Clean Record'}</span>
       </div>
+      ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Open'}</p>`).join('')}
       <div class="item-row hard-life-row">
         <div><strong>Hard life events</strong><br><span class="muted">Burglary and street robbery can happen to you. Turn off to play without them.</span></div>
         <button class="btn btn-sm ${S.prefs?.hardLifeEvents === false ? '' : 'btn-navy'}" data-action="toggle-hard-life" aria-pressed="${S.prefs?.hardLifeEvents !== false}">${S.prefs?.hardLifeEvents === false ? 'Off' : 'On'}</button>

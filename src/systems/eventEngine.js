@@ -1,6 +1,6 @@
 import {monthsSinceContact} from './socialEnergy.js';
 import {EVENTS_EMPLOYMENT_DISPUTE} from '../data/eventsEmploymentDispute.js';
-import {EVENTS_HARD_LIFE,standardRentLocal} from '../data/eventsHardLife.js';
+import {EVENTS_HARD_LIFE,standardRentLocal,exposureFor,EXPOSURE_MIN} from '../data/eventsHardLife.js';
 /* ============================================================================
    World Life 2.0 — v2.5 Random Events Engine (eventEngine.js)
    Gate evaluator + candidate collector + picker for the ~500 new random
@@ -359,6 +359,7 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
      cash on hand measured in months of standard rent, and a lock upgrade already done. */
   if (g.hardLife && S.prefs?.hardLifeEvents === false) return false;
   if (g.cashRentMonths !== undefined && !((Number(S.money?.cash) || 0) >= g.cashRentMonths * standardRentLocal(S))) return false;
+  if (g.exposure && exposureFor(S, g.exposure).score < EXPOSURE_MIN) return false;
   if (g.locksUpgraded !== undefined && !!S.safety?.locksUpgradedAt !== !!g.locksUpgraded) return false;
   if (g.autoInsured !== undefined && !!S.insurance?.auto !== !!g.autoInsured) return false;
   if (g.affairStatus) { const sp = cast.spouse, st = sp?.relationshipProgress; if (!st || st.affair?.status !== g.affairStatus || st.stage === 'separated') return false; }

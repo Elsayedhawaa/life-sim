@@ -1821,22 +1821,42 @@ export function commitRiskyCrime(S, crimeId) {
   if (S.player.age < (cr.minAge || 16)) return { ok: false, msg: 'Unavailable.' };
 
   if (chance(S, cr.risk || 0.35)) {
-    S.legal.criminalRecord = true;
-    const fine = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 3, S.country, S.year);
-    walletMove(S, -Math.min(Math.max(0, S.money.cash), fine), `Criminal fine & defense: ${cr.label}`, 'legal');
-    if (S.career.employed) {
-      S.career.employed = false;
-      S.career.job = null;
-    }
-    S.player.vitals.happiness = clamp(S.player.vitals.happiness - 24);
-    S.player.vitals.stress = clamp(S.player.vitals.stress + 25);
-    /* Family shame ripple! */
-    for (const pid of [S.relations.fatherId, S.relations.motherId, ...S.relations.spouseIds]) {
-      const p = pid && S.people[pid];
-      if (p && p.alive) rememberDeed(S, p, 'insulted', `Convicted of ${cr.label.toLowerCase()}.`, { respect: -22, trust: -18, resentment: 20 });
-    }
-    recordJournal(S, `Caught and convicted of ${cr.label.toLowerCase()}! Criminal record registered, employment lost, and family deeply shaken.`, 'life');
-    return { ok: false, msg: `Arrested & convicted of ${cr.label}! Criminal record added.` };
+    /* v390: an arrest opens a CASE instead of one flat record. The player chooses how to face it in the next
+       scene. DESIGN CALLS (mine, none sourced as law): the lawyer fee is 1.5 months of standard rent; with a
+       lawyer there is a 35% chance the charge is dropped, otherwise the fine is halved; pleading guilty at once
+       gives a 25% smaller fine; no lawyer means the full fine. No sentence length or court deadline is stated. */
+    S.legal.cases ??= [];
+    const kase = { id: nextId(S, 'case'), charge: cr.label.toLowerCase(), year: S.year, month: S.month, country: S.country, status: 'charged', lawyer: false, outcome: null };
+    S.legal.cases.push(kase);
+    const baseFine = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 3, S.country, S.year);
+    const lawyerFee = Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 1.5, S.country, S.year));
+    const convict = (st, factor, how) => {
+      st.legal.criminalRecord = true; kase.status = 'closed'; kase.outcome = 'convicted';
+      const fine = Math.round(baseFine * factor); kase.fine = Math.min(Math.max(0, st.money.cash), fine);
+      walletMove(st, -kase.fine, `Criminal fine & defense: ${cr.label}`, 'legal');
+      if (st.career.employed) { st.career.employed = false; st.career.job = null; }
+      st.player.vitals.happiness = clamp(st.player.vitals.happiness - 24);
+      st.player.vitals.stress = clamp(st.player.vitals.stress + 25);
+      for (const pid of [st.relations.fatherId, st.relations.motherId, ...st.relations.spouseIds]) {
+        const p = pid && st.people[pid];
+        if (p && p.alive) rememberDeed(st, p, 'insulted', `Convicted of ${kase.charge}.`, { respect: -22, trust: -18, resentment: 20 });
+      }
+      recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file, your job is gone and your family is shaken.`, 'life');
+    };
+    queueScene(S, {
+      key: `legal_charge_${kase.id}`, baseId: 'legal_charge', maxPerLife: 99, category: 'life', title: 'The Charge',
+      text: `You are charged with ${kase.charge}. Your mother is in the hallway and nobody is saying anything. You have to decide how to face it.`,
+      choices: [
+        { label: `Pay for a lawyer (${formatMoney(lawyerFee, S.country)})`, available: () => S.money.cash >= lawyerFee, effect(st) {
+          kase.lawyer = true; walletMove(st, -lawyerFee, `Lawyer: ${cr.label}`, 'legal');
+          if (chance(st, 0.35)) { kase.status = 'closed'; kase.outcome = 'dropped'; st.player.vitals.stress = clamp(st.player.vitals.stress + 8); recordJournal(st, `Your lawyer got the charge of ${kase.charge} dropped. You paid ${formatMoney(lawyerFee, st.country)} and kept a clean record.`, 'life'); }
+          else convict(st, 0.5, `You paid for a lawyer and it was not enough.`);
+        } },
+        { label: 'Plead guilty and have it over with', effect(st) { convict(st, 0.75, 'You pleaded guilty straight away.'); } },
+        { label: 'Face it without a lawyer', effect(st) { convict(st, 1, 'You went to court without a lawyer.'); } },
+      ],
+    }, true);
+    return { ok: false, msg: `Arrested and charged with ${cr.label.toLowerCase()}. Decide how to face it.` };
   } else {
     const haul = Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year) * Math.max(0.05, cr.payShare || 0.08));
     walletMove(S, haul, `Illicit proceeds (${cr.label})`, 'money');
