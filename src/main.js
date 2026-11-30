@@ -1124,6 +1124,12 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'toggle-hard-life') {
+      S.prefs ??= {}; S.prefs.hardLifeEvents = S.prefs.hardLifeEvents === false;
+      renderApp();
+      return;
+    }
+
     if (action === 'toggle-insurance') {
       handleActionResult(toggleInsurancePolicy(S, btn.dataset.key));
       return;

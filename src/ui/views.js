@@ -6282,6 +6282,10 @@ function renderCourtsAndCrimeSubtabHtml(S) {
         <h2>${icon('gavel', 18)} Civil & Labor Courts</h2>
         <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal Record on File' : 'Clean Record'}</span>
       </div>
+      <div class="item-row hard-life-row">
+        <div><strong>Hard life events</strong><br><span class="muted">Burglary and street robbery can happen to you. Turn off to play without them.</span></div>
+        <button class="btn btn-sm ${S.prefs?.hardLifeEvents === false ? '' : 'btn-navy'}" data-action="toggle-hard-life" aria-pressed="${S.prefs?.hardLifeEvents !== false}">${S.prefs?.hardLifeEvents === false ? 'Off' : 'On'}</button>
+      </div>
       ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Hearing pending · '+Math.max(0,x.dueAt-S.year*12-S.month)+' mo':x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'Waived':'Reviewed · Collection unavailable'}</p>`).join('')}
       ${CIVIL_LAWSUITS.map(su => {
         const fee = Math.round(convertCurrency(su.lawyerFeeUsd, 'usa', S.country, S.year));

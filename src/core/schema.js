@@ -1475,6 +1475,7 @@ export function ensureExtendedState(S) {
     S.values = { integrity: 60, familyDevotion: 65, ambitionDrive: 60 };
   }
   if (!S.pets) S.pets = [];
+  S.prefs ??= {}; if (S.prefs.hardLifeEvents === undefined) S.prefs.hardLifeEvents = true;
   if (!S.insurance) {
     S.insurance = { health: false, auto: false, home: false, employerHealth: false };
   }
