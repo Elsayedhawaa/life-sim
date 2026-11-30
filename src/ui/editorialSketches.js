@@ -268,11 +268,23 @@ export function renderEditorialSketchSvg(category = 'life', width = 128, height 
    Now embeds live circular ink portraits for every orbiting person!
    ========================================================================== */
 export function renderSocialConstellationSvg(S) {
-  const cx = 420, cy = 152;
+  /* v368 — phone-first geometry. The diagram used to be drawn on an 840x304
+     canvas that the stylesheet squeezed into a 390px column: every node
+     portrait came out around 7px wide and the name tags around 3px, so on
+     the phone the game is actually played on the whole kinship map was a
+     smudge, and the fixed 268px height letterboxed the 840-wide drawing,
+     leaving big empty bands above and below it. The canvas is now sized for
+     the 390px column it is always shown in (viewBox 360 wide, height auto),
+     the orbit multipliers are tightened to match, and the ring names moved
+     to a legend line at the top so they no longer sit under the nodes.
+     Design call: the surface stays light stock in both themes (#FAF7F0) like
+     the other ink diagrams, so ink colours need no dark override. */
+  const cx = 180, cy = 176;
+  const RX = 1.42, RY = 0.60;          /* orbit ellipse shape on the 360px canvas */
   const rings = [
-    { r: 58, label: 'SANCTUM' },
-    { r: 102, label: 'BLOODLINE' },
-    { r: 138, label: 'WASTA & WORLD' }
+    { r: 42, label: 'SANCTUM' },
+    { r: 76, label: 'BLOODLINE' },
+    { r: 108, label: 'WASTA & WORLD' }
   ];
 
   const innerIds = [...(S.relations.spouseIds || []), ...(S.relations.partnerId ? [S.relations.partnerId] : []), ...(S.relations.childIds || [])];
@@ -294,8 +306,8 @@ export function renderSocialConstellationSvg(S) {
       const ang = phaseOffset + turnSpin + (idx / Math.max(1, valid.length)) * Math.PI * 2;
       return {
         p,
-        x: cx + Math.cos(ang) * radius * 2.15,
-        y: cy + Math.sin(ang) * radius * 0.88
+        x: cx + Math.cos(ang) * radius * RX,
+        y: cy + Math.sin(ang) * radius * RY
       };
     });
   };
@@ -308,26 +320,30 @@ export function renderSocialConstellationSvg(S) {
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const playerImg = resolveInkPortraitFile(S.player);
+  /* Name tags are 78 wide; keep them inside the 360px canvas. */
+  const tagX = (x) => Math.max(41, Math.min(360 - 41, x)) - x;
 
   return `
-    <svg viewBox="0 0 840 304" width="100%" height="268" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="background:#FAF7F0;border:1px solid rgba(20,20,19,0.16);border-radius:12px;display:block;margin-bottom:12px">
+    <svg viewBox="0 0 360 300" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:#FAF7F0;border:1px solid rgba(20,20,19,0.16);border-radius:12px">
       <defs>
         <radialGradient id="constCoreGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="rgba(200,75,49,0.18)"/>
           <stop offset="100%" stop-color="rgba(200,75,49,0)"/>
         </radialGradient>
         <clipPath id="constPlayerClip">
-          <circle cx="${cx}" cy="${cy}" r="18"/>
+          <circle cx="${cx}" cy="${cy}" r="24"/>
         </clipPath>
-        ${nodes.map((nd, idx) => `<clipPath id="constNodeClip_${idx}"><circle cx="0" cy="0" r="13.5"/></clipPath>`).join('')}
+        ${nodes.map((nd, idx) => `<clipPath id="constNodeClip_${idx}"><circle cx="0" cy="0" r="16"/></clipPath>`).join('')}
       </defs>
 
-      <circle cx="${cx}" cy="${cy}" r="145" fill="url(#constCoreGlow)"/>
+      <!-- Ring names, as a legend line so they never sit under a node. -->
+      <text x="14" y="16" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="#7D7569" letter-spacing="0.5">${rings.map(rg => `⌾ ${esc(rg.label)}`).join('   ')}</text>
+
+      <circle cx="${cx}" cy="${cy}" r="112" fill="url(#constCoreGlow)"/>
 
       <!-- Concentric Elliptical Kinship Orbits -->
       ${rings.map(rg => `
-        <ellipse cx="${cx}" cy="${cy}" rx="${(rg.r * 2.15).toFixed(1)}" ry="${(rg.r * 0.88).toFixed(1)}" fill="none" stroke="rgba(20,20,19,0.10)" stroke-width="0.9" stroke-dasharray="4 3"/>
-        <text x="${cx + rg.r * 2.15 - 6}" y="${cy - 4}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="6.8" font-weight="700" fill="#7D7569">${rg.label}</text>
+        <ellipse cx="${cx}" cy="${cy}" rx="${(rg.r * RX).toFixed(1)}" ry="${(rg.r * RY).toFixed(1)}" fill="none" stroke="rgba(20,20,19,0.10)" stroke-width="0.9" stroke-dasharray="4 3"/>
       `).join('')}
 
       <!-- Curved Bezier Relationship Filaments -->
@@ -346,9 +362,9 @@ export function renderSocialConstellationSvg(S) {
       }).join('')}
 
       <!-- Player Center Portrait Sun Node -->
-      <circle cx="${cx}" cy="${cy}" r="20" fill="#FAF6EE" stroke="#C84B31" stroke-width="2.4"/>
-      <image href="assets/portraits/${playerImg}" x="${cx - 18}" y="${cy - 18}" width="36" height="36" clip-path="url(#constPlayerClip)" preserveAspectRatio="xMidYMid slice"/>
-      <circle cx="${cx}" cy="${cy}" r="18.5" fill="none" stroke="#C84B31" stroke-width="1.8"/>
+      <circle cx="${cx}" cy="${cy}" r="27" fill="#FAF6EE" stroke="#C84B31" stroke-width="2.4"/>
+      <image href="assets/portraits/${playerImg}" x="${cx - 24}" y="${cy - 24}" width="48" height="48" clip-path="url(#constPlayerClip)" preserveAspectRatio="xMidYMid slice"/>
+      <circle cx="${cx}" cy="${cy}" r="24.5" fill="none" stroke="#C84B31" stroke-width="1.8"/>
 
       <!-- Orbiting NPC Portrait Nodes -->
       ${nodes.map((nd, idx) => {
@@ -357,20 +373,22 @@ export function renderSocialConstellationSvg(S) {
         const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeLocal || 0) > 0;
         const ringCol = res >= 40 ? '#B42318' : canWasta ? '#A97115' : aff >= 70 ? '#186A47' : '#1D3557';
         const pImg = resolveInkPortraitFile(nd.p);
+        const lx = tagX(nd.x).toFixed(1);
         return `
           <g transform="translate(${nd.x.toFixed(1)}, ${nd.y.toFixed(1)})">
-            <circle cx="0" cy="0" r="14.5" fill="#FFFEFA" stroke="${ringCol}" stroke-width="2.1"/>
-            <image href="assets/portraits/${pImg}" x="-13.5" y="-13.5" width="27" height="27" clip-path="url(#constNodeClip_${idx})" preserveAspectRatio="xMidYMid slice"/>
-            <circle cx="0" cy="0" r="13.8" fill="none" stroke="${ringCol}" stroke-width="1.6"/>
-            <rect x="-36" y="16" width="72" height="12" rx="4" fill="rgba(255,254,250,0.94)" stroke="rgba(20,20,19,0.14)" stroke-width="0.7"/>
-            <text x="0" y="24.5" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="7.2" font-weight="700" fill="#141413">${esc(nd.p.firstName)} · ${aff}%</text>
+            <circle cx="0" cy="0" r="17.5" fill="#FFFEFA" stroke="${ringCol}" stroke-width="2.1"/>
+            <image href="assets/portraits/${pImg}" x="-16" y="-16" width="32" height="32" clip-path="url(#constNodeClip_${idx})" preserveAspectRatio="xMidYMid slice"/>
+            <circle cx="0" cy="0" r="16.3" fill="none" stroke="${ringCol}" stroke-width="1.6"/>
+            <rect x="${(Number(lx) - 39).toFixed(1)}" y="20" width="78" height="14" rx="4" fill="rgba(255,254,250,0.94)" stroke="rgba(20,20,19,0.14)" stroke-width="0.7"/>
+            <text x="${lx}" y="30" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.2" font-weight="700" fill="#141413">${esc(nd.p.firstName)} · ${aff}%</text>
           </g>
         `;
       }).join('')}
 
       <!-- Legend -->
-      <g transform="translate(14, 288)" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#524C43">
-        <text x="0" y="0">● <tspan fill="#186A47" font-weight="700">Deep Bond (70%+)</tspan>   ● <tspan fill="#A97115" font-weight="700">Wasta Vouch Ready</tspan>   ● <tspan fill="#B42318" font-weight="700">High Resentment</tspan>   ╌╌ Open Promise</text>
+      <g transform="translate(14, 32)" font-family="JetBrains Mono, monospace" font-size="8" fill="#524C43">
+        <text x="0" y="0">● <tspan fill="#186A47" font-weight="700">Deep Bond (70%+)</tspan>    ● <tspan fill="#A97115" font-weight="700">Wasta Vouch Ready</tspan></text>
+        <text x="0" y="13">● <tspan fill="#B42318" font-weight="700">High Resentment</tspan>    ╌╌ Open Promise</text>
       </g>
     </svg>
   `;
