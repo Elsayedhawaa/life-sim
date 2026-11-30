@@ -136,7 +136,7 @@ export function renderPassportVisualHtml(S) {
           <div style="padding:3px;background:#FFF;border:1px solid rgba(20,20,19,0.22);border-radius:10px">
             ${renderPortraitSvg(S.player, 64, { isMilitaryActive: S.legal.military?.status === 'active_duty' })}
           </div>
-          <div style="flex:1;min-width:200px">
+          <div class="ps-info" style="flex:1;min-width:200px">
             <div style="font-size:0.6rem;font-weight:800;color:#7D7569;letter-spacing:0.08em">PASSPORT HOLDER</div>
             <div style="font-size:1rem;font-weight:800">${esc(S.player.fullName || `${S.player.firstName || ''} ${S.player.familyName || ''}`.trim())}</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 12px;margin-top:6px;font-size:0.8rem">
@@ -336,7 +336,7 @@ export function renderPassportDocumentHtml(S) {
                 ${renderPortraitSvg(S.player, 68, { isMilitaryActive: S.legal.military.status === 'active_duty' })}
               </div>
 
-              <div style="display:grid;grid-template-columns:repeat(3, minmax(110px, 1fr));gap:6px 12px;flex:1">
+              <div class="ps-datagrid" style="display:grid;grid-template-columns:repeat(3, minmax(110px, 1fr));gap:6px 12px;flex:1">
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">SURNAME / اللقب</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">GIVEN NAMES / الاسم</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
@@ -367,7 +367,7 @@ export function renderPassportDocumentHtml(S) {
           </div>
 
           <!-- AUTHENTIC 2-LINE ICAO DOC 9303 MACHINE READABLE ZONE (MRZ) -->
-          <div style="background:#F2EDE2;border-top:1px solid rgba(20,20,19,0.16);padding:7px 14px;font-family:'JetBrains Mono',monospace;font-size:0.72rem;letter-spacing:0.09em;line-height:1.35;color:#1F1E1C;overflow-x:auto">
+          <div class="ps-mrz" style="background:#F2EDE2;border-top:1px solid rgba(20,20,19,0.16);padding:7px 14px;font-family:'JetBrains Mono',monospace;font-size:0.72rem;letter-spacing:0.09em;line-height:1.35;color:#1F1E1C;overflow-x:auto">
             <div>${esc(mrz1)}</div>
             <div>${esc(mrz2)}</div>
           </div>

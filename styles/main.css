@@ -2529,3 +2529,24 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 @media (max-width: 480px) {
   .db-grid { grid-template-columns: 1fr; gap: 12px; }
 }
+
+/* ==== W130: the passport booklet on phones — nothing clipped at 390px ====
+   He plays on iPhone. Below 640px the holder card and the ICAO spread
+   stack their cover above the data page: the fixed 150/180px spine column
+   plus an unshrinkable data grid forced the right edge (Citizenships held,
+   Nationality, Issuing authority, Global mobility) out of the
+   overflow:hidden frame. The data grid drops to two columns and the info
+   column's 200px minimum is released. (Design call, disclosed: stacking is
+   phone-only; desktop keeps the side-by-side spread unchanged.) */
+@media (max-width: 640px) {
+  /* minmax(0, 1fr), not 1fr: a bare 1fr keeps the column at its content
+     minimum, and the 44-char MRZ line is that minimum — it pushed the
+     whole data page past the right edge on the first W130 pass. */
+  .wl-passport-visual,
+  .passport-spread { grid-template-columns: minmax(0, 1fr) !important; }
+  .passport-spread > div:first-child { border-right: 0 !important; border-bottom: 2px solid rgba(0,0,0,0.28) !important; }
+  .wl-passport-visual .ps-info { min-width: 0 !important; }
+  .passport-spread .ps-datagrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; min-width: 0 !important; }
+  /* the 44-char MRZ line shrinks to fit instead of scrolling out of frame */
+  .passport-spread .ps-mrz { font-size: 0.6rem !important; letter-spacing: 0.04em !important; }
+}
