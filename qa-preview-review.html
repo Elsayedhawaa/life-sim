@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>World Life 2.45 — A Real Life Simulator</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23C84B31'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23FFFDF9' stroke-width='2.4'/><path d='M7 16h18M16 7a14 14 0 0 1 0 18 14 14 0 0 1 0-18z' fill='none' stroke='%23FFFDF9' stroke-width='2'/></svg>">
-  <link rel="stylesheet" href="styles/main.css?v=b5c8b09b2718">
+  <link rel="stylesheet" href="styles/main.css?v=d34c030afbf8">
+<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>
+<script src="qa-inject-dash1.js"></script>
 </head>
 <body>
   <div id="toast-mount" aria-live="polite"></div>
@@ -28,6 +30,21 @@
   </script>
   <!-- Bundled classic script (built by scripts/build.mjs from src/).
        Loads over file:// — double-click index.html, no server needed. -->
-  <script src="qa-inject-review.js"></script><script src="dist/world-life.bundle.js?v=338602c760dd"></script>
+  <script src="dist/world-life.bundle.js?v=c2c31d627183"></script>
+<script>
+setTimeout(() => {
+  let n = 0;
+  function step() {
+    if (n++ > 40) return;
+    if (document.querySelector('.year-review-card')) { window.scrollTo(0,0); return; }
+    const sceneChoice = document.querySelector('[data-action="choose-scene"]');
+    if (sceneChoice) { sceneChoice.click(); return setTimeout(step, 500); }
+    const btn = document.querySelector('[data-action="advance-one"]');
+    if (btn && !btn.disabled) { btn.click(); return setTimeout(step, 500); }
+    setTimeout(step, 500);
+  }
+  step();
+}, 1200);
+</script>
 </body>
 </html>

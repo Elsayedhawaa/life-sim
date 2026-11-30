@@ -5841,7 +5841,12 @@ export function renderChapterOneHtml(S) {
    decision owns the screen), and never at game over (the legacy screen
    owns that moment); a year with no recorded entries says so honestly
    instead of inventing a highlight. */
-export function renderYearReviewHtml(S, endedYear) {
+export function renderYearReviewHtml(S, endedYear, reviewPos = 1, reviewTotal = 1) {
+  /* reviewPos/reviewTotal (v342): the reviews queue one per ended year and
+     are shown oldest first. When several years are waiting, the card says
+     where it is in the run so a 2024 review over a 2026 page reads as
+     intended order, not a bug. GAME DESIGN CALL (mine, unsourced): the run
+     counts only unreviewed ended years; closing one advances the count. */
   const cObj = getCountry(S.country);
   const ey = Number(endedYear);
   const endedAge = Math.max(0, (S.player?.age ?? 0) - (S.year - ey));
@@ -5870,6 +5875,7 @@ export function renderYearReviewHtml(S, endedYear) {
           <img decoding="async" src="assets/banners/${banner}"${bannerSrcsetAttr(banner, '(max-width: 700px) 100vw, 560px')} alt="${esc(cObj.name)} in ${ey}" loading="eager">
         </div>
         <div class="chapter-one-kicker">${ey} — A Year of Your Life</div>
+        ${reviewTotal > 1 ? `<div class="year-review-pos muted">Reviewing each ended year in order — ${reviewPos} of ${reviewTotal}</div>` : ''}
         <h2 class="chapter-one-name" style="font-size:1.35rem">Age ${endedAge} in ${esc(cObj.name)}</h2>
         ${highlights.length
           ? `<div class="year-review-highlights">${highlights.map(t => `<div class="year-review-line">${esc(t)}</div>`).join('')}</div>`

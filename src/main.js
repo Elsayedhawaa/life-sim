@@ -404,7 +404,8 @@ const uiState = {
   showNewLifeModal: firstSession,
   nlStep: 1,        /* v2.49 W116 — current step of the 3-step opening (1 story / 2 family / 3 name) */
   chapterOne: false, /* v2.49 W116 — show the Chapter One birth card after a life starts */
-  yearReview: null,  /* v2.49 W118 — the ended year to review, or null */
+  yearReview: [],  /* v2.49 W118 — ended years awaiting review, oldest first (queue) */
+  yearReviewSeen: 0,  /* how many of the current run of reviews have been closed */
   propMarket: 'local',
   gulfTarget: 'uae',
   vis3dTilt: 0,
@@ -469,7 +470,7 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
   // v2.13 W4 — era skin: one class on the app root, driven by S.year only.
   for (const c of ['era-1960s', 'era-1970s', 'era-1980s', 'era-1990s', 'era-2000s', 'era-2010s', 'era-2020s']) root.classList.remove(c);
   root.classList.add(eraClassForYear(S.year));
-  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || !!uiState.chapterOne || uiState.yearReview != null);
+  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || !!uiState.chapterOne || uiState.yearReview.length > 0);
   recordFinanceHistorySnapshot(S); // v2.13 W4: one net-worth snapshot per year
 
   if (!tabVisibleForAge(uiState.activeTab, S.player?.age)) uiState.activeTab = 'life';
@@ -506,7 +507,7 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
     ${renderBottomDockHtml(S, uiState.activeTab)}
     ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft, step: uiState.nlStep }) : ''}
     ${uiState.chapterOne ? renderChapterOneHtml(S) : ''}
-    ${uiState.yearReview != null ? renderYearReviewHtml(S, uiState.yearReview) : ''}
+    ${uiState.yearReview.length ? renderYearReviewHtml(S, uiState.yearReview[0], uiState.yearReviewSeen + 1, uiState.yearReviewSeen + uiState.yearReview.length) : ''}
   `;
 
   for(const panel of root.querySelectorAll('details[data-panel]'))if(openPanels.includes(panel.dataset.panel))panel.open=true;
@@ -685,7 +686,8 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'close-year-review') {
-      uiState.yearReview = null;
+      uiState.yearReview.shift();
+      uiState.yearReviewSeen += 1;
       renderApp();
       return;
     }
@@ -1303,7 +1305,18 @@ if (typeof document !== 'undefined') {
       /* v2.49 W118 — the year-in-review card: only on a single advance that
          turned the calendar, never over a waiting scene or the legacy
          screen (they own those moments). */
-      if (S.year > yearBefore && !res.pausedForScene && !S.gameOver) uiState.yearReview = yearBefore;
+      /* v342 reviewer fix: this used to store ONE ended year. The review card
+         blocks pointer clicks, but the advance button keeps focus and Space /
+         Enter re-fires it under the open card; if a later year-crossing then
+         pauses for a scene, the stored year went stale (card said 2024 over a
+         2026 page). Now every crossed year is QUEUED, oldest first, and the
+         card steps through them with a "Year i of n" label. */
+      if (S.year > yearBefore && !res.pausedForScene && !S.gameOver) {
+        if (!uiState.yearReview.length) uiState.yearReviewSeen = 0;
+        for (let y = yearBefore; y < S.year; y++) {
+          if (!uiState.yearReview.includes(y)) uiState.yearReview.push(y);
+        }
+      }
       renderApp();
       return;
     }
