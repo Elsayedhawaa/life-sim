@@ -2241,3 +2241,49 @@ html[data-theme="dark"] .sp-medallion { background: #26221D; }
   .spread .sp-inner { padding: 8px 16px 0; }
   .spread .scene-body { font-size: 1rem; }
 }
+
+
+/* ================= W123: the Timeline's shelf of chapters =================
+   DESIGN CALLS (mine, unsourced): one journal entry = one "page"; spines
+   are a map, not navigation (not buttons, no click); spine heights follow
+   a fixed decorative pattern, never data; future chapters are dimmed and
+   carry no page count because the record holds nothing for them yet. */
+.shelf-row { display: flex; align-items: flex-end; gap: 5px; height: 118px; margin-top: 10px; }
+.shelf-spine {
+  flex: 1; min-width: 0; border: 1px solid var(--line-strong); border-bottom: none;
+  border-radius: 5px 5px 0 0; padding: 10px 4px 6px;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 6px;
+  background: var(--bg-subtle);
+}
+.spine-h0 { height: 92px; } .spine-h1 { height: 104px; } .spine-h2 { height: 86px; } .spine-h3 { height: 98px; }
+.spine-name {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-family: var(--font-display); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em;
+  overflow: hidden; max-height: 72px; text-align: center;
+}
+.spine-pages { font-size: 0.66rem; color: var(--ink-secondary); white-space: nowrap; }
+.spine-past { background: #EFE7D8; color: var(--ink-secondary); }
+.spine-current { background: var(--bg-card); border-color: var(--chapter-accent, var(--brand-terracotta)); border-width: 2px; height: 112px; }
+.spine-current .spine-name { color: var(--chapter-accent, var(--brand-terracotta)); }
+.spine-future { opacity: 0.5; }
+.shelf-board {
+  height: 7px; border-radius: 2px; margin-bottom: 14px;
+  background: linear-gradient(180deg, #8A6A4A 0%, #6E5238 100%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.18);
+}
+.shelf-open { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-card); padding: 14px 18px 12px; }
+.shelf-open-kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--chapter-accent, var(--brand-terracotta)); }
+.shelf-open-title { font-family: var(--font-display); font-size: 1.4rem; margin: 2px 0 4px; }
+.shelf-open-meaning { font-family: var(--font-editorial); font-style: italic; color: var(--ink-secondary); max-width: 60ch; margin: 0 0 8px; }
+.shelf-page { display: flex; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line-soft); font-family: var(--font-editorial); font-size: 0.94rem; line-height: 1.55; }
+.shelf-page-date { flex-shrink: 0; font-size: 0.72rem; padding-top: 2px; min-width: 64px; }
+.shelf-more { margin-top: 6px; font-size: 0.82rem; }
+html[data-theme="dark"] .spine-past { background: #2A251F; }
+@media (max-width: 600px) {
+  .shelf-row { height: 96px; gap: 4px; }
+  .spine-h0, .spine-h1, .spine-h2, .spine-h3 { height: 100%; }
+  .spine-current { height: 100%; }
+  .spine-name { font-size: 0.66rem; max-height: 58px; }
+  .spine-pages { display: none; }
+  .shelf-open { padding: 12px 14px 10px; }
+}

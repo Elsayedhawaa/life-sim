@@ -791,6 +791,90 @@ export function applyJournalFilters(entries, { type = 'all', query = '', year = 
   });
 }
 
+
+/* W123 — the Timeline's shelf of chapters: every life chapter a book on a
+   shelf, the current one standing open with its recorded pages.
+   GAME DESIGN CALLS (mine, unsourced):
+   - A "page" is one journal entry: the shelf counts and shows only
+     recorded entries, text verbatim through countryLevelNarrative.
+   - Chapter membership comes from the journal's own "A new chapter
+     begins:" milestone lines (written by noteChapterChange when a chapter
+     actually changed). Entries older than the first such line belong to
+     the first chapter, since every life starts there. Nothing about a
+     past chapter is reconstructed or guessed.
+   - Spines are a map, not navigation: they are not buttons and clicking
+     does nothing (no fake affordance). Spine heights vary by a fixed
+     decorative pattern, never by data.
+   - Future chapters are closed, dimmed spines with no page count — the
+     record holds nothing for them yet. */
+function renderChapterShelfHtml(S, chapter) {
+  const journal = (S.journal || []).filter(j => j && j.text);
+  const BEGIN = /^A new chapter begins: ([^.]+)\./;
+  const nameToId = new Map(LIFE_CHAPTERS.map(c => [c.name, c.id]));
+
+  /* Page counts per chapter, walked oldest to newest; a begin line opens
+     the chapter it names and counts as that chapter's first page. When the
+     journal holds no begin line at all, every recorded entry belongs to
+     the chapter the player is in: that is exactly true for a life still in
+     its first chapter (the first chapter is recorded silently), and the
+     most the record can honestly say for an older save that predates
+     chapter lines. */
+  const counts = new Map(LIFE_CHAPTERS.map(c => [c.id, 0]));
+  const anyBegin = journal.some(j => BEGIN.test(j.text));
+  let bucket = anyBegin ? LIFE_CHAPTERS[0].id : chapter.id;
+  for (const j of [...journal].reverse()) {
+    const m = BEGIN.exec(j.text);
+    if (m && nameToId.has(m[1])) bucket = nameToId.get(m[1]);
+    counts.set(bucket, (counts.get(bucket) || 0) + 1);
+  }
+
+  /* The open book: the current chapter's pages, oldest first so it reads
+     like a chapter, opening on its begin line when one is recorded. */
+  const latestBegin = journal.findIndex(j => BEGIN.test(j.text));
+  const openEntries = (latestBegin === -1 ? journal : journal.slice(0, latestBegin + 1)).slice().reverse();
+  const shownPages = openEntries.slice(0, 6);
+  const morePages = openEntries.length - shownPages.length;
+
+  const currentIdx = Math.max(0, LIFE_CHAPTERS.findIndex(c => c.id === chapter.id));
+  return `
+    <div class="card card-elevated shelf-card">
+      <div class="section-head">
+        <h2>${icon('life', 18)} The Shelf of Your Life</h2>
+        <span class="muted mono">Chapter ${currentIdx + 1} of ${LIFE_CHAPTERS.length}</span>
+      </div>
+      <div class="shelf-row" aria-label="The chapters of this life">
+        ${LIFE_CHAPTERS.map((c, i) => {
+          const state = i < currentIdx ? 'past' : i === currentIdx ? 'current' : 'future';
+          const pages = counts.get(c.id) || 0;
+          /* Without any begin line the record cannot say how the pages
+             split across past chapters, so only the current chapter prints
+             a count; a spine never claims a zero the record cannot prove. */
+          const showCount = anyBegin ? state !== 'future' : state === 'current';
+          return `<div class="shelf-spine spine-${state} spine-h${i % 4}">
+            <span class="spine-name">${esc(c.name)}</span>
+            ${showCount ? `<span class="spine-pages">${pages} page${pages === 1 ? '' : 's'}</span>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="shelf-board" aria-hidden="true"></div>
+      <div class="shelf-open">
+        <div class="shelf-open-kicker">Now reading</div>
+        <h3 class="shelf-open-title">${esc(chapter.name)}</h3>
+        <p class="shelf-open-meaning">${esc(chapter.meaning)}</p>
+        <div class="shelf-pages">
+          ${shownPages.length ? shownPages.map(e => `
+            <div class="shelf-page cat-${esc(e.category || 'life')}">
+              <span class="muted mono shelf-page-date">${e.month ? `${esc(MONTH_NAMES[(e.month - 1) % 12].slice(0, 3))} ` : ''}${e.year}</span>
+              <span>${esc(countryLevelNarrative(e.text, S))}</span>
+            </div>`).join('')
+          : '<div class="muted" style="padding:6px 0">This chapter has just opened — its first page is still being written.</div>'}
+          ${morePages > 0 ? `<div class="muted shelf-more">… and ${morePages} more page${morePages === 1 ? '' : 's'} in the record below.</div>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 export function renderLifeTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const cObj = getCountry(S.country);
@@ -1128,7 +1212,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
       <p class="muted" style="font-size:0.8rem">Read from your recorded history only — what happened, not a judgement of your life.</p>
     </div>`;
   })() : '';
-  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${journalHtml}`;
+  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
