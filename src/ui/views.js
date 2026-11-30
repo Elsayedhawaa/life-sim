@@ -3507,6 +3507,56 @@ function renderSideGigsSubtabHtml(S) {
 /* ============================================================================
    TAB 4: REAL ESTATE (3D Isometric Home & Blueprint | 280+ Compounds | 117 Land Plots & Custom Build)
    ========================================================================== */
+/* v2.46 W128 — THE DEED BOX (design calls, all mine, disclosed, unsourced):
+   the life's held properties as parchment deeds above the working
+   portfolio, in recorded order (no ranking).
+   - Every word is recorded state: the property name, city and country,
+     rooms and area, and the ACQUISITION LINE read verbatim from the
+     journal ("Purchased X outright for...", "Signed a ... on X:...",
+     family gifts as recorded, e.g. "put X ... in your name"), matched by
+     the recorded name, oldest matching entry. boughtYear leads the deed
+     when the record carries it; otherwise the journal line's year; a
+     property with neither shows no year. No invented wording.
+   - "Home" marks the recorded current home (housing.mode 'owned' and the
+     recorded currentHomeId). Rented-out, installments and condition stay
+     on the working portfolio below — a deed records the holding, not the
+     account.
+   - Deeds are decorative: no clicks, no actions, no new systems. */
+export function renderDeedBoxHtml(S) {
+  const props = (S.housing && Array.isArray(S.housing.properties)) ? S.housing.properties : [];
+  if (!props.length) return '';
+  const oldestFirst = Array.isArray(S.journal) ? S.journal.slice().reverse() : [];
+  const deeds = props.map(pr => {
+    const entry = oldestFirst.find(e => e && typeof e.text === 'string'
+      && e.text.includes(pr.name)
+      && /purchased|signed|inherit|received|gift|bought|in your name/i.test(e.text));
+    const year = pr.boughtYear || (entry && entry.year) || '';
+    const line = entry ? countryLevelNarrative(entry.text, S) : '';
+    const place = [pr.city, pr.country ? getCountry(pr.country).name : ''].filter(Boolean).join(', ');
+    const specs = [pr.rooms ? `${pr.rooms} rooms` : '', pr.areaM2 ? `${pr.areaM2} m\u00b2` : ''].filter(Boolean).join(' \u00b7 ');
+    const isHome = S.housing.mode === 'owned' && S.housing.currentHomeId === pr.id;
+    return `
+      <figure class="db-deed">
+        <span class="db-seal">${icon('realestate', 16)}</span>
+        <figcaption>
+          <span class="db-name">${esc(pr.name)}</span>
+          ${place ? `<span class="db-place">${esc(place)}</span>` : ''}
+          ${specs ? `<span class="db-specs">${esc(specs)}</span>` : ''}
+          ${line ? `<span class="db-line">${esc(line)}</span>` : ''}
+          <span class="db-meta">${[year ? String(year) : '', isHome ? 'Home' : ''].filter(Boolean).map(esc).join(' \u00b7 ')}</span>
+        </figcaption>
+      </figure>`;
+  }).join('');
+  return `
+    <div class="card db-box">
+      <div class="section-head">
+        <h3>${icon('realestate', 18)} The Deed Box</h3>
+        <span class="muted">${props.length} ${props.length === 1 ? 'property' : 'properties'} held</span>
+      </div>
+      <div class="db-grid">${deeds}</div>
+    </div>`;
+}
+
 export function renderRealEstateTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const isMinor = (S.player?.age ?? 0) < 18; /* a child sees the family home only: no compounds, land or building */
@@ -3601,6 +3651,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   return `
     ${renderEditorialBannerHtml(activeShape === 'chalet' ? 'coastal_summer_chalet_ink.jpg' : pickDynamicBanner(S, 'realestate', 'myhome'), ownsCurrentHome ? 'Your home — rooms and floor plan' : 'Where you live')}
     ${nav}
+    ${renderDeedBoxHtml(S)}
     <div class="card card-elevated">
       ${ownsCurrentHome ? `
       <div class="section-head">

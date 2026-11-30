@@ -2440,3 +2440,92 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 @media (max-width: 480px) {
   .cw-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
 }
+
+/* ==========================================================================
+   W128 — THE DEED BOX (design calls, mine, disclosed, unsourced): held
+   properties as parchment deeds. Warm vellum, torn-edge shadow, a crimson
+   wax seal (deeds seal in red; diplomas seal in gold). Name in Fraunces,
+   place and specs in engraved mono, the acquisition line in italic
+   verbatim, year and Home tag last. No entrance animations. */
+.db-box { margin-top: 14px; }
+.db-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  padding: 6px 2px 2px;
+}
+.db-deed {
+  margin: 0;
+  position: relative;
+  padding: 22px 18px 16px;
+  background: linear-gradient(160deg, #f8f1de 0%, #f1e6cc 70%, #ece0c2 100%);
+  border: 1px solid #d3c39c;
+  border-radius: 2px;
+  box-shadow: 0 2px 5px rgba(60, 50, 35, 0.18);
+}
+.db-deed::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(122, 95, 45, 0.4);
+  pointer-events: none;
+}
+.db-seal {
+  position: absolute;
+  top: -12px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fbe9df;
+  background: radial-gradient(circle at 35% 30%, #d96a54 0%, #b03a26 55%, #7e2718 100%);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(60, 35, 25, 0.4), inset 0 0 0 2px rgba(255, 235, 220, 0.35);
+}
+.db-deed .db-name {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 600;
+  font-size: 1.02rem;
+  color: #3d3426;
+}
+.db-deed .db-place {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7a6f5c;
+  margin-top: 3px;
+}
+.db-deed .db-specs {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  color: #6d6350;
+  margin-top: 5px;
+}
+.db-deed .db-line {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #5c5344;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #ddd0b0;
+}
+.db-deed .db-meta {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: #8a4a1f;
+  margin-top: 7px;
+}
+@media (max-width: 480px) {
+  .db-grid { grid-template-columns: 1fr; gap: 12px; }
+}
