@@ -2795,3 +2795,72 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
   .pbk-book { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 8px; align-items: stretch; }
   .pbk-cover { justify-content: center; }
 }
+
+/* ---------- W361 THE STAFF BADGE (Career) ----------
+   A laminated staff card on a lanyard: terracotta band, portrait, name,
+   title, employer, and the service line the record actually holds.
+   DESIGN CALLS (mine, unsourced): the card is a light surface in both themes
+   with explicit ink (desk / cabinet / passbook rule); the barcode is a
+   decorative motif with no digits, so it cannot read as an invented employee
+   number; the lanyard clip is drawn in CSS, no image asset. */
+.stf-badge { margin-bottom: 14px; display: flex; justify-content: flex-start; }
+.stf-badge .stf-clip {
+  display: none;
+}
+.stf-card {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 460px;
+  padding: 12px 14px 14px;
+  border-radius: 12px;
+  background: #FBF5E8;
+  border: 1px solid #D9C9A8;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.10), 0 10px 22px -14px rgba(20, 20, 19, 0.40);
+  color: #241E17;
+}
+.stf-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 6px;
+  border-radius: 12px 12px 0 0;
+  background: var(--brand-terracotta);
+}
+.stf-photo {
+  flex: 0 0 auto;
+  width: 74px;
+  height: 74px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #EFE4CC;
+  border: 1px solid #CDBB98;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stf-photo svg, .stf-photo img { width: 100%; height: 100%; display: block; }
+.stf-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stf-band { font-size: 0.58rem; letter-spacing: 0.22em; text-transform: uppercase; font-weight: 800; color: #9C3A22; }
+.stf-name { font-size: 1.02rem; line-height: 1.2; color: #241E17; }
+.stf-service { font-size: 0.86rem; font-weight: 600; color: #3B2F22; margin-top: 2px; }
+.stf-title { font-size: 0.85rem; font-weight: 600; color: #3B2F22; }
+.stf-employer { font-size: 0.8rem; color: #5C4A32; }
+.stf-meta { font-size: 0.72rem; color: #6B5A44; margin-top: 3px; }
+.stf-bars {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  width: 46px;
+  height: 18px;
+  background-image: repeating-linear-gradient(90deg, #3B2F22 0 2px, transparent 2px 4px, #3B2F22 4px 5px, transparent 5px 8px);
+  opacity: 0.55;
+}
+@media (max-width: 560px) {
+  .stf-card { max-width: none; padding: 10px 12px 12px; }
+  .stf-photo { width: 64px; height: 64px; }
+  .stf-name { font-size: 0.96rem; }
+  .stf-bars { display: none; }
+}

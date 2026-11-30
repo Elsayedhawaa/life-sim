@@ -30,6 +30,7 @@
 import { clamp, hashSeed } from '../core/rng.js';
 import { recordJournal, ensureExtendedState } from '../core/schema.js';
 import { bossOf, colleaguesOf, ensureJobActionState } from './careerActions.js';
+import { renderPortraitSvg } from '../ui/portraits.js';
 
 /* ------------------------------------------------------------------ */
 /* Own RNG stream (see header).                                        */
@@ -650,6 +651,46 @@ function esc(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/* W361 THE STAFF BADGE (design calls, mine, unsourced): the Career tab opens
+   with the badge the job actually issued - the player's own portrait, the
+   employer, the title on the record, the year the job started and the months
+   served. Nothing is printed that the record does not hold: no employee
+   number, no department, no security clearance, and the barcode motif is
+   decorative (aria-hidden, no digits) so it cannot read as an invented ID.
+   Unemployed lives get no badge at all - there is no card to carry.
+   SPLIT WITH THE DESK (v361): the Desk's nameplate already prints the role
+   and the firm, so the badge deliberately carries neither. The badge is the
+   card you carry (portrait, name, service time); the plate on the desk is
+   where you work. Printing the title twice on one screen read as a bug. */
+export function renderStaffBadgeHtml(S) {
+  const job = S?.career?.job;
+  if (!S?.career?.employed || !job) return '';
+  const months = Number(job.monthsInRole) || 0;
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const service = months <= 0
+    ? 'in the role less than a month'
+    : years > 0
+      ? `${years} year${years === 1 ? '' : 's'}${rest ? ` ${rest} month${rest === 1 ? '' : 's'}` : ''} in the role`
+      : `${months} month${months === 1 ? '' : 's'} in the role`;
+  const since = Number(job.startYear) > 0 ? `Staff since ${job.startYear}` : 'Start year not recorded';
+  return `
+    <div class="stf-badge">
+      <span class="stf-clip" aria-hidden="true"></span>
+      <div class="stf-card">
+        <div class="stf-photo">${renderPortraitSvg(S.player, 74)}</div>
+        <div class="stf-id">
+          <span class="stf-band">Staff</span>
+          <strong class="stf-name">${esc(S.player?.fullName || 'Employee')}</strong>
+          <span class="stf-service">${esc(service)}</span>
+          <span class="stf-meta">${esc(since)}</span>
+        </div>
+        <span class="stf-bars" aria-hidden="true"></span>
+      </div>
+    </div>
+  `;
+}
+
 export function renderCareerWorkHtml(S) {
   const job = S?.career?.job;
   if (!S.career?.employed || !job) return '';
@@ -676,6 +717,7 @@ export function renderCareerWorkHtml(S) {
   const skillLevel = work ? Math.round(skillLevelOrInit(S, work.skillId, work.trackId)) : null;
 
   return `
+      ${renderStaffBadgeHtml(S)}
       <div class="card">
         <div class="section-head"><h3>Current Work</h3><span class="hud-pill">${S.career.workCompletions || 0} piece${(S.career.workCompletions || 0) === 1 ? '' : 's'} of work done</span></div>
         ${work ? `

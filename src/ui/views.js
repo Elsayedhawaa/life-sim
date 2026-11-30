@@ -2845,7 +2845,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
           ${renderTheDeskHtml(S) /* v2.18 W2 §2, redrawn W135: the desk's nameplate now carries the role and the firm this heading used to print. */}
           <div class="item-row">
             <div class="item-row-main">
-              <span>${esc(cObj.name)} · ${S.career.yearsExperience} yrs experience · ${job.monthsInRole} months in this role (since ${job.startYear})</span>
+              <span>${esc(cObj.name)} · ${S.career.yearsExperience} yrs experience</span>
             </div>
           </div>
           ${renderEmployerCompanyHtml(S) /* v2.47 — the employer as a real firm, with the cause chain behind its standing */}
