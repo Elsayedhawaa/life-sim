@@ -5,7 +5,8 @@
    S.majorEvents so later events can be gated on it. Nothing here invents a
    change: if the state did not change, nothing is announced. */
 import { chance, randInt } from '../core/rng.js';
-import { getAutoInsuranceTier } from './economyEngine.js';
+import { getAutoInsuranceTier, carCatalogRow } from './economyEngine.js';
+import { clamp } from '../core/rng.js';
 import { queueScene, recordJournal, walletMove } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 
@@ -189,7 +190,18 @@ export function tickCarCrashes(S) {
   const paid = Math.min(due, cash);
   if (paid > 0) walletMove(S, -paid, `Crash repair, ${car.name}`, 'money');
   if (due > paid) car.repairOwed = (car.repairOwed || 0) + (due - paid);
-  const injury = severity === 'serious' || (severity === 'moderate' && chance(S, 0.25));
+  /* v399 - the car's safety rating now decides how likely an injury is.
+     TUNING (my curve, direction anchored): higher-rated cars really do
+     injure their occupants less often (that is what crash-test ratings
+     measure); no exact per-rating odds are claimed. Serious crash: injury
+     chance 90% scaled by the factor; moderate: 25% scaled. Factor runs
+     from about 1.06 at safety 2 down to 0.5 at safety 10; an unrated car
+     (pre-catalogue saves) keeps the old certain/25% behaviour. */
+  const safety = Number(carCatalogRow(car)?.safety);
+  const sFactor = safety > 0 ? clamp(1.2 - 0.07 * safety, 0.5, 1.06) : null;
+  const injury = sFactor == null
+    ? (severity === 'serious' || (severity === 'moderate' && chance(S, 0.25)))
+    : (severity === 'serious' ? chance(S, 0.9 * sFactor) : (severity === 'moderate' && chance(S, 0.25 * sFactor)));
   if (injury && S.player?.vitals) S.player.vitals.health = Math.max(1, S.player.vitals.health - (severity === 'serious' ? 12 : 5));
   S.carCrashes ??= [];
   S.carCrashes.push({ carId: car.id, carName: car.name, year: S.year, month: S.month, severity, repair, paid, owed: due - paid, insured, injury });

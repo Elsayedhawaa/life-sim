@@ -303,7 +303,8 @@ import {
   remodelPropertyRoomPurpose,
   expandPropertyFootprint,
   customizePlayerAppearance
-} from './systems/completeLifeSystems.js';
+} from './systems/completeLifeSystems.js'
+import { buyUsedCar } from './systems/usedCars.js';;
 /* v2.15 W2 — career market: headhunter offers, pension opt-out/in,
    mentor advice/introductions, rival moves, and the pension pot payout
    at retirement. The dispatch below wires the cm-* data-actions from
@@ -2240,6 +2241,11 @@ if (typeof document !== 'undefined') {
         Number(uiState.carColorIdx || 0),
         btn.dataset.loan === '1'
       ));
+      return;
+    }
+
+    if (action === 'buy-used-car') { /* v399 - second-hand lot */
+      handleActionResult(buyUsedCar(S, btn.dataset.ref));
       return;
     }
 

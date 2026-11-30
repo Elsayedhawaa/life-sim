@@ -2846,6 +2846,16 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .grg-box { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
 .grg-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .grg-head h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; }
+/* v399 - ink car art on showroom rows and the preview stage, and the used
+   lot. Same paper-and-ink family as the garage bays. */
+.car-row-flex { display: flex; gap: 10px; align-items: center; flex: 1; min-width: 0; }
+.car-row-art { flex: 0 0 auto; width: 96px; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #EFEADF 0%, #E3DCCB 100%); border: 1px solid rgba(20,20,19,0.18); border-radius: 10px; padding: 4px; align-self: center; }
+.car-stage { display: flex; justify-content: center; background: linear-gradient(180deg, #EFEADF 0%, #DDD6C4 100%); border: 1.5px solid rgba(20,20,19,0.22); border-radius: 12px; padding: 14px 10px 8px; flex: 0 1 340px; }
+.used-lot .item-row { gap: 10px; }
+@media (max-width: 520px) {
+  .car-row-art { width: 76px; }
+  .car-stage { flex: 1 1 100%; }
+}
 .grg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .grg-bay { margin: 0; border: 1.5px solid rgba(20,20,19,0.28); border-radius: 12px; overflow: hidden; background: #F7F3EA; }
 .grg-floor { background: linear-gradient(180deg, #E7E2D6 0%, #D9D3C4 100%); border-bottom: 3px solid #B9B2A0; display: flex; justify-content: center; padding: 8px 6px 2px; position: relative; }

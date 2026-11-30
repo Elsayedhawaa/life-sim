@@ -291,13 +291,30 @@ export function setAutoInsuranceTier(S, tier) {
    catalogue's per-class insurance rate at mid-size (0.035), so economy cars
    pay ~0.86x and luxury ~1.37x of the tier rate; the era/local scaling comes
    free because valueLocal is already era- and country-true. */
+/* v399 - driver loadings on the premium. TUNING (my multipliers, direction
+   anchored, no exact figures claimed): young drivers really do pay more for
+   the same cover in every market the game models, and a recent at-fault claim
+   really does load the next years' premium. Under 21 x1.9, 21-24 x1.5,
+   25-29 x1.2; one insured crash in the last 36 months x1.25 (one loading,
+   not stacked per crash). The crash record (S.carCrashes, v325) is the
+   source of truth for the claim; a crash while uninsured is not a claim. */
+export function autoInsuranceDriverFactor(S) {
+  let f = 1;
+  const age = S.player?.age || 30;
+  if (age < 21) f *= 1.9; else if (age < 25) f *= 1.5; else if (age < 30) f *= 1.2;
+  const now = (S.year || 0) * 12 + (S.month || 0);
+  const recentClaim = (S.carCrashes || []).some(c => c.insured && now - (c.year * 12 + c.month) <= 36);
+  if (recentClaim) f *= 1.25;
+  return f;
+}
 export function monthlyAutoInsurancePremium(S) {
   const t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)];
   if (!t || !t.mult) return 0;
+  const driver = autoInsuranceDriverFactor(S);
   let total = 0;
   for (const car of S.cars || []) {
     const classAdj = (CAR_CLASSES[car.class]?.insurance || 0.035) / 0.035;
-    total += Math.round((Number(car.valueLocal) || 0) * t.mult * classAdj / 12);
+    total += Math.round((Number(car.valueLocal) || 0) * t.mult * classAdj * driver / 12);
   }
   return total;
 }
@@ -349,7 +366,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
      first (CAR_INSURANCE_LAW, real statutes per country). */
   const insLawSale = carInsuranceLaw(S.country, S.year);
   if (insLawSale.mandatory && getAutoInsuranceTier(S) === 'none') {
-    return { ok: false, msg: `${carInsuranceLawSentence(S.country)} Choose a cover tier on the Finance tab first.` };
+    return { ok: false, msg: `${carInsuranceLawSentence(S.country)} Choose a cover tier on this tab or the Finance tab first.` }; /* v399: cover buttons now sit on the cars tab too */
   }
   const fullPrice = Math.round(car.fullPrice || 0);
   const monthlyUpkeep = Math.round(car.monthlyUpkeep || 0);
@@ -395,9 +412,12 @@ export function finalizeCarPurchase(S, car, opts = {}) {
     boughtYear: S.year,
     /* v394 OWNERSHIP LEDGER: what the player paid, and what running the car has cost the player since (family-covered bills are not counted). */
     ledger: { price: fullPrice, fuel: 0, upkeep: 0, months: 0 },
-    valueLocal: Math.round(fullPrice * 0.88),
+    /* v399: a used car enters at its true condition (the v394 breakdown odds
+       key off it) and its value is the price paid, already depreciated - the
+       0.88 drive-off-the-lot haircut is a NEW car rule. */
+    valueLocal: Math.round(opts.usedValue > 0 ? opts.usedValue : fullPrice * 0.88),
     monthlyUpkeep,
-    condition: 100
+    condition: Number.isFinite(opts.usedCondition) ? clamp(opts.usedCondition, 20, 100) : 100
   };
   // Link a financed car to its loan so a 3rd missed payment repossesses
   // THIS car (not a generic bankruptcy seizure of every luxury car).

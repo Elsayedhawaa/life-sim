@@ -5,7 +5,7 @@ import { isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblin
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
-import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct}from'../systems/economyEngine.js';
+import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -241,9 +241,11 @@ import {
   renderBitlifePropertyShapeSvg,
   renderAllPropertyFloorsHtml,
   renderHome3dAndFloorplanHtml,
-  renderCar3dTurntableHtml,
   renderCarShowroomSvg
 } from './visualEngine3d.js';
+/* v399 - used-car lot, per-listing price note and household fit (ink art
+   replaces the 3D turntable: the game's painted style, not a render). */
+import { usedListings, usedPriceNote, householdRidingSize } from '../systems/usedCars.js';
 import {
   furnishablePlanRooms,
   isPlanRoomFurnished,
@@ -5683,6 +5685,80 @@ export function renderGettingAroundHtml(S) {
   return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden"><div style="font-weight:800;margin-bottom:2px;${ink}">Getting around</div><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(({ city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' })[S.housing?.settlement] || 'a suburb')}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${givesHtml}<div style="font-size:0.72rem;${sub};margin-top:8px">Travel times and the taxi price here are rough estimates, not a timetable or a fare.</div></div>`;
 }
 
+/* v399 CAR INSURANCE CARD. Every figure is the engine's own: the tier table
+   (CAR_INSURANCE_TIERS), this month's premium from monthlyAutoInsurancePremium
+   (which already includes the young-driver and recent-claim loadings), the
+   compulsory-cover statute sentence per country, and the crash-claim rule the
+   crash code actually uses (comprehensive tiers pay own damage with a 15%
+   deductible; third-party pays the other party only; uninsured pays full
+   price). The buttons are the Finance tab's own set-auto-insurance action. */
+export function renderCarInsuranceHtml(S) {
+  const tier = getAutoInsuranceTier(S);
+  const law = carInsuranceLaw(S.country, S.year);
+  const premium = monthlyAutoInsurancePremium(S);
+  const factor = autoInsuranceDriverFactor(S);
+  const ink = 'color:#141413', sub = 'color:#524C43';
+  const cur = n => esc(formatMoney(Math.round(n), S.country));
+  const cars = S.cars || [];
+  const pays = {
+    none: 'Nothing. A crash or a repair is all on you.',
+    tp: 'Damage you do to others. Your own repairs are full price.',
+    tp_fire: 'Damage to others, plus fire and theft. Your own crash repairs are full price.',
+    compreh: 'Others, and your own crash damage - you pay the first 15% of a repair.',
+    compreh_pl: 'Others, and your own crash damage with extras - you pay the first 15% of a repair.'
+  };
+  const loadNote = factor > 1 && cars.length
+    ? `<div style="font-size:0.78rem;${sub};margin-top:6px">Your premium is loaded x${factor.toFixed(2)} right now${S.player.age < 30 ? ' (young driver)' : ''}${(S.carCrashes || []).some(c => c.insured) ? ' (a recent insured crash)' : ''}. It comes down with age and a clean record.</div>`
+    : '';
+  return `<div class="car-ins-card" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+      <div style="font-weight:800;${ink}">Car insurance</div>
+      <div style="font-size:0.82rem;${sub}">${esc(CAR_INSURANCE_TIERS[tier]?.label || 'No insurance')}${cars.length && premium > 0 ? ` · <strong class="mono" style="${ink}">${cur(premium)}/mo</strong>` : ''}</div>
+    </div>
+    <div style="font-size:0.82rem;${sub};margin-top:4px">What it pays: ${esc(pays[tier] || pays.none)}</div>
+    ${law.mandatory && tier === 'none' ? `<div style="font-size:0.8rem;color:#8C2F39;margin-top:4px">${esc(carInsuranceLawSentence(S.country))} You cannot buy or drive a car here uninsured.</div>` : ''}
+    ${loadNote}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      ${Object.entries(CAR_INSURANCE_TIERS).map(([key, t]) => `<button class="btn btn-sm ${tier === key ? 'btn-navy' : ''}" data-action="set-auto-insurance" data-tier="${key}" ${tier === key ? 'disabled' : ''}>${esc(t.label)}${t.mult ? ` · ${(t.mult * 100).toFixed(1)}%/yr` : ''}</button>`).join('')}
+    </div>
+  </div>`;
+}
+
+/* v399 USED CARS. The lot is deterministic for the month (usedCars.js): nine
+   second-hand cars with their build year, true condition and the price note
+   that shows the working. A worn car is cheaper every month but the v394
+   breakdown odds rise as condition falls - the card says so rather than
+   hiding it. Cash only this slice (disclosed). */
+export function renderUsedCarsHtml(S) {
+  if (S.player.age < 16) return '';
+  const lot = usedListings(S);
+  if (!lot.length) return '';
+  const riders = householdRidingSize(S);
+  const ink = 'color:#141413', sub = 'color:#524C43';
+  return `<div class="used-lot" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden">
+    <div style="font-weight:800;${ink}">Used cars this month</div>
+    <div style="font-size:0.78rem;${sub};margin:2px 0 10px">Cheaper than the showroom, with miles on the clock. Condition is what the breakdown odds read: a worn car fails more often. The lot changes month to month.</div>
+    ${lot.map(li => {
+      const seats = Number(li.car.seats) || null;
+      const afford = S.player.age >= 18 && S.money.cash >= li.priceLocal;
+      return `<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
+        <div class="car-row-flex">
+          <div class="car-row-art">${renderCarShowroomSvg(li.car, '#5B6470', 84)}</div>
+          <div class="item-row-main">
+          <strong style="${ink}">${esc(li.manufYear + ' ' + li.label)} <span style="font-weight:600;font-size:0.78rem;${sub}">(${li.age} yr old · condition ${li.condition}/100)</span></strong>
+          <span style="${sub}">${esc(formatMoney(li.priceLocal, S.country, true))} cash · upkeep about ${esc(formatMoney(li.upkeepLocal, S.country))}/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
+          <details style="margin-top:2px"><summary style="font-size:0.74rem;${sub};cursor:pointer">How this was priced</summary><div style="font-size:0.78rem;${sub};padding-top:2px">${esc(usedPriceNote(S, li))}</div></details>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center">
+          <button class="btn btn-sm btn-primary" data-action="buy-used-car" data-ref="${esc(li.ref)}" ${afford ? '' : 'disabled'}>Buy</button>
+          ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : (S.money.cash < li.priceLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(li.priceLocal - S.money.cash), S.country))} more`) : '')}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
 export function renderGarageHtml(S) {
   const cars = S.cars || [];
   if (!cars.length) return '';
@@ -5703,6 +5779,11 @@ export function renderGarageHtml(S) {
           const line = journalLineFor(c);
           const facts = [c.boughtYear, c.trimLabel, Number.isFinite(c.condition) ? `Condition ${c.condition}%` : null]
             .filter(v => v !== null && v !== undefined && v !== '').join(' · ');
+          /* v399 - seats against the people who ride: the catalogue seats
+             figure against the household at home (usedCars.householdRidingSize). */
+          const seats = Number(carCatalogRow(c)?.seats) || null;
+          const riders = householdRidingSize(S);
+          const fitLine = seats ? (riders > seats ? `Seats ${seats}, your household is ${riders}: not everyone fits in this one.` : riders > 1 ? `Seats ${seats}, room for your ${riders}.` : `Seats ${seats}.`) : null;
           return `
           <figure class="grg-bay">
             <div class="grg-floor">${renderCarShowroomSvg(c, c.colorHex || '#1D3557', 150)}</div>
@@ -5710,6 +5791,7 @@ export function renderGarageHtml(S) {
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
               <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(c.valueLocal, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
               ${c.ledger ? `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. Fuel, upkeep and repairs so far: ${esc(formatMoney(Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0)), S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.</span>` : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
               <span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
@@ -6049,8 +6131,9 @@ function renderCarShowroomSubtabHtml(S, uiState) {
 
       ${renderLicenceCardHtml(S)}
       ${renderGettingAroundHtml(S)}
+      ${renderCarInsuranceHtml(S)}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
-        ${renderCar3dTurntableHtml(previewCar, selColor.hex)}
+        <div class="car-stage">${renderCarShowroomSvg(previewCar, selColor.hex, 300)}</div>
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
           <div class="muted">Paint: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
@@ -6067,6 +6150,8 @@ function renderCarShowroomSubtabHtml(S, uiState) {
 
       ${renderGarageHtml(S)}
 
+      ${renderUsedCarsHtml(S)}
+
       <div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search Toyota, Mercedes, BMW, Porsche, BYD, Ferrari, Nissan..." value="${esc(uiState.carQuery || '')}">
         <select class="filter-select" data-filter="carClass" aria-label="Vehicle Class">
@@ -6081,9 +6166,12 @@ function renderCarShowroomSubtabHtml(S, uiState) {
         const down25 = Math.round(pLocal * 0.25);
         return `
           <div class="item-row">
-            <div class="item-row-main">
+            <div class="car-row-flex">
+              <div class="car-row-art">${renderCarShowroomSvg(car, selColor.hex, 84)}</div>
+              <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
               <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${dutyMult > 1 ? ' · [Customs Tariff]' : ''}</span>
+              </div>
             </div>
             <div style="display:flex;gap:5px">
               <button class="btn btn-sm btn-primary" data-action="buy-showroom-car" data-id="${car.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= pLocal) ? '' : 'disabled'}>Cash</button>
