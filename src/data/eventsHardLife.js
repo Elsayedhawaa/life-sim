@@ -49,7 +49,7 @@ export function exposureFor(S, kind) {
   for (const [k, wt] of Object.entries(w)) { const v = e[k] * wt; sum += v; if (v > topv) { topv = v; top = k; } }
   return { score: sum, top };
 }
-export const EXPOSURE_MIN = { burglary: 0.2, mugging: 0.52 }; /* tuning, v391: burglary loosened and the family home counts, robbery tightened so the two are not 20-to-1 */
+export const EXPOSURE_MIN = { burglary: 0.2, mugging: 0.6 }; /* tuning, v391: burglary loosened and the family home counts, robbery tightened so the two are not 20-to-1 */
 const REASONS = {
   burglary: {
     area: ['The lock on that door was the landlord\'s cheapest.', 'The building has a door anyone can lean on.'],
