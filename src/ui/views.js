@@ -2902,18 +2902,23 @@ function renderPayslipHtml(S, job, cObj, isCit) {
         ${slip.withheld ? `<div class="text-bad"><strong>No pay this month, withheld.</strong> <span class="muted">Your employer cannot legally pay you while your work authorisation in ${esc(cObj.name)} is not valid. Fix the visa and pay resumes; the Finance tab shows no salary line this month either.</span></div>` : ''}
         ${slip.payFrozen ? `<div class="text-gold" style="margin-top:4px"><strong>Pay frozen.</strong> <span class="muted">${esc(slip.freezeNote)}</span></div>` : ''}
         ${!slip.withheld && slip.salaryMult !== 1 ? `<div class="muted" style="margin-top:4px">${/* v2.29 copy: grammar for one vs several world events */ (slip.salaryEventNames || []).length <= 1 ? `Pay is at ${Math.round(slip.salaryMult * 100)}% while ${esc((slip.salaryEventNames || []).join(', '))} lasts.` : `Pay is at ${Math.round(slip.salaryMult * 100)}% while these world events last: ${esc((slip.salaryEventNames || []).join(', '))}.`}</div>` : ''}
-        <div>Base pay: <strong class="mono">${esc(formatMoney(slip.baseGross, S.country))}</strong>/mo</div>
-        ${/* v3 S5a, why the gross itself is what it is: hiring, re-indexes, performance, raises. */ `<details class="cause-block"><summary>Why this pay</summary>${salaryCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Pay is an estimate anchored to each year's price level; the rung benchmark above is an approximate scale, not an official statistic.</p></details>`}
-        ${slip.overtimePay > 0 ? `<div>Overtime pay: <strong class="mono">+${esc(formatMoney(slip.overtimePay, S.country))}</strong>/mo <span class="muted">(20 extra hours at the overtime rate)</span></div>` : ''}
-        <div>Gross paid: <strong class="mono">${esc(formatMoney(slip.gross, S.country))}</strong>/mo</div>
-        <div style="margin-top:4px">− Income tax: <strong class="mono">${esc(formatMoney(slip.incomeTax, S.country))}</strong>/mo
-          ${slip.taxFree ? `<span class="muted">No personal income tax in ${esc(cObj.name)}; salaries are not taxed here.</span>`
-            : slip.incomeTax <= 0 ? `<span class="muted">, ${esc(incomeTaxNote(S.country))}</span>`
-            : `<span class="muted">${freeBand ? `first ${esc(formatMoney(freeBand.taxableMonthly, S.country))}/mo tax-free; ` : ''}${taxedBands.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.taxableMonthly, S.country))}/mo`).join('; ')}</span>`}
+        ${/* v395 PAYSLIP AS A TABLE. DESIGN CALL (mine): the lines are rows with the amount on the right in mono, a rule above the net line. All text and figures are the engine's own. */''}
+        <div style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:8px 14px;box-sizing:border-box;max-width:100%;overflow:hidden">
+        ${(() => {
+          const ink = 'color:#141413', sub = 'color:#524C43';
+          const r = (l, v, note, strong) => `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="min-width:0"><div style="${ink};font-size:0.84rem;${strong ? 'font-weight:800' : ''}">${l}</div>${note ? `<div style="${sub};font-size:0.76rem;padding-top:1px">${note}</div>` : ''}</div><strong class="mono" style="${ink};white-space:nowrap;font-size:0.9rem">${v}</strong></div>`;
+          const taxNote = slip.taxFree ? `No personal income tax in ${esc(cObj.name)}; salaries are not taxed here.`
+            : slip.incomeTax <= 0 ? esc(incomeTaxNote(S.country))
+            : `${freeBand ? `First ${esc(formatMoney(freeBand.taxableMonthly, S.country))} a month tax-free; ` : ''}${taxedBands.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.taxableMonthly, S.country))} a month`).join('; ')}`;
+          return r('Base pay', esc(formatMoney(slip.baseGross, S.country)), '')
+            + (slip.overtimePay > 0 ? r('Overtime pay', '+' + esc(formatMoney(slip.overtimePay, S.country)), '20 extra hours at the overtime rate') : '')
+            + r('Gross paid', esc(formatMoney(slip.gross, S.country)), '', true)
+            + r('Income tax', '-' + esc(formatMoney(slip.incomeTax, S.country)), taxNote)
+            + r('Social insurance', '-' + esc(formatMoney(slip.socialSecurity, S.country)), `${(slip.socialPct * 100).toFixed(1)}% of gross${S.country === 'usa' ? ', Social Security and Medicare, separate from 401(k)' : ', pension ' + esc(formatMoney(slip.pensionContribution, S.country)) + ' a month'}`)
+            + `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0 5px"><div style="min-width:0"><div style="${ink};font-weight:800">Net take-home</div><div style="${sub};font-size:0.76rem;padding-top:1px">${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance${job.workMode === 'overtime' ? ', overtime is on, so this net includes the overtime pay' : ''}. Allowances are included in gross.</div></div><strong class="mono text-good" style="white-space:nowrap;font-size:1.02rem">${esc(formatMoney(slip.net, S.country))}</strong></div>`;
+        })()}
         </div>
-        <div>− Social insurance: <strong class="mono">${esc(formatMoney(slip.socialSecurity, S.country))}</strong>/mo <span class="muted">(${(slip.socialPct * 100).toFixed(1)}% of gross ${S.country==='usa'?' · Social Security/Medicare, separate from 401(k)':' · pension '+esc(formatMoney(slip.pensionContribution,S.country))+'/mo'})</span></div>
-        <div class="muted">Allowances included in gross</div>
-        <div style="margin-top:4px">Net take-home: <strong class="mono text-good">${esc(formatMoney(slip.net, S.country))}</strong>/mo <span class="muted">(${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance${job.workMode === 'overtime' ? ', overtime is on, so this net includes the overtime pay' : ''})</span></div>
+        ${/* v3 S5a, why the gross itself is what it is: hiring, re-indexes, performance, raises. */ `<details class="cause-block"><summary>Why this pay</summary>${salaryCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Pay is an estimate anchored to each year's price level; the rung benchmark above is an approximate scale, not an official statistic.</p></details>`}
         <div class="muted" style="margin-top:4px">Benchmark for a mid-career salary in ${esc(cObj.name)} that year: about ${esc(formatMoney(Math.round(midMonthly), S.country))}/mo (scaled back from 2026 pay tiers, not an official statistic). Your gross is ${ratio.toFixed(2)}× that, ${esc(verdict)}.</div>
         ${homeNote}
         ${slip.employerPension > 0 ? `<div class="muted">Your employer also pays ${esc(formatMoney(slip.employerPension, S.country))}/mo into your pension on top of your gross. Never deducted from you.</div>` : ''}
@@ -2926,24 +2931,30 @@ function renderJobContractHtml(S, job, cObj) {
   const ct = getJobContract(S);
   if (!ct) return '';
   const eos = computeEndOfService(S);
-  const eosLine = ['sau','uae','egy'].includes(S.country)
-    ? (eos.eligible
-      ? `End-of-service estimate: <strong>${esc(formatMoney(eos.amount,S.country))}</strong> · ${eos.yrsServed} completed years. May be withheld on exit.`
-      : `End-of-service estimate: no accrual before 2 completed years.`)+` <details><summary>How this is worked out</summary>Simplified; real rules vary by country: 65% of gross as basic pay;21 days/year for years1-5,30 thereafter. Withheld amounts become recorded disputes, not guaranteed court recovery.</details>`
-    : `Model: no end-service lump sum. Notice ${ct.notice.noticeMonths} month(s); severance estimate ${ct.notice.severanceMonths} month(s).`;
-
+  const ink = 'color:#141413', sub = 'color:#524C43';
+  const gulf = ['sau', 'uae', 'egy'].includes(S.country);
+  /* v395 CONTRACT CARD. DESIGN CALLS (mine): labelled rows on a paper card like the Licence card. Wording stays plain; the old
+     "Model:" prefix was a dev word and is gone. Every figure is the engine's own. */
+  const eosValue = gulf
+    ? (eos.eligible ? `${esc(formatMoney(eos.amount, S.country))} after ${eos.yrsServed} completed years. It may be withheld if you leave.` : 'Nothing accrues before 2 completed years.')
+    : `No lump sum is paid here. Notice is ${ct.notice.noticeMonths} month${ct.notice.noticeMonths === 1 ? '' : 's'}; severance is about ${ct.notice.severanceMonths} month${ct.notice.severanceMonths === 1 ? '' : 's'}.`;
+  const eosNote = gulf ? `<details style="margin-top:4px"><summary style="${sub};font-size:0.78rem;cursor:pointer">How this is worked out</summary><div style="${sub};font-size:0.78rem;padding-top:3px">Simplified, real rules vary by country: 65% of gross as basic pay; 21 days a year for years 1 to 5, 30 after that. Withheld amounts become recorded disputes, not guaranteed court recovery.</div></details>` : '';
+  const row = (l, v, note) => `<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="flex:0 0 92px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${sub};padding-top:2px">${l}</div><div style="min-width:0;font-size:0.84rem;${ink}">${v}${note ? `<div style="${sub};font-size:0.78rem;padding-top:2px">${note}</div>` : ''}</div></div>`;
+  const probation = ct.onProbation
+    ? `${esc(ct.contractType)}, month ${(Number(job.monthsInRole) || 0) + 1} of ${ct.probationMonths} of probation`
+    : `${esc(ct.contractType)}, probation passed`;
+  const probNote = ct.onProbation ? 'On probation the employer can end the contract quickly if the work is not up to standard. Pass it and the job is permanent.' : '';
+  const leaveNote = `The same balance the Take Leave buttons and every trip spend.${ct.rules && ct.leave.extraDays > 0 ? ` Includes ${ct.leave.extraDays} extra day${ct.leave.extraDays === 1 ? '' : 's'} you negotiated.` : ''} The legal minimum here rises with tenure.`;
   return `
-    <div style="margin-top:12px">
-      <strong>Your contract</strong>
-      <div style="margin-top:6px;font-size:0.86rem">
-        <div>Type: <strong>${esc(ct.contractType)}</strong>${ct.onProbation ? `, month ${(Number(job.monthsInRole) || 0) + 1} of ${ct.probationMonths} probation. While on probation the employer can end the contract quickly if the work is not up to standard; pass it and the job is permanent.` : ', probation passed.'}</div>
-        <div>Notice period: <strong>${ct.notice.noticeMonths} month(s)</strong> <span class="muted">That is what leaving really costs you; the notice is served, not skipped. ${esc(ct.notice.note)}</span></div>
-        <div>Paid vacation: <strong>${ct.leave.usedDays} used of ${ct.leave.annualDays} days this year, ${ct.remainingLeave} left</strong> <span class="muted">(the same balance the Take Leave buttons below and every trip spend; ${ct.rules && ct.leave.extraDays > 0 ? `includes ${ct.leave.extraDays} extra day(s) you negotiated. ` : ''}statutory minimum here, rising with tenure)</span></div>
-        <div>Sick leave: <strong>${ct.rules.sickDaysPaid > 0 ? `${ct.rules.sickDaysPaid} paid days a year` : 'no paid sick days by law here'}</strong> <span class="muted">${ct.rules.sickDaysPaid > 0 ? '' : ', sick days come out of your leave or go unpaid.'}</span></div>
-        <div>${eosLine}</div>
-        <div>Shift: <strong>${esc(ct.shift)}</strong></div>
-        <div>Location: <strong>${esc(ct.location)}</strong> · Team: <strong>${ct.teamSize} people</strong> · People reporting to you: <strong>${ct.directReports > 0 ? ct.directReports : 'none'}</strong></div>
-      </div>
+    <div class="contract-card" style="margin-top:12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%;overflow:hidden">
+      <div style="font-weight:800;${ink}">Your contract</div>
+      ${row('TYPE', `<strong>${probation}</strong>`, probNote)}
+      ${row('NOTICE', `<strong>${ct.notice.noticeMonths} month${ct.notice.noticeMonths === 1 ? '' : 's'}</strong>`, `That is what leaving costs you. The notice is served, not skipped. ${esc(ct.notice.note)}`)}
+      ${row('LEAVE', `<strong>${ct.leave.usedDays} used of ${ct.leave.annualDays} days this year, ${ct.remainingLeave} left</strong>`, leaveNote)}
+      ${row('SICK DAYS', `<strong>${ct.rules.sickDaysPaid > 0 ? `${ct.rules.sickDaysPaid} paid days a year` : 'No paid sick days by law here'}</strong>`, ct.rules.sickDaysPaid > 0 ? '' : 'Sick days come out of your leave or go unpaid.')}
+      ${row('END OF SERVICE', eosValue, '')}${eosNote ? `<div style="padding:0 0 4px 104px">${eosNote}</div>` : ''}
+      ${row('SHIFT', `<strong>${esc(ct.shift)}</strong>`, '')}
+      ${row('TEAM', `<strong>${esc(ct.location)}</strong>, ${ct.teamSize} people. People reporting to you: <strong>${ct.directReports > 0 ? ct.directReports : 'none'}</strong>`, '')}
     </div>
   `;
 }
@@ -2953,20 +2964,31 @@ function renderJobLadderHtml(S, job) {
   if (!ladder) return '';
   const next = ladder.next;
   const missing = next ? next.reqs.filter(r => !r.met) : [];
+  const ink = 'color:#141413', sub = 'color:#524C43';
+  /* v395 CAREER LADDER AS A STEPPER. DESIGN CALL (mine): a vertical line of rungs. Past rungs get a green ring with a check, your rung a filled dot, rungs above an empty ring.
+     The requirements for a rung show as small chips (green when met, amber when missing); only the next rung shows them open, the
+     rest sit in a "What it takes" fold. Every title, pay and requirement is the engine's own. */
+  const curIdx = ladder.rungs.findIndex(r => r.current);
+  const node = (state) => {
+    const c = state === 'past' ? '#2F6B4F' : state === 'current' ? '#141413' : '#8A8174';
+    return `<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" style="flex:none"><circle cx="11" cy="11" r="9" fill="${state === 'current' ? c : '#FCF9F2'}" stroke="${c}" stroke-width="1.6"/>${state === 'past' ? `<path d="M6.5 11.5l3 3 6-6.5" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : state === 'current' ? '<circle cx="11" cy="11" r="3" fill="#FCF9F2"/>' : ''}</svg>`;
+  };
+  const chip = q => `<span style="display:inline-block;margin:3px 4px 0 0;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;border:1.2px solid ${q.met ? '#2F6B4F' : '#A8741A'};color:${q.met ? '#2F6B4F' : '#8A5E12'}">${esc(q.label)}${q.detail ? `: ${esc(q.detail)}` : ''}</span>`;
+  const rung = (r, idx) => {
+    const state = r.current ? 'current' : (curIdx >= 0 && idx < curIdx ? 'past' : 'future');
+    const isNext = next && r.title === next.title;
+    const reqs = r.reqs && r.reqs.length && state !== 'past' && !r.current ? (isNext ? `<div style="padding-top:2px">${r.reqs.map(chip).join('')}</div>` : `<details style="margin-top:2px"><summary style="${sub};font-size:0.76rem;cursor:pointer">What it takes</summary><div>${r.reqs.map(chip).join('')}</div></details>`) : '';
+    return `<div style="display:flex;gap:10px;padding:0 0 12px;position:relative">${idx < ladder.rungs.length - 1 ? '<div style="position:absolute;left:10px;top:22px;bottom:0;width:2px;background:rgba(20,20,19,0.18)"></div>' : ''}${node(state)}<div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div style="${ink};font-size:0.86rem;font-weight:${r.current ? 800 : 700}">${esc(r.title)}${r.current ? ' <span style="font-size:0.68rem;letter-spacing:0.06em;font-weight:800">YOUR RUNG</span>' : ''}</div><div class="mono" style="${ink};font-size:0.82rem;white-space:nowrap">${r.current ? esc(formatMoney(job.monthlyGross, S.country)) : esc(formatMoney(r.pay, S.country))}</div></div><div style="${sub};font-size:0.74rem">${r.current ? 'you earn, gross a month' : 'about, gross a month'}</div>${reqs}</div></div>`;
+  };
   return `
-    <div style="margin-top:12px">
-      <strong>Career ladder, ${esc(ladder.trackLabel)}</strong>
-      <span class="muted">The rungs that exist in ${S.year}; pay is the market rate for the rung (your own rung shows what you actually earn).</span>
-      <div style="margin-top:6px;font-size:0.86rem">
-        ${ladder.rungs.map(r => `
-          <div style="margin-top:4px">${r.current ? '●' : '○'} <strong>${esc(r.title)}</strong>${r.current ? ', your rung' : ''} · ${r.current ? `you earn <strong class="mono">${esc(formatMoney(job.monthlyGross, S.country))}</strong>/mo` : `about <strong class="mono">${esc(formatMoney(r.pay, S.country))}</strong>/mo gross`}
-            <div class="muted" style="margin-left:14px">${r.reqs.map(q => `${q.met ? '✓' : '✗'} ${esc(q.label)}, ${esc(q.detail)}`).join('<br>')}</div>
-          </div>`).join('')}
-        ${next ? (missing.length
-          ? `<div style="margin-top:6px">Next rung: <strong>${esc(next.title)}</strong>, what is missing: ${missing.map(m => esc(m.label)).join('; ')}.</div>`
-          : `<div style="margin-top:6px">Next rung: <strong>${esc(next.title)}</strong>, you meet every requirement. <button class="btn btn-primary btn-sm" data-action="job-promote">Apply for ${esc(next.title)}</button> <span class="muted">The application opens an interview with your manager, with words.</span></div>`)
-          : `<div style="margin-top:6px">You are at the top of this ladder. There is no higher rung in ${S.year}.</div>`}
-      </div>
+    <div class="ladder-card" style="margin-top:12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%;overflow:hidden">
+      <div style="font-weight:800;${ink}">Career ladder, ${esc(ladder.trackLabel)}</div>
+      <div style="${sub};font-size:0.78rem;margin:2px 0 10px">The rungs that exist in ${S.year}. Pay is the market rate for the rung; your own rung shows what you actually earn.</div>
+      ${ladder.rungs.map(rung).join('')}
+      ${next ? (missing.length
+        ? `<div style="${sub};font-size:0.82rem;border-top:1px solid rgba(20,20,19,0.18);padding-top:8px">Next rung: <strong style="${ink}">${esc(next.title)}</strong>. Still missing: ${missing.map(m => esc(m.label)).join('; ')}.</div>`
+        : `<div style="${sub};font-size:0.82rem;border-top:1px solid rgba(20,20,19,0.18);padding-top:8px">Next rung: <strong style="${ink}">${esc(next.title)}</strong>. You meet every requirement. <div style="padding-top:6px"><button class="btn btn-primary btn-sm" data-action="job-promote">Apply for ${esc(next.title)}</button></div><div style="padding-top:4px">The application opens an interview with your manager, with words.</div></div>`)
+        : `<div style="${sub};font-size:0.82rem;border-top:1px solid rgba(20,20,19,0.18);padding-top:8px">You are at the top of this ladder. There is no higher rung in ${S.year}.</div>`}
     </div>
   `;
 }
@@ -5475,11 +5497,12 @@ export function renderTheDeskHtml(S) {
         ${promoLines.length ? `<span class="muted">${promoLines.length} promotion${promoLines.length > 1 ? 's' : ''} on record at ${esc(firm)}</span>` : ''}
       </div>
       <div class="dsk-scene">
-        ${DESK_ART}
-        <div class="dsk-front">
-          <div class="dsk-plate">
-            <h2 class="dsk-role">${sectorIconHtml(job.track, 28)} ${esc(job.title)}</h2>
+        <div class="dsk-plate">
+          ${sectorIconHtml(job.track, 56)}
+          <div class="dsk-text">
+            <h2 class="dsk-role">${esc(job.title)}</h2>
             ${firm ? `<span class="dsk-firm">${esc(firm)}</span>` : ''}
+            ${Number.isFinite(job.monthlyGross) ? `<span class="dsk-pay mono">${esc(formatMoney(job.monthlyGross, S.country))} gross a month</span>` : ''}
           </div>
         </div>
       </div>

@@ -2887,12 +2887,14 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .dsk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .dsk-head h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; }
 .dsk-head .muted { font-size: 0.78rem; text-align: right; }
-.dsk-scene { max-width: 560px; margin: 0 auto; border: 1.5px solid rgba(20,20,19,0.28); border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, #EFE9DA 0%, #E3DACA 100%); }
+.dsk-scene { max-width: 560px; margin: 0 auto; border: 1.5px solid rgba(20,20,19,0.28); border-radius: 14px; overflow: hidden; background: #FCF9F2; /* v395 redo: the drawn generic desk is gone; the plate is the whole card */ }
 .dsk-art { display: block; width: 100%; height: auto; }
-.dsk-front { background: linear-gradient(180deg, #A87F58 0%, #8E6845 100%); border-top: 2px solid #7A5738; padding: 8px 10px 10px; display: flex; justify-content: center; }
-.dsk-plate { background: linear-gradient(180deg, #EBDCA9 0%, #D8C489 100%); border: 1.5px solid #8A7A46; border-radius: 6px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 1px 2px rgba(20,20,19,0.35); padding: 6px 14px 7px; text-align: center; color: #26221B; max-width: 100%; }
-.dsk-role { margin: 0; font-size: 0.95rem; letter-spacing: 0.02em; color: #26221B; }
-.dsk-firm { display: inline-block; margin-top: 3px; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.05em; color: #4A4130; }
+
+.dsk-plate { display: flex; align-items: center; gap: 14px; padding: 14px 16px; text-align: left; color: #141413; max-width: 100%; box-sizing: border-box; }
+.dsk-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dsk-pay { font-size: 0.78rem; color: #524C43; }
+.dsk-role { margin: 0; font-size: 1.1rem; line-height: 1.2; letter-spacing: 0.01em; color: #141413; }
+.dsk-firm { display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; color: #524C43; }
 .dsk-wall { margin-top: 10px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .dsk-plaque { margin: 0; border: 1.5px solid rgba(20,20,19,0.3); border-radius: 6px; background: #F7F3EA; padding: 7px 9px 8px; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.55); }
 .dsk-plaque-year { display: inline-block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; color: #6B5B3A; border-bottom: 1.4px solid rgba(20,20,19,0.25); margin-bottom: 4px; }

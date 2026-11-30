@@ -35,7 +35,14 @@ const MAP = {
 export const SECTOR_OF_TRACK = {};
 for (const [sector, ids] of Object.entries(MAP)) for (const id of ids) SECTOR_OF_TRACK[id] = sector;
 export function sectorOf(trackId) { return SECTOR_OF_TRACK[trackId] || 'default'; }
+/* v395 REDO after the user said the art was poor. DESIGN CALL (mine): the thin outline in a pale ring read as clip art. Each sector now
+   gets a solid colour tile (a rounded square, one deep colour per sector, chosen by me for contrast with cream) and a bold cream glyph
+   with a soft fill, so it reads at 28px and at 56px. The colours carry no meaning beyond telling sectors apart. */
+export const SECTOR_TINT = {
+  bank: '#1F4E6B', hospital: '#B03A2E', pharmacy: '#2F6B4F', teaching: '#7A4E1D', tech: '#3B3F8F', law: '#5A3A6B', retail: '#A8741A',
+  trades: '#5C5A52', hospitality: '#8A3B2A', transport: '#1F6B6B', government: '#6B1F2F', media: '#A83A6B', engineering: '#4A5A1F', default: '#2A2A28',
+};
 export function sectorIconHtml(trackId, size = 36) {
-  const sector = sectorOf(trackId), ink = '#141413', inner = Math.round(size * 0.6);
-  return `<span class="sector-icon" data-sector="${sector}" aria-hidden="true" style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;border:1.5px solid rgba(20,20,19,0.4);background:#F3ECDD"><svg width="${inner}" height="${inner}" viewBox="0 0 24 24"><path d="${SECTOR_PATHS[sector]}" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  const sector = sectorOf(trackId), inner = Math.round(size * 0.66), tint = SECTOR_TINT[sector] || SECTOR_TINT.default;
+  return `<span class="sector-icon" data-sector="${sector}" aria-hidden="true" style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.28)}px;background:linear-gradient(160deg,${tint} 0%,${tint}E0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.28),0 1px 2px rgba(20,20,19,0.35)"><svg width="${inner}" height="${inner}" viewBox="0 0 24 24"><path d="${SECTOR_PATHS[sector]}" fill="rgba(252,249,242,0.16)" stroke="#FCF9F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
 }
