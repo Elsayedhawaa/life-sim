@@ -1685,41 +1685,41 @@ export const V1_CAREER_TRACKS = [
     "levels": [
       {
         "level": 0,
-        "title": "Cadet Pilot",
+        "title": "First Officer",
         "baseSalaryEGP": 480000,
         "requirements": {},
-        "desc": "Trained cadet program."
+        "desc": "First-year first officer, flight training already done."
       },
       {
         "level": 1,
-        "title": "First Officer",
+        "title": "Senior First Officer",
         "baseSalaryEGP": 720000,
         "requirements": {
           "years": 2
         },
-        "desc": "Co-pilot."
+        "desc": "Experienced first officer, waiting on a captain seat."
       },
       {
         "level": 2,
-        "title": "Senior First Officer",
+        "title": "Captain",
         "baseSalaryEGP": 960000,
         "requirements": {
           "years": 5
         },
-        "desc": "Experienced FO."
+        "desc": "Aircraft commander."
       },
       {
         "level": 3,
-        "title": "Captain",
+        "title": "Senior Captain",
         "baseSalaryEGP": 1440000,
         "requirements": {
           "years": 9
         },
-        "desc": "Aircraft commander."
+        "desc": "Long-serving captain on the larger aircraft."
       },
       {
         "level": 4,
-        "title": "Senior Captain / Chief Pilot",
+        "title": "Chief Pilot",
         "baseSalaryEGP": 2400000,
         "requirements": {
           "years": 15

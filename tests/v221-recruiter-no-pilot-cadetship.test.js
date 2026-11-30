@@ -8,7 +8,7 @@ const S=createNewLifeState({country:'egy',seed,birthYear:1999});ensureExtendedSt
 assert.ok(listAvailableJobs(S).some(j=>j.track==='aviation'),'the job board still lists aviation');
 presentGraduateOrJobSearchOffers(S,'Graduate Recruitment — Test');
 const sc=S.activeScene||S.sceneQueue[0];assert.ok(sc,'recruiter scene exists');
-assert.ok(!sc.choices.some(c=>/Cadet Pilot/.test(c.label)),'no pilot cadetship for a business graduate: '+sc.choices.map(c=>c.label).join(' | '));}
+assert.ok(!sc.choices.some(c=>/First Officer/.test(c.label)),'no pilot cadetship for a business graduate: '+sc.choices.map(c=>c.label).join(' | '));}
 {const S=createNewLifeState({country:'egy',seed:3,birthYear:1999});ensureExtendedState(S);S.player.age=22;S.year=2021;S.education.degrees=['engineering'];
 assert.ok(listAvailableJobs(S).some(j=>j.track==='aviation_pilot'&&j.qualifiedByDegree),'an engineering graduate still qualifies for the pilot track');}
 console.log('ok v221 recruiter no pilot cadetship');

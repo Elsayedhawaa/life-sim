@@ -1158,7 +1158,7 @@ export function getMergedCareerTracks(year = 2026) {
 
 /* Titles for the researched modern tracks. A track's field is the label up to its first "&" or comma ("Real Estate Development", not "Real"); a field is never turned into a job by gluing a rank onto it.
    Tracks that name an occupation rather than a field use that occupation's own ranks. */
-const EXTRA_TRACK_RANKS = { aviation_pilot: ['Cadet Pilot', 'First Officer', 'Senior First Officer', 'Captain'] };
+const EXTRA_TRACK_RANKS = { aviation_pilot: ['First Officer', 'Senior First Officer', 'Captain', 'Senior Captain'] };
 export function extraTrackField(label) { return String(label || '').split('&')[0].split(',')[0].trim(); }
 export function extraTrackTitles(et) {
   if (EXTRA_TRACK_RANKS[et.id]) return EXTRA_TRACK_RANKS[et.id];

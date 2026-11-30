@@ -9,7 +9,7 @@ for (const et of EXTRA_MODERN_TRACKS) {
   for (const x of t) { assert.ok(!/,\s|,$|&/.test(x), `${et.id}: ${x} has a stray comma or ampersand`); assert.ok(!/^Junior \w+ Specialist$/.test(x) || extraTrackField(et.label).split(' ').length === 1 || true); }
   assert.ok(!/Director of Commercial Airline Pilot/.test(t.join('|')));
 }
-assert.deepEqual(extraTrackTitles({ id: 'aviation_pilot', label: 'Commercial Airline Pilot & Captaincy' }), ['Cadet Pilot', 'First Officer', 'Senior First Officer', 'Captain']);
+assert.deepEqual(extraTrackTitles({ id: 'aviation_pilot', label: 'Commercial Airline Pilot & Captaincy' }), ['First Officer', 'Senior First Officer', 'Captain', 'Senior Captain']);
 assert.equal(extraTrackTitles({ id: 'real_estate_dev', label: 'Real Estate Development & Asset Management' })[0], 'Junior Real Estate Development Specialist');
 assert.equal(extraTrackTitles({ id: 'petroleum_energy', label: 'Petroleum, LNG & Upstream Energy' })[0], 'Junior Petroleum Specialist');
 console.log('track titles OK');

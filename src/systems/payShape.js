@@ -20,11 +20,25 @@ const START_ANCHOR = {
    Medicine: intern 71,040 (AAMC PGY-1 mean as of July 2026, via doctorsalaries.org/residency-salary/), resident physician 82,000 (rounded from the AAMC PGY-3 to PGY-6 means of 76,044 to 87,183, same page), specialist 275,930 (BLS physicians and surgeons median, May 2025, bls.gov/ooh/healthcare/physicians-and-surgeons.htm). Rungs above stay on the old line.
    Egypt intern (rung 0): 2,800 EGP a month, 33,600 a year (head of the doctors' syndicate, April 2025, mowagha.com/news105126.html; zadteb.com gives the same for 2025/2026). Egyptian resident and specialist pay is NOT sourced, so those rungs are unchanged.
    Law: junior 99,760 (BLS OEWS lawyers 25th percentile, May 2024, via factanker.com), senior counsel 159,670 (BLS lawyers median, May 2025, bls.gov/ooh/legal/lawyers.htm). GAME DESIGN: the associate-counsel rung is set to 126,000, the geometric mean of those two. Partner rungs stay on the old line. */
+/* v396 PILOT PAY. The old shape priced a "Cadet Pilot" at the 48,000 USD entry tier x 2.25 = 108,000 a year, but a real cadet PAYS 115,000 to
+   125,000 USD to train (Southwest Destination 225 pathway page, careers.southwestair.com/us/en/D225Cadet) and the first paid airline job is
+   first officer. The entry rung is now First Officer. USA annual targets by rung multiplier (the rung's own multiplier):
+   - rung 1 (First Officer): 94,000, ANCHORED: average first-year first-officer pay, Flying Magazine, Nov 2025 (flyingmag.com/regional-airlines-still-matter-why-many-pilots-start-there/). Regional first-year base is 79.57 to 106.66 USD an hour (regionalscope.com/regional-first-officer-pay/).
+   - rung 2 (Captain): 198,100, ANCHORED: BLS median for airline and commercial pilots, 2024 (bls.gov/ooh/transportation-and-material-moving/airline-and-commercial-pilots.htm).
+   - rung 3 (Senior Captain): 280,570, ANCHORED: BLS OEWS May 2024 mean for airline pilots, copilots and flight engineers (salarybyoccupation.com/salary/airline-pilots-copilots-and-flight-engineers/).
+   - rung 1.5 (Senior First Officer): 140,000, TUNING: sits at the bottom of the 140,000 to 230,000 regional-captain range in the Flying Magazine piece, a step between the two anchors.
+   - rung 5 (Chief Pilot): 330,000, TUNING: above the OEWS mean; no source found.
+   Outside the USA there is no local source, so each rung keeps the USA ratio (target over the old formula), TUNING. */
+const AVIATION_TARGETS = { 1: 94000, 1.5: 140000, 2: 198100, 3: 280570, 5: 330000 };
+const AVIATION_PILOT_TARGETS = { 1: 94000, 1.55: 140000, 2.25: 198100, 3.3: 280570 };
+const AVIATION_ALL = { aviation: { targets: AVIATION_TARGETS, payMult: 2.25 }, aviation_pilot: { targets: AVIATION_PILOT_TARGETS, payMult: 1.88 } };
 const RUNG_TARGET = {
   medicine: { usa: { 0.72: 71040, 1.35: 82000, 2.55: 275930 }, egy: { 0.72: 33600 }, payMult: 1.52 },
   law: { usa: { 0.85: 99760, 1.45: 126000, 2.35: 159670 }, payMult: 1.2 },
 };
 function anchorBoost(country, trackId, rungMult) {
+  const av = AVIATION_ALL[trackId];
+  if (av && av.targets[rungMult]) return av.targets[rungMult] / (48000 * av.payMult * rungMult);
   const rt = RUNG_TARGET[trackId];
   const target = rt && rt[country] && rt[country][rungMult];
   if (target) return target / ((country === 'egy' ? 126000 : 48000) * rt.payMult * rungMult);

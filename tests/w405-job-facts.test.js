@@ -18,7 +18,7 @@ for (const [country, year] of [['usa', 2026], ['gbr', 1998], ['egy', 2010], ['de
     assert.ok(!/Needs [A-Z]{4,}/.test(txt) && !/Degree in [A-Z]{4,}/.test(txt), 'degree names are sentence case: ' + j.track);
     const perk = (d.benefitChips || []).some(c => c.kind === 'perk' && /Staff flights/.test(c.value));
     assert.equal(perk, E.hasStaffTravel(j) || /aviation/.test((E.getMergedCareerTracks(year)[j.track] || {}).industry || ''), 'perk chip uses the engine condition: ' + j.track);
-    if (/pilot/i.test(j.title)) { pilots++; assert.ok(perk, 'a pilot job shows the staff flights perk: ' + j.title); }
+    if (/pilot|first officer/i.test(j.title) && /aviation/.test(j.track)) { pilots++; assert.ok(perk, 'a pilot job shows the staff flights perk: ' + j.title); }
   }
   // contract: team line carries only people on file
   const j0 = jobs[0];
