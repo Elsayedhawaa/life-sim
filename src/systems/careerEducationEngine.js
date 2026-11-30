@@ -2142,6 +2142,23 @@ export function describeJobOffer(S, job) {
     /* Only when this track's experience earns more leave than the
        country's standard — the standard itself is in the market
        header, so a listing that matches it says nothing. */
+    /* v395 BENEFIT CHIPS for the job card. Every value is read from the game's own records (the country's leave rule and sick days,
+       the payslip's pension lines, the staff loan terms); a perk shows only where the game really wires one, and no bonus is shown
+       because the game keeps no bonus figure per listing. */
+    benefitChips: (() => {
+      const chips = [
+        { kind: 'leave', label: 'Annual leave', value: `${vacDays} days` },
+        { kind: 'sick', label: 'Sick leave', value: `${contract.sickDaysPaid} paid days` },
+        { kind: 'pension', label: 'Pension', value: S.country === 'usa' ? '401(k) optional' : `${formatMoney(slip.pensionContribution, S.country)} a month${slip.employerPension > 0 ? `, employer adds ${formatMoney(slip.employerPension, S.country)}` : ''}` },
+      ];
+      const ind = track.industry || '';
+      if (ind === 'aviation') chips.push({ kind: 'perk', label: 'Perk', value: 'Staff flights at 10% of the fare' });
+      else if (job.track === 'teaching') chips.push({ kind: 'perk', label: 'Perk', value: 'Leave follows the school calendar' });
+      else if (ind === 'finance' || ind === 'banking' || job.track === 'finance') { const t = staffLoanTerms(S); chips.push({ kind: 'perk', label: 'Perk', value: `Staff loan rate ${(t.staffRate * 100).toFixed(1)}%, usual ${(t.standardRate * 100).toFixed(1)}%` }); }
+      else if (ind === 'medicine' || ind === 'nursing' || job.track === 'medicine' || job.track === 'nursing') chips.push({ kind: 'perk', label: 'Perk', value: 'Staff rate on private treatment at your hospital' });
+      return chips;
+    })(),
+    healthNote: contract.note || '',
     leaveAboveStandard: vacDays > baseDays
       ? `Paid annual leave: ${vacDays} days a year, above the ${baseDays}-day standard here, because you have ${trackExp} yrs on this track.`
       : null,
