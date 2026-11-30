@@ -64,12 +64,12 @@ export function renderWorldMarketPanelHtml(S) {
         <h3>The World &amp; Your Money (${esc(cObj.name)}, ${S.year})</h3>
         <span class="hud-pill">Property market: ${esc(st.state)}</span>
       </div>
-      <p class="muted" style="margin-bottom:8px">${esc(worldSummaryLine(S, S.country))}</p>
+      ${/* v380 - DESIGN CALL (mine, parent-approved): in a quiet world the summary sentence only repeats the badge, the headline and the rate row below, so it is dropped; with an active event it stays because it names the event. */''}${st.activeEvents.length ? `<p class="muted" style="margin-bottom:8px">${esc(worldSummaryLine(S, S.country))}</p>` : ''}
       <div class="item-row">
         <div class="item-row-main">
           <strong>Property market: ${esc(stateWord)}</strong>
           <span>House prices ${pct(st.housePriceMult)} vs their era price · Businesses ${pct(st.businessRevenueMult)} · Pay ${pct(st.salaryMult)}</span>
-          <span class="muted">Central bank rate: <strong class="mono">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="mono">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn about <strong class="mono">${(st.savingsRate * 100).toFixed(1)}%/yr</strong>${st.rateShift ? ` · World events are moving rates by ${st.rateShift > 0 ? '+' : ''}${(st.rateShift * 100).toFixed(0)} points right now` : ''}</span>
+          <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="mono">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="mono">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn about <strong class="mono">${(st.savingsRate * 100).toFixed(1)}%/yr</strong>${st.rateShift ? ` · World events are moving rates by ${st.rateShift > 0 ? '+' : ''}${(st.rateShift * 100).toFixed(0)} points right now` : ''}</span>
         </div>
       </div>
       ${activeHtml}

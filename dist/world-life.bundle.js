@@ -696,12 +696,12 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         <h3>The World &amp; Your Money (${ln(t.name)}, ${e.year})</h3>
         <span class="hud-pill">Property market: ${ln(a.state)}</span>
       </div>
-      <p class="muted" style="margin-bottom:8px">${ln(n_(e,e.country))}</p>
+      ${a.activeEvents.length?`<p class="muted" style="margin-bottom:8px">${ln(n_(e,e.country))}</p>`:""}
       <div class="item-row">
         <div class="item-row-main">
           <strong>Property market: ${ln(o)}</strong>
           <span>House prices ${zn(a.housePriceMult)} vs their era price \xB7 Businesses ${zn(a.businessRevenueMult)} \xB7 Pay ${zn(a.salaryMult)}</span>
-          <span class="muted">Central bank rate: <strong class="mono">${(a.policyRate*100).toFixed(1)}%</strong> \xB7 A mortgage here now costs about <strong class="mono">${(a.mortgageRate*100).toFixed(1)}%/yr</strong> \xB7 Savings earn about <strong class="mono">${(a.savingsRate*100).toFixed(1)}%/yr</strong>${a.rateShift?` \xB7 World events are moving rates by ${a.rateShift>0?"+":""}${(a.rateShift*100).toFixed(0)} points right now`:""}</span>
+          <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="mono">${(a.policyRate*100).toFixed(1)}%</strong> \xB7 A mortgage here now costs about <strong class="mono">${(a.mortgageRate*100).toFixed(1)}%/yr</strong> \xB7 Savings earn about <strong class="mono">${(a.savingsRate*100).toFixed(1)}%/yr</strong>${a.rateShift?` \xB7 World events are moving rates by ${a.rateShift>0?"+":""}${(a.rateShift*100).toFixed(0)} points right now`:""}</span>
         </div>
       </div>
       ${s}
@@ -1027,8 +1027,8 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       ${a.payrollDeductions>0?`<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="mono">${h(a.payrollDeductions,e.country)}</span></div>`:""}
       ${a.businessTax>0?`<div class="doc-slip-row"><span>Business income tax</span><strong class="mono">\u2212${h(a.businessTax,e.country)}</strong></div>`:""}
       ${a.tax>0&&a.payrollDeductions==null?'<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate payroll and business breakdown.</div>':""}
-      <div class="doc-slip-row"><span>Housing (Lease / ${ti(e.country)} / Mortgage / Staff)</span><strong class="mono">\u2212${h(a.housing,e.country)}</strong></div>
-      <div class="doc-slip-row"><span>Living Basket, Tuition, Insurance &amp; Vehicles</span><strong class="mono">\u2212${h(a.living,e.country)}</strong></div>
+      <div class="doc-slip-row"><span>Housing (Lease / ${ti(e.country)} / Mortgage / Staff)</span><strong class="mono">${a.housing>0?"\u2212":""}${h(a.housing,e.country)}</strong></div>
+      <div class="doc-slip-row"><span>Living Basket, Tuition, Insurance &amp; Vehicles</span><strong class="mono">${a.living>0?"\u2212":""}${h(a.living,e.country)}</strong></div>
       ${a.support>0?`<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="mono">\u2212${h(a.support,e.country)}</strong></div>`:""}
       ${a.debt>0?`<div class="doc-slip-row"><span>Bank Loans &amp; Split Installments</span><strong class="mono">\u2212${h(a.debt,e.country)}</strong></div>`:""}
       <div class="doc-slip-total">

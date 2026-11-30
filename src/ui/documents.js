@@ -410,6 +410,7 @@ export function renderMarriageContractHtml(S, contract) {
 }
 
 export function renderMonthlyCashflowSlipHtml(S) {
+  /* v380 - a zero housing or living line reads "0 EGP", never "-0 EGP" (number honesty; design call mine, parent-approved). */
   const sum = S.money.lastMonthSummary || { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 };
   const parts = Array.isArray(sum.incomeParts) ? sum.incomeParts.slice() : [];
   const isMinor = S.player.age < 18;
@@ -451,8 +452,8 @@ export function renderMonthlyCashflowSlipHtml(S) {
       ${sum.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="mono">${formatMoney(sum.payrollDeductions, S.country)}</span></div>` : ''}
       ${sum.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="mono">−${formatMoney(sum.businessTax, S.country)}</strong></div>` : ''}
       ${sum.tax > 0 && sum.payrollDeductions == null ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate payroll and business breakdown.</div>` : ''}
-      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(S.country)} / Mortgage / Staff)</span><strong class="mono">−${formatMoney(sum.housing, S.country)}</strong></div>
-      <div class="doc-slip-row"><span>Living Basket, Tuition, Insurance &amp; Vehicles</span><strong class="mono">−${formatMoney(sum.living, S.country)}</strong></div>
+      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(S.country)} / Mortgage / Staff)</span><strong class="mono">${sum.housing > 0 ? '−' : ''}${formatMoney(sum.housing, S.country)}</strong></div>
+      <div class="doc-slip-row"><span>Living Basket, Tuition, Insurance &amp; Vehicles</span><strong class="mono">${sum.living > 0 ? '−' : ''}${formatMoney(sum.living, S.country)}</strong></div>
       ${sum.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="mono">−${formatMoney(sum.support, S.country)}</strong></div>` : ''}
       ${sum.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split Installments</span><strong class="mono">−${formatMoney(sum.debt, S.country)}</strong></div>` : ''}
       <div class="doc-slip-total">
