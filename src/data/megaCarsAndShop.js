@@ -1530,7 +1530,7 @@ export const CAR_INSURANCE_TIERS = {
    at charge time. Every `note` is the real anchor; where a year could not be
    pinned to a statute it is marked approximate. */
 export const CAR_INSURANCE_LAW = {
-  egy: { from: 2008, minTier: 'tp', fineUsd2026: 60, note: 'Law 72/2007 compulsory civil-liability motor insurance, in force 2008' },
+  egy: { from: 1955, minTier: 'tp', fineUsd2026: 60, note: 'Law 652/1955 made motor civil-liability cover compulsory; replaced by Law 72/2007, in force 29 June 2007 (its Art. 3 repeals the 1955 law)' },
   gbr: { from: 1931, minTier: 'tp', fineUsd2026: 400, note: 'Road Traffic Act 1930, compulsory third-party cover from 1931' },
   usa: { from: 1927, minTier: 'tp', fineUsd2026: 250, note: 'Massachusetts 1927 first compulsory state; nearly all other states followed' },
   deu: { from: 1965, minTier: 'tp', fineUsd2026: 300, note: 'Pflichtversicherungsgesetz 1965' },
@@ -1555,6 +1555,11 @@ export function carInsuranceYearSourced(countryId) {
 }
 export function carInsuranceLawSentence(countryId) {
   const row = CAR_INSURANCE_LAW[countryId];
+  /* v400 - the US has no federal mandate: 49 states + DC require liability
+     cover (Massachusetts first, 1927); New Hampshire asks only for proof of
+     financial responsibility (III / CT OLR 2023-R-0090). The game models the
+     US as one market, so the sentence says "nearly every state", not "the US". */
+  if (countryId === 'usa') return 'Liability cover is compulsory in nearly every US state, since Massachusetts first required it in 1927.';
   return carInsuranceYearSourced(countryId) ? `Third-party cover has been compulsory here since ${row.from}.` : 'Third-party cover is compulsory here.';
 }
 export function carInsuranceLaw(countryId, year) {

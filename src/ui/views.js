@@ -5716,7 +5716,7 @@ export function renderCarInsuranceHtml(S) {
       <div style="font-size:0.82rem;${sub}">${esc(CAR_INSURANCE_TIERS[tier]?.label || 'No insurance')}${cars.length && premium > 0 ? ` · <strong class="mono" style="${ink}">${cur(premium)}/mo</strong>` : ''}</div>
     </div>
     <div style="font-size:0.82rem;${sub};margin-top:4px">What it pays: ${esc(pays[tier] || pays.none)}</div>
-    ${law.mandatory && tier === 'none' ? `<div style="font-size:0.8rem;color:#8C2F39;margin-top:4px">${esc(carInsuranceLawSentence(S.country))} You cannot buy or drive a car here uninsured.</div>` : ''}
+    ${law.mandatory && tier === 'none' ? `<div style="font-size:0.8rem;color:#8C2F39;margin-top:4px">${esc(carInsuranceLawSentence(S.country))} Driving uninsured is illegal here.</div>` : ''}
     ${loadNote}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${Object.entries(CAR_INSURANCE_TIERS).map(([key, t]) => `<button class="btn btn-sm ${tier === key ? 'btn-navy' : ''}" data-action="set-auto-insurance" data-tier="${key}" ${tier === key ? 'disabled' : ''}>${esc(t.label)}${t.mult ? ` · ${(t.mult * 100).toFixed(1)}%/yr` : ''}</button>`).join('')}
@@ -5740,7 +5740,7 @@ export function renderUsedCarsHtml(S) {
     <div style="font-size:0.78rem;${sub};margin:2px 0 10px">Cheaper than the showroom, with miles on the clock. Condition is what the breakdown odds read: a worn car fails more often. The lot changes month to month.</div>
     ${lot.map(li => {
       const seats = Number(li.car.seats) || null;
-      const afford = S.player.age >= 18 && S.money.cash >= li.priceLocal;
+      const afford = !li.sold && S.player.age >= 18 && S.money.cash >= li.priceLocal;
       return `<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
         <div class="car-row-flex">
           <div class="car-row-art">${renderCarShowroomSvg(li.car, '#5B6470', 84)}</div>
@@ -5751,8 +5751,8 @@ export function renderUsedCarsHtml(S) {
           </div>
         </div>
         <div style="display:flex;gap:5px;align-items:center">
-          <button class="btn btn-sm btn-primary" data-action="buy-used-car" data-ref="${esc(li.ref)}" ${afford ? '' : 'disabled'}>Buy</button>
-          ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : (S.money.cash < li.priceLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(li.priceLocal - S.money.cash), S.country))} more`) : '')}
+          ${li.sold ? `<span class="doc-stamp doc-stamp-bad" style="font-size:0.7rem">SOLD</span>` : `<button class="btn btn-sm btn-primary" data-action="buy-used-car" data-ref="${esc(li.ref)}" ${afford ? '' : 'disabled'}>Buy</button>
+          ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : (S.money.cash < li.priceLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(li.priceLocal - S.money.cash), S.country))} more`) : '')}`}
         </div>
       </div>`;
     }).join('')}

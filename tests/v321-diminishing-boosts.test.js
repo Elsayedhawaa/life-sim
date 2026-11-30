@@ -10,6 +10,7 @@ function life(){
   ensureExtendedState(s);
   s.money.cash=10000000;
   s.drivingLicence.valid=true; s.drivingLicence.expiresYear=s.year+10;
+  s.insurance.auto=true; /* Egypt has required motor liability cover since Law 652/1955; this test is about boosts, not the cover gate */
   return s;
 }
 

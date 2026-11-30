@@ -42,17 +42,26 @@ function hash01(str) {
 const USED_COUNT = 9;      /* listings on the lot each month */
 const MAX_USED_AGE = 25;   /* older than this the model leaves the pool */
 
-/* Every model that could have a used example on the road this year. */
+/* Every model that could have a used example on the road this year. A model
+   enters only if there is at least one build year inside both its own
+   production run (yearFrom..yearTo) and the age window. Hypercars stay off
+   the ordinary lot: a limited-run flagship is not parked next to the family
+   hatchbacks (reviewer call, mine to implement). */
 function usedPool(S) {
-  return CARS_MEGA_CATALOG.filter(c =>
-    carSoldInCountry(c, S.country) && c.yearFrom <= S.year - 1 && S.year - c.yearFrom <= MAX_USED_AGE + 18
-  );
+  return CARS_MEGA_CATALOG.filter(c => {
+    if (c.class === 'hyper') return false;
+    if (!carSoldInCountry(c, S.country)) return false;
+    const newest = Math.min(c.yearTo, S.year - 1);
+    const oldest = Math.max(c.yearFrom, S.year - MAX_USED_AGE);
+    return oldest <= newest;
+  });
 }
 
 /* One deterministic used listing. Returns null when the model had no sale
    year inside the age window (can happen for very new models). */
 export function usedListingAt(S, car, slot) {
-  const newest = S.year - 1;
+  /* the build year must be a year the model was actually made (yearFrom..yearTo) */
+  const newest = Math.min(car.yearTo, S.year - 1);
   const oldest = Math.max(car.yearFrom, S.year - MAX_USED_AGE);
   if (oldest > newest) return null;
   const ageRoll = hash01(`${S.seed}|${car.id}|${S.year}|${S.month}|uage${slot}`);
@@ -74,14 +83,32 @@ export function usedListingAt(S, car, slot) {
     condition,
     priceLocal,
     upkeepLocal,
-    label: `${car.brandName} ${car.model}`
+    label: `${car.brandName} ${cleanModelName(car.model)}`
   };
+}
+
+/* Some old catalog names carry a decade tag ("5008 Classic (90s)"). Next to a
+   real build year that tag reads as a lie ("2011 ... (90s)"), so the lot and
+   the garage strip it. Real names without a decade ("Range Rover Classic")
+   keep theirs. */
+export function cleanModelName(model) {
+  return String(model || '').replace(/\s*\(\d{2}s\)\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+/* Cars bought off the lot stay sold for the rest of the month (persisted on
+   the life, keyed to the month, so a bought car cannot be bought twice and a
+   reload mid-month remembers). A new month resets the record with the lot. */
+export function usedLotSales(S) {
+  const key = `${S.year}-${S.month}`;
+  if (!S.usedLotSales || S.usedLotSales.key !== key) S.usedLotSales = { key, refs: [] };
+  return S.usedLotSales;
 }
 
 /* The lot on offer this month: USED_COUNT deterministic picks from the pool. */
 export function usedListings(S) {
   const pool = usedPool(S);
   if (!pool.length) return [];
+  const sold = usedLotSales(S).refs;
   const out = [];
   const seen = new Set();
   for (let slot = 0; slot < USED_COUNT * 3 && out.length < USED_COUNT; slot++) {
@@ -92,6 +119,7 @@ export function usedListings(S) {
     const key = `${li.car.id}|${li.manufYear}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    li.sold = sold.includes(li.ref);
     out.push(li);
   }
   return out;
@@ -106,7 +134,7 @@ export function usedPriceNote(S, li) {
 
 export function buyUsedCar(S, ref) {
   const li = usedListings(S).find(x => x.ref === ref);
-  if (!li) return { ok: false, msg: 'That car was sold. The lot changes month to month.' };
+  if (!li || li.sold) return { ok: false, msg: 'That car was sold. The lot changes month to month.' };
   if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ to register a vehicle.' };
   const res = finalizeCarPurchase(S, {
     catalogId: li.car.id,
@@ -122,6 +150,7 @@ export function buyUsedCar(S, ref) {
     happinessBoost: Math.max(1, (li.car.hap || 2)), /* no new-car smell bonus */
   }, { useAutoLoan: false, usedCondition: li.condition, usedValue: li.priceLocal });
   if (!res.ok) return res;
+  usedLotSales(S).refs.push(li.ref);
   recordJournal(S, `Bought a used ${li.manufYear} ${li.label} for ${formatMoney(li.priceLocal, S.country)} (condition ${li.condition}/100).`, 'lifestyle');
   return { ok: true, msg: `Bought the used ${li.manufYear} ${li.label}!`, car: res.car };
 }

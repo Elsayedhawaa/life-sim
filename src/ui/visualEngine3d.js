@@ -1586,32 +1586,73 @@ export function renderCar3dTurntableHtml(car, paintHex = '#1D3557', aeroMode = t
 }
 
 export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
+  /* v400 - honest per-body silhouettes (review: one shared sedan shape for
+     every body was not acceptable). Front is RIGHT (headlight), rear is
+     LEFT (tail light). Each body gets its own outline; small hash nudges
+     keep two cars of one body from looking stamped out. Ink style kept. */
   const body = String(car?.body || 'sedan').toLowerCase();
   const h = hashShapeSeed(car?.id || car?.model || car?.brandName || 0);
+  const n = (h % 3) - 1; /* -1/0/1 nudge for roof height */
   const ink = '#18181B';
   const isSport = body === 'coupe' || car?.class === 'hyper' || car?.class === 'sport';
-  const bodyPath = body === 'suv'
-    ? (h % 2 === 0
-      ? 'M18,62 L24,42 L48,24 L132,24 L152,43 L178,46 L182,64 L18,64 Z'
-      : 'M16,62 L20,40 L44,23 L138,23 L156,42 L180,45 L184,64 L16,64 Z')
-    : body === 'pickup' || body === 'truck'
-    ? 'M16,64 L18,45 L58,45 L68,25 L118,25 L132,43 L182,46 L184,64 Z'
-    : isSport
-    ? (h % 2 === 0
-      ? 'M16,64 L28,46 L68,30 L122,30 L176,47 L184,64 Z'
-      : 'M14,64 L32,44 L74,29 L126,31 L178,46 L186,64 Z')
-    : (h % 2 === 0
-      ? 'M16,64 L22,45 L56,28 L124,28 L152,44 L182,47 L184,64 Z'
-      : 'M17,64 L24,44 L52,27 L128,27 L154,43 L181,46 L183,64 Z');
-  const glassPath = body === 'suv'
-    ? 'M52,28 L128,28 L144,43 L42,43 Z'
-    : body === 'pickup' || body === 'truck'
-    ? 'M72,29 L114,29 L126,43 L66,43 Z'
-    : 'M59,32 L121,32 L145,44 L46,44 Z';
+  let bodyPath, glassPath, extra = '';
+  if (body === 'suv') {
+    bodyPath = h % 2 === 0
+      ? `M18,62 L24,42 L48,${24 + n} L132,${24 + n} L152,43 L178,46 L182,64 L18,64 Z`
+      : `M16,62 L20,40 L44,${23 + n} L138,${23 + n} L156,42 L180,45 L184,64 L16,64 Z`;
+    glassPath = `M52,${28 + n} L128,${28 + n} L144,43 L42,43 Z`;
+  } else if (body === 'cross' || body === 'crossover') {
+    /* lower, sleeker SUV */
+    bodyPath = `M18,64 L22,43 L48,${27 + n} L130,${27 + n} L154,43 L180,46 L184,64 Z`;
+    glassPath = `M52,${31 + n} L126,${31 + n} L144,44 L42,44 Z`;
+    if (h % 2 === 1) extra = `<rect x="60" y="${23 + n}" width="58" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
+  } else if (body === 'pickup' || body === 'truck') {
+    bodyPath = `M16,64 L18,45 L58,45 L68,${25 + n} L118,${25 + n} L132,43 L182,46 L184,64 Z`;
+    glassPath = `M72,${29 + n} L114,${29 + n} L126,43 L66,43 Z`;
+    /* open-bed wall line so it never reads as a sedan */
+    extra = `<line x1="58" y1="45" x2="58" y2="64" stroke="${ink}" stroke-width="1.4"/>`
+      + (h % 2 === 0 ? `<line x1="20" y1="49" x2="56" y2="49" stroke="${ink}" stroke-width="1"/>` : '');
+  } else if (body === 'minivan') {
+    /* high long roof, short hood */
+    bodyPath = `M20,64 L22,40 L40,${26 + n} L150,${26 + n} L172,44 L182,47 L184,64 Z`;
+    glassPath = `M46,${30 + n} L146,${30 + n} L160,43 L36,43 Z`;
+    /* sliding-door seam */
+    extra = `<line x1="100" y1="${30 + n}" x2="100" y2="64" stroke="${ink}" stroke-width="1.1"/>`;
+  } else if (body === 'van') {
+    /* boxy cargo van, windowless rear panel */
+    bodyPath = `M18,64 L18,${27 + n} L148,${27 + n} L172,44 L180,47 L184,64 Z`;
+    glassPath = `M118,${31 + n} L146,${31 + n} L162,44 L110,44 Z`;
+    /* rear panel seam marks the unglazed load area */
+    extra = `<line x1="108" y1="${27 + n}" x2="108" y2="64" stroke="${ink}" stroke-width="1.1"/>`;
+  } else if (body === 'wagon' || body === 'estate') {
+    /* long roof carried to a near-vertical tail */
+    bodyPath = `M17,64 L17,42 L24,${29 + n} L126,${29 + n} L152,44 L182,47 L184,64 Z`;
+    glassPath = `M30,${33 + n} L122,${33 + n} L140,44 L22,44 Z`;
+    if (h % 2 === 0) extra = `<rect x="40" y="${25 + n}" width="66" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
+  } else if (body === 'hatch' || body === 'hatchback') {
+    /* short body, steep sloped rear, no trunk deck */
+    bodyPath = `M31,64 L33,46 L46,34 L66,${28 + n} L124,${28 + n} L152,44 L180,47 L184,64 Z`;
+    glassPath = `M52,37 L68,${32 + n} L122,${32 + n} L140,44 L48,42 Z`;
+  } else if (body === 'cabrio' || body === 'convertible' || body === 'roadster') {
+    /* no roof: low belt line, small windshield glass only */
+    bodyPath = `M16,64 L22,46 L52,40 L150,40 L176,47 L184,64 Z`;
+    glassPath = `M142,${34 + n} L150,${34 + n} L158,40 L146,40 Z`;
+  } else if (isSport) {
+    bodyPath = h % 2 === 0
+      ? `M16,64 L28,48 L66,${33 + n} L122,${33 + n} L174,47 L184,64 Z`
+      : `M14,64 L32,46 L72,${32 + n} L126,${34 + n} L176,46 L186,64 Z`;
+    glassPath = `M64,${37 + n} L118,${37 + n} L138,46 L52,46 Z`;
+  } else {
+    /* sedan default: rear deck (trunk lip) before the cabin */
+    bodyPath = h % 2 === 0
+      ? `M16,64 L17,51 L32,51 L44,44 L56,${28 + n} L124,${28 + n} L152,44 L182,47 L184,64 Z`
+      : `M17,64 L18,50 L33,50 L46,43 L52,${27 + n} L128,${27 + n} L154,43 L181,46 L183,64 Z`;
+    glassPath = `M59,${32 + n} L121,${32 + n} L145,44 L48,44 Z`;
+  }
 
-  const roofAddon = body === 'suv' && h % 2 === 1
-    ? `<rect x="58" y="20.5" width="64" height="2.6" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`
-    : isSport && h % 2 === 0
+  const roofAddon = (body === 'suv') && h % 2 === 1
+    ? `<rect x="58" y="${20 + n}" width="64" height="2.6" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`
+    : isSport && body !== 'cabrio' && h % 2 === 0
     ? `<polygon points="18,46 12,39 24,40 24,46" fill="${paintHex}" stroke="${ink}" stroke-width="1.3"/>`
     : '';
   const spokeCount = isSport ? 5 : (h % 2 === 0 ? 6 : 8);
@@ -1628,6 +1669,7 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
     <svg viewBox="0 0 200 84" width="${width}" height="${Math.round(width * 0.42)}" role="img" aria-label="${escAttr((car?.brandName || '') + ' ' + (car?.model || 'Car'))}">
       <ellipse cx="100" cy="70" rx="84" ry="7" fill="rgba(0,0,0,0.12)"/>
       ${roofAddon}
+      ${extra}
       <path d="${bodyPath}" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
       <path d="${glassPath}" fill="#BAE6FD" stroke="${ink}" stroke-width="1.4"/>
       <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${ink}" stroke-width="1"/>

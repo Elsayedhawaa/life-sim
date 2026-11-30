@@ -50,7 +50,8 @@ function giveCar(S, valueLocal, cls = 'econ') {
 // 2. legality table gates the purchase: compulsory countries refuse uninsured sales
 {
   assert.equal(carInsuranceLaw('egy', 2010).mandatory, true, 'Egypt 2010: Law 72/2007 in force');
-  assert.equal(carInsuranceLaw('egy', 2005).mandatory, false, 'Egypt 2005: pre-mandate');
+  assert.equal(carInsuranceLaw('egy', 2005).mandatory, true, 'Egypt 2005: Law 652/1955 already in force');
+  assert.equal(carInsuranceLaw('egy', 1950).mandatory, false, 'Egypt 1950: pre-mandate');
   assert.equal(carInsuranceLaw('gbr', 1925).mandatory, false, 'UK before the Road Traffic Act 1930');
   assert.equal(carInsuranceLaw('gbr', 1935).mandatory, true, 'UK after 1931');
 
@@ -65,10 +66,10 @@ function giveCar(S, valueLocal, cls = 'econ') {
   const allowed = finalizeCarPurchase(S, spec);
   assert.equal(allowed.ok, true, allowed.msg || 'third-party cover lets the sale through');
 
-  const S2 = life('egy', 2005);
-  S2.drivingLicence = {valid: true, issuedYear: 2004, expiresYear: 2014};
+  const S2 = life('egy', 1950);
+  S2.drivingLicence = {valid: true, issuedYear: 1949, expiresYear: 1959};
   const okPre = finalizeCarPurchase(S2, {...spec});
-  assert.equal(okPre.ok, true, 'pre-mandate Egypt sells uninsured');
+  assert.equal(okPre.ok, true, okPre.msg || 'pre-mandate Egypt sells uninsured');
 }
 
 // 3. legacy saves migrate: binary flag maps to a tier, mirror stays in sync
