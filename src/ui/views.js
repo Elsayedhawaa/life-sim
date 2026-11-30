@@ -2235,6 +2235,56 @@ export function renderCredentialsWallHtml(S) {
     </div>`;
 }
 
+/* W362 THE SCHOOL FILE (design calls, mine, unsourced): the Education tab
+   opens with the pupil's own file - a manila folder holding the report card
+   the save actually keeps: the school on record and its tier, the stage, the
+   academic skill the engine moves, the secondary exam result once it exists,
+   the study effort and whether tutoring is paid for.
+   SPLIT WITH THE CREDENTIALS WALL (same screen): the wall owns what has been
+   EARNED - degrees, licences, language certificates, Hajj. The file therefore
+   prints no degrees and no languages, or the two cards would say the same
+   thing twice. It also owns the academic skill and the exam score outright:
+   the Education card below used to print both in its progress line, and that
+   line now carries the school, the effort and the languages only. Nothing
+   here is estimated: no grade the game does not track, no attendance, no
+   term dates. */
+export function renderSchoolFileHtml(S) {
+  const edu = S?.education;
+  if (!edu) return '';
+  const stageLabel = ({ infancy: 'Early years', primary: 'Primary school', middle: 'Middle school',
+    high: 'Secondary school', graduated_high: 'Ready for university', university: 'At university',
+    completed: 'Studies completed' })[edu.stage] || edu.stage;
+  const tierLabel = t => (t === 'state' ? 'State (free)' : t === 'private' ? 'Private' : t === 'international' ? 'International' : '');
+  const skill = Math.round(Number(edu.academicSkill) || 0);
+  const exam = hasExamResult(S) && Number.isFinite(Number(edu.highSchoolScore))
+    ? `${Math.round(Number(edu.highSchoolScore))}/100`
+    : 'not taken yet';
+  const effort = ({ low: 'Light', normal: 'Normal', high: 'Heavy' })[edu.studyEffort] || edu.studyEffort || 'Normal';
+  const rows = [
+    ['Stage', stageLabel],
+    ['School', edu.schoolName ? `${edu.schoolName}${edu.schoolTier ? ` — ${tierLabel(edu.schoolTier)}` : ''}` : 'Not enrolled'],
+    ['Academic skill', `${skill}/100`],
+    ['Secondary exam', exam],
+    ['Study effort', effort],
+    ['Private tutoring', edu.privateTutoring ? 'Paid for' : 'None']
+  ];
+  return `
+    <div class="sch-file">
+      <span class="sch-tab">School file</span>
+      <div class="sch-card">
+        <div class="sch-head">
+          <strong class="sch-name">${esc(S.player?.fullName || 'Pupil')}</strong>
+          <span class="sch-meta">${esc(String(S.player?.age ?? ''))} years old${S?.year ? ` · ${esc(String(S.year))}` : ''}</span>
+        </div>
+        <table class="sch-rows"><tbody>
+          ${rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
+        </tbody></table>
+        <p class="sch-note">Figures come from this life's own record. The game tracks a single academic skill, not per-subject grades.</p>
+      </div>
+    </div>
+  `;
+}
+
 export function renderEducationTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const cObj = getCountry(S.country);
@@ -2441,6 +2491,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     <div class="education-screen">
     ${banner}
     ${renderCredentialsWallHtml(S)}
+    ${renderSchoolFileHtml(S)}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('graduation', 18)} Education</h2>
@@ -2453,11 +2504,9 @@ export function renderEducationTabHtml(S, uiState = {}) {
             ? `Enrolled: ${esc(edu.university.name)} — ${esc(edu.university.majorLabel)} (Year ${edu.university.yearInProgram}/${edu.university.totalYears})`
             : edu.degrees.length > 0
             ? `Degrees Earned: ${edu.degrees.map(d => esc(degreeProgramFor(S.country,d)?.label||d)).join(', ')}`
-            : edu.highSchoolScore != null
-            ? `${esc(cObj.examSystem.name)} Score: ${edu.highSchoolScore}%`
-            : `${esc(edu.schoolName || 'School')} · Effort: ${edu.studyEffort}`}</span>
+            : `${esc(edu.schoolName || 'School')} · Effort: ${esc(({ low: 'light', normal: 'normal', high: 'heavy' })[edu.studyEffort] || edu.studyEffort)}`}</span>
           ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · on probation: results under 60%, one more weak year ends it':' · game renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · game student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
-          <span class="muted">Academic skill ${Math.round(edu.academicSkill || 0)}/100 · ${esc(edu.languages.join(' · '))}${inSchool&&currentTrack?` · ${esc(currentTrack.label)}`:''}</span>
+          <span class="muted">${esc(edu.languages.join(' · '))}${inSchool&&currentTrack?` · ${esc(currentTrack.label)}`:''}</span>
         </div>
       </div>
     </div>
@@ -2986,7 +3035,7 @@ function renderEduAndLicensingHtml(S) {
         <div class="item-row">
           <div class="item-row-main">
             <strong>Degrees Earned</strong>
-            <span>${edu.highSchoolScore != null ? `${esc(cObj.examSystem.name)} Score: ${edu.highSchoolScore}%` : 'No degree yet.'} · Languages: ${esc(edu.languages.join(' · '))}</span>
+            <span>No degree yet. · Languages: ${esc(edu.languages.join(' · '))}</span>
           </div>
         </div>
       `}
