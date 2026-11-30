@@ -40,8 +40,15 @@ function renderDashboardHtml(S) {
   const dash = getPerformanceDashboard(S);
   if (!dash) return '';
   const promo = dash.promo;
+  /* v395: the interview is shown as what is KNOWN (your record adds up to a number), what is RANDOM (the panel adds 0 to 20 on the day) and
+     the bar (150). The old "134-154 / 150" range mixed a score with a mood roll and could pass the maximum. */
   const promoLine = promo
-    ? `<div style="margin-top:6px">Promotion interview score: <strong class="mono">${promo.min}–${promo.max} / ${promo.threshold}</strong> <span class="muted">Your performance ${promo.performance} + your manager's respect ${promo.bossRespect} + stepping up ${promo.steppedUpBonus} + reference ${promo.refBonus}${promo.mentorBonus ? ` + mentor's word ${promo.mentorBonus}` : ''}${promo.rivalTerm ? ` + rival ${promo.rivalTerm > 0 ? '+' : ''}${promo.rivalTerm}` : ''} + the panel's mood (0–20). ${promo.min >= promo.threshold ? 'You clear the bar even on a bad day.' : promo.max >= promo.threshold ? 'You clear the bar on a good day. Lift one part and it stops being luck.' : 'You do not clear the bar yet. Lift the weakest part below.'}</span></div>`
+    ? (() => {
+        const need = Math.max(0, promo.threshold - promo.base), rec = Math.round(promo.base);
+        const parts = `Performance ${promo.performance} + manager's respect ${promo.bossRespect} + stepping up ${promo.steppedUpBonus} + reference ${promo.refBonus}${promo.mentorBonus ? ` + mentor's word ${promo.mentorBonus}` : ''}${promo.rivalTerm ? ` ${promo.rivalTerm > 0 ? '+' : '-'} rival ${Math.abs(promo.rivalTerm)}` : ''}`;
+        const verdict = promo.base >= promo.threshold ? 'You clear the bar before the panel adds anything.' : need <= 20 ? `You need at least ${Math.ceil(need)} from the panel on the day. It adds 0 to 20, so it is not certain.` : 'Even a perfect panel day would not get you there yet. Lift the weakest part above.';
+        return `<div style="margin-top:6px">Promotion interview: your record scores <strong class="mono">${rec}</strong>, the bar is <strong class="mono">${promo.threshold}</strong>. <span class="muted">${parts}. ${verdict}</span></div>`;
+      })()
     : '';
   /* v395 STANDING AT WORK AS A CARD. DESIGN CALL (mine): three rows (manager, team, numbers) on the cream paper card with a thin meter for
      each score. Empty states: no manager means no score and no meter, only "No manager on record"; no colleagues means no score for the

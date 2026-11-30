@@ -1477,6 +1477,12 @@ export function canLegallyWorkInCurrentCountry(S) {
      exactly that.
    ========================================================================== */
 
+/* v395: a degree id shown to the player in plain sentence case ("cs" reads "computer science"), never in capitals. */
+export function degreeLabel(d) { return ({ cs: 'computer science' })[d] || String(d || ''); }
+export function degreeList(arr, joiner = ' or ') { return (arr || []).map(degreeLabel).join(joiner); }
+/* v395: ONE condition for staff travel, used by the trip price (completeLifeSystems), the job card chip and the benefits perk line,
+   so the three can never disagree. Aviation track jobs and any pilot title fly standby. */
+export function hasStaffTravel(job) { return !!job && (job.track === 'aviation' || job.track === 'aviation_pilot' || /pilot/i.test(job.title || '')); }
 function hashStr(s) {
   let h = 0;
   for (let i = 0; i < String(s).length; i++) h = (h * 31 + String(s).charCodeAt(i)) >>> 0;
@@ -1594,14 +1600,15 @@ export function getJobContract(S) {
     : (industry === 'retail' || industry === 'hospitality')
     ? 'Shift work, evenings and weekends included'
     : `Office hours, ${rules.weeklyHours} hours a week`;
-  const teamSize = 3 + (hashStr(`${job.employer}|${job.title}`) % 16);
-  const isLeadTitle = /manager|lead|chief|captain|head|director|matron|sister|principal|supervisor/i.test(job.title || '');
-  const directReports = job.level >= 3 ? 2 + job.level : isLeadTitle ? 2 : 0;
+  /* v395: the team line shows ONLY people on file. The old team size was a hash of employer and title and the direct-report count was a
+     guess from the job level; neither is data, so both are gone. */
+  const colleagues = (S.relations?.colleagueIds || []).filter(id => S.people?.[id]?.alive && S.people[id].role === 'colleague').length;
+  const manager = job.bossId && S.people?.[job.bossId]?.alive !== false ? (S.people?.[job.bossId]?.fullName || null) : null;
   return {
     rules, yearsService, annualDays,
     leave: job.leave,
     remainingLeave: Math.max(0, job.leave.annualDays - job.leave.usedDays),
-    probationMonths, onProbation, contractType, notice, shift, teamSize, directReports,
+    probationMonths, onProbation, contractType, notice, shift, colleagues, manager,
     location: getCountry(S.country).name
   };
 }
@@ -1659,7 +1666,7 @@ export function getLadderForJob(S) {
     ];
     if ((track.reqDegrees || []).length) {
       const held = track.reqDegrees.some(d => degrees.includes(d));
-      reqs.push({ label: `Degree in ${track.reqDegrees.join(' or ').toUpperCase()}`, met: held, detail: held ? `you hold ${degrees.join(', ').toUpperCase()}` : 'not held yet' });
+      reqs.push({ label: `Degree in ${degreeList(track.reqDegrees)}`, met: held, detail: held ? `you hold ${degreeList(degrees, ', ')}` : 'not held yet' });
     }
     if (board) reqs.push({ label: board.label, met: false, detail: 'not held yet, sit it on the Education tab' });
     reqs.push({ label: 'Performance 72% or better', met: (job.performance ?? 0) >= 72, detail: `yours is ${Math.round(job.performance ?? 0)}%` });
@@ -1728,7 +1735,7 @@ export function checkJobApplication(S, jobOffer) {
     return { ok: false, msg: `You signed a non-compete with ${nc.employer} until ${nc.untilYear}. You cannot work for them until then.` };
   }
   if (!jobOffer.qualifiedByDegree) {
-    return { ok: false, msg: `Requires a degree in ${(jobOffer.reqDegrees||[]).join(' or ').toUpperCase()}.` };
+    return { ok: false, msg: `Requires a degree in ${degreeList(jobOffer.reqDegrees)}.` };
   }
   /* A flying post needs a current medical certificate (the same rule dutyEligibility.js cites). Simplified: while one of the serious conditions is active, no airline will hire you to fly. Not a statement of aviation law. */
   const flying = jobOffer.track === 'aviation' && /pilot|first officer|captain/i.test(jobOffer.title || '');
@@ -1996,11 +2003,11 @@ export function describeJobRequirements(S, job) {
   if (job.reqDegrees && job.reqDegrees.length) {
     const held = job.reqDegrees.find(d => degrees.includes(d));
     rows.push({
-      label: `Degree in ${job.reqDegrees.join(' or ').toUpperCase()}`,
+      label: `Degree in ${degreeList(job.reqDegrees)}`,
       met: !!held,
       reason: held
         ? `You hold ${held.toUpperCase()}`
-        : `Needs ${job.reqDegrees.join(' or ').toUpperCase()}, you hold ${degrees.length ? degrees.map(d => d.toUpperCase()).join(', ') : 'no degree yet'}`
+        : `Needs ${degreeList(job.reqDegrees)}, you hold ${degrees.length ? degreeList(degrees, ', ') : 'no degree yet'}`
     });
     /* A board is only meaningful once the degree is held (same rule the
        listing used before: missingBoard is only computed when qualified). */
@@ -2152,7 +2159,7 @@ export function describeJobOffer(S, job) {
         { kind: 'pension', label: 'Pension', value: S.country === 'usa' ? '401(k) optional' : `${formatMoney(slip.pensionContribution, S.country)} a month${slip.employerPension > 0 ? `, employer adds ${formatMoney(slip.employerPension, S.country)}` : ''}` },
       ];
       const ind = track.industry || '';
-      if (ind === 'aviation') chips.push({ kind: 'perk', label: 'Perk', value: 'Staff flights at 10% of the fare' });
+      if (ind === 'aviation' || hasStaffTravel(job)) chips.push({ kind: 'perk', label: 'Perk', value: 'Staff flights at 10% of the fare' });
       else if (job.track === 'teaching') chips.push({ kind: 'perk', label: 'Perk', value: 'Leave follows the school calendar' });
       else if (ind === 'finance' || ind === 'banking' || job.track === 'finance') { const t = staffLoanTerms(S); chips.push({ kind: 'perk', label: 'Perk', value: `Staff loan rate ${(t.staffRate * 100).toFixed(1)}%, usual ${(t.standardRate * 100).toFixed(1)}%` }); }
       else if (ind === 'medicine' || ind === 'nursing' || job.track === 'medicine' || job.track === 'nursing') chips.push({ kind: 'perk', label: 'Perk', value: 'Staff rate on private treatment at your hospital' });

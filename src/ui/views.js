@@ -140,7 +140,7 @@ import {
 import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal } from '../systems/soulEngine.js';
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
-import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
+import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote } from '../systems/visaMigrationEngine.js';
@@ -2954,7 +2954,7 @@ function renderJobContractHtml(S, job, cObj) {
       ${row('SICK DAYS', `<strong>${ct.rules.sickDaysPaid > 0 ? `${ct.rules.sickDaysPaid} paid days a year` : 'No paid sick days by law here'}</strong>`, ct.rules.sickDaysPaid > 0 ? '' : 'Sick days come out of your leave or go unpaid.')}
       ${row('END OF SERVICE', eosValue, '')}${eosNote ? `<div style="padding:0 0 4px 104px">${eosNote}</div>` : ''}
       ${row('SHIFT', `<strong>${esc(ct.shift)}</strong>`, '')}
-      ${row('TEAM', `<strong>${esc(ct.location)}</strong>, ${ct.teamSize} people. People reporting to you: <strong>${ct.directReports > 0 ? ct.directReports : 'none'}</strong>`, '')}
+      ${row('TEAM', `<strong>${esc(ct.location)}</strong>${ct.manager ? `. Manager: <strong>${esc(ct.manager)}</strong>` : ''}. ${ct.colleagues > 0 ? `${ct.colleagues} colleague${ct.colleagues === 1 ? '' : 's'} on file` : 'No colleagues on file yet'}.`, '')}
     </div>
   `;
 }
@@ -3007,7 +3007,7 @@ function renderJobBenefitsHtml(S, job, slip, cObj) {
   /* v395 BENEFITS AS A CARD. DESIGN CALL (mine): three icon rows on the same cream paper as the job card: medical cover (with a chip for
      who pays), private care status, and the staff perk. Every fact is the engine's (employerHealthCover, S.insurance, staffLoanTerms);
      the old "wired" wording in the perk lines is replaced with plain words. Pension stays in its own section. */
-  const perk = industry === 'aviation'
+  const perk = (industry === 'aviation' || hasStaffTravel(job))
     ? { head: 'Staff travel', body: 'You fly standby at 10% of the fare, so every trip you book costs 90% less on the flight part. Book a trip and watch the price.' }
     : job.track === 'teaching'
     ? { head: 'School holidays', body: 'Your leave follows the school calendar. Your leave balance above is the real number.' }
@@ -3218,7 +3218,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
       </div>
       ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)}, ${S.career.lastApplication.hired ? '✓ Hired. ' : ''}${esc(S.career.lastApplication.reason)}</p>` : ''}
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${trackCount} tracks or ${employerCount} employers (e.g. AI, Medicine, CIB, Aramco)..." value="${esc(uiState.jobQuery || '')}">
+        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${allJobs.length} tracks or their employers (e.g. AI, Medicine, CIB, Aramco)..." value="${esc(uiState.jobQuery || '')}">
         <button type="button" class="btn btn-sm ${onlyQual ? 'btn-navy' : ''}" data-action="toggle-job-qual">${onlyQual ? '✓ Qualified Only' : 'Show Qualified Only'}</button>
       </div>
       ${(() => {
@@ -3335,7 +3335,7 @@ function renderEduAndLicensingHtml(S) {
           /* v2.7 — a board that needs a degree or a language says so instead
              of offering a live button that refuses after the click. */
           const lock = held ? null
-            : lic.reqDegree && !S.education.degrees.includes(lic.reqDegree) ? `Needs a ${lic.reqDegree.toUpperCase()} degree`
+            : lic.reqDegree && !S.education.degrees.includes(lic.reqDegree) ? `Needs a ${degreeLabel(lic.reqDegree)} degree`
             : lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))) ? `Needs current ${lic.reqLang}`
             : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month?'Already sat this board this month'
             : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}`
@@ -3344,7 +3344,7 @@ function renderEduAndLicensingHtml(S) {
             <div class="item-row">
               <div class="item-row-main">
                 <strong>${esc(lic.label)}</strong>
-                <span>${lic.reqDegree ? `Req: ${lic.reqDegree.toUpperCase()}` : 'Open'}${lic.reqLang ? ` + ${lic.reqLang}` : ''} · Fee: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong>${tier1 ? ' · ★ Tier-1 UK/US Exam Exempt!' : ''}</span>
+                <span>${lic.reqDegree ? `Req: ${degreeLabel(lic.reqDegree)}` : 'Open'}${lic.reqLang ? ` + ${lic.reqLang}` : ''} · Fee: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong>${tier1 ? ' · ★ Tier-1 UK/US Exam Exempt!' : ''}</span>
               </div>
               ${held ? '<span class="hud-pill">✓ Licensed</span>' : lock ? `<span class="hud-pill">${esc(lock)}</span>` : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit Board</button>`}
             </div>

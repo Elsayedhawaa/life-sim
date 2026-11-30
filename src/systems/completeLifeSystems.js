@@ -66,7 +66,7 @@ import {
   V1_CASH_JOBS
 } from '../data/megaCareerEduMedical.js';
 import { getEmployersFor } from '../data/institutions.js';
-import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover } from './careerEducationEngine.js';
+import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel } from './careerEducationEngine.js';
 import { runBusinessOp } from './businessEngine.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { tickHardLife } from '../data/eventsHardLife.js';
@@ -1298,7 +1298,7 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
   if (!lic) return { ok: false, msg: 'Board not found.' };
   if (S.credentials.licenses.includes(lic.id)) return { ok: false, msg: 'Already licensed!' };
   if (lic.reqDegree && !S.education.degrees.includes(lic.reqDegree)) {
-    return { ok: false, msg: `Requires a completed ${lic.reqDegree.toUpperCase()} degree.` };
+    return { ok: false, msg: `Requires a completed ${degreeLabel(lic.reqDegree)} degree.` };
   }
   if (lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')))) {
     return { ok: false, msg: `Requires ${lic.reqLang} language certification first!` };
@@ -1482,7 +1482,7 @@ export function tripCostLocal(S, dest) {
       ? eraLocalCost(1400, 'sau', S.year)
       : Math.round(convertCurrency(dest.packageUsd || 1250, 'usa', S.country, S.year));
   }
-  const isStaffTravel = S.career?.employed && S.career?.job && (S.career.job.track === 'aviation' || /pilot/i.test(S.career.job.title || ''));
+  const isStaffTravel = S.career?.employed && S.career?.job && hasStaffTravel(S.career.job);
   const flightUsd = isStaffTravel ? Math.round((dest.baseFlightUSD || 350) * 0.1) : (dest.baseFlightUSD || 350);
   const usdTrip = flightUsd + (dest.days_typical || 5) * (dest.tier === 'luxury' || dest.tier === 'ultra' ? 320 : 140);
   return Math.round(convertCurrency(usdTrip, 'usa', S.country, S.year));
@@ -1642,7 +1642,7 @@ export function takeVacationOrPilgrimage(S, destId) {
        flies standby at 10% of the fare — the flight part of the trip only,
        never the hotel. Pilgrimage packages are not airline tickets, so
        Hajj/Umrah never get the discount. */
-    const isStaffTravel = S.career?.employed && S.career?.job && (S.career.job.track === 'aviation' || /pilot/i.test(S.career.job.title || ''));
+    const isStaffTravel = S.career?.employed && S.career?.job && hasStaffTravel(S.career.job);
     const flightUsd = isStaffTravel ? Math.round((dest.baseFlightUSD || 350) * 0.1) : (dest.baseFlightUSD || 350);
     const usdTrip = flightUsd + (dest.days_typical || 5) * (dest.tier === 'luxury' || dest.tier === 'ultra' ? 320 : 140);
     totalCostLocal = Math.round(convertCurrency(usdTrip, 'usa', S.country, S.year));
@@ -2067,7 +2067,7 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   }
   if (gig.requiresDegree) {
     const ok = (S.education.degrees || []).includes(gig.requiresDegree);
-    addReq(`Degree in ${String(gig.requiresDegree).toUpperCase()}`, ok, ok ? `You hold ${String(gig.requiresDegree).toUpperCase()}` : `Needs a ${String(gig.requiresDegree).toUpperCase()} degree`);
+    addReq(`Degree in ${degreeLabel(gig.requiresDegree)}`, ok, ok ? `You hold ${degreeLabel(gig.requiresDegree)}` : `Needs a ${degreeLabel(gig.requiresDegree)} degree`);
   }
   if (gig.reqSocial) {
     const social = S.skills?.charisma || 45;

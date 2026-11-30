@@ -4,13 +4,14 @@
 const SECTOR_PATHS = {
   bank: 'M3 9.5L12 4l9 5.5H3zM6 12v6M10 12v6M14 12v6M18 12v6M3.5 20.5h17',
   hospital: 'M5 4.5h14v15H5zM12 8v6M9 11h6M10 19.5v-3h4v3',
-  pharmacy: 'M8.4 15.6l7.2-7.2a3.3 3.3 0 014.7 4.7l-7.2 7.2a3.3 3.3 0 01-4.7-4.7zM10.8 10.8l4.4 4.4',
+  pharmacy: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5V4z',
   teaching: 'M12 6.2C10 4.8 7 4.3 4 4.8v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.4zM12 6.2v13',
   tech: 'M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4M13.6 6.5l-3.2 11',
   law: 'M12 4v16M7 20h10M5 7h14M5 7l-2.5 6a3 3 0 005 0L5 7zM19 7l-2.5 6a3 3 0 005 0L19 7z',
   retail: 'M5 8.5h14l-1 11.5H6L5 8.5zM9 8.5V7.2a3 3 0 016 0v1.3',
   trades: 'M14.2 4.8l5 5-2.6 2.6-5-5 2.6-2.6zM12.3 8.8L4.8 16.3a2.1 2.1 0 003 3l7.5-7.5',
   hospitality: 'M3.5 17.5h17M5.5 17.5a6.5 6.5 0 0113 0M12 11V8.5M10.2 8.5h3.6M3.5 20h17',
+  aviation: 'M21 15.5l-8.5-4.5V5.5a1.5 1.5 0 00-3 0V11L1 15.5V18l8.5-2.2V20L7 21.5V23l5-1.5 5 1.5v-1.5L14.5 20v-4.2L21 18v-2.5z',
   transport: 'M5 4.5h14v11.5H5zM5 10.5h14M8 19.5V16M16 19.5V16M8.5 13.2h.01M15.5 13.2h.01',
   government: 'M6 21V4M6 5h11.5l-2.2 3.6 2.2 3.6H6',
   media: 'M3 7h12.5v10H3zM15.5 11l5.5-3v8l-5.5-3',
@@ -27,7 +28,8 @@ const MAP = {
   retail: ['entry', 'sales', 'marketing', 'ecommerce_operations', 'ecommerce_growth'],
   trades: ['trades', 'ev_technician', 'legacy_radio_tv_repair', 'legacy_linotype', 'legacy_darkroom', 'mining_minerals', 'agritech_food'],
   hospitality: ['hospitality', 'hospitality_luxury', 'legacy_travel_agent'],
-  transport: ['aviation', 'aviation_pilot', 'last_mile_delivery_ops', 'supply_chain_ports', 'automotive_ev', 'aerospace_sat'],
+  aviation: ['aviation', 'aviation_pilot', 'aerospace_sat'],
+  transport: ['last_mile_delivery_ops', 'supply_chain_ports', 'automotive_ev'],
   government: ['government', 'diplomacy_policy', 'urban_masterplan'],
   media: ['media', 'media_film', 'digital_content_creator', 'social_media_management', 'legacy_video_store'],
   engineering: ['engineering', 'civil_eng', 'architect', 'robotics_automation', 'renewable_energy', 'renewable_solar', 'petroleum_energy', 'real_estate_dev'],
@@ -40,7 +42,7 @@ export function sectorOf(trackId) { return SECTOR_OF_TRACK[trackId] || 'default'
    with a soft fill, so it reads at 28px and at 56px. The colours carry no meaning beyond telling sectors apart. */
 export const SECTOR_TINT = {
   bank: '#1F4E6B', hospital: '#B03A2E', pharmacy: '#2F6B4F', teaching: '#7A4E1D', tech: '#3B3F8F', law: '#5A3A6B', retail: '#A8741A',
-  trades: '#5C5A52', hospitality: '#8A3B2A', transport: '#1F6B6B', government: '#6B1F2F', media: '#A83A6B', engineering: '#4A5A1F', default: '#2A2A28',
+  trades: '#5C5A52', hospitality: '#8A3B2A', transport: '#1F6B6B', aviation: '#2F6F9F', government: '#6B1F2F', media: '#A83A6B', engineering: '#4A5A1F', default: '#2A2A28',
 };
 export function sectorIconHtml(trackId, size = 36) {
   const sector = sectorOf(trackId), inner = Math.round(size * 0.66), tint = SECTOR_TINT[sector] || SECTOR_TINT.default;
