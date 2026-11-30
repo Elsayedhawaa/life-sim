@@ -3720,7 +3720,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_new_phone', category: 'family',
         title: `${momName} Wants a New Phone`,
-        text: `${momName}'s phone is so old the battery dies by noon, and she can barely see the screen. She has been hinting for weeks. Showing you her friends' phones, mentioning how cheap they are now. Without ever quite asking you to buy her one. A ${phoneItem ? `${phoneItem.brand} ${phoneItem.name}` : 'good new phone'} from the shop costs ${formatMoney(phone, S.country)}.`,
+        text: `${momName}'s phone is so old the battery dies by noon, and she can barely see the screen. She has been hinting for weeks. Showing you her friends' phones, mentioning how cheap they are now. Without ever quite asking you to buy her one. ${phoneItem && /^[aeiou]/i.test(phoneItem.brand) ? 'An' : 'A'} ${phoneItem ? `${phoneItem.brand} ${phoneItem.name}` : 'good new phone'} from the shop costs ${formatMoney(phone, S.country)}.`,
         choices: [
           { label: `Buy her a good new phone (${formatMoney(phone, S.country)})`, available: (st) => st.money.cash >= phone, effect: (st) => {
               const res = phoneItem

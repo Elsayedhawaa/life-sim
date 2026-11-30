@@ -15,7 +15,7 @@ import { getHousingFor } from '../src/data/institutions.js';
 import { renderPeopleTabHtml } from '../src/ui/views.js';
 
 const S = createNewLifeState({ seed: 5150, country: 'egy', birthYear: 1998, gender: 'm' });
-ensureExtendedState(S);
+ensureExtendedState(S); S.prefs.hardLifeEvents = false; /* v392: this test is about divorce settlement, so hard life events stay out of its simulated years */
 S.pacing = 'monthly';
 let guard = 0;
 while (S.player.age < 28 && guard < 900 && !S.gameOver) {

@@ -13,7 +13,7 @@ import { rentHousingUnit } from '../src/systems/economyEngine.js';
 import { getHousingFor } from '../src/data/institutions.js';
 
 const S = createNewLifeState({ seed: 5150, country: 'egy', birthYear: 1998, gender: 'm' });
-ensureExtendedState(S);
+ensureExtendedState(S); S.prefs.hardLifeEvents = false; /* v392: this test is about weddings, so the street-crime events (whose choices move cash) stay out of its simulated years */ S.prefs.hardLifeEvents = false; /* v392: this test is about weddings, so the street-crime events (whose choices move cash) stay out of its simulated years */
 S.pacing = 'monthly';
 
 let guard = 0;
