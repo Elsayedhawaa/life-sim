@@ -2368,3 +2368,75 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 @media (max-width: 480px) {
   .mg-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
 }
+
+/* ==========================================================================
+   W127 — THE CREDENTIALS WALL (design calls, mine, disclosed, unsourced):
+   earned degrees as framed diplomas. Cream paper, double rule border, a
+   gold wax-seal with the graduation mark; degree in Fraunces, university
+   in italic, year and country in engraved mono. The secondary certificate
+   hangs smaller. No entrance animations (renderApp rebuilds the DOM). */
+.cw-wall { margin-top: 14px; }
+.cw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+  padding: 6px 2px 2px;
+}
+.cw-frame {
+  margin: 0;
+  position: relative;
+  text-align: center;
+  padding: 26px 16px 16px;
+  background:
+    linear-gradient(180deg, #fdfaf1 0%, #f6efdd 100%);
+  border: 1px solid #cbbd97;
+  outline: 3px double #b49b5e;
+  outline-offset: -7px;
+  border-radius: 3px;
+  box-shadow: 0 2px 5px rgba(60, 50, 35, 0.15);
+}
+.cw-seal {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7a5a12;
+  background: radial-gradient(circle at 35% 30%, #f3d98a 0%, #d4af37 55%, #a8842a 100%);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(60, 50, 35, 0.35), inset 0 0 0 2px rgba(255, 250, 230, 0.5);
+}
+.cw-seal-small { width: 28px; height: 28px; top: -11px; }
+.cw-frame .cw-degree {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 600;
+  font-size: 1.02rem;
+  color: #3d3426;
+}
+.cw-frame .cw-uni {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-size: 0.84rem;
+  color: #5c5344;
+  margin-top: 4px;
+}
+.cw-frame .cw-meta {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: #7a6f5c;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #ddd4c2;
+}
+.cw-cert { opacity: 0.92; }
+@media (max-width: 480px) {
+  .cw-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+}

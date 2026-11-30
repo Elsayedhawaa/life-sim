@@ -2164,6 +2164,74 @@ function renderNpcCardHtml(S, p) {
    university list with player-picked majors, named scholarships,
    internships, languages & boards, conscription.
    ========================================================================== */
+/* v2.46 W127 — THE CREDENTIALS WALL (design calls, all mine, disclosed,
+   unsourced): what the life EARNED in school, framed on a study wall above
+   the working education desk.
+   - One diploma frame per recorded degree (S.education.degrees, recorded
+     order — no ranking), plus a smaller certificate for the recorded
+     secondary-school result.
+   - Every word is recorded state: the university name, the degree
+     wording and the graduation year all read from the VERBATIM
+     graduation journal line ("Graduated from X with a degree in Y!") —
+     the line's own wording leads because the catalog label can drift
+     from what the life recorded; the MAJORS catalog label is the
+     fallback only when no line survives (legacy save), and the country
+     comes from the recorded degreeCountries map. No journal line =
+     catalog label and country only; the wall never invents a school or
+     a year. A line and a degree are matched when either wording
+     contains the other (catalog labels grow suffixes over versions).
+   - A degree still in progress is not a credential and stays off the
+     wall; the working desk below keeps it.
+   - Frames are decorative: no clicks, no actions, no new systems. */
+export function renderCredentialsWallHtml(S) {
+  const edu = S.education || {};
+  const degrees = Array.isArray(edu.degrees) ? edu.degrees : [];
+  const hasHs = edu.highSchoolScore != null;
+  if (!degrees.length && !hasHs) return '';
+  const oldestFirst = Array.isArray(S.journal) ? S.journal.slice().reverse() : [];
+  const gradLines = oldestFirst
+    .map(e => e && typeof e.text === 'string' ? e.text.match(/Graduated from (.+?) with a degree in (.+?)!/) : null)
+    .map((mm, i) => mm ? { uni: mm[1], major: mm[2], year: oldestFirst[i].year } : null)
+    .filter(Boolean);
+  const frames = degrees.map(majorId => {
+    const m = MAJORS.find(x => x.id === majorId);
+    const catalogLabel = m ? m.label : String(majorId);
+    const countryId = edu.degreeCountries && edu.degreeCountries[majorId];
+    const countryName = countryId ? getCountry(countryId).name : '';
+    const line = gradLines.find(g => g.major === catalogLabel
+      || catalogLabel.includes(g.major) || g.major.includes(catalogLabel));
+    const label = line ? line.major : catalogLabel;
+    const uni = line ? line.uni : '';
+    const year = line && line.year ? String(line.year) : '';
+    return `
+      <figure class="cw-frame">
+        <span class="cw-seal">${icon('graduation', 20)}</span>
+        <figcaption>
+          <span class="cw-degree">${esc(label)}</span>
+          ${uni ? `<span class="cw-uni">${esc(uni)}</span>` : ''}
+          <span class="cw-meta">${[year, countryName].filter(Boolean).map(esc).join(' · ')}</span>
+        </figcaption>
+      </figure>`;
+  }).join('');
+  const hs = hasHs ? `
+      <figure class="cw-frame cw-cert">
+        <span class="cw-seal cw-seal-small">${icon('graduation', 16)}</span>
+        <figcaption>
+          <span class="cw-degree">Secondary School</span>
+          <span class="cw-meta">Recorded score ${esc(String(edu.highSchoolScore))}%</span>
+        </figcaption>
+      </figure>` : '';
+  const n = degrees.length + (hasHs ? 1 : 0);
+  return `
+    <div class="card cw-wall">
+      <div class="section-head">
+        <h3>${icon('graduation', 18)} The Credentials Wall</h3>
+        <span class="muted">${n} earned</span>
+      </div>
+      <div class="cw-grid">${frames}${hs}</div>
+    </div>`;
+}
+
 export function renderEducationTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const cObj = getCountry(S.country);
@@ -2369,6 +2437,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
   return `
     <div class="education-screen">
     ${banner}
+    ${renderCredentialsWallHtml(S)}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('graduation', 18)} Education</h2>
