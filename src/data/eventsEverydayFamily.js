@@ -4811,19 +4811,19 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_couples_therapy', category: 'marriage',
         title: `${spName} Suggests Talking to Someone`,
-        text: `${spName} says it carefully: maybe the two of you should talk to someone. A counsellor, a few sessions, just to learn how to hear each other again. They say it is not about blame. It is about not drifting further apart.`,
+        text: `${spName} says it carefully: maybe the two of you should talk to someone. A counselor, a few sessions, just to learn how to hear each other again. They say it is not about blame. It is about not drifting further apart.`,
         choices: [
           { label: `Agree to try it (${formatMoney(session, S.country)} a session)`, effect: (st) => {
-              walletMove(st, -session, 'Couples counselling session', 'money');
-              if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to couples counselling.', { affection: 9, trust: 10, resentment: -6 });
+              walletMove(st, -session, 'Couples counseling session', 'money');
+              if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to couples counseling.', { affection: 9, trust: 10, resentment: -6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
-              recordJournal(st, `${spName} suggested couples counselling; you agreed to try it.`, 'marriage');
+              recordJournal(st, `${spName} suggested couples counseling; you agreed to try it.`, 'marriage');
           } },
           { label: 'Refuse, strangers do not belong in a marriage', effect: (st) => {
-              if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Refused couples counselling.', { affection: -8, trust: -7, resentment: 8 });
+              if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Refused couples counseling.', { affection: -8, trust: -7, resentment: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
-              recordJournal(st, `${spName} suggested couples counselling and you refused; strangers do not belong in a marriage, you said.`, 'marriage');
+              recordJournal(st, `${spName} suggested couples counseling and you refused; strangers do not belong in a marriage, you said.`, 'marriage');
           } },
         ],
       };

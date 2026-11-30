@@ -90,8 +90,8 @@ export function tickHardLife(S) {
     } else if (t.kind === 'taxi_home') {      /* paid rides instead of walking, for a year */
       if (age >= 1 && age <= t.months && S.money.cash >= t.cost) walletMove(S, -t.cost, 'Taxi home', 'general');
       if (age < t.months) keep.push(t); else { S.safety ??= {}; S.safety.taxiUntil = 0; recordJournalCapped(S, 'hard_taxi_end', [`You went back to walking home. A year of taxis had cost about ${formatMoney(t.cost * t.months, S.country)}.`], 'life', 2); }
-    } else if (t.kind === 'counselling_eases') {
-      if (age >= 3) { S.player.vitals.stress = clamp(S.player.vitals.stress - 4); recordJournalCapped(S, 'hard_counsel_end', ['The counselling helped. The street still feels different, but you walk it.'], 'life', 2); } else keep.push(t);
+    } else if (t.kind === 'counseling_eases') {
+      if (age >= 3) { S.player.vitals.stress = clamp(S.player.vitals.stress - 4); recordJournalCapped(S, 'hard_counsel_end', ['The counseling helped. The street still feels different, but you walk it.'], 'life', 2); } else keep.push(t);
     } else if (t.kind === 'rest_tail') {
       if (age >= 1 && age <= t.months) S.player.vitals.stress = clamp(S.player.vitals.stress + 2);
       if (age < t.months) keep.push(t); else recordJournalCapped(S, 'hard_rest_end', ['The nerves from that night wore off slowly. You still take another route.'], 'life', 2);
@@ -169,11 +169,11 @@ export const EVENTS_HARD_LIFE = [
             hurt(st, 'health', -4); hurt(st, 'stress', 10); addTimer(st, { kind: 'report_letter', what: 'street robbery' });
             recordJournalCapped(st, 'hard_mugging', [`You were robbed on the street and lost ${formatMoney(loss, st.country)}. You reported it and had the bruises looked at.`, `Robbed again. You reported it and had yourself checked over.`], 'life', 2); recordJournalCapped(st, 'hard_reason_mugging', [exposureReason(st, 'mugging')], 'life', 2);
           } },
-          { label: `See a counsellor (${formatMoney(fee, S.country)})`, available: () => S.money.cash >= fee + loss, effect(st) {
+          { label: `See a counselor (${formatMoney(fee, S.country)})`, available: () => S.money.cash >= fee + loss, effect(st) {
             walletMove(st, -loss, 'Street robbery: cash taken', 'general'); walletMove(st, -fee, 'Counseling session', 'medical');
             st.health ??= {}; st.health.counselingSessions ??= []; st.health.counselingSessions.push({ stageId: 'street_robbery', year: st.year, month: st.month, fee, country: st.country });
-            hurt(st, 'health', -3); hurt(st, 'stress', 3); addTimer(st, { kind: 'counselling_eases' });
-            recordJournalCapped(st, 'hard_mugging', [`You were robbed on the street and lost ${formatMoney(loss, st.country)}. You booked a counsellor the same week.`, `Robbed again. You went back to the counsellor.`], 'life', 2); recordJournalCapped(st, 'hard_reason_mugging', [exposureReason(st, 'mugging')], 'life', 2);
+            hurt(st, 'health', -3); hurt(st, 'stress', 3); addTimer(st, { kind: 'counseling_eases' });
+            recordJournalCapped(st, 'hard_mugging', [`You were robbed on the street and lost ${formatMoney(loss, st.country)}. You booked a counselor the same week.`, `Robbed again. You went back to the counselor.`], 'life', 2); recordJournalCapped(st, 'hard_reason_mugging', [exposureReason(st, 'mugging')], 'life', 2);
           } },
           { label: `Take taxis home from now on (${formatMoney(taxi, S.country)} a month)`, effect(st) {
             walletMove(st, -loss, 'Street robbery: cash taken', 'general'); hurt(st, 'health', -4); hurt(st, 'stress', 6);

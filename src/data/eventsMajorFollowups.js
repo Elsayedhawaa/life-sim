@@ -104,7 +104,7 @@ const afterAffair = {
       text: `You know about the affair, and ${n} does not yet know that you know.`,
       choices: [
         { label: 'Confront them directly', effect: (st) => relationshipAction(st, p.id, 'discuss') },
-        { label: 'Propose couple counselling first', effect: (st) => relationshipAction(st, p.id, 'counsel') },
+        { label: 'Propose couple counseling first', effect: (st) => relationshipAction(st, p.id, 'counsel') },
         { label: 'Say nothing yet', effect: (st) => { rememberDeed(st, p, 'neglected', 'Kept the affair to themselves.', { resentment: 6 }); st.player.vitals.stress = clamp(st.player.vitals.stress + 4); recordJournal(st, `You kept what you knew about ${n}'s affair to yourself for now.`, 'family'); } },
       ],
     };

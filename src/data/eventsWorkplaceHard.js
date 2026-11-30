@@ -44,13 +44,13 @@ export const EVENTS_WORKPLACE_HARD = [
       const boss = ctx.boss.firstName;
       return {
         key: 'ev_hard_credit_theft', category: 'career', title: 'Whose Work Was That?',
-        text: `You spent six weeks on the report. In Monday's meeting ${boss} presents it to the directors as his own, and says "we" only when it is time to thank the team. Afterwards a colleague catches your eye and looks away.`,
+        text: `You spent six weeks on the report. In Monday's meeting ${boss} presents it to the directors as ${boss}'s own work, and says "we" only when it is time to thank the team. Afterwards a colleague catches your eye and looks away.`,
         choices: [
           { label: `Ask ${boss} for a straight answer`, effect(st) {
             const strong = perf(st) >= 75;
-            if (strong) { rememberDeed(st, ctx.boss, 'stepped_up', 'You asked him plainly about the report.', { respect: 3 }); stress(st, -2); }
-            else { rememberDeed(st, ctx.boss, 'insulted', 'You questioned him in front of his own work.', { respect: -3, resentment: 4 }); stress(st, 6); }
-            recordJournalCapped(st, 'hard_credit', [strong ? `${boss} took the credit for your report. You asked him about it and he named you in the next meeting.` : `${boss} took the credit for your report. You asked him about it. He said it was a team effort and the cooling began.`, `Another report credited to ${boss}. You asked again.`], 'career', 2);
+            if (strong) { rememberDeed(st, ctx.boss, 'stepped_up', `You asked ${boss} plainly about the report.`, { respect: 3 }); stress(st, -2); }
+            else { rememberDeed(st, ctx.boss, 'insulted', `You questioned ${boss} in front of the directors.`, { respect: -3, resentment: 4 }); stress(st, 6); }
+            recordJournalCapped(st, 'hard_credit', [strong ? `${boss} took the credit for your report. You asked ${boss} about it and your name was on the next report.` : `${boss} took the credit for your report. You asked ${boss} about it. It was called a team effort, and things between you cooled.`, `Another report credited to ${boss}. You asked again.`], 'career', 2);
           } },
           { label: 'Write down what you did and when, and start looking elsewhere', effect(st) {
             bump(st, -2); stress(st, 2);
@@ -73,7 +73,7 @@ export const EVENTS_WORKPLACE_HARD = [
       const employer = String(S.career?.job?.employer || 'your employer');
       return {
         key: 'ev_hard_wage_theft', category: 'career', title: 'The Pay That Did Not Arrive',
-        text: `Payday comes and goes. Nothing lands in your account, and the office says "next week" in the same voice as last time. You are owed ${formatMoney(amount, S.country)}, and you have the payslips to show it.`,
+        text: `Payday comes and goes. Nothing lands in your account, and the office says "next week" in the same voice as last time. A month's pay is owed, ${formatMoney(amount, S.country)} before tax, and you have the payslips to show it.`,
         choices: [
           { label: 'Keep working and wait', effect(st) {
             stress(st, 8); addTimer(st, { kind: 'late_pay', amount });
@@ -83,13 +83,13 @@ export const EVENTS_WORKPLACE_HARD = [
             const loss = recordCivilLoss(st, 'unpaid_wages', amount, employer, { frozenLocal: amount, defendantName: employer });
             if (loss) loss.evidence = { kind: 'payslips', model: 'amount owed only; no award beyond the unpaid pay' };
             stress(st, 5);
-            recordJournalCapped(st, 'hard_wage', [`${employer} did not pay you ${formatMoney(amount, st.country)}. You kept your payslips. A claim can be filed from the Courts tab.`, `Wages withheld again at ${employer}. The payslips are in the folder.`], 'career', 2);
+            recordJournalCapped(st, 'hard_wage', [`${employer} did not pay a month's wages (${formatMoney(amount, st.country)} before tax). You kept your payslips. A claim can be filed from the Courts tab.`, `Wages withheld again at ${employer}. The payslips are in the folder.`], 'career', 2);
           } },
           { label: 'Leave and take the claim with you', effect(st) {
             const loss = recordCivilLoss(st, 'unpaid_wages', amount, employer, { frozenLocal: amount, defendantName: employer });
             if (loss) loss.evidence = { kind: 'payslips', model: 'amount owed only; no award beyond the unpaid pay' };
             st.career.job = null; st.career.employed = false; st.career.unemployedMonths = 0; stress(st, 10);
-            recordJournalCapped(st, 'hard_wage', [`${employer} did not pay you ${formatMoney(amount, st.country)}. You left and kept the payslips. The money stays owed.`, `You left ${employer} again over unpaid wages.`], 'career', 2);
+            recordJournalCapped(st, 'hard_wage', [`${employer} did not pay a month's wages (${formatMoney(amount, st.country)} before tax). You left and kept the payslips. The money stays owed.`, `You left ${employer} again over unpaid wages.`], 'career', 2);
           } },
         ],
       };
@@ -102,13 +102,13 @@ export const EVENTS_WORKPLACE_HARD = [
       const boss = ctx.boss.firstName;
       return {
         key: 'ev_hard_harassment', category: 'career', title: 'Not a Joke Anymore',
-        text: `${boss} has started making remarks about you in front of the team. Then come messages late at night that you do not answer. Everyone laughs a little too quickly, and nobody says anything to him. You are the one dreading Monday.`,
+        text: `${boss} has started making remarks about you in front of the team. Then come messages late at night that you do not answer. Everyone laughs a little too quickly, and nobody says anything to ${boss}. You are the one dreading Monday.`,
         choices: [
           { label: 'Report it to HR or the owner', effect(st) {
             const heard = perf(st) >= 60;
-            if (heard) { rememberDeed(st, ctx.boss, 'insulted', 'You reported him.', { respect: -8, resentment: 10 }); stress(st, 3); }
+            if (heard) { rememberDeed(st, ctx.boss, 'insulted', `You reported ${boss}.`, { respect: -8, resentment: 10 }); stress(st, 3); }
             else { stress(st, 8); }
-            recordJournalCapped(st, 'hard_harass', [heard ? `${boss} kept making remarks and sending late messages. You reported it. It was written down and he was spoken to. He keeps his distance now.` : `${boss} kept making remarks and sending late messages. You reported it. It was written down and nothing changed.`, `Another report about ${boss}.`], 'career', 2);
+            recordJournalCapped(st, 'hard_harass', [heard ? `${boss} kept making remarks and sending late messages. You reported it. It was written down and ${boss} was spoken to. The messages stopped.` : `${boss} kept making remarks and sending late messages. You reported it. It was written down and nothing changed.`, `Another report about ${boss}.`], 'career', 2);
           } },
           { label: 'Ask to move to another team, or start looking', effect(st) {
             bump(st, -3); stress(st, -3);
@@ -129,13 +129,13 @@ export const EVENTS_WORKPLACE_HARD = [
       const boss = ctx.boss.firstName;
       return {
         key: 'ev_hard_favouritism', category: 'career', title: 'Passed Over',
-        text: `You trained the new hire eight months ago. This morning ${boss} announces them as team lead, someone he has known for years. Your last review said you were ready. Nobody asked you.`,
+        text: `You trained the new hire eight months ago. This morning ${boss} announces them as team lead, someone ${boss} has known for years. Your last review said you were ready. Nobody asked you.`,
         choices: [
           { label: `Ask ${boss} why`, effect(st) {
             const strong = perf(st) >= 75;
             if (strong) rememberDeed(st, ctx.boss, 'stepped_up', 'You asked about the promotion directly.', { respect: 2 });
             stress(st, strong ? 2 : 6);
-            recordJournalCapped(st, 'hard_fav', [strong ? `You were passed over for team lead. You asked ${boss} why. He said "next round", and meant something by it.` : `You were passed over for team lead. You asked ${boss} why and got a vague answer.`, `Passed over again. You asked again.`], 'career', 2);
+            recordJournalCapped(st, 'hard_fav', [strong ? `You were passed over for team lead. You asked ${boss} why. ${boss} said "next round", and meant something by it.` : `You were passed over for team lead. You asked ${boss} why and got a vague answer.`, `Passed over again. You asked again.`], 'career', 2);
           } },
           { label: 'Start applying elsewhere', effect(st) {
             stress(st, -3); bump(st, -2);

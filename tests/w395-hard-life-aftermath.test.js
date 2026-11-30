@@ -1,4 +1,4 @@
-// v391: aftermath timers (months later), counselling after robbery, landlord outcome by arrears, workplace set.
+// v391: aftermath timers (months later), counseling after robbery, landlord outcome by arrears, workplace set.
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { EVENTS_HARD_LIFE, standardRentLocal, tickHardLife } from '../src/data/eventsHardLife.js';
@@ -18,9 +18,9 @@ s = mk(); run(bur, s, 0); months(s, 3, tickHardLife); assert.ok(s.journal.some(j
 s = mk(); s.housing.playerLease = { rentArrears: 0 }; run(bur, s, 2); assert.ok(s.safety.locksUpgradedAt);
 s = mk(); s.housing.playerLease = { rentArrears: 500 }; run(bur, s, 2); assert.ok(!s.safety?.locksUpgradedAt); assert.ok(s.journal.some(j => /rent you owe/.test(j.text)));
 s = mk(); s.housing.mode = 'owned'; assert.equal(bur.build(s, resolveEventCtx(s)).choices[2].available(), false, 'owners have no landlord to ask');
-// 4. counselling: real fee, recorded session, stress eases months later
+// 4. counseling: real fee, recorded session, stress eases months later
 s = mk(); const cash = s.money.cash; run(mug, s, 1); assert.ok(s.money.cash < cash); assert.equal(s.health.counselingSessions.length, 1);
-const st1 = s.player.vitals.stress; months(s, 4, tickHardLife); assert.ok(s.player.vitals.stress < st1 + 1); assert.ok(s.journal.some(j => /counselling helped/.test(j.text)));
+const st1 = s.player.vitals.stress; months(s, 4, tickHardLife); assert.ok(s.player.vitals.stress < st1 + 1); assert.ok(s.journal.some(j => /counseling helped/.test(j.text)));
 // 5. taxis: monthly cost for a year, no robbery while they last, then back to walking
 s = mk(); run(mug, s, 2); assert.equal(eventGatePasses(mug, s), false, 'no street robbery while taking taxis');
 const c1 = s.money.cash; months(s, 13, tickHardLife); assert.ok(s.money.cash < c1); assert.ok(s.journal.some(j => /back to walking home/.test(j.text)));
