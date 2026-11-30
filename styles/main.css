@@ -1128,7 +1128,13 @@ html.nl-open, html.nl-open body { overflow: hidden; }
   border-radius: var(--radius-sm);
 }
 
+/* v407: min-width:0 + max-width:100% let a select shrink below its longest
+   option's text inside the wrapping filter bar. Without this the compounds
+   Unit Type select held a 394px min-content width and pushed the document
+   to 441px on a 390px phone. */
 .filter-input, .filter-select {
+  min-width: 0;
+  max-width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -2329,6 +2335,27 @@ h1, h2, h3,
   color: #FFFDF9;
 }
 .btn-navy { border-radius: 999px; }
+
+/* v407 - fixed-cream surfaces must pin their own ink, and tall content
+   buttons cannot keep the pill radius.
+   1. .biz-start-card keeps its cream paper (#fffdf8) in Dark, so its name,
+      capital and operating estimate must use the card's ink, not the
+      theme's pale ink (reviewer: nearly invisible text in Dark).
+   2. The home-style picker buttons are cream (#faf5e9) in BOTH themes by
+      inline style; their labels inherited the Dark theme's pale ink, and
+      the theme's 999px pill radius turned these ~250px-tall buttons into
+      ovals whose curve cut the description line off the cream onto the
+      dark page. A 14px corner keeps the whole text on the cream. */
+.btn.local-style-btn { border-radius: 14px; color: #141413; }
+.btn.local-style-btn .muted { color: #524C43; }
+#app[data-theme="dark"] .btn.local-style-btn { color: #141413; }
+#app[data-theme="dark"] .btn.local-style-btn .muted { color: #524C43; }
+#app[data-theme="dark"] .biz-start-card { color: #141413; }
+#app[data-theme="dark"] .biz-start-card h3,
+#app[data-theme="dark"] .biz-start-card strong { color: #141413; }
+#app[data-theme="dark"] .biz-start-card small { color: #70685C; }
+#app[data-theme="dark"] .biz-start-card .muted { color: #524C43; }
+#app[data-theme="dark"] .biz-start-card summary { color: #141413; }
 
 /* ---------- Decision scenes set in type ---------- */
 .decision-focus .scene-card {
