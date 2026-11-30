@@ -218,7 +218,7 @@ export function companyStatusLabel(health) {
    tab: every input that moved health this month, in plain words. */
 export function companyCauseRows(S, c) {
   const rows = [];
-  rows.push({ label: 'The firm itself', detail: `A ${c.sector} employer. On its own it would sit at ${c.baselineHealth}/100.` });
+  rows.push({ label: 'The firm itself', detail: `A ${c.sector} employer. Left alone, it would carry on at its usual footing.` });
   const wEff = worldEventEffects(S, c.country);
   const active = (wEff.activeNames || []);
   if (active.length && Math.abs((wEff.businessRevenue || 1) - 1) > 0.001) {
@@ -230,7 +230,7 @@ export function companyCauseRows(S, c) {
   } else {
     rows.push({ label: 'The world around it', detail: 'No world event is moving business conditions right now.' });
   }
-  rows.push({ label: 'Direction of travel', detail: `Each month the firm's standing moves about 15% of the way toward what current conditions support. It is at ${Math.round(c.health)}/100 now.` });
+  rows.push({ label: 'Direction of travel', detail: `Each month the firm's standing moves about 15% of the way toward what current conditions support. Today it is ${companyStatusLabel(c.health).toLowerCase()}.` });
   if (c.monthsLow > 0 && !c.dead) rows.push({ label: 'How close to the edge', detail: `${c.monthsLow} month${c.monthsLow === 1 ? '' : 's'} in serious trouble. Six straight months like that and the firm folds.` });
   if (c.dead) rows.push({ label: 'Folded', detail: `The firm shut down in ${c.deathYear}. It no longer appears in job searches.` });
   return rows;
@@ -298,7 +298,7 @@ export function renderEmployerCompanyHtml(S) {
   const rows = companyCauseRows(S, c);
   return `<div class="item-row employer-company">
     <div class="item-row-main">
-      <span><strong>${esc(c.name)}</strong> · ${esc(c.sector)} · <strong>${esc(companyStatusLabel(c.health))}</strong> (${Math.round(c.health)}/100)</span>
+      <span><strong>${esc(c.name)}</strong> · ${esc(c.sector)}</span>
       <details class="company-cause"><summary>What is behind this</summary>
         ${rows.map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}
         <p class="muted">The firm's standing is an estimate: seeded per firm, moved by the same world events that move your pay and any business you own. Not a real company's finances.</p>

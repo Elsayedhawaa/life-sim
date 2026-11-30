@@ -328,7 +328,7 @@ export function castMembers(S) {
     const e = world.entities[`company:${S.career.job.companyId}`];
     const rec = S.companies?.byCountry?.[S.country]?.find?.(c => c.id === S.career.job.companyId);
     if (e) push(e.id, 'work', 'Your employer',
-      rec ? `Health ${Math.round(rec.health ?? 0)}/100` : 'Your workplace', 'work');
+      rec ? (rec.name || 'Your workplace') : 'Your workplace', 'work');
   }
   /* v3 S4c — the boss is a person, not a title. They already act (review
      and warning scenes name them); here they join the cast. A dead boss
@@ -337,7 +337,7 @@ export function castMembers(S) {
   if (S.career?.employed && bossId && S.people?.[bossId]?.alive !== false) {
     const rec = S.companies?.byCountry?.[S.country]?.find?.(c => c.id === S.career.job.companyId);
     push(`person:${bossId}`, 'work', 'Your boss',
-      rec ? `${rec.name || 'the firm'} · health ${Math.round(rec.health ?? 0)}/100` : null, 'work');
+      rec ? (rec.name || 'the firm') : null, 'work');
   }
   if (S.education?.schoolId && (S.player?.age ?? 99) < 18) {
     push(`school:${S.education.schoolId}`, 'graduation', 'Your school', null, 'education');

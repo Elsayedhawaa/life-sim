@@ -47,7 +47,7 @@ function life(seed = 3) {
   ensureExtendedState(S);
   const cast = castMembers(S);
   const emp = cast.find(c => c.role === 'Your employer');
-  assert.ok(emp && /62\/100/.test(emp.state), 'employer health shown');
+  assert.ok(emp && !/\/100/.test(emp.state), 'v395: employer card shows the firm name, no health score');
   const ll = cast.find(c => c.role === 'Your landlord');
   assert.ok(ll && ll.name === S.world.entities['person:landlord:flat-a'].name, 'landlord named from roster');
 }

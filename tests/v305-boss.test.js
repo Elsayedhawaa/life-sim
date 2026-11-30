@@ -33,7 +33,7 @@ function worker(seed = 9) {
   const card = castMembers(S).find(c => c.role === 'Your boss');
   assert.ok(card, 'boss card in the cast');
   assert.equal(card.name, 'Hassan Mansour');
-  assert.ok(/health 62\/100/.test(card.state), 'firm health on the card');
+  assert.ok(!/\/100/.test(card.state || ''), 'v395: the firm health score is not shown on the card');
 }
 
 // 2. The story line names the boss.
