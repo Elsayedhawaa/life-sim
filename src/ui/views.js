@@ -6,6 +6,7 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct}from'../systems/economyEngine.js';
+import { commuteMinutes, commuteModes, COMMUTE_LABEL, CITY_INDUSTRIES, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
 import{renderCompliance}from'../systems/companyCompliance.js';
@@ -5534,7 +5535,16 @@ export function renderGettingAroundHtml(S) {
   } else {
     right = `<div style="flex:1;min-width:150px"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITH A CAR</div><div style="font-size:0.82rem;${sub};padding-top:4px">You do not own one. Once you buy one, its fuel, upkeep and insurance show here next to the cost of going without.</div></div>`;
   }
-  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px"><div style="font-weight:800;margin-bottom:2px;${ink}">Getting around</div><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(({ city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' })[S.housing?.settlement] || 'a suburb')}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div></div>`;
+  /* what the car gives: read from the recorded commute and the settlement, no new numbers beyond the 21 working days a month (my round figure) */
+  const where = S.housing?.settlement || 'suburb';
+  const gives = [];
+  const job = S.career?.job, cm = job?.commute;
+  if (S.career?.employed && cm) gives.push(`Your way to work: ${COMMUTE_LABEL[cm.mode]}, about ${cm.minutesEach} minutes each way.`);
+  const busMin = commuteMinutes(S, 'bus'), carMin = commuteMinutes(S, 'car');
+  if (busMin != null && carMin != null && busMin > carMin) { const hrs = Math.round((busMin - carMin) * 2 * 21 / 60); gives.push(`Where you live, a car saves about ${busMin - carMin} minutes each way against the bus, around ${hrs} hours a month on a working month of 21 days.`); }
+  if (where === 'village' || where === 'small_town') gives.push(`${where === 'village' ? 'A village' : 'A small town'} has little city work. A car, with a valid licence, opens ${CITY_INDUSTRIES.slice(0, 5).join(', ')} and media jobs. Without one they are out of reach.`);
+  const givesHtml = `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WHAT A CAR GIVES YOU</div>${gives.length ? gives.map(g => `<div style="font-size:0.82rem;${ink};padding-top:4px">${esc(g)}</div>`).join('') : `<div style="font-size:0.82rem;${sub};padding-top:4px">Where you live, a car does not save you time or open more jobs. What it gives you is the freedom to go where you like.</div>`}</div>`;
+  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px"><div style="font-weight:800;margin-bottom:2px;${ink}">Getting around</div><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(({ city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' })[S.housing?.settlement] || 'a suburb')}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${givesHtml}</div>`;
 }
 
 export function renderGarageHtml(S) {

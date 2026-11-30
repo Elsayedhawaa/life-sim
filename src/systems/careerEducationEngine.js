@@ -1,4 +1,5 @@
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
+import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
 import { payShape, payRatio } from './payShape.js';
 import { familyNameInterviewPoints, internshipReferencePoints } from './familyName.js';
@@ -2023,8 +2024,9 @@ export function describeJobRequirements(S, job) {
   rows.push({
     label: 'Age 18+',
     met: S.player.age >= 18,
-    reason: S.player.age >= 18 ? `You are ${S.player.age}` : `You are ${S.player}, full-time work opens at 18`
+    reason: S.player.age >= 18 ? `You are ${S.player.age}` : `You are ${S.player.age}, full-time work opens at 18`
   });
+  { const r = jobReach(S, job); rows.push({ label: 'Getting there', met: r.met, reason: r.reason }); }
   const workAuth = canLegallyWorkInCurrentCountry(S);
   rows.push({
     label: 'Right to work here',

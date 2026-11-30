@@ -18,3 +18,7 @@ console.log('w398 ok');
 assert.ok(['city_centre', 'suburb', 'small_town', 'village'].includes(s.housing.settlement));
 assert.ok(/You live in/.test(renderGettingAroundHtml(s)));
 console.log('w398 settlement ok');
+assert.ok(/WHAT A CAR GIVES YOU/.test(renderGettingAroundHtml(s)));
+s.housing.settlement = 'village';
+assert.ok(/little city work/.test(renderGettingAroundHtml(s)));
+console.log('w398 gives ok');

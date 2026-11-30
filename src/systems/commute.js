@@ -45,7 +45,7 @@ export function taxiMonthly(S) {
   return Math.round(eraLocalCost(basket, S.country, S.year) * 2.5);
 }
 
-function buildScene(S) {
+export function buildCommuteScene(S) {
   const modes = commuteModes(S);
   const line = m => `${COMMUTE_LABEL[m]}, about ${commuteMinutes(S, m)} minutes each way${m === 'taxi' ? `, ${formatMoney(taxiMonthly(S), S.country)} a month` : ''}`;
   const where = { city_centre: 'in the city centre', suburb: 'in a suburb', small_town: 'in a small town', village: 'in a village' }[settlementOf(S)];
@@ -57,7 +57,7 @@ function buildScene(S) {
   };
   return {
     key: 'commute_choice', baseId: 'commute_choice', maxPerLife: 12, category: 'career', title: 'Getting to Work',
-    text: `You live ${where}, and the job is not next door. Every morning and evening, the way you get there takes a slice of your day. The times below are rough, and they are the same for the whole life: you will feel them in how tired you are.`,
+    text: `You live ${where}, and the job is not next door. Every morning and evening, the way you get there takes a slice of your day. The times below are rough. They hold until you change jobs or move, and you will feel them in how tired you are.`,
     choices: modes.map(m => ({ label: line(m)[0].toUpperCase() + line(m).slice(1), effect: choose(m) })),
   };
 }
@@ -69,7 +69,7 @@ export function tickCommute(S) {
   if (c && c.mode === 'car' && !((S.cars || []).length > 0 && licenceOk(S))) { j.commute = null; }
   if (!j.commute) {
     const pending = S.activeScene?.key === 'commute_choice' || (S.sceneQueue || []).some(x => x && x.key === 'commute_choice');
-    if (!pending && S.player.age >= 16) queueScene(S, buildScene(S));
+    if (!pending && S.player.age >= 16) queueScene(S, buildCommuteScene(S));
     return;
   }
   const total = j.commute.minutesEach * 2;
@@ -79,4 +79,20 @@ export function tickCommute(S) {
   }
   if (total >= 90) S.player.vitals.stress = clamp(S.player.vitals.stress + 1);
   else if (total <= 40) S.player.vitals.stress = clamp(S.player.vitals.stress - 1);
+}
+
+/* v393 JOB REACH. DESIGN CALL (mine, disclosed): the life holds no map and no per-job address, so reach is read from two recorded
+   things only: where you live (S.housing.settlement) and the job's industry. Work in these industries is mostly found in cities,
+   so from a village or a small town you need a car to take it (the bus is too slow to do every day). Everything else, retail,
+   hospitality, teaching, health care and the rest, is treated as available locally. The list is my judgement, not a statistic.
+   Living in a city centre or a suburb, or owning a car with a valid licence, removes the limit. */
+export const CITY_INDUSTRIES = ['tech', 'software', 'finance', 'banking', 'law', 'consulting', 'media'];
+export function jobReach(S, job) {
+  const where = settlementOf(S);
+  const far = where === 'village' || where === 'small_town';
+  const cityWork = CITY_INDUSTRIES.includes(String(job?.industry || '').toLowerCase());
+  const hasCar = (S.cars || []).length > 0 && licenceOk(S);
+  if (!far || !cityWork) return { met: true, reason: far ? 'Work like this is found near where you live' : 'Within reach of where you live' };
+  if (hasCar) return { met: true, reason: 'Work like this is in the city, and your car gets you there' };
+  return { met: false, reason: `Work like this is mostly in the city. From ${where === 'village' ? 'a village' : 'a small town'} you would need a car to reach it` };
 }
