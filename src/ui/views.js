@@ -2838,6 +2838,27 @@ function jobReqIcon(state) {
   const path = { met: 'M5 10.5l3.2 3.2L15 6.8', missing: 'M10 15V5M5.8 9.2L10 5l4.2 4.2', blocked: 'M6 6l8 8M14 6l-8 8' }[state];
   return `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex:none"><circle cx="10" cy="10" r="9" fill="${c}" fill-opacity="0.14" stroke="${c}" stroke-width="1.4"/><path d="${path}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
+/* v398 EXAM CARD. DESIGN CALL (mine): language exams and licensing boards share one cream paper card. The left icon is the status
+   (green check once held, red cross when blocked, none-needed shows an amber arrow when the exam can be sat now), then title, a line of facts,
+   figures for fee and validity, a Requirements list with green or red rows, and the button. Facts, fees and lock reasons are the engine's own. */
+function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn }) {
+  const ink = 'color:#141413', sub = 'color:#524C43', lab = `font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${sub}`;
+  const state = held ? 'met' : lock ? 'blocked' : 'missing';
+  const chip = held ? ['#2F6B4F', heldText] : lock ? ['#B03A2E', 'LOCKED'] : ['#2F6B4F', 'OPEN'];
+  const reqRows = reqs.map(r => `<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12)">${jobReqIcon(r.met ? 'met' : 'blocked')}<div style="${ink};font-size:0.8rem;font-weight:600">${esc(r.text)}</div></div>`).join('');
+  const fig = ([l, v]) => `<div><div style="${lab}">${l}</div><div class="mono" style="${ink};font-weight:800;font-size:0.88rem">${v}</div></div>`;
+  return `<div class="item-row exam-card" style="display:block;margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%">
+    <div class="item-row-main" style="display:block">
+      <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between">
+        <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${jobReqIcon(state)}<div style="min-width:0"><div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.2">${esc(title)}</div><div style="${sub};font-size:0.78rem;line-height:1.35">${facts}</div></div></div>
+        <span style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;border:1.4px solid ${chip[0]};color:${chip[0]};white-space:nowrap">${esc(chip[1])}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(${figs.length},1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14)">${figs.map(fig).join('')}</div>
+      ${reqs.length ? `<details><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${reqRows}</details>` : ''}
+    </div>
+    ${btn ? `<div style="padding-top:10px;text-align:right">${btn}</div>` : ''}
+  </div>`;
+}
 function jobBenefitIcon(kind) {
   const p = { leave: 'M5 6.5h14v12H5zM5 10.5h14M9 4.5v3M15 4.5v3', sick: 'M12 5v14M5 12h14', pension: 'M12 5a7 7 0 100 14 7 7 0 000-14zM12 8.5v7M9.8 10.2c0-1 1-1.5 2.2-1.5s2.2.6 2.2 1.5-1 1.3-2.2 1.6-2.2.6-2.2 1.6 1 1.5 2.2 1.5 2.2-.5 2.2-1.5', perk: 'M12 4.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2-3.8-3.6 5.2-.7z', health: 'M12 20s-7-4.4-7-9.7A4 4 0 0112 8a4 4 0 017 2.3C19 15.6 12 20 12 20z' }[kind] || '';
   return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="${p}" fill="none" stroke="#141413" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -3311,15 +3332,13 @@ function renderEduAndLicensingHtml(S) {
           /* v2.7 — same rule as scholarships: no live button that leads to a
              refusal; a fee the player cannot pay says so. */
           const lock = held ? null : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
-          return `
-            <div class="item-row">
-              <div class="item-row-main">
-                <strong>${esc(ex.label)}</strong>
-                <span>Certifies: <strong>${esc(ex.lang)}</strong> · Fee: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong> · Valid ${ex.validityYears} yrs</span>
-              </div>
-              ${held ? '<span class="hud-pill">✓ Certified</span>' : lock ? `<span class="hud-pill">${esc(lock)}</span>` : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit Exam</button>`}
-            </div>
-          `;
+          return examCardHtml({
+            title: ex.label, facts: `Certifies ${esc(ex.lang)}`,
+            figs: [['FEE', `<span class="mono" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`], ['VALID FOR', ex.validityYears >= 50 ? 'No expiry' : `${ex.validityYears} yrs`]],
+            reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: `Fee in cash: you hold ${formatMoney(S.money.cash || 0, S.country)}` }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }],
+            held, heldText: 'CERTIFIED', lock,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit Exam</button>`,
+          });
         }).join('')}
       </div>
 
@@ -3340,15 +3359,19 @@ function renderEduAndLicensingHtml(S) {
             : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month?'Already sat this board this month'
             : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}`
             : null;
-          return `
-            <div class="item-row">
-              <div class="item-row-main">
-                <strong>${esc(lic.label)}</strong>
-                <span>${lic.reqDegree ? `Req: ${degreeLabel(lic.reqDegree)}` : 'Open'}${lic.reqLang ? ` + ${lic.reqLang}` : ''} · Fee: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong>${tier1 ? ' · ★ Tier-1 UK/US Exam Exempt!' : ''}</span>
-              </div>
-              ${held ? '<span class="hud-pill">✓ Licensed</span>' : lock ? `<span class="hud-pill">${esc(lock)}</span>` : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit Board</button>`}
-            </div>
-          `;
+          const degOk = !lic.reqDegree || S.education.degrees.includes(lic.reqDegree);
+          const langOk = !lic.reqLang || hasCurrentLanguage(S, new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+          const reqs = held ? [] : [
+            ...(lic.reqDegree ? [{ met: degOk, text: `${degreeLabel(lic.reqDegree)} degree` }] : []),
+            ...(lic.reqLang ? [{ met: langOk, text: `Current ${lic.reqLang}` }] : []),
+            { met: (S.money.cash || 0) >= fee, text: `Fee in cash: you hold ${formatMoney(S.money.cash || 0, S.country)}` },
+          ];
+          return examCardHtml({
+            title: lic.label, facts: `${lic.reqDegree || lic.reqLang ? 'Needs ' + [lic.reqDegree ? `a ${degreeLabel(lic.reqDegree)} degree` : '', lic.reqLang ? `current ${lic.reqLang}` : ''].filter(Boolean).join(' and ') : 'Open to anyone'}${tier1 ? ' · Tier-1 UK or US licence: exam exempt' : ''}`,
+            figs: [['FEE', `<span class="mono" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`]],
+            reqs, held, heldText: 'LICENSED', lock,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit Board</button>`,
+          });
         }).join('')}
       </div>
     ` : ''}
