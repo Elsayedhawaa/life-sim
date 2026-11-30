@@ -1657,6 +1657,12 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
     : isSport && body !== 'cabrio' && h % 2 === 0
     ? `<polygon points="18,46 12,39 24,40 24,46" fill="${paintHex}" stroke="${ink}" stroke-width="1.3"/>`
     : '';
+  /* v402 - class-scaled length. The catalog carries no dimensions, so the
+     ONLY honest per-model proportion signal is the class field: an econ
+     hatch is drawn shorter than an exec sedan. Length scale around the
+     centre, ink strokes kept uniform. BY CLASS, not true per-model. */
+  const CLASS_LEN = { econ: 0.92, compact: 0.96, mid: 1.0, exec: 1.06, full: 1.06, lux: 1.08, luxury: 1.08, premium: 1.08, sport: 1.0, hyper: 1.02, suv: 1.04, truck: 1.06, minivan: 1.05, van: 1.08 };
+  const lenF = CLASS_LEN[String(car?.class || '').toLowerCase()] || 1.0;
   const spokeCount = isSport ? 5 : (h % 2 === 0 ? 6 : 8);
   const renderWheel = cx => `
     <circle cx="${cx}" cy="64" r="12.5" fill="#1F2937" stroke="${ink}" stroke-width="1.8"/>
@@ -1667,17 +1673,20 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
     }).join('')}
   `;
 
-  return `
-    <svg viewBox="0 0 200 84" width="${width}" height="${Math.round(width * 0.42)}" role="img" aria-label="${escAttr((car?.brandName || '') + ' ' + (car?.model || 'Car'))}">
+  const inner = `
       <ellipse cx="100" cy="70" rx="84" ry="7" fill="rgba(0,0,0,0.12)"/>
       ${roofAddon}
       ${extra}
-      <path d="${bodyPath}" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="${glassPath}" fill="#BAE6FD" stroke="${ink}" stroke-width="1.4"/>
-      <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${ink}" stroke-width="1"/>
-      <rect x="${rearX}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1"/>
+      <path d="${bodyPath}" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <path d="${glassPath}" fill="#BAE6FD" stroke="${ink}" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+      <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${ink}" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <rect x="${rearX}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1" vector-effect="non-scaling-stroke"/>
       ${renderWheel(52)}
       ${renderWheel(148)}
+  `;
+  return `
+    <svg viewBox="0 0 200 84" width="${width}" height="${Math.round(width * 0.42)}" role="img" aria-label="${escAttr((car?.brandName || '') + ' ' + (car?.model || 'Car'))}">
+      ${lenF === 1 ? inner : `<g transform="matrix(${lenF},0,0,1,${(100 - 100 * lenF).toFixed(2)},0)">${inner}</g>`}
     </svg>
   `;
 }
