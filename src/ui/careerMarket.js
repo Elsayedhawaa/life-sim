@@ -8,6 +8,7 @@
    it never computes.
    ========================================================================== */
 
+import { getLadderForJob } from '../systems/careerEducationEngine.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { computePayslip } from '../data/economy.js';
 import {
@@ -91,6 +92,7 @@ function renderOfferHtml(S) {
         <div><strong>${esc(offer.recruiterName)}</strong>, a recruiter, wants you for <strong>${esc(offer.title)}</strong> at <strong>${esc(offer.employer)}</strong>.</div>
         ${offer.achievementLabel ? `<div style="margin-top:4px">They called because of your <strong>${esc(offer.achievementLabel)}</strong>, visible work brings the calls.</div>` : ''}
         <div style="margin-top:4px">Pay: gross <strong class="mono">${esc(formatMoney(offer.monthlyGross, S.country))}</strong>/mo (${raise > 0 ? `+${esc(formatMoney(raise, S.country))}/mo over your ${esc(formatMoney(job.monthlyGross, S.country))}` : 'no raise'}), net <strong class="mono text-good">${esc(formatMoney(slip.net, S.country))}</strong>/mo after tax and social insurance${currentSlip ? ` (you take home ${esc(formatMoney(currentSlip.net, S.country))} now)` : ''}.</div>
+        ${(() => { /* v396: say why the offer can differ from the listing card for the same title. The offer is built from YOUR pay (the rung step plus a 12 to 30% premium for changing employer); the card shows the market rate for the rung. */ const l = getLadderForJob(S), r = l && l.next && l.next.title === offer.title ? l.next : null; return r && Number.isFinite(r.pay) && Math.round(r.pay) !== Math.round(offer.monthlyGross) ? `<div class="muted" style="margin-top:4px">How this was priced: your pay now, the step up to ${esc(offer.title)}, and a premium for changing employer. The job market lists that title at about ${esc(formatMoney(r.pay, S.country))}/mo gross, so the two can differ.</div>` : ''; })()}
         <div style="margin-top:4px">The trade-offs, stated plainly:</div>
         ${offer.tradeoffs.map(t => `<div class="muted" style="margin-left:12px">• ${esc(t.text)}</div>`).join('')}
       </div>

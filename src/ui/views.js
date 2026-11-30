@@ -2954,7 +2954,7 @@ function renderJobContractHtml(S, job, cObj) {
       ${row('SICK DAYS', `<strong>${ct.rules.sickDaysPaid > 0 ? `${ct.rules.sickDaysPaid} paid days a year` : 'No paid sick days by law here'}</strong>`, ct.rules.sickDaysPaid > 0 ? '' : 'Sick days come out of your leave or go unpaid.')}
       ${row('END OF SERVICE', eosValue, '')}${eosNote ? `<div style="padding:0 0 4px 104px">${eosNote}</div>` : ''}
       ${row('SHIFT', `<strong>${esc(ct.shift)}</strong>`, '')}
-      ${row('TEAM', `<strong>${esc(ct.location)}</strong>${ct.manager ? `. Manager: <strong>${esc(ct.manager)}</strong>` : ''}. ${ct.colleagues > 0 ? `${ct.colleagues} colleague${ct.colleagues === 1 ? '' : 's'} on file` : 'No colleagues on file yet'}.`, '')}
+      ${row('TEAM', `<strong>${ct.colleagues > 0 ? `${ct.colleagues} colleague${ct.colleagues === 1 ? '' : 's'} on file` : 'No colleagues on file yet'}</strong>${ct.manager ? `. Your manager is <strong>${esc(ct.manager)}</strong>` : '. No manager on file'}.`, '')}
     </div>
   `;
 }

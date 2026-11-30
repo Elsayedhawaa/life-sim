@@ -2,6 +2,7 @@ import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
 import { payShape, payRatio } from './payShape.js';
+import { sectorOf } from '../ui/jobIcons.js';
 import { familyNameInterviewPoints, internshipReferencePoints } from './familyName.js';
 import{recordCivilLoss}from'./civilClaims.js';
 import{careerHours}from'./careerSchedule.js';
@@ -1591,15 +1592,7 @@ export function getJobContract(S) {
   const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on probation' : 'Permanent contract';
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
-  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : industry === 'aviation'
-    ? 'Rostered flying duties, variable days, nights and layovers (about 75–90 flying hours a month)'
-    : (industry === 'medicine' || industry === 'nursing' || job.track === 'medicine' || job.track === 'nursing')
-    ? 'Rotating shifts, days, nights and on-call weekends'
-    : job.track === 'teaching'
-    ? 'School day, term-time, holidays follow the school calendar'
-    : (industry === 'retail' || industry === 'hospitality')
-    ? 'Shift work, evenings and weekends included'
-    : `Office hours, ${rules.weeklyHours} hours a week`;
+  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, rules.weeklyHours);
   /* v395: the team line shows ONLY people on file. The old team size was a hash of employer and title and the direct-report count was a
      guess from the job level; neither is data, so both are gone. */
   const colleagues = (S.relations?.colleagueIds || []).filter(id => S.people?.[id]?.alive && S.people[id].role === 'colleague').length;
@@ -2084,6 +2077,22 @@ const INDUSTRY_DUTY_LINES = {
   business: 'Reports, meetings, and hitting the month’s numbers.'
 };
 
+/* v396 SHIFT WORDING BY TRACK. DESIGN CALL (mine): the contract said "Office hours" for pilots and the listing used the loose industry bucket.
+   One function, keyed by the real track id first (through the sector map the icons use), then the industry bucket. The wording is
+   descriptive of how that kind of job is rostered, not a statistic. */
+export function shiftFor(trackId, industry, weeklyHours) {
+  const sector = sectorOf(trackId);
+  if (sector === 'aviation') return 'Rostered flying duties: variable days, nights, early starts and layovers';
+  if (['dentistry', 'psychology', 'veterinary', 'physiotherapy'].includes(trackId)) return 'Clinic hours, appointments through the day';
+  if (sector === 'hospital') return 'Rotating shifts: days, nights and on-call weekends';
+  if (sector === 'pharmacy') return 'Counter and dispensary hours, some evenings and weekends';
+  if (sector === 'teaching') return trackId === 'academia' ? 'Teaching and research hours, mostly weekdays' : 'School day, term-time; holidays follow the school calendar';
+  if (sector === 'retail' || sector === 'hospitality' || trackId === 'last_mile_delivery_ops') return 'Shift work, evenings and weekends included';
+  if (sector === 'transport') return 'Rostered shifts, including early starts and weekends';
+  if (sector === 'trades') return 'Workshop or site hours, weekdays';
+  if (weeklyHours) return `Office hours, ${weeklyHours} hours a week`;
+  return jobShiftLabel(industry);
+}
 function jobShiftLabel(industry) {
   const ind = String(industry || '');
   if (/medic|nurs|health/.test(ind)) return 'Shift work, including nights and weekends';
@@ -2137,7 +2146,7 @@ export function describeJobOffer(S, job) {
     trackExp,
     contract: `Permanent, full-time, ${contract.probationMonths} months' probation`,
     hoursPerWeek: contract.weeklyHours,
-    shift: jobShiftLabel(track.industry),
+    shift: shiftFor(job.track, track.industry),
     location: cObj.name,
     /* v2.18 purge — only the pension stays per listing (its amounts
        vary with the salary). Medical cover, sick leave and the

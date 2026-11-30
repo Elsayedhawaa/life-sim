@@ -231,6 +231,16 @@ export function companyCauseRows(S, c) {
     rows.push({ label: 'The world around it', detail: 'No world event is moving business conditions right now.' });
   }
   rows.push({ label: 'Direction of travel', detail: `Each month the firm's standing moves about 15% of the way toward what current conditions support. Today it is ${companyStatusLabel(c.health).toLowerCase()}.` });
+  /* v396: say plainly what the firm's condition does to the player's own job (the rules in tickCompaniesMonthly below). */
+  if (!c.dead) {
+    const h = c.health;
+    const risk = h < 35 ? Math.round(((35 - h) / 35) * 25) : 0;
+    rows.push({ label: 'What it means for your job', detail: h >= 45
+      ? 'Nothing to worry about now. A firm in this shape does not cut staff.'
+      : h >= 35
+      ? 'You get a warning in the journal, but no one is being let go yet.'
+      : `Each month there is about a ${risk}% chance the firm cuts your role (once you have been there 3 months). If it stays in serious trouble for six months in a row it folds and everyone is let go.` });
+  }
   if (c.monthsLow > 0 && !c.dead) rows.push({ label: 'How close to the edge', detail: `${c.monthsLow} month${c.monthsLow === 1 ? '' : 's'} in serious trouble. Six straight months like that and the firm folds.` });
   if (c.dead) rows.push({ label: 'Folded', detail: `The firm shut down in ${c.deathYear}. It no longer appears in job searches.` });
   return rows;
