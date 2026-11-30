@@ -3380,3 +3380,10 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .exam-card .muted { color: #524C43; }
 .exam-card .text-good { color: #2F6B4F; }
 .exam-card .text-bad { color: #B03A2E; }
+/* v401: buttons, disabled buttons and the lock-reason chip on the cream cards read ink on paper in Dark too (the Dark theme rules for these are pale on cream, about 1.6 to 1.8:1). */
+#app[data-theme="dark"] .exam-card .btn, #app[data-theme="dark"] .gig-card .btn, #app[data-theme="dark"] .job-act-card .btn { background: #FCF9F2; color: #141413; border: 1.5px solid #141413; }
+#app[data-theme="dark"] .exam-card .btn-primary, #app[data-theme="dark"] .gig-card .btn-primary, #app[data-theme="dark"] .job-act-card .btn-primary { background: #141413; color: #FCF9F2; border-color: #141413; }
+#app[data-theme="dark"] .exam-card .btn:disabled, #app[data-theme="dark"] .gig-card .btn:disabled, #app[data-theme="dark"] .job-act-card .btn:disabled { background: #E9E3D6; color: #4A443A; border: 1.5px dashed #6B645A; opacity: 1; }
+.exam-card .btn { border: 1.5px solid #141413; }
+.exam-card .btn:disabled, .job-act-card .btn:disabled { background: #E9E3D6; color: #4A443A; border: 1.5px dashed #6B645A; opacity: 1; }
+.exam-card .lock-reason, .job-act-card .lock-reason, #app[data-theme="dark"] .exam-card .lock-reason, #app[data-theme="dark"] .job-act-card .lock-reason { background: #F6E3DF; color: #7A2A20; border: 1.5px solid #B03A2E; }
