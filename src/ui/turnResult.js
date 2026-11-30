@@ -179,23 +179,53 @@ export function renderTurnResultCardHtml(S, uiState) {
   if (!r) return '';
   const rc = r.country || S.country;
 
-  const moneyBits = [];
+  /* THE GAZETTE (W121): the turn card is the front page of a newspaper that
+     reports only this life. Every figure and line still comes from
+     buildTurnResult (the recorded journal and ledger); this is presentation
+     only. GAME DESIGN CALLS (mine, unsourced):
+     - "The Gazette" is an invented, generic masthead. It is never
+       place-named, so it cannot be mistaken for a real paper.
+     - The dateline prints recorded state only: city, country, month/year.
+       No weekday: the game does not track one, and printing one would be
+       invented precision.
+     - r.title (pacing, age, why a skip stopped early) becomes the small
+       kicker line; the masthead owns place and date.
+     - The oldest new journal line of the turn is the headline; the rest
+       run as briefs, two columns on wide screens. Every line still passes
+       countryLevelNarrative, verbatim journal text as before.
+     - The cash block becomes "The Markets"; currency conversions are
+       "Currency desk" notes inside it. The numbers do not change.
+     - Fraunces (--font-display, vendored for the storybook theme) sets the
+       masthead and headline; body text keeps the UI font. */
+  const dateline = [S.city, getCountry(rc).name].filter(Boolean).join(', ');
+  const issueDate = S.pacing === 'monthly'
+    ? `${MONTH_NAMES[(S.month - 1) % 12]} ${S.year}`
+    : `The Year ${S.year}`;
+
+  const headline = r.storyLines.length ? countryLevelNarrative(r.storyLines[0], S) : '';
+  const briefs = r.storyLines.slice(1);
+
+  const marketsInner = [];
   if (r.cashDelta !== 0 || r.moneyLines.length > 0 || (r.fxLines || []).length) {
     const netCls = r.cashDelta > 0 ? 'text-good' : r.cashDelta < 0 ? 'text-bad' : '';
     const netTxt = r.cashDelta === 0 ? '±0' : signedMoney(r.cashDelta, rc);
     const shown = r.moneyLines.slice(0, 6);
     const more = r.moneyLines.length - shown.length;
-    moneyBits.push(`
-      <div class="trc-money">
-        ${(r.fxLines || []).length ? `<div class="muted">Currency conversion (not a cost)</div><ul class="trc-lines">${r.fxLines.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
-        ${r.cashDelta !== 0 || r.moneyLines.length || !(r.fxLines || []).length ? `<div class="muted">Cash change</div>
-        <div class="trc-net mono ${netCls}">${esc(netTxt)}</div>` : ''}
-        ${shown.length ? `<ul class="trc-lines">
-          ${shown.map(l => `<li><span>${esc(l.label)}</span><span class="mono ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, rc))}</span></li>`).join('')}
-          ${more > 0 ? `<li class="muted">and ${more} more movement${more === 1 ? '' : 's'}</li>` : ''}
-        </ul>` : ''}
-      </div>`);
+    marketsInner.push(`
+      ${(r.fxLines || []).length ? `<div class="muted">Currency desk — conversion, not a cost</div><ul class="trc-lines">${r.fxLines.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
+      ${r.cashDelta !== 0 || r.moneyLines.length || !(r.fxLines || []).length ? `<div class="muted">Cash change</div>
+      <div class="trc-net mono ${netCls}">${esc(netTxt)}</div>` : ''}
+      ${shown.length ? `<ul class="trc-lines">
+        ${shown.map(l => `<li><span>${esc(l.label)}</span><span class="mono ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, rc))}</span></li>`).join('')}
+        ${more > 0 ? `<li class="muted">and ${more} more movement${more === 1 ? '' : 's'}</li>` : ''}
+      </ul>` : ''}`);
   }
+  if (S.player.age >= 18) {
+    marketsInner.push(`<div class="trc-note">Cash on hand: <strong class="mono ${r.cashBalance < 0 ? 'text-bad' : ''}">${esc(formatMoney(num(r.cashBalance), rc))}</strong></div>`);
+  }
+  const marketsBit = marketsInner.length
+    ? `<div class="gz-markets"><div class="gz-box-label">The Markets</div>${marketsInner.join('')}</div>`
+    : '';
 
   const vitalsBit = r.vitalDeltas.length
     ? `<div class="trc-vitals">${r.vitalDeltas.map(v =>
@@ -205,9 +235,6 @@ export function renderTurnResultCardHtml(S, uiState) {
   const extraChanges = [...(r.skillDeltas || []), ...(r.relationshipDeltas || [])];
   const extraBit = extraChanges.length
     ? `<details class="trc-details" ${r.kind === 'choice' ? 'open' : ''}><summary>Skills & relationships (${extraChanges.length})</summary><div class="trc-vitals">${extraChanges.map(item => `<span class="trc-chip ${item.delta > 0 ? 'text-good' : 'text-bad'}">${esc(item.label)} ${item.delta > 0 ? '+' : '−'}${Math.abs(item.delta)}</span>`).join('')}</div></details>`
-    : '';
-  const storyBit = r.storyLines.length
-    ? `<div class="trc-story">${r.storyLines.map(t => `<div class="trc-story-line">${esc(countryLevelNarrative(t, S))}</div>`).join('')}</div>`
     : '';
 
   const quiet = r.cashDelta === 0 && !r.vitalDeltas.length && !r.storyLines.length && !extraChanges.length && !r.sceneWaiting && !r.gameOver;
@@ -227,16 +254,19 @@ export function renderTurnResultCardHtml(S, uiState) {
   if (quiet) noteBits.push(`<div class="trc-note muted">A quiet one. Nothing changed.</div>`);
 
   return `
-    <section class="turn-result-card" role="status" aria-live="polite">
-      <div class="trc-head">
-        <div class="trc-title">${esc(r.title)}</div>
-        <button type="button" class="trc-close" data-action="dismiss-turn-result" aria-label="Dismiss">×</button>
-      </div>
-      ${moneyBits.join('')}
-      ${S.player.age >= 18 ? `<div class="trc-note">Cash left: <strong class="mono ${r.cashBalance < 0 ? 'text-bad' : ''}">${esc(formatMoney(num(r.cashBalance), rc))}</strong></div>` : ''}
+    <section class="turn-result-card gazette" role="status" aria-live="polite">
+      <header class="gz-masthead">
+        <div class="gz-topline"><span>${esc(dateline)}</span><span>${esc(issueDate)}</span></div>
+        <div class="gz-name">The Gazette</div>
+        <div class="gz-rule" aria-hidden="true"></div>
+      </header>
+      <button type="button" class="trc-close gz-close" data-action="dismiss-turn-result" aria-label="Dismiss">×</button>
+      <div class="gz-kicker">${esc(r.title)}</div>
+      ${headline ? `<h3 class="gz-headline">${esc(headline)}</h3>` : ''}
+      ${briefs.length ? `<div class="gz-briefs">${briefs.map(t => `<div class="trc-story-line">${esc(countryLevelNarrative(t, S))}</div>`).join('')}</div>` : ''}
+      ${marketsBit}
       ${vitalsBit}
       ${extraBit}
-      ${storyBit}
       ${noteBits.join('')}
     </section>`;
 }

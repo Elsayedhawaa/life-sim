@@ -1482,23 +1482,40 @@ html[data-theme="dark"],
    rule hangs off <html> instead. Light text on near-black: 16.6:1. */
 html[data-theme="dark"] .toast-banner { background: #0F0D0B; color: var(--ink-main); }
 
-/* ---------- TURN RESULT CARD ---------- */
+/* ---------- TURN RESULT CARD: THE GAZETTE (W121) ----------
+   The card is the front page of a newspaper that reports only this life.
+   DESIGN CALLS (mine, unsourced): the masthead name "The Gazette" is
+   invented and generic, never place-named, so it cannot read as a real
+   paper; the dateline prints recorded state only (city, country,
+   month/year - no weekday, the game tracks none); Fraunces
+   (--font-display, vendored for the storybook theme) sets the masthead
+   and headline while body text keeps the UI font. */
 .turn-result-card {
   background: var(--bg-card);
   border: 1px solid var(--line-strong);
-  border-left: 4px solid var(--brand-navy);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-elevated);
-  padding: 12px 14px;
+  padding: 14px 18px 12px;
   margin: 10px 0 12px;
   animation: trc-pop 0.28s ease-out;
+  position: relative;
 }
 @keyframes trc-pop {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.trc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.trc-title { font-weight: 800; font-size: 0.95rem; }
+.gz-topline { display: flex; justify-content: space-between; gap: 8px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-secondary); padding-right: 40px; }
+.gz-name { font-family: var(--font-display); font-weight: 900; font-size: 2rem; text-align: center; letter-spacing: 0.02em; line-height: 1.1; margin: 2px 0 4px; }
+.gz-rule { border-top: 1px solid var(--line-strong); border-bottom: 3px double var(--line-strong); height: 5px; margin-bottom: 8px; }
+.gz-close { position: absolute; top: 6px; right: 8px; }
+.gz-kicker { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-secondary); margin: 2px 0 4px; }
+.gz-headline { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.25; margin: 2px 0 6px; }
+.gz-briefs { columns: 2; column-gap: 24px; font-size: 0.88rem; }
+.gz-briefs .trc-story-line { break-inside: avoid; }
+.gz-markets { margin-top: 10px; border: 1px solid var(--line-strong); border-radius: 2px; padding: 8px 12px 2px; }
+.gz-box-label { display: flex; align-items: center; gap: 10px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-secondary); margin-bottom: 4px; }
+.gz-box-label::before, .gz-box-label::after { content: ""; flex: 1; border-top: 1px solid var(--line-soft); }
+.gazette .trc-chip { background: transparent; border: 1px solid var(--line-soft); border-radius: 2px; }
 .trc-close { background: none; border: 0; font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--ink-secondary); padding: 0 4px; }
 .trc-net { font-size: 1.35rem; font-weight: 800; margin-top: 6px; }
 .trc-lines { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.85rem; }
@@ -1509,6 +1526,10 @@ html[data-theme="dark"] .toast-banner { background: #0F0D0B; color: var(--ink-ma
 .trc-story-line { padding: 3px 0; }
 .trc-note { margin-top: 8px; font-size: 0.85rem; font-weight: 700; }
 html[data-theme="dark"] .turn-result-card { background: #1b1814; }
+@media (max-width: 600px) {
+  .gz-name { font-size: 1.45rem; }
+  .gz-briefs { columns: 1; }
+}
 
 /* Keep amounts together on narrow phones, let the description wrap. */
 .trc-lines li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
