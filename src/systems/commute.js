@@ -89,7 +89,7 @@ export function tickCommute(S) {
 export const CITY_INDUSTRIES = ['tech', 'software', 'finance', 'banking', 'law', 'consulting', 'media'];
 /* v393 DESIGN CALL (mine, tuning, not statistics): real job records carry a track id, and the industry field is a loose bucket
    ('consulting' covers many unrelated tracks), so job reach reads the track. These are the tracks whose work is mostly in cities. */
-export const CITY_TRACKS = new Set(['software', 'finance', 'law', 'business', 'investment', 'consulting', 'product', 'tech', 'analytics', 'data_science', 'cybersecurity', 'product_design', 'qa_engineering', 'media', 'media_film', 'islamic_finance', 'quant_risk', 'international_arb', 'diplomacy_policy', 'web_development', 'ecommerce_operations', 'cybersecurity_analyst', 'legacy_mainframe', 'legacy_pc_support', 'real_estate_dev']);
+export const CITY_TRACKS = new Set(['software', 'finance', 'accounting', 'law', 'prosecutor', 'business', 'investment', 'consulting', 'product', 'tech', 'analytics', 'data_science', 'data_analyst', 'cybersecurity', 'cybersecurity_analyst', 'product_design', 'qa_engineering', 'web_development', 'mobile_app_development', 'cloud_devops_engineer', 'ai_automation', 'ai_ml', 'ecommerce_operations', 'ecommerce_growth', 'social_media_management', 'digital_content_creator', 'media', 'media_film', 'islamic_finance', 'sovereign_pe', 'fintech_product', 'quant_risk', 'international_arb', 'diplomacy_policy', 'legacy_mainframe', 'legacy_pc_support']);
 export function jobReach(S, job) {
   const where = settlementOf(S);
   /* design call (parent, v393): only villages are cut off from city work; small towns reach it by bus. */
@@ -113,7 +113,7 @@ export function buildSettleScene(S) {
   };
   return {
     key: 'settle_choice', baseId: 'settle_choice', maxPerLife: 6, category: 'housing', title: 'Where to Live',
-    text: `You have moved to ${S.city}. Before you look for work, you decide what kind of place to live in. ${S.country === 'sgp' ? 'Singapore is one city, so the choice is the centre or a suburb.' : 'A village has few buses and few city jobs. The city centre is busy and closer to work.'}`,
+    text: `You have moved to ${/^(United|Netherlands)/.test(getCountry(S.country).name) ? 'the ' : ''}${getCountry(S.country).name}. Before you look for work, you decide what kind of place to live in. ${S.country === 'sgp' ? 'Singapore is one city, so the choice is the centre or a suburb.' : 'A village has few buses and few city jobs. The city centre is busy and closer to work.'}`,
     choices: Object.keys(SETTLE_LABEL).filter(k => S.country !== 'sgp' || k === 'city_centre' || k === 'suburb').map(k => ({ label: SETTLE_LABEL[k], effect: pick(k) })),
   };
 }

@@ -27,3 +27,7 @@ for (const t of ['software', 'finance', 'law', 'business', 'investment', 'tech']
 for (const t of ['entry', 'nursing', 'teaching', 'trades']) { s = mk('village'); assert.equal(jobReach(s, { track: t }).met, true, 'village keeps local ' + t); }
 s = mk('small_town'); assert.equal(jobReach(s, { track: 'finance' }).met, true, 'small towns reach city work by bus');
 console.log('w399 tracks ok');
+{ const { createNewLifeState: c2, ensureExtendedState: e2 } = await import('../src/core/schema.js'); const { getMergedCareerTracks } = await import('../src/systems/careerEducationEngine.js'); const { CITY_TRACKS } = await import('../src/systems/commute.js');
+  const real = new Set(); for (const y of [1900, 1950, 1980, 2000, 2026]) for (const k of Object.keys(getMergedCareerTracks(y))) real.add(k); for (const id of CITY_TRACKS) assert.ok(real.has(id), 'CITY_TRACKS id is a real track: ' + id);
+  for (const id of ['data_analyst', 'ai_automation', 'mobile_app_development', 'ecommerce_growth', 'cybersecurity_analyst', 'web_development', 'legacy_pc_support', 'product', 'product_design', 'business', 'finance', 'investment', 'international_arb', 'diplomacy_policy']) assert.ok(CITY_TRACKS.has(id), id + ' is city work');
+  console.log('w399 real track ids ok'); }
