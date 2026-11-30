@@ -1,11 +1,11 @@
-// w414 - v402: silhouette length scales with the catalog class field (the
+// w416 - v402: silhouette length scales with the catalog class field (the
 // only dimension-honest signal the catalog carries). Same body, different
 // class must draw differently; same inputs must be deterministic; unknown or
 // missing class falls back to the unscaled shape.
 import assert from 'node:assert/strict';
 import { renderCarShowroomSvg } from '../src/ui/visualEngine3d.js';
 
-const base = { id: 'w414', body: 'sedan', brandName: 'Test', model: 'Sedan' };
+const base = { id: 'w416', body: 'sedan', brandName: 'Test', model: 'Sedan' };
 const econ = renderCarShowroomSvg({ ...base, class: 'econ' }, '#345', 200);
 const compact = renderCarShowroomSvg({ ...base, class: 'compact' }, '#345', 200);
 const mid = renderCarShowroomSvg({ ...base, class: 'mid' }, '#345', 200);
@@ -31,4 +31,4 @@ for (const cls of classes) {
 }
 /* ink strokes stay uniform under scaling */
 assert.ok(econ.includes('vector-effect="non-scaling-stroke"'), 'strokes protected from the scale');
-console.log('w414 ok -', classes.length, 'catalog classes render');
+console.log('w416 ok -', classes.length, 'catalog classes render');

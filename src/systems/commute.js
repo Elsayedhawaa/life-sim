@@ -1,3 +1,4 @@
+import { carUsable } from './carBreakdowns.js';
 /* ============================================================================
    v393 GETTING TO WORK
    A one-time choice per job: walk, bus, your own car, or taxis. The choice and the
@@ -55,7 +56,7 @@ export function commuteModes(S) {
   const out = [];
   for (const m of ['walk', 'bus', 'car', 'taxi']) {
     if (commuteMinutes(S, m) == null) continue;
-    if (m === 'car' && !((S.cars || []).length > 0 && licenceOk(S))) continue;
+    if (m === 'car' && !((S.cars || []).some(c => carUsable(S, c)) && licenceOk(S))) continue; /* a car left broken in the drive is not a way to work this month */
     out.push(m);
   }
   return out;

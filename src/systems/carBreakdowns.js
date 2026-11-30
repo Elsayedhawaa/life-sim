@@ -44,23 +44,31 @@ export function buildBreakdownScene(S, carId) {
     text: `Your ${car.name} stopped on the way home and would not start again. The garage looked at it and gave you three ways forward.`,
     choices: [
       { label: `Repair it properly, ${money(cost)}`, available: () => S.money.cash >= cost, effect: st => {
-        pay(st, cost, `Repair on ${car.name}`); car.condition = clamp((car.condition ?? 95) + 10, 20, 100); car.patchedUntil = 0;
+        pay(st, cost, `Repair on ${car.name}`); car.condition = clamp((car.condition ?? 95) + 10, 20, 100); car.patchedUntil = 0; car.brokenUntil = 0;
         recordJournalCapped(st, 'car_repair', [`The ${car.name} was repaired properly for ${money(cost)}.`, `You paid ${money(cost)} and the ${car.name} runs as it should again.`], 'money', 3);
       } },
       { label: `Patch it cheaply, ${money(patch)}`, available: () => S.money.cash >= patch, effect: st => {
-        pay(st, patch, `Cheap fix on ${car.name}`); car.patchedUntil = st.year * 12 + st.month + 6;
+        pay(st, patch, `Cheap fix on ${car.name}`); car.patchedUntil = st.year * 12 + st.month + 6; car.brokenUntil = 0;
         recordJournalCapped(st, 'car_patch', [`A cheap fix for ${money(patch)} got the ${car.name} going. It may not last.`, `You paid ${money(patch)} for a quick patch on the ${car.name}.`], 'money', 3);
       } },
       { label: 'Leave it in the drive this month', effect: st => {
         st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+        car.brokenUntil = st.year * 12 + st.month + 1;
         if (st.career?.job?.commute?.mode === 'car') st.career.job.commute = null;
         recordJournalCapped(st, 'car_leave', [`You left the ${car.name} where it stopped and found another way around for a month.`, `The ${car.name} stayed in the drive and you made do without it.`], 'life', 3);
       } },
     ],
   };
 }
+/* v402 - a car left in the drive after a breakdown is unusable for the rest
+   of that month (reviewer follow-up): the commute prompt must not offer it.
+   A proper repair or a cheap patch makes it usable again at once. */
+export function carUsable(S, car) {
+  return !(car.brokenUntil && (S.year * 12 + S.month) < car.brokenUntil);
+}
 export function tickCarBreakdowns(S) {
   for (const car of S.cars || []) {
+    if (!carUsable(S, car)) continue;
     if (S.player.age < 16) return;
     const pending = S.activeScene?.key === 'car_breakdown' || (S.sceneQueue || []).some(x => x && x.key === 'car_breakdown');
     if (pending) return;

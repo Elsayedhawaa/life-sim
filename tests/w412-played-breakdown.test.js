@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { tickMegaSystemsMonthly } from '../src/systems/completeLifeSystems.js';
 import { resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+import * as awaitImportCommute from '../src/systems/commute.js';
 
 function freshLife() {
   const S = createNewLifeState({ seed: 42, country: 'gbr', birthYear: 1980, gender: 'm' });
@@ -75,11 +76,25 @@ function playedBreakdownScene(S) {
   const S = freshLife();
   S.player.vitals.stress = 10;
   S.career.job = { title: 'Tester', commute: { mode: 'car' } };
+  S.drivingLicence.valid = true; S.drivingLicence.expiresYear = S.year + 10; /* so the car check is real, not vacuous */
   assert.ok(playedBreakdownScene(S));
+  const { commuteModes: modesBefore } = awaitImportCommute;
+  assert.ok(modesBefore(S).includes('car'), 'pre-breakdown: the car is a way to work');
   const cash0 = S.money.cash;
   resolveActiveSceneChoice(S, 2);
   assert.equal(S.money.cash, cash0, 'leaving the car costs nothing');
   assert.equal(S.player.vitals.stress, 12, 'stress +2');
   assert.equal(S.career.job.commute, null, 'car commute is cleared so the way to work is asked again');
+
+  /* reviewer follow-up: the left-broken car is unusable for the rest of the
+     month - the commute prompt must not offer it, and it cannot break down
+     again while it sits. Next month it is usable again. */
+  const { commuteModes } = awaitImportCommute;
+  assert.ok(S.cars[0].brokenUntil > S.year * 12 + S.month, 'car marked broken past this month');
+  assert.ok(!commuteModes(S).includes('car'), 'broken car is not offered as a way to work');
+  tickMegaSystemsMonthly(S);
+  assert.equal(S.activeScene, null, 'a broken car does not break down again while it sits');
+  stepMonth(S);
+  assert.ok(commuteModes(S).includes('car'), 'a new month makes the car usable again');
 }
 console.log('w412 ok');
