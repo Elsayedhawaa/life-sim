@@ -406,6 +406,7 @@ const uiState = {
   chapterOne: false, /* v2.49 W116 — show the Chapter One birth card after a life starts */
   yearReview: [],  /* v2.49 W118 — ended years awaiting review, oldest first (queue) */
   yearReviewSeen: 0,  /* how many of the current run of reviews have been closed */
+  skipReceipt: null, /* v364: what the last Skip ahead did (span, stop reason, pacing change); ephemeral, never saved */
   propMarket: 'local',
   gulfTarget: 'uae',
   vis3dTilt: 0,
@@ -455,7 +456,23 @@ function showToast(msg) {
   }
 }
 
-export function renderApp(preserveFilterKey = null, caretPos = null) {
+export /* v364 — the skip-ahead scroll. Kept as a small named helper so the one
+   caller (a Skip ahead) is obvious and a normal advance can never drift the
+   page. GAME DESIGN CALL (mine, unsourced): the jump is instant, not smooth.
+   A smooth scroll animates over several hundred ms on a page this tall, and
+   on iOS Safari a long smooth scroll while the fixed dock repaints is the
+   kind of thing that stutters on older phones. An instant jump also lands
+   exactly on the card, which is what makes the shot verifiable. */
+function scrollTurnResultIntoView() {
+  requestAnimationFrame(() => {
+    const card = document.querySelector('.turn-result-card');
+    if (!card) return;
+    const top = Math.max(0, card.getBoundingClientRect().top + window.scrollY - 12);
+    window.scrollTo({ top });
+  });
+}
+
+function renderApp(preserveFilterKey = null, caretPos = null) {
   if (typeof document === 'undefined') return;
   const root = document.getElementById('app');
   if (!root || !S) return;
@@ -504,7 +521,7 @@ export function renderApp(preserveFilterKey = null, caretPos = null) {
       ${renderNavTabsHtml(S, uiState.activeTab)}
       <main id="main-content">${renderTurnResultCardHtml(S, uiState)}${tabContent}</main>
     </div>
-    ${renderBottomDockHtml(S, uiState.activeTab)}
+    ${renderBottomDockHtml(S, uiState.activeTab, uiState)}
     ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft, step: uiState.nlStep }) : ''}
     ${uiState.chapterOne ? renderChapterOneHtml(S) : ''}
     ${uiState.yearReview.length ? renderYearReviewHtml(S, uiState.yearReview[0], uiState.yearReviewSeen + 1, uiState.yearReviewSeen + uiState.yearReview.length) : ''}
@@ -1324,6 +1341,7 @@ if (typeof document !== 'undefined') {
     if (action === 'advance-one') {
       const before = snapshotTurn(S);
       const yearBefore = S.year;
+      uiState.skipReceipt = null; /* v364: the receipt belongs to the skip that produced it */
       const res = advanceSingleTurn(S);
       try { evaluateProgress(S); } catch (_) {}
       uiState.turnResult = buildTurnResult(S, before, S.pacing === 'monthly' ? 'month' : 'year');
@@ -1349,11 +1367,49 @@ if (typeof document !== 'undefined') {
 
     if (action === 'fast-forward-year') {
       const before = snapshotTurn(S);
+      const pacingBefore = S.pacing;
       const res = fastForwardTurns(S, 12);
       try { evaluateProgress(S); } catch (_) {}
       uiState.turnResult = buildTurnResult(S, before, 'fastforward', res.stepsRun);
+      /* v364 — THE SKIP RECEIPT (GAME DESIGN CALLS, mine, unsourced):
+         a skip used to leave the player with no account of what it did, and
+         the dock's only explanation was a title= tooltip (invisible on a
+         phone). This records three RECORDED facts and nothing else:
+         - how far the clock moved. fastForwardTurns runs advanceSingleTurn
+           once per step; that is 1 month when the life is on monthly pacing
+           and 1 year on yearly pacing, so the span is stepsRun in the unit
+           the run used, never a guessed average.
+         - why it stopped: an open decision (pausedForScene), the end of the
+           life (gameOver), or the 12-step cap.
+         - the pacing before and after, printed only when it changed.
+         No "you missed", no summary of events: the Gazette card is the
+         account of what happened, this strip only says how far it went. */
+      /* The unit is decided by the turn rule, not by the pacing label: below
+         18 advanceSingleTurn takes the childhood branch (one YEAR per step),
+         at 18+ one month. Reading it off pacing was wrong for any save whose
+         pacing had been changed by hand (a monthly save at 17 skipped a year
+         and the strip said "1 month"). The span for a childhood run comes
+         from the recorded year delta. */
+      const yearlyRun = before.age < 18;
+      const span = yearlyRun ? Math.max(0, S.year - before.year) : res.stepsRun;
+      uiState.skipReceipt = (span > 0 || res.stepsRun > 0)
+        ? {
+            unit: yearlyRun ? 'year' : 'month',
+            span: yearlyRun ? span : res.stepsRun,
+            stop: S.gameOver ? 'gameover'
+              : res.pausedForScene ? 'scene'
+                : yearlyRun ? 'child'
+                  : 'cap',
+            pacingBefore,
+            pacingAfter: S.pacing,
+          }
+        : null;
       if (res.pausedForScene || S.gameOver) uiState.activeTab = 'life';
       renderApp();
+      /* v364: the story the skip produced used to sit below the fold with
+         the page still at the top, so the player saw the HUD and the tab
+         grid first. Only a skip scrolls; a normal advance keeps its place. */
+      scrollTurnResultIntoView();
       return;
     }
 
@@ -1379,6 +1435,7 @@ if (typeof document !== 'undefined') {
 
     if (action === 'dismiss-turn-result') {
       uiState.turnResult = null;
+      uiState.skipReceipt = null; /* v364: closing the paper closes its receipt */
       renderApp();
       return;
     }

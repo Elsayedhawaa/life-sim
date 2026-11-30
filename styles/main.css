@@ -884,11 +884,51 @@ body {
      removed earlier for the same reason). A near-opaque background keeps
      the same look without the per-frame blur. (GAME DESIGN (mine,
      unsourced) v2.33: 0.92 -> 0.98 opacity, no frosted glass.) */
-  background: rgba(243, 239, 230, 0.98);
+  /* v364: 0.98 -> fully opaque. The skip receipt added a second line of small
+     text to the dock, and at 0.98 the card behind it bled through under that
+     line and made it hard to read. Opaque is also cheaper on iOS than any
+     alpha layer. Same reasoning as the v2.33 blur removal above. */
+  background: #F3EFE6;
   border-top: 1px solid var(--line-strong);
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   z-index: 500;
 }
+
+/* v364 — skip receipt: one line above the dock buttons saying how far the
+   last Skip ahead went. Slim, secondary ink, no accent fill, so it never
+   competes with the two buttons under it. */
+.skip-receipt {
+  max-width: 1040px;
+  margin: 0 auto 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: var(--ink-secondary);
+}
+.skip-receipt .sr-arrow { display: inline-flex; color: var(--brand-terracotta); }
+.skip-receipt .sr-span { font-weight: 800; color: var(--ink-primary); }
+.skip-receipt .sr-stop::before { content: "·"; margin-right: 6px; opacity: 0.55; }
+.skip-receipt .sr-pacing {
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+#app[data-theme="dark"] .skip-receipt { color: #B9AF9F; }
+#app[data-theme="dark"] .skip-receipt .sr-span { color: #F1E9DA; }
+#app[data-theme="dark"] .skip-receipt .sr-pacing { border-color: #4A4438; color: #D8CDB9; }
+
+/* v364 — the paper's foot button */
+.gz-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.gz-foot-btn { width: 100%; justify-content: center; }
+#app[data-theme="dark"] .gz-foot-btn { background: #2A251E; border-color: #4A4438; color: #F1E9DA; }
 
 .bottom-dock-inner {
   max-width: 1040px;
@@ -1478,7 +1518,7 @@ html[data-theme="dark"],
 #app[data-theme="dark"] .doc-stamp-bad { background: rgba(232, 103, 90, 0.14); color: #F08A7D; }
 #app[data-theme="dark"] .doc-contract { background: var(--bg-card); }
 #app[data-theme="dark"] .doc-slip { background: var(--bg-subtle); }
-#app[data-theme="dark"] .bottom-dock { background: rgba(27, 24, 21, 0.98); } /* v2.33: matches the light-dock blur removal */
+#app[data-theme="dark"] .bottom-dock { background: #1B1815; } /* v2.33 blur removal; v364 opaque, matching the light dock */
 #app[data-theme="dark"] .form-field input,
 #app[data-theme="dark"] .form-field select { background: var(--bg-canvas); }
 #app[data-theme="dark"] .catalog-filter-bar { background: var(--bg-subtle); }

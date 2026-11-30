@@ -70,7 +70,17 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
   if (kind === 'choice') {
     title = 'Decision result';
   } else if (kind === 'fastforward') {
-    title = `${stepsRun} month${stepsRun === 1 ? '' : 's'} later — ${monthLabel(S)}, age ${after.age}`;
+    /* v364 accuracy fix: a skip below 18 runs ONE YEAR per step (the
+       childhood branch of advanceSingleTurn), so the old "N months later"
+       line was wrong on every childhood skip. The span now comes from the
+       recorded year delta on a childhood run and from the step count on a
+       monthly run. */
+    const childhoodRun = before.age < 18;
+    const yearsPassed = Math.max(0, after.year - before.year);
+    const spanTxt = childhoodRun
+      ? `${yearsPassed} year${yearsPassed === 1 ? '' : 's'}`
+      : `${stepsRun} month${stepsRun === 1 ? '' : 's'}`;
+    title = `${spanTxt} later — ${monthLabel(S)}, age ${after.age}`;
     /* Say WHY a skip stopped early, or it reads as 'Skip ahead only does 1 month'. */
     if (S.activeScene) title += ` — stopped at a decision that needs you: ${S.activeScene.title || 'open card'}`;
   } else if (S.pacing === 'monthly') {
@@ -268,5 +278,15 @@ export function renderTurnResultCardHtml(S, uiState) {
       ${vitalsBit}
       ${extraBit}
       ${noteBits.join('')}
+      ${/* v364 — the foot of the paper. The card is tall on a phone and its
+            only dismissal used to be the x in the top corner, so reading to
+            the bottom meant scrolling back up to close it. This button runs
+            the same dismiss action as the x (no new state, no new route);
+            the x stays for the old muscle memory. The label describes the
+            control, never the world: "Go to the decision" only when the
+            record says a decision is open (r.sceneWaiting). */ ''}
+      <footer class="gz-foot">
+        <button type="button" class="btn gz-foot-btn" data-action="dismiss-turn-result">${r.sceneWaiting ? 'Go to the decision' : 'Continue'}</button>
+      </footer>
     </section>`;
 }

@@ -6288,16 +6288,45 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
   `;
 }
 
-export function renderBottomDockHtml(S, activeTab = 'life') {
+/* v364 — the skip receipt strip above the dock buttons. Every word here is a
+   recorded fact handed over by the fast-forward handler (src/main.js): the
+   span in the unit the run used, why it stopped, and a pacing change. It
+   never claims anything about what happened inside the skip; the Gazette
+   card is that account. */
+export function skipReceiptText(r) {
+  if (!r || !(r.span > 0)) return null;
+  const n = r.span;
+  const spanTxt = `${n} ${r.unit}${n === 1 ? '' : 's'}`;
+  const stopTxt = r.stop === 'scene'
+    ? 'stopped at a decision'
+    : r.stop === 'gameover'
+      ? 'the life ended'
+      : r.stop === 'child'
+        ? 'childhood runs a year per step'
+        : 'no decision came up';
+  const pacingTxt = r.pacingAfter !== r.pacingBefore
+    ? `Pacing now ${r.pacingAfter === 'yearly' ? 'yearly' : 'monthly'}`
+    : '';
+  return { span: `Skipped ${spanTxt}`, stop: stopTxt, pacing: pacingTxt };
+}
+
+export function renderBottomDockHtml(S, activeTab = 'life', uiState = null) {
   if (S.gameOver) return '';
   const blocked = !!S.activeScene;
   const jump = blocked && activeTab !== 'life';
   const mainLabel = S.pacing === 'yearly'
     ? `Advance +1 Year (Age ${S.player.age + 1})`
     : `Next Month (${MONTH_NAMES[S.month % 12].slice(0, 3)})`;
+  const receipt = skipReceiptText(uiState && uiState.skipReceipt);
 
   return `
     <div class="bottom-dock">
+      ${receipt ? `<div class="skip-receipt" role="status">
+        <span class="sr-arrow" aria-hidden="true">${icon('fastforward', 13)}</span>
+        <span class="sr-span">${esc(receipt.span)}</span>
+        <span class="sr-stop">${esc(receipt.stop)}</span>
+        ${receipt.pacing ? `<span class="sr-pacing">${esc(receipt.pacing)}</span>` : ''}
+      </div>` : ''}
       <div class="bottom-dock-inner">
         <button type="button" class="advance-main-btn" ${jump ? 'data-action="switch-tab" data-tab="life" data-jump="1"' : `data-action="advance-one" ${blocked ? 'disabled' : ''}`}>
           ${icon('plus', 18)}
