@@ -65,8 +65,11 @@ export function usedListingAt(S, car, slot) {
   const oldest = Math.max(car.yearFrom, S.year - MAX_USED_AGE);
   if (oldest > newest) return null;
   const ageRoll = hash01(`${S.seed}|${car.id}|${S.year}|${S.month}|uage${slot}`);
-  const age = 1 + Math.floor(ageRoll * (newest - oldest + 1));
-  const manufYear = S.year - age;
+  /* pick the build year INSIDE [oldest, newest]: subtracting a random age
+     from the current year overshoots yearTo for models that ended production
+     years ago (reviewer recheck, 272/1296 listings). */
+  const manufYear = oldest + Math.floor(ageRoll * (newest - oldest + 1));
+  const age = S.year - manufYear;
   const condRoll = hash01(`${S.seed}|${car.id}|${S.year}|${S.month}|ucond${slot}`);
   const condition = Math.round(42 + condRoll * 46); /* 42..88 */
   const dep = carDepreciationPct(car) / 100;
