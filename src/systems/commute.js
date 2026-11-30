@@ -87,11 +87,14 @@ export function tickCommute(S) {
    hospitality, teaching, health care and the rest, is treated as available locally. The list is my judgement, not a statistic.
    Living in a city centre or a suburb, or owning a car with a valid licence, removes the limit. */
 export const CITY_INDUSTRIES = ['tech', 'software', 'finance', 'banking', 'law', 'consulting', 'media'];
+/* v393 DESIGN CALL (mine, tuning, not statistics): real job records carry a track id, and the industry field is a loose bucket
+   ('consulting' covers many unrelated tracks), so job reach reads the track. These are the tracks whose work is mostly in cities. */
+export const CITY_TRACKS = new Set(['software', 'finance', 'law', 'business', 'investment', 'consulting', 'product', 'tech', 'analytics', 'data_science', 'cybersecurity', 'product_design', 'qa_engineering', 'media', 'media_film', 'islamic_finance', 'quant_risk', 'international_arb', 'diplomacy_policy', 'web_development', 'ecommerce_operations', 'cybersecurity_analyst', 'legacy_mainframe', 'legacy_pc_support', 'real_estate_dev']);
 export function jobReach(S, job) {
   const where = settlementOf(S);
   /* design call (parent, v393): only villages are cut off from city work; small towns reach it by bus. */
   const far = where === 'village';
-  const cityWork = CITY_INDUSTRIES.includes(String(job?.industry || '').toLowerCase());
+  const cityWork = CITY_TRACKS.has(String(job?.track || '').toLowerCase());
   const hasCar = (S.cars || []).length > 0 && licenceOk(S);
   if (!far || !cityWork) return { met: true, reason: far ? 'Work like this is found near where you live' : 'Within reach of where you live' };
   if (hasCar) return { met: true, reason: 'Work like this is in the city, and your car gets you there' };
@@ -110,7 +113,7 @@ export function buildSettleScene(S) {
   };
   return {
     key: 'settle_choice', baseId: 'settle_choice', maxPerLife: 6, category: 'housing', title: 'Where to Live',
-    text: `You have moved to ${S.city}. Before you look for work, you decide what kind of place to live in. A village has few buses and few city jobs. The city centre is busy and closer to work.`,
-    choices: Object.keys(SETTLE_LABEL).map(k => ({ label: SETTLE_LABEL[k], effect: pick(k) })),
+    text: `You have moved to ${S.city}. Before you look for work, you decide what kind of place to live in. ${S.country === 'sgp' ? 'Singapore is one city, so the choice is the centre or a suburb.' : 'A village has few buses and few city jobs. The city centre is busy and closer to work.'}`,
+    choices: Object.keys(SETTLE_LABEL).filter(k => S.country !== 'sgp' || k === 'city_centre' || k === 'suburb').map(k => ({ label: SETTLE_LABEL[k], effect: pick(k) })),
   };
 }

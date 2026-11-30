@@ -19,7 +19,11 @@ tickCommute(s); all(s)[0].choices[0].effect(s);
 const st1 = s.player.vitals.stress; tickCommute(s); assert.ok(s.player.vitals.stress <= st1, 'a 20 minute day takes a little off');
 s = mk('suburb'); s.career.job.commute = { mode: 'taxi', minutesEach: 25, since: 1998 }; const c0 = s.money.cash; tickCommute(s); assert.equal(s.money.cash, c0 - taxiMonthly(s));
 s = mk('suburb'); s.career.job.commute = { mode: 'car', minutesEach: 25, since: 1998 }; tickCommute(s); assert.equal(s.career.job.commute, null, 'no car or licence: the choice is cleared');
-s = mk('village'); assert.equal(jobReach(s, { industry: 'tech' }).met, false, 'village, no car: city work is out of reach');
-assert.equal(jobReach(s, { industry: 'retail' }).met, true);
-s = mk('suburb'); assert.equal(jobReach(s, { industry: 'tech' }).met, true);
+s = mk('village'); assert.equal(jobReach(s, { track: 'software' }).met, false, 'village, no car: city work is out of reach');
+assert.equal(jobReach(s, { track: 'entry' }).met, true);
+s = mk('suburb'); assert.equal(jobReach(s, { track: 'software' }).met, true);
 console.log('w399 ok');
+for (const t of ['software', 'finance', 'law', 'business', 'investment', 'tech']) { s = mk('village'); assert.equal(jobReach(s, { track: t }).met, false, 'village, no car: ' + t); }
+for (const t of ['entry', 'nursing', 'teaching', 'trades']) { s = mk('village'); assert.equal(jobReach(s, { track: t }).met, true, 'village keeps local ' + t); }
+s = mk('small_town'); assert.equal(jobReach(s, { track: 'finance' }).met, true, 'small towns reach city work by bus');
+console.log('w399 tracks ok');

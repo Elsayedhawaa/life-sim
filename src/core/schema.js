@@ -1450,7 +1450,8 @@ export function ensureExtendedState(S) {
      any country. Moving home will let the player choose it (next step). Job reach and the commute read this field. */
   if (!S.housing.settlement) {
     const h = ((Number(S.seed) || 0) * 2654435761 >>> 0) % 100;
-    S.housing.settlement = h < 25 ? 'city_centre' : h < 60 ? 'suburb' : h < 85 ? 'small_town' : 'village';
+    /* city-state (Singapore) has no villages or small towns: its life is city centre or suburb only (design call). */
+    S.housing.settlement = S.country === 'sgp' ? (h < 40 ? 'city_centre' : 'suburb') : h < 25 ? 'city_centre' : h < 60 ? 'suburb' : h < 85 ? 'small_town' : 'village';
   }
   if (!S.drivingLicence) S.drivingLicence = { valid: false, issuedYear: null, expiresYear: null };
   if (!S.inventory) S.inventory = [];
