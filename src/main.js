@@ -710,6 +710,14 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    /* v357 reviewer fix: clear the whole queue of ended-year reviews at once. */
+    if (action === 'skip-all-year-reviews') {
+      uiState.yearReview = [];
+      uiState.yearReviewSeen = 0;
+      renderApp();
+      return;
+    }
+
     if (action === 'close-new-life') {
       uiState.showNewLifeModal = false;
       saveGameToStorage(S); /* closing keeps the placeholder life the player is now playing */

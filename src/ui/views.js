@@ -6373,6 +6373,12 @@ export function renderYearReviewHtml(S, endedYear, reviewPos = 1, reviewTotal = 
           : `<p class="muted" style="margin:0 0 14px">A quiet year — the record holds nothing remarkable, and that is the honest record.</p>`}
         ${delta != null ? `<div class="year-review-money ${delta >= 0 ? 'text-good' : 'text-bad'}">Net worth ${delta >= 0 ? 'grew' : 'fell'} ${esc(formatMoney(Math.abs(delta), S.country, true))} over the year<span class="muted"> (recorded at each year's turn)</span></div>` : ''}
         <button type="button" class="btn btn-primary chapter-one-begin" data-action="close-year-review">Continue into ${ey + 1}</button>
+        ${/* v357 reviewer fix: a Skip-ahead run can leave a queue of ended years, and
+             stepping through them one card at a time is a chore on a phone. This
+             secondary control clears the whole queue in one tap and appears only
+             while more than one review is waiting, so a single-year review keeps
+             its one obvious button. */ ''}
+        ${reviewTotal - reviewPos > 0 ? `<button type="button" class="btn year-review-skip" data-action="skip-all-year-reviews">Skip the rest — ${reviewTotal - reviewPos} more year${reviewTotal - reviewPos === 1 ? '' : 's'}</button>` : ''}
       </div>
     </div>
   `;

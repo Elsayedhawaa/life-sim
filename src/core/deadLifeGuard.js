@@ -5,7 +5,8 @@ export const DEAD_LIFE_ALLOWED_ACTIONS = new Set([
   'dismiss-turn-result','set-journal-filter','set-journal-year','clear-journal-filters','set-ledger-filter','zoom-floorplan','close-room-detail','room-info',
   'estate-review','journal-react','clear-compare','open-study-abroad','set-arch-view','set-cad-floor',
   'toggle-cad-cyan','toggle-cad-mep','set-solar-time','toggle-affordable-only','toggle-job-qual','open-card',
-  'compare-listing','compare-shop-item','compare-trip','shop-category','advance-one','fast-forward-year'
+  'compare-listing','compare-shop-item','compare-trip','shop-category','advance-one','fast-forward-year',
+  'close-year-review','skip-all-year-reviews'
 ]);
 export const DEAD_LIFE_MESSAGE = 'This life has ended. Start a new life or continue as a child to take actions.';
 export function deadLifeBlocks(S, action) {
