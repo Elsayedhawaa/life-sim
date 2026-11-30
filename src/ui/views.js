@@ -1535,15 +1535,64 @@ function renderActiveSceneHtml(S) {
 
 function renderLegacyScreenHtml(S) {
   const sum = buildLegacySummary(S);
+
+  /* W124 — THE LAST PAGE: the legacy screen as the closing page of the
+     book. GAME DESIGN CALLS (mine, unsourced):
+     - The kicker reads THE LAST PAGE, not "end of a chapter": a death
+       closes the book, and the shelf metaphor ends here. Generation is
+       kept. The banner sits under a quiet scrim.
+     - "The closing lines" are recorded journal entries only: the life's
+       first recorded line (the birth), up to four recorded milestones
+       evenly spaced across the life (deterministic stride, no picking by
+       sentiment), and the final recorded line. All verbatim through
+       countryLevelNarrative, each dated.
+     - The estate, passports and legacy score move into a colophon block;
+       the simplified estate-tax game-rule note is kept verbatim as fine
+       print — it is a rules disclosure and must survive every redesign.
+     - The heir choices are introduced as "the shelf continues"; the
+       buttons and actions (continue-as-child, open-new-life) are
+       unchanged, including their labels. */
+  const journal = (S.journal || []).filter(j => j && j.text);
+  const closingLines = [];
+  const seenLines = new Set();
+  const pushLine = (e) => {
+    if (!e || seenLines.has(e.text)) return;
+    seenLines.add(e.text);
+    closingLines.push(e);
+  };
+  const milestones = journal.filter(j => j.category === 'milestone').slice().reverse(); /* oldest first */
+  pushLine(journal[journal.length - 1]); /* the first recorded line */
+  if (milestones.length <= 4) milestones.forEach(pushLine);
+  else for (let k = 0; k < 4; k++) pushLine(milestones[Math.round(k * (milestones.length - 1) / 3)]);
+  pushLine(journal[0]); /* the final recorded line */
+  closingLines.sort((a, b) => (a.year - b.year) || ((a.month || 0) - (b.month || 0)));
+
+  const banner = pickDynamicBanner(S, 'life');
   return `
-    <section class="scene-card" style="border-color:var(--brand-gold);background:var(--bg-accent-warm)">
-      <div class="scene-kicker" style="color:var(--brand-gold)">END OF A CHAPTER · GENERATION ${sum.generation}</div>
-      <h2 style="font-size:1.35rem;margin-bottom:6px">${esc(sum.fullName)} (${esc(sum.lifespan)})</h2>
-      <p class="scene-body">Passed away ${esc(sum.cause)} in ${esc(sum.finalCountry)}. Final Estate: <strong class="mono">${esc(sum.netWorthFormatted)}</strong> · Passports: ${esc(sum.citizenships.join(', '))} · Legacy Score: <strong class="mono">${sum.score}/100</strong>.</p>
-      <p class="muted" style="font-size:.8rem;margin:0 0 10px">Game rule, simplified: gifts to charity (up to a third of the estate) come off first. Only the UK is charged estate tax here, at 40% of what is left above a fixed allowance of 325,000 pounds scaled to the era, with no spouse or home allowance. Other countries show no estate tax, though several really do tax inheritances. Who inherits and in what shares is the game&#39;s own rule, not any country&#39;s succession law. This is not real-world legal or tax guidance.</p>
+    <section class="scene-card spread last-page">
+      <div class="sp-banner lp-banner"><img decoding="async" src="assets/banners/${banner}"${bannerSrcsetAttr(banner, '(max-width: 700px) 100vw, 850px')} alt="" loading="eager"></div>
+      <div class="sp-inner">
+      <div class="scene-kicker lp-kicker">THE LAST PAGE · GENERATION ${sum.generation}</div>
+      <h2 class="sp-title">${esc(sum.fullName)}</h2>
+      <div class="muted lp-lifespan mono">${esc(sum.lifespan)}</div>
+      <p class="scene-body lp-passed">Passed away ${esc(sum.cause)} in ${esc(sum.finalCountry)}.</p>
+      ${closingLines.length ? `
+        <div class="lp-lines">
+          <div class="lp-lines-label">The closing lines</div>
+          ${closingLines.map(e => `
+            <div class="lp-line">
+              <span class="muted mono lp-line-date">${e.month ? `${esc(MONTH_NAMES[(e.month - 1) % 12].slice(0, 3))} ` : ''}${e.year}</span>
+              <span>${esc(countryLevelNarrative(e.text, S))}</span>
+            </div>`).join('')}
+        </div>
+      ` : ''}
+      <div class="lp-colophon">
+        <div class="lp-colophon-row">Final Estate: <strong class="mono">${esc(sum.netWorthFormatted)}</strong> · Passports: ${esc(sum.citizenships.join(', '))} · Legacy Score: <strong class="mono">${sum.score}/100</strong></div>
+        <p class="lp-fineprint">Game rule, simplified: gifts to charity (up to a third of the estate) come off first. Only the UK is charged estate tax here, at 40% of what is left above a fixed allowance of 325,000 pounds scaled to the era, with no spouse or home allowance. Other countries show no estate tax, though several really do tax inheritances. Who inherits and in what shares is the game&#39;s own rule, not any country&#39;s succession law. This is not real-world legal or tax guidance.</p>
+      </div>
       ${sum.livingChildren.length > 0 ? `
-        <div style="margin-bottom:12px">
-          <strong style="display:block;margin-bottom:6px">Continue the Family Dynasty as Your Child:</strong>
+        <div class="lp-continues">
+          <div class="lp-continues-label">The shelf continues — choose who carries the story:</div>
           <div class="scene-choices">
             ${sum.livingChildren.map(ch => `
               <button type="button" class="choice-btn" data-action="continue-as-child" data-id="${ch.id}">
@@ -1552,8 +1601,9 @@ function renderLegacyScreenHtml(S) {
             `).join('')}
           </div>
         </div>
-      ` : `<p class="muted" style="margin-bottom:10px">No surviving children to carry on this dynasty directly.</p>`}
-      <button type="button" class="btn btn-primary" data-action="open-new-life">Start a Brand-New Life</button>
+      ` : `<p class="muted lp-no-heir">No surviving children to carry on this dynasty directly.</p>`}
+      <button type="button" class="btn btn-primary lp-new-life" data-action="open-new-life">Start a Brand-New Life</button>
+      </div>
     </section>
   `;
 }
