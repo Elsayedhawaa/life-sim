@@ -652,6 +652,24 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    /* W134 — diary year tabs drive the same uiState.journalYear the old
+       year <select> used. */
+    if (action === 'set-journal-year') {
+      uiState.journalYear = btn.dataset.year || 'all';
+      renderApp();
+      return;
+    }
+
+    /* W134 — "Clear filters" now actually clears all three journal filters
+       (the old button reset only the type, leaving search/year active). */
+    if (action === 'clear-journal-filters') {
+      uiState.journalType = 'all';
+      uiState.journalQuery = '';
+      uiState.journalYear = 'all';
+      renderApp();
+      return;
+    }
+
     if (action === 'journal-react') {
       handleActionResult(setJournalReaction(S, btn.dataset.id, btn.dataset.reaction));
       return;

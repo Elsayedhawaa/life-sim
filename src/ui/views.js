@@ -964,8 +964,12 @@ export function renderLifeTabHtml(S, uiState = {}) {
     groups[groups.length - 1].items.push(entry);
   }
 
+  /* W134 — Diary pages: the journal becomes a ruled diary. The year headers
+     are tabs now; they drive uiState.journalYear, the same state the old
+     year <select> used, and combine with the unchanged type filters and
+     search. Every entry line stays verbatim. */
   const journalHtml = `
-    <div class="card card-elevated">
+    <div class="card card-elevated dj-book">
       <div class="section-head">
         <h2>${icon('life', 18)} Life Journal</h2>
         <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${S.journal.length} moments shown` : `${S.journal.length} moments recorded`}</span>
@@ -979,27 +983,26 @@ export function renderLifeTabHtml(S, uiState = {}) {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center">
         <input type="text" class="text-input" style="flex:1;min-width:160px" placeholder="Search your journal…" value="${esc(jQueryRaw)}" data-filter="journalQuery" aria-label="Search journal" />
-        <label class="muted" style="font-size:0.8rem">Jump to year
-          <select data-filter="journalYear" aria-label="Jump to year" style="margin-left:4px">
-            <option value="all" ${jYear === 'all' ? 'selected' : ''}>All years</option>
-            ${journalYears.map(y => `<option value="${y}" ${jYear === String(y) ? 'selected' : ''}>${y}</option>`).join('')}
-          </select>
-        </label>
         ${journalFiltered ? `
-          <button type="button" class="btn btn-sm" data-action="set-journal-filter" data-filter="all">Clear filters</button>
+          <button type="button" class="btn btn-sm" data-action="clear-journal-filters">Clear filters</button>
         ` : ''}
       </div>
+      ${journalYears.length ? `
+      <div class="dj-tabs" role="group" aria-label="Jump to a year">
+        <button type="button" class="dj-tab ${jYear === 'all' ? 'active' : ''}" data-action="set-journal-year" data-year="all">All years</button>
+        ${journalYears.map(y => `<button type="button" class="dj-tab ${jYear === String(y) ? 'active' : ''}" data-action="set-journal-year" data-year="${y}">${y}</button>`).join('')}
+      </div>` : ''}
       ${filteredJournal.length === 0 ? `
         <div class="muted" style="padding:8px 0">No moments match this filter yet — try another type, word or year.</div>
       ` : ''}
       ${groups.map(g => `
-        <div class="journal-year-group">
-          <div class="journal-year-head mono">Age ${g.age} · ${g.year}</div>
+        <section class="dj-page">
+          <button type="button" class="dj-ribbon mono" data-action="set-journal-year" data-year="${g.year}">${g.year} · Age ${g.age}</button>
           ${g.items.map(it => `
-            <div class="journal-entry cat-${esc(it.category || 'life')}">
-              ${it.month ? `<span class="muted mono" style="font-size:0.75rem">${MONTH_NAMES[(it.month - 1) % 12].slice(0, 3)} · </span>` : ''}
-              ${esc(countryLevelNarrative(it.text,S))}
-              <span style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center">
+            <div class="dj-entry cat-${esc(it.category || 'life')}">
+              <span class="dj-date mono">${it.month ? MONTH_NAMES[(it.month - 1) % 12].slice(0, 3) : '·'}</span>
+              <span class="dj-dot" aria-hidden="true"></span>${esc(countryLevelNarrative(it.text,S))}
+              <span style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;align-items:center">
                 ${JOURNAL_REACTIONS.map(r => `
                   <button type="button" class="btn btn-sm ${it.reaction === r ? 'btn-navy' : ''}" data-action="journal-react" data-id="${esc(it.id || '')}" data-reaction="${r}">${r}</button>
                 `).join('')}
@@ -1007,7 +1010,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
               </span>
             </div>
           `).join('')}
-        </div>
+        </section>
       `).join('')}
     </div>
   `;
@@ -5838,7 +5841,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
         <h2>${icon('passport', 18)} ICAO Doc 9303 Biometric Passports &amp; Border Stamps</h2>
         ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${S.legal.passports.filter(p=>p.expiresYear>S.year&&S.legal.citizenships.includes(p.country)).length} Valid Booklet(s)</span>`}
       </div>
-      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(getCountry(S.country).name)}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>getCountry(c).name).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${S.legal.residency.expiresMonth||12}/${S.legal.residency.expiresYear}`:''}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
+      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(getCountry(S.country).name)}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>getCountry(c).name).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${S.legal.residency.expiresMonth||12}/${S.legal.residency.expiresYear}`:''}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
       ${renderPassportDocumentHtml(S)}
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         ${(S.player?.age ?? 0) < 18 ? '<span class="muted">Your parents handle your passport until you are 18.</span>' : '<button class="btn btn-navy btn-sm" data-action="renew-passport">Renew Biometric Passport</button>'}

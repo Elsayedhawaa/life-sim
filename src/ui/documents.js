@@ -125,7 +125,7 @@ export function renderPassportVisualHtml(S) {
     let coverColor = spec.cover;
     if (pp.country === 'gbr' && pp.issuedYear < 2020) coverColor = '#681D2B';
     return `
-      <div class="wl-passport-visual" style="display:grid;grid-template-columns:150px 1fr;border:1.5px solid rgba(20,20,19,0.34);border-radius:12px;overflow:hidden;margin-bottom:10px;background:#FCF9F2;box-shadow:0 8px 20px -10px rgba(20,20,19,0.18)">
+      <div class="wl-passport-visual" style="display:grid;grid-template-columns:150px 1fr;border:1.5px solid rgba(20,20,19,0.34);border-radius:12px;overflow:hidden;margin-bottom:10px;background:#FCF9F2;color:#26221B;box-shadow:0 8px 20px -10px rgba(20,20,19,0.18)">
         <div style="background:${coverColor};color:#E8C872;padding:12px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px">
           ${renderGoldCoatOfArmsSvg(spec.coat)}
           <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;color:#F8E6B0">${esc(passCountry.name.toUpperCase())}</div>

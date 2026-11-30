@@ -2589,3 +2589,43 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 @media (max-width: 480px) {
   .pcr-grid { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   W134 — DIARY PAGES: ruled-paper journal with year tabs.
+   Paper/ink are explicit per theme so the page reads in both modes.
+   ========================================================================== */
+.dj-tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 0; margin-bottom: 0; }
+.dj-tab { flex: 0 0 auto; font: inherit; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.04em; padding: 4px 12px; border: 1px solid #D9CFA8; border-bottom: none; border-radius: 8px 8px 0 0; background: var(--bg-subtle); color: var(--ink-secondary); cursor: pointer; }
+.dj-tab.active { background: #FDF9EC; color: #26221B; }
+.dj-page { background: #FDF9EC; border: 1px solid #E3D9BC; border-top: none; padding: 10px 12px 12px 54px; margin-bottom: 12px; position: relative; border-radius: 0 0 10px 10px; box-shadow: 0 1px 2px rgba(20,20,19,0.08); background-image: repeating-linear-gradient(180deg, transparent 0 25px, rgba(35,32,27,0.08) 25px 26px); }
+.dj-book .dj-page ~ .dj-page { border-top: 1px solid #E3D9BC; border-radius: 10px; }
+.dj-page::before { content: ''; position: absolute; top: 0; bottom: 0; left: 38px; width: 1.5px; background: rgba(196,72,54,0.45); }
+.dj-ribbon { display: inline-block; border: none; cursor: pointer; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: #2E4A6B; color: #FDF9EC; padding: 3px 10px; border-radius: 4px; margin: 0 0 8px; }
+.dj-entry { position: relative; font-size: 0.9rem; line-height: 26px; color: #26221B; }
+.dj-date { position: absolute; left: -46px; top: 0; width: 36px; text-align: right; font-size: 0.68rem; font-weight: 700; color: #8A7F68; }
+.dj-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; background: #B9AE94; }
+.dj-entry.cat-milestone .dj-dot { background: var(--brand-gold); }
+.dj-entry.cat-relationship .dj-dot { background: var(--brand-terracotta); }
+.dj-entry.cat-visa .dj-dot { background: var(--brand-navy); }
+.dj-entry.cat-money .dj-dot { background: var(--brand-emerald); }
+.dj-entry.cat-world .dj-dot { background: #6B7280; }
+.dj-entry.cat-world { font-style: italic; }
+
+#app[data-theme="dark"] .dj-tab { border-color: rgba(242,237,227,0.16); }
+#app[data-theme="dark"] .dj-tab.active { background: #2B2620; color: #F2EDE3; }
+#app[data-theme="dark"] .dj-page { background: #2B2620; border-color: rgba(242,237,227,0.14); background-image: repeating-linear-gradient(180deg, transparent 0 25px, rgba(242,237,227,0.07) 25px 26px); }
+#app[data-theme="dark"] .dj-book .dj-page ~ .dj-page { border-top-color: rgba(242,237,227,0.14); }
+#app[data-theme="dark"] .dj-page::before { background: rgba(222,107,79,0.40); }
+#app[data-theme="dark"] .dj-ribbon { background: #8FB6E8; color: #1B1815; }
+#app[data-theme="dark"] .dj-entry { color: #F2EDE3; }
+#app[data-theme="dark"] .dj-date { color: #9C9280; }
+
+/* ==========================================================================
+   W134 — DARK-MODE READABILITY FIXES for v340–v354 components.
+   Physical-object cards (plates, tags, booklet pages) keep their light
+   surfaces but get explicit ink so the theme's light text never lands on
+   them; the cast chips are UI, so they flip to dark surfaces instead.
+   ========================================================================== */
+.grg-plate, .pcr-tag { color: #141413; }
+#app[data-theme="dark"] .world-cast .cast-chip { background: var(--bg-subtle); border-color: var(--line-soft); color: var(--ink-main); }
+#app[data-theme="dark"] .world-cast .cast-role { color: var(--ink-secondary); }
