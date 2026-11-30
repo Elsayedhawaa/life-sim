@@ -2170,7 +2170,11 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
   /* Cash work can get you caught: a fine, and worse on a student visa. */
   let caughtNote = '';
   if (kind === 'cash') {
-    const catchChance = 0.03 + (Number(ev.gig.riskLevel) || 0) * 0.03;
+    /* v398 UNDER-18 DARK WORK. DESIGN CALL (mine, TUNING, no source): the risk line tells a minor "the police and your family get involved", so it
+       has to be true. For risk level 3 or more and age under 18 the catch chance is 1.5x (a minor off the books on a risky site is easier to
+       spot), and a catch also costs the parents' trust (-10) and affection (-5) and 6 more stress. The fine itself is unchanged. */
+    const minorDark = S.player.age < 18 && (Number(ev.gig.riskLevel) || 0) >= 3;
+    const catchChance = (0.03 + (Number(ev.gig.riskLevel) || 0) * 0.03) * (minorDark ? 1.5 : 1);
     if (chance(S, catchChance)) {
       const fine = Math.min(Math.max(0, S.money.cash), Math.round(ev.pay * 2));
       if (fine > 0) walletMove(S, -fine, `Fine, caught working ${ev.label} without papers`, 'legal');
@@ -2197,6 +2201,15 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
     }
   }
 
+  if (caughtNote && S.player.age < 18 && (Number(ev.gig.riskLevel) || 0) >= 3) {
+    let hurt = 0;
+    for (const pid of [S.relations?.fatherId, S.relations?.motherId]) {
+      const par = pid && S.people?.[pid]; if (!par || !par.rel || par.alive === false) continue;
+      par.rel.trust = clamp((par.rel.trust ?? 60) - 10); par.rel.affection = clamp((par.rel.affection ?? 60) - 5); hurt++;
+    }
+    S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+    if (hurt) { caughtNote += ' Your parents were told. They trust you less.'; recordJournal(S, `Caught working ${ev.label} while under 18. Your parents were told and trust you less.`, 'family'); }
+  }
   recordJournal(S, `Worked ${ev.label} for the month (${ev.hoursPerWeek}h/week, ${formatMoney(paid, S.country)} from ${ev.payer}).`, 'career');
   return { ok: true, msg: `Earned +${formatMoney(paid, S.country)} (${ev.label}, ${ev.hoursPerWeek}h/week).${complaintNote}${caughtNote} Stress +${stressAdd}${healthCost ? `, Health −${healthCost}` : ''}.` };
 }
