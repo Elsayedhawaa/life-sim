@@ -6,7 +6,7 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct}from'../systems/economyEngine.js';
-import { sectorIconHtml } from './jobIcons.js';
+import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
@@ -3733,17 +3733,32 @@ function renderSideGigsSubtabHtml(S) {
         ? `<span class="hud-pill">Worked this month</span>`
         : `<button class="btn btn-sm ${kind === 'parttime' ? 'btn-primary' : ''}" data-action="side-gig" data-kind="${kind}" data-idx="${ev.idx}">${kind === 'parttime' ? 'Work this gig for the month' : 'Hustle for cash'}</button>`;
     const ownRisks = ev.risks.filter((r) => !shared.has(r));
+    /* v397 GIG CARD. DESIGN CALL (mine): the same cream paper card as the job listing: a tile picked from the gig's own words, title, who
+       and when, three figures (pay a month, hours a week, about per hour), a status chip, requirement rows with icons and colour states
+       (met green, unmet red), the gig's own risks as an amber row, then the button. Every number and sentence is the engine's. The age-lock
+       dim rule (.gig-age-locked > .item-row-main) is kept. */
+    const ink = 'color:#141413', sub = 'color:#524C43', lab = `font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${sub}`;
+    const ageMatch = /^You are \d+: this gig needs (\d+)\+$/.exec(String(ev.lockReason || ''));
+    const chipOf = (t, c) => `<span style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;border:1.4px solid ${c};color:${c};white-space:nowrap">${esc(t)}</span>`;
+    const status = ev.available ? (workedThisMonth ? chipOf('WORKED', '#524C43') : chipOf('OPEN', '#2F6B4F')) : ageMatch ? chipOf(`AT ${ageMatch[1]}`, '#8A5E12') : chipOf('LOCKED', '#B03A2E');
+    const reqs = ev.requirements.map(r => `<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12)">${jobReqIcon(r.met ? 'met' : 'blocked')}<div style="min-width:0"><div style="${ink};font-weight:700;font-size:0.82rem">${esc(r.label)}</div><div style="${sub};font-size:0.76rem">${esc(r.reason)}</div></div></div>`).join('');
+    const fig = (l, v) => `<div><div style="${lab}">${l}</div><div class="mono" style="${ink};font-weight:800;font-size:0.9rem">${v}</div></div>`;
     return `
-      <div class="item-row${ageLock ? ' gig-age-locked' : ''}" style="align-items:flex-start">
-        <div class="item-row-main">
-          <strong>${esc(ev.label)}</strong>
-          <span>${esc(ev.payer)} · ${esc(ev.when)} · ${ev.hoursPerWeek}h/week</span>
-          <span>${payLine}</span>
-          <details style="margin-top:4px"><summary>Requirements</summary>${ev.requirements.map(r => `<div>${r.met ? '✓' : '✗'} ${esc(r.label)} · ${esc(r.reason)}</div>`).join('')}</details>
-          ${ownRisks.length ? `<div class="gig-own-risk" style="margin-top:4px">${ownRisks.map(r => `<div>⚠ ${esc(r)}</div>`).join('')}</div>` : ''}
-          ${repLine}
+      <div class="item-row gig-card${ageLock ? ' gig-age-locked' : ''}" style="display:block;margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%">
+        <div class="item-row-main" style="display:block">
+          <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between">
+            <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${gigIconHtml(ev.label, 40)}<div style="min-width:0"><div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.2">${esc(ev.label)}</div><div style="${sub};font-size:0.78rem;line-height:1.35">${esc(ev.payer)} · ${esc(ev.when)}</div></div></div>
+            ${status}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14);border-bottom:1px solid rgba(20,20,19,0.14)">
+            ${fig(kind === 'cash' ? 'CASH / MO' : 'PAY / MO', esc(formatMoney(ev.pay, S.country)))}${fig('HOURS / WK', String(ev.hoursPerWeek))}${fig('ABOUT / HR', esc(formatMoney(hourly, S.country)))}
+          </div>
+          ${kind === 'cash' ? `<div style="${sub};font-size:0.78rem;padding-top:6px">8 days at about ${esc(formatMoney(Math.round(ev.pay / 8), S.country))} a day, cash in hand.</div>` : ''}
+          <details style="margin-top:8px"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${reqs}</details>
+          ${ownRisks.length ? `<div class="gig-own-risk" style="margin-top:8px;display:flex;gap:9px;align-items:flex-start">${jobReqIcon('missing')}<div style="${sub}">${ownRisks.map(r => `<div>${esc(r)}</div>`).join('')}</div></div>` : ''}
+          ${ev.monthsWorked > 0 ? `<div style="${sub};font-size:0.78rem;padding-top:8px">Worked ${ev.monthsWorked} month${ev.monthsWorked > 1 ? 's' : ''} · reputation ${ev.reputation}/100${ev.complaints ? ` · ${ev.complaints} complaint${ev.complaints > 1 ? 's' : ''}` : ''}</div>` : ''}
         </div>
-        ${btn}
+        ${btn ? `<div style="padding-top:10px;text-align:right">${btn}</div>` : ''}
       </div>
     `;
   };

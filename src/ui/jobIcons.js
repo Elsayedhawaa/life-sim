@@ -48,3 +48,23 @@ export function sectorIconHtml(trackId, size = 36) {
   const sector = sectorOf(trackId), inner = Math.round(size * 0.66), tint = SECTOR_TINT[sector] || SECTOR_TINT.default;
   return `<span class="sector-icon" data-sector="${sector}" aria-hidden="true" style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.28)}px;background:linear-gradient(160deg,${tint} 0%,${tint}E0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.28),0 1px 2px rgba(20,20,19,0.35)"><svg width="${inner}" height="${inner}" viewBox="0 0 24 24"><path d="${SECTOR_PATHS[sector]}" fill="rgba(252,249,242,0.16)" stroke="#FCF9F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
 }
+
+/* v397 GIG TILES. DESIGN CALL (mine): gigs have no track id, so the tile is picked from words in the gig's own label by the same sector
+   art the jobs use. It is a visual hint only; words not matched fall to the briefcase. */
+const GIG_WORDS = [
+  [/tutor|teach|lesson|translat|coach|class/i, 'teaching'],
+  [/driver|rider|deliver|taxi|courier|uber|careem/i, 'transport'],
+  [/security|guard|steward/i, 'government'],
+  [/barista|caf[eé]|waiter|waitress|restaurant|kitchen|cook|chef|hotel|bartend|catering/i, 'hospitality'],
+  [/retail|shop|cashier|sales|store|market|stall|vendor|assistant/i, 'retail'],
+  [/clean|repair|mechanic|construct|handy|paint|garden|plumb|electric|carpent|labou?r|warehouse/i, 'trades'],
+  [/web|code|software|design|data|online|freelanc|tech|computer|it /i, 'tech'],
+  [/video|photo|content|creator|music|film|stream|edit/i, 'media'],
+  [/care|nurs|clinic|babysit|nanny|pharm|elder|patient/i, 'hospital'],
+];
+export function sectorForGig(label) { for (const [re, sec] of GIG_WORDS) if (re.test(String(label || ''))) return sec; return 'default'; }
+export function gigIconHtml(label, size = 40) {
+  const sec = sectorForGig(label);
+  const id = Object.keys(SECTOR_OF_TRACK).find(k => SECTOR_OF_TRACK[k] === sec);
+  return sectorIconHtml(sec === 'default' ? 'no_such_track' : id, size);
+}
