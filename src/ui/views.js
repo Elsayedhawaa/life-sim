@@ -1343,7 +1343,7 @@ function goalProgressRaw(S, g) {
     /* Progress is the share of the school years (6 to 18) actually lived: nothing before school starts, never an invented flat figure. */
     if (S.player.age < 6) return { pct: 0, text: 'Not in school yet. It starts at six' };
     /* v399 FIX: an adult with no exam score no longer reads "Still in school (infancy), age 29 of 18". */
-    if (S.player.age >= 18) return { pct: 90, text: `Secondary exams not taken yet, age ${S.player.age}` };
+    if (S.player.age >= 18) return { pct: 0, text: `Secondary exams not taken yet, age ${S.player.age}` };
     return { pct: Math.max(0, Math.min(90, Math.round(((S.player.age - 6) / 12) * 100))), text: `Still in school (${S.education.stage.replace('_', ' ')}), age ${S.player.age} of 18` };
   }
   if (g.id === 'g_income') {
@@ -1358,7 +1358,7 @@ function goalProgressRaw(S, g) {
   }
   if (g.id === 'g_family') {
     const spouse = S.relations.spouseIds.length > 0;
-    return { pct: Math.min(100, Math.round((closeCircle / 3) * 100)), text: spouse ? `Married · ${closeCircle}/3 close bonds` : `${closeCircle}/3 close bonds, marry or build deep friendships` };
+    return { pct: Math.min(100, Math.round((closeCircle / 3) * 100)), text: spouse ? `Married · ${Math.min(3, closeCircle)}/3 close bonds` : `${Math.min(3, closeCircle)}/3 close bonds, marry or build deep friendships` };
   }
   if (g.id === 'g_ambition') {
     const a=ambitionStatus(S);return{pct:a.pct,text:a.reason};
