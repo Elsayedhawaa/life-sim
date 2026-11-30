@@ -5,7 +5,7 @@ import { EVENTS_HARD_LIFE, standardRentLocal, tickHardLife } from '../src/data/e
 import { EVENTS_WORKPLACE_HARD, tickWorkplaceHard } from '../src/data/eventsWorkplaceHard.js';
 import { eventGatePasses, resolveEventCtx } from '../src/systems/eventEngine.js';
 const [bur, mug] = EVENTS_HARD_LIFE;
-const mk = () => { const s = createNewLifeState({ country: 'usa', seed: 11 }); ensureExtendedState(s); s.player.age = 30; s.housing.mode = 'rent'; s.housing.monthlyRent = standardRentLocal(s) * 0.5; s.cars = []; s.money.cash = standardRentLocal(s) * 6; return s; };
+const mk = () => { const s = createNewLifeState({ country: 'usa', seed: 11 }); ensureExtendedState(s); s.player.age = 68; s.housing.mode = 'rent'; s.housing.monthlyRent = standardRentLocal(s) * 0.5; s.cars = []; s.money.cash = standardRentLocal(s) * 6; return s; };
 const run = (ev, s, i) => { const sc = ev.build(s, resolveEventCtx(s)); assert.ok(sc.choices.length >= 3, 'three or more choices'); assert.equal(new Set(sc.choices.map(c => c.label)).size, sc.choices.length); sc.choices[i].effect(s); return sc; };
 const months = (s, n, fn) => { for (let i = 0; i < n; i++) { s.month++; if (s.month > 12) { s.month = 1; s.year++; } fn(s); } };
 // 1. silence leaves a six month fear tail that ends with a line
