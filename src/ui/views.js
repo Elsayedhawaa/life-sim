@@ -5054,6 +5054,85 @@ export function renderGarageHtml(S) {
 }
 
 /* ============================================================================
+   W133 THE PET CORNER — owned companion animals rendered as pens.
+   DESIGN CALLS (disclosed):
+   - One pen per animal from the S.pets record. The ink silhouette is a
+     decorative stand-in keyed to the catalog species, not a portrait.
+   - The italic line is the VERBATIM journal entry written at adoption
+     ("Welcomed <name> (<species>) into your home!"), matched on the
+     record's own name + species and printed only while the 350-line
+     journal still holds it. Two animals with the same name AND species
+     share the same line rather than inventing one.
+   - No adoption line in the journal -> the pen prints the recorded facts
+     only; it never composes a sentence of its own.
+   - Empty household -> renders '' (the catalog's invitation line below
+     already covers that state; the corner itself claims nothing).
+   - Feed / Play / Train / Vet buttons keep the exact pre-W133 logic and
+     data-actions; only their layout moved inside the pen.
+   ========================================================================== */
+/* Ink silhouettes, one per catalog species, drawn in the game's ink color so
+   they render identically on every device (no emoji font dependency). */
+const PET_ART = {
+  cat_mau: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M22 56c-3-12 0-22 6-26l-2-12 6 7c2-1 4-1 6 0l6-7-2 12c6 4 9 14 6 26z"/><path fill="none" stroke="#2E2A20" stroke-width="5" stroke-linecap="round" d="M22 56c-8-2-12-8-10-16"/></svg>',
+  dog_golden: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M10 26l6-4 4 4h18l4-8 8-2 6 6-4 6v6l-4 4v18h-6V42l-6-2H26l-4 4v12h-6V44l-6-4z"/><path fill="none" stroke="#2E2A20" stroke-width="5" stroke-linecap="round" d="M10 26c-4-4-4-10 0-14"/></svg>',
+  dog_shepherd: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M10 26l6-4 4 4h18l4-8 8-2 6 6-4 6v6l-4 4v18h-6V42l-6-2H26l-4 4v12h-6V44l-6-4z"/><path fill="none" stroke="#2E2A20" stroke-width="5" stroke-linecap="round" d="M10 26c-4-4-4-10 0-14"/></svg>',
+  bird_parrot: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M30 10c8 0 12 6 12 12l8 2-8 4c0 10-4 18-10 24l-4-8-8 12 4-16c-4-6-4-14 0-20 2-4 4-10 6-10z"/><path stroke="#2E2A20" stroke-width="4" stroke-linecap="round" d="M12 58h40"/></svg>',
+  horse_arabian: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M12 28l6-4 4 2h16l2-10 6-4 8 6-2 8-4 4v24h-6V38l-8-2H26l-4 6v14h-6V42l-4-4z"/><path fill="none" stroke="#2E2A20" stroke-width="5" stroke-linecap="round" d="M12 28c-4-2-6-8-4-14"/></svg>',
+  falcon_saker: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M28 8c8 0 12 6 12 12l9 3-9 4c0 8-2 16-8 22l-2-10-6 14 2-17c-5-5-6-13-3-19 2-4 3-9 5-9z"/><path stroke="#2E2A20" stroke-width="4" stroke-linecap="round" d="M14 56h36"/></svg>'
+};
+const petArt = (specId) => PET_ART[specId] || icon('paw', 44);
+export function renderPetCornerHtml(S) {
+  const pets = S.pets || [];
+  if (!pets.length) return '';
+  const journalLineFor = (pt) => {
+    const e = (S.journal || []).find(en => en && typeof en.text === 'string'
+      && /^Welcomed /.test(en.text) && / into your home!$/.test(en.text)
+      && en.text.includes(pt.name) && en.text.includes(`(${pt.species})`));
+    return e ? e.text : null;
+  };
+  return `
+    <div class="pcr-box">
+      <div class="pcr-head">
+        <h3>${icon('paw', 18)} The Pet Corner</h3>
+        <span class="muted">${pets.length} animal${pets.length > 1 ? 's' : ''}</span>
+      </div>
+      <div class="pcr-grid">
+        ${pets.map(pt => {
+          const st = petStats(pt);
+          const feedCost = petFeedCostLocal(S, pt);
+          const vetCost = petVetCostLocal(S, pt);
+          const line = journalLineFor(pt);
+          
+          return `
+          <figure class="pcr-pen">
+            <div class="pcr-floor"><span class="pcr-animal">${petArt(pt.specId)}</span></div>
+            <figcaption>
+              <span class="pcr-tag mono">${esc(pt.name)}</span>
+              <span class="pcr-facts">${esc(pt.species)} · Adopted ${pt.adoptedYear}</span>
+              <span class="pcr-facts">Health <strong>${Math.round(st.health)}%</strong> · Happiness <strong>${Math.round(st.happiness)}%</strong> · Obedience <strong>${Math.round(st.obedience)}%</strong></span>
+              <span class="pcr-facts">Care &amp; Vet Food <strong class="mono">${esc(formatMoney(Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), S.country))}/mo</strong></span>
+              ${line ? `<span class="pcr-line">${esc(line)}</span>` : ''}
+              <span class="pcr-actions">
+                ${S.money.cash < feedCost
+                  ? `<span class="hud-pill">Feeding costs ${esc(formatMoney(feedCost, S.country))} — you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  : `<button class="btn btn-sm" data-action="pet-feed" data-id="${pt.id}">Feed (${esc(formatMoney(feedCost, S.country))})</button>`}
+                <button class="btn btn-sm" data-action="pet-play" data-id="${pt.id}">Play</button>
+                <button class="btn btn-sm" data-action="pet-train" data-id="${pt.id}">Train</button>
+                ${st.health >= 95
+                  ? `<span class="hud-pill">${esc(pt.name)} is in perfect health — no vet visit needed</span>`
+                  : S.money.cash < vetCost
+                  ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))} — you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))})</button>`}
+              </span>
+            </figcaption>
+          </figure>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================================
    TAB 6: LIFESTYLE (3D Car Showroom 1,111 Models | Shop 1,293 Items | 102 Trips + Hajj/Umrah | Medical & IVF | Courts & Crime)
    ========================================================================== */
 export function renderLifestyleTabHtml(S, uiState = {}) {
@@ -5253,36 +5332,8 @@ function renderPetsSubtabHtml(S) {
         <h2>${icon('paw', 18)} Companion Animals, Stables &amp; Falconry (${(S.pets || []).length}/4)</h2>
         <span class="muted">Boosts daily joy &amp; lowers household stress</span>
       </div>
-      ${(S.pets && S.pets.length > 0) ? `
-        <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
-          <strong style="font-size:0.84rem;color:var(--brand-emerald)">Your Companions (${S.pets.length}):</strong>
-          ${S.pets.map(pt => {
-            const st = petStats(pt);
-            const feedCost = petFeedCostLocal(S, pt);
-            const vetCost = petVetCostLocal(S, pt);
-            return `
-            <div class="item-row">
-              <div class="item-row-main">
-                <strong>${esc(pt.name)} — ${esc(pt.species)}</strong>
-                <span>Adopted in ${pt.adoptedYear} · Monthly Care &amp; Vet Food: <strong class="mono">${esc(formatMoney(Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), S.country))}/mo</strong></span>
-                <span class="muted">Health: <strong>${Math.round(st.health)}%</strong> · Happiness: <strong>${Math.round(st.happiness)}%</strong> · Obedience: <strong>${Math.round(st.obedience)}%</strong></span>
-                <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
-                  ${S.money.cash < feedCost
-                    ? `<span class="hud-pill">Feeding costs ${esc(formatMoney(feedCost, S.country))} — you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
-                    : `<button class="btn btn-sm" data-action="pet-feed" data-id="${pt.id}">Feed (${esc(formatMoney(feedCost, S.country))})</button>`}
-                  <button class="btn btn-sm" data-action="pet-play" data-id="${pt.id}">Play</button>
-                  <button class="btn btn-sm" data-action="pet-train" data-id="${pt.id}">Train</button>
-                  ${st.health >= 95
-                    ? `<span class="hud-pill">${esc(pt.name)} is in perfect health — no vet visit needed</span>`
-                    : S.money.cash < vetCost
-                    ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))} — you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
-                    : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))})</button>`}
-                </span>
-              </div>
-            </div>`;
-          }).join('')}
-        </div>
-      ` : `<p class="muted" style="margin-bottom:10px">No companion animals in your household yet. Adopt a cat, loyal dog, talking parrot, Arabian horse, or falcon below!</p>`}
+${renderPetCornerHtml(S)}
+      ${(S.pets && S.pets.length > 0) ? '' : `<p class="muted" style="margin-bottom:10px">No companion animals in your household yet. Adopt a cat, loyal dog, talking parrot, Arabian horse, or falcon below!</p>`}
 
       ${PET_CATALOG.map(spec => {
         const fee = Math.round(convertCurrency(spec.usd, 'usa', S.country, S.year));

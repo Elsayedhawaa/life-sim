@@ -2570,3 +2570,22 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 @media (max-width: 480px) {
   .grg-grid { grid-template-columns: 1fr; }
 }
+
+/* W133 THE PET CORNER — pen layer. Grass floor with a fence rail, name tag,
+   recorded facts, verbatim adoption line. 1-col stack under 480px (iPhone). */
+.pcr-box { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.pcr-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.pcr-head h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; }
+.pcr-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.pcr-pen { margin: 0; border: 1.5px solid rgba(20,20,19,0.28); border-radius: 12px; overflow: hidden; background: #F7F3EA; }
+.pcr-floor { background: linear-gradient(180deg, #A8BE8A 0%, #8CA76E 100%); border-bottom: 3px solid #7A6A4F; display: flex; justify-content: center; padding: 10px 6px 4px; position: relative; }
+.pcr-floor::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 10px; background: repeating-linear-gradient(90deg, rgba(122,106,79,0.85) 0 8px, transparent 8px 26px); border-top: 2px solid rgba(122,106,79,0.85); border-bottom: 2px solid rgba(122,106,79,0.85); }
+.pcr-animal { display: inline-flex; position: relative; z-index: 1; filter: drop-shadow(0 2px 1px rgba(20,20,19,0.25)); }
+.pcr-pen figcaption { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.pcr-tag { display: inline-block; align-self: flex-start; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; padding: 2px 8px; border: 1.4px solid #141413; border-radius: 4px; background: #FDFBF4; }
+.pcr-facts { font-size: 0.78rem; color: #524C43; }
+.pcr-line { font-size: 0.8rem; font-style: italic; color: #6B6459; border-top: 1px dashed rgba(20,20,19,0.18); padding-top: 5px; }
+.pcr-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+@media (max-width: 480px) {
+  .pcr-grid { grid-template-columns: 1fr; }
+}
