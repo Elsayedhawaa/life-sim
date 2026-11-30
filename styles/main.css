@@ -2317,3 +2317,54 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 @media (max-width: 600px) {
   .lp-line-date { min-width: 54px; }
 }
+
+/* ==========================================================================
+   W125 — THE MEMORIAL GARDEN (design calls, mine, disclosed, unsourced):
+   quiet stones for the departed. Reuses the Portrait Wall's frame/mat
+   language (.pw-mat) so living and dead read as one book; the garden's own
+   differences: sepia portraits (filter only, art untouched), engraved
+   dates, and one verbatim recorded line in italic Fraunces. No entrance
+   animations (renderApp rebuilds the DOM every action). */
+.mg-garden { margin-top: 14px; }
+.mg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+  padding: 6px 2px 2px;
+}
+.mg-stone {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 10px 12px;
+  background: linear-gradient(180deg, #f3efe6 0%, #ebe5d8 100%);
+  border: 1px solid #d8cfbc;
+  border-radius: 8px 8px 14px 14px;
+  box-shadow: inset 0 1px 0 #faf7ee, 0 1px 3px rgba(60, 50, 35, 0.12);
+}
+.mg-stone .mg-mat { filter: sepia(0.55) saturate(0.72) brightness(0.97); }
+.mg-stone .pw-name { margin-top: 8px; }
+.mg-stone .mg-years {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: #7a6f5c;
+  margin-top: 2px;
+}
+.mg-stone .mg-line {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: #5c5344;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid #ddd4c2;
+}
+@media (max-width: 480px) {
+  .mg-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+}

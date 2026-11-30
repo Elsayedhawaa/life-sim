@@ -1669,6 +1669,56 @@ export function renderPortraitWallHtml(S, livingPeople) {
     </div>`;
 }
 
+/* v2.46 W125 — THE MEMORIAL GARDEN (design calls, all mine, disclosed,
+   unsourced): the departed get pages of their own instead of flat text
+   lines. v341's Portrait Wall is the living; this garden is the dead.
+   - One small framed stone per departed person, in the record's own order
+     (the relations order the tab already used — no re-ranking).
+   - Every word is recorded state: generated portrait (sepia-toned, a CSS
+     filter only), name, relation label, and the recorded birth-death
+     years. If deathYear is not recorded it is left blank, never guessed.
+   - The one line under each stone is VERBATIM from the journal: the
+     earliest recorded entry that names them and records the death
+     ("passed away" / "died"), through countryLevelNarrative like every
+     other reading surface. With no such line, the earliest recorded entry
+     that names them at all; with none, NO line — the garden never writes
+     a word the record does not hold.
+   - Stones are decorative: no actions, no clicks, no new systems. */
+export function memorialGardenLine(S, p) {
+  const name = p && p.fullName;
+  if (!name || !Array.isArray(S.journal)) return '';
+  const oldestFirst = S.journal.slice().reverse();
+  const named = oldestFirst.filter(e => e && typeof e.text === 'string' && e.text.includes(name));
+  const death = named.find(e => /passed away|\bdied\b|death of/i.test(e.text));
+  const entry = death || named[0];
+  return entry ? countryLevelNarrative(entry.text, S) : '';
+}
+export function renderMemorialGardenHtml(S, departedPeople) {
+  if (!departedPeople || !departedPeople.length) return '';
+  const stones = departedPeople.map(p => {
+    const years = p.deathYear ? `${p.birthYear}\u2013${p.deathYear}` : `${p.birthYear}\u2013`;
+    const line = memorialGardenLine(S, p);
+    return `
+      <figure class="mg-stone">
+        <span class="pw-mat mg-mat">${renderPortraitSvg(p, 64)}</span>
+        <figcaption>
+          <span class="pw-name">${esc(p.fullName)}</span>
+          <span class="pw-rel">${esc(p.relationLabel)}</span>
+          <span class="mg-years">${esc(years)}</span>
+          ${line ? `<span class="mg-line">${esc(line)}</span>` : ''}
+        </figcaption>
+      </figure>`;
+  }).join('');
+  return `
+    <div class="card mg-garden">
+      <div class="section-head">
+        <h3>${icon('people', 18)} The Memorial Garden</h3>
+        <span class="muted">${departedPeople.length} remembered</span>
+      </div>
+      <div class="mg-grid">${stones}</div>
+    </div>`;
+}
+
 export function renderPeopleTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const ageP = S.player?.age ?? 0;
@@ -1730,12 +1780,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
         ${livingPeople.map(p => renderNpcCardHtml(S, p)).join('')}
       </div>
     </div>
-    ${departedPeople.length > 0 ? `
-      <div class="card">
-        <div class="section-head"><h3>In Memoriam (${departedPeople.length})</h3></div>
-        ${departedPeople.map(p => `<div class="muted" style="padding:4px 0">${esc(p.fullName)} (${esc(p.relationLabel)}) · ${p.birthYear}–${p.deathYear}</div>`).join('')}
-      </div>
-    ` : ''}
+    ${renderMemorialGardenHtml(S, departedPeople)}
   `;
 }
 
