@@ -43,7 +43,7 @@ assert.ok(gbr25 >= 285 && gbr25 <= 325, 'gbr 2025 near £305 after funded hours:
 const usa24 = childcareMonthlyCost(mk('usa', 2024)).total;
 assert.ok(usa24 >= 750 && usa24 <= 850, 'usa 2024 near $800: ' + usa24);
 assert.ok(childcareMonthlyCost(mk('jpn', 2026)).total > 0, 'unlisted country: flat disclosed default applies');
-assert.match(childcareMonthlyCost(mk('jpn', 2026)).sourceNote, /game default/, 'default is labelled unsourced');
+assert.match(childcareMonthlyCost(mk('jpn', 2026)).sourceNote, /no country source read/, 'default is labelled unsourced');
 
 // Settlement: the bill lands as its own ledger line and inside summary.living
 const S = mk('egy', 2025);

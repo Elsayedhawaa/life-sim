@@ -584,7 +584,9 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
     chosen.effect(S);
   }
   /* Guarantee outcome is always recorded in human words if effect didn't write one */
-  if ((S.journal[0]?.id) === journalHeadBefore) {
+  /* v386 (design call, mine): a choice may mark itself quiet (S.__quietChoice) when its own journal line was deliberately skipped by a repeat cap. */
+  const quietChoice = !!S.__quietChoice; delete S.__quietChoice;
+  if (!quietChoice && (S.journal[0]?.id) === journalHeadBefore) {
     const lbl = typeof chosen.label === 'function' ? chosen.label(S) : chosen.label;
     /* a plain sentence, not a card title and a button label glued with a colon */
     const said = String(lbl).replace(/[.!\s]+$/, '');

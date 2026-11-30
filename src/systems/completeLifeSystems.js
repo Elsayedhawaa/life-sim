@@ -2231,7 +2231,7 @@ export function registerProfessionalSyndicate(S) {
   };
   const synName = `${getCountry(S.country).adjective} ${deg==='medicine'?'Medical':deg==='engineering'?'Engineering':'Professional'} Association (membership)`;
   const fee = Math.round(eraUsdCost(185, S.country, S.year));
-  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for game professional-association membership.` };
+  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for professional-association membership.` };
 
   walletMove(S, -fee, `Syndicate registration: ${synName}`, 'career');
   S.syndicate = { registered: true, name: synName, joinedYear: S.year };
@@ -2257,7 +2257,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
 
   if(!['masters_mba','fellowship_phd'].includes(tier))return {ok:false,msg:'Unknown postgraduate programme.'};
   const isDoc = tier === 'fellowship_phd';
-  if(isDoc&&!S.postgrad.completed.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'Complete the master’s game credential first.'};
+  if(isDoc&&!S.postgrad.completed.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'Complete the master’s credential first.'};
   const label = isDoc
     ? (S.education.degrees.includes('medicine') ? 'Clinical Specialty Fellowship (MD / Board)' : 'Doctoral Research Degree (PhD)')
     : (S.education.degrees.includes('business') ? 'Executive MBA' : 'Master of Science (MSc)');
@@ -2274,7 +2274,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (S.money.loans.some(l => l.narrativeKind === 'student')) return { ok: false, msg: 'Clear your existing student loan before taking another.' };
     const q = narrativeLoanQuote(S, 'student', feeLocal);
     if (!q) return { ok: false, msg: 'No loan quote for this fee.' };
-    S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: `Game postgraduate loan, 6% annual`, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true });
+    S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: `Postgraduate loan, 6% annual`, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true });
     /* The loan is paid straight to the university: the money never touches the player's cash. */
     paidBy = 'a student loan';
   } else {

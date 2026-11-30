@@ -206,7 +206,7 @@ export function ensureFamilyFortune(S) {
     f.trust.fundedLocal = full;
     takeFromEstate(f, full, S);
     f.carGifted = true; f.homeGifted = true; f.inherited = (S.relations?.motherId ? !S.people?.[S.relations.motherId]?.alive : true) && (S.relations?.fatherId ? !S.people?.[S.relations.fatherId]?.alive : true); /* no retroactive gifts for an existing save */
-    recordJournal(S, 'Your family fortune is now tracked in the game. Gifts are not backdated: no car, trust stage or allowance is added for years already lived, only the trust stages you have already reached are paid once.', 'money');
+    recordJournal(S, 'Your family fortune is now on your record. Gifts are not backdated: no car, trust stage or allowance is added for years already lived, only the trust stages you have already reached are paid once.', 'money');
     for (const [releaseAge, share] of DIALS.trustRelease) {
       if (age >= releaseAge) releaseTrust(S, f, 'at' + releaseAge, share);
     }

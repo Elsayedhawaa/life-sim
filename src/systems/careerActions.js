@@ -1175,7 +1175,12 @@ export function buildCareerReviewScene(S,snapshot){
           const b = stt.people[bossId];
           if (b) rememberDeed(stt, b, 'review_good', 'You took the review well and asked how to improve.', { affection: 3, respect: 4 });
           if (stt.career.job) stt.career.job.performance = clamp(stt.career.job.performance + 2, 0, 100);
-          recordJournal(stt, [`Your annual review with ${boss.firstName}: ${perf}%. You thanked them and asked what to improve. Performance +2.`,`Annual review, ${boss.firstName} rated you ${perf}%. You took the feedback and asked what to work on. Performance +2.`,`${boss.firstName} gave you ${perf}% at review. You thanked them and asked where you can grow. Performance +2.`][Math.abs(year) % 3], 'career');
+          /* v386 LEDGER CAP (design call, mine, parent's decision): the review line is journaled only when the rating moved 10 points or more since the last journaled review, or every 3rd year. The +2 performance and the boss's memory still apply every year. */
+          const lastRev = stt.career.lastReviewJournal || null;
+          const noteworthy = !lastRev || Math.abs(perf - lastRev.perf) >= 10 || year - lastRev.year >= 3;
+          const revN = (stt.career.reviewJournalCount || 0); if (noteworthy) { stt.career.lastReviewJournal = { perf, year }; stt.career.reviewJournalCount = revN + 1; }
+          if (!noteworthy) stt.__quietChoice = true;
+          if (noteworthy) recordJournal(stt, [`Your annual review with ${boss.firstName}: ${perf}%. You thanked them and asked what to improve. Performance +2.`,`Annual review, ${boss.firstName} rated you ${perf}%. You took the feedback and asked what to work on. Performance +2.`,`${boss.firstName} gave you ${perf}% at review. You thanked them and asked where you can grow. Performance +2.`,`${boss.firstName} went over your ${perf}% rating with you. You listened and asked what would move it. Performance +2.`,`Review done: ${perf}% from ${boss.firstName}. You asked for specifics on what to do better. Performance +2.`][revN % 5], 'career');
         }
       },
       {

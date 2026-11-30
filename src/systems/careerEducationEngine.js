@@ -938,7 +938,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   const score = edu.highSchoolScore ?? Math.round(edu.academicSkill || 65);
   const bar = tansikCutoffFor(S.country, uni, majorId, S.year).cutoff;
   if (score < bar) {
-    return { ok: false, msg: `${major.label} at ${uni.name} needs ${bar}% in ${S.year} — you scored ${score}%. Try a programme or university with a lower game admission cutoff.` };
+    return { ok: false, msg: `${major.label} at ${uni.name} needs ${bar}% in ${S.year} — you scored ${score}%. Try a programme or university with a lower admission cutoff.` };
   }
   const annualTuition = annualUniversityBudget(S,uni,majorId);
   const aff = universityAffordability(S, uni,majorId);
@@ -1487,7 +1487,7 @@ export function employerHealthCover(S) {
   const kind = rule.employerHealth;
   if (kind === 'mandatory') return { covered: true, certain: true, kind, label: 'Health insurance — through your employer (required by law)', detail: rule.note };
   if (kind === 'nhs' || kind === 'public') return { covered: true, certain: true, kind, label: 'Health cover — the public system', detail: rule.note };
-  if (kind === 'typical') return { covered: false, certain: false, kind, label: 'Health insurance — not guaranteed with this job', detail: `${rule.note} This employer may or may not offer a plan — the game has no per-employer policy record, so it is shown as unconfirmed rather than assumed.` };
+  if (kind === 'typical') return { covered: false, certain: false, kind, label: 'Health insurance — not guaranteed with this job', detail: `${rule.note} This employer may or may not offer a plan — there is no record of this employer's policy, so it is shown as unconfirmed rather than assumed.` };
   return { covered: false, certain: false, kind, label: 'No health insurance from this job', detail: rule.note };
 }
 
@@ -1553,7 +1553,7 @@ export function syncEmployerBenefits(S) {
    monthly tick and by the Career tab render — both read the same object. */
 var _promotionEligibility; // var: set during a circular module load, before this line runs
 export function registerPromotionEligibility(fn) { _promotionEligibility = fn; }
-export const SENIOR_RUNG_LEVEL = 3; // game design: rungs at or above this level need an application
+export const SENIOR_RUNG_LEVEL = 3; // design: rungs at or above this level need an application
 
 export function jobEmploymentFraction(job) {
   return job?.employmentFraction === 0.45 || /^part-time/i.test(job?.title || '') ? 0.45 : 1;
@@ -2485,10 +2485,10 @@ export function resignCurrentJob(S) {
     if (S.legal.residency.sponsorArchetype === 'strict' && chance(S, 0.5)) {
       const loss=recordCivilLoss(S,'unpaid_wages',rawGratuity,oldEmp);
       if(loss)loss.evidence={kind:'modeled end-service statement',jobId:S.career.job.id,monthsInRole:S.career.job.monthsInRole,monthlyGross:S.career.job.monthlyGross,model:eos.model};
-      gratuityNote = ` Withheld ${formatMoney(rawGratuity,S.country)} under the game accrual rule. Dispute recorded under Lifestyle > Courts; no employer assets are identified, so paid review cannot recover cash yet.`;
+      gratuityNote = ` Withheld ${formatMoney(rawGratuity,S.country)} under the accrual rule. Dispute recorded under Lifestyle > Courts; no employer assets are identified, so paid review cannot recover cash yet.`;
     } else {
       walletMove(S, rawGratuity, `End-of-Service Gratuity (${yrsServed} yrs at ${oldEmp})`, 'money');
-      gratuityNote = ` Collected ${formatMoney(rawGratuity, S.country)} under the game end-of-service rule.`;
+      gratuityNote = ` Collected ${formatMoney(rawGratuity, S.country)} under the end-of-service rule.`;
     }
   }
 
@@ -2604,7 +2604,7 @@ export function buildHealthcareGraduateScene(S,q){
                 ensureExtendedState(st);
                 st.syndicate = { registered: true, name: `Egyptian ${q.majorId === 'medicine' ? 'Medical' : 'Healthcare'} Syndicate`, joinedYear: st.year };
                 st.player.vitals.smarts = clamp(st.player.vitals.smarts + 3);
-                recordJournal(st, `Recorded game Syndicate registration and declined the Ministry job. No foreign board or real practising licence was granted.`, 'career');
+                recordJournal(st, `Recorded Syndicate registration and declined the Ministry job. No foreign board or real practising licence was granted.`, 'career');
               }
             }
           ]

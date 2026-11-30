@@ -37,10 +37,10 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
       S.money.loans=S.money.loans.filter(l=>l.carId!==car.id);assetProceeds+=(Number(car.valueLocal)||0)-debt;
       sold.push({id:car.id,name:car.name,kind:'car',country:S.country,value:Number(car.valueLocal)||0,debt});return false;
     });
-    if(assetProceeds>=0)walletMove(S,assetProceeds,'Marital assets sold, debts cleared (game settlement)','family');else payCost(S,-assetProceeds,'Marital asset sale debt shortfall');
+    if(assetProceeds>=0)walletMove(S,assetProceeds,'Marital assets sold, debts cleared (settlement)','family');else payCost(S,-assetProceeds,'Marital asset sale debt shortfall');
   }
   if(!prenup){
-    for(const cd of S.money.certificates||[])walletMove(S,Math.max(0,Number(cd.principal)||0),'Certificate liquidated for game divorce','family');
+    for(const cd of S.money.certificates||[])walletMove(S,Math.max(0,Number(cd.principal)||0),'Certificate liquidated for divorce','family');
     S.money.certificates=[];
   }
   const protectedLiquid=baseline?convertCurrency(baseline.liquid,baseline.country,S.country,S.year):0;
@@ -102,7 +102,7 @@ export function requestSupportReview(S,orderId){
  if(!o||!o.childIds.some(id=>S.people[id]?.alive&&S.people[id].age<18))return{ok:false,msg:'No active minor-child support order.'};
  if(o.reviewPending)return{ok:false,msg:'A support review is already pending.'};
  const now=S.year*12+S.month;if(o.lastReviewAt!=null&&now-o.lastReviewAt<6)return{ok:false,msg:'Another review is allowed after six months.'};
- o.reviewPending={filedAt:now,dueAt:now+1};recordJournal(S,'Requested support review. Existing monthly support and arrears remain due while current income and parenting arrangements are reviewed. Game review takes one month; this is not a local court timetable.','family');return{ok:true,msg:'Support review filed. Current order stays due pending review.'};
+ o.reviewPending={filedAt:now,dueAt:now+1};recordJournal(S,'Requested support review. Existing monthly support and arrears remain due while current income and parenting arrangements are reviewed. Review takes one month; this is not a local court timetable.','family');return{ok:true,msg:'Support review filed. Current order stays due pending review.'};
 }
 export function completeSupportReviews(S){
  const now=S.year*12+S.month;
@@ -116,7 +116,7 @@ export function completeSupportReviews(S){
   const monthly=count?Math.round(convertCurrency(income*rate,S.country,o.country,S.year)):0;
   const old=o.monthlySupport;o.monthlySupport=monthly*(o.childIds.length/Math.max(1,count));o.payer=payer;o.lastReviewAt=now;o.reviewPending=null;
   o.reviews??=[];o.reviews.push({at:now,oldMonthly:old,newMonthly:o.monthlySupport,arrearsPreserved:o.arrears||0});
-  recordJournal(S,`Support review completed: prospective game order ${formatMoney(monthly,o.country)}/month from ${payer}. Prior arrears are unchanged. This simplified income-percentage calculation is not a state guideline.`,'family');
+  recordJournal(S,`Support review completed: prospective order ${formatMoney(monthly,o.country)}/month from ${payer}. Prior arrears are unchanged. This simplified income-percentage calculation is not a state guideline.`,'family');
  }
 }
 

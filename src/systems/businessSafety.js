@@ -5,8 +5,8 @@ export function tickBusinessSafety(S,biz,opts={}){
  const team=biz.staff||[],cleaner=team.filter(e=>e.role==='cleaner').reduce((n,e)=>Math.max(n,e.skill||0),0),security=team.filter(e=>e.role==='security').reduce((n,e)=>Math.max(n,e.skill||0),0);
  biz.hygiene=Math.max(0,Math.min(100,(biz.hygiene??80)-4+cleaner*.12));biz.safety=Math.min(95,45+security*.6);
  let cost=0;const notes=[];let revMult=1;
- if(biz.hygiene<35){revMult*=.85;notes.push('Poor hygiene reduced sales 15%.');if(S.month%3===0){cost+=Math.round(biz.monthlyRev*.04);notes.push('Game hygiene inspection fine.');}}
+ if(biz.hygiene<35){revMult*=.85;notes.push('Poor hygiene reduced sales 15%.');if(S.month%3===0){cost+=Math.round(biz.monthlyRev*.04);notes.push('Hygiene inspection fine.');}}
  const theft=opts.forceTheft??(rand(S)<.04*(1-security/120));if(theft){cost+=Math.round(biz.monthlyRev*.05*(1-security/120));notes.push('Robbery loss. Security reduced exposure, not eliminated it.');}
- const required=staffingRequirement(biz);if(required&&!team.some(e=>e.role===required)){revMult*=.7;notes.push(`Missing ${required}: service capacity reduced 30%. Game staffing rule, not a licensing determination.`);}
+ const required=staffingRequirement(biz);if(required&&!team.some(e=>e.role===required)){revMult*=.7;notes.push(`Missing ${required}: service capacity reduced 30%.`);}
  biz.safetyMonth=now;return biz.safetyEffect={cost,revMult,notes};
 }

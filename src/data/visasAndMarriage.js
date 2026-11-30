@@ -248,7 +248,7 @@ export const STUDY_ABROAD_PIPELINES = {
     visaName: 'Turkish Student Entry Visa + Student Residence Permit',
     requirementLabel: 'Proof of Funds ~$500/mo (bank statement)',
     blockedAmountLocal2026: 0, // No fixed blocked amount; bank statement / scholarship / sponsor letter (Göç İdaresi)
-    requiredProofLocal2026: 258000, // TRY: ~$6,000/yr ($500/mo) at 43 TRY/USD (game FX 2026); consulates cite $5,000-7,000/yr
+    requiredProofLocal2026: 258000, // TRY: ~$6,000/yr ($500/mo) at 43 TRY/USD (2026 exchange rate); consulates cite $5,000-7,000/yr
     monthlyReleaseLocal2026: 21500,
     visaFeeUsd2026: 60, // Single-entry student visa $60 (Turkish consulates 2026; $185 for US citizens); residence permit card fee 964 TL on arrival
     partTimeWorkAllowed: true, // Undergraduates after the first year, max 24 h/week with a work permit (Law 6735); postgraduates from year one

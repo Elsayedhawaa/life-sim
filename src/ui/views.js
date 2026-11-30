@@ -1952,7 +1952,7 @@ function renderMarriageSubtabHtml(S) {
                  that waits for a Continue.
                - Venue prestige is NOT shown: the field exists in the data but
                  no engine code reads it, so printing it would promise an
-                 effect the game does not have. */ ''}
+                 effect the does not have. */ ''}
           <div class="wed-venues">
             ${weddingCostQuote(S).venues.map(v => {
               /* Amounts keep their currency code on one line: the money is
@@ -2591,7 +2591,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       const familyOk=familyCoversUniversity(S,fee,u.country);
       const scholarshipOk=courseAff.short==='scholarship pays it in full';
       const fundsButton=(kind,label,ok,why)=>`<button class="btn btn-sm ${ok&&gate?'btn-primary':''}" data-action="apply-university" data-uid="${u.id}" data-major="${m.id}" data-funding="${kind}" ${ok&&gate?'':'disabled'}>${esc(label)}</button>${!ok?`<small class="edu-funding-reason">${esc(why)}</small>`:''}`;
-      return `<div class="edu-programme"><div class="edu-programme-top"><strong>${esc(m.label)}</strong><span>${m.years} yrs</span></div><div class="edu-programme-meta">${esc(m.level)} · Entry index ${bar}/100</div><div class="edu-programme-price">${esc(formatMoney(fee,S.country))}<small> / year</small></div><div class="edu-funding">${esc(supported?courseAff.short:"Requires an earlier degree")}</div>${fee<=0?fundsButton('self','Enrol · no tuition',true,''):fundsButton('family','Ask parents to pay',familyOk,'Not enough savings from living parents for year one.')+fundsButton('self','Pay tuition myself',S.money.cash>=fee,'Needs a first-year cash buffer. Charged monthly.')+fundsButton('scholarship','Use awarded scholarship',scholarshipOk,'Apply under Scholarships first.')}<div class="edu-programme-meta">${!supported?'First degree required.':already?'Degree already held.':score<bar?'Your game score is below the entry index.':''}</div>${!canApply ? lockReason(age < 18 ? 'Applications open at 18' : edu.university ? `Already enrolled at ${edu.university.name}` : 'Finish secondary school first', age < 18 ? `You are ${age}` : edu.university ? 'Finish or leave your current degree first' : 'You need a secondary-school result first') : ''}</div>`;
+      return `<div class="edu-programme"><div class="edu-programme-top"><strong>${esc(m.label)}</strong><span>${m.years} yrs</span></div><div class="edu-programme-meta">${esc(m.level)} · Entry index ${bar}/100</div><div class="edu-programme-price">${esc(formatMoney(fee,S.country))}<small> / year</small></div><div class="edu-funding">${esc(supported?courseAff.short:"Requires an earlier degree")}</div>${fee<=0?fundsButton('self','Enrol · no tuition',true,''):fundsButton('family','Ask parents to pay',familyOk,'Not enough savings from living parents for year one.')+fundsButton('self','Pay tuition myself',S.money.cash>=fee,'Needs a first-year cash buffer. Charged monthly.')+fundsButton('scholarship','Use awarded scholarship',scholarshipOk,'Apply under Scholarships first.')}<div class="edu-programme-meta">${!supported?'First degree required.':already?'Degree already held.':score<bar?'Your score is below the entry index.':''}</div>${!canApply ? lockReason(age < 18 ? 'Applications open at 18' : edu.university ? `Already enrolled at ${edu.university.name}` : 'Finish secondary school first', age < 18 ? `You are ${age}` : edu.university ? 'Finish or leave your current degree first' : 'You need a secondary-school result first') : ''}</div>`;
     }).join('');
     return `
       <article class="edu-university">
@@ -2600,7 +2600,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
           <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No tuition on this pathway'}</span>
 
         </div>
-        <details class="university-programmes"><summary>Explore programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Game budget, not a fee quote.")}</p></details></details>
+        <details class="university-programmes"><summary>Explore programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Budget, not a fee quote.")}</p></details></details>
       </article>
     `;
   }).join('');
@@ -2660,20 +2660,20 @@ export function renderEducationTabHtml(S, uiState = {}) {
             : edu.degrees.length > 0
             ? `Degrees Earned: ${edu.degrees.map(d => esc(degreeProgramFor(S.country,d)?.label||d)).join(', ')}`
             : `${esc(edu.schoolName || 'School')} · Effort: ${esc(({ low: 'light', normal: 'normal', high: 'heavy' })[edu.studyEffort] || edu.studyEffort)}`}</span>
-          ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · on probation: results under 60%, one more weak year ends it':' · game renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · game student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
+          ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · on probation: results under 60%, one more weak year ends it':' · renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
           <span class="muted">${esc(edu.languages.join(' · '))}${inSchool&&currentTrack?` · ${esc(currentTrack.label)}`:''}</span>
         </div>
       </div>
     </div>
 
-    ${S.postgrad?.active?`<div class="card"><h3>Current postgraduate study</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">Tuition paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))}`:''}. No stipend.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research credential, +9 smarts and a 42% game pay bonus':'master’s credential, +6 smarts and a 26% game pay bonus'}.</p></div>`:''}
+    ${S.postgrad?.active?`<div class="card"><h3>Current postgraduate study</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">Tuition paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))}`:''}. No stipend.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research credential, +9 smarts and a 42% pay bonus':'master’s credential, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
     ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money, your living parents' savings, or a tuition award. Simplified; not real admissions or scholarship rules.</p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
     ${edu.university?`<div class="card"><h3>Current degree</h3><p>${esc(edu.university.majorLabel)} at ${esc(edu.university.name)}</p><p>Year ${edu.university.yearInProgram} of ${edu.university.totalYears} · ${edu.university.elapsedMonths??((edu.university.yearInProgram-1)*12)} / ${edu.university.totalYears*12} months</p><details><summary>Leave this degree</summary><p>All progress is lost. Paid tuition is not refunded. Applying again starts from year one.</p><button class="btn" data-action="education-withdraw-confirm">Confirm withdrawal</button></details></div>`:''}
-    ${edu.university||edu.degrees.length>0?`<details class="card edu-section"><summary>Education history</summary><p>${esc(edu.schoolName||'Secondary school')} · Secondary complete${edu.highSchoolScore!=null?` · Game score ${edu.highSchoolScore}/100`:``}</p>${edu.degrees.map(id=>`<p>${esc(degreeProgramFor(S.country,id)?.label||id)} · Completed</p>`).join('')}${(edu.history||[]).map(h=>`<p>${esc(h.majorLabel)} at ${esc(h.name)} · Left in ${h.year}</p>`).join('')}${(S.postgrad?.completed||[]).map(p=>`<p>${esc(p.label)} · ${p.year}</p>`).join('')}</details>`:hasResult ? `
+    ${edu.university||edu.degrees.length>0?`<details class="card edu-section"><summary>Education history</summary><p>${esc(edu.schoolName||'Secondary school')} · Secondary complete${edu.highSchoolScore!=null?` · Score ${edu.highSchoolScore}/100`:``}</p>${edu.degrees.map(id=>`<p>${esc(degreeProgramFor(S.country,id)?.label||id)} · Completed</p>`).join('')}${(edu.history||[]).map(h=>`<p>${esc(h.majorLabel)} at ${esc(h.name)} · Left in ${h.year}</p>`).join('')}${(S.postgrad?.completed||[]).map(p=>`<p>${esc(p.label)} · ${p.year}</p>`).join('')}</details>`:hasResult ? `
     <div class="card">
       <div class="section-head">
         <h3>Universities <span class="edu-count">${unis.length}</span></h3>
-        <span class="muted">Game score ${score}/100</span>
+        <span class="muted">Score ${score}/100</span>
       </div>
       <p class="muted">${canApplyNote(age, edu)}</p>
 <details class="edu-model-note"><summary>About these pathways</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet covered.</p></details>
@@ -2687,7 +2687,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
         <span class="muted">Exam at 18</span>
       </div>
       <p>If you took the exam today, you would score about ${projection}% — keep studying to raise it.</p>
-      <p class="muted">Your final game score arrives at 18 and opens university applications. Study hard to improve it; coasting lowers it.</p>
+      <p class="muted">Your final score arrives at 18 and opens university applications. Study hard to improve it; coasting lowers it.</p>
     </div>`}
 
     ${age<18?`    <details class="card edu-section"><summary>Schools</summary>
@@ -2715,7 +2715,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
 
 
     ${!edu.degrees.length?`    <details class="card edu-section" ><summary>Scholarships</summary>
-      <p class="muted">Tuition awards <span title="Eligibility and outcomes are game estimates." aria-label="Information">ⓘ</span></p>
+      <p class="muted">Tuition awards <span title="Eligibility and outcomes are estimates." aria-label="Information">ⓘ</span></p>
       ${scholarshipRows||'<p class="muted">No undergraduate scholarship route is covered in this country yet. Postgraduate awards are not offered here yet.</p>'}
     </details>`:''}
 
@@ -2877,7 +2877,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
         <div>− Social insurance: <strong class="mono">${esc(formatMoney(slip.socialSecurity, S.country))}</strong>/mo <span class="muted">(${(slip.socialPct * 100).toFixed(1)}% of gross ${S.country==='usa'?' · Social Security/Medicare, separate from 401(k)':' · pension '+esc(formatMoney(slip.pensionContribution,S.country))+'/mo'})</span></div>
         <div class="muted">Allowances included in gross</div>
         <div style="margin-top:4px">Net take-home: <strong class="mono text-good">${esc(formatMoney(slip.net, S.country))}</strong>/mo <span class="muted">(${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance${job.workMode === 'overtime' ? ' — overtime is on, so this net includes the overtime pay' : ''})</span></div>
-        <div class="muted" style="margin-top:4px">Game benchmark for a mid-career salary in ${esc(cObj.name)} that year: about ${esc(formatMoney(Math.round(midMonthly), S.country))}/mo (scaled back from 2026 pay tiers, not an official statistic) — your gross is ${ratio.toFixed(2)}× that, ${esc(verdict)}.</div>
+        <div class="muted" style="margin-top:4px">Benchmark for a mid-career salary in ${esc(cObj.name)} that year: about ${esc(formatMoney(Math.round(midMonthly), S.country))}/mo (scaled back from 2026 pay tiers, not an official statistic) — your gross is ${ratio.toFixed(2)}× that, ${esc(verdict)}.</div>
         ${homeNote}
         ${slip.employerPension > 0 ? `<div class="muted">Your employer also pays ${esc(formatMoney(slip.employerPension, S.country))}/mo into your pension on top of your gross — never deducted from you.</div>` : ''}
       </div>
@@ -2893,7 +2893,7 @@ function renderJobContractHtml(S, job, cObj) {
     ? (eos.eligible
       ? `End-of-service estimate: <strong>${esc(formatMoney(eos.amount,S.country))}</strong> · ${eos.yrsServed} completed years. May be withheld on exit.`
       : `End-of-service estimate: no accrual before 2 completed years.`)+` <details><summary>How this is worked out</summary>Simplified; real rules vary by country: 65% of gross as basic pay;21 days/year for years1-5,30 thereafter. Withheld amounts become recorded disputes, not guaranteed court recovery.</details>`
-    : `Game model: no end-service lump sum. Notice ${ct.notice.noticeMonths} month(s); severance estimate ${ct.notice.severanceMonths} month(s).`;
+    : `Model: no end-service lump sum. Notice ${ct.notice.noticeMonths} month(s); severance estimate ${ct.notice.severanceMonths} month(s).`;
 
   return `
     <div style="margin-top:12px">
@@ -3147,7 +3147,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
     <div class="card">
       <div class="section-head">
         <h3>Local Job Market — ${esc(cObj.name)} (${filteredJobs.length}/${allJobs.length})</h3>
-        <span class="muted">Game job listings</span>
+        <span class="muted">Job listings</span>
       </div>
       ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)} — ${S.career.lastApplication.hired ? '✓ Hired. ' : ''}${esc(S.career.lastApplication.reason)}</p>` : ''}
       <div class="catalog-filter-bar">
@@ -3226,7 +3226,7 @@ function renderEduAndLicensingHtml(S) {
           ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))&&postgradParentsCanPay(S,tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))}</button>`).join(''):''}
           ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
           `}
-          <p class="muted">Tuition is paid once, by you or (30 and under, if their funds cover it) your parents. Doctorate requires a master’s. Save the fee shown to enrol. Completion gives a game pay bonus.</p>
+          <p class="muted">Tuition is paid once, by you or (30 and under, if their funds cover it) your parents. Doctorate requires a master’s. Save the fee shown to enrol. Completion gives a pay bonus.</p>
         </div>
       ` : ''}
     </div>
@@ -3466,7 +3466,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
       ${biz.lastPL?.safetyNotes?.length?`<div class="biz-alert">${biz.lastPL.safetyNotes.map(esc).join(' · ')}</div>`:''}
       <details class="biz-company-info"><summary>Company facts</summary>Founded ${MONTH_NAMES[(biz.foundedMonth||1)-1]} ${biz.foundedYear} · Capital ${esc(formatMoney(biz.capitalInvested,S.country))}${biz.registeredOwnerId?`<div class="muted">Registered owner on paper: <strong>${esc(S.people?.[biz.registeredOwnerId]?.fullName||'A family member')}</strong> (51%) — your status did not allow you to hold the registration at launch.${canLegallyEarnSalary(S)?'':' Fix your status to move it into your name.'}</div>${canLegallyEarnSalary(S)?`<button class="btn btn-sm" data-action="biz-regularise" data-biz="${biz.id}">Move the registration into my name</button>`:''}`:''}<div class="biz-mode-control"><button class="btn" data-action="biz-mode" data-biz="${biz.id}" data-mode="${biz.mode==='full_time'?'part_time':'full_time'}">Switch to ${biz.mode==='full_time'?'part-time':'full-time'}</button></div></details>
       `:''}
-      ${businessTab==='money'?`<section class="biz-statement"><h4>Last monthly statement</h4>${biz.enterprise?'<p class="muted">Cash-basis game statement: stock purchases and project inputs count when paid, not when sold. Net here is operating cash after tax, not accrual accounting profit.</p>':''}${plHtml}${historyHtml}${debtHtml}</section>`:''}
+      ${businessTab==='money'?`<section class="biz-statement"><h4>Last monthly statement</h4>${biz.enterprise?'<p class="muted">Cash-basis statement: stock purchases and project inputs count when paid, not when sold. Net here is operating cash after tax, not accrual accounting profit.</p>':''}${plHtml}${historyHtml}${debtHtml}</section>`:''}
       ${renderOperationsMenuHtml(S, biz, {
         area:businessTab,
         staffHtml: renderStaffListHtml(S, biz, uiState.bizEmployee),
@@ -3599,7 +3599,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
       <div class="section-head">
         <h3>Start a business · ${filtered.length} options</h3>
       </div>
-      <details class="biz-index"><summary>Wage &amp; price basis</summary><p>Game wage index · ${esc(getCountry(S.country).name)} · ${S.year}<br>Mid-career ${esc(formatMoney(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid/12,S.country,S.year),S.country))}/mo × role factor.<br>Startup, sales and costs: country/era catalog scaling. Estimates, not live market quotes.</p></details>
+      <details class="biz-index"><summary>Wage &amp; price basis</summary><p>Wage index · ${esc(getCountry(S.country).name)} · ${S.year}<br>Mid-career ${esc(formatMoney(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid/12,S.country,S.year),S.country))}/mo × role factor.<br>Startup, sales and costs: country/era catalog scaling. Estimates, not live market quotes.</p></details>
       <div class="biz-sector-tabs">${[['all','All'],['food','Food'],['retail','Retail'],['tech','Tech'],['health','Health'],['services','Services']].map(([id,label])=>`<button class="btn btn-sm ${(uiState.bizSector||'all')===id?'btn-navy':''}" data-action="biz-sector" data-sector="${id}">${label}</button>`).join('')}</div>
       <p class="muted">Full-time ${BUSINESS_FULL_TIME_HOURS} h/wk · Part-time ${BUSINESS_PART_TIME_HOURS} h/wk <span title="Profit varies. Running full-time yourself requires leaving your job. Managers use no player hours." aria-label="Information">ⓘ</span></p>
       <div class="catalog-filter-bar">
@@ -4073,7 +4073,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               ${renderHomeTypeArt(pr.shape || 'apartment', pr.country || S.country, 64, pr.styleId || pr.unitId || pr.id)}
               <div class="item-row-main">
                 <strong>${esc(pr.name)} (${esc(getCountry(pr.country).name)})</strong>
-                <span>Value: <strong class="mono">${esc(formatMoney(pr.valueLocal, S.country))}</strong> · Finish: ${esc((pr.finishing || 'standard').replace(/_/g, ' '))} · Condition: <strong class="${(pr.conditionPct ?? 100) < 70 ? 'text-bad' : 'text-good'}">${Math.round(pr.conditionPct ?? 100)}%</strong> ${pr.monthsLeft > 0 ? `· ${pr.monthsLeft}m ${instalmentsWord(pr.country || S.country)} left` : '· Deed Clear'} ${(() => { const _row = !pr.ruralCabin && pr.catalogId ? getHousingFor(pr.country || S.country, S.year).find(h => h.id === pr.catalogId) : null; const _svc2026 = Number(_row?.monthlyService2026) || 0; if (_svc2026 <= 0) return ''; const _svc = Math.round(convertCurrency(eraLocalCost(_svc2026, pr.country || S.country, S.year), pr.country || S.country, S.country, S.year)); return _svc > 0 ? `· Service charge <strong class="mono">${esc(formatMoney(_svc, S.country))}/mo</strong> (paid monthly, CPI-indexed)` : ''; })()} ${pr.lastMarketChange?`· ${esc(pr.lastMarketChange.label)} (${pr.lastMarketChange.realChange>=0?'+':''}${Math.round(pr.lastMarketChange.realChange*100)}% real, game scenario)`:''} ${pr.ruralCabin?`· Rural getaway · annual tax ${esc(formatMoney(pr.annualTaxNative||0,pr.country))}, insurance ${esc(formatMoney(pr.annualInsuranceNative||0,pr.country))}, maintenance 3% of value`:""} ${pr.rentedOut ? `· [${pr.tenantMode === 'short_term' ? 'Short-Term Holiday +36%' : 'Long-Term Tenant'}]` : ''}${/* v2.11 W3: premises link on the property card */ (() => { const _b = businessUsingProperty(S, pr.id); return _b ? ` · <strong>Used by ${esc(_b.name)}</strong>` : ''; })()}</span>
+                <span>Value: <strong class="mono">${esc(formatMoney(pr.valueLocal, S.country))}</strong> · Finish: ${esc((pr.finishing || 'standard').replace(/_/g, ' '))} · Condition: <strong class="${(pr.conditionPct ?? 100) < 70 ? 'text-bad' : 'text-good'}">${Math.round(pr.conditionPct ?? 100)}%</strong> ${pr.monthsLeft > 0 ? `· ${pr.monthsLeft}m ${instalmentsWord(pr.country || S.country)} left` : '· Deed Clear'} ${(() => { const _row = !pr.ruralCabin && pr.catalogId ? getHousingFor(pr.country || S.country, S.year).find(h => h.id === pr.catalogId) : null; const _svc2026 = Number(_row?.monthlyService2026) || 0; if (_svc2026 <= 0) return ''; const _svc = Math.round(convertCurrency(eraLocalCost(_svc2026, pr.country || S.country, S.year), pr.country || S.country, S.country, S.year)); return _svc > 0 ? `· Service charge <strong class="mono">${esc(formatMoney(_svc, S.country))}/mo</strong> (paid monthly, CPI-indexed)` : ''; })()} ${pr.lastMarketChange?`· ${esc(pr.lastMarketChange.label)} (${pr.lastMarketChange.realChange>=0?'+':''}${Math.round(pr.lastMarketChange.realChange*100)}% real)`:''} ${pr.ruralCabin?`· Rural getaway · annual tax ${esc(formatMoney(pr.annualTaxNative||0,pr.country))}, insurance ${esc(formatMoney(pr.annualInsuranceNative||0,pr.country))}, maintenance 3% of value`:""} ${pr.rentedOut ? `· [${pr.tenantMode === 'short_term' ? 'Short-Term Holiday +36%' : 'Long-Term Tenant'}]` : ''}${/* v2.11 W3: premises link on the property card */ (() => { const _b = businessUsingProperty(S, pr.id); return _b ? ` · <strong>Used by ${esc(_b.name)}</strong>` : ''; })()}</span>
               </div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:5px">
@@ -5044,7 +5044,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         </div>
         <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
           <div class="muted" style="margin-bottom:6px">
-            <strong>Game estate rules, not legal advice:</strong> ${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim'
+            <strong>:</strong> ${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim'
               ? 'Sharia Al-Fara\'id (2:1 male/female statutory shares + 1/8th spouse) with up to 1/3 (33%) charitable Wasiyyah / Sadaqah Jariyah.'
               : S.country === 'gbr'
               ? 'Simplified UK estate: 40% tax above an era-scaled 325,000 GBP band, surviving spouse reserves 1/8, remaining child shares equal. Company relief/dispute choices use simplified rules, not local probate law.'
@@ -6254,7 +6254,7 @@ function renderMedicalAndSurgeriesSubtabHtml(S) {
       <div class="card" style="padding:10px">
         <strong>Fertility clinic</strong>
         <p class="muted">1 cycle/mo <span title="Requires an eligible co-resident couple; estimated outcome." aria-label="Information">ⓘ</span></p>
-        ${V1_FERTILITY_TREATMENTS.map(ft=>`<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${S.money.cash>=fertilityCostLocal(S,ft)?'':'disabled'}>${esc(ft.label)} · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}</button>${S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}<div class="muted">${ft.successPct>0?`${Math.round(ft.successPct*100)}% game conception chance per cycle; no guarantee.`:'Assessment only, no conception attempt.'}</div></div>`).join('')}
+        ${V1_FERTILITY_TREATMENTS.map(ft=>`<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${S.money.cash>=fertilityCostLocal(S,ft)?'':'disabled'}>${esc(ft.label)} · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}</button>${S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}<div class="muted">${ft.successPct>0?`${Math.round(ft.successPct*100)}% conception chance per cycle; no guarantee.`:'Assessment only, no conception attempt.'}</div></div>`).join('')}
       </div>
       ${ALL_SURGERIES.filter((sg,i,all)=>sg.id!=='ivf_icsi_cycle'&&all.findIndex(x=>x.id===sg.id)===i).map(sg => {
         const eligibility=surgeryEligibility(S,sg);
@@ -6683,7 +6683,7 @@ export function renderNewLifeModalHtml(defaults = {}) {
             ${/* v365 — STEP 1 PICKS WITH TAP CARDS, NOT NATIVE CONTROLS (GAME
                  DESIGN CALLS, mine, unsourced):
                  - The country was a <select> and the year a bare number box:
-                   the only two raw OS widgets left in a game where every other
+                   the only two raw OS widgets left in an app where every other
                    choice is a drawn card. Both are now drawn controls over the
                    SAME form fields (name="country" radio group, name="birthYear"
                    number input), so the submit contract, the draft sync and the

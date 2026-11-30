@@ -193,7 +193,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
   const escrow=S.legal.blockedAccount;
   if(escrow&&escrow.country!==destCountry){
     const refund=Math.round(convertCurrency(escrow.balanceLocal||0,escrow.country,oldCountry,S.year));
-    if(refund>0)walletMove(S,refund,'Released remaining game maintenance escrow on departure','education');
+    if(refund>0)walletMove(S,refund,'Released remaining maintenance escrow on departure','education');
     S.legal.blockedAccount=null;
   }
   closePlayerLease(S);
@@ -568,12 +568,12 @@ export function applyOverseasScholarship(S,dest,level='bachelor'){
   if(level!=='bachelor'&&!S.education.degrees.length)return {ok:false,msg:'A first degree is required.'};
   if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'A master’s credential is required.'};
   if(!abroadLanguageReady(S))return {ok:false,msg:'A recorded English qualification is required.'};
-  if((S.education.highSchoolScore??0)<85||S.player.vitals.smarts<75)return {ok:false,msg:'Game award requires85+secondary marks and75+smarts.'};
+  if((S.education.highSchoolScore??0)<85||S.player.vitals.smarts<75)return {ok:false,msg:'Award requires85+secondary marks and75+smarts.'};
   const key=studyAwardKey(S,dest,level);S.education.studyAwards??={};
   if(S.education.studyAwards[key])return {ok:false,msg:'Already reviewed this country/level award this year.'};
   const awarded=chance(S,.35);S.education.studyAwards[key]={awarded,year:S.year,dest,level};
   recordJournal(S,`Overseas tuition award (${dest}, ${level}): ${awarded?'awarded':'not awarded'}. Living costs and travel are not covered.`,'education');
-  return {ok:awarded,msg:awarded?'Full tuition award won for this destination and level this year. Travel and living costs remain yours.':'Not awarded. You can try again next game year or fund the course yourself.'};
+  return {ok:awarded,msg:awarded?'Full tuition award won for this destination and level this year. Travel and living costs remain yours.':'Not awarded. You can try again next year or fund the course yourself.'};
 }
 function finishStudyAbroad(S,q){
   // Keep pre-upgrade saved business-deferred undergraduate moves recoverable.
@@ -585,7 +585,7 @@ function finishStudyAbroad(S,q){
     if(q.blockedDest>0)S.legal.blockedAccount={kind:q.blockedKind||'Legacy study escrow',country:q.destCountry,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
     recordJournal(S,'Completed a previously funded study move from an older save. Its original deposit is credited for6months; new international budgets apply to new applications only.','education');return;
   }
-  if(q.blockedDest>0)S.legal.blockedAccount={kind:'Study maintenance escrow (game)',country:q.dest,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
+  if(q.blockedDest>0)S.legal.blockedAccount={kind:'Study maintenance escrow',country:q.dest,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
   if(q.level==='bachelor'){
     const uni=getUniversitiesFor(q.dest,S.year).find(u=>u.id===q.uniId);
     enrollInUniversity(S,uni,q.majorId,q.scholarshipPct);
@@ -610,7 +610,7 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   const after={kind:'study',...q,uniId:q.uni.id,uniName:q.uni.name};delete after.uni;
   const months=q.years*12+3,expiry=S.year*12+S.month-1+months;
   const moved=executeCountryRelocation(S,destCountry,{kind:q.citizen?'citizen':'student_visa',permitName:q.citizen?'Citizenship · no student visa':q.visaName,sponsorName:q.uni.name,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after});
-  if(moved?.deferred)return {ok:true,deferred:true,msg:'Student route accepted in the game. Resolve your business move before departure; tuition and relocation funds are reserved.'};
+  if(moved?.deferred)return {ok:true,deferred:true,msg:'Student route accepted. Resolve your business move before departure; tuition and relocation funds are reserved.'};
   finishStudyAbroad(S,after);
   return {ok:true,msg:`Moved to ${getCountry(destCountry).name} for ${q.level} study. Tuition paid ${q.level==='bachelor'?'for12months':'for the full course'}; living costs continue monthly. This is simplified, not a real visa decision.`};
 }
@@ -1012,8 +1012,8 @@ export function returnToHomeCountry(S) {
   if (S.money.cash >= ticket) {
     walletMove(S, -ticket, `Return flight to ${getCountry(S.homeCountry).name}`, 'visa');
   } else {
-    S.legal.returnTravelAid={year:S.year,month:S.month,country:S.country,amount:ticket,kind:'game emergency repatriation grant'};
-    recordJournal(S,'Emergency repatriation travel covered by a game aid grant. No ticket was charged.','visa');
+    S.legal.returnTravelAid={year:S.year,month:S.month,country:S.country,amount:ticket,kind:'emergency repatriation grant'};
+    recordJournal(S,'Emergency repatriation travel covered by an aid grant. No ticket was charged.','visa');
   }
   /* v2.11 W4: the homecoming greeting below runs only once the move
      completes (inline now, or from the 'return_home' continuation). */
@@ -1266,7 +1266,7 @@ function buildMonthlyGrace(S,q){const res=S.legal.residency;return {
         key: `grace_expired_${q.year}_${q.month}`,
         category: 'visa',
         title: `Visa Grace Period Expired (${q.year})`,
-        text: `Your recorded game grace period in ${getCountry(S.country).name} has ended. Passport now records expired status. Game inspection and return risks apply, not a statement of current local law.`,
+        text: `Your recorded grace period in ${getCountry(S.country).name} has ended. Passport now records expired status. Inspection and return risks apply, not a statement of current local law.`,
         choices: [
           {
             label: `Use return-home route to ${getCountry(S.homeCountry).name}`,
@@ -1278,7 +1278,7 @@ function buildMonthlyGrace(S,q){const res=S.legal.residency;return {
           {
             label: 'Remain for now · status unchanged',
             effect: (st) => {
-              recordJournal(st, `Kept the current expired game status in ${getCountry(st.country).name}. No job or permit was granted.`, 'visa');
+              recordJournal(st, `Kept the current expired status in ${getCountry(st.country).name}. No job or permit was granted.`, 'visa');
             }
           }
         ]
@@ -1290,7 +1290,7 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
           // real event, and each one is a distinct dated event — the
           // per-title repeat cap must not swallow the 4th renewal of a life.
           title: `${permitNow} Renewal (${q.year})`,
-          text: `Your ${permitNow} in ${getCountry(S.country).name} has reached its expiry date. Renew it now for ${formatMoney(renewFee, S.country)} (two more years), or let it lapse into the game two-month grace period.${kindNow === 'gulf_iqama' ? ' Renewal depends on your sponsor agreeing to renew the Iqama.' : ''}`,
+          text: `Your ${permitNow} in ${getCountry(S.country).name} has reached its expiry date. Renew it now for ${formatMoney(renewFee, S.country)} (two more years), or let it lapse into the two-month grace period.${kindNow === 'gulf_iqama' ? ' Renewal depends on your sponsor agreeing to renew the Iqama.' : ''}`,
           choices: [
             {
               label: `Renew for ${formatMoney(renewFee, S.country)}`,
@@ -1300,7 +1300,7 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
               }
             },
             {
-              label: 'Let it lapse · game two-month grace',
+              label: 'Let it lapse · two-month grace',
               effect: (st) => {
                 transitionResidency(st, 'grace_period', { permitName: `${permitNow} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
               }

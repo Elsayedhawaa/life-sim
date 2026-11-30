@@ -1408,7 +1408,7 @@ export function settleHouseholdMonth(S) {
     tickPlayerRentalDamage(S);
     const credit=S.housing.repairCredit;
     const applied=credit&&credit.country===S.country&&credit.homeId===S.housing.currentHomeId?Math.min(S.housing.monthlyRent,Math.max(0,Number(credit.amount)||0)):0;
-    if(credit){if(applied>0){credit.amount-=applied;recordJournal(S,`Applied ${formatMoney(applied,S.country)} game repair credit against rent.`,'housing');}if(credit.amount<=0||credit.country!==S.country||credit.homeId!==S.housing.currentHomeId)S.housing.repairCredit=null;}
+    if(credit){if(applied>0){credit.amount-=applied;recordJournal(S,`Applied ${formatMoney(applied,S.country)} repair credit against rent.`,'housing');}if(credit.amount<=0||credit.country!==S.country||credit.homeId!==S.housing.currentHomeId)S.housing.repairCredit=null;}
     const rentRecord=recordPlayerRentDue(S,S.housing.monthlyRent-applied,S.money.cash+netDelta+Math.max(0,S.money.savings||0));
     netDelta -= S.housing.monthlyRent-applied-(rentRecord?.unpaid||0);
     summary.housing += S.housing.monthlyRent-applied-(rentRecord?.unpaid||0);
@@ -1500,7 +1500,7 @@ export function settleHouseholdMonth(S) {
   const childSupport=settleChildSupportMonth(S,Math.max(0,S.money.cash+netDelta));
   netDelta+=childSupport.incoming-childSupport.outgoing;
   summary.support+=childSupport.outgoing;
-  if(childSupport.incoming)addIncome(childSupport.incoming,'Child support received (game order)');
+  if(childSupport.incoming)addIncome(childSupport.incoming,'Child support received (order)');
 
   /* 13. REMITTANCES TO PARENTS BACK HOME */
   if (S.money.remittanceMonthlyLocal > 0) {
@@ -1594,7 +1594,7 @@ export function settleHouseholdMonth(S) {
             loan.balance=Math.max(0,owed-auction);
             const surplus=Math.max(0,auction-owed);
             if(surplus>0)walletMove(S,surplus,`Repossession auction surplus: ${car.name}`,'car');
-            recordJournal(S, `The bank repossessed your ${car.name} after 3 missed payments. Game auction recovered ${formatMoney(auction,S.country)}.${loan.balance>0?` ${formatMoney(loan.balance,S.country)} remains owed in collections.`:` The loan is cleared.${surplus>0?' Surplus returned to you.':''}`}`, 'money');
+            recordJournal(S, `The bank repossessed your ${car.name} after 3 missed payments. Auction recovered ${formatMoney(auction,S.country)}.${loan.balance>0?` ${formatMoney(loan.balance,S.country)} remains owed in collections.`:` The loan is cleared.${surplus>0?' Surplus returned to you.':''}`}`, 'money');
             if(loan.balance<=0)continue;
             loan.assetKind=null;loan.carId=null;
           }
@@ -1721,14 +1721,14 @@ export function settleHouseholdMonth(S) {
       /* GAME DESIGN: the health hit stops at a floor of 35. Below that, the people around you cover the basics so the slide ends, but happiness and stress keep taking the hit. */
       const CREDIT_HEALTH_FLOOR = 35;
       if (S.player.vitals.health > CREDIT_HEALTH_FLOOR) S.player.vitals.health = Math.max(CREDIT_HEALTH_FLOOR, clamp(S.player.vitals.health - 3));
-      else if ((S.money.creditHelpNoteTurn ?? -99) + 36 <= S.turn /* v385 REPEAT CAP (design call, mine): once every 3 years, was yearly */ && !(creditBlocked && S.money.reliefHelpNoteSpell === S.money.bankruptUntilYear)) {
+      else if ((S.money.creditHelpNoteTurn ?? -99) + 60 <= S.turn /* v385 REPEAT CAP (design call, mine): once every 5 years (v386), was yearly */ && !(creditBlocked && S.money.reliefHelpNoteSpell === S.money.bankruptUntilYear)) {
         S.money.creditHelpNoteTurn = S.turn;
         if (creditBlocked) S.money.reliefHelpNoteSpell = S.money.bankruptUntilYear; /* GAME DESIGN: once per relief spell, not every year */
         recordJournal(S, 'You are still at the limit. Relatives and friends cover the basics, so your health stops falling, but nothing gets better until you earn or sell something.', 'money');
       }
       S.player.vitals.happiness = clamp(S.player.vitals.happiness - 4);
       S.player.vitals.stress = clamp(S.player.vitals.stress + 5);
-      if ((S.money.creditLimitNoteTurn ?? -99) + 36 <= S.turn /* v385 REPEAT CAP (design call, mine) */ && !(creditBlocked && S.money.reliefLimitNoteSpell === S.money.bankruptUntilYear)) {
+      if ((S.money.creditLimitNoteTurn ?? -99) + 60 <= S.turn /* v385 REPEAT CAP (design call, mine) */ && !(creditBlocked && S.money.reliefLimitNoteSpell === S.money.bankruptUntilYear)) {
         S.money.creditLimitNoteTurn = S.turn;
         if (creditBlocked) S.money.reliefLimitNoteSpell = S.money.bankruptUntilYear; /* GAME DESIGN: once per relief spell */
         recordJournal(S, creditBlocked
@@ -1907,7 +1907,7 @@ export function childcareMonthlyCost(S) {
   if (!kids.length) return { total: 0, kids: 0 };
   const per = childcareAnchorLocal(S.country, S.year);
   return { total: Math.round(per * kids.length), kids: kids.length, per,
-    sourceNote: CHILDCARE_SOURCE_NOTE[S.country] || 'game default, no country source read' };
+    sourceNote: CHILDCARE_SOURCE_NOTE[S.country] || 'a typical cost, no country source read' };
 }
 
 export function settleChildAllowanceYear(S) {
@@ -2492,7 +2492,7 @@ export function buyRuralCabin(S){
   if(S.country!=='usa')return{ok:false,msg:'The rural cabin listing is available while living in the USA.'};
   const price=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year); // v2.45 house-price factor
   const result=finalizePropertyPurchase(S,{catalogId:RURAL_CABIN.id,name:RURAL_CABIN.name,shape:'cabin',country:'usa',city:'Rural Pennsylvania',tier:'modest',rooms:3,areaM2:109,nativeValue:price,nativeMonthlyRent:0,downInPlayerLocal:price},null,{moveIn:false});
-  if(result.ok){result.prop.rentedOut=false;result.prop.ruralCabin=true;result.prop.styleId=RURAL_CABIN.id;result.prop.annualTaxNative=eraLocalCost(RURAL_CABIN.tax2026,'usa',S.year);result.prop.annualInsuranceNative=eraLocalCost(RURAL_CABIN.insurance2026,'usa',S.year);result.prop.maintenanceRate=.03;recordJournal(S,'Purchased a rural getaway, not a rental-income machine. Cabin property tax, insurance and maintenance are charged monthly. Prices and costs are game estimates, not a current quote.','housing');}
+  if(result.ok){result.prop.rentedOut=false;result.prop.ruralCabin=true;result.prop.styleId=RURAL_CABIN.id;result.prop.annualTaxNative=eraLocalCost(RURAL_CABIN.tax2026,'usa',S.year);result.prop.annualInsuranceNative=eraLocalCost(RURAL_CABIN.insurance2026,'usa',S.year);result.prop.maintenanceRate=.03;recordJournal(S,'Purchased a rural getaway, not a rental-income machine. Cabin property tax, insurance and maintenance are charged monthly. Prices and costs are estimates, not a current quote.','housing');}
   return result;
 }
 

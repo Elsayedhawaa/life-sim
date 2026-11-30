@@ -10792,7 +10792,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 22, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const q=permitRenewalQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_iqama_renewal',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Game renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and enrollment checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
+      return{key:'ev_gulf_iqama_renewal',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and enrollment checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
     },
   },
   {
@@ -11089,7 +11089,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 24, "abroad": true},
     build:(S,ctx)=>{
       const q=permitRenewalQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_visa_renewal_abroad',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Game renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and enrollment checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
+      return{key:'ev_gulf_visa_renewal_abroad',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and enrollment checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
     },
   },
   {
@@ -11110,7 +11110,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 30, "hasJob": true, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const q=premiumResidencyQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_golden_visa',category:'life',title:'Self-Sponsored Residency',text:`Game route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:q.eligible?'Apply through Passport rules':'Application unavailable with current balances',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
+      return{key:'ev_gulf_golden_visa',category:'life',title:'Self-Sponsored Residency',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:q.eligible?'Apply through Passport rules':'Application unavailable with current balances',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
     },
   },
   {
@@ -11121,7 +11121,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const r=S.legal.residency;if(S.career.employed||!['grace_period','overstay'].includes(r.kind))return null;
       const fee=Math.round(convertCurrency(450,'usa',S.country,S.year));
-      return{key:'ev_gulf_job_loss_grace',category:'life',title:'Your Grace Period',text:`Status: ${r.kind}. Grace remaining: ${r.graceMonthsLeft||0} month(s). No job or sponsor is created by this scene. Returning home uses the Passport relocation route: ${formatMoney(fee,S.country)} flight if affordable, otherwise explicit game repatriation aid. Travel bans still apply.`,choices:[{label:'Return home through Passport route',effect:st=>returnToHomeCountry(st)},{label:'Stay and handle work/permit in Passport',effect:st=>{}}]};
+      return{key:'ev_gulf_job_loss_grace',category:'life',title:'Your Grace Period',text:`Status: ${r.kind}. Grace remaining: ${r.graceMonthsLeft||0} month(s). No job or sponsor is created by this scene. Returning home uses the Passport relocation route: ${formatMoney(fee,S.country)} flight if affordable, otherwise explicit repatriation aid. Travel bans still apply.`,choices:[{label:'Return home through Passport route',effect:st=>returnToHomeCountry(st)},{label:'Stay and handle work/permit in Passport',effect:st=>{}}]};
     },
   },
   {
@@ -11552,7 +11552,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { requiredPeople: ['friend'],"minAge": 24, "afterEvent": "ev_money_payday_loan_shop", "afterEventMinTurns": 3},
     build: (S, ctx) => {
       const l=S.money.loans.find(x=>x.narrativeKind==='payday');if(!l)return null;
-      return{key:'ev_back_loan_shop_returns',category:'money',title:'The Loan Shop Statement',text:`Actual remaining game debt: ${formatMoney(l.balance,S.country)}. Monthly collections already use this same balance. A payment here reduces it, never creates a second debt.`,choices:[{label:'Pay off the balance',effect:st=>payNarrativeLoan(st,l.id)},{label:'Pay half the balance',effect:st=>payNarrativeLoan(st,l.id,.5)},{label:'Keep the current repayment schedule',effect:st=>{}}]};
+      return{key:'ev_back_loan_shop_returns',category:'money',title:'The Loan Shop Statement',text:`Actual remaining debt: ${formatMoney(l.balance,S.country)}. Monthly collections already use this same balance. A payment here reduces it, never creates a second debt.`,choices:[{label:'Pay off the balance',effect:st=>payNarrativeLoan(st,l.id)},{label:'Pay half the balance',effect:st=>payNarrativeLoan(st,l.id,.5)},{label:'Keep the current repayment schedule',effect:st=>{}}]};
     },
   },
   {

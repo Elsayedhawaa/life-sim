@@ -622,7 +622,7 @@ export function computeStakes(S) {
           ? `No checkup since you turned 18 (${gap} years ago)`
           : `No checkup in ${gap} years (last one ${last})`,
         detail: 'Routine checkups are how illness gets found early.',
-        consequence: 'Illness found late is harder and more expensive to treat — a checkup is how the game finds it early.'
+        consequence: 'Illness found late is harder and more expensive to treat — a checkup is how it is found early.'
       });
     }
   }

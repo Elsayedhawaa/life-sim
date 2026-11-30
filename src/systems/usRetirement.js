@@ -26,7 +26,7 @@ export function usStatePension(S){
 export function settleUSRetirement(S){
  if(!S.career.retired)return null;
  const us=(S.career.retirementCountry||S.country)==='usa';
- if(us&&!S.career.usRetirementMigrationNoted){S.career.usRetirementMigrationNoted=true;recordJournal(S,'US retirement model: state benefit starts at62with40recorded credits. Missing history is not invented. Private savings use a finite balance. Simplified game estimate.','money');}
+ if(us&&!S.career.usRetirementMigrationNoted){S.career.usRetirementMigrationNoted=true;recordJournal(S,'US retirement model: state benefit starts at62with40recorded credits. Missing history is not invented. Private savings use a finite balance. Simplified estimate.','money');}
  const state=us?usStatePension(S):null;if(state?.eligible&&S.career.usSocialSecurity.claimAge==null)S.career.usSocialSecurity.claimAge=state.claimAge;
  /* Non-US state pension keeps pace with prices: like rent and family
     board, it is indexed once each January by the game price basket.

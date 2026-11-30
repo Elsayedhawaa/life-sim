@@ -37,7 +37,7 @@ function pickScene(S) {
     j.track = c.id; j.level = 0; j.title = c.title; j.monthsInRole = j.monthsInRole || 0;
     if (fr) j.employer = `Employer not recorded (you were referred by ${fr[1]})`;
     st.jobRecordRepair = { answered: 'chose', track: c.id, year: st.year }; st.jobRecordRepair.pending = false;
-    recordJournal(st, `You told the game what this job is: ${c.title} (${c.label}). Your pay, start date and contract stay as recorded. The placeholder employer name was replaced with \"not recorded\", because the game does not know who it was (was: ${before}).`, 'career');
+    recordJournal(st, `You told us what this job is: ${c.title} (${c.label}). Your pay, start date and contract stay as recorded. The placeholder employer name was replaced with \"not recorded\", because the record does not say who it was (was: ${before}).`, 'career');
   } }));
   choices.push({ label: 'Back', exit: true, effect: st => { const sc = buildScene(st, 'back'); if (sc) queueScene(st, sc, true); } });
   return { key: 'job_record_repair_pick', baseId: 'job_record_repair_pick', category: 'career', navigation: true, title: 'What kind of work is this job?', text: `Recorded: ${describe(S)}. Pick the kind of work it really is. Only jobs you could actually be hired into are listed. Your pay, start date and contract stay exactly as recorded. The made-up employer name is replaced with \"not recorded\", not with a guessed company.`, choices };
@@ -46,7 +46,7 @@ export function buildScene(S, again = '') {
   if (!brokenJobRecord(S) || S.jobRecordRepair?.answered) return null;
   const j = S.career.job;
   return { key: again ? `job_record_repair_${again}_${S.year}_${S.month}` : 'job_record_repair', baseId: again ? `job_record_repair_${again}` : 'job_record_repair', navigation: !!again, maxPerLife: 3, category: 'career', title: 'Your job record looks wrong',
-    text: `Your save says you work as "${j.title}" at "${j.employer}", paid ${formatMoney(j.monthlyGross, S.country)} a month. An old version of the game wrote that record, and it is not a real job or employer. The game cannot know what your job really is, so it will not guess. You decide.`,
+    text: `Your save says you work as "${j.title}" at "${j.employer}", paid ${formatMoney(j.monthlyGross, S.country)} a month. An older save wrote that record, and it is not a real job or employer. We cannot know what your job really is, so it will not guess. You decide.`,
     choices: [
       { label: 'Say what kind of work it is', exit: false, effect: st => { const sc = pickScene(st); if (sc.choices.length > 1) queueScene(st, sc, true); else recordJournal(st, 'No job you could be hired into right now could be offered as a match. The record is unchanged.', 'career'); } },
       { label: 'Remove this job record (the pay stops)', effect: st => { const jj = st.career.job; if (!jj || st.jobRecordRepair?.answered) return; const d = describe(st); st.career.job = null; st.career.employed = false; st.jobRecordRepair = { answered: 'removed', year: st.year }; recordJournal(st, `You removed the old job record (${d}). The pay from it stopped.`, 'career'); } },

@@ -22,7 +22,7 @@ export function presentAbroadDestinations(S) {
     return { label: `${getCountry(d).name} · ${abroadUniversities(S, d).length} universities`, available: st => anyOk(st, d), lockReason: ok ? '' : `Not possible right now: ${(!border(S).ok && border(S).reason) || first.reason || 'no university, subject and funding combination works'}`, effect: st => presentAbroadUniversities(st, d) };
   });
   choices.push(back);
-  scene(S, 'dest', 'Study abroad: where?', 'Game rules, not real admissions: a place needs your secondary score to meet that university\'s index, English, and enough money. Costs are shown before you commit. Master\'s and PhD routes are in the Passport tab.', choices);
+  scene(S, 'dest', 'Study abroad: where?', 'Rules, not real admissions: a place needs your secondary score to meet that university\'s index, English, and enough money. Costs are shown before you commit. Master\'s and PhD routes are in the Passport tab.', choices);
 }
 export function presentAbroadUniversities(S, dest) {
   const choices = abroadUniversities(S, dest).map(u => ({ label: u.name, available: st => anyOk(st, dest, { uniId: u.id }), lockReason: `No subject here works for you now (${(!border(S).ok && border(S).reason) || q(S, dest, { uniId: u.id, funding: 'self' }).reason || 'score, English or funds'}).`, effect: st => presentAbroadSubjects(st, dest, u.id) }));

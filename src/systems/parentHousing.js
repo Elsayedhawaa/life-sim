@@ -40,7 +40,7 @@ import { clamp } from '../core/rng.js';
 import { rememberDeed } from './soulEngine.js';
 import { homeKeeper } from './familyFortune.js';
 
-const UPKEEP_SHARE = 0.005; /* annual upkeep: 0.5% of the home's recorded value — a game rule, not a study */
+const UPKEEP_SHARE = 0.005; /* annual upkeep: 0.5% of the home's recorded value — a rule, not a study */
 
 export function parentsHomeGiftOptions(S) {
   const father = S.people?.[S.relations?.fatherId], mother = S.people?.[S.relations?.motherId];

@@ -2,7 +2,7 @@
 // every export of the data files) carry no dev voice. Deep-walks the exports.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const BAD = /GAME DESIGN|game anchor|\bGame (cash|limit|rule)\b|\bmodell?ed\b|\bgame (number|tax|month|tuition|pathway|model|rule|policy|budget|route|care|split)\b|simplified game|first noticed|unsourced|game (relief|effects|rent|models)/i;
+const BAD = /GAME DESIGN|game anchor|\bGame (cash|limit|rule)\b|\bmodell?ed\b|\bgame (number|tax|month|tuition|pathway|model|rule|policy|budget|route|care|split)\b|simplified game|first noticed|unsourced|\bgames? (?!(?:boy|room))[a-z]|game (relief|effects|rent|models)/i;
 const SKIP_KEYS = new Set(['src', 'foundedSrc', 'source']);
 const found = new Set();
 const walk = (v, where, depth = 0) => {

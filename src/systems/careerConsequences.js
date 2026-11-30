@@ -301,7 +301,7 @@ export function makeRedundant(S, opts = {}) {
     const monthlyBenefit = Math.max(0, Math.min(base, cap));
     if (monthlyBenefit > 0) {
       S.career.unemployment = { monthlyBenefit, monthsLeft: ubRule.months, startedYear: S.year, startedMonth: S.month, lastEmployer: employer };
-      recordJournal(S, `Your unemployment insurance starts: ${formatMoney(monthlyBenefit, S.country)}/month for up to ${ubRule.months} months while you are out of work (${ubRule.note}).`, 'career');
+      recordJournal(S, `Your unemployment insurance starts: ${formatMoney(monthlyBenefit, S.country)}/month for up to ${ubRule.months} months while you are out of work.`, 'career');
     }
   }
   shiftVitals(S, { stress: 10, happiness: -8 });
@@ -369,12 +369,12 @@ function buildMortgageScene(S, lossKey, lastJob, propertyId=null) {
         }
       },
       {
-        label: 'Use game payment holiday · three months',
+        label: 'Use payment holiday · three months',
         effect: (st) => {
           prop.paymentHolidayUntil = untilIdx;
           shiftVitals(st, { stress: -3 });
           st.career.jobLoss.mortgageChoiceTaken = 'took the 3-month payment holiday';
-          recordJournal(st, `Game payment holiday: three months on ${prop.name} after you lost your job — no instalment is due and no missed payment is recorded while it lasts. The months are added at the end; the debt does not shrink.`, 'money');
+          recordJournal(st, `Payment holiday: three months on ${prop.name} after you lost your job — no instalment is due and no missed payment is recorded while it lasts. The months are added at the end; the debt does not shrink.`, 'money');
         }
       },
       {
@@ -470,13 +470,13 @@ function buildVisaScene(S, lossKey) {
     maxPerLife: 3,
     category: 'visa',
     title: `Your Visa Depends on That Job`,
-    text: `Job loss may affect your recorded ${res.permitName||res.kind} in ${cObj.name}. Expiry: ${res.expiresMonth||'?'}/${res.expiresYear||'?'}. Check Passport for current game status and work authorization. No grace extension or sponsor agreement is granted here.`,
+    text: `Job loss may affect your recorded ${res.permitName||res.kind} in ${cObj.name}. Expiry: ${res.expiresMonth||'?'}/${res.expiresYear||'?'}. Check Passport for current status and work authorization. No grace extension or sponsor agreement is granted here.`,
     choices: [
       {
         label: 'Start looking for eligible work',
         effect: (st) => {
           st.career.jobLoss.visaJobHunt = true;
-          recordJournal(st, `Started looking for eligible work after job loss. Check Passport for current game permit status in ${getCountry(st.country).name}.`, 'visa');
+          recordJournal(st, `Started looking for eligible work after job loss. Check Passport for current permit status in ${getCountry(st.country).name}.`, 'visa');
         }
       },
       {

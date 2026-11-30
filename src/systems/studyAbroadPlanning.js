@@ -22,7 +22,7 @@ export function studyAbroadQuote(S,dest,opts={}){
  const major=MAJORS.find(m=>m.id===majorId),pipe=STUDY_ABROAD_PIPELINES[dest];
  let reason='';
  if(!annualUsd[dest]||!uni)reason='Choose an available destination university.';
- else if(!ABROAD_LEVELS.some(x=>x.id===level)||!ABROAD_SUBJECTS.includes(majorId)||!uniSupportsMajor(uni.name,majorId))reason='Choose a supported game subject at this university.';
+ else if(!ABROAD_LEVELS.some(x=>x.id===level)||!ABROAD_SUBJECTS.includes(majorId)||!uniSupportsMajor(uni.name,majorId))reason='Choose a supported subject at this university.';
  else if(!['self','parents','scholarship'].includes(funding))reason='Choose a funding route.';
  else if(S.player.age<18||!['graduated_high','completed'].includes(S.education.stage))reason='Finish secondary school before studying abroad.';
  else if(S.education.university||S.postgrad?.active)reason='Finish or withdraw from your current course first.';
@@ -30,7 +30,7 @@ export function studyAbroadQuote(S,dest,opts={}){
  else if(dest===S.country)reason='Choose a different country.';
  else if(level!=='bachelor'&&!S.education.degrees.length)reason="Complete a bachelor's degree first.";
  else if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))reason="Complete a master's degree before PhD study.";
- else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already hold this postgraduate game credential.';
+ else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already hold this postgraduate credential.';
  else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already hold this undergraduate credential.';
  else if(!abroadLanguageReady(S))reason='These routes use English. Obtain a recorded English qualification or fluent English first.';
  else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below this admission index.';
@@ -52,5 +52,5 @@ export function studyAbroadQuote(S,dest,opts={}){
  const fundRoom=funding==='parents'&&hasFortune(S)&&S.player.age>=17?fortuneEducationRoom(S):0;
  const available=funding==='parents'?Math.max(fundRoom,familyEducationFunds(S)):Math.max(0,S.money.cash)+Math.max(0,S.money.savings);
  if(!reason&&available<Math.max(totalPlayer,proofPlayer))reason=funding==='parents'?'Your family fund and living parents\' savings do not cover sponsorship and the first-year living buffer.':'Cash and savings do not cover the upfront cost plus first-year living buffer.';
- return {ok:!reason,reason,dest,uni,majorId,majorLabel:major?.label||majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic game fee':'International game fee',visaRequired:!citizen,visaName:pipe?.visaName||'Modelled student residence permit'};
+ return {ok:!reason,reason,dest,uni,majorId,majorLabel:major?.label||majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Modelled student residence permit'};
 }

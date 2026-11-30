@@ -94,7 +94,7 @@ export function reviewScholarshipRenewal(S){
  if(skill>=SCHOLARSHIP_RENEWAL_MIN_SKILL){u.probation=false;recordJournal(S,`Your scholarship at ${u.name} was renewed: your results (${skill}%) met the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing.`,'career');return;}
  if(!u.probation){u.probation=true;recordJournal(S,`Scholarship probation at ${u.name}: your results (${skill}%) are under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing. Funding continues for now. Another weak year ends it.`,'career');return;}
  u.fundingSource='scholarship_ended';u.scholarshipPct=0;u.scholarshipLost=true;u.probation=false;
- recordJournal(S,`Your scholarship at ${u.name} ended: results were under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing two years running (${skill}% now). This is a game renewal rule. Choose how to pay the rest of the degree.`,'money');
+ recordJournal(S,`Your scholarship at ${u.name} ended: results were under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing two years running (${skill}% now). This is a renewal rule. Choose how to pay the rest of the degree.`,'money');
  const sc=buildScholarshipEndedScene(S);if(sc)queueScene(S,sc,true);
 }
 export function settleFamilyUniversityMonth(S){
@@ -135,7 +135,7 @@ export function settleChildCourses(S){
  const due=convertCurrency(c.monthlyTuition,c.country,S.country,S.year);const fund=ch.educationFund;const fundCountry=fund?.country||S.country;const available=convertCurrency(fund?.balance||0,fundCountry,S.country,S.year);const fromFund=Math.min(due,available);const fromCash=due-fromFund;
  if(Math.max(0,S.money.cash-cashCost)<fromCash){c.paused=true;continue;}
  if(fund)fund.balance=Math.max(0,fund.balance-convertCurrency(fromFund,S.country,fundCountry,S.year));cashCost+=fromCash;c.paused=false;c.monthsRemaining--;c.paid+=c.monthlyTuition;
- if(c.monthsRemaining===0){c.completed=true;ch.education??={};ch.education.degree='Game undergraduate course';recordJournal(S,`${ch.firstName} completed the funded four-year course. Tuition came from their education fund and your actual cash.`,'family');}
+ if(c.monthsRemaining===0){c.completed=true;ch.education??={};ch.education.degree='Undergraduate course';recordJournal(S,`${ch.firstName} completed the funded four-year course. Tuition came from their education fund and your actual cash.`,'family');}
  }
  return Math.round(cashCost);
 }
@@ -149,8 +149,8 @@ export function enrollChildSchoolYear(S,childId,tier='standard'){
  const q=childSchoolQuote(S,childId,tier);if(!q)return{ok:false,msg:'School years cover living children aged6-17.'};const ch=S.people[childId];
  if(ch.schoolEnrollment?.until>q.from)return{ok:false,msg:'This school year is already paid; no extra charge.'};
  if(S.money.cash<q.cost)return{ok:false,msg:'Not enough cash for the prepaid school year.'};
- walletMove(S,-q.cost,'Prepaid '+tier+' game school year for '+ch.firstName,'education');
- ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:tier==='international'?'Game international school':'Game local school'};
+ walletMove(S,-q.cost,'Prepaid '+tier+' school year for '+ch.firstName,'education');
+ ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:tier==='international'?'International school':'Local school'};
  ch.schoolHistory??=[];ch.schoolHistory.push({...ch.schoolEnrollment});
  recordJournal(S,'Prepaid12months at '+ch.schoolEnrollment.label+' for '+ch.firstName+'. No employer subsidy or automatic renewal.','family');
  return{ok:true,msg:'School year prepaid.'};

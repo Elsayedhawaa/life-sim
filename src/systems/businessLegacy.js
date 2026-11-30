@@ -602,7 +602,7 @@ export function renderBusinessWillSection(S, biz) {
       <div class="muted" style="margin-bottom:6px"><strong>Will &amp; heir:</strong> ${heirLine}</div>${biz.estateTrust?'<p class="muted">Inherited trust: operations paused until age 18. No free trustee or child work.</p>':''}
       ${renderTrustPlan(S,biz)}<div style="display:flex;flex-wrap:wrap;gap:6px">
         ${buttons}
-      </div><details><summary>Estate model rules</summary><p class="muted">Named company value joins the estate charge base. Its heir pays an allocated share from cash or a zero-interest 24-month note. Minority shares, unpaid business bills and company assets stay attached. Under-18 direct holdings pause unless a funded paid company trust plan was set. No child labor or free trustee. Other heirs keep their company records. Game rules, not local law.</p></details>
+      </div><details><summary>Estate model rules</summary><p class="muted">Named company value joins the estate charge base. Its heir pays an allocated share from cash or a zero-interest 24-month note. Minority shares, unpaid business bills and company assets stay attached. Under-18 direct holdings pause unless a funded paid company trust plan was set. No child labor or free trustee. Other heirs keep their company records.</p></details>
     </div>`;
 }
 
@@ -628,6 +628,6 @@ export function renderWillHeirSection(S) {
       <div class="muted" style="margin-bottom:6px"><strong>Primary heir:</strong> ${heirLine}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
         ${buttons}
-      </div><details><summary>Estate model rules</summary><p class="muted">Named company value joins the estate charge base. Its heir pays an allocated share from cash or a zero-interest 24-month note. Minority shares, unpaid business bills and company assets stay attached. Under-18 direct holdings pause unless a funded paid company trust plan was set. No child labor or free trustee. Other heirs keep their company records. Game rules, not local law.</p></details>
+      </div><details><summary>Estate model rules</summary><p class="muted">Named company value joins the estate charge base. Its heir pays an allocated share from cash or a zero-interest 24-month note. Minority shares, unpaid business bills and company assets stay attached. Under-18 direct holdings pause unless a funded paid company trust plan was set. No child labor or free trustee. Other heirs keep their company records.</p></details>
     </div>`;
 }
