@@ -1763,6 +1763,18 @@ export function renderPeopleTabHtml(S, uiState = {}) {
     else departedPeople.push(p);
   }
 
+  /* v2.46 W126 (parent-directed): a late spouse leads the Memorial Garden.
+     closeCouple moves a widowed spouse out of spouseIds into
+     relations.widowedSpouseIds, which the ordered relations above never
+     list, so the person the life was married to was invisible among the
+     departed. Prepend them - first stone. Recorded state only; ex-spouses
+     and managers stay out, as before. */
+  const widowedDeparted = (S.relations.widowedSpouseIds || [])
+    .map(id => S.people[id])
+    .filter(p => p && !p.alive && !seen.has(p.id));
+  for (const p of widowedDeparted) seen.add(p.id);
+  const departedAll = [...widowedDeparted, ...departedPeople];
+
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'circle'), `${getCountry(S.country).name} · People`)}
     ${nav}
@@ -1780,7 +1792,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
         ${livingPeople.map(p => renderNpcCardHtml(S, p)).join('')}
       </div>
     </div>
-    ${renderMemorialGardenHtml(S, departedPeople)}
+    ${renderMemorialGardenHtml(S, departedAll)}
   `;
 }
 

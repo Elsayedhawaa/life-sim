@@ -2107,7 +2107,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         <span class="muted">${a.length} remembered</span>
       </div>
       <div class="mg-grid">${t}</div>
-    </div>`}function qA(e,a={}){J(e);let t=e.player?.age??0,o=[{id:"circle",label:"Circle & Soul"},...t>=16||e.relations.spouseIds.length?[{id:"marriage",label:"Relationships & Marriage"}]:[],...t>=16||e.relations.childIds.length?[{id:"children",label:`Children & Nurseries (${e.relations.childIds.length})`}]:[]],r=o.some(d=>d.id===a.peopleSub)?a.peopleSub:"circle",n=o.length>1?oc("people",o,r):"";if(r==="marriage")return Sa(Da(e,"people","marriage"),"Relationships & Marriage")+n+aY(e);if(r==="children")return Sa(Da(e,"people","children"),"Generations, Nurseries & Family Heritage")+n+tY(e);let s=[...e.relations.spouseIds,...e.relations.partnerId?[e.relations.partnerId]:[],...e.relations.childIds,e.relations.fatherId,e.relations.motherId,...e.relations.siblingIds,...e.relations.friendIds,...e.relations.colleagueIds||[],...e.relations.bossId?[e.relations.bossId]:[],...e.relations.inLawIds].filter(Boolean),l=new Set,c=[],i=[];for(let d of s){if(l.has(d))continue;l.add(d);let m=e.people[d];m&&(m.alive?c.push(m):i.push(m))}return`
+    </div>`}function qA(e,a={}){J(e);let t=e.player?.age??0,o=[{id:"circle",label:"Circle & Soul"},...t>=16||e.relations.spouseIds.length?[{id:"marriage",label:"Relationships & Marriage"}]:[],...t>=16||e.relations.childIds.length?[{id:"children",label:`Children & Nurseries (${e.relations.childIds.length})`}]:[]],r=o.some(y=>y.id===a.peopleSub)?a.peopleSub:"circle",n=o.length>1?oc("people",o,r):"";if(r==="marriage")return Sa(Da(e,"people","marriage"),"Relationships & Marriage")+n+aY(e);if(r==="children")return Sa(Da(e,"people","children"),"Generations, Nurseries & Family Heritage")+n+tY(e);let s=[...e.relations.spouseIds,...e.relations.partnerId?[e.relations.partnerId]:[],...e.relations.childIds,e.relations.fatherId,e.relations.motherId,...e.relations.siblingIds,...e.relations.friendIds,...e.relations.colleagueIds||[],...e.relations.bossId?[e.relations.bossId]:[],...e.relations.inLawIds].filter(Boolean),l=new Set,c=[],i=[];for(let y of s){if(l.has(y))continue;l.add(y);let f=e.people[y];f&&(f.alive?c.push(f):i.push(f))}let d=(e.relations.widowedSpouseIds||[]).map(y=>e.people[y]).filter(y=>y&&!y.alive&&!l.has(y.id));for(let y of d)l.add(y.id);let m=[...d,...i];return`
     ${Sa(Da(e,"people","circle"),`${I(e.country).name} \xB7 People`)}
     ${n}
     ${ZD(e,c)}
@@ -2117,14 +2117,14 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         <span class="muted"></span>
       </div>
       ${iA(e)}
-      ${c.filter(d=>d.role!=="spouse"&&d.mind?.pending).map(d=>`<div class="card"><strong>${b(d.firstName)}</strong>${WA(e,d)}</div>`).join("")}
+      ${c.filter(y=>y.role!=="spouse"&&y.mind?.pending).map(y=>`<div class="card"><strong>${b(y.firstName)}</strong>${WA(e,y)}</div>`).join("")}
       ${eY(e)}
       ${uA(e)}
       <div class="npc-grid">
-        ${c.map(d=>rY(e,d)).join("")}
+        ${c.map(y=>rY(e,y)).join("")}
       </div>
     </div>
-    ${zD(e,i)}
+    ${zD(e,m)}
   `}function SD(e,a){let t=Rh(e,a);return t?t.cooldown?` (asked recently, ${t.monthsLeft} month${t.monthsLeft===1?"":"s"} to wait)`:t.high<=t.low?` (about ${h(t.high,e.country,!0)})`:` (about ${h(t.low,e.country,!0)} to ${h(t.high,e.country,!0)})`:""}function eY(e){let a=y4(e);if(!a)return"";let{f:t}=a,o=d=>b(h(Math.round(d),e.country,!0)),r=(d,m)=>`<tr><td>${d}</td><td class="mono">${o(m)}</td></tr>`,n=e.player.age,s=t.trust,l=s.released,c=[[18,"at18",.25],[21,"at21",.25],[25,"at25",.5]].map(([d,m,y])=>`${d}: ${l[m]?"paid":"due"}`).join(" \xB7 "),i=(t.grants||[]).slice(-5).reverse().map(d=>`<div class="muted" style="font-size:0.82rem">${d.year} \xB7 ${b(d.kind)} \xB7 ${o(d.amountLocal)}${d.note?" \xB7 "+b(d.note):""}</div>`).join("");return`<div class="card" id="family-ledger">
     <div class="section-head"><h3>Family fortune</h3><span class="muted mono">${b(Ot[t.tier]?.label||"")}</span></div>
     ${t.company?.sold?`<div class="muted" style="font-size:0.88rem">The family company, ${b(t.company.name)}, was sold${t.company.soldYear?" in "+t.company.soldYear:""}. No shares, dividends or company income remain.</div>`:t.company?`<div class="muted" style="font-size:0.88rem">The family company: ${b(t.company.name)}, ${b(t.company.sector)}${t.company.sites.length>1?`, ${t.company.sites.length} sites in ${[...new Set(t.company.sites.map(d=>I(d.country).name))].join(", ")}`:""}.</div>`:""}
