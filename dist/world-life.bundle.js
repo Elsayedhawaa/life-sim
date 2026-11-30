@@ -1649,13 +1649,13 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       <ellipse cx="100" cy="70" rx="84" ry="7" fill="rgba(0,0,0,0.12)"/>
       ${y}
       ${d}
-      <path d="${c}" fill="${a}" stroke="${s}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-      <path d="${i}" fill="#BAE6FD" stroke="${s}" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
-      <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${s}" stroke-width="1" vector-effect="non-scaling-stroke"/>
-      <rect x="${u}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${s}" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <path d="${c}" fill="${a}" stroke="${s}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="${i}" fill="#BAE6FD" stroke="${s}" stroke-width="1.4"/>
+      <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${s}" stroke-width="1"/>
+      <rect x="${u}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${s}" stroke-width="1"/>
       ${w(52)}
       ${w(148)}
-  `;return`
+  `.replaceAll('stroke="'+s+'"','stroke="'+s+'" vector-effect="non-scaling-stroke"');return`
     <svg viewBox="0 0 200 84" width="${t}" height="${Math.round(t*.42)}" role="img" aria-label="${ze((e?.brandName||"")+" "+(e?.model||"Car"))}">
       ${g===1?_:`<g transform="matrix(${g},0,0,1,${(100-100*g).toFixed(2)},0)">${_}</g>`}
     </svg>

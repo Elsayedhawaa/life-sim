@@ -1677,13 +1677,16 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
       <ellipse cx="100" cy="70" rx="84" ry="7" fill="rgba(0,0,0,0.12)"/>
       ${roofAddon}
       ${extra}
-      <path d="${bodyPath}" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-      <path d="${glassPath}" fill="#BAE6FD" stroke="${ink}" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
-      <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${ink}" stroke-width="1" vector-effect="non-scaling-stroke"/>
-      <rect x="${rearX}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <path d="${bodyPath}" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="${glassPath}" fill="#BAE6FD" stroke="${ink}" stroke-width="1.4"/>
+      <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${ink}" stroke-width="1"/>
+      <rect x="${rearX}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1"/>
       ${renderWheel(52)}
       ${renderWheel(148)}
-  `;
+  `.replaceAll('stroke="' + ink + '"', 'stroke="' + ink + '" vector-effect="non-scaling-stroke"');
+  /* ^ every stroked element (body, glass, lights, wheels, spokes, racks,
+     bed/door lines, spoiler) keeps one uniform ink weight under the class
+     scale - reviewer: wheels read ~0.6px against a 2px body at row size. */
   return `
     <svg viewBox="0 0 200 84" width="${width}" height="${Math.round(width * 0.42)}" role="img" aria-label="${escAttr((car?.brandName || '') + ' ' + (car?.model || 'Car'))}">
       ${lenF === 1 ? inner : `<g transform="matrix(${lenF},0,0,1,${(100 - 100 * lenF).toFixed(2)},0)">${inner}</g>`}
