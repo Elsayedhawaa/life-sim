@@ -3372,3 +3372,6 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .job-act-card .btn { background: #FCF9F2; color: #141413; border: 1.5px solid rgba(20,20,19,0.45); box-shadow: none; }
 .job-act-card .btn-primary, .job-act-card .btn-navy { background: #141413; color: #FCF9F2; border-color: #141413; }
 .job-act-card .btn[disabled] { opacity: .55; }
+/* v399: buttons on the cream cards (exam, club, gig) keep ink in Dark mode, where the theme button is cream on cream. */
+.exam-card .btn, .gig-card .btn { background: #FCF9F2; color: #141413; border: 1.5px solid rgba(20,20,19,0.45); box-shadow: none; }
+.exam-card .btn-primary, .gig-card .btn-primary { background: #141413; color: #FCF9F2; border-color: #141413; }

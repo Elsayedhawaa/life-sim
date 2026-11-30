@@ -13,4 +13,4 @@ s.relations.spouseIds = [];
 const fam = s.goals.find(g => g.id === 'g_family'); fam.done = false;
 const f = goalProgressDetail(s, fam);
 assert.ok(f.pct < 100, 'family goal pct ' + f.pct);
-console.log('w408 ok', f.pct, d.text);
+console.log('w411 ok', f.pct, d.text);

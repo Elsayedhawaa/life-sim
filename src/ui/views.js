@@ -2574,15 +2574,13 @@ export function renderEducationTabHtml(S, uiState = {}) {
     const lockReason = level === 'school'
       ? (age < 6 ? 'Opens at age 6' : age > 17 ? 'School years over' : 'Enrol at a school first')
       : 'Enrol at university first';
-    return `
-      <div class="item-row">
-        <div class="item-row-main">
-          <strong>${esc(c.label)}</strong>
-          <span>${esc(c.desc)}</span>
-        </div>
-        ${joined ? '<span class="hud-pill">Member</span>' : allowed ? `<button class="btn btn-sm btn-primary" data-action="join-club" data-id="${c.id}">Join</button>` : `<span class="hud-pill">${esc(lockReason)}</span>`}
-      </div>
-    `;
+    /* v399 CLUB CARDS. DESIGN CALL (mine): clubs use the same cream card as exams: status icon, name, the club's own description, a chip
+       (MEMBER, OPEN, or LOCKED with the reason shown once on the face), then Join. Words are the data's and the lock rules are unchanged. */
+    return examCardHtml({
+      title: c.label, facts: esc(c.desc), figs: [], reqs: [],
+      held: joined, heldText: 'MEMBER', lock: joined || allowed ? null : lockReason,
+      btn: joined || !allowed ? (joined || allowed ? '' : `<div style="font-size:0.8rem;font-weight:700;text-align:left">${esc(lockReason)}</div>`) : `<button class="btn btn-sm btn-primary" data-action="join-club" data-id="${c.id}">Join</button>`,
+    });
   }).join('');
 
   const uniRows = unis.map(u => {
@@ -2867,7 +2865,7 @@ function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn }) {
         <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${jobReqIcon(state)}<div style="min-width:0"><div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.2">${esc(title)}</div><div style="${sub};font-size:0.78rem;line-height:1.35">${facts}</div></div></div>
         <span style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;border:1.4px solid ${chip[0]};color:${chip[0]};white-space:nowrap">${esc(chip[1])}</span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(${figs.length},1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14)">${figs.map(fig).join('')}</div>
+      ${figs.length ? `<div style="display:grid;grid-template-columns:repeat(${figs.length},1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14)">${figs.map(fig).join('')}</div>` : ''}
       ${reqs.length ? `<details><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${reqRows}</details>` : ''}
     </div>
     ${btn ? `<div style="padding-top:10px;text-align:right">${btn}</div>` : ''}
