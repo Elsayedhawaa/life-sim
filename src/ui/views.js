@@ -5877,14 +5877,14 @@ function renderCarShowroomSubtabHtml(S, uiState) {
         ${renderCar3dTurntableHtml(previewCar, selColor.hex)}
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
-          <div class="muted">Paint: <strong>${esc(selColor.label)}</strong> · Trim: <strong>${esc(selTrim.label)} (${selTrim.mult}×)</strong> · ${previewCar.hp} HP · ${esc(previewCar.body.toUpperCase())}</div>
+          <div class="muted">Paint: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
           <div class="color-swatch-row" role="group" aria-label="Paint Color">
             ${CAR_COLORS.slice(0, 14).map((col, idx) => `
               <button type="button" class="color-swatch-btn ${idx === colorIdx ? 'active' : ''}" style="background:${col.hex}" title="${esc(col.label)}" data-action="pick-car-color" data-idx="${idx}"></button>
             `).join('')}
           </div>
           <select class="filter-select" data-filter="carTrimId" aria-label="Car Trim">
-            ${CAR_TRIMS.map(tr => `<option value="${tr.id}" ${tr.id === selTrim.id ? 'selected' : ''}>Trim: ${esc(tr.label)} (${tr.mult}×)</option>`).join('')}
+            ${CAR_TRIMS.map(tr => `<option value="${tr.id}" ${tr.id === selTrim.id ? 'selected' : ''}>Trim: ${esc(tr.label)}${tr.mult > 1 ? ` (+${Math.round((tr.mult - 1) * 100)}% price)` : ''}</option>`).join('')}
           </select>
         </div>
       </div>

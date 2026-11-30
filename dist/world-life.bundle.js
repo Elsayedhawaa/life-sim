@@ -4128,14 +4128,14 @@ ${PB(e)}
         ${sP(i,l.hex)}
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${b(i.brandName)} ${b(i.model)}</strong>
-          <div class="muted">Paint: <strong>${b(l.label)}</strong> \xB7 Trim: <strong>${b(c.label)} (${c.mult}\xD7)</strong> \xB7 ${i.hp} HP \xB7 ${b(i.body.toUpperCase())}</div>
+          <div class="muted">Paint: <strong>${b(l.label)}</strong>. Trim: <strong>${b(c.label)}</strong>${c.mult>1?`, which adds about ${Math.round((c.mult-1)*100)}% to the price`:", the standard equipment"}. ${i.hp} horsepower, a ${b(String(i.body).toLowerCase())}${i.seats?` with ${i.seats} seats`:""}.</div>
           <div class="color-swatch-row" role="group" aria-label="Paint Color">
             ${$r.slice(0,14).map((m,y)=>`
               <button type="button" class="color-swatch-btn ${y===s?"active":""}" style="background:${m.hex}" title="${b(m.label)}" data-action="pick-car-color" data-idx="${y}"></button>
             `).join("")}
           </div>
           <select class="filter-select" data-filter="carTrimId" aria-label="Car Trim">
-            ${Fl.map(m=>`<option value="${m.id}" ${m.id===c.id?"selected":""}>Trim: ${b(m.label)} (${m.mult}\xD7)</option>`).join("")}
+            ${Fl.map(m=>`<option value="${m.id}" ${m.id===c.id?"selected":""}>Trim: ${b(m.label)}${m.mult>1?` (+${Math.round((m.mult-1)*100)}% price)`:""}</option>`).join("")}
           </select>
         </div>
       </div>
