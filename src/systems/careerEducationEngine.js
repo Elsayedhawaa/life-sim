@@ -565,7 +565,7 @@ export function internshipLockReason(S, intn) {
   if(intn.country!==S.country)return 'Available in '+getCountry(intn.country).name+' only';
   if((edu.internships||[]).some(x=>x.status==='active'))return 'Finish the active internship first';
   const auth=canLegallyWorkInCurrentCountry(S);if(!auth.allowed)return 'Valid work authorization required';
-  if(auth.partTimeOnly&&careerHours(S)+20>20)return 'Modeled student20hcap already used by existing employment';
+  if(auth.partTimeOnly&&careerHours(S)+20>20)return 'A student visa allows 20 hours of work a week, and your job already uses them.';
   if(careerHours(S)+20>70)return 'Internship20h plus existing employment exceeds70h model limit';
   if (intn.requiresMajor.length && !intn.requiresMajor.includes(edu.university.majorId)) {
     return `For ${intn.requiresMajor.join('/').toUpperCase()} students, you study ${edu.university.majorLabel}`;

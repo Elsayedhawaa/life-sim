@@ -2090,7 +2090,7 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
       const otherHours=careerHours(S),ok = hoursPerWeek+otherHours <= STUDENT_VISA_MAX_HOURS_PER_WEEK;
       addReq(`Student visa: ${STUDENT_VISA_MAX_HOURS_PER_WEEK}h/week max`, ok, ok
         ? `This gig plus existing employment is ${hoursPerWeek+otherHours}h/week, inside the student work cap`
-        : `Modeled student cap ${STUDENT_VISA_MAX_HOURS_PER_WEEK}h/week: existing employment ${otherHours}h plus this gig ${hoursPerWeek}h exceeds it.`);
+        : `A student visa allows ${STUDENT_VISA_MAX_HOURS_PER_WEEK} hours of work a week. Your job already takes ${otherHours} and this gig would add ${hoursPerWeek}.`);
     } else {
       addReq('Work permit', true, 'You may work here');
     }

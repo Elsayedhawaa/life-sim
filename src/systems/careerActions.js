@@ -907,9 +907,9 @@ export function peopleAtWork(S, action, personId) {
         recordJournal(S, `${boss.firstName} put a formal warning on your file after the argument, warning ${st.warnings} of 3. One more process and you are on a performance plan.`, 'career');
         return { ok: true, msg: `The argument reached your manager, and earned you a formal warning (${st.warnings} of 3).` };
       }
-      return { ok: true, msg: `You argued with your manager, respect −5, resentment +10 on their record.` };
+      return { ok: true, msg: `You argued with your manager. It did not go well, and the air between you has turned cold.` };
     }
-    return { ok: true, msg: `You argued with ${person.firstName}, affection −8, respect −5, resentment +10 on their record.` };
+    return { ok: true, msg: `You argued with ${person.firstName}. It did not go well, and things between you are colder now.` };
   }
 
   return { ok: false, msg: 'Unknown interaction.' };
@@ -1205,7 +1205,7 @@ export function buildCareerReviewScene(S,snapshot){
             recordJournalCapped(stt, 'review_pushback_good', [`You pushed back on your review rating, and ${boss.firstName} admitted the year had been harder than the file showed.`, `${boss.firstName} listened to your case on the review rating and agreed the year had been harder than the file said.`, `Your argument about the rating held up. ${boss.firstName} accepted the year was tougher than it looked on paper.`], 'career', 3);
           } else {
             rememberDeed(stt, b, 'review_pushback_bad', 'You pushed back on your review rating and it went badly.', { respect: -5, resentment: 6 });
-            recordJournalCapped(stt, 'review_pushback_bad', [`You pushed back on your review rating and ${boss.firstName} did not take it well, respect −5 on their record.`, `${boss.firstName} did not like being challenged on the rating. Their respect for you fell by 5.`, `Arguing the rating went badly with ${boss.firstName}, and their respect for you dropped by 5.`], 'career', 3);
+            recordJournalCapped(stt, 'review_pushback_bad', [`You pushed back on your review rating and ${boss.firstName} did not take it well. You could tell it had cost you something with them.`, `${boss.firstName} did not like being challenged on the rating. You could tell it had cost you something with them.`, `Arguing the rating went badly with ${boss.firstName}, and ${boss.firstName} thinks a little less of you now.`], 'career', 3);
           }
         }
       }
