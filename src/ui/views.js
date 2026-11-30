@@ -3606,6 +3606,49 @@ export function renderDeedBoxHtml(S) {
     </div>`;
 }
 
+/* W363 THE TICKET WALLET (design calls, mine, unsourced): each planned trip
+   is a boarding-pass style stub - a tear-off left stub with the destination
+   and the departure month, and a body carrying the days, the recorded travel
+   estimate, the papers the plan lists and the visa state. NO flight number,
+   airline, gate, seat or departure time is printed: the trip record holds
+   none of them, so the stub prints only what the plan holds. A taken trip
+   keeps its stub with a "TAKEN" stamp and the year it was taken. */
+export function renderTicketWalletHtml(S) {
+  const plans = S?.tripPlans || [];
+  if (!plans.length) return '';
+  return plans.map(p => {
+    const dest = ALL_VACATIONS.find(v => v.id === p.destId);
+    const q = dest ? tripExecutionQuote(S, dest) : null;
+    const month = String(p.departMonth).padStart(2, '0');
+    const taken = p.status === 'taken';
+    return `
+      <div class="tkt${taken ? ' tkt-taken' : ''}">
+        <div class="tkt-stub">
+          <span class="tkt-kicker">${taken ? 'Taken' : 'Planned'}</span>
+          <strong class="tkt-dest">${esc(p.name)}</strong>
+          <span class="tkt-when mono">${esc(String(p.departYear))}/${esc(month)}</span>
+          <span class="tkt-days">${esc(String(p.days))} day${Number(p.days) === 1 ? '' : 's'}</span>
+        </div>
+        <div class="tkt-body">
+          <div class="tkt-rows">
+            <span class="tkt-row"><span>Travel estimate</span><strong class="mono">${esc(formatMoney(p.costLocal, S.country))}</strong></span>
+            ${q ? `<span class="tkt-row"><span>Total at today's prices</span><strong class="mono">${esc(formatMoney(q.total, S.country))}</strong></span>` : ''}
+            <span class="tkt-row"><span>Visa</span><strong>${p.visaNeeded ? esc(p.visaLabel || 'Needed') : 'Not needed'}</strong></span>
+            <span class="tkt-row"><span>Papers on the plan</span><strong>${(p.papers || []).length ? esc((p.papers || []).join(' · ')) : 'None listed'}</strong></span>
+            ${taken && p.takenYear ? `<span class="tkt-row"><span>Taken</span><strong>${esc(String(p.takenYear))}</strong></span>` : ''}
+          </div>
+          ${taken
+            ? `<span class="tkt-stamp">Taken</span>`
+            : `<div class="tkt-actions">
+                <button class="btn btn-sm btn-primary" data-action="take-trip" data-id="${esc(p.destId)}" ${q?.ok ? '' : 'disabled'}>Take This Trip</button>
+                ${q && !q.ok ? `<span class="muted" style="font-size:0.78rem">${esc(q.reason)}</span>` : ''}
+              </div>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 export function renderRealEstateTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const isMinor = (S.player?.age ?? 0) < 18; /* a child sees the family home only: no compounds, land or building */
@@ -5776,16 +5819,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
         <h2>Your Trip Plans (${S.tripPlans.filter(p => p.status === 'planned').length} Planned)</h2>
         <span class="muted">Departures follow plan dates · Travel days are limited each month</span>
       </div>
-      ${S.tripPlans.map(p => {const dest=ALL_VACATIONS.find(v=>v.id===p.destId);const q=dest?tripExecutionQuote(S,dest):null;return `
-        <div class="item-row">
-          <div class="item-row-main">
-            <strong>${esc(p.name)} — ${p.departYear}/${String(p.departMonth).padStart(2, '0')} (${p.days} days)</strong>
-            <span>Travel estimate: <strong class="mono">${esc(formatMoney(p.costLocal, S.country))}</strong>${q?' · Current total cash '+esc(formatMoney(q.total,S.country)):''} · ${p.status === 'taken' ? '✓ Trip taken' : 'Planned — papers & money below'}${p.visaNeeded ? ` · Visa needed: ${esc(p.visaLabel || '')}` : ' · No visa needed'}</span>
-            ${(p.papers || []).map(pp => `<span>• ${esc(pp)}</span>`).join('')}
-          </div>
-          ${p.status === 'planned' ? `<button class="btn btn-sm btn-primary" data-action="take-trip" data-id="${p.destId}" ${q?.ok?'':'disabled'}>Take This Trip</button>${q&&!q.ok?'<span class="muted">'+esc(q.reason)+'</span>':''}` : `<span class="hud-pill">✓ Taken ${p.takenYear || ''}</span>`}
-        </div>
-      `;}).join('')}
+      ${renderTicketWalletHtml(S)}
     </div>
     ` : ''}
 

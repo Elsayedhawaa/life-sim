@@ -1515,6 +1515,8 @@ html[data-theme="dark"],
 /* W359: the same rule for the lock-reason chip. On the light paper of a
    physical card in Dark, the theme's pale chip ink was a whisper; it now
    keeps the Light palette (#6a2a22 on #FDF3F2, 8.3:1). */
+#app[data-theme="dark"] .tkt .btn:disabled,
+#app[data-theme="dark"] .sch-file .btn:disabled,
 #app[data-theme="dark"] .mcb-cab .lock-reason,
 #app[data-theme="dark"] .mcb-item .lock-reason,
 #app[data-theme="dark"] .dsk-box .lock-reason,
@@ -1524,6 +1526,11 @@ html[data-theme="dark"],
 #app[data-theme="dark"] .cw-cert .lock-reason {
   background: #FDF3F2; color: #6a2a22; border-color: #E8CFCB;
 }
+/* W363: muted copy sitting on the light stock of a ticket or the school file
+   keeps its dark ink in Dark too - the theme's pale --ink-muted vanishes on
+   cream (same rule as the disabled buttons above). */
+#app[data-theme="dark"] .tkt .muted,
+#app[data-theme="dark"] .sch-file .muted { color: #5C4A32; }
 #app[data-theme="dark"] .nav-tab-btn:hover { border-color: rgba(242, 237, 227, 0.40); }
 
 /* The toast lives outside #app (index.html #toast-mount), so its dark
@@ -2927,4 +2934,65 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 @media (max-width: 560px) {
   .sch-rows th { width: 46%; font-size: 0.75rem; }
   .sch-rows td { font-size: 0.76rem; }
+}
+
+/* ---------- W363 THE TICKET WALLET (Travel & Visa) ----------
+   One boarding-pass stub per trip plan. DESIGN CALLS (mine, unsourced):
+   ticket stock is hardcoded cream so the object looks the same in Light and
+   Dark, with explicit ink on it (desk / cabinet / passbook / badge / school
+   file rule); the perforation is a dashed rule, not an image; the stub prints
+   only what the plan holds - destination, departure year and month, days,
+   travel estimate, visa state, papers - never a flight number, airline, gate,
+   seat or time, because the game tracks none of them. */
+.tkt {
+  display: flex;
+  gap: 0;
+  margin: 0 0 10px;
+  border-radius: 10px;
+  background: #FBF5E6;
+  border: 1px solid #D6C6A4;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.10), 0 8px 18px -14px rgba(20, 20, 19, 0.40);
+  overflow: hidden;
+  color: #241E17;
+}
+.tkt-taken { background: #F3EEE0; }
+.tkt-stub {
+  flex: 0 0 116px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 10px 10px 12px;
+  background: #2F4A5E;
+  color: #F4EFE2;
+  border-right: 2px dashed #C9B893;
+}
+.tkt-taken .tkt-stub { background: #4A4438; }
+.tkt-kicker { font-size: 0.56rem; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 800; color: #C8D6DF; }
+.tkt-taken .tkt-kicker { color: #D8CBB0; }
+.tkt-dest { font-size: 0.86rem; line-height: 1.2; color: #FFFFFF; }
+.tkt-when { font-size: 0.78rem; color: #E6EEF2; }
+.tkt-days { font-size: 0.68rem; color: #C8D6DF; }
+.tkt-body { flex: 1 1 auto; min-width: 0; padding: 9px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tkt-rows { display: flex; flex-direction: column; gap: 3px; }
+.tkt-row { display: flex; gap: 8px; align-items: baseline; font-size: 0.76rem; }
+.tkt-row > span:first-child { color: #5C4A32; flex: 0 0 auto; }
+.tkt-row > strong { margin-left: auto; text-align: right; color: #241E17; font-size: 0.76rem; }
+.tkt-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+.tkt-stamp {
+  align-self: flex-start;
+  transform: rotate(-6deg);
+  border: 2px solid #9C3A22;
+  color: #9C3A22;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  opacity: 0.85;
+}
+@media (max-width: 560px) {
+  .tkt { flex-direction: column; }
+  .tkt-stub { flex: none; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 8px; border-right: 0; border-bottom: 2px dashed #C9B893; }
+  .tkt-dest { font-size: 0.9rem; }
 }
