@@ -38,4 +38,20 @@ const grab = b => renderCarShowroomSvg({ id: 'w419', body: b, class: 'mid', bran
 assert.ok(grab('suv').includes('r="14"'), 'suv rides on bigger wheels');
 assert.ok(!grab('sedan').includes('r="14"'), 'sedan keeps standard wheels');
 assert.ok(grab('cabrio') !== grab('coupe'), 'cabrio is not a coupe');
+
+/* 4. reviewer fixes: the sedan/hatch/wagon/pickup silhouettes must differ in
+   STRUCTURE, not in a 4px lip. */
+const sedan = grab('sedan'), hatch = grab('hatch'), wagon = grab('wagon'), pickup = grab('pickup');
+assert.ok(sedan.includes('L17,50 L34,50'), 'sedan keeps a clear horizontal trunk deck');
+assert.ok(!hatch.includes('L17,50 L34,50') && !hatch.includes('L15,51'), 'hatch has no trunk deck');
+assert.ok(hatch.includes('L37,44 L50,33'), 'hatch rear slopes from roof toward the bumper');
+assert.ok(wagon.includes('M14,64 L14,32'), 'wagon has a vertical tailgate from bumper to roof');
+assert.ok(pickup.includes('M12,63 L12,45 L78,45 L78,63 Z'), 'pickup bed is its own lower box');
+assert.ok(pickup.includes('M86,63'), 'pickup cab starts after a visible gap (bed ends x=78, cab starts x=86)');
+assert.ok(/r="14"/.test(pickup), 'pickup rides on big wheels');
+
+/* 5. data: known wrong bodies the reviewer caught. */
+const byId = Object.fromEntries(CARS_MEGA_CATALOG.map(c => [c.id, c]));
+assert.equal(byId.car_841?.body, 'wagon', 'Audi RS6 Avant is a wagon, not a hatch');
+assert.equal(byId.car_747?.body, 'cabrio', 'MG Cyberster Roadster is a cabrio, not a coupe');
 console.log('w419 ok - 10 distinct bodies,', CARS_MEGA_CATALOG.length, 'models mapped, 0 unmapped');
