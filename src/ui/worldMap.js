@@ -72,7 +72,14 @@ export function projectCountry(countryId) {
 /* Status -> colour + plain-words label. */
 export const MAP_STATUS = {
   home: { color: '#B42318', label: 'Home country' },
-  citizen: { color: '#1D4ED8', label: 'Citizenship held' },
+  /* v408: the home country is always classified 'home', never 'citizen', so
+     this row only ever lists citizenships BEYOND the home one. The old label
+     'Citizenship held' printed 'none yet' for a plain home-only life, which
+     contradicted the status box above the map (Citizenship: Egypt). Renamed
+     to say what the row means; the alternative (listing the home citizenship
+     here too) would put one country under two legend rows while its dot can
+     only be one colour. (Design call, disclosed.) */
+  citizen: { color: '#1D4ED8', label: 'Other citizenship held' },
   visited: { color: '#186A47', label: 'Visited' },
   visa: { color: '#B7791F', label: 'Valid visa held' },
   none: { color: '#C9C4BB', label: 'Not visited yet' }

@@ -66,7 +66,7 @@ check('(a) status fn agrees: visited=2, citizen=1, visa=3 (deu/ita/nld)',
   Object.values(statusA).filter(s => s === 'citizen').length === 1 &&
   Object.values(statusA).filter(s => s === 'visa').length === 3,
   JSON.stringify(statusA));
-check('(a) legend names the visited countries', strip(htmlA).includes('Visited — United States, France'));
+check('(a) legend names the visited countries', strip(htmlA).includes('Visited , United States, France'));
 check('(a) map is labelled a drawn diagram, not a photo', strip(htmlA).includes('Drawn diagram, not a photograph'));
 check('(a) projection: London dot sits in NW Europe (x~360, y~77)',
   (() => { const p = projectCountry('gbr'); return p.x > 350 && p.x < 370 && p.y > 70 && p.y < 85; })(),
@@ -98,7 +98,7 @@ check('(c) no-travel life: home Egypt, other 17 none',
   statusB.egy === 'home' && Object.values(statusB).filter(s => s === 'none').length === 17,
   JSON.stringify(statusB));
 check('(c) no-travel life: legend says no citizenship beyond home / no visits',
-  strip(htmlB).includes('Citizenship held — none yet') || strip(htmlB).includes('Visited — none yet'));
+  strip(htmlB).includes('Other citizenship held , none yet') && strip(htmlB).includes('Visited , none yet'));
 
 /* --- (d) map SVG is fully self-contained --- */
 for (const [label, map] of [['life A', mapA], ['life B', mapB]]) {
