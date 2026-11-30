@@ -5773,6 +5773,85 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
   `;
 }
 
+/* ==== W358 — THE MEDICINE CABINET ==========================================
+   The Medical subtab's condition list becomes a drawn cabinet: one labelled
+   bottle per condition the medical record actually holds.
+   DESIGN CALLS (disclosed):
+   - One bottle per entry in S.medical.conditions, and nothing else. The
+     bottle is decorative ink keyed to the recorded severity (cap colour),
+     never a portrait and never a diagnosis the record does not hold.
+   - Every printed fact is the record's own: label, stage where the game
+     staged it, since year, and the status the treatment system keeps
+     (Managed / Untreated for everyday conditions; the treatment words for
+     serious ones). No condition -> no cabinet; the card's existing pill
+     already says "Clear Bill of Health" and the cabinet claims nothing.
+   - The serious conditions keep their treatment controls, prices, lock
+     reasons and data-actions exactly as before; they now sit under the
+     bottle's label instead of in a separate bordered block, so a condition
+     is named once on the card.
+   - Wood and paper keep their light colours in both themes (a physical
+     object), so every ink colour printed on them is explicit (v355 rule).
+   ========================================================================== */
+const MED_CAP = { severe: '#B4412F', moderate: '#C08A2E', mild: '#4F6B3A' };
+const medBottleArt = (sev) => `<svg class="mcb-art" viewBox="0 0 48 64" aria-hidden="true" focusable="false">
+  <rect x="15" y="3" width="18" height="9" rx="2" fill="${MED_CAP[sev] || '#6B6459'}"/>
+  <rect x="18" y="12" width="12" height="4" fill="#B9B2A0"/>
+  <rect x="10" y="16" width="28" height="44" rx="5" fill="#F7F3EA" stroke="#2E2A20" stroke-width="2"/>
+  <rect x="14" y="31" width="20" height="19" rx="2" fill="#EFE9DA" stroke="#B9B2A0"/>
+  <path d="M17 37h14M17 42h14M17 47h9" stroke="#B9B2A0" stroke-width="1.6" stroke-linecap="round"/>
+</svg>`;
+
+export function renderMedicineCabinetHtml(S) {
+  const conds = Array.isArray(S?.medical?.conditions) ? S.medical.conditions : [];
+  if (!conds.length) return '';
+  const items = conds.map(cd => {
+    const serious = isSeriousCondition(cd.id);
+    let status;
+    if (!serious) status = cd.managed ? 'Managed' : 'Untreated';
+    else status = cd.treatmentStatus === 'treated' ? 'Controlled with treatment'
+      : cd.treatmentStatus === 'partial' ? 'Partly controlled — needs another round'
+      : cd.treatmentStatus === 'failed' ? 'Treatment did not work — try another course'
+      : 'Untreated';
+    const meta = [cd.stage ? `stage ${esc(String(cd.stage))}` : '', `since ${esc(String(cd.sinceYear))}`].filter(Boolean).join(' · ');
+    let treatment = '';
+    if (serious) {
+      const courseLock = cd.treatmentStatus === 'treated' ? 'Condition controlled, ongoing care continues.' : cd.lastTreatmentPeriod === S.year * 12 + S.month ? 'You already took a course this month. Look again next month.' : '';
+      const opts = treatmentOptions(S, cd);
+      const priv = opts.find(o => o.care === 'private');
+      const pub = opts.find(o => o.care === 'public');
+      treatment = `
+        <span class="mcb-odds">Private specialist: ${oddsInWords(priv.successProb)} (${esc(formatMoney(priv.cost, S.country))}). Public hospital: ${oddsInWords(pub.successProb)} (${esc(formatMoney(pub.cost, S.country))}).${cd.id === 'dementia' ? ' There is no cure for dementia — treatment slows the decline.' : ''}</span>
+        <span class="mcb-actions">
+          <button class="btn btn-primary btn-sm" data-action="treat-condition" data-id="${esc(cd.id)}" data-care="private" ${S.money.cash >= priv.cost && !courseLock ? '' : 'disabled'}>Treat (Private) — ${esc(formatMoney(priv.cost, S.country))}</button>
+          ${courseLock ? lockReason(courseLock) : ''}
+          ${S.money.cash < priv.cost ? lockReason('Not enough cash for private treatment', `Need ${esc(formatMoney(Math.round(priv.cost - S.money.cash), S.country))} more`) : ''}
+          <button class="btn btn-sm" data-action="treat-condition" data-id="${esc(cd.id)}" data-care="public" ${S.money.cash >= pub.cost && !courseLock ? '' : 'disabled'}>Treat (Public) — ${esc(formatMoney(pub.cost, S.country))}</button>
+          ${courseLock ? lockReason(courseLock) : ''}
+          ${S.money.cash < pub.cost ? lockReason('Not enough cash for public treatment', `Need ${esc(formatMoney(Math.round(pub.cost - S.money.cash), S.country))} more`) : ''}
+        </span>`;
+    }
+    return `
+      <figure class="mcb-item">
+        <div class="mcb-bottle">${medBottleArt(cd.severity)}</div>
+        <figcaption>
+          <span class="mcb-name">${esc(cd.label)}</span>
+          <span class="mcb-meta">${meta}</span>
+          <span class="mcb-status ${cd.managed || cd.treatmentStatus === 'treated' ? 'is-ok' : 'is-open'}">${esc(status)}</span>
+          ${treatment}
+        </figcaption>
+      </figure>`;
+  }).join('');
+  return `
+    <div class="mcb-box">
+      <div class="mcb-head">
+        <h3>${icon('hospital', 18)} The Medicine Cabinet</h3>
+      </div>
+      <div class="mcb-cab">
+        <div class="mcb-shelf">${items}</div>
+      </div>
+    </div>`;
+}
+
 function renderMedicalAndSurgeriesSubtabHtml(S) {
   const hospitals = getHospitalsFor(S.country, S.year);
   return `
@@ -5781,31 +5860,7 @@ function renderMedicalAndSurgeriesSubtabHtml(S) {
         <h2>${icon('hospital', 18)} Hospitals, Diagnostics & Prescriptions</h2>
         <span class="hud-pill">${S.medical.conditions.length ? `${S.medical.conditions.length} Active Condition(s)` : 'Clear Bill of Health'}</span>
       </div>
-      ${S.medical.conditions.map(cd => {
-        if (!isSeriousCondition(cd.id)) {
-          return `<div class="muted" style="margin-bottom:6px">• <strong>${esc(cd.label)}</strong> (since ${cd.sinceYear}) — ${cd.managed ? 'Managed' : 'Untreated'}</div>`;
-        }
-        const courseLock=cd.treatmentStatus==='treated'?'Condition controlled, ongoing care continues.':cd.lastTreatmentPeriod===S.year*12+S.month?'You already took a course this month. Look again next month.':'';
-        const opts = treatmentOptions(S, cd);
-        const priv = opts.find(o => o.care === 'private');
-        const pub = opts.find(o => o.care === 'public');
-        const status = cd.treatmentStatus === 'treated' ? 'Controlled with treatment'
-          : cd.treatmentStatus === 'partial' ? 'Partly controlled — needs another round'
-          : cd.treatmentStatus === 'failed' ? 'Treatment did not work — try another course'
-          : 'Untreated';
-        return `<div style="margin-bottom:10px;padding:8px;border:1px solid var(--line-strong);border-radius:8px">
-          <div>• <strong>${esc(cd.label)}</strong>${cd.stage ? ` — stage ${esc(String(cd.stage))}` : ''} (since ${cd.sinceYear}) — <strong>${status}</strong></div>
-          <div class="muted" style="font-size:0.78rem;margin:4px 0 6px">Private specialist: ${oddsInWords(priv.successProb)} (${esc(formatMoney(priv.cost, S.country))}). Public hospital: ${oddsInWords(pub.successProb)} (${esc(formatMoney(pub.cost, S.country))}).${cd.id === 'dementia' ? ' There is no cure for dementia — treatment slows the decline.' : ''}</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <button class="btn btn-primary btn-sm" data-action="treat-condition" data-id="${esc(cd.id)}" data-care="private" ${S.money.cash >= priv.cost && !courseLock ? '' : 'disabled'}>Treat (Private) — ${esc(formatMoney(priv.cost, S.country))}</button>
-            ${courseLock?lockReason(courseLock):''}
-            ${S.money.cash < priv.cost ? lockReason('Not enough cash for private treatment', `Need ${esc(formatMoney(Math.round(priv.cost - S.money.cash), S.country))} more`) : ''}
-            <button class="btn btn-sm" data-action="treat-condition" data-id="${esc(cd.id)}" data-care="public" ${S.money.cash >= pub.cost && !courseLock ? '' : 'disabled'}>Treat (Public) — ${esc(formatMoney(pub.cost, S.country))}</button>
-            ${courseLock?lockReason(courseLock):''}
-            ${S.money.cash < pub.cost ? lockReason('Not enough cash for public treatment', `Need ${esc(formatMoney(Math.round(pub.cost - S.money.cash), S.country))} more`) : ''}
-          </div>
-        </div>`;
-      }).join('')}
+      ${renderMedicineCabinetHtml(S) /* W358: the cabinet is the one place a condition is named on this card. */}
       <div class="muted" style="font-size:0.78rem;margin-bottom:6px">Fitness: <strong>${Math.round(S.skills?.fitness || 50)}/100</strong> — staying fit slows how fast your health falls after 50. Last full checkup: <strong>${S.medical.lastCheckupYear ? esc(String(S.medical.lastCheckupYear)) : 'never'}</strong> — regular checkups catch serious illness earlier, when it is easier to treat.</div>
       ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const has = !!(S.medical.healthInsurance || S.insurance?.employerHealth); const staff = staffTreatmentEligible(S); return `<div class="muted" style="font-size:0.78rem;margin-bottom:6px">Health cover: <strong>${S.insurance?.health ? 'Private policy (you pay for it)' : cov?.covered ? esc(cov.label) : cov ? 'No cover from this job' : 'None'}</strong> — ${has ? 'your cover cuts treatment bills (a private policy cuts private treatment to about a quarter; an employer plan cuts it by about 45%).' : 'no cover — a serious illness is charged in full and can wipe out your savings.'}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter — the prices above already include that.' : ''}</div>`; })()}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">
