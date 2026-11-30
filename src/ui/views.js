@@ -3723,9 +3723,13 @@ export function renderTicketWalletHtml(S) {
             <span class="tkt-row"><span>Travel estimate</span><strong class="mono">${esc(formatMoney(p.costLocal, S.country))}</strong></span>
             ${q ? `<span class="tkt-row"><span>Total at today's prices</span><strong class="mono">${esc(formatMoney(q.total, S.country))}</strong></span>` : ''}
             <span class="tkt-row"><span>Visa</span><strong>${p.visaNeeded ? esc(p.visaLabel || 'Needed') : 'Not needed'}</strong></span>
-            <span class="tkt-row"><span>Papers on the plan</span><strong>${(p.papers || []).length ? esc((p.papers || []).join(' · ')) : 'None listed'}</strong></span>
             ${taken && p.takenYear ? `<span class="tkt-row"><span>Taken</span><strong>${esc(String(p.takenYear))}</strong></span>` : ''}
           </div>
+          ${/* v375 — the papers were a value cell: a long bold right-aligned
+               sentence that ran eight lines down the ticket at 390px. Papers
+               are a list, not a figure, so they read as a paragraph under the
+               rows now. */ ''}
+          ${(p.papers || []).length ? `<p class="tkt-papers"><span class="tkt-papers-label">Papers on the plan</span>${esc((p.papers || []).join(' · '))}</p>` : ''}
           ${taken
             ? `<span class="tkt-stamp">Taken</span>`
             : `<div class="tkt-actions">
@@ -5950,7 +5954,16 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
       </div>
       ${renderTicketWalletHtml(S)}
     </div>
-    ` : ''}
+    ` : `
+    ${/* v375 — with no plan the whole card vanished, so the wallet was invisible
+         until a trip existed. A quiet dashed line names it instead. */ ''}
+    <div class="card">
+      <div class="tkt-empty">
+        <span class="tkt-empty-kicker">Ticket wallet</span>
+        <p>No tickets yet. Plan any destination below and it appears here with its papers, visa and price at today's prices.</p>
+      </div>
+    </div>
+    `}
 
     ${S.tripLastCompare ? `
     <div class="card">

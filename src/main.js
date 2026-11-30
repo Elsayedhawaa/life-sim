@@ -527,7 +527,7 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
     ${renderBottomDockHtml(S, uiState.activeTab, uiState)}
     ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft, step: uiState.nlStep }) : ''}
     ${uiState.chapterOne ? renderChapterOneHtml(S) : ''}
-    ${uiState.yearReview.length ? renderYearReviewHtml(S, uiState.yearReview[0], uiState.yearReviewSeen + 1, uiState.yearReviewSeen + uiState.yearReview.length) : ''}
+    ${(uiState.yearReview.length && !S.activeScene) ? renderYearReviewHtml(S, uiState.yearReview[0], uiState.yearReviewSeen + 1, uiState.yearReviewSeen + uiState.yearReview.length) : ''}
   `;
 
   for(const panel of root.querySelectorAll('details[data-panel]'))if(openPanels.includes(panel.dataset.panel))panel.open=true;
@@ -1396,15 +1396,18 @@ if (typeof document !== 'undefined') {
       uiState.turnResult = buildTurnResult(S, before, S.pacing === 'monthly' ? 'month' : 'year');
       if (res.pausedForScene || res.gameOver) uiState.activeTab = 'life';
       /* v2.49 W118 — the year-in-review card: only on a single advance that
-         turned the calendar, never over a waiting scene or the legacy
-         screen (they own those moments). */
+         turned the calendar. v375: the year is queued even when that advance
+         also opened a scene. The card still never covers a waiting scene (the
+         render skips it while S.activeScene is set), but the review is no
+         longer LOST — before this, a scene in the year-crossing month dropped
+         that year's review for good, and year-end months are scene-heavy. */
       /* v342 reviewer fix: this used to store ONE ended year. The review card
          blocks pointer clicks, but the advance button keeps focus and Space /
          Enter re-fires it under the open card; if a later year-crossing then
          pauses for a scene, the stored year went stale (card said 2024 over a
          2026 page). Now every crossed year is QUEUED, oldest first, and the
          card steps through them with a "Year i of n" label. */
-      if (S.year > yearBefore && !res.pausedForScene && !S.gameOver) {
+      if (S.year > yearBefore && !S.gameOver) {
         if (!uiState.yearReview.length) uiState.yearReviewSeen = 0;
         for (let y = yearBefore; y < S.year; y++) {
           if (!uiState.yearReview.includes(y)) uiState.yearReview.push(y);
