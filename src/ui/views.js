@@ -3654,25 +3654,36 @@ function renderSideGigsSubtabHtml(S) {
     const repLine = ev.monthsWorked > 0
       ? `<span>Worked ${ev.monthsWorked} month${ev.monthsWorked > 1 ? 's' : ''} · reputation ${ev.reputation}/100${ev.complaints ? ` · ${ev.complaints} complaint${ev.complaints > 1 ? 's' : ''}` : ''}</span>`
       : '';
-    const btn = !ev.available
+    /* v379 - DESIGN CALL (mine, unsourced; parent-approved): a gig locked ONLY by
+       age drops its repeated "You are 17 - this gig needs 18+" pill. The row is
+       dimmed and one note above the list says when the dimmed gigs open. The
+       ages come from each gig's own recorded minimum; every gig, requirement
+       and number stays, and the Requirements list still shows the reason. */
+    const ageLock = !ev.available && /^You are \d+ \u2014 this gig needs \d+\+$/.test(String(ev.lockReason || ''));
+    const btn = ageLock ? '' : !ev.available
       ? `<span class="hud-pill" style="white-space:normal;overflow-wrap:anywhere;max-width:100%">${esc(ev.lockReason)}</span>`
       : workedThisMonth
         ? `<span class="hud-pill">Worked this month</span>`
         : `<button class="btn btn-sm ${kind === 'parttime' ? 'btn-primary' : ''}" data-action="side-gig" data-kind="${kind}" data-idx="${ev.idx}">${kind === 'parttime' ? 'Work this gig for the month' : 'Hustle for cash'}</button>`;
     const ownRisks = ev.risks.filter((r) => !shared.has(r));
     return `
-      <div class="item-row" style="align-items:flex-start">
+      <div class="item-row${ageLock ? ' gig-age-locked' : ''}" style="align-items:flex-start">
         <div class="item-row-main">
           <strong>${esc(ev.label)}</strong>
           <span>${esc(ev.payer)} · ${esc(ev.when)} · ${ev.hoursPerWeek}h/week</span>
           <span>${payLine}</span>
           <details style="margin-top:4px"><summary>Requirements</summary>${ev.requirements.map(r => `<div>${r.met ? '✓' : '✗'} ${esc(r.label)} · ${esc(r.reason)}</div>`).join('')}</details>
-          ${ownRisks.length ? `<div style="margin-top:4px">${ownRisks.map(r => `<div>⚠ ${esc(r)}</div>`).join('')}</div>` : ''}
+          ${ownRisks.length ? `<div class="gig-own-risk" style="margin-top:4px">${ownRisks.map(r => `<div>⚠ ${esc(r)}</div>`).join('')}</div>` : ''}
           ${repLine}
         </div>
         ${btn}
       </div>
     `;
+  };
+  const ageNote = (evs) => {
+    const ages = [...new Set(evs.filter((e) => !e.available).map((e) => /^You are \d+ \u2014 this gig needs (\d+)\+$/.exec(String(e.lockReason || ''))).filter(Boolean).map((m) => Number(m[1])))].sort((a, b) => a - b);
+    if (!ages.length) return '';
+    return `<p class="muted gig-age-note">Dimmed gigs open at ${ages.length === 1 ? ages[0] : ages.join(' or ')}. Each lists its age under Requirements.</p>`;
   };
   const ptEvs = (V1_PARTTIME_JOBS || []).map((pt, idx) => ({ ...evaluateGig(S, 'parttime', idx), idx })).filter((ev) => eraMatch(ev.gig));
   const cashEvs = (V1_CASH_JOBS || []).map((cj, idx) => ({ ...evaluateGig(S, 'cash', idx), idx })).filter((ev) => eraMatch(ev.gig));
@@ -3702,6 +3713,7 @@ function renderSideGigsSubtabHtml(S) {
       </div>
       ${onStudentVisa ? `<p class="muted">Student work limit: 20 h/week · Cash gigs unavailable</p>` : ''}
       ${groupedRisksHtml(ptEvs)}
+      ${ageNote(ptEvs)}
       ${ptEvs.map((ev) => gigRow(ev, 'parttime', ptShared)).join('')}
     </div>
     <div class="card">
@@ -3710,6 +3722,7 @@ function renderSideGigsSubtabHtml(S) {
         <span class="muted">Off-the-books cash work — no papers asked, no protection either</span>
       </div>
       ${groupedRisksHtml(cashEvs)}
+      ${ageNote(cashEvs)}
       ${cashEvs.map((ev) => gigRow(ev, 'cash', cashShared)).join('')}
     </div>
   `;
