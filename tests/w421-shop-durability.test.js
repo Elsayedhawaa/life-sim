@@ -35,4 +35,19 @@ const smMed = smartphone[Math.floor((smartphone.length - 1) / 2)];
 assert.ok(smMed >= 36 && smMed <= 84, `smartphone median ${smMed}mo should read as years of working life`);
 const fridge = SHOP_MEGA_CATALOG.filter(i => i.subcat === 'fridge').map(i => i.durabilityMonths).sort((a, b) => a - b);
 assert.ok(fridge[Math.floor((fridge.length - 1) / 2)] >= 120, 'a fridge works for a decade-plus');
+
+/* one product = one lifetime, in every category it appears in (main's bar,
+   v405 revision: dish soap was 1mo in essentials and 12mo in furniture).
+   Name key: lowercased, sizes/quantities and packaging words stripped. */
+const consumableNameKey = name => name.toLowerCase().split(',')[0]
+  .replace(/\b(starter|pack|set|roll|bottle|box|sachet|\d+\s?(kg|g|l|ml|pcs|pack))\b/g, '')
+  .replace(/\s+/g, ' ').trim();
+const lifeByProduct = {};
+for (const i of SHOP_MEGA_CATALOG.filter(x => x.subcat === 'consumables' || x.consumable === true)) {
+  const k = consumableNameKey(i.name);
+  if (lifeByProduct[k] != null) {
+    assert.equal(i.durabilityMonths, lifeByProduct[k].months,
+      `"${i.name}" (${i.id}, ${i.durabilityMonths}mo) and "${lifeByProduct[k].name}" (${lifeByProduct[k].id}, ${lifeByProduct[k].months}mo) are the same product with two lifetimes`);
+  } else lifeByProduct[k] = { id: i.id, name: i.name, months: i.durabilityMonths };
+}
 console.log('w421 ok - durabilityMonths medians honest across', Object.keys(byCat).length, 'categories');

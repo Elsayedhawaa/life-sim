@@ -956,6 +956,11 @@ export function resellInventoryItem(S, invId) {
   ensureExtendedState(S);
   const idx = S.inventory.findIndex(x => x.id === invId);
   if (idx < 0) return { ok: false, msg: 'Item not found.' };
+  /* v405 revision: consumables have no second-hand market - refuse here, at
+     the function door, not only via a zero quote (used soap is thrown out by
+     the depletion tick, never sold). */
+  const catEntry = SHOP_MEGA_CATALOG.find(i => i.id === S.inventory[idx].catalogId);
+  if (isConsumableItem(catEntry)) return { ok: false, msg: `${S.inventory[idx].name} is a consumable - nobody buys a used one. It gets used up and thrown out.` };
   const [it] = S.inventory.splice(idx, 1);
   /* v405 wear-out: a worn item resells for its condition-scaled value;
      appreciating assets ignore condition (shopWearOut.js). */

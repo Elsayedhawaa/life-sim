@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { SHOP_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
-import { purchaseShopCatalogItem, shopItemPriceLocal } from '../src/systems/completeLifeSystems.js';
+import { purchaseShopCatalogItem, shopItemPriceLocal, resellInventoryItem } from '../src/systems/completeLifeSystems.js';
 import { shopItemCondition, repairShopItem, repairCostLocal, tickShopWearOut, restoreShopWearScene, isConsumableItem, ownedMonths, effectiveResaleLocal } from '../src/systems/shopWearOut.js';
 
 const fresh = (seed = 7) => {
@@ -139,11 +139,11 @@ const fireWearScene = S => {
    and they have no second-hand market (main's realism bar) */
 {
   const S = fresh();
-  purchaseShopCatalogItem(S, 'sh_683', 'cash'); /* dish soap, 1 month */
+  purchaseShopCatalogItem(S, 'sh_683', 'cash'); /* dish soap, 2 months */
   const inv = S.inventory[0];
   assert.equal(effectiveResaleLocal(S, inv), 0, 'no resale value on a consumable');
   assert.equal(S.inventory.length, 1);
-  advance(S, 1); /* one month old = used up */
+  advance(S, 2); /* two months old = used up */
   tickShopWearOut(S);
   assert.equal(S.inventory.length, 0, 'used-up consumable left the inventory');
   assert.ok((S.journal || []).some(j => JSON.stringify(j).includes('used up')), 'one quiet journal line records it');
@@ -154,16 +154,28 @@ const fireWearScene = S => {
   assert.equal(L.inventory.length, 0, 'legacy worn-out soap is cleaned up');
 }
 
+/* 6bb. the resell door itself refuses consumables (not just a zero quote) */
+{
+  const S = fresh();
+  purchaseShopCatalogItem(S, 'sh_683', 'cash');
+  const inv = S.inventory[0];
+  const r = resellInventoryItem(S, inv.id);
+  assert.equal(r.ok, false, 'resellInventoryItem refuses a consumable');
+  assert.ok(/consumable/.test(r.msg), 'the refusal says why');
+  assert.equal(S.inventory.length, 1, 'the item is still owned after the refusal');
+  assert.equal(S.inventory[0].id, inv.id, 'same item, untouched');
+}
+
 /* 6c. no vitals farming: a consumable's bump applies once per depletion window */
 {
   const S = fresh();
   const hap0 = S.player.vitals.happiness;
-  purchaseShopCatalogItem(S, 'sh_694', 'cash'); /* detergent, hap 1, 1 month */
+  purchaseShopCatalogItem(S, 'sh_694', 'cash'); /* detergent, hap 1, 3 months */
   const hap1 = S.player.vitals.happiness;
   assert.ok(hap1 > hap0, 'first buy still feels good');
   purchaseShopCatalogItem(S, 'sh_694', 'cash'); /* immediate restock */
   assert.equal(S.player.vitals.happiness, hap1, 'restocking inside the window grants nothing');
-  advance(S, 2); /* window passed */
+  advance(S, 3); /* window passed */
   purchaseShopCatalogItem(S, 'sh_694', 'cash');
   assert.ok(S.player.vitals.happiness > hap1, 'a fresh bottle after it ran out counts again');
 }
@@ -176,6 +188,15 @@ const fireWearScene = S => {
   assert.ok(cat('sh_706').durabilityMonths >= 60, 'an occasion suit lasts 5+ years');
   /* clothes still mend and resell: not consumables */
   assert.ok(!isConsumableItem(cat('sh_706')), 'a suit is not a consumable');
+}
+
+/* 6e. a purchase dated in the future reads 0 owned months, never negative
+   or immortal (main's low-priority clamp check) */
+{
+  const S = fresh();
+  const future = { id: 'inv_future', catalogId: 'sh_683', name: 'Dish soap and sponge pack', category: 'essentials', boughtYear: S.year + 2, boughtMonth: 1, valueLocal: 2 };
+  assert.equal(ownedMonths(S, future), 0, 'future-dated purchase reads 0 months');
+  assert.equal(shopItemCondition(S, future), 100, 'and full condition');
 }
 
 /* 7. starter-home essentials carry realistic working lives (months) */
@@ -192,4 +213,4 @@ const fireWearScene = S => {
   assert.equal(worst.length, 0, 'no essentials durable wears out inside two years: ' + worst.map(i => i.id).join(','));
 }
 
-console.log('w426 ok - wear realism: consumables deplete with no resale/farming, repair gated + wear-priced, card survives reload, Sell works, drop-cap safe, real household and fashion lives');
+console.log('w426 ok - wear realism: consumables deplete, resell door refuses them, no farming, repair gated + wear-priced, card survives reload, Sell works, drop-cap safe, real household/fashion lives, future dates clamped');
