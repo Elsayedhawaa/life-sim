@@ -1214,7 +1214,7 @@ export function buildDiagnosisScene(S,snapshot){
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
  record(st);recordJournal(st,'Completed game '+care+' care for '+c.label+'.','health');}}));
  choices.push({label:'Leave care unchanged for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'Deferred diagnosis-scene care. Current condition and treatment records remain.','health');}});
- return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical Diagnosis: '+picked.label,category:'health',title:'Medical Diagnosis: '+picked.label,diagnosisSnapshot:q,text:q.text||('Recorded '+picked.label+(entry.stage?' · stage '+entry.stage:'')+'. Game care has simplified outcomes. Review Health for ongoing treatment; no family or university cover is assumed.'),choices};
+ return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical Diagnosis: '+picked.label,category:'health',title:'Medical Diagnosis: '+picked.label,diagnosisSnapshot:q,text:q.text||('Recorded '+picked.label+(entry.stage?' · stage '+entry.stage:'')+'. Review Health for ongoing treatment; no family or university cover is assumed.'),choices};
 }
 export function restoreDiagnosisScene(S,saved){
  if(saved?.diagnosisSnapshot)return buildDiagnosisScene(S,saved.diagnosisSnapshot);

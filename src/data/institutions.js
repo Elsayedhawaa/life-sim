@@ -2669,7 +2669,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_alex",
@@ -2680,7 +2680,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_ain",
@@ -2691,7 +2691,7 @@ export const UNIVERSITIES = {
       "cutoff": 72,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_auc",
@@ -2702,7 +2702,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_guc",
@@ -2713,7 +2713,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_bue",
@@ -2724,7 +2724,7 @@ export const UNIVERSITIES = {
       "cutoff": 58,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_aastmt",
@@ -2735,7 +2735,7 @@ export const UNIVERSITIES = {
       "cutoff": 55,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_miu",
@@ -2746,7 +2746,7 @@ export const UNIVERSITIES = {
       "cutoff": 55,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_msa",
@@ -2757,7 +2757,7 @@ export const UNIVERSITIES = {
       "cutoff": 56,
       "prestige": 7,
       "founded": 1996,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_must",
@@ -2768,7 +2768,7 @@ export const UNIVERSITIES = {
       "cutoff": 55,
       "prestige": 7,
       "founded": 1996,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_october",
@@ -2779,7 +2779,7 @@ export const UNIVERSITIES = {
       "cutoff": 55,
       "prestige": 7,
       "founded": 1996,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-mansoura",
@@ -2790,7 +2790,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 7,
       "founded": 1972,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-tanta",
@@ -2801,7 +2801,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 6,
       "founded": 1972,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-zagazig",
@@ -2812,7 +2812,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 6,
       "founded": 1974,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-helwan",
@@ -2823,7 +2823,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 6,
       "founded": 1975,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-assiut",
@@ -2834,7 +2834,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 7,
       "founded": 1957,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-menoufia",
@@ -2845,7 +2845,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 6,
       "founded": 1976,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-nile",
@@ -2856,7 +2856,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 8,
       "founded": 2006,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "sau": [
@@ -2869,7 +2869,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Domestic public-study game budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+      "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
       "id": "sau_kfupm",
@@ -2880,7 +2880,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Domestic public-study game budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+      "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
       "id": "sau_kaust",
@@ -2891,7 +2891,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
       "undergraduate": false
     },
     {
@@ -2903,7 +2903,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 8,
       "founded": 1967,
-      "feeBasis": "Domestic public-study game budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+      "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     }
   ],
   "uae": [
@@ -2916,7 +2916,7 @@ export const UNIVERSITIES = {
       "cutoff": 70,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "uae_aus",
@@ -2927,7 +2927,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "uae_nyuad",
@@ -2938,7 +2938,7 @@ export const UNIVERSITIES = {
       "cutoff": 92,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "uae_khalifa",
@@ -2949,7 +2949,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 2007,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
       "sectorLabel": "Independent non-profit"
     }
   ],
@@ -2963,7 +2963,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -2975,7 +2975,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -2987,7 +2987,7 @@ export const UNIVERSITIES = {
       "cutoff": 95,
       "prestige": 9,
       "founded": 1096,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -2999,7 +2999,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1413,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3011,7 +3011,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1965,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3023,7 +3023,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 10,
       "founded": 1582,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3035,7 +3035,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1824,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3047,7 +3047,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1829,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3059,7 +3059,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1909,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3071,7 +3071,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1832,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3083,7 +3083,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1451,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as a simplified game budget. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     }
   ],
@@ -3097,7 +3097,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_uc_berkeley",
@@ -3108,7 +3108,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_harvard",
@@ -3119,7 +3119,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_mit",
@@ -3130,7 +3130,7 @@ export const UNIVERSITIES = {
       "cutoff": 92,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_stanford",
@@ -3141,7 +3141,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-michigan",
@@ -3152,7 +3152,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1817,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-texas-austin",
@@ -3163,7 +3163,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1883,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-yale",
@@ -3174,7 +3174,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 10,
       "founded": 1701,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-princeton",
@@ -3185,7 +3185,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 10,
       "founded": 1746,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-columbia",
@@ -3196,7 +3196,7 @@ export const UNIVERSITIES = {
       "cutoff": 87,
       "prestige": 10,
       "founded": 1754,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-ucla",
@@ -3207,7 +3207,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1919,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-nyu",
@@ -3218,7 +3218,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1831,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-chicago",
@@ -3229,7 +3229,7 @@ export const UNIVERSITIES = {
       "cutoff": 87,
       "prestige": 10,
       "founded": 1890,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "deu": [
@@ -3242,7 +3242,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "deu_heidelberg",
@@ -3253,7 +3253,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "deu_lmu",
@@ -3264,7 +3264,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-hamburg",
@@ -3275,7 +3275,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 8,
       "founded": 1919,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-rwth",
@@ -3286,7 +3286,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 9,
       "founded": 1870,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-freiburg",
@@ -3297,7 +3297,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 9,
       "founded": 1457,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-bonn",
@@ -3308,7 +3308,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 9,
       "founded": 1818,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "can": [
@@ -3321,7 +3321,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "can_ubc",
@@ -3332,7 +3332,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "can_uoft",
@@ -3343,7 +3343,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-queens",
@@ -3354,7 +3354,7 @@ export const UNIVERSITIES = {
       "cutoff": 76,
       "prestige": 8,
       "founded": 1841,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-waterloo",
@@ -3365,7 +3365,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1957,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-alberta",
@@ -3376,7 +3376,7 @@ export const UNIVERSITIES = {
       "cutoff": 76,
       "prestige": 8,
       "founded": 1908,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-mcmaster",
@@ -3387,7 +3387,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1887,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "aus": [
@@ -3400,7 +3400,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "aus_usyd",
@@ -3411,7 +3411,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "aus_unimelb",
@@ -3422,7 +3422,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "anu",
@@ -3433,7 +3433,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-queensland",
@@ -3444,7 +3444,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1909,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "nld": [
@@ -3457,7 +3457,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as a game budget. Institutional/non-EEA fees and second degrees differ."
+      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
       "id": "nld_amsterdam",
@@ -3468,7 +3468,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as a game budget. Institutional/non-EEA fees and second degrees differ."
+      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
       "id": "nld_delft",
@@ -3479,7 +3479,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as a game budget. Institutional/non-EEA fees and second degrees differ."
+      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
       "id": "x-uni-utrecht",
@@ -3490,7 +3490,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1636,
-      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as a game budget. Institutional/non-EEA fees and second degrees differ."
+      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     }
   ],
   "fra": [
@@ -3503,7 +3503,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Public Licence registration-fee reference used as a game budget. CVEC, international differentiated fees, exemptions and specialist-school charges are not simulated."
+      "feeBasis": "Public Licence registration-fee reference used as the budget here. CVEC, international differentiated fees, exemptions and specialist-school charges are not included."
     },
     {
       "id": "fra_polytechnique",
@@ -3514,7 +3514,7 @@ export const UNIVERSITIES = {
       "cutoff": 92,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Public Licence registration-fee reference used as a game budget. CVEC, international differentiated fees, exemptions and specialist-school charges are not simulated."
+      "feeBasis": "Public Licence registration-fee reference used as the budget here. CVEC, international differentiated fees, exemptions and specialist-school charges are not included."
     },
     {
       "id": "fra_hec",
@@ -3525,7 +3525,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-lyon",
@@ -3536,7 +3536,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 7,
       "founded": 1559,
-      "feeBasis": "Public Licence registration-fee reference used as a game budget. CVEC, international differentiated fees, exemptions and specialist-school charges are not simulated."
+      "feeBasis": "Public Licence registration-fee reference used as the budget here. CVEC, international differentiated fees, exemptions and specialist-school charges are not included."
     },
     {
       "id": "x-uni-sciences-po",
@@ -3548,7 +3548,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1872,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-ens",
@@ -3559,7 +3559,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 10,
       "founded": 1794,
-      "feeBasis": "Public Licence registration-fee reference used as a game budget. CVEC, international differentiated fees, exemptions and specialist-school charges are not simulated."
+      "feeBasis": "Public Licence registration-fee reference used as the budget here. CVEC, international differentiated fees, exemptions and specialist-school charges are not included."
     },
     {
       "id": "x-uni-strasbourg",
@@ -3570,7 +3570,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 8,
       "founded": 1538,
-      "feeBasis": "Public Licence registration-fee reference used as a game budget. CVEC, international differentiated fees, exemptions and specialist-school charges are not simulated."
+      "feeBasis": "Public Licence registration-fee reference used as the budget here. CVEC, international differentiated fees, exemptions and specialist-school charges are not included."
     }
   ],
   "jpn": [
@@ -3583,7 +3583,7 @@ export const UNIVERSITIES = {
       "cutoff": 92,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "jpn_kyoto",
@@ -3594,7 +3594,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "jpn_waseda",
@@ -3605,7 +3605,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-osaka",
@@ -3616,7 +3616,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1931,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "ita": [
@@ -3629,7 +3629,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ita_polimi",
@@ -3640,7 +3640,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ita_bocconi",
@@ -3651,7 +3651,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-bologna",
@@ -3662,7 +3662,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 8,
       "founded": 1088,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-milan",
@@ -3673,7 +3673,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 8,
       "founded": 1924,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "sgp": [
@@ -3686,7 +3686,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course game budget. Tuition Grant eligibility, programme-specific fees and service bonds are not simulated.",
+      "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     },
     {
@@ -3698,7 +3698,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course game budget. Tuition Grant eligibility, programme-specific fees and service bonds are not simulated.",
+      "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     },
     {
@@ -3710,7 +3710,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course game budget. Tuition Grant eligibility, programme-specific fees and service bonds are not simulated.",
+      "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     }
   ],
@@ -3724,7 +3724,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "bra_unicamp",
@@ -3735,7 +3735,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "bra_fgv",
@@ -3746,7 +3746,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "ind": [
@@ -3759,7 +3759,7 @@ export const UNIVERSITIES = {
       "cutoff": 95,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ind_nit",
@@ -3770,7 +3770,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ind_private_uni",
@@ -3781,7 +3781,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "che": [
@@ -3794,7 +3794,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 10,
       "founded": 1855,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_zurich",
@@ -3805,7 +3805,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1833,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_geneva",
@@ -3816,7 +3816,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 9,
       "founded": 1559,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_epfl",
@@ -3827,7 +3827,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 10,
       "founded": 1853,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_basel",
@@ -3838,7 +3838,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 8,
       "founded": 1460,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_bern",
@@ -3849,7 +3849,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 8,
       "founded": 1834,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "swe": [
@@ -3862,7 +3862,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1477,
-      "feeBasis": "No tuition in the domestic/EU game pathway. Non-EU tuition, exceptions and residence-based eligibility are not simulated."
+      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_lund",
@@ -3873,7 +3873,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1666,
-      "feeBasis": "No tuition in the domestic/EU game pathway. Non-EU tuition, exceptions and residence-based eligibility are not simulated."
+      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_stockholm",
@@ -3884,7 +3884,7 @@ export const UNIVERSITIES = {
       "cutoff": 76,
       "prestige": 8,
       "founded": 1878,
-      "feeBasis": "No tuition in the domestic/EU game pathway. Non-EU tuition, exceptions and residence-based eligibility are not simulated."
+      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_kth",
@@ -3895,7 +3895,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 9,
       "founded": 1827,
-      "feeBasis": "No tuition in the domestic/EU game pathway. Non-EU tuition, exceptions and residence-based eligibility are not simulated."
+      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_karolinska",
@@ -3906,7 +3906,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 10,
       "founded": 1810,
-      "feeBasis": "No tuition in the domestic/EU game pathway. Non-EU tuition, exceptions and residence-based eligibility are not simulated."
+      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_gothenburg",
@@ -3917,7 +3917,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 8,
       "founded": 1891,
-      "feeBasis": "No tuition in the domestic/EU game pathway. Non-EU tuition, exceptions and residence-based eligibility are not simulated."
+      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_chalmers",
@@ -3928,7 +3928,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 8,
       "founded": 1829,
-      "feeBasis": "No tuition in the domestic/EU game pathway. Non-EU tuition, exceptions and residence-based eligibility are not simulated.",
+      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included.",
       "sectorLabel": "Foundation university"
     }
   ],
@@ -3942,7 +3942,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 8,
       "founded": 1453,
-      "feeBasis": "Domestic public-study game budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+      "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
       "id": "tur_metu",
@@ -3953,7 +3953,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1956,
-      "feeBasis": "Domestic public-study game budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+      "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
       "id": "tur_bogazici",
@@ -3964,7 +3964,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 10,
       "founded": 1863,
-      "feeBasis": "Domestic public-study game budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+      "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
       "id": "tur_ankara",
@@ -3975,7 +3975,7 @@ export const UNIVERSITIES = {
       "cutoff": 72,
       "prestige": 7,
       "founded": 1946,
-      "feeBasis": "Domestic public-study game budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+      "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
       "id": "tur_itu",
@@ -3986,7 +3986,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1773,
-      "feeBasis": "Domestic public-study game budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+      "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
       "id": "tur_koc",
@@ -3997,7 +3997,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 10,
       "founded": 1993,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "tur_sabanci",
@@ -4008,7 +4008,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1996,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "tur_bilkent",
@@ -4019,7 +4019,7 @@ export const UNIVERSITIES = {
       "cutoff": 86,
       "prestige": 9,
       "founded": 1984,
-      "feeBasis": "Estimated game budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ]
 };

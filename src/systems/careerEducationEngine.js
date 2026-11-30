@@ -357,7 +357,7 @@ export function presentPostHighSchoolCrossroads(S) {
     const range=universityBudgetRange(S,uni,majors);
     const aff = universityAffordability(S, uni);
     return {
-      label: `${uni.name} — ${universitySectorLabel(uni)} · ${formatMoney(range.min, S.country)}${range.max!==range.min?` to ${formatMoney(range.max,S.country)}`:''}/yr game budget · ${majors.length} major${majors.length === 1 ? '' : 's'} open to you (score ${score}%) · ${aff.short}`,
+      label: `${uni.name} — ${universitySectorLabel(uni)} · ${formatMoney(range.min, S.country)}${range.max!==range.min?` to ${formatMoney(range.max,S.country)}`:''}/yr budget · ${majors.length} major${majors.length === 1 ? '' : 's'} open to you (score ${score}%) · ${aff.short}`,
       available: st => eligibleMajorsFor(st, uni, score).length > 0,
       lockReason: `No majors meet your current admission score at ${uni.name}.`,
       effect: (st) => {
@@ -383,7 +383,7 @@ export function presentPostHighSchoolCrossroads(S) {
     navigation: true,
     category: 'career',
     title: 'After school: university or work?',
-    text: `Your admission score is ${score}/100. Browse a university to see eligible majors and funding, or start working. Scores, tuition and courses use simplified game rules, not official admission requirements.${unis.length ? '' : ' No universities are listed for this country and year.'}`,
+    text: `Your admission score is ${score}/100. Browse a university to see eligible majors and funding, or start working. ${unis.length ? '' : ' No universities are listed for this country and year.'}`,
     choices
   }, true);
 }
@@ -396,7 +396,7 @@ export function presentUniversityMajorPicker(S, uni) {
   const aff = universityAffordability(S, uni);
 
   const choices = majors.map(m => ({
-    label: `${m.label} (${m.level}, ${m.years} yrs, ${formatMoney(annualUniversityBudget(S,uni,m.id),S.country)}/yr game budget, entry index ${tansikCutoffFor(S.country, uni, m.id, S.year).cutoff}/100 at ${uni.name} — you scored ${score}%)`,
+    label: `${m.label} (${m.level}, ${m.years} yrs, ${formatMoney(annualUniversityBudget(S,uni,m.id),S.country)}/yr budget, entry index ${tansikCutoffFor(S.country, uni, m.id, S.year).cutoff}/100 at ${uni.name} — you scored ${score}%)`,
     available: st => universityAffordability(st, uni,m.id).status !== 'cannot',
     lockReason: universityAffordability(S, uni, m.id).line + ' Options: a scholarship (Education tab), a cheaper university, or work first.',
     effect: (st) => {
@@ -426,7 +426,7 @@ export function presentUniversityMajorPicker(S, uni) {
     navigation: true,
     category: 'career',
     title: `${uni.name} — Pick Your Major`,
-    text: `Select a programme to see its annual budget. Each option shows the cost charged by the game. Programme-cost differences are modelled, not institutional quotes. Your admission score is ${score}/100. ${uni.feeBasis || 'Fees are game budgets, not official quotes.'} Course availability and entry scores are simplified. Durations are modelled study pathways, not verified named courses. Clinical programmes require additional supervised training/licensing; a degree alone is not a licence.`,
+    text: `Select a programme to see its annual budget. Your admission score is ${score}/100. ${uni.feeBasis || 'Fees here are estimates, not official quotes.'} Clinical programmes require additional supervised training and licensing; a degree alone is not a licence.`,
     choices
   }, true);
 }
@@ -456,7 +456,7 @@ export function restoreEducationDecision(S, saved) {
 export function enrollInUniversity(S, uniObj, majorId, scholarshipPct = 0) {
   const major = degreeProgramFor(uniObj.country || S.country,majorId,uniObj,S.year);
   if (!major) return {ok:false,msg:'Unknown programme.'};
-  if (!uniSupportsMajor(uniObj.name,majorId)) return {ok:false,msg:'Programme not available in this game pathway.'};
+  if (!uniSupportsMajor(uniObj.name,majorId)) return {ok:false,msg:'Programme not available here.'};
   if (major.graduateEntry && !S.education.degrees.length) return {ok:false,msg:'A first degree is required for this professional pathway.'};
   const annualTuition = annualUniversityBudget(S,uniObj,majorId);
 
@@ -933,7 +933,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   if (major.graduateEntry && !edu.degrees.length) return {ok:false,msg:'Complete a first degree before this graduate-entry professional pathway.'};
   if (edu.degrees.includes(majorId)) return { ok: false, msg: `You already hold a degree in ${major.label}.` };
   if (!uniSupportsMajor(uni.name, majorId)) {
-    return { ok: false, msg: `${major.label} is not available in this game pathway at ${uni.name}.` };
+    return { ok: false, msg: `${major.label} is not available at ${uni.name}.` };
   }
   const score = edu.highSchoolScore ?? Math.round(edu.academicSkill || 65);
   const bar = tansikCutoffFor(S.country, uni, majorId, S.year).cutoff;
@@ -2293,8 +2293,8 @@ export function tickCareerMonthly(S) {
     job.performanceParts.attendance = clamp(job.performanceParts.attendance - healthDrag, 0, 100);
     if (job.healthDragTier !== prevDragTier) {
       recordJournal(S, job.healthDragTier === 'heavy'
-        ? 'Your health is badly hurting your work — attendance and reviews are suffering. Poor health drags performance each month until you recover (a game rule, sized for play).'
-        : 'Your health is starting to tell at work — performance takes a small monthly drag until you recover (a game rule, sized for play).', 'career');
+        ? 'Your health is badly hurting your work — attendance and reviews are suffering. Poor health drags performance each month until you recover.'
+        : 'Your health is starting to tell at work — performance takes a small monthly drag until you recover.', 'career');
     }
   } else if (prevDragTier !== 'none') {
     recordJournal(S, 'Back to full strength at work — the health drag on your performance has lifted.', 'career');
@@ -2566,7 +2566,7 @@ export function buildHealthcareGraduateScene(S,q){
           key: `egy_takleef_${q.year}`,
           category: 'career',
           title: `Syndicate Registration & Ministry Takleef Assignment`,
-          text: `You completed academic study at ${q.uniName}. This simplified game route now offers a Ministry role; real clinical internship and licensing requirements are not simulated. Proposed pay: (${formatMoney(takleefPay, 'egy')}/mo) alongside Syndicate (Niqaba) registration.`,
+          text: `You completed academic study at ${q.uniName}. This route now offers a Ministry role; real clinical internship and licensing requirements are not simulated. Proposed pay: (${formatMoney(takleefPay, 'egy')}/mo) alongside Syndicate (Niqaba) registration.`,
           choices: [
             {
               label: `Register at the Syndicate & accept Ministry Takleef (${formatMoney(takleefPay, 'egy')}/mo + clinical experience)`,

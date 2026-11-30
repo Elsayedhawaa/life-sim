@@ -964,7 +964,7 @@ export function settleHouseholdMonth(S) {
        at that country's multiplier on the hourly rate) — not a flat +15%
        for every job in every country. computeOvertimePay is the one source. */
     const duty=flyingDutyStatus(S);
-    if(duty.grounded&&!job.groundedNoted){job.groundedNoted=true;recordJournal(S,'Flying duties suspended: renew the overdue medical and simulator checks under Train & Licences. Employer assigns temporary ground duty at 50% base pay in this simplified game policy; no flying overtime. This pay policy is not a real airline contract.','career');}
+    if(duty.grounded&&!job.groundedNoted){job.groundedNoted=true;recordJournal(S,'Flying duties suspended: renew the overdue medical and simulator checks under Train & Licences. Your employer puts you on temporary ground duty at 50% base pay, with no flying overtime.','career');}
     if(!duty.grounded)job.groundedNoted=false;
     const overtimeGross = !duty.grounded&&job.workMode === 'overtime' ? computeOvertimePay(job, S.country) : 0;
     /* v2.15 W4 — a world event moves pay while it lasts: a crisis cuts it,

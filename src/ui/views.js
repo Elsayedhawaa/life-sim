@@ -2597,7 +2597,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       <article class="edu-university">
         <div class="item-row-main">
           <div class="edu-overline">${esc(universitySectorLabel(u))}</div><strong class="edu-university-name">${esc(u.name)}</strong>
-          <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr game budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No tuition in this game pathway'}</span>
+          <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No tuition in this game pathway'}</span>
 
         </div>
         <details class="university-programmes"><summary>Explore programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Game budget, not a fee quote.")}</p></details></details>
@@ -2782,7 +2782,7 @@ function renderJobActionsHtml(S, job) {
     </div>
     <div class="muted" style="margin-top:4px">${act.ask.map(a => `• <strong>${esc(a.label)}:</strong> ${esc(a.preview)}`).join('<br>')}• <strong>Work abroad:</strong> a new-employer search through Passport, not an internal company transfer. Household consent, business decisions, eligibility and costs apply.</div>
 
-    <div style="margin-top:12px"><strong>Take leave</strong> <span class="muted">— vacation: ${bal.left} of ${bal.entitlement} days left this year${bal.rule && bal.rule.source === 'modelled' ? ' (modelled — no statutory minimum here)' : ' (statutory)'}</span></div>
+    <div style="margin-top:12px"><strong>Take leave</strong> <span class="muted">— vacation: ${bal.left} of ${bal.entitlement} days left this year${bal.rule && bal.rule.source === 'modelled' ? ' (no statutory minimum here)' : ' (statutory)'}</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
       <button class="btn btn-sm" data-action="job-leave" data-kind="vacation5">Take 5 Days’ Vacation</button>
       <button class="btn btn-sm" data-action="job-leave" data-kind="vacation10">Take 10 Days’ Vacation</button>
@@ -2923,7 +2923,7 @@ function renderJobLadderHtml(S, job) {
       <div style="margin-top:6px;font-size:0.86rem">
         ${ladder.rungs.map(r => `
           <div style="margin-top:4px">${r.current ? '●' : '○'} <strong>${esc(r.title)}</strong>${r.current ? ' — your rung' : ''} · ${r.current ? `you earn <strong class="mono">${esc(formatMoney(job.monthlyGross, S.country))}</strong>/mo` : `about <strong class="mono">${esc(formatMoney(r.pay, S.country))}</strong>/mo gross`}
-            <div class="muted" style="margin-left:14px">${r.reqs.map(q => `${q.met ? '✓' : '✗'} ${esc(q.label)} — ${esc(q.detail)}${q.modelled ? ' (modelled)' : ''}`).join('<br>')}</div>
+            <div class="muted" style="margin-left:14px">${r.reqs.map(q => `${q.met ? '✓' : '✗'} ${esc(q.label)} — ${esc(q.detail)}`).join('<br>')}</div>
           </div>`).join('')}
         ${next ? (missing.length
           ? `<div style="margin-top:6px">Next rung: <strong>${esc(next.title)}</strong> — what is missing: ${missing.map(m => esc(m.label)).join('; ')}.</div>`
@@ -4391,7 +4391,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer ? `· ${esc(dev.developer)}` : ''} (${esc(mktCountryObj.name)})</strong>
                 <span>Total: <strong class="mono">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : 'Full Cash'} ${dev.program ? `· [${esc(dev.program.toUpperCase())}]` : ''}</span>
-                <span>${esc(outdoorAreaSummary(selUnit))} · Outdoor upkeep ${esc(formatMoney(Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)),S.country))}/yr game budget</span>
+                <span>${esc(outdoorAreaSummary(selUnit))} · Outdoor upkeep ${esc(formatMoney(Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)),S.country))}/yr budget</span>
                 ${saving ? `<span class="text-good">Saving for this — see Life Goals on the Timeline tab.</span>` : ''}
                 ${propertyPaymentBudgetHtml(S,monthlyPlayer)}
               </div>

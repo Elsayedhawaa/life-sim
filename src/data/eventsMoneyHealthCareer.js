@@ -656,7 +656,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 22, "hasJob": true},
     build: (S, ctx) => {
       const tax=S.money.lastMonthSummary?.tax;if(!(tax>0))return null;
-      return{key:'ev_money_tax_refund',category:'money',title:'Your Payroll Tax Statement',text:`Your last settled month's payroll tax was ${formatMoney(tax,S.country)}. The game holds no record of an overpayment or a yearly adjustment for you, so this is a statement, not a refund. Nothing will be paid to you.`,choices:[{label:'Keep the statement for your records',effect:st=>{st.money.taxStatementReviewed={year:st.year,month:st.month,tax};}},{label:'Review later in Finance',effect:st=>{}}]};
+      return{key:'ev_money_tax_refund',category:'money',title:'Your Payroll Tax Statement',text:`Your last settled month's payroll tax was ${formatMoney(tax,S.country)}. Your record shows no overpayment or yearly adjustment, so this is a statement, not a refund. Nothing will be paid to you.`,choices:[{label:'Keep the statement for your records',effect:st=>{st.money.taxStatementReviewed={year:st.year,month:st.month,tax};}},{label:'Review later in Finance',effect:st=>{}}]};
     },
   },
   {
