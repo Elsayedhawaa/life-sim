@@ -3363,3 +3363,12 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 /* v379 - the "Fuel and wear" warning matched the 0.8rem row text instead of
    rendering at body size (design call, mine, parent-approved). */
 .gig-own-risk { font-size: 0.8rem; color: var(--ink-secondary); line-height: 1.5; }
+
+/* v398 job action cards: paper-card ink for the muted lines and the section heads inside. */
+.job-act-card { color: #141413; }
+.job-act-card .muted { color: #524C43; }
+.job-act-card strong { color: #141413; }
+.job-act-card .text-bad { color: #B03A2E; }
+.job-act-card .btn { background: #FCF9F2; color: #141413; border: 1.5px solid rgba(20,20,19,0.45); box-shadow: none; }
+.job-act-card .btn-primary, .job-act-card .btn-navy { background: #141413; color: #FCF9F2; border-color: #141413; }
+.job-act-card .btn[disabled] { opacity: .55; }

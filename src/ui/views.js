@@ -2757,7 +2757,7 @@ function renderJobActionsHtml(S, job) {
     : (lic.required && !lic.held)
     ? `<div class="text-gold" style="margin:6px 0">This job needs ${esc(lic.required.label)} and you do not hold it yet. Sit it under Train &amp; Licences.</div>`
     : '';
-  return `
+  const actionsHtml = `
     ${licAlert}
     <div style="margin-top:10px"><strong>Your pace</strong> <span class="muted">Hours, pay, stress and health, before you choose</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
@@ -2783,7 +2783,7 @@ function renderJobActionsHtml(S, job) {
       ${act.ask.map(a => `<button class="btn btn-sm" data-action="job-ask" data-kind="${a.kind}">${esc(a.label)}</button>`).join('')}
       <button class="btn btn-sm" data-action="job-transfer">Look for Sponsored Work Abroad</button>
     </div>
-    <div class="muted" style="margin-top:4px">${act.ask.map(a => `• <strong>${esc(a.label)}:</strong> ${esc(a.preview)}`).join('<br>')}• <strong>Work abroad:</strong> a new-employer search through Passport, not an internal company transfer. Household consent, business decisions, eligibility and costs apply.</div>
+    <div class="muted" style="margin-top:4px">${act.ask.map(a => `• <strong>${esc(a.label)}:</strong> ${esc(a.preview)}`).join('<br>')}<br>• <strong>Work abroad:</strong> a new-employer search through Passport, not an internal company transfer. Household consent, business decisions, eligibility and costs apply.</div>
 
     <div style="margin-top:12px"><strong>Take leave</strong> <span class="muted">Vacation: ${bal.left} of ${bal.entitlement} days left this year${bal.rule && bal.rule.source === 'modelled' ? ' (no statutory minimum here)' : ' (statutory)'}</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
@@ -2816,6 +2816,11 @@ function renderJobActionsHtml(S, job) {
     </div>
     ${['sau', 'uae', 'egy'].includes(S.country) && job.monthsInRole >= 24 ? `<div class="muted" style="margin-top:4px">End-of-service accrual settles when notice ends. A strict sponsor can withhold payment; any withheld amount is recorded as a dispute.</div>` : ''}
   `;
+  /* v398 JOB ACTIONS AS CARDS. DESIGN CALL (mine): each action group (pace, step up, train, ask for more, leave, people, standing) is its own cream
+     paper card with an ink heading, so the block reads as separate decisions instead of one long list. Buttons, previews and every word are
+     unchanged; only the wrapper is new. The muted lines inside get the paper-card ink in main.css (.job-act-card). */
+  const parts = actionsHtml.split(/(?=<div style="margin-top:1[02]px"><strong>)/);
+  return parts.map((c, i) => i === 0 && !/<strong>/.test(c) ? c : `<div class="job-act-card" style="margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;box-sizing:border-box;max-width:100%">${c.replace(/^(\s*<div style="margin-top:1[02]px">)/, '<div style="margin-top:0">')}</div>`).join('');
 }
 
 /* v2.8 §5 — one market listing with its inside information: what the job

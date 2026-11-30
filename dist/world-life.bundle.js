@@ -2543,29 +2543,29 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
     ${n.lapsed?`<div class="text-bad" style="margin:6px 0">Your licence check is overdue${n.medicalOverdue?" (fitness medical)":""}${n.simOverdue?" (simulator)":""}${n.renewalLapsed?" (board renewal)":""}, promotion and overtime are blocked until you renew it below.</div>`:n.required&&!n.held?`<div class="text-gold" style="margin:6px 0">This job needs ${b(n.required.label)} and you do not hold it yet. Sit it under Train &amp; Licences.</div>`:""}
     <div style="margin-top:10px"><strong>Your pace</strong> <span class="muted">Hours, pay, stress and health, before you choose</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
-      ${t.workModes.map(l=>`<button class="btn btn-sm ${a.workMode===l.mode?"btn-navy":""}" data-action="set-workmode" data-mode="${l.mode}">${b(l.label)}</button>`).join("")}
+      ${t.workModes.map(i=>`<button class="btn btn-sm ${a.workMode===i.mode?"btn-navy":""}" data-action="set-workmode" data-mode="${i.mode}">${b(i.label)}</button>`).join("")}
     </div>
-    <div class="muted" style="margin-top:4px">${t.workModes.map(l=>`\u2022 <strong>${b(l.label)}:</strong> ${b(l.preview)}`).join("<br>")}</div>
+    <div class="muted" style="margin-top:4px">${t.workModes.map(i=>`\u2022 <strong>${b(i.label)}:</strong> ${b(i.preview)}`).join("<br>")}</div>
 
     <div style="margin-top:12px"><strong>Step up</strong> <span class="muted">Your manager remembers who volunteered (${t.steppedUpCount} time(s) on your record)</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
-      ${t.takeOn.map(l=>`<button class="btn btn-sm" data-action="job-takeon" data-kind="${l.kind}">${b(l.label)}</button>`).join("")}
+      ${t.takeOn.map(i=>`<button class="btn btn-sm" data-action="job-takeon" data-kind="${i.kind}">${b(i.label)}</button>`).join("")}
     </div>
-    <div class="muted" style="margin-top:4px">${t.takeOn.map(l=>`\u2022 <strong>${b(l.label)}:</strong> ${b(l.preview)}`).join("<br>")}</div>
+    <div class="muted" style="margin-top:4px">${t.takeOn.map(i=>`\u2022 <strong>${b(i.label)}:</strong> ${b(i.preview)}`).join("<br>")}</div>
 
     <div style="margin-top:12px"><strong>Train &amp; licences</strong> <span class="muted"></span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
-      ${t.train.map(l=>`<button class="btn btn-sm" data-action="job-train" data-kind="${l.kind}" ${l.locked?'disabled title="'+b(l.locked)+'"':""} ${l.id?`data-id="${b(l.id)}"`:""}>${b(l.label)}${l.locked?" \xB7 current":""}</button>`).join("")}
+      ${t.train.map(i=>`<button class="btn btn-sm" data-action="job-train" data-kind="${i.kind}" ${i.locked?'disabled title="'+b(i.locked)+'"':""} ${i.id?`data-id="${b(i.id)}"`:""}>${b(i.label)}${i.locked?" \xB7 current":""}</button>`).join("")}
     </div>
-    <div class="muted" style="margin-top:4px">${t.train.map(l=>`\u2022 <strong>${b(l.label)}:</strong> ${b(l.locked||l.preview)}`).join("<br>")}</div>
+    <div class="muted" style="margin-top:4px">${t.train.map(i=>`\u2022 <strong>${b(i.label)}:</strong> ${b(i.locked||i.preview)}`).join("<br>")}</div>
 
     <div style="margin-top:12px"><strong>Ask for more</strong> <span class="muted">A refusal always says why</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
       <button class="btn btn-primary btn-sm" data-action="ask-raise">Negotiate Raise</button>
-      ${t.ask.map(l=>`<button class="btn btn-sm" data-action="job-ask" data-kind="${l.kind}">${b(l.label)}</button>`).join("")}
+      ${t.ask.map(i=>`<button class="btn btn-sm" data-action="job-ask" data-kind="${i.kind}">${b(i.label)}</button>`).join("")}
       <button class="btn btn-sm" data-action="job-transfer">Look for Sponsored Work Abroad</button>
     </div>
-    <div class="muted" style="margin-top:4px">${t.ask.map(l=>`\u2022 <strong>${b(l.label)}:</strong> ${b(l.preview)}`).join("<br>")}\u2022 <strong>Work abroad:</strong> a new-employer search through Passport, not an internal company transfer. Household consent, business decisions, eligibility and costs apply.</div>
+    <div class="muted" style="margin-top:4px">${t.ask.map(i=>`\u2022 <strong>${b(i.label)}:</strong> ${b(i.preview)}`).join("<br>")}<br>\u2022 <strong>Work abroad:</strong> a new-employer search through Passport, not an internal company transfer. Household consent, business decisions, eligibility and costs apply.</div>
 
     <div style="margin-top:12px"><strong>Take leave</strong> <span class="muted">Vacation: ${o.left} of ${o.entitlement} days left this year${o.rule&&o.rule.source==="modelled"?" (no statutory minimum here)":" (statutory)"}</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
@@ -2576,16 +2576,16 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       <button class="btn btn-sm" data-action="job-leave" data-kind="unpaid">Unpaid Leave (5 Days)</button>
     </div>
     <div class="muted" style="margin-top:4px">\u2022 <strong>5 days\u2019 vacation:</strong> ${b(t.leave.vacation5)}<br>\u2022 <strong>10 days\u2019 vacation:</strong> ${b(t.leave.vacation10)}<br>\u2022 <strong>Sick leave:</strong> ${b(t.leave.sick)}<br>\u2022 <strong>Parental leave:</strong> ${b(t.leave.parental)}<br>\u2022 <strong>Unpaid leave:</strong> ${b(t.leave.unpaid)}</div>
-    ${t.leaveLog.length?`<div class="muted" style="margin-top:4px">Recent leave: ${t.leaveLog.map(l=>`${b(l.kind)} ${l.days}d, ${l.approved?"approved":"refused"} (${b(l.reason||"")})`).join(" \xB7 ")}</div>`:""}
+    ${t.leaveLog.length?`<div class="muted" style="margin-top:4px">Recent leave: ${t.leaveLog.map(i=>`${b(i.kind)} ${i.days}d, ${i.approved?"approved":"refused"} (${b(i.reason||"")})`).join(" \xB7 ")}</div>`:""}
 
     <div style="margin-top:12px"><strong>People at work</strong> <span class="muted"></span></div>
-    ${t.people.map(l=>`
-      <div style="margin-top:6px"><strong>${b(l.name)}</strong> <span class="muted">(${b(l.role)}, ${b(l.rel)})</span>
+    ${t.people.map(i=>`
+      <div style="margin-top:6px"><strong>${b(i.name)}</strong> <span class="muted">(${b(i.role)}, ${b(i.rel)})</span>
         <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
-          <button class="btn btn-sm" data-action="job-people" data-act="praise" data-pid="${b(l.id)}">Praise</button>
-          <button class="btn btn-sm" data-action="job-people" data-act="ask_help" data-pid="${b(l.id)}">Ask for Help</button>
-          <button class="btn btn-sm" data-action="job-people" data-act="ask_reference" data-pid="${b(l.id)}">Ask for a Reference</button>
-          <button class="btn btn-sm" data-action="job-people" data-act="argue" data-pid="${b(l.id)}">Argue</button>
+          <button class="btn btn-sm" data-action="job-people" data-act="praise" data-pid="${b(i.id)}">Praise</button>
+          <button class="btn btn-sm" data-action="job-people" data-act="ask_help" data-pid="${b(i.id)}">Ask for Help</button>
+          <button class="btn btn-sm" data-action="job-people" data-act="ask_reference" data-pid="${b(i.id)}">Ask for a Reference</button>
+          <button class="btn btn-sm" data-action="job-people" data-act="argue" data-pid="${b(i.id)}">Argue</button>
         </span>
       </div>`).join("")}
     ${t.reference?`<div class="muted" style="margin-top:4px">Reference on file: <strong>${b(t.reference.fromName)}</strong> (strength ${t.reference.strength}%), it helps your next promotion interview and job application.</div>`:'<div class="muted" style="margin-top:4px">No reference on file yet. Ask someone who respects and trusts you (65% respect, 60% trust).</div>'}
@@ -2597,7 +2597,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       ${e.player.age>=_c(e.country,e.player.gender)?`<button class="btn btn-sm" data-action="retire" ${e.career.retired?"disabled":""}>${e.career.retired?"Already retired":"Retire with Pension"}</button>`:""}
     </div>
     ${["sau","uae","egy"].includes(e.country)&&a.monthsInRole>=24?'<div class="muted" style="margin-top:4px">End-of-service accrual settles when notice ends. A strict sponsor can withhold payment; any withheld amount is recorded as a dispute.</div>':""}
-  `}var NB=["Right to work here","Military service","Getting there","Finished university"];function Vu(e){let a={met:"#2F6B4F",missing:"#A8741A",blocked:"#B03A2E"}[e],t={met:"M5 10.5l3.2 3.2L15 6.8",missing:"M10 15V5M5.8 9.2L10 5l4.2 4.2",blocked:"M6 6l8 8M14 6l-8 8"}[e];return`<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex:none"><circle cx="10" cy="10" r="9" fill="${a}" fill-opacity="0.14" stroke="${a}" stroke-width="1.4"/><path d="${t}" fill="none" stroke="${a}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}function RP({title:e,facts:a,figs:t,reqs:o,held:r,heldText:n,lock:s,btn:l}){let c="color:#141413",i="color:#524C43",d=`font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${i}`,u=r?"met":s?"blocked":"missing",y=r?["#2F6B4F",n]:s?["#B03A2E","LOCKED"]:["#2F6B4F","OPEN"],f=o.map(v=>`<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12)">${Vu(v.met?"met":"blocked")}<div style="${c};font-size:0.8rem;font-weight:600">${b(v.text)}</div></div>`).join(""),g=([v,k])=>`<div><div style="${d}">${v}</div><div class="mono" style="${c};font-weight:800;font-size:0.88rem">${k}</div></div>`;return`<div class="item-row exam-card" style="display:block;margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${c};padding:12px 14px;box-sizing:border-box;max-width:100%">
+  `.split(/(?=<div style="margin-top:1[02]px"><strong>)/).map((i,d)=>d===0&&!/<strong>/.test(i)?i:`<div class="job-act-card" style="margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;box-sizing:border-box;max-width:100%">${i.replace(/^(\s*<div style="margin-top:1[02]px">)/,'<div style="margin-top:0">')}</div>`).join("")}var NB=["Right to work here","Military service","Getting there","Finished university"];function Vu(e){let a={met:"#2F6B4F",missing:"#A8741A",blocked:"#B03A2E"}[e],t={met:"M5 10.5l3.2 3.2L15 6.8",missing:"M10 15V5M5.8 9.2L10 5l4.2 4.2",blocked:"M6 6l8 8M14 6l-8 8"}[e];return`<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex:none"><circle cx="10" cy="10" r="9" fill="${a}" fill-opacity="0.14" stroke="${a}" stroke-width="1.4"/><path d="${t}" fill="none" stroke="${a}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}function RP({title:e,facts:a,figs:t,reqs:o,held:r,heldText:n,lock:s,btn:l}){let c="color:#141413",i="color:#524C43",d=`font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${i}`,u=r?"met":s?"blocked":"missing",y=r?["#2F6B4F",n]:s?["#B03A2E","LOCKED"]:["#2F6B4F","OPEN"],f=o.map(v=>`<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12)">${Vu(v.met?"met":"blocked")}<div style="${c};font-size:0.8rem;font-weight:600">${b(v.text)}</div></div>`).join(""),g=([v,k])=>`<div><div style="${d}">${v}</div><div class="mono" style="${c};font-weight:800;font-size:0.88rem">${k}</div></div>`;return`<div class="item-row exam-card" style="display:block;margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${c};padding:12px 14px;box-sizing:border-box;max-width:100%">
     <div class="item-row-main" style="display:block">
       <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between">
         <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${Vu(u)}<div style="min-width:0"><div style="${c};font-weight:800;font-size:0.95rem;line-height:1.2">${b(e)}</div><div style="${i};font-size:0.78rem;line-height:1.35">${a}</div></div></div>
