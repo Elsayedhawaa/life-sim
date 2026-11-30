@@ -1801,6 +1801,17 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .shop-primary-actions{display:flex;gap:8px}.shop-primary-actions>.btn:first-child{flex:1}.shop-save{flex-shrink:0}.shop-options{margin-top:12px;font-size:.73rem;color:#6b655c}.shop-more-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 
 .shop-more-actions>span,.shop-more-actions>div{width:100%}.shop-credit-option{display:grid;gap:6px;padding:8px 0;border-block:1px solid var(--line-soft)}
+/* v405: the shop product card keeps its cream paper in Dark (same fix as
+   v407's .biz-start-card): pin the ink so the title and price stay readable. */
+#app[data-theme="dark"] .shop-product { color: #141413; }
+#app[data-theme="dark"] .shop-product h3,
+#app[data-theme="dark"] .shop-product strong { color: #141413; }
+#app[data-theme="dark"] .shop-product .shop-brand { color: #746c60; }
+#app[data-theme="dark"] .shop-product .shop-price { color: #172b43; }
+#app[data-theme="dark"] .shop-product .shop-effects,
+#app[data-theme="dark"] .shop-product .shop-options,
+#app[data-theme="dark"] .shop-product .muted { color: #6b655c; }
+#app[data-theme="dark"] .shop-product summary { color: #141413; }
 
 .biz-desk-tabs{display:flex;gap:7px;margin:12px 0}.biz-desk-tabs .btn{flex:1}.biz-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.biz-kpis>div{padding:12px;border-radius:10px;background:#f5f2e9;font-size:.75rem;color:#6c655a}.biz-kpis strong{display:block;margin-top:6px;font-size:1rem;color:#172b43}.biz-financials{margin:12px 0;padding:10px;border:1px solid var(--line-soft);border-radius:10px}
 

@@ -131,4 +131,10 @@ S2.sceneQueue = []; S2.activeScene = null;
 tickShopWearOut(S2);
 assert.equal(S2.sceneQueue.length + (S2.activeScene ? 1 : 0), 0, 'no scene at 0% - the row buttons carry it');
 
-console.log('w423 ok - wear-out: condition math, repair 30%/70%, parts 10%, resale scaling, one scene a month');
+/* the cream shop product card pins dark ink in Dark mode (pre-existing bug
+   main caught on the wear-out screenshot; same class as v407 biz-start-card) */
+import { readFileSync } from 'node:fs';
+const css = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
+assert.ok(css.includes('#app[data-theme="dark"] .shop-product h3'), 'dark shop product card keeps dark ink on its title');
+
+console.log('w423 ok - wear-out: condition math, repair 30%/70%, parts 10%, resale scaling, one scene a month, dark card ink');
