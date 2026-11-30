@@ -150,11 +150,29 @@ console.log('--- (b) business chart vs no-business line ---');
   check('b2 business chart does not say "No business yet"', !strip(html).includes('No business yet'));
 }
 {
+  /* v369 — with no ledger line at all the card shows its ruled index of the
+     four chart slots instead of four headings, so the business slot is named
+     there ("Business income over time · once a business pays revenue"). The
+     plain "No business yet" line still owns the case where there ARE ledger
+     lines to chart but no business among them (b5). */
   const S = adultLife();
   const html = renderFinanceTabHtml(S, { finSub: 'cashflow' });
-  check('b3 life with no business shows the plain line',
-    strip(html).includes('No business yet — your business income will chart here'));
+  const text = strip(html);
+  check('b3 empty ledger names the business slot in the index',
+    text.includes('Business income') && text.includes('once a business pays out'), text.slice(0, 240));
+  check('b3b empty ledger says More history needed exactly once',
+    (text.match(/More history needed/g) || []).length === 1, String((text.match(/More history needed/g) || []).length));
   check('b4 life with no business draws no business chart', !html.includes('data-chart="business-income"'));
+}
+{
+  const S = adultLife();
+  for (let i = 0; i < 3; i++) {
+    S.month = i + 1;
+    recordLedgerEntry(S, 5000, `Salary \u2014 month ${i + 1}`, 'salary', 'cash', 100000 + (i + 1) * 5000);
+  }
+  const html = renderFinanceTabHtml(S, { finSub: 'cashflow' });
+  check('b5 ledger lines but no business: the plain "No business yet" line is shown',
+    strip(html).includes('No business yet — your business income will chart here'), strip(html).slice(0, 240));
 }
 
 /* ================= (c) era skin ================= */

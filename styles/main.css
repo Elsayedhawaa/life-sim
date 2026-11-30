@@ -3181,3 +3181,40 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
   .tkt-stub { flex: none; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 8px; border-right: 0; border-bottom: 2px dashed #C9B893; }
   .tkt-dest { font-size: 0.9rem; }
 }
+
+/* v369 — the Money History empty state as a ruled index of the four chart
+   slots. Same paper-index shape as the sub-tab rows: hairline rules, the slot
+   name in ink, the note in secondary ink. Tokens only, so Dark inherits. */
+.money-empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  padding: 14px 14px 12px;
+  margin-top: 10px;
+}
+.money-empty-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.money-empty-lead {
+  font-family: var(--font-editorial);
+  font-size: 1rem;
+  line-height: 1.35;
+  margin: 8px 0 12px;
+  color: var(--ink-main);
+}
+.money-empty-rows { display: block; }
+.money-empty-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.86rem;
+}
+.money-empty-row:last-child { border-bottom: 1px solid var(--line-soft); }
+.money-empty-row > span:first-child { font-weight: 600; color: var(--ink-main); white-space: nowrap; }
+.money-empty-row > span:last-child { color: var(--ink-secondary); text-align: right; font-size: 0.82rem; }

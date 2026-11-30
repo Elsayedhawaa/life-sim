@@ -4586,16 +4586,56 @@ function renderFinanceChartsHtml(S) {
       </div>`;
   }
 
+  /* v369 — the empty state as an index of what will chart here.
+     Design call: with no ledger line at all, four headings each followed by
+     "0 transactions · More history needed" said the same thing four times and
+     promised four charts that could not exist. The card now opens on one ruled
+     index of the four slots (the shape the sub-tab rows already use) with a
+     single "More history needed" sentence, and the net worth slot keeps its
+     real number because net worth exists before any line does. Tokens only,
+     so Dark needs no override. Nothing here invents a figure. */
+  const nothingToChart = ledgerCount === 0 && !bizEntries.length && hist.length < 2;
+  if (nothingToChart) {
+    const slots = [
+      ['Money in vs money out', 'from your cash lines'],
+      ['Cash balance over time', 'after each line'],
+      ['Net worth over time', 'one point a year'],
+      ['Business income', 'once a business pays out']
+    ];
+    return `
+    <div class="card">
+      <div class="section-head">
+        <h3>Money History</h3>
+        <span class="hud-pill mono">${ledgerCount} transactions recorded</span>
+      </div>
+      <div class="money-empty">
+        <div class="money-empty-kicker">Monthly household statement</div>
+        <p class="money-empty-lead">Nothing to chart yet — no money has moved in this life. More history needed: each month you play writes its own line here.</p>
+        <div class="money-empty-rows">
+          ${slots.map(([label, note]) => `<div class="money-empty-row"><span>${label}</span><span>${note}</span></div>`).join('')}
+        </div>
+        <p class="muted" style="font-size:0.82rem;margin:10px 0 0">Your net worth now is <strong class="mono">${esc(formatMoney(currentNW, S.country))}</strong>. It is recorded from ${esc(String(S.year))} — earlier years were not recorded, and a new point is added each year you play.</p>
+      </div>
+    </div>
+  `;
+  }
+
+  /* v369 — one line, not two, while the ledger is too thin to draw either cash
+     chart: the two slots share the same missing history. */
+  const cashSlots = ledgerCount < 2
+    ? `<p class="muted">${ledgerCount} transaction${ledgerCount === 1 ? '' : 's'} recorded · More history needed — money in vs money out and the cash balance line both start once there are a few lines to compare.</p>`
+    : `<h4 style="font-family:var(--font-editorial);font-size:1rem;margin:10px 0 6px">Money In vs Money Out</h4>
+      ${incomeHtml}
+      <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Cash Balance Over Time (cash, not net worth)</h4>
+      ${cashHtml}`;
+
   return `
     <div class="card">
       <div class="section-head">
         <h3>Money History</h3>
         <span class="hud-pill mono">${ledgerCount} transactions recorded</span>
       </div>
-      <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:10px 0 6px">Money In vs Money Out</h4>
-      ${incomeHtml}
-      <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Cash Balance Over Time (cash, not net worth)</h4>
-      ${cashHtml}
+      ${cashSlots}
       <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Net Worth Over Time</h4>
       ${nwHtml}
       <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Business Income Over Time</h4>
