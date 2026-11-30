@@ -143,7 +143,7 @@ import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
-import { permitRenewalQuote } from '../systems/visaMigrationEngine.js';
+import { permitRenewalQuote, hasValidPassport } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -6656,6 +6656,12 @@ function renderCourtsAndCrimeSubtabHtml(S) {
    TAB 7: PASSPORT & MIGRATION (Passports | Gulf Kafala & Iqama Mumayaza | Chancenkarte 6-Pt & Global Visas)
    ========================================================================== */
 export function renderWorldTabHtml(S, uiState = {}) {
+  /* v411 (mine, disclosed): one passport-validity check for the whole World tab. Every departure
+     handler below already refuses an expired passport with 'Your passport is expired...' via
+     checkCanCrossBorder; the cards now say so on their face instead of showing a green OPEN chip
+     that the tap then contradicts. Chip text PASSPORT EXPIRED (red) names the cause, and the card
+     carries the same renew pointer as the gate message, once. */
+  const passOk = hasValidPassport(S);
   ensureExtendedState(S);
   const isMinorW = (S.player?.age ?? 0) < 18; /* migration routes are adult decisions */
   const sub = isMinorW ? 'passports' : (uiState.worldSub || 'passports');
@@ -6713,13 +6719,13 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
               title: vs.regionLabel,
               facts: `${vs.validYears}-Yr Multi-Entry · ${esc(vs.ruleCode)} · job, university or property ties vetted`,
               figs: [['EMBASSY FEE', esc(formatMoney(fee, S.country))], ['MIN BANK', esc(formatMoney(reqBank, S.country, true))], ['VALIDITY', `${vs.validYears} yr`]],
-              held: !!(activeFoil || exemptByPass),
+              held: !!(activeFoil || (exemptByPass && passOk)),
               heldText: exemptByPass ? 'VISA-FREE' : 'STAMPED',
-              chip: exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : S.money.cash < fee ? ['#A8741A', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
-              btn: `<button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(activeFoil || exemptByPass || S.money.cash < fee) ? 'disabled' : ''}>
+              chip: activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : S.money.cash < fee ? ['#A8741A', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
+              btn: `<button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(activeFoil || exemptByPass || !passOk || S.money.cash < fee) ? 'disabled' : ''}>
                 ${exemptByPass ? '✓ Visa-Free Passport' : activeFoil ? `✓ Stamped (→ ${activeFoil.expiresYear})` : 'Submit Biometrics'}
               </button>
-              ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}`,
+              ${(!activeFoil && !exemptByPass && !passOk) ? lockReason('Your passport is expired', 'Renew it on the Passport & World screen first') : (!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}`,
               reqs: []
             })}
           `;
@@ -6730,6 +6736,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
 }
 
 function renderGulfMigrationSubtabHtml(S, uiState) {
+  const passOk = hasValidPassport(S); /* v411: same expired-passport chip rule as the World tab header */
   if (S.player.age < 18) return `<div class="card"><p class="muted">Gulf work & residency channels unlock at age 18.</p></div>`;
   const gulfTarget = uiState.gulfTarget || 'uae';
 
@@ -6751,9 +6758,9 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
             title: ch.label,
             facts: `→ ${gulfTarget === 'sau' ? 'Riyadh / Jeddah' : 'Dubai / Abu Dhabi'}${ch.scamRisk > 0 ? ` · ⚠ ${Math.round(ch.scamRisk * 100)}% Scam Risk` : ''}`,
             figs: [['UPFRONT', esc(fee)], ['PAY MULT', ch.salaryMult > 0 ? `${ch.salaryMult}×` : 'Freelance Hustle']],
-            chip: S.country === gulfTarget ? ['#8A857A', 'YOU LIVE HERE'] : ['#2F6B4F', 'OPEN'],
-            btn: `<button class="btn btn-primary btn-sm" data-action="apply-gulf" data-dest="${gulfTarget}" data-channel="${ch.id}" ${S.country === gulfTarget ? 'disabled' : ''}>Apply</button>
-            ${S.country === gulfTarget ? lockReason('You already live here', 'Pick the other Gulf country above') : ''}`,
+            chip: S.country === gulfTarget ? ['#8A857A', 'YOU LIVE HERE'] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : ['#2F6B4F', 'OPEN'],
+            btn: `<button class="btn btn-primary btn-sm" data-action="apply-gulf" data-dest="${gulfTarget}" data-channel="${ch.id}" ${(S.country === gulfTarget || !passOk) ? 'disabled' : ''}>Apply</button>
+            ${S.country === gulfTarget ? lockReason('You already live here', 'Pick the other Gulf country above') : !passOk ? lockReason('Your passport is expired', 'Renew it on the Passport & World screen first') : ''}`,
             reqs: []
           })}
         `;
@@ -6769,8 +6776,8 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
         title: 'Saudi Permanent Premium Residency',
         facts: 'Lifetime self-sponsored Saudi residency (or buy 4M SAR real estate / earn 35k–80k SAR Special Talent!)',
         figs: [["COST", "800,000 SAR one-time"]],
-        chip: S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
-        btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="sau" data-tier="permanent" ${S.year >= 2019 ? '' : 'disabled'}>Apply (800k SAR)</button>
+        chip: (S.country !== 'sau' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="sau" data-tier="permanent" ${(S.year >= 2019 && (S.country === 'sau' || passOk)) ? '' : 'disabled'}>Apply (800k SAR)</button>
         ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
         reqs: []
       })}
@@ -6778,8 +6785,8 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
         title: 'Saudi Annual Premium Residency',
         facts: '1-year renewable self-sponsored Iqama Mumayaza',
         figs: [["COST", "100,000 SAR / year"]],
-        chip: S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
-        btn: `<button class="btn btn-sm" data-action="apply-premium-res" data-dest="sau" data-tier="annual" ${S.year >= 2019 ? '' : 'disabled'}>Apply (100k SAR)</button>
+        chip: (S.country !== 'sau' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        btn: `<button class="btn btn-sm" data-action="apply-premium-res" data-dest="sau" data-tier="annual" ${(S.year >= 2019 && (S.country === 'sau' || passOk)) ? '' : 'disabled'}>Apply (100k SAR)</button>
         ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
         reqs: []
       })}
@@ -6787,8 +6794,8 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
         title: 'UAE 10-Year Investor Golden Visa',
         facts: 'Self-sponsored 10-year residency (also auto-granted at 30k+ AED/mo salary or 2M AED property!)',
         figs: [["COST", "2,000,000 AED"], ["VALIDITY", "10 yr"]],
-        chip: S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
-        btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="uae" data-tier="golden" ${S.year >= 2019 ? '' : 'disabled'}>Apply (2M AED)</button>
+        chip: (S.country !== 'uae' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="uae" data-tier="golden" ${(S.year >= 2019 && (S.country === 'uae' || passOk)) ? '' : 'disabled'}>Apply (2M AED)</button>
         ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
         reqs: []
       })}
