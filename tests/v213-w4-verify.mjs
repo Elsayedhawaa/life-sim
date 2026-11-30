@@ -13,7 +13,7 @@
    shipped UI tests use; the live-browser check is the parent's job. */
 import { readFileSync } from 'node:fs';
 import { createNewLifeState, ensureExtendedState, recordLedgerEntry, computeNetWorthLocal } from '../src/core/schema.js';
-import { renderFinanceTabHtml, renderLifeTabHtml, eraClassForYear, eraNameForYear, recordFinanceHistorySnapshot } from '../src/ui/views.js';
+import { renderFinanceTabHtml, renderLifeTabHtml, renderStorybookHeroHtml, eraClassForYear, eraNameForYear, recordFinanceHistorySnapshot } from '../src/ui/views.js';
 import { formatMoney } from '../src/data/countries.js';
 import '../src/main.js';
 
@@ -197,9 +197,17 @@ console.log('--- (c) era class differs by year ---');
     mainJs.includes('recordFinanceHistorySnapshot(S)'));
   const S = adultLife();
   S.year = 1962; S.month = 1; S.player.age = 2;
+  const heroHtml = strip(renderStorybookHeroHtml(S));
   const lifeHtml = strip(renderLifeTabHtml(S, {}));
-  check('c9 Timeline header names the era in words ("1962 · The Sixties")',
-    lifeHtml.includes('1962 · The Sixties'), lifeHtml.slice(0, 300));
+  /* v369 — the hero kicker reads "Chapter · Country · Era · Date · Age", so the era
+     name and the year are no longer glued together as "1962 · The Sixties".
+     The behaviour this check exists for is that a 1962 life names its own
+     decade in words, so it now asserts exactly that (and that it does not
+     name another decade). */
+  check('c9 the storybook hero names the era in words next to the year',
+    heroHtml.includes('The Sixties') && heroHtml.includes('1962') && !heroHtml.includes('The 2020s'),
+    heroHtml.slice(0, 300));
+  check('c9b the Timeline body still renders for that 1962 life', lifeHtml.length > 200);
 }
 
 /* ================= (d) net-worth snapshots ================= */
