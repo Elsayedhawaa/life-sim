@@ -201,7 +201,7 @@ export function negotiateTradeSale(S, bizRef, opts = {}) {
   if (!biz.exitOffer || biz.exitOffer.kind !== 'trade') tradeSaleOffer(S, biz, opts);
   const offerRec = biz.exitOffer;
   if (offerRec.negotiated) {
-    return { ok: false, msg: `${offerRec.buyer} already countered once, that was the one round of negotiation. Take the counter, take the original offer, or walk away and keep ${biz.name}.`, ...offerRec };
+    return { ok: false, msg: `${offerRec.buyer} already countered once. That was the one round of negotiation. Take the counter, take the original offer, or walk away and keep ${biz.name}.`, ...offerRec };
   }
   let counter = Math.round(offerRec.offer * (1 + (rand(S) - 0.5) * 0.24));
   counter = clamp(counter, Math.round(offerRec.offer * 0.85), Math.round(offerRec.offer * 1.15));
@@ -280,7 +280,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
   if (!biz) return { ok: false, msg: 'No business found.' };
   const mgr = biz.manager;
   if (!mgr || !mgr.name) {
-    return { ok: false, msg: `${biz.name} has no manager, a management buyout needs a manager to buy it. Hire a manager first.` };
+    return { ok: false, msg: `${biz.name} has no manager. A management buyout needs a manager to buy it. Hire a manager first.` };
   }
   if((biz.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before this exit.'};if((biz.familyCoOwners||[]).some(c=>c.equityPercent>0))return{ok:false,msg:'Resolve family stakes before this exit. Buy back their shares in Money.'};
   const valuation = businessValuation(biz);
@@ -393,7 +393,7 @@ export function ipoBusiness(S, bizRef, opts = {}) {
   else success = rand(S) < chance;
   if (!success) {
     biz.ipo = { stage: 'failed', year: S.year, month: S.month, costsPaid: stage1, totalCost, chance: Number(chance.toFixed(2)) };
-    recordJournal(S, `The IPO of ${biz.name} FAILED, the listing was pulled after ${money(S, stage1)} in legal fees, and that money is gone. A failed listing makes the market doubt the business.`, 'money');
+    recordJournal(S, `The IPO of ${biz.name} FAILED. The listing was pulled after ${money(S, stage1)} in legal fees, and that money is gone. A failed listing makes the market doubt the business.`, 'money');
     return {
       ok: true, outcome: 'failed', success: false, chance: Number(chance.toFixed(2)),
       costsPaid: stage1, totalCost,
@@ -410,7 +410,7 @@ export function ipoBusiness(S, bizRef, opts = {}) {
   return {
     ok: true, outcome: 'listed', success: true, chance: Number(chance.toFixed(2)),
     costsPaid: totalCost, totalCost, payout, publicFloat: IPO_FLOAT_PCT,
-    msg: `${biz.name} is now listed, you sold ${IPO_FLOAT_PCT}% for ${money(S, payout)} (fees ${money(S, totalCost)}). You still run the business.`
+    msg: `${biz.name} is now listed. You sold ${IPO_FLOAT_PCT}% for ${money(S, payout)} (fees ${money(S, totalCost)}). You still run the business.`
   };
 }
 
@@ -466,7 +466,7 @@ export function franchiseBusiness(S, bizRef, opts = {}) {
     };
   }
   if (biz.franchisees.length >= FRANCHISE_MAX) {
-    return { ok: false, threshold: th, msg: `${biz.name} already has ${FRANCHISE_MAX} franchisees, the most the brand can support right now.` };
+    return { ok: false, threshold: th, msg: `${biz.name} already has ${FRANCHISE_MAX} franchisees. The most the brand can support right now.` };
   }
   const fee = Math.max(10000, Math.round((Number(biz.monthlyRev) || 0) * 3));
   const monthlyRoyalty = Math.max(100, Math.round((Number(biz.monthlyRev) || 0) * FRANCHISE_ROYALTY_RATE));
@@ -539,7 +539,7 @@ export function withdrawBusinessCash(S, bizRef, amount) {
   if (!biz) return { ok: false, msg: 'No business found.' };
   const amt = Math.round(Number(amount) || 0);
   const retained = Math.round(biz.retainedCash || 0);
-  if (amt <= 0) return { ok: false, msg: `Withdraw how much? Retained cash in ${biz.name} is ${money(S, retained)}, this is retained cash, NOT the monthly P&L (which already landed in your household).` };
+  if (amt <= 0) return { ok: false, msg: `Withdraw how much? Retained cash in ${biz.name} is ${money(S, retained)}. This is retained cash, NOT the monthly P&L (which already landed in your household).` };
   if (amt > retained) {
     return { ok: false, msg: `Cannot withdraw ${money(S, amt)}, ${biz.name} holds only ${money(S, retained)} in retained cash. This is retained cash, NOT the monthly P&L (which already landed in your household).` };
   }
@@ -612,8 +612,8 @@ export function renderExitsHtml(S, biz) {
   const mgr = b.manager;
   const offer = b.exitOffer && b.exitOffer.kind === 'trade' ? b.exitOffer : null;
   const ipoLine = th.ok
-    ? `Big enough to list, an IPO ${th.text}. Yours: annual revenue ${money(S, th.annualRevenue)}, ${th.years.toFixed(1)} years in business. Listing costs 5% of valuation, with a 1,000 local-currency minimum (${money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE)))}), sells ${IPO_FLOAT_PCT}% of the business, and can fail.`
-    : `Too small to list, an IPO ${th.text}. Yours: ${money(S, th.annualRevenue)} a year, ${th.years.toFixed(1)} years.`;
+    ? `Big enough to list. An IPO ${th.text}. Yours: annual revenue ${money(S, th.annualRevenue)}, ${th.years.toFixed(1)} years in business. Listing costs 5% of valuation, with a 1,000 local-currency minimum (${money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE)))}), sells ${IPO_FLOAT_PCT}% of the business, and can fail.`
+    : `Too small to list. An IPO ${th.text}. Yours: ${money(S, th.annualRevenue)} a year, ${th.years.toFixed(1)} years.`;
   const franLine = fth.ok
     ? `Proven enough to franchise, franchising ${fth.text}. Yours: level ${fth.level}, ${fth.monthsInBusiness} months trading, ${fth.profitableMonths} profitable months in a row, ${Math.round(fth.repeatRate * 100)}% repeat customers. Each franchisee pays ${money(S, Math.max(10000, Math.round(b.monthlyRev * 3)))} up front plus 5% of monthly revenue (${money(S, Math.round(b.monthlyRev * FRANCHISE_ROYALTY_RATE))}/month).`
     : `Not proven enough to franchise, franchising ${fth.text}. Yours: level ${fth.level}, ${fth.monthsInBusiness} months trading, ${fth.profitableMonths} profitable months in a row, ${Math.round(fth.repeatRate * 100)}% repeat customers.`;

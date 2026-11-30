@@ -223,7 +223,7 @@ export function companyCauseRows(S, c) {
   const active = (wEff.activeNames || []);
   if (active.length && Math.abs((wEff.businessRevenue || 1) - 1) > 0.001) {
     for (const n of active) {
-      rows.push({ label: n, detail: `Business conditions ×${Number(wEff.businessRevenue).toFixed(2)} while it lasts, the same event moves your pay and any business you own.` });
+      rows.push({ label: n, detail: `Business conditions ×${Number(wEff.businessRevenue).toFixed(2)} while it lasts. The same event moves your pay and any business you own.` });
     }
   } else if (active.length) {
     for (const n of active) rows.push({ label: n, detail: 'Active in the news; it does not touch business conditions.' });

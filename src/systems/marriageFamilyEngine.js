@@ -966,10 +966,10 @@ export function teachChild(S, childId) {
 export function takeChildOut(S, childId) {
   const ch = S.people[childId];
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
-  if (ch.age < 4) return { ok: false, msg: `${ch.firstName} is too young for outings, wait until age 4.` };
+  if (ch.age < 4) return { ok: false, msg: `${ch.firstName} is too young for outings. Wait until age 4.` };
   if(ch.residenceCountry!==S.country)return{ok:false,msg:'Your child lives abroad. An in-person outing requires being in the same country.'};
   const cost = childOutingCostLocal(S);
-  if (S.money.cash < cost) return { ok: false, msg: `A day out with ${ch.firstName} costs ${formatMoney(cost, S.country)}, you hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `A day out with ${ch.firstName} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
   const used=childOncePerTurn(S,`child_outing_${ch.id}`,ch);if(used)return{ok:false,msg:used};
   walletMove(S, -cost, `Day out with ${ch.firstName}`, 'family');
   noteSocialContact(S,ch);
@@ -987,7 +987,7 @@ export function helpChildWithHomework(S, childId) {
   const ch = S.people[childId];
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
   if (ch.age < 6) return { ok: false, msg: `${ch.firstName} is not in school yet, homework help starts at 6.` };
-  if (ch.age >= 18) return { ok: false, msg: `${ch.firstName} has finished school, no homework left to help with.` };
+  if (ch.age >= 18) return { ok: false, msg: `${ch.firstName} has finished school. No homework left to help with.` };
   const used = childOncePerTurn(S, `child_hw_${ch.id}`, ch);
   if (used) return { ok: false, msg: used };
   noteSocialContact(S,ch);

@@ -770,7 +770,7 @@ export function npcJobChange(S, person) {
     else if (title.startsWith('Principal ')) person.career.title = title; // already at the top; the pay still rises
     else person.career.title = `Senior ${title.replace(/^(Apprentice \/|Apprentice|Junior|Trainee|Assistant|Graduate) /, '')}`; /* "Senior Junior Data Analyst" is a contradiction */
     person.career.monthlyIncomeLocal = Math.round(income * 1.18);
-    recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} was promoted to ${person.career.title.toLowerCase()} in ${person.city}, now earning ${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo.`, 'career');
+    recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} was promoted to ${person.career.title.toLowerCase()} in ${person.city}. Now earning ${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo.`, 'career');
     return;
   }
   /* A career change starts again at entry pay, so it is only drawn for someone who earns about that already; a physician or pilot does not become a driver. GAME DESIGN (not a real-world figure): up to 1.8x the entry pay. */
@@ -877,7 +877,7 @@ export function tickNpcAutonomyYearly(S) {
           recordJournal(S, `Your ${person.role} retired at ${person.age} because you promised to top up the pension. About half the old salary now comes from you, every month.`, 'family');
         } else if (kin) {
           recordJournal(S, person.age < 64
-            ? `Your ${person.role} retired early at ${person.age}, the savings were there to stop working (${formatMoney(npcSavings, person.residenceCountry || S.country)} put by). The pension is about half the last salary.`
+            ? `Your ${person.role} retired early at ${person.age}. The savings were there to stop working (${formatMoney(npcSavings, person.residenceCountry || S.country)} put by). The pension is about half the last salary.`
             : person.age >= 70
               ? `Your ${person.role} finally retired at ${person.age}, working past seventy was never the plan, but the savings were not there sooner. The pension is about half the last salary.`
               : `Your ${person.role} retired at ${person.age}. The pension is about half the last salary.`, 'family');
@@ -894,7 +894,7 @@ export function tickNpcAutonomyYearly(S) {
         const kin = person.role === 'father' || person.role === 'mother';
         if (kin && person.age >= 64 && mustKeepWorking && !person.career.keptWorkingNoted) {
           person.career.keptWorkingNoted = true; /* journal once, not every year */
-          recordJournal(S, `Your ${person.role} is ${person.age} but keeps working, the savings are not there to retire on yet.`, 'family');
+          recordJournal(S, `Your ${person.role} is ${person.age} but keeps working. The savings are not there to retire on yet.`, 'family');
         }
       }
     }
@@ -1107,7 +1107,10 @@ export function handleNpcDeath(S, person) {
 
     queueScene(S,buildBereavementScene(S,{personId:person.id,year:S.year,funeralShare,country:S.country,inheritedAmount,estateCountry:person.residenceCountry,speakerId:livingSibs[0]?.id||otherParent?.id||null}),true);
   } else {
-    recordJournal(S, `${person.fullName} (${person.relationLabel}) passed away at age ${person.age}.`, 'milestone');
+    /* v388 (design call, mine): a sentence, not a label in brackets. "Recruiter, X" reads "your recruiter at X". */
+    const rawLabel = String(person.relationLabel || 'acquaintance').trim();
+    const relWords = rawLabel.replace(/^Your\s+/i, '').replace(/^([^,]+), (.+)$/, '$1 at $2').toLowerCase();
+    recordJournalCapped(S, `death_${person.id}`, [`${person.fullName}, your ${relWords}, passed away at age ${person.age}.`], 'milestone', 1);
   }
 }
 
@@ -1501,7 +1504,7 @@ export function visitPerson(S, personId) {
   const trip = visitTripCostLocal(S, p);
   if (trip.cost > 0 && S.money.cash < trip.cost) {
     S.cooldowns[`visit_${p.id}`] = S.turn; // don't burn the month's visit on a failed trip
-    return { ok: false, msg: `Visiting ${p.firstName} in ${p.city} costs ${formatMoney(trip.cost, S.country)} for the trip, you hold ${formatMoney(S.money.cash, S.country)}.` };
+    return { ok: false, msg: `Visiting ${p.firstName} in ${p.city} costs ${formatMoney(trip.cost, S.country)} for the trip. You hold ${formatMoney(S.money.cash, S.country)}.` };
   }
   spendSocialEnergy(S, visitCost);
   if (trip.cost > 0) walletMove(S, -trip.cost, `Trip to visit ${p.fullName} in ${p.city}`, 'family');
@@ -1702,7 +1705,7 @@ export function openConversationScene(S, personId, rebuild = false) {
     category: 'relationship',
     speakerId: p.id,
     title: `A real conversation with ${p.firstName} (${monthTag})`,
-    text: `You sit down properly with ${p.fullName}, no small talk. ${ctxLead(S, p)}What do you talk about?`,
+    text: `You sit down properly with ${p.fullName}. No small talk. ${ctxLead(S, p)}What do you talk about?`,
     choices: [
       {
         label: 'Ask how work is going',
@@ -1712,7 +1715,7 @@ export function openConversationScene(S, personId, rebuild = false) {
           if (oncePerTurn(st, `talk_${p.id}`)) { repeatTalkReward(st, p); return; }
           noteSocialContact(st, p);
           rememberDeed(st, p, 'visited', `A long talk about work and where life is heading.`, { affection: 5, trust: 3 });
-          recordJournal(st, `You talked properly with ${p.fullName} about work, the pressures, the plans, what comes next.${ctxTail(st, p)}`, 'relationship');
+          recordJournal(st, `You talked properly with ${p.fullName} about work. The pressures, the plans, what comes next.${ctxTail(st, p)}`, 'relationship');
         }
       },
       {

@@ -136,7 +136,7 @@ function buildLifeReviewScene(S, chapter, r) {
     maxPerLife: 1,
     category: 'milestone',
     title: 'A Life, Looked Back On',
-    text: `${chapter.name}. The whole record is on the table now. ${lines}${pastLine}${r.lapsedIds.length ? ` ${names.slice(0, 2).join(' and ')}${r.lapsedIds.length > 2 ? ` and ${r.lapsedIds.length - 2} more` : ''} ${r.lapsedIds.length === 1 ? 'is' : 'are'} still out there.` : ''} Nothing here is a verdict, it is what happened. How do you want to hold it?`,
+    text: `${chapter.name}. The whole record is on the table now. ${lines}${pastLine}${r.lapsedIds.length ? ` ${names.slice(0, 2).join(' and ')}${r.lapsedIds.length > 2 ? ` and ${r.lapsedIds.length - 2} more` : ''} ${r.lapsedIds.length === 1 ? 'is' : 'are'} still out there.` : ''} Nothing here is a verdict. It is what happened. How do you want to hold it?`,
     choices: [
       ...(r.lapsedIds.length ? [{
         label: `Call the ones still here (${r.lapsedIds.length})`,

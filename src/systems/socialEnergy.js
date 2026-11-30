@@ -321,14 +321,14 @@ export function reachOutToDriftingFriend(S, p, shownSpan) {
   const cost = DRIFT_REACH_OUT_COST;
   const span = shownSpan || quietSpan(driftGapMonths(S, p));
   if (socialEnergy(S).energy < cost) {
-    recordJournal(S, `You meant to call ${p.fullName} after ${span} of silence, but you had no social energy left this month. The friendship is still hanging, call them when next month's energy comes back.`, 'relationship');
+    recordJournal(S, `You meant to call ${p.fullName} after ${span} of silence, but you had no social energy left this month. The friendship is still hanging. Call them when next month's energy comes back.`, 'relationship');
     return { ok: false, msg: `You have no social energy left this month to reach out to ${p.firstName}. It comes back at the start of next month.` };
   }
   spendSocialEnergy(S, cost);
   noteSocialContact(S, p);
-  rememberSocialDeed(S, p, 'visited', `You reached out after ${span} apart, the friendship is alive again.`, { affection: 12, trust: 6, resentment: -10 });
+  rememberSocialDeed(S, p, 'visited', `You reached out after ${span} apart. The friendship is alive again.`, { affection: 12, trust: 6, resentment: -10 });
   recordJournal(S, reconnectText(S, p, span), 'relationship');
-  return { ok: true, msg: `You reached out to ${p.firstName}, the friendship is alive again.` };
+  return { ok: true, msg: `You reached out to ${p.firstName}. The friendship is alive again.` };
 }
 
 /* Let it go: the friendship ends for real. The person leaves the circle,
@@ -347,7 +347,7 @@ export function endFriendship(S, p) {
   }
   rememberSocialDeed(S, p, 'neglected', `You let the friendship go in ${S.year}.`, { weight: 2 });
   recordJournal(S, wasClose
-    ? `You let your friendship with ${p.fullName} go. ${p.firstName} was one of your closest friends, and now they are a stranger. That is a real loss, you do not get close friends back by accident.`
+    ? `You let your friendship with ${p.fullName} go. ${p.firstName} was one of your closest friends, and now they are a stranger. That is a real loss. You do not get close friends back by accident.`
     : `You let the friendship with ${p.fullName} drift away. You stopped calling, they stopped calling, and now the thread is cut.`,
   'relationship');
   return { ok: true };
@@ -363,7 +363,7 @@ function variantIndex(S, p, n) {
 export function driftWarnText(S, p, months) {
   const span = quietSpan(months);
   return [
-    `You and ${p.fullName} are drifting apart, you have not spoken in ${span}. A call or a visit would stop the drift.`,
+    `You and ${p.fullName} are drifting apart. You have not spoken in ${span}. A call or a visit would stop the drift.`,
     `You and ${p.fullName} are drifting apart. It has been ${span} since you last talked, and a short call would change that.`,
     `${p.firstName} has gone quiet, and you are drifting apart: ${span} without a word. A message now would still feel natural.`
   ][variantIndex(S, p, 3)];

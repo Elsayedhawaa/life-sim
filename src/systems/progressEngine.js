@@ -182,7 +182,7 @@ export function achievementDescFor(S, id) {
       const egp = id === 'first_million' ? 1_000_000 : 10_000_000;
       if (c === 'egy') return `Saved ${egp.toLocaleString('en-US')} EGP.`;
       const local = Math.round(wealthMilestoneThresholdLocal(S, egp));
-      return `Net worth passed ${formatMoney(local, c)}, the local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
+      return `Net worth passed ${formatMoney(local, c)}. The local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
     }
     if (id === 'helped_family' && c && c !== 'egy') {
       const local = Math.round(convertCurrency(500_000, 'egy', c, S?.year));

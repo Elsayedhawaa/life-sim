@@ -45,7 +45,7 @@ export const RIVAL_BEHIND_BONUS = 5;
 export const PENSION_SCHEMES = {
   egy: {
     scheme: 'Egyptian social insurance pension',
-    note: 'Part of your social insurance, the pension share of what is already deducted from your pay. The law gives you no opt-out.',
+    note: 'Part of your social insurance. The pension share of what is already deducted from your pay. The law gives you no opt-out.',
     canOptOut: false
   },
   sau: {
@@ -60,7 +60,7 @@ export const PENSION_SCHEMES = {
   },
   gbr: {
     scheme: 'UK workplace pension (auto-enrolment)',
-    note: '5% of your pay from you, 3% on top from your employer, the legal minimum. You can opt out, but the employer 3% stops too.',
+    note: '5% of your pay from you, 3% on top from your employer. The legal minimum. You can opt out, but the employer 3% stops too.',
     canOptOut: true
   },
   usa: {

@@ -1116,19 +1116,19 @@ export const CONTRACT_RULES = {
   egy: { probationMonths: 3, sickDaysPaid: 90, weeklyHours: 48, employerHealth: 'limited', source: 'law', note: 'Public insurance covers basic care; larger employers often add a private plan.' },
   sau: { probationMonths: 3, sickDaysPaid: 120, weeklyHours: 48, employerHealth: 'mandatory', source: 'law', note: 'Your employer must insure you (and your dependents). It is the law.' },
   uae: { probationMonths: 6, sickDaysPaid: 90, weeklyHours: 48, employerHealth: 'mandatory', source: 'law', note: 'Your employer must provide health insurance. Mandatory cover in Dubai and Abu Dhabi.' },
-  gbr: { probationMonths: 3, sickDaysPaid: 140, weeklyHours: 40, employerHealth: 'nhs', source: 'law', note: 'The NHS covers you, no employer policy is needed. Private cover is a perk, not a requirement.' },
+  gbr: { probationMonths: 3, sickDaysPaid: 140, weeklyHours: 40, employerHealth: 'nhs', source: 'law', note: 'The NHS covers you. No employer policy is needed. Private cover is a perk, not a requirement.' },
   usa: { probationMonths: 3, sickDaysPaid: 0, weeklyHours: 40, employerHealth: 'typical', source: 'law', note: 'No statutory sick pay or health cover. Most full-time employers offer a plan, but it is not guaranteed.' },
-  deu: { probationMonths: 6, sickDaysPaid: 42, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Statutory health insurance comes out of your payroll deductions, you are covered.' },
+  deu: { probationMonths: 6, sickDaysPaid: 42, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Statutory health insurance comes out of your payroll deductions. You are covered.' },
   can: { probationMonths: 3, sickDaysPaid: 10, weeklyHours: 40, employerHealth: 'public', source: 'law', note: 'Provincial public cover, plus usually an employer top-up plan.' },
   aus: { probationMonths: 6, sickDaysPaid: 10, weeklyHours: 38, employerHealth: 'public', source: 'law', note: 'Medicare covers you; employers often add private extras.' },
   nld: { probationMonths: 2, sickDaysPaid: 520, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Basic health insurance is obligatory and comes out of your pay.' },
-  fra: { probationMonths: 3, sickDaysPaid: 90, weeklyHours: 35, employerHealth: 'mandatory', source: 'law', note: 'Sécurité sociale plus the employer mutuelle, you are covered.' },
+  fra: { probationMonths: 3, sickDaysPaid: 90, weeklyHours: 35, employerHealth: 'mandatory', source: 'law', note: 'Sécurité sociale plus the employer mutuelle. You are covered.' },
   jpn: { probationMonths: 3, sickDaysPaid: 0, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Shakai hoken (social insurance) covers your health. It is in your deductions.' },
   ita: { probationMonths: 3, sickDaysPaid: 180, weeklyHours: 40, employerHealth: 'mandatory', source: 'modelled', note: 'The national health service (SSN) covers you.' },
   sgp: { probationMonths: 3, sickDaysPaid: 14, weeklyHours: 44, employerHealth: 'typical', source: 'law', note: 'Employers must insure work-permit holders; citizens use MediSave / MediShield.' },
   bra: { probationMonths: 3, sickDaysPaid: 15, weeklyHours: 44, employerHealth: 'typical', source: 'law', note: 'SUS public cover; many employers add a private plano de saúde.' },
   ind: { probationMonths: 6, sickDaysPaid: 12, weeklyHours: 48, employerHealth: 'limited', source: 'modelled', note: 'ESI covers lower-paid workers; otherwise cover depends on the employer.' },
-  che: { probationMonths: 3, sickDaysPaid: 21, weeklyHours: 42, employerHealth: 'mandatory', source: 'modelled', note: 'Basic health insurance is obligatory, you pay the premium yourself, it is not a payroll deduction.' },
+  che: { probationMonths: 3, sickDaysPaid: 21, weeklyHours: 42, employerHealth: 'mandatory', source: 'modelled', note: 'Basic health insurance is obligatory. You pay the premium yourself, it is not a payroll deduction.' },
   swe: { probationMonths: 6, sickDaysPaid: 14, weeklyHours: 40, employerHealth: 'public', source: 'law', note: 'Public health cover, no employer policy is needed.' },
   tur: { probationMonths: 2, sickDaysPaid: 90, weeklyHours: 45, employerHealth: 'mandatory', source: 'law', note: 'SGK social insurance covers your health. It is in your deductions.' }
 };
@@ -1199,7 +1199,7 @@ export function computePayslip(monthlyGross, countryId, year = REFERENCE_YEAR, i
      ever reports it — it never changes a number on its own. */
   const payFrozen = !!opts.payFrozen;
   const payFreezeNote = payFrozen
-    ? (opts.payFreezeNote || 'Pay is frozen this year, your gross does not rise while the freeze lasts.')
+    ? (opts.payFreezeNote || 'Pay is frozen this year. Your gross does not rise while the freeze lasts.')
     : '';
   /* Whole currency units: the ledger credits whole units (addIncome rounds
      every income line), so the payslip states whole units too — and the net

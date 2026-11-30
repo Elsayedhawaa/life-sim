@@ -426,7 +426,7 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
       S.medical.cancerHistory.push({ id: cond.id, label, stage: cond.stage, year: S.year, outcome: 'remission' });
       S.player.vitals.health = clamp(S.player.vitals.health + 10);
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
-      recordJournal(S, `${chemoWord} worked. After months of treatment your ${label.toLowerCase()}${stageTxt} is in remission, the scans are clear. You will need checkups for years, because it can come back.`, 'health');
+      recordJournal(S, `${chemoWord} worked. After months of treatment your ${label.toLowerCase()}${stageTxt} is in remission. The scans are clear. You will need checkups for years, because it can come back.`, 'health');
       return { ok: true, outcome: 'remission', msg: `${chemoWord} worked, ${label} is in remission.` };
     }
     cond.treatmentStatus = 'treated';

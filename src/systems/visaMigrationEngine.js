@@ -63,7 +63,7 @@ export function renewPassport(S, countryId = null) {
 export function checkCanCrossBorder(S) {
   if(S.pendingRelocation)return {ok:false,reason:'Finish the existing business relocation decisions before starting another departure.'};
   if (S.player.age < 18) return { ok: false, reason: 'Minors cannot migrate independently until age 18.' };
-  if (!hasValidPassport(S)) return { ok: false, reason: 'Your passport is expired, renew it on the Passport & World screen first.' };
+  if (!hasValidPassport(S)) return { ok: false, reason: 'Your passport is expired. Renew it on the Passport & World screen first.' };
   if (!S.legal.military.travelPermitted) {
     return { ok: false, reason: 'Military travel clearance is blocked while on active duty.' };
   }
@@ -109,7 +109,7 @@ export function transitionResidency(S, toKind, opts = {}) {
      citizen -> visa move, stranding expats on kind 'citizen' with no
      matching citizenship — and the salary gate then withheld their pay. */
   if (fromKind === 'citizen' && toKind !== 'citizen' && S.legal.citizenships.includes(S.legal.residency.country)) {
-    return { ok: false, msg: `You are already a citizen of ${getCountry(S.legal.residency.country).name}, no visa permit applies there.` };
+    return { ok: false, msg: `You are already a citizen of ${getCountry(S.legal.residency.country).name}. No visa permit applies there.` };
   }
   res.kind = toKind;
   if (opts.permitName !== undefined) res.permitName = opts.permitName;
@@ -331,7 +331,7 @@ function buildRelocationBusinessScene(S, choice) {
     maxPerLife: 99,
     category: 'visa',
     title: `Before you move: decide about ${choice.name}`,
-    text: `${pending.reason ? pending.reason + ' ' : ''}Before the move to ${destObj.name}, decide what happens to ${choice.name}${total>1?` (business ${total-remaining+1} of ${total})`:''}. ${choice.name} stays in ${originObj.name}. ${profitLine} Keep it and a manager runs it for ${formatMoney(choice.remoteManagerWage,choice.currency)}/month, you keep 70% of revenue and its reputation slips. Sell or close it and you stop owning it${choice.staffCount>0?`; ${choice.staffCount} staff lose their jobs on closure`:''}.`,
+    text: `${pending.reason ? pending.reason + ' ' : ''}Before the move to ${destObj.name}, decide what happens to ${choice.name}${total>1?` (business ${total-remaining+1} of ${total})`:''}. ${choice.name} stays in ${originObj.name}. ${profitLine} Keep it and a manager runs it for ${formatMoney(choice.remoteManagerWage,choice.currency)}/month. You keep 70% of revenue and its reputation slips. Sell or close it and you stop owning it${choice.staffCount>0?`; ${choice.staffCount} staff lose their jobs on closure`:''}.`,
     choices: [
       {
         label: `Keep ${choice.name}, manage it from abroad (70% revenue, ${formatMoney(choice.remoteManagerWage, choice.currency)}/mo manager)`,
@@ -654,7 +654,7 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
     S.player.vitals.happiness = clamp(S.player.vitals.happiness - 14);
     recordJournal(
       S,
-      `The ${ch.label.toLowerCase()} disappeared with your ${formatMoney(feeLocal, S.country)} commission, the promised visa number never existed in the ministry portal.`,
+      `The ${ch.label.toLowerCase()} disappeared with your ${formatMoney(feeLocal, S.country)} commission. The promised visa number never existed in the ministry portal.`,
       'visa'
     );
     return { ok: false, msg: `Broker scam! Lost ${formatMoney(feeLocal, S.country)} commission.` };
@@ -998,7 +998,7 @@ export function sponsorFamilyReunification(S) {
     }
   }
   S.legal.residency.familySponsored = true;
-  recordJournal(S, `Your family landed at ${S.city} airport, your household is finally under one roof again in ${cObj.name}!`, 'milestone');
+  recordJournal(S, `Your family landed at ${S.city} airport. Your household is finally under one roof again in ${cObj.name}!`, 'milestone');
   return { ok: true, msg: 'Household reunited!' };
 }
 
@@ -1050,18 +1050,18 @@ export function renewCurrentPermit(st){
   if (q.kind === 'gulf_iqama' && r2.sponsorArchetype) {
     const arch = GULF_SPONSOR_ARCHETYPES[r2.sponsorArchetype];
     if (arch && !chance(st, arch.renewsPermitChance)) {
-      recordJournal(st, `Your sponsor ${r2.sponsorName || ''} refused to renew your Iqama, you fall into the 60-day grace period.`, 'visa');
+      recordJournal(st, `Your sponsor ${r2.sponsorName || ''} refused to renew your Iqama. You fall into the 60-day grace period.`, 'visa');
       transitionResidency(st, 'grace_period', { permitName: `${q.permitName}: Sponsor Refused Renewal (60-Day Grace)`, graceMonthsLeft: 2 });
       return {ok:false,refused:true};
     }
   }
   if (q.kind === 'student_visa' && st.education.stage !== 'university' && !st.postgrad?.active?.international) {
-    recordJournal(st, `Student visa renewal refused, you are no longer enrolled at a university in ${getCountry(st.country).name}.`, 'visa');
+    recordJournal(st, `Student visa renewal refused. You are no longer enrolled at a university in ${getCountry(st.country).name}.`, 'visa');
     transitionResidency(st, 'grace_period', { permitName: `${q.permitName} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
     return {ok:false,refused:true};
   }
   if (['work_visa','gulf_iqama'].includes(q.kind) && !st.career.employed) {
-    recordJournal(st, `Work visa renewal refused, you have no employer sponsoring you in ${getCountry(st.country).name}.`, 'visa');
+    recordJournal(st, `Work visa renewal refused. You have no employer sponsoring you in ${getCountry(st.country).name}.`, 'visa');
     transitionResidency(st, 'grace_period', { permitName: `${q.permitName} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
     return {ok:false,refused:true};
   }
@@ -1129,7 +1129,7 @@ export function tickVisaAndLegalMonthly(S) {
       const permitNow = res.permitName;
       if (kindNow === 'post_study_work') {
         transitionResidency(S, 'grace_period', { permitName: 'Post-Study Permit Expired (60-Day Grace)', graceMonthsLeft: 2 });
-        recordJournal(S, `Your post-study work permit in ${getCountry(S.country).name} expired, secure a skilled job offer immediately or return home.`, 'visa');
+        recordJournal(S, `Your post-study work permit in ${getCountry(S.country).name} expired. Secure a skilled job offer immediately or return home.`, 'visa');
       } else if (!res.renewalDue) {
         res.renewalDue = true;
         const renewFee = Math.round(convertCurrency(250, 'usa', S.country, S.year));
@@ -1144,7 +1144,7 @@ export function tickVisaAndLegalMonthly(S) {
         const renewalPending = (S.activeScene && S.activeScene.key === renewalKey) || (S.sceneQueue || []).some(q => q.key === renewalKey);
         if (!renewalPending) {
           transitionResidency(S, 'grace_period', { permitName: `${permitNow} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
-          recordJournal(S, `Your ${permitNow} lapsed unrenewed, you are in the 60-day grace period in ${getCountry(S.country).name}.`, 'visa');
+          recordJournal(S, `Your ${permitNow} lapsed unrenewed. You are in the 60-day grace period in ${getCountry(S.country).name}.`, 'visa');
         }
       }
       return; // an expired month accrues no PR years
@@ -1342,7 +1342,7 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
           {
             label: 'Defer, stay a permanent resident for now',
             effect: (st) => {
-              recordJournal(st, 'Deferred the citizenship application, it will be offered again next year.', 'visa');
+              recordJournal(st, 'Deferred the citizenship application. It will be offered again next year.', 'visa');
             }
           }
         ]

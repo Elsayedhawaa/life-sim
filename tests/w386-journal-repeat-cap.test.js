@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
 // Also exempt: per-person relationship drift lines (one person, years apart, three rotating wordings: a 4th repeat can occur).
-const LEDGER = /^(Annual pay review at|Your parents paid another year of tuition|At your review you asked|After about # years of silence|.{1,30} has gone quiet)/;
+const LEDGER = /^(Annual pay review at|Your parents paid another year of tuition|At your review you asked|After about # years of silence|.{1,30} has gone quiet|You and .{1,40} are drifting apart|Rent is reviewed yearly)/;
 const bad = [];
 ['egy','usa','gbr','deu','ind','bra','jpn','fra','can','aus'].forEach((c, i) => {
   const S = createNewLifeState({ seed: 7000 + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' }); ensureExtendedState(S); S.pacing = 'monthly';

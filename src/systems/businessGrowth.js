@@ -350,7 +350,7 @@ export function formGroup(S, biz) {
   };
   biz.group.headOffice.monthlyCostLocal = headOfficeCost(S, biz);
   biz.brokeOut = true;
-  recordJournal(S, `${biz.name} has broken out, it is now a group. A head office opened in ${biz.group.headOffice.city} (${formatMoney(biz.group.headOffice.monthlyCostLocal, S.country)} a month, ${HEAD_OFFICE_STAFF} staff), ${rmName} runs the regions as regional manager (${formatMoney(rmWage, S.country)} a month, every branch earns ${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% more revenue under them), and buying in bulk now cuts what every branch pays for stock by ${Math.round(bulkDiscount * 100)}%.`, 'milestone');
+  recordJournal(S, `${biz.name} has broken out. It is now a group. A head office opened in ${biz.group.headOffice.city} (${formatMoney(biz.group.headOffice.monthlyCostLocal, S.country)} a month, ${HEAD_OFFICE_STAFF} staff), ${rmName} runs the regions as regional manager (${formatMoney(rmWage, S.country)} a month. Every branch earns ${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% more revenue under them), and buying in bulk now cuts what every branch pays for stock by ${Math.round(bulkDiscount * 100)}%.`, 'milestone');
   return { ok: true, check, group: biz.group, msg: `${biz.name} broke out and is now a group. Head office, regional manager ${rmName}, and a supply chain cutting stock costs ${Math.round(bulkDiscount * 100)}% for every branch.` };
 }
 
@@ -386,11 +386,11 @@ export function distressCause(S, biz) {
   if (mgr && ((Number(mgr.skill) || 0) < 30 || (Number(mgr.loyalty) || 0) < 25)) {
     return `a manager who ran it into the ground (${escText(mgr.name || 'the manager')}, skill ${mgr.skill ?? '?'}, loyalty ${mgr.loyalty ?? '?'})`;
   }
-  if (biz.lastCriticVerdict === 'pan') return 'a decision that backfired, a critic panned it and customers stayed away';
-  if (biz.lastSupplierOutcome === 'failed') return 'a decision that backfired, a supplier failed to deliver and the shelves stood empty';
-  if (biz.lastCompetitionResult === 'lost') return 'a decision that backfired, a rival won the customers it was chasing';
+  if (biz.lastCriticVerdict === 'pan') return 'a decision that backfired. A critic panned it and customers stayed away';
+  if (biz.lastSupplierOutcome === 'failed') return 'a decision that backfired. A supplier failed to deliver and the shelves stood empty';
+  if (biz.lastCompetitionResult === 'lost') return 'a decision that backfired. A rival won the customers it was chasing';
   if ((Number(biz.repeatRate ?? 0.5)) < 0.25) {
-    return `customers stopped coming back, only ${Math.round((Number(biz.repeatRate ?? 0.5)) * 100)}% return`;
+    return `customers stopped coming back. Only ${Math.round((Number(biz.repeatRate ?? 0.5)) * 100)}% return`;
   }
   return 'months of losses that ate all its capital';
 }
@@ -408,7 +408,7 @@ export function checkDistressAndDeath(S, biz, pl) {
   if (net > 0) {
     if ((biz.distressStage || 0) > 0) {
       biz.distressStage = 0;
-      recordJournal(S, `${biz.name} made a profit again, the danger has passed for now, but the capital it burned is gone.`, 'money');
+      recordJournal(S, `${biz.name} made a profit again. The danger has passed for now, but the capital it burned is gone.`, 'money');
     }
     return { died: false, stage: 0, streak };
   }
@@ -565,7 +565,7 @@ export function renderBrandHtml(S, biz) {
     [`Brand value ${formatMoney(brand, S.country)} (needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)})`, brand >= BREAKOUT_MIN_BRAND_VALUE]
   ].map(([label, met]) => `<div>${met ? '✓' : '·'} ${escText(label)}</div>`).join('');
   const groupNote = biz.group
-    ? `<div class="muted">Part of the ${escText(biz.name)} group, the brand that moves revenue is the whole group's (${formatMoney(groupBrandValue(S, biz), S.country)}).</div>`
+    ? `<div class="muted">Part of the ${escText(biz.name)} group. The brand that moves revenue is the whole group's (${formatMoney(groupBrandValue(S, biz), S.country)}).</div>`
     : '';
   return `
   <div class="biz-brand-section" style="margin-top:10px;">

@@ -50,7 +50,7 @@ function employedState(country, gross, monthsInRole) {
   assert.equal(s.career.unemployment.monthsLeft, 3);
   settleHouseholdMonth(s); settleHouseholdMonth(s); settleHouseholdMonth(s);
   assert.equal(s.career.unemployment, null, 'UAE benefit ends after 3 months');
-  assert.ok(s.journal.some(j => JSON.stringify(j).includes('unemployment benefit has run its full course')));
+  assert.ok(s.journal.some(j => JSON.stringify(j).includes('unemployment benefit has ended')));
 }
 
 /* 4. Re-employment stops payment (settlement gate) */

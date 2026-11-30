@@ -138,7 +138,7 @@ export const WORLD_EVENTS = [
     id: 'dotcom_crash_2000',
     name: 'The Dot-Com Crash',
     startYear: 2000, startMonth: 3, endYear: 2002, endMonth: 10,
-    headline: 'The tech bubble has burst, the NASDAQ has lost most of its value and start-ups are folding.',
+    headline: 'The tech bubble has burst. The NASDAQ has lost most of its value and start-ups are folding.',
     whatItMeans: 'Tech and finance businesses earn far less, hiring freezes, and house prices soften in the big tech cities.',
     effects: {
       all: { house: 0.99, business: 0.97, salary: 0.99, rate: -0.01 },
@@ -218,7 +218,7 @@ export const WORLD_EVENTS = [
     id: 'egypt_revolution_2011',
     name: 'The Egyptian Revolution',
     startYear: 2011, startMonth: 1, endYear: 2013, endMonth: 12,
-    headline: 'Egypt is in revolution, the streets are full, tourists have vanished, and the economy has stalled.',
+    headline: 'Egypt is in revolution. The streets are full, tourists have vanished, and the economy has stalled.',
     whatItMeans: 'In Egypt, tourism and investment collapse, businesses lose a fifth of their trade, house prices fall and pay is cut. Life carries on, but money is tight for years.',
     effects: {
       countries: {
@@ -251,7 +251,7 @@ export const WORLD_EVENTS = [
     id: 'egypt_float_2016',
     name: 'Egypt Floats the Pound (2016)',
     startYear: 2016, startMonth: 11, endYear: 2018, endMonth: 12,
-    headline: 'Egypt has floated the pound, it has lost about half its value against the dollar within weeks and prices are jumping.',
+    headline: 'Egypt has floated the pound. It has lost about half its value against the dollar within weeks and prices are jumping.',
     whatItMeans: 'In Egypt, everything imported costs far more, house prices jump in pounds, real pay buys much less, and the central bank raises rates by three points at once and keeps raising them, to nearly 19% by 2017. Borrowing gets very expensive.',
     effects: {
       countries: {

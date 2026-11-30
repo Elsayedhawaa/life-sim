@@ -521,7 +521,7 @@ export function createNewLifeState(opts = {}) {
 
   recordJournal(
     S,
-    `Born in ${S.city}, ${cObj.name} in ${birthYear} into ${tier.birth || 'a ' + tier.label.toLowerCase()}, ${father.firstName} (${father.career.title.toLowerCase()}) and ${mother.firstName} (${mother.career.title.toLowerCase()}), ${sibLine}.`,
+    `Born in ${S.city}, ${cObj.name} in ${birthYear} into ${tier.birth || 'a ' + tier.label.toLowerCase()}. ${father.firstName} (${father.career.title.toLowerCase()}) and ${mother.firstName} (${mother.career.title.toLowerCase()}), ${sibLine}.`,
     'milestone'
   );
 
@@ -763,7 +763,7 @@ export function recordJournalCapped(S, key, variants, category = 'life', max = 3
   if (!S || !variants || !variants.length) return;
   S.journalCaps ??= {};
   const n = S.journalCaps[key] || 0;
-  if (n >= max) return;
+  if (n >= max) { S.__quietChoice = true; return; } /* a choice that is skipped here must not get the generic "you chose" line */
   S.journalCaps[key] = n + 1;
   recordJournal(S, variants[n % variants.length], category);
 }

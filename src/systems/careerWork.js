@@ -148,7 +148,7 @@ export const CAREER_WORK_TEMPLATES = {
   law: {
     skillId: 'advocacy', skillLabel: 'Advocacy', deadlineMonths: 2,
     variants: [
-      { title: 'Argue a tenant\'s eviction defence in court', detail: 'A family faces eviction over three months of unpaid rent after the father lost his job. The landlord\'s papers are in order, your case is the human one, and the judge will want it argued properly.', achievement: 'Won a tenant family time to stay in their home' },
+      { title: 'Argue a tenant\'s eviction defence in court', detail: 'A family faces eviction over three months of unpaid rent after the father lost his job. The landlord\'s papers are in order. Your case is the human one, and the judge will want it argued properly.', achievement: 'Won a tenant family time to stay in their home' },
       { title: 'Draft a contract for a client buying their first shop', detail: 'A shopkeeper is buying the premises she has rented for ten years. The seller\'s draft hides two traps in the fine print. Find them before she signs.', achievement: 'Spotted the traps in a shop purchase contract before the client signed' }
     ],
     hardLabel: 'Take the case to a full hearing yourself',
@@ -249,7 +249,7 @@ export const CAREER_WORK_TEMPLATES = {
     skillId: 'reporting', skillLabel: 'Reporting', deadlineMonths: 1,
     variants: [
       { title: 'File a story on the hospital waiting lists', detail: 'Patients are waiting months for operations and the hospital will not comment. Find the people, check the numbers twice, and file a story that is fair and true.', achievement: 'Filed a hospital waiting-list story that was checked, fair and true' },
-      { title: 'Cover a local election on the night', detail: 'Results come in fast, the count is disputed, and your editor wants the story before midnight. Get it right first time, a wrong call on election night does not wash off.', achievement: 'Called a disputed local election right, on the night' }
+      { title: 'Cover a local election on the night', detail: 'Results come in fast, the count is disputed, and your editor wants the story before midnight. Get it right first time. A wrong call on election night does not wash off.', achievement: 'Called a disputed local election right, on the night' }
     ],
     hardLabel: 'Take the investigation yourself',
     difficultLabel: 'Ask for the story the hospital will not comment on',
@@ -305,7 +305,7 @@ function genericTemplate(S) {
     skillLabel: label + ' work',
     deadlineMonths: 2,
     variants: [
-      { title: `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label} job lands on your desk`, detail: `A real piece of ${label} work, the kind ${/^[aeiou]/i.test(job.title || 'person') ? 'an' : 'a'} ${job.title || 'person in this job'} does every week, with a deadline and a name attached to it. Do it well and it is noticed; let it slip and it is noticed too.`, achievement: `Delivered a difficult piece of ${label} work on time` },
+      { title: `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label} job lands on your desk`, detail: `A real piece of ${label} work. The kind ${/^[aeiou]/i.test(job.title || 'person') ? 'an' : 'a'} ${job.title || 'person in this job'} does every week, with a deadline and a name attached to it. Do it well and it is noticed; let it slip and it is noticed too.`, achievement: `Delivered a difficult piece of ${label} work on time` },
       { title: `A client asks for your ${label} work by name`, detail: `A client has heard of you and wants you on their job, not just anyone in the team. It is a compliment, and a test, because the client will judge you on the result.`, achievement: `Won a client who asked for you by name` }
     ],
     hardLabel: 'Take the job yourself',
@@ -431,7 +431,7 @@ export function maybeAssignCareerWork(S) {
   const job = S.career.job;
   let work = S.career.currentWork;
   if (work && work.trackId !== job.track) {
-    recordJournal(S, `You left "${work.title}" unfinished when you changed jobs, the new role has its own work.`, 'career');
+    recordJournal(S, `You left "${work.title}" unfinished when you changed jobs. The new role has its own work.`, 'career');
     S.career.currentWork = null;
     work = null;
   }
@@ -461,7 +461,7 @@ function missWork(S, work) {
   S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) + 4, 0, 100);
   /* Status stays 'open': the work is overdue, not gone. It is cleared
      only when the player resolves it, or changes jobs. */
-  recordJournal(S, `The deadline passed on “${work.title}”, it is still sitting on your desk, overdue, and ${boss ? boss.firstName : 'your manager'} noticed. Performance −3, and your manager's respect slipped. Deal with it to get fresh work.`, 'career');
+  recordJournal(S, `The deadline passed on “${work.title}”. It is still sitting on your desk, overdue, and ${boss ? boss.firstName : 'your manager'} noticed. Performance −3, and your manager's respect slipped. Deal with it to get fresh work.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */
@@ -578,7 +578,7 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
     countTowardPromotion(S, work, 'attempted, it slipped');
     S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) + 4, 0, 100);
     return finishWork(S, work, 'slipped',
-      `You took “${work.title}” on and it slipped, the deadline beat you. Performance −2, and ${bossName} noticed. You still learned from doing it.`);
+      `You took “${work.title}” on and it slipped. The deadline beat you. Performance −2, and ${bossName} noticed. You still learned from doing it.`);
   }
 
   if (choiceId === 'corner') {
@@ -632,7 +632,7 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
     moveParts(S, { perf: -4, quality: -3, managerView: -4 });
     moveBoss(S, { respect: -5 });
     useSkill(S, work.skillId, 2);
-    countTowardPromotion(S, work, 'took the difficult one, it fell through');
+    countTowardPromotion(S, work, 'took the difficult one. It fell through');
     S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) + 5, 0, 100);
     return finishWork(S, work, 'fell-through',
       `You asked for the hardest job going and “${work.title}” fell through. Performance −4, ${bossName}'s respect −5. A big swing, and this time it missed.`);

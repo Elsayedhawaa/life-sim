@@ -476,7 +476,7 @@ const DEFS = [
       ? `A coffee reviewer books a tasting next month and prints a verdict. Rave: +${fmt(S, pct(rev(S, biz), 0.25))} revenue that month, repeat customers +10%. Mixed: +${fmt(S, pct(rev(S, biz), 0.05))} revenue, repeat customers +2%. Pan: −${fmt(S, pct(rev(S, biz), 0.12))} revenue, repeat customers −8%. You read the verdict when it lands.`
       : `A critic books a table next month and prints a verdict. Rave: +${fmt(S, pct(rev(S, biz), 0.25))} revenue that month, repeat customers +10%. Mixed: +${fmt(S, pct(rev(S, biz), 0.05))} revenue, repeat customers +2%. Pan: −${fmt(S, pct(rev(S, biz), 0.12))} revenue, repeat customers −8%. You read the verdict when it lands.`,
     available: (S, biz) => {
-      if (activeEffect(biz, 'food_invite_critic')) return { ok: false, reason: 'A critic is already booked, wait for the verdict.' };
+      if (activeEffect(biz, 'food_invite_critic')) return { ok: false, reason: 'A critic is already booked. Wait for the verdict.' };
       const cd = cooldownLeft(S, biz, 'food_invite_critic', 6);
       if (cd > 0) return { ok: false, reason: `Critics need time to forget you. Available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
@@ -603,7 +603,7 @@ const DEFS = [
     cost: (S, biz) => fruitCost(S, biz, 4000),
     effectText: (S, biz) => `A corner with real foot traffic. Near the mosque gate, the school, the market entrance: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months.`,
     available: (S, biz) => {
-      if (activeEffect(biz, 'fruit_better_corner')) return { ok: false, reason: 'You just moved the stall, the new corner is still paying off.' };
+      if (activeEffect(biz, 'fruit_better_corner')) return { ok: false, reason: 'You just moved the stall. The new corner is still paying off.' };
       const cd = cooldownLeft(S, biz, 'fruit_better_corner', 12);
       if (cd > 0) return { ok: false, reason: `You moved recently, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
@@ -712,7 +712,7 @@ const DEFS = [
     cost: (S, biz) => Math.max(1000, pct(capital(S, biz), stageCostFrac(startupStageOf(biz)))),
     effectText(S, biz) {
       const cur = startupStageOf(biz);
-      if (cur === 'launched') return 'The product is already launched, there is no next stage.';
+      if (cur === 'launched') return 'The product is already launched. There is no next stage.';
       const next = STARTUP_STAGES[stageIndex(biz) + 1];
       if (next === 'launched') return `Launch month: costs ${fmt(S, this.cost(S, biz))}. A launch can FLOP (25% chance). A flop means revenue ×0.35 for 6 months and repeat customers −10%. A hit means +20% revenue for 6 months and repeat customers +8%. Before launch, revenue stays near zero (×0.08) because the product is not selling yet.`;
       return `Move from ${STARTUP_STAGE_LABELS[cur]} to ${STARTUP_STAGE_LABELS[next]} for ${fmt(S, this.cost(S, biz))}. Revenue stays near zero (×0.08) until Launch.`;
@@ -720,7 +720,7 @@ const DEFS = [
     available: (S, biz) => {
       if (startupStageOf(biz) === 'launched') return { ok: false, reason: 'The product is already launched.' };
       const cd = cooldownLeft(S, biz, 'tech_advance_stage', 1);
-      if (cd > 0) return { ok: false, reason: 'One stage per month, the team is still building.' };
+      if (cd > 0) return { ok: false, reason: 'One stage per month. The team is still building.' };
       return { ok: true };
     },
     apply(S, biz, opts = {}) {
@@ -753,10 +753,10 @@ const DEFS = [
     cost: (S, biz) => Math.max(500, pct(pct(capital(S, biz), round.raiseFrac), 0.02)),
     effectText(S, biz) {
       const raise = pct(capital(S, biz), round.raiseFrac);
-      return `Investors put in ${fmt(S, raise)} cash, but you give away ${round.dilution}% of the company, your share falls from ${Math.round(biz.equityOwned ?? 100)}% to ${Math.max(0, Math.round(biz.equityOwned ?? 100) - round.dilution)}%. Legal fees ${fmt(S, this.cost(S, biz))}. The money funds growth: +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months, repeat customers +3%.`;
+      return `Investors put in ${fmt(S, raise)} cash, but you give away ${round.dilution}% of the company. Your share falls from ${Math.round(biz.equityOwned ?? 100)}% to ${Math.max(0, Math.round(biz.equityOwned ?? 100) - round.dilution)}%. Legal fees ${fmt(S, this.cost(S, biz))}. The money funds growth: +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months, repeat customers +3%.`;
     },
     available: (S, biz) => {
-      if (biz.fundingRounds?.[round.key]) return { ok: false, reason: `The ${round.label} is already raised, each round happens once.` };
+      if (biz.fundingRounds?.[round.key]) return { ok: false, reason: `The ${round.label} is already raised. Each round happens once.` };
       if (stageIndex(biz) < round.minStage) return { ok: false, reason: `The ${round.label} needs the product at ${STARTUP_STAGE_LABELS[STARTUP_STAGES[round.minStage]]} or later (now: ${STARTUP_STAGE_LABELS[startupStageOf(biz)]}).` };
       if ((biz.equityOwned ?? 100) - round.dilution < 5) return { ok: false, reason: 'You would own almost nothing left. No investor round is worth that.' };
       return { ok: true };
@@ -839,7 +839,7 @@ const DEFS = [
   {
     id: 'tech_paid_acquisition', group: 'tech', label: () => 'Run paid user acquisition',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.10)),
-    effectText: (S, biz) => `Ads and promos to buy users: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 3 months. The users may not stay, the lift ends after 3 months.`,
+    effectText: (S, biz) => `Ads and promos to buy users: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 3 months. The users may not stay. The lift ends after 3 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'tech_paid_acquisition')) return { ok: false, reason: 'A paid acquisition campaign is already running.' };
       const cd = cooldownLeft(S, biz, 'tech_paid_acquisition', 3);
@@ -863,9 +863,9 @@ const DEFS = [
   {
     id: 'consult_win_retainer', group: 'tech', label: () => 'Win a retainer client',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `One named client on a 6-month retainer: +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months. The risk is real, when the retainer ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `One named client on a 6-month retainer: +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months. The risk is real. When the retainer ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
-      if (biz.bigClient) return { ok: false, reason: `You already serve a retainer client (${biz.bigClient.org}), one at a time.` };
+      if (biz.bigClient) return { ok: false, reason: `You already serve a retainer client (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'consult_win_retainer', 3);
       if (cd > 0) return { ok: false, reason: `A retainer client just left, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
@@ -939,7 +939,7 @@ const DEFS = [
     cost: (S, biz) => Math.max(300, pct(costBase(S, biz), 0.02)),
     effectText: (S, biz) => `${biz?.typeId === 'cyber_cafe' ? 'The cheaper line costs' : biz?.typeId === 'video_rental' ? 'Cheaper tapes cost' : 'Cheap stock costs'} ${fmt(S, pct(costBase(S, biz), 0.15))} LESS a month for 3 months. But there is a 35% chance a bad batch lands next month: repeat customers −10% and −${fmt(S, pct(rev(S, biz), 0.08))} revenue that month. You are told which it was.`,
     available: (S, biz) => {
-      if (activeEffect(biz, 'retail_supplier_cheap') || activeEffect(biz, 'retail_supplier_reliable')) return { ok: false, reason: 'You already switched supplier recently, the current deal is still running.' };
+      if (activeEffect(biz, 'retail_supplier_cheap') || activeEffect(biz, 'retail_supplier_reliable')) return { ok: false, reason: 'You already switched supplier recently. The current deal is still running.' };
       return { ok: true };
     },
     apply(S, biz, opts = {}) {
@@ -958,7 +958,7 @@ const DEFS = [
     cost: (S, biz) => Math.max(300, pct(costBase(S, biz), 0.05)),
     effectText: (S, biz) => `${biz?.typeId === 'cyber_cafe' ? 'A fast, steady line, no dropouts:' : biz?.typeId === 'video_rental' ? 'Good tapes, no surprises:' : 'Good stock, no surprises:'} costs ${fmt(S, pct(costBase(S, biz), 0.05))} MORE a month for 3 months, but +${fmt(S, pct(rev(S, biz), 0.04))} revenue a month for 3 months because the quality sells, and repeat customers +3%.`,
     available: (S, biz) => {
-      if (activeEffect(biz, 'retail_supplier_cheap') || activeEffect(biz, 'retail_supplier_reliable')) return { ok: false, reason: 'You already switched supplier recently, the current deal is still running.' };
+      if (activeEffect(biz, 'retail_supplier_cheap') || activeEffect(biz, 'retail_supplier_reliable')) return { ok: false, reason: 'You already switched supplier recently. The current deal is still running.' };
       return { ok: true };
     },
     apply(S, biz) {
@@ -1025,13 +1025,13 @@ const DEFS = [
       }
       const buyPrice = pct(rev(S, biz), 0.40);
       if ((Number(S.money?.cash) || 0) < buyPrice) {
-        logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `The rare item at ${biz.name} was GENUINE, but you could not afford the ${fmt(S, buyPrice)} asking price, it went to someone else.`);
+        logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `The rare item at ${biz.name} was GENUINE, but you could not afford the ${fmt(S, buyPrice)} asking price. It went to someone else.`);
         return { ok: true, msg: `Genuine, but you could not afford the ${fmt(S, buyPrice)} asking price, so it went to someone else. You lost only the appraisal fee.`, promised: 'Nothing more, you could not afford to buy it.', promisedNumbers: { outcome: 'genuine-unaffordable', buyPrice } };
       }
       walletMove(S, -buyPrice, `${biz.name}: Bought a rare item to resell`, 'business');
       addSlice(S, biz, 'retail_appraise_rare', 'Rare item resale', { months: 1, monthlyRevenue: pct(rev(S, biz), 0.80) });
       biz.lastRareItem = { genuine: true, buyPrice, sellRevenue: pct(rev(S, biz), 0.80), year: S.year, month: S.month, text: `A genuine rare find, bought for ${fmt(S, buyPrice)} and sold next month for ${fmt(S, pct(rev(S, biz), 0.80))}.` };
-      logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `Bought a GENUINE rare item at ${biz.name} for ${fmt(S, buyPrice)}, it sells next month for +${fmt(S, pct(rev(S, biz), 0.80))} revenue.`);
+      logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `Bought a GENUINE rare item at ${biz.name} for ${fmt(S, buyPrice)}. It sells next month for +${fmt(S, pct(rev(S, biz), 0.80))} revenue.`);
       return { ok: true, msg: `Genuine! Bought for ${fmt(S, buyPrice)}, it sells next month for +${fmt(S, pct(rev(S, biz), 0.80))} revenue.`, promised: `+${fmt(S, pct(rev(S, biz), 0.80))} revenue next month.`, promisedNumbers: { outcome: 'genuine', buyPrice, revenueDelta: pct(rev(S, biz), 0.80), months: 1 } };
     }
   },
@@ -1197,7 +1197,7 @@ const DEFS = [
     cost: () => 0,
     effectText: () => 'Drop the premium or value pricing and go back to balanced prices. The current pricing effect ends next month.',
     available: (S, biz) => {
-      if (!activeEffect(biz, 'svc_price_premium') && !activeEffect(biz, 'svc_price_value')) return { ok: false, reason: 'Prices are already balanced, there is nothing to drop.' };
+      if (!activeEffect(biz, 'svc_price_premium') && !activeEffect(biz, 'svc_price_value')) return { ok: false, reason: 'Prices are already balanced. There is nothing to drop.' };
       return { ok: true };
     },
     apply(S, biz) {
@@ -1211,9 +1211,9 @@ const DEFS = [
   {
     id: 'svc_big_client', group: 'services', label: (S, biz) => biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'Win a clinic supply contract' : biz?.typeId === 'nursery_preschool' ? 'Win a company crèche-places deal' : biz?.typeId === 'pet_grooming' ? 'Win a kennel / breeder contract' : biz?.typeId === 'fashion_atelier' ? 'A boutique orders a collection' : biz?.typeId === 'wedding_planner' ? 'Book a full wedding season' : 'Take on a big client',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `${biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'One clinic signs a 6-month supply contract:' : biz?.typeId === 'nursery_preschool' ? 'One company books crèche places for its staff, a 6-month deal:' : biz?.typeId === 'pet_grooming' ? 'One kennel signs a 6-month grooming contract:' : biz?.typeId === 'fashion_atelier' ? 'One boutique orders a whole collection, a 6-month run:' : biz?.typeId === 'wedding_planner' ? 'One family books a full wedding season, a 6-month run:' : 'One named client, a 6-month term:'} +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months. The risk is real, when the term ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `${biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'One clinic signs a 6-month supply contract:' : biz?.typeId === 'nursery_preschool' ? 'One company books crèche places for its staff, a 6-month deal:' : biz?.typeId === 'pet_grooming' ? 'One kennel signs a 6-month grooming contract:' : biz?.typeId === 'fashion_atelier' ? 'One boutique orders a whole collection, a 6-month run:' : biz?.typeId === 'wedding_planner' ? 'One family books a full wedding season, a 6-month run:' : 'One named client, a 6-month term:'} +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months. The risk is real. When the term ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
-      if (biz.bigClient) return { ok: false, reason: `You already serve a big client (${biz.bigClient.org}), one at a time.` };
+      if (biz.bigClient) return { ok: false, reason: `You already serve a big client (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'svc_big_client', 3);
       if (cd > 0) return { ok: false, reason: `A big client just left, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
@@ -1299,7 +1299,7 @@ const DEFS = [
     cost: (S, biz) => Math.max(1000, pct(rev(S, biz), 0.05)),
     effectText: (S, biz) => `A named client signs a 12-month contract: +${fmt(S, pct(rev(S, biz), 0.25))} revenue a month for 12 months. But if you fail to deliver in a month, the penalty is charged for real, ${fmt(S, pct(rev(S, biz), 0.30))} that month, repeat customers −6%, and the contract ends. Failing is likely when you are short-staffed (under 2 staff) or the team is unhappy (average morale under 40); otherwise it is rare.`,
     available: (S, biz) => {
-      if (biz.activeContract) return { ok: false, reason: `You already hold a contract (${biz.activeContract.org}), one at a time.` };
+      if (biz.activeContract) return { ok: false, reason: `You already hold a contract (${biz.activeContract.org}). One at a time.` };
       return { ok: true };
     },
     apply(S, biz, opts = {}) {
@@ -1409,7 +1409,7 @@ const DEFS = [
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
     effectText: (S, biz) => `A developer hands you the exclusive listings for a whole compound, a 6-month contract: +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months. When the contract ends there is a 30% chance they move on, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
-      if (biz.bigClient) return { ok: false, reason: `You already hold an exclusive contract (${biz.bigClient.org}), one at a time.` };
+      if (biz.bigClient) return { ok: false, reason: `You already hold an exclusive contract (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'agency_exclusive_listings', 3);
       if (cd > 0) return { ok: false, reason: `A contract just ended, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
@@ -1483,7 +1483,7 @@ export function applyDecision(S, biz, decisionId, opts = {}) {
   const def = decisionDef(decisionId);
   if (!def) return { ok: false, msg: `Unknown business decision: ${decisionId}.`, promised: '' };
   if (!decisionIdsForBusiness(biz).includes(decisionId)) {
-    return { ok: false, msg: `${def.label(S, biz)} does not fit ${biz.name}, it is not one of this business's decisions.`, promised: '' };
+    return { ok: false, msg: `${def.label(S, biz)} does not fit ${biz.name}. It is not one of this business's decisions.`, promised: '' };
   }
   const av = def.available(S, biz);
   if (!av.ok) return { ok: false, msg: av.reason || 'That decision is not available right now.', promised: '' };
@@ -1502,8 +1502,8 @@ function resolveOneshot(S, biz, eff) {
   const forced = eff.data?.force || null;
   let out = { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0, text: '' };
   const criticWords = biz?.typeId === 'roastery_chain'
-    ? { rave: `The roast here is the best in the city, ${biz.name} knows its beans. Worth the trip.`, mixed: `Good beans, uneven brew, ${biz.name} is worth a visit, not a detour.`, pan: `Stale beans, tired cups, ${biz.name} needs to decide what it is.` }
-    : { rave: `The best table in the city, ${biz.name} cooks like it means it. Book ahead.`, mixed: `Solid cooking, uneven service, ${biz.name} is worth a visit, not a detour.`, pan: `Tired food, tired room, ${biz.name} needs to decide what it is.` };
+    ? { rave: `The roast here is the best in the city. ${biz.name} knows its beans. Worth the trip.`, mixed: `Good beans, uneven brew. ${biz.name} is worth a visit, not a detour.`, pan: `Stale beans, tired cups. ${biz.name} needs to decide what it is.` }
+    : { rave: `The best table in the city. ${biz.name} cooks like it means it. Book ahead.`, mixed: `Solid cooking, uneven service. ${biz.name} is worth a visit, not a detour.`, pan: `Tired food, tired room. ${biz.name} needs to decide what it is.` };
   if (eff.decisionId === 'food_invite_critic') {
     const verdict = forced === 'rave' ? 'rave' : forced === 'pan' ? 'pan' : forced === 'mixed' ? 'mixed'
       : (rand(S) < 0.4 ? 'rave' : rand(S) < 0.67 ? 'mixed' : 'pan');
@@ -1523,13 +1523,13 @@ function resolveOneshot(S, biz, eff) {
       : (rand(S) < 0.25 ? 'win' : rand(S) < 0.6 ? 'place' : 'lose');
     if (result === 'win') {
       out = { revenueDelta: pct(r, 0.30), costDelta: 0, repeatRateDelta: 0.12,
-        text: `WINNERS! ${biz.name} took first place, the trophy is in the window and the phone will not stop. Revenue +${fmt(S, pct(r, 0.30))} this month, repeat customers +12%.` };
+        text: `WINNERS! ${biz.name} took first place. The trophy is in the window and the phone will not stop. Revenue +${fmt(S, pct(r, 0.30))} this month, repeat customers +12%.` };
     } else if (result === 'place') {
       out = { revenueDelta: pct(r, 0.10), costDelta: 0, repeatRateDelta: 0.05,
-        text: `${biz.name} placed in the competition, no trophy, but the judges named the ${biz?.typeId === 'bakery' ? 'baking' : biz?.typeId === 'roastery_chain' ? 'coffee' : 'cooking'}. Revenue +${fmt(S, pct(r, 0.10))} this month, repeat customers +5%.` };
+        text: `${biz.name} placed in the competition. No trophy, but the judges named the ${biz?.typeId === 'bakery' ? 'baking' : biz?.typeId === 'roastery_chain' ? 'coffee' : 'cooking'}. Revenue +${fmt(S, pct(r, 0.10))} this month, repeat customers +5%.` };
     } else {
       out = { revenueDelta: 0, costDelta: 0, repeatRateDelta: -0.03,
-        text: `${biz.name} went out in the first round of the competition. No extra revenue, repeat customers −3%, the regulars noticed.` };
+        text: `${biz.name} went out in the first round of the competition. No extra revenue, repeat customers −3%. The regulars noticed.` };
     }
     biz.lastCompetitionResult = { outcome: result, year: S.year, month: S.month, text: out.text };
   } else if (eff.decisionId === 'retail_supplier_cheap') {
@@ -1606,7 +1606,7 @@ export function applyDecisionEffects(S, biz) {
         costDelta += penalty;
         repeatRateDelta += -0.06;
         const org = eff.data?.org || 'the client';
-        const text = `${biz.name} FAILED to deliver on the ${org} contract, the ${fmt(S, penalty)} penalty was charged this month, repeat customers −6%, and the contract is over.`;
+        const text = `${biz.name} FAILED to deliver on the ${org} contract. The ${fmt(S, penalty)} penalty was charged this month, repeat customers −6%, and the contract is over.`;
         biz.activeContract = null;
         logDecision(S, biz, eff.decisionId, eff.label, text);
         notes.push(text);
@@ -1638,7 +1638,7 @@ export function applyDecisionEffects(S, biz) {
       } else {
         eff.monthsLeft = 6;
         eff.termEndMonth = now + 6;
-        const text = `${org} renewed for another 6 months, the big client stays.`;
+        const text = `${org} renewed for another 6 months. The big client stays.`;
         logDecision(S, biz, eff.decisionId, eff.label, text);
         notes.push(text);
       }
@@ -1646,7 +1646,7 @@ export function applyDecisionEffects(S, biz) {
     }
     if (eff.kind === 'contract' && (eff.monthsLeft || 0) <= 0) {
       const org = eff.data?.org || 'the client';
-      const text = `The ${org} contract ran its full 12 months and ended cleanly, every delivery made.`;
+      const text = `The ${org} contract ran its full 12 months and ended cleanly. Every delivery made.`;
       biz.activeContract = null;
       logDecision(S, biz, eff.decisionId, eff.label, text);
       notes.push(text);

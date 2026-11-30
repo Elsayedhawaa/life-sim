@@ -348,7 +348,7 @@ export function worldSummaryLine(S, countryId) {
   const cObj = getCountry(cid);
   const ratePct = (st.policyRate * 100).toFixed(1);
   if (!st.activeEvents.length) {
-    return `The world is quiet for ${cObj.name} right now, the property market is ${st.state}, and the central bank rate is ${ratePct}%.`;
+    return `The world is quiet for ${cObj.name} right now. The property market is ${st.state}, and the central bank rate is ${ratePct}%.`;
   }
   const names = st.activeEvents.map((e) => e.name).join(', ');
   return `${names}, the property market in ${cObj.name} is ${st.state}, and the central bank rate is ${ratePct}%.`;

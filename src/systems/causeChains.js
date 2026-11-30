@@ -41,7 +41,7 @@ export function vitalCauseRows(S, key) {
     if (p.age < 38 && conds.length === 0 && p.vitals.health < 92) {
       rows.push({ label: 'Your age', detail: `At ${p.age} with no medical conditions your body still recovers on its own. About +2 a year.` });
     } else if (p.age < 50) {
-      rows.push({ label: 'Your age', detail: `At ${p.age} the body holds its own, no age decline yet, and no youth recovery either.` });
+      rows.push({ label: 'Your age', detail: `At ${p.age} the body holds its own. No age decline yet, and no youth recovery either.` });
     } else {
       rows.push({ label: 'Your age', detail: `From 50 the body wears down each year. Your fitness (${fit}) sets how fast, fit people lose health about half as fast as frail ones.` });
     }
@@ -59,7 +59,7 @@ export function vitalCauseRows(S, key) {
     const spouse = S.marriage?.spouseId ? S.people?.[S.marriage.spouseId] : null;
     if (spouse?.alive !== false && spouse) {
       const aff = spouse.rel?.affection ?? 50;
-      rows.push({ label: 'Your marriage', detail: aff >= 70 ? `${spouse.firstName} is close to you (${Math.round(aff)}% affection), a daily source of happiness.` : aff >= 40 ? `Things with ${spouse.firstName} are steady (${Math.round(aff)}% affection).` : `The distance between you and ${spouse.firstName} (${Math.round(aff)}% affection) wears on you.` });
+      rows.push({ label: 'Your marriage', detail: aff >= 70 ? `${spouse.firstName} is close to you (${Math.round(aff)}% affection). A daily source of happiness.` : aff >= 40 ? `Things with ${spouse.firstName} are steady (${Math.round(aff)}% affection).` : `The distance between you and ${spouse.firstName} (${Math.round(aff)}% affection) wears on you.` });
     }
     if (S.career?.employed && S.career.job?.workMode === 'overtime') {
       rows.push({ label: 'Your work', detail: 'Overtime pays more but strains your mood and body.' });
@@ -74,7 +74,7 @@ export function vitalCauseRows(S, key) {
   if (key === 'smarts') {
     const edu = p.education?.degree || S.education?.degree;
     if (edu) rows.push({ label: 'Your education', detail: `${edu}, formal study built the base.` });
-    else if ((p.age ?? 99) < 18 && S.education?.schoolName) rows.push({ label: 'Your education', detail: `You are still at school (${S.education.schoolName}), this is where smarts grow fastest.` });
+    else if ((p.age ?? 99) < 18 && S.education?.schoolName) rows.push({ label: 'Your education', detail: `You are still at school (${S.education.schoolName}). This is where smarts grow fastest.` });
     else rows.push({ label: 'Your education', detail: 'No finished degree, smarts grow slowly from books, courses and work.' });
     rows.push({ label: 'Your habits', detail: 'Reading and evening courses grow it; it rarely falls.' });
   }
@@ -86,7 +86,7 @@ export function vitalCauseRows(S, key) {
     if (debt > 0) rows.push({ label: 'Debt', detail: `${formatMoney(debt, S.country)} outstanding, owing money keeps stress up.` });
     if (S.career?.employed && S.career.job?.workMode === 'overtime') rows.push({ label: 'Your work', detail: 'Overtime hours raise stress month by month.' });
     if (!S.career?.employed && !S.career?.retired && (p.age ?? 0) >= 18 && !S.education?.schoolId) rows.push({ label: 'No work', detail: 'Having no income of your own keeps stress up.' });
-    if (stress < 30) rows.push({ label: 'Right now', detail: 'Little is pressing on you, a steady routine and no heavy debts keep stress low.' });
+    if (stress < 30) rows.push({ label: 'Right now', detail: 'Little is pressing on you. A steady routine and no heavy debts keep stress low.' });
   }
   return rows;
 }
@@ -141,7 +141,7 @@ export function relationshipCauseRows(S, p) {
   else if (gap <= 2) rows.push({ label: 'In touch', detail: 'You have been in touch recently. Contact keeps the bond warm.' });
   const aff = p.rel.affection ?? 50;
   rows.push({ label: 'The bond', detail: aff >= 70 ? `${p.firstName} is one of your closest people (${Math.round(aff)}% affection).` : aff >= 40 ? `The bond with ${p.firstName} is steady (${Math.round(aff)}% affection).` : `The bond with ${p.firstName} has worn thin (${Math.round(aff)}% affection).` });
-  if ((p.rel.resentment || 0) > 10) rows.push({ label: 'Resentment', detail: `${p.firstName} holds something against you (${Math.round(p.rel.resentment)}% resentment), an apology can clear it.` });
+  if ((p.rel.resentment || 0) > 10) rows.push({ label: 'Resentment', detail: `${p.firstName} holds something against you (${Math.round(p.rel.resentment)}% resentment). An apology can clear it.` });
   for (const m of (p.rel.memories || []).slice(0, 3)) {
     rows.push({ label: String(m.year), detail: m.summary });
   }

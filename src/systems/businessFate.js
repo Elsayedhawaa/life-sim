@@ -453,7 +453,7 @@ function rawBiggerHouseScene(S, biz, spouse) {
              household is hunting for a bigger home, for which
              business, and since when. */
           st.fateHouseHunt = { bizId: biz.id, bizName: biz.name, year: st.year, month: st.month };
-          recordJournal(st, `Agreed with ${first} to start looking for a bigger house, ${biz.name} is earning enough to afford it now.`, 'relationship');
+          recordJournal(st, `Agreed with ${first} to start looking for a bigger house. ${biz.name} is earning enough to afford it now.`, 'relationship');
         },
       },
       {
@@ -509,7 +509,7 @@ function rawBiggerLoanScene(S, biz) {
       {
         label: 'Turn it down, grow on your own money',
         effect: (st) => {
-          recordJournal(st, `Turned down the bank's ${formatMoney(amount, st.country)} growth loan for ${biz.name}, the business grows on its own money, not borrowed money.`, 'money');
+          recordJournal(st, `Turned down the bank's ${formatMoney(amount, st.country)} growth loan for ${biz.name}. The business grows on its own money, not borrowed money.`, 'money');
         },
       },
     ],
@@ -541,7 +541,7 @@ function rawRivalScene(S, biz) {
         label: 'Hold your prices, your regulars will stay (−4% repeat customers)',
         effect: (st) => {
           biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) - 0.04, 0, 1);
-          recordJournal(st, `Held prices at ${biz.name} while the copycat undercuts you, the margin stays, but some regulars drift to the cheaper shop.`, 'business');
+          recordJournal(st, `Held prices at ${biz.name} while the copycat undercuts you. The margin stays, but some regulars drift to the cheaper shop.`, 'business');
         },
       },
     ],

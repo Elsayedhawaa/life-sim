@@ -951,7 +951,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                 walletMove(st, -flightBack, `Holiday visit flight to ${getCountry(st.homeCountry).name}`, 'family');
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 14);
                 if (mom && mom.alive) rememberDeed(st, mom, 'visited', 'Surprised the family for the holidays.', { affection: 14 });
-                recordJournal(st, `You walked through the front door in ${getCountry(st.homeCountry).name} unannounced, your family erupted in cheers.`, 'relationship');
+                recordJournal(st, `You walked through the front door in ${getCountry(st.homeCountry).name} unannounced. Your family erupted in cheers.`, 'relationship');
               }
             },
             {
@@ -1011,7 +1011,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                 walletMove(st, -clubFee, `Youth club & enrichment for ${child.firstName}`, 'family');
                 child.vitals.smarts = clamp(child.vitals.smarts + 8);
                 rememberDeed(st, child, 'supported_crisis', 'Cheered from the sidelines and backed their talent.', { affection: 14, respect: 10 });
-                recordJournal(st, `Backed ${child.firstName}’s talent and cheered from the stands, their confidence soared.`, 'family');
+                recordJournal(st, `Backed ${child.firstName}’s talent and cheered from the stands. Their confidence soared.`, 'family');
               }
             },
             {
@@ -1053,7 +1053,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                 } else {
                   const salvage = Math.round(stake * 0.55);
                   walletMove(st, salvage, `Partial salvage from delayed shipment`, 'investment');
-                  recordJournal(st, `Customs delays ate into ${pitcher.firstName}’s shipment deal, you recovered ${formatMoney(salvage, st.country)} of your ${formatMoney(stake, st.country)}.`, 'money');
+                  recordJournal(st, `Customs delays ate into ${pitcher.firstName}’s shipment deal. You recovered ${formatMoney(salvage, st.country)} of your ${formatMoney(stake, st.country)}.`, 'money');
                 }
               }
             },
@@ -1189,7 +1189,7 @@ export function restoreCuratedLifeScene(S,saved){
 export function buildBurnoutScene(S,{stageId,stageTitle,fee:originalFee,country:originalCountry}={}){
  if(!stageId||!stageTitle)return null;
  const fee=originalFee??Math.round(eraLocalCost(getCountry(S.country).healthcare.checkup2026*2,S.country,S.year)),country=originalCountry||S.country;
- return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counseling session. Mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));recordJournalCapped(st,'work_pace_reset',['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.','You cut back your hours for a while and said yes to some help.','You stepped back from the pace you were keeping and took the support.'],'health',3);}},{label:'Counseling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counseling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournal(st,'You paid for a counseling session. It helps, but it is not a cure.','health');}}]};
+ return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counseling session. Mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));recordJournalCapped(st,'work_pace_reset',['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.','You cut back your hours for a while and said yes to some help.','You stepped back from the pace you were keeping and took the support.'],'health',3);}},{label:'Counseling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counseling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournalCapped(st,'counseling_session',['You paid for a counseling session. It helps, but it is not a cure.','You booked a counseling session. It eased things without fixing them.','A counseling session took some of the weight off. It is support, not a cure.','You sat through a counseling session and came out a little lighter.'],'health',3);}}]};
 }
 export function restoreBurnoutScene(S,saved){return saved?.burnoutSnapshot?buildBurnoutScene(S,saved.burnoutSnapshot):null;}
 

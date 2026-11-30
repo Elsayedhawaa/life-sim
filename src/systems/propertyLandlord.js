@@ -337,7 +337,7 @@ export function tickLandlordMonth(S, prop) {
     if (d.status === 'cheap-fixed' && rand(S) < 0.5) {
       d.status = 'open';
       d.costLocal = Math.round(d.costLocal * 0.9);
-      recordJournal(S, `The cheap fix on ${d.label.toLowerCase()} at ${prop.name} has failed, it needs doing properly this time (${formatMoney(d.costLocal, S.country)}).`, 'housing');
+      recordJournal(S, `The cheap fix on ${d.label.toLowerCase()} at ${prop.name} has failed. It needs doing properly this time (${formatMoney(d.costLocal, S.country)}).`, 'housing');
     }
   }
 
@@ -358,7 +358,7 @@ export function tickLandlordMonth(S, prop) {
       L.deposit.held = false;
       L.deposit.returnedLocal = remainder;
       L.deposit.keptLocal = covered;
-      recordJournal(S, `The court evicted ${t.name} from ${prop.name} after ${t.eviction.months} months. The deposit covered ${formatMoney(covered, S.country)} of ${formatMoney(arrears, S.country)} owed in rent; the rest is gone. The flat is empty, find a new tenant.`, 'money');
+      recordJournal(S, `The court evicted ${t.name} from ${prop.name} after ${t.eviction.months} months. The deposit covered ${formatMoney(covered, S.country)} of ${formatMoney(arrears, S.country)} owed in rent; the rest is gone. The flat is empty. Find a new tenant.`, 'money');
       L.tenant = null;
       L.voidMonths = 0;
       L.lease = { termMonths: 12, monthsLeft: 12, count: L.lease.count, renewalOffered: false };
@@ -376,7 +376,7 @@ export function tickLandlordMonth(S, prop) {
     queueScene(S, decorateLandlordScene(S, {
       key: `tenant_job_${prop.id}_${S.year}_${S.month}`,
       category: 'money',
-      title: `Your tenant lost their job, ${prop.name}`,
+      title: `Your tenant lost their job. ${prop.name}`,
       text: `${t.name} (${t.jobTitle} at ${t.employer}) lost their job and cannot pay the ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} monthly rent in full. They owe nothing yet, but next month's rent will fall short. Giving them time costs you the shortfall each month; eviction costs ${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country).costRentMonths), S.country)} in court costs and takes ${evictionLawFor(prop.country || S.country).noticeMonths + evictionLawFor(prop.country || S.country).courtMonths} months, during which they pay nothing.`,
       choices: [
         { label: 'Give them 3 months to find work (they pay what they can; you cover the shortfall)', effect: () => giveTenantTime(S, prop.id) },
@@ -449,7 +449,7 @@ export function tickLandlordMonth(S, prop) {
     };
     L.damage.push(dmg);
     prop.conditionPct = Math.max(25, (prop.conditionPct ?? 100) - spec.condHit);
-    recordJournal(S, `Something broke at ${prop.name}: ${spec.label.toLowerCase()}. A proper fix costs ${formatMoney(costLocal, S.country)}, fix it now, fix it cheaply and risk it breaking again, or ignore it and risk losing ${t.name}.`, 'housing');
+    recordJournal(S, `Something broke at ${prop.name}: ${spec.label.toLowerCase()}. A proper fix costs ${formatMoney(costLocal, S.country)}. Fix it now, fix it cheaply and risk it breaking again, or ignore it and risk losing ${t.name}.`, 'housing');
     queueScene(S, decorateLandlordScene(S, {
       key: `damage_${prop.id}_${dmg.id}`,
       category: 'money',
@@ -549,7 +549,7 @@ export function giveTenantTime(S, propId) {
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
   if (!L.tenant) return { ok: false, msg: 'There is no tenant at this property.' };
-  if (!L.tenant.jobLost) return { ok: false, msg: `${L.tenant.name} has a job, there is nothing to give them time for.` };
+  if (!L.tenant.jobLost) return { ok: false, msg: `${L.tenant.name} has a job. There is nothing to give them time for.` };
   L.tenant.graceMonthsLeft = 3;
   L.tenant.relationship = clamp(L.tenant.relationship + 10);
   recordJournal(S, `You gave ${L.tenant.name} 3 months to find new work at ${prop.name}. They will pay what they can meanwhile, and the shortfall comes out of your pocket.`, 'money');
@@ -600,7 +600,7 @@ export function endTenancy(S, prop, reason = 'left') {
 
   if (total <= 0) {
     if (depositLocal > 0) {
-      walletMove(S, -depositLocal, `Deposit returned to ${name}, ${prop.name} left in good order`, 'housing');
+      walletMove(S, -depositLocal, `Deposit returned to ${name}. ${prop.name} left in good order`, 'housing');
       L.deposit.held = false;
       L.deposit.returnedLocal = depositLocal;
     }
@@ -640,7 +640,7 @@ export function settleDeposit(S, propId, choice) {
     st.totalLocal=Math.min(Math.max(0,st.totalLocal||0),Math.max(0,st.depositLocal||0));
     st.remainderLocal=Math.max(0,st.depositLocal-st.totalLocal);
     if (st.remainderLocal > 0) {
-      walletMove(S, -st.remainderLocal, `Deposit returned to ${st.tenantName} after deductions, ${prop.name}`, 'housing');
+      walletMove(S, -st.remainderLocal, `Deposit returned to ${st.tenantName} after deductions. ${prop.name}`, 'housing');
     }
     L.deposit.held = false;
     L.deposit.keptLocal = st.totalLocal;
@@ -651,7 +651,7 @@ export function settleDeposit(S, propId, choice) {
   }
   if (choice === 'return') {
     if (st.depositLocal > 0) {
-      walletMove(S, -st.depositLocal, `Deposit returned in full to ${st.tenantName}, ${prop.name}`, 'housing');
+      walletMove(S, -st.depositLocal, `Deposit returned in full to ${st.tenantName}. ${prop.name}`, 'housing');
     }
     L.deposit.held = false;
     L.deposit.returnedLocal = st.depositLocal;
@@ -696,7 +696,7 @@ export function fixDamage(S, propId, damageId, mode) {
     d.status = 'cheap-fixed';
     prop.conditionPct = clamp((prop.conditionPct ?? 100) + 1, 0, 100);
     recordJournal(S, `Patched ${d.label.toLowerCase()} at ${prop.name} cheaply (${formatMoney(cheapCost, S.country)}). It may break again.`, 'housing');
-    return { ok: true, msg: `Patched cheaply for ${formatMoney(cheapCost, S.country)}, it may break again.` };
+    return { ok: true, msg: `Patched cheaply for ${formatMoney(cheapCost, S.country)}. It may break again.` };
   }
   /* ignore */
   d.status = 'ignored';
@@ -741,7 +741,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
       t.relationship = clamp(t.relationship - 5);
-      recordJournal(S, `${t.name} accepted a ${pct}% rent rise on ${prop.name}, now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month for another 12 months.`, 'money');
+      recordJournal(S, `${t.name} accepted a ${pct}% rent rise on ${prop.name}. Now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month for another 12 months.`, 'money');
       return { ok: true, outcome: 'accepted', pct, msg: `${t.name} accepted the ${pct}% rise, ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.` };
     }
     if (rand(S) < 0.5) {
@@ -750,7 +750,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
       t.relationship = clamp(t.relationship - 3);
-      recordJournal(S, `${t.name} pushed back on the ${pct}% rise at ${prop.name} and you met halfway at ${halfPct}%, now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
+      recordJournal(S, `${t.name} pushed back on the ${pct}% rise at ${prop.name} and you met halfway at ${halfPct}%. Now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
       return { ok: true, outcome: 'negotiated', pct: halfPct, msg: `${t.name} negotiated you down to ${halfPct}%, ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.` };
     }
     const name = t.name;
@@ -796,7 +796,7 @@ export function settleDepositOnSale(S, prop, saleNote) {
       .reduce((a, d) => a + d.costLocal, 0);
     kept = Math.min(deductions, L.deposit.amountLocal);
     returned = Math.max(0, L.deposit.amountLocal - kept);
-    if (returned > 0) walletMove(S, -returned, `Deposit returned to ${name}, ${prop.name} ${saleNote}`, 'housing');
+    if (returned > 0) walletMove(S, -returned, `Deposit returned to ${name}. ${prop.name} ${saleNote}`, 'housing');
     L.deposit.held = false;
     L.deposit.keptLocal = kept;
     L.deposit.returnedLocal = returned;
@@ -837,7 +837,7 @@ export function maintainProperty(S, propId) {
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
   const conditionPct = prop.conditionPct ?? 100;
-  if (conditionPct >= 98) return { ok: false, msg: `${prop.name} is in good shape, nothing to maintain yet.` };
+  if (conditionPct >= 98) return { ok: false, msg: `${prop.name} is in good shape. Nothing to maintain yet.` };
   const cost = Math.max(250, Math.round((Number(prop.valueLocal) || 0) * 0.008));
   if ((Number(S.money?.cash) || 0) < cost) {
     return { ok: false, msg: `Maintenance on ${prop.name} costs ${formatMoney(cost, S.country)} (wear and tear, condition +10), not enough cash.` };

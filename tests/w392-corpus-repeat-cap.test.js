@@ -1,0 +1,24 @@
+// v388: corpus run. Journal lines are drained after every turn (the journal itself is capped at 350,
+// so reading it at the end would hide repeats). Two policies: first-choice and random choices.
+// No journal string may fire more than 3 times in one life, except the yearly ledger lines that
+// carry that year's real figures or a named person (pay review, rent review, tuition, promotion
+// answers, relationship drift) which occur at most once per year.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+const LEDGER = /^(Annual pay review at|Rent is reviewed yearly|Your parents paid another year of tuition|You and .* are drifting apart|.{1,30} has gone quiet|You called .* after about|You rang .* after about|After about # years|It has been about)/;
+const C = ['egy', 'usa', 'gbr', 'deu', 'ind', 'bra', 'jpn', 'fra', 'can', 'aus', 'tur', 'uae'];
+let rs = 12345; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
+const bad = [];
+for (const POL of ['fix', 'rnd']) C.forEach((c, i) => {
+  const S = createNewLifeState({ seed: (POL === 'rnd' ? 9500 : 9000) + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' }); ensureExtendedState(S); S.pacing = 'monthly';
+  const per = new Map(); let lastId = null;
+  const drain = () => { const out = []; for (const e of S.journal) { if (e.id === lastId) break; out.push(e); } if (S.journal[0]) lastId = S.journal[0].id; for (const e of out) { const k = String(e.text || '').replace(/[\d,.]+/g, '#').slice(0, 80); per.set(k, (per.get(k) || 0) + 1); } };
+  for (let g = 0; g < 900 && S.player.age < 70 && !S.gameOver; g++) {
+    if (S.activeScene) { try { resolveActiveSceneChoice(S, POL === 'rnd' ? Math.floor(rnd() * (S.activeScene.choices?.length || 1)) : (i % 3 ? 0 : (g % 2))); } catch (e) { S.activeScene = null; } } else advanceSingleTurn(S);
+    drain();
+  }
+  for (const [k, n] of per) if (n > 3 && !LEDGER.test(k)) bad.push(`${POL} ${c}: x${n} ${k}`);
+});
+assert.equal(bad.length, 0, 'journal lines fired more than 3 times in a life:\n' + bad.join('\n'));
+console.log('w392 ok');

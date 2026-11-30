@@ -1311,7 +1311,7 @@ export function renderArchitecturalFloorplanSvg(
         <text x="14" y="3" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="${inkSub}">${isRoof ? 'Roof plan · No cut through the rooms · Diagram only' : 'Cut at 1.2 m above the floor · Diagram only'}</text>
       </g>
 
-      <!-- Slim side block: plan name, floor, scale, view, no room list here any more -->
+      <!-- Slim side block: plan name, floor, scale, view. No room list here any more -->
       <g transform="translate(734, 12)">
         <rect x="0" y="0" width="174" height="512" fill="${cardBg}" stroke="${inkMain}" stroke-width="1.6"/>
 

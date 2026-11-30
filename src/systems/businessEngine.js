@@ -1000,7 +1000,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   S.career.businesses.push(biz);
   syncBusinessMirror(S);
   const hoursNote = managerOpt
-    ? `run by ${managerOpt.name} (${formatMoney(managerOpt.wage, S.country)}/month, none of your hours)`
+    ? `run by ${managerOpt.name} (${formatMoney(managerOpt.wage, S.country)}/month. None of your hours)`
     : mode === 'full_time'
       ? 'full-time, about 40 hours a week'
       : 'part-time, 18 hours a week (revenue ×0.6; alongside a job your performance falls)';
@@ -1404,6 +1404,6 @@ export function regulariseBusinessOwnership(S, bizId) {
   biz.familyCoOwners = (biz.familyCoOwners || []).filter(c => c.personId !== biz.registeredOwnerId);
   biz.equityOwned = Math.min(100, (biz.equityOwned ?? 49) + 51);
   biz.registeredOwnerId = null;
-  recordJournal(S, `${owner ? (owner.fullName || owner.firstName) : 'Your family member'} signed ${biz.name} over to you, your residency is valid now, so the registration moves into your name.`, 'business');
+  recordJournal(S, `${owner ? (owner.fullName || owner.firstName) : 'Your family member'} signed ${biz.name} over to you. Your residency is valid now, so the registration moves into your name.`, 'business');
   return { ok: true, msg: `${biz.name} is now registered in your name.` };
 }

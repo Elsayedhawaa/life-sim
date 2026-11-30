@@ -131,7 +131,7 @@ export const BUSINESS_EVENTS = [
             effect: (st) => {
               const b = firstBiz(st); if (!b) return;
               if (chance(st, 0.6)) {
-                walletMove(st, fee, `Signing fee from a big client, ${b.name}`, 'business');
+                walletMove(st, fee, `Signing fee from a big client: ${b.name}`, 'business');
                 shiftRevenue(b, 1.25); shiftRepeatRate(b, 0.04);
                 recordJournal(st, `You held out and the big client paid a ${formatMoney(fee, st.country)} signing fee to ${b.name}, and revenue up 25%.`, 'business');
               } else {
@@ -147,7 +147,7 @@ export const BUSINESS_EVENTS = [
               const b = firstBiz(st); if (!b) return;
               shiftRepeatRate(b, 0.02);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
-              recordJournal(st, `You turned down the big client, ${b.name} is not ready for that volume yet, and saying so honestly earned respect.`, 'business');
+              recordJournal(st, `You turned down the big client. ${b.name} is not ready for that volume yet, and saying so honestly earned respect.`, 'business');
             },
           },
         ],
@@ -231,7 +231,7 @@ export const BUSINESS_EVENTS = [
                 recordJournal(st, `You could not afford the counter-offer (${formatMoney(amt, st.country)}), so ${name} left ${b.name}. The team felt it.`, 'business');
                 return;
               }
-              walletMove(st, -amt, `Counter-offer to keep a key employee, ${b.name}`, 'business');
+              walletMove(st, -amt, `Counter-offer to keep a key employee: ${b.name}`, 'business');
               if (e) { e.wageLocal = Math.round(Number(e.wageLocal || 0) * 1.2); e.morale = clamp(Number(e.morale ?? 60) + 10); }
               shiftTeamMorale(b, 5);
               recordJournal(st, `You paid ${formatMoney(amt, st.country)} to keep ${keyEmployeeName(b)} at ${b.name}, with a 20% raise. The team noticed.`, 'business');
@@ -300,7 +300,7 @@ export const BUSINESS_EVENTS = [
                 recordJournal(st, `You could not afford to out-spend the rival (${formatMoney(amt, st.country)}), so ${b.name} lost ground, revenue down 12%.`, 'business');
                 return;
               }
-              walletMove(st, -amt, `Outfitting to beat a new competitor, ${b.name}`, 'business');
+              walletMove(st, -amt, `Outfitting to beat a new competitor: ${b.name}`, 'business');
               shiftRevenue(b, 1.05); shiftRepeatRate(b, 0.08);
               recordJournal(st, `You spent ${formatMoney(amt, st.country)} making ${b.name} clearly better than the rival next door. Revenue up 5%, and more customers come back.`, 'business');
             },
@@ -357,7 +357,7 @@ export const BUSINESS_EVENTS = [
                 recordJournal(st, `You wanted an accountant for the tax inspection of ${b.name} but could not afford one (${formatMoney(amt, st.country)}), so you faced the inspectors alone.`, 'business');
                 return;
               }
-              walletMove(st, -amt, `Accountant for a tax inspection, ${b.name}`, 'business');
+              walletMove(st, -amt, `Accountant for a tax inspection: ${b.name}`, 'business');
               shiftRepeatRate(b, 0.02);
               recordJournal(st, `Your accountant handled the tax inspection of ${b.name} for ${formatMoney(amt, st.country)}. Clean books, clean result.`, 'business');
             },
@@ -368,13 +368,13 @@ export const BUSINESS_EVENTS = [
               const b = firstOldBiz(st); if (!b) return;
               if (chance(st, 0.5)) {
                 const amt = Math.round(revOf(b) * 3);
-                walletMove(st, -amt, `Tax fine after an inspection, ${b.name}`, 'business');
+                walletMove(st, -amt, `Tax fine after an inspection: ${b.name}`, 'business');
                 shiftRepeatRate(b, -0.1);
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 10);
                 recordJournal(st, `The inspectors found the hidden records at ${b.name} and fined you ${formatMoney(amt, st.country)}. Customers stay away after that.`, 'business');
               } else {
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
-                recordJournal(st, `You hid the messy records and the inspectors never looked twice at ${b.name}. You got away with it, this time.`, 'business');
+                recordJournal(st, `You hid the messy records and the inspectors never looked twice at ${b.name}. You got away with it. This time.`, 'business');
               }
             },
           },
@@ -466,7 +466,7 @@ export const BUSINESS_EVENTS = [
               const b = firstPremisesBiz(st); if (!b) return;
               const amt = Math.round(Number(b.capitalInvested || revOf(b) * 6) * 0.15);
               const stockLoss = Math.round(revOf(b) * 0.2);
-              walletMove(st, -stockLoss, `Stock lost in a fire, ${b.name}`, 'business');
+              walletMove(st, -stockLoss, `Stock lost in a fire: ${b.name}`, 'business');
               if (st.money.cash < amt) {
                 b.premises.conditionPct = Math.max(5, Math.round(Number(b.premises.conditionPct ?? 90) - 30));
                 shiftRevenue(b, 0.9); shiftRepeatRate(b, -0.03);
@@ -484,9 +484,9 @@ export const BUSINESS_EVENTS = [
               const b = firstPremisesBiz(st); if (!b) return;
               const stockLoss = Math.round(revOf(b) * 0.2);
               const patch = Math.round(Number(b.capitalInvested || revOf(b) * 6) * 0.05);
-              walletMove(st, -stockLoss, `Stock lost in a fire, ${b.name}`, 'business');
+              walletMove(st, -stockLoss, `Stock lost in a fire: ${b.name}`, 'business');
               if (st.money.cash >= patch) {
-                walletMove(st, -patch, `Patch-up repairs after a fire, ${b.name}`, 'business');
+                walletMove(st, -patch, `Patch-up repairs after a fire: ${b.name}`, 'business');
                 b.premises.conditionPct = Math.max(5, Math.min(60, Math.round(Number(b.premises.conditionPct ?? 90) - 15)));
               } else {
                 b.premises.conditionPct = Math.max(5, Math.round(Number(b.premises.conditionPct ?? 90) - 30));
@@ -500,7 +500,7 @@ export const BUSINESS_EVENTS = [
             effect: (st) => {
               const b = firstPremisesBiz(st); if (!b) return;
               const stockLoss = Math.round(revOf(b) * 0.2);
-              walletMove(st, -stockLoss, `Stock lost in a fire, ${b.name}`, 'business');
+              walletMove(st, -stockLoss, `Stock lost in a fire: ${b.name}`, 'business');
               b.premises.conditionPct = Math.max(5, Math.round(Number(b.premises.conditionPct ?? 90) - 30));
               shiftRevenue(b, 0.9); shiftRepeatRate(b, -0.03);
               recordJournal(st, `You left ${b.name} damaged after the fire and kept trading. Revenue down 10%, the place looks it.`, 'business');
@@ -536,7 +536,7 @@ export const BUSINESS_EVENTS = [
             effect: (st) => {
               const b = firstBiz(st); if (!b) return;
               const disc = Math.round(revOf(b) * 0.02);
-              walletMove(st, -disc, `Standing discount for a loyal advocate, ${b.name}`, 'business');
+              walletMove(st, -disc, `Standing discount for a loyal advocate: ${b.name}`, 'business');
               shiftRevenue(b, 1.05); shiftRepeatRate(b, 0.06);
               recordJournal(st, `You gave your best regular a standing discount at ${b.name}. They brought even more people in.`, 'business');
             },
@@ -586,7 +586,7 @@ export const BUSINESS_EVENTS = [
                 recordJournal(st, `You wanted to compensate the angry customer of ${b.name} but could not afford ${formatMoney(amt, st.country)}. The review kept spreading.`, 'business');
                 return;
               }
-              walletMove(st, -amt, `Compensation after a bad review, ${b.name}`, 'business');
+              walletMove(st, -amt, `Compensation after a bad review: ${b.name}`, 'business');
               shiftRepeatRate(b, 0.04);
               recordJournal(st, `You compensated the customer and apologised. They updated the review of ${b.name}, and so did the people sharing it.`, 'business');
             },
@@ -626,9 +626,9 @@ export const BUSINESS_EVENTS = [
                 recordJournal(st, `The supplier's cash discount would have saved ${b.name} real money, but ${formatMoney(amt, st.country)} up front was more than you had.`, 'business');
                 return;
               }
-              walletMove(st, -amt, `Three months of stock, cash up front, ${b.name}`, 'business');
+              walletMove(st, -amt, `Three months of stock, cash up front: ${b.name}`, 'business');
               shiftCost(b, 0.95);
-              recordJournal(st, `You paid ${formatMoney(amt, st.country)} up front for three months of stock at ${b.name}. Monthly costs down 5%, the supplier now treats you as a serious customer.`, 'business');
+              recordJournal(st, `You paid ${formatMoney(amt, st.country)} up front for three months of stock at ${b.name}. Monthly costs down 5%. The supplier now treats you as a serious customer.`, 'business');
             },
           },
           {
@@ -641,7 +641,7 @@ export const BUSINESS_EVENTS = [
                   recordJournal(st, `The supplier agreed 20% off for ${b.name}, but you could not pay ${formatMoney(amt, st.country)} up front. The offer lapsed.`, 'business');
                   return;
                 }
-                walletMove(st, -amt, `Three months of stock, cash up front (negotiated), ${b.name}`, 'business');
+                walletMove(st, -amt, `Three months of stock, cash up front (negotiated): ${b.name}`, 'business');
                 shiftCost(b, 0.92);
                 recordJournal(st, `You talked the supplier to 20% off and paid ${formatMoney(amt, st.country)} up front for ${b.name}. Monthly costs down 8%.`, 'business');
               } else {
@@ -755,7 +755,7 @@ export const BUSINESS_EVENTS = [
                 return;
               }
               walletMove(st, -amt, `Temporary festival staff, ${b.name}`, 'business');
-              walletMove(st, Math.round(revOf(b) * 2), `Festival week takings with extra staff, ${b.name}`, 'business');
+              walletMove(st, Math.round(revOf(b) * 2), `Festival week takings with extra staff: ${b.name}`, 'business');
               shiftRepeatRate(b, 0.04);
               recordJournal(st, `Temporary help let ${b.name} serve the whole festival crowd, double a normal month's takings, after the wages.`, 'business');
             },
@@ -793,7 +793,7 @@ export const BUSINESS_EVENTS = [
             effect: (st) => {
               const b = firstPremisesBiz(st); if (!b) return;
               const amt = Math.round(revOf(b) * 0.08);
-              walletMove(st, -amt, `Stock and cash stolen in a break-in, ${b.name}`, 'business');
+              walletMove(st, -amt, `Stock and cash stolen in a break-in: ${b.name}`, 'business');
               b.premises.conditionPct = Math.max(5, Math.round(Number(b.premises.conditionPct ?? 90) - 10));
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
               recordJournal(st, `A break-in at ${b.name} ${amt > 0 ? `cost about ${formatMoney(amt, st.country)} in stock and cash, and` : 'took little, but it'} left the premises damaged. The police have a report number and nothing else.`, 'business');
@@ -805,13 +805,13 @@ export const BUSINESS_EVENTS = [
               const b = firstPremisesBiz(st); if (!b) return;
               const amt = Math.round(Number(b.capitalInvested || revOf(b) * 6) * 0.05);
               const lossAmt = Math.round(revOf(b) * 0.08);
-              walletMove(st, -lossAmt, `Stock and cash stolen in a break-in, ${b.name}`, 'business');
+              walletMove(st, -lossAmt, `Stock and cash stolen in a break-in: ${b.name}`, 'business');
               if (st.money.cash < amt) {
                 b.premises.conditionPct = Math.max(5, Math.round(Number(b.premises.conditionPct ?? 90) - 10));
                 recordJournal(st, `After the break-in at ${b.name} you wanted proper security (${formatMoney(amt, st.country)}) but could not pay for it yet.`, 'business');
                 return;
               }
-              walletMove(st, -amt, `Security upgrade after a break-in, ${b.name}`, 'business');
+              walletMove(st, -amt, `Security upgrade after a break-in: ${b.name}`, 'business');
               b.premises.secured = true;
               b.premises.conditionPct = Math.max(5, Math.round(Number(b.premises.conditionPct ?? 90) - 5));
               shiftRepeatRate(b, 0.02);
@@ -823,7 +823,7 @@ export const BUSINESS_EVENTS = [
             effect: (st) => {
               const b = firstPremisesBiz(st); if (!b) return;
               const amt = Math.round(revOf(b) * 0.08);
-              walletMove(st, -amt, `Stock and cash stolen in a break-in, ${b.name}`, 'business');
+              walletMove(st, -amt, `Stock and cash stolen in a break-in: ${b.name}`, 'business');
               b.premises.conditionPct = Math.max(5, Math.round(Number(b.premises.conditionPct ?? 90) - 10));
               shiftRepeatRate(b, -0.02);
               recordJournal(st, `You absorbed the break-in at ${b.name} without a fuss, ${formatMoney(amt, st.country)} gone, premises damaged, no changes made.`, 'business');
@@ -856,10 +856,10 @@ export const BUSINESS_EVENTS = [
               if (st.money.cash < amt) {
                 shiftCost(b, 1.15);
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
-                recordJournal(st, `You could not pay the ${formatMoney(amt, st.country)} to comply with the new regulation at ${b.name} cleanly, the work was done late and badly, and costs rose 15%.`, 'business');
+                recordJournal(st, `You could not pay the ${formatMoney(amt, st.country)} to comply with the new regulation at ${b.name} cleanly. The work was done late and badly, and costs rose 15%.`, 'business');
                 return;
               }
-              walletMove(st, -amt, `Compliance with a new regulation, ${b.name}`, 'business');
+              walletMove(st, -amt, `Compliance with a new regulation: ${b.name}`, 'business');
               shiftCost(b, 1.08);
               recordJournal(st, `You complied with the new regulation at ${b.name} properly: ${formatMoney(amt, st.country)} now, and monthly costs up 8% for good.`, 'business');
             },
@@ -884,7 +884,7 @@ export const BUSINESS_EVENTS = [
               const b = firstOldBiz(st); if (!b) return;
               if (chance(st, 0.4)) {
                 const amt = Math.round(revOf(b) * 2);
-                walletMove(st, -amt, `Fine for cutting corners on a new regulation, ${b.name}`, 'business');
+                walletMove(st, -amt, `Fine for cutting corners on a new regulation: ${b.name}`, 'business');
                 shiftRepeatRate(b, -0.08);
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 8);
                 recordJournal(st, `The inspectors caught ${b.name} cutting corners on the new regulation: a ${formatMoney(amt, st.country)} fine and a damaged name.`, 'business');

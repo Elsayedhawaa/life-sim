@@ -300,7 +300,7 @@ export function diligenceQuote(S, listingId) {
     cost: listing.diligenceCost,
     costLabel: formatMoney(listing.diligenceCost, S.country),
     months: DUE_DILIGENCE_MONTHS,
-    msg: `Due diligence on ${listing.name} costs ${formatMoney(listing.diligenceCost, S.country)} and takes ${DUE_DILIGENCE_MONTHS} month, an accountant goes through the books, talks to the staff and reads the lease. The purchase cannot complete in the same month diligence starts.`
+    msg: `Due diligence on ${listing.name} costs ${formatMoney(listing.diligenceCost, S.country)} and takes ${DUE_DILIGENCE_MONTHS} month. An accountant goes through the books, talks to the staff and reads the lease. The purchase cannot complete in the same month diligence starts.`
   };
 }
 
@@ -321,7 +321,7 @@ export function diligenceFindingsText(S, listing) {
     const avg = (listing.staff || []).length
       ? Math.round((listing.staff || []).reduce((s, e) => s + (Number(e.morale) || 0), 0) / listing.staff.length)
       : null;
-    lines.push(`Staff: the team looks steady${avg !== null ? ` (average morale ${avg}/100)` : ''}, no one stands out as a problem.`);
+    lines.push(`Staff: the team looks steady${avg !== null ? ` (average morale ${avg}/100)` : ''}. No one stands out as a problem.`);
   }
   if (h.leaseEnding) {
     const end = nextMonth(S.year, S.month);
@@ -329,7 +329,7 @@ export function diligenceFindingsText(S, listing) {
     for (let i = 0; i < (h.leaseEnding.monthsLeft || 1); i++) { const n = nextMonth(y, m); y = n.year; m = n.month; }
     lines.push(`LEASE: the lease on ${listing.premises?.label || 'the premises'} ends in ${h.leaseEnding.monthsLeft} month${h.leaseEnding.monthsLeft === 1 ? '' : 's'} (${monthLabel(y, m)}), after that the landlord can raise the rent or ask you to leave.`);
   } else {
-    lines.push(`Lease: ${listing.premises?.label || 'the premises'} has ${listing.premises?.leaseMonthsLeft ?? 12} months left on its lease, no immediate problem.`);
+    lines.push(`Lease: ${listing.premises?.label || 'the premises'} has ${listing.premises?.leaseMonthsLeft ?? 12} months left on its lease. No immediate problem.`);
   }
   return lines;
 }
@@ -341,7 +341,7 @@ export function buyBusinessDueDiligence(S, listingId) {
   if (listing.diligence && listing.diligence.done) {
     return {
       ok: true,
-      msg: `Due diligence on ${listing.name} was already done, the report is below, no second fee.`,
+      msg: `Due diligence on ${listing.name} was already done. The report is below, no second fee.`,
       cost: 0,
       months: DUE_DILIGENCE_MONTHS,
       readyYear: listing.diligence.readyYear,
@@ -353,7 +353,7 @@ export function buyBusinessDueDiligence(S, listingId) {
   }
   const cost = listing.diligenceCost;
   if ((Number(S.money?.cash) || 0) < cost) {
-    return { ok: false, msg: `Due diligence on ${listing.name} costs ${formatMoney(cost, S.country)} and takes ${DUE_DILIGENCE_MONTHS} month, you have ${formatMoney(S.money?.cash || 0, S.country)}. You can still buy blind, but you would be buying without knowing what is hidden.` };
+    return { ok: false, msg: `Due diligence on ${listing.name} costs ${formatMoney(cost, S.country)} and takes ${DUE_DILIGENCE_MONTHS} month. You have ${formatMoney(S.money?.cash || 0, S.country)}. You can still buy blind, but you would be buying without knowing what is hidden.` };
   }
   walletMove(S, -cost, `Due diligence, ${listing.name}`, 'business');
   const ready = nextMonth(S.year, S.month);
@@ -368,7 +368,7 @@ export function buyBusinessDueDiligence(S, listingId) {
   recordJournal(S, `You paid ${formatMoney(cost, S.country)} for due diligence on ${listing.name} (${listing.typeLabel} in ${listing.city}). The report is in: ${findings.join(' ')} The purchase cannot complete until ${monthLabel(ready.year, ready.month)}.`, 'money');
   return {
     ok: true,
-    msg: `Due diligence on ${listing.name} is done (${formatMoney(cost, S.country)}, ${DUE_DILIGENCE_MONTHS} month). The purchase cannot complete until ${monthLabel(ready.year, ready.month)}, the sale paperwork takes that long.`,
+    msg: `Due diligence on ${listing.name} is done (${formatMoney(cost, S.country)}, ${DUE_DILIGENCE_MONTHS} month). The purchase cannot complete until ${monthLabel(ready.year, ready.month)}. The sale paperwork takes that long.`,
     cost,
     months: DUE_DILIGENCE_MONTHS,
     readyYear: ready.year,
@@ -403,7 +403,7 @@ export function buyBusiness(S, listingId, opts = {}) {
   if (diligent && !diligenceReady(S, listing)) {
     return {
       ok: false,
-      msg: `Due diligence on ${listing.name} started this month, the purchase cannot complete until ${monthLabel(listing.diligence.readyYear, listing.diligence.readyMonth)}. Come back then; the report is already yours.`,
+      msg: `Due diligence on ${listing.name} started this month. The purchase cannot complete until ${monthLabel(listing.diligence.readyYear, listing.diligence.readyMonth)}. Come back then; the report is already yours.`,
       waitingUntil: monthLabel(listing.diligence.readyYear, listing.diligence.readyMonth)
     };
   }
@@ -487,7 +487,7 @@ export function buyBusiness(S, listingId, opts = {}) {
   S.career.forSaleListings = (S.career.forSaleListings || []).filter(l => l.id !== listing.id);
 
   const blindWarning = !diligent
-    ? `You bought ${listing.name} BLIND, no due diligence was done. The seller said it makes ${formatMoney(listing.statedAnnualProfit, S.country)} a year; if it is hiding debts, unhappy staff or a lease about to end, those are yours now.`
+    ? `You bought ${listing.name} BLIND. No due diligence was done. The seller said it makes ${formatMoney(listing.statedAnnualProfit, S.country)} a year; if it is hiding debts, unhappy staff or a lease about to end, those are yours now.`
     : null;
   const hoursNote = manager
     ? `${manager.name || 'Your manager'} runs it, it does not take your hours (manager salary applies, §2).`

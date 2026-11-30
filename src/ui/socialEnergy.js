@@ -29,7 +29,7 @@ export function renderDriftWarningHtml(S, p) {
   if (!d) return '';
   const when = d.months >= 12 ? 'over a year' : `${d.months} months`;
   const text = d.state === 'noticed'
-    ? `You have not spoken to ${p.firstName} in ${when}, the friendship is hanging by a thread. Call or visit to save it, or answer the notice on your Timeline.`
+    ? `You have not spoken to ${p.firstName} in ${when}. The friendship is hanging by a thread. Call or visit to save it, or answer the notice on your Timeline.`
     : `Drifting apart, you have not spoken to ${p.firstName} in ${when}. A call or a visit would stop the drift.`;
   return `<div style="margin-top:8px;padding:7px 10px;border-left:3px solid #B7791F;background:rgba(183,121,31,0.10);border-radius:4px;font-size:0.82rem;line-height:1.45">⚠ ${esc(text)}</div>`;
 }

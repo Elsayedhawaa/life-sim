@@ -24,7 +24,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
    ========================================================================== */
 
 import { chance } from './rng.js';
-import { recordJournal, queueScene, ambitionProgress, computeNetWorthLocal, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal } from './schema.js';
+import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
@@ -580,6 +580,7 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
 
   S.activeScene = null;
   const journalHeadBefore = S.journal[0]?.id; /* newest entry, not length: the journal is capped, so its length stops changing */
+  delete S.__quietChoice;
   if (typeof chosen.effect === 'function') {
     chosen.effect(S);
   }
@@ -591,7 +592,8 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
     /* a plain sentence, not a card title and a button label glued with a colon */
     const said = String(lbl).replace(/[.!\s]+$/, '');
     const quoted = /^(understood|ok|okay|continue|got it|acknowledge|review expenses without moving money)$/i.test(said);
-    recordJournal(S, quoted ? `${scene.title}: you acknowledged it.` : `On "${scene.title}", you chose: ${said}.`, scene.category || 'life');
+    /* v388 REPEAT CAP (design call, mine): the fallback line for a choice that wrote no journal text of its own is written at most 3 times per scene and choice in a life, in 2 wordings. */
+    recordJournalCapped(S, 'fallback_' + String(scene.baseId || scene.title).replace(/[\d(),]+/g, '#') + '_' + said, quoted ? [`${scene.title}: you acknowledged it.`, `You acknowledged "${scene.title}".`] : [`On "${scene.title}", you chose: ${said}.`, `"${scene.title}": you went with "${said}".`], scene.category || 'life', 3);
   }
 
   /* Drain next urgent scene if one is waiting */

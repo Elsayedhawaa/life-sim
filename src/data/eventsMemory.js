@@ -72,7 +72,7 @@ export const EVENTS_MEMORY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               recordJournal(st, `${name} lent you ${formatMoney(amount, st.country)} without a second thought. "${favour.summary}", they remembered, and it mattered.`, 'friends');
             } else if (betrayal) {
-              recordMemory(st, fr, 'refused_help', `They said no when you asked for help in ${st.year}, they still remember being let down themselves.`, { affection: -8, trust: -8, resentment: 8 });
+              recordMemory(st, fr, 'refused_help', `They said no when you asked for help in ${st.year}. They still remember being let down themselves.`, { affection: -8, trust: -8, resentment: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 6);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
               recordJournal(st, `You asked ${name} for ${formatMoney(amount, st.country)} and they said no. "${betrayal.summary}", that is the reason they gave, in those words.`, 'friends');
@@ -118,7 +118,7 @@ export const EVENTS_MEMORY = [
           } },
           { label: 'Refuse the money, the help was freely given', effect: (st) => {
             const p = st.people[person.id];
-            if (p) recordMemory(st, p, 'supported_crisis', `You refused repayment for your old favour in ${st.year}, they respect you more for it.`, { affection: 12, trust: 8, respect: 6 });
+            if (p) recordMemory(st, p, 'supported_crisis', `You refused repayment for your old favour in ${st.year}. They respect you more for it.`, { affection: 12, trust: 8, respect: 6 });
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
             recordJournal(st, `${name} tried to repay an old favour and you refused the money. The ${bond} is worth more than the cash.`, 'friends');
           } },

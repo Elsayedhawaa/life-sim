@@ -471,7 +471,7 @@ export const FURNISHING_STYLES = {
     brands: ['Vitra', 'Cassina', 'B&B Italia', 'Arper', 'HAY'],
     eraNote: 'Designer minimalism from the 1990s onward; almost unknown before then, and the designer pieces are what make it dear.',
     pieces: {
-      living: ['Designer sofa with a Vitra Eames lounge chair', 'Single floating shelf with a 65-inch TV on a bare wall', 'One Cassina coffee table, one rug, one designer floor lamp, nothing else'],
+      living: ['Designer sofa with a Vitra Eames lounge chair', 'Single floating shelf with a 65-inch TV on a bare wall', 'One Cassina coffee table, one rug, one designer floor lamp. Nothing else'],
       kitchen: ['Flat-front designer cabinets in matte white', 'Integrated fridge, induction hob, hidden storage', 'Stone worktop, no handles, no clutter'],
       bedroom: ['Low designer platform bed with white linen', 'Single wardrobe wall and one bedside table', 'Blackout blinds, no ornaments, calm light'],
       bathroom: ['Floating designer vanity and wall-hung WC', 'Frameless glass shower, one mirror', 'White tiles, one plant, folded towels'],
@@ -816,7 +816,7 @@ export function obtainOrRenewDrivingLicence(S) {
   walletMove(S, -fee, 'Driving licence exam & issuance', 'lifestyle');
   if (!S.drivingLicence.valid && !chance(S, rule.passBase ?? 0.6)) {
     recordJournal(S, `Clipped a cone during parallel parking at the traffic test, retake next month.`, 'life');
-    return { ok: false, msg: 'Failed road test parallel-parking check, try again!' };
+    return { ok: false, msg: 'Failed road test parallel-parking check. Try again!' };
   }
 
   S.drivingLicence.valid = true;
@@ -886,7 +886,7 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
     let saving = 0;
     let perkPct = 0;
     if (opts.perk) {
-      if (card.perkUsedYear === S.year) return { ok: false, msg: `You already used the ${card.name} perk this year, it refreshes next year.` };
+      if (card.perkUsedYear === S.year) return { ok: false, msg: `You already used the ${card.name} perk this year. It refreshes next year.` };
       perkPct = CARD_PERK_DISCOUNT_PCT[card.tier] ?? 5;
       saving = Math.round(priceLocal * perkPct / 100);
       charge = priceLocal - saving;
@@ -966,7 +966,7 @@ export function saveShopItemForLater(S, itemId) {
   /* The reminder: the wishlist section in the Shop render repeats it, and
      the save itself says so when the player can already afford it. */
   if (S.money.cash >= priceLocal) return { ok: true, msg: `Saved for later, and good news, you can already afford it (${formatMoney(priceLocal, S.country)} in cash).` };
-  return { ok: true, msg: `Saved ${item.brand} ${item.name} for later, you need ${formatMoney(priceLocal - S.money.cash, S.country)} more to afford it.` };
+  return { ok: true, msg: `Saved ${item.brand} ${item.name} for later. You need ${formatMoney(priceLocal - S.money.cash, S.country)} more to afford it.` };
 }
 
 export function removeShopWishlist(S, itemId) {
@@ -1016,7 +1016,7 @@ export function compareShopItems(S, itemId, otherRef) {
     text: `Side by side:\n• ${shopCompareLine(S, a)}\n• ${shopCompareLine(S, other)}\n${cheaperName} is the cheaper of the two${a.quality !== other.quality ? `, and ${a.quality >= other.quality ? a.name : other.name} gives the better mood-and-looks lift (+${Math.max(a.quality, other.quality)} vs +${Math.min(a.quality, other.quality)})` : ''}.`,
     choices: [{ label: 'Done comparing', effect: () => {} }]
   });
-  return { ok: true, msg: `Compared ${a.name} with ${other.name}, ${cheaperName} is cheaper.` };
+  return { ok: true, msg: `Compared ${a.name} with ${other.name}. ${cheaperName} is cheaper.` };
 }
 
 export function askShopkeeperAboutItem(S, itemId) {
@@ -1127,7 +1127,7 @@ export function payWithCard(S, ccId, itemId) {
   if (!item) return { ok: false, msg: 'Item not found, save it for later in the Shop first.' };
   const r = purchaseShopCatalogItem(S, itemId, 'card', { cardId: ccId });
   if (!r.ok) return r;
-  return { ok: true, msg: `Paid for ${item.brand} ${item.name} with ${cc.name}, see the ledger line naming the card.` };
+  return { ok: true, msg: `Paid for ${item.brand} ${item.name} with ${cc.name}. See the ledger line naming the card.` };
 }
 
 export function useCardPerk(S, ccId, itemId) {
@@ -1520,7 +1520,7 @@ export function planTrip(S, destId) {
   const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
   if (dest.pilgrimage === 'hajj' && S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj. There is nothing left to plan.' };
-  if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${dest.name}, take that trip instead of planning it twice.` };
+  if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${dest.name}. Take that trip instead of planning it twice.` };
   if (S.player.age < 18) return { ok: false, msg: 'Trips are planned from age 18. Minors travel with family.' };
 
   const cost = tripCostLocal(S, dest);
@@ -1547,7 +1547,7 @@ export function planTrip(S, destId) {
     const annualDays = job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country, yearsService);
     const used = (job.leave && job.leave.year === S.year) ? (job.leave.usedDays || 0) : 0;
     const left = Math.max(0, annualDays - used);
-    papers.push(`${days} days of leave, you have ${left} paid days left this year${left < days ? `, so ${days - left} day(s) would be unpaid (${formatMoney(tripLeaveImpact(S,dest).lostPay,S.country)} lost pay)` : ''}.`);
+    papers.push(`${days} days of leave. You have ${left} paid days left this year${left < days ? `, so ${days - left} day(s) would be unpaid (${formatMoney(tripLeaveImpact(S,dest).lostPay,S.country)} lost pay)` : ''}.`);
   } else {
     papers.push(`${days} days, no job leave to use, you travel on your own time.`);
   }
@@ -1597,7 +1597,7 @@ export function compareTrips(S, destId, otherId) {
     text: `Side by side:\n${side(a)}\n${side(b)}\n${cheaper.name} is the cheaper trip${a.days !== b.days ? `, and ${a.days < b.days ? a.name : b.name} is the shorter one (${Math.min(a.days, b.days)} days vs ${Math.max(a.days, b.days)})` : ''}.`,
     choices: [{ label: 'Done comparing', effect: () => {} }]
   });
-  return { ok: true, msg: `Compared ${a.name} with ${b.name}, ${cheaper.name} is cheaper.` };
+  return { ok: true, msg: `Compared ${a.name} with ${b.name}. ${cheaper.name} is cheaper.` };
 }
 
 export function takeVacationOrPilgrimage(S, destId) {
@@ -1988,7 +1988,7 @@ function gigRiskLines(S, gig, kind, hoursPerWeek) {
     else if (rl <= 4) risks.push('High risk: undeclared work, no safety net, and the police do check.');
     else risks.push('Very high risk: raids, violence, and arrest are real possibilities here.');
     if (res === 'student_visa') risks.push('Cash work is NOT covered by your student visa. If you are caught you can be fined, and a second offence can cost you the visa itself.');
-    else if (res === 'undocumented' || res === 'grace_period') risks.push('You have no valid status, an inspection can mean a fine and deportation back home.');
+    else if (res === 'undocumented' || res === 'grace_period') risks.push('You have no valid status. An inspection can mean a fine and deportation back home.');
     else risks.push('If the authorities catch undeclared cash work, expect a fine.');
   }
   if (gig.requiresPhysical) risks.push('Heavy lifting with no safety net. A bad back or a fall is on you.');
@@ -2023,7 +2023,7 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   if (gig.requiresCar) {
     const ownsCar = (S.cars || []).length > 0;
     const licenceOk = !!(S.drivingLicence?.valid && (S.drivingLicence.expiresYear == null || S.drivingLicence.expiresYear > S.year));
-    addReq('Own car', ownsCar, ownsCar ? 'You own a car' : 'Needs your own car, you own none');
+    addReq('Own car', ownsCar, ownsCar ? 'You own a car' : 'Needs your own car. You own none');
     addReq('Valid driving licence', licenceOk, licenceOk ? 'Your licence is valid' : 'Needs a valid driving licence');
   }
   if (gig.requiresBike) {
@@ -2404,7 +2404,7 @@ export function feedPet(S, petId) {
   if (!pt) return { ok: false, msg: 'Pet not found.' };
   petStats(pt);
   const cost = petFeedCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}, you hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
   walletMove(S, -cost, `Fed ${pt.name} (${pt.species})`, 'lifestyle');
   pt.health = clamp(pt.health + 6);
   pt.happiness = clamp(pt.happiness + 4);
@@ -2446,9 +2446,9 @@ export function takePetToVet(S, petId) {
   const pt = findPet(S, petId);
   if (!pt) return { ok: false, msg: 'Pet not found.' };
   petStats(pt);
-  if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health, no vet visit needed.` };
+  if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health. No vet visit needed.` };
   const cost = petVetCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}, you hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
   walletMove(S, -cost, `Vet visit for ${pt.name} (${pt.species})`, 'health');
   pt.health = clamp(pt.health + 20);
   pt.happiness = clamp(pt.happiness + 3);

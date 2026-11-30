@@ -32,7 +32,7 @@ export const EVICTION_LAW = {
   bra: { noticeMonths: 1, courtMonths: 6, costRentMonths: 1.5, court: 'the civil court (Juizado Especial Cível)', depositMonths: 2, depositNote: 'Held by you as landlord; the caução is usually 1–3 months’ rent under the Tenancy Act.' },
   ind: { noticeMonths: 1, courtMonths: 8, costRentMonths: 1.0, court: 'the Rent Control Tribunal / civil court', depositMonths: 2, depositNote: 'Held by you as landlord; Indian courts are slow, so an eviction can drag on for years in practice.' },
   che: { noticeMonths: 3, courtMonths: 5, costRentMonths: 1.5, court: 'the cantonal conciliation authority, then the court', depositMonths: 2, depositNote: 'The deposit must sit in a blocked bank account in the tenant’s name; the bank only releases it with both signatures or a court order.' },
-  swe: { noticeMonths: 3, courtMonths: 4, costRentMonths: 1.0, court: 'the Rent Tribunal (Hyresnämnden)', depositMonths: 1, depositNote: 'Deposits are uncommon in Sweden, the tribunal, not a deposit, is what protects you.' },
+  swe: { noticeMonths: 3, courtMonths: 4, costRentMonths: 1.0, court: 'the Rent Tribunal (Hyresnämnden)', depositMonths: 1, depositNote: 'Deposits are uncommon in Sweden. The tribunal, not a deposit, is what protects you.' },
   tur: { noticeMonths: 1, courtMonths: 6, costRentMonths: 1.5, court: 'the civil court of peace (Sulh Hukuk)', depositMonths: 2, depositNote: 'Held by you as landlord; the deposit is usually 1–3 months’ rent and disputes go to the Sulh Hukuk court.' }
 };
 
@@ -74,7 +74,7 @@ export const DAMAGE_TYPES = [
    ------------------------------------------------------------------ */
 export const MARKET_CYCLE_LENGTH = 7;
 export const MARKET_STATES = {
-  rising: { label: 'Rising', rentIndex: 1.10, priceIndex: 1.12, line: 'Prices and rents are climbing, a good time to own, a hard time to buy.' },
+  rising: { label: 'Rising', rentIndex: 1.10, priceIndex: 1.12, line: 'Prices and rents are climbing. A good time to own, a hard time to buy.' },
   stable: { label: 'Stable', rentIndex: 1.00, priceIndex: 1.00, line: 'Prices and rents are holding steady.' },
   falling: { label: 'Falling', rentIndex: 0.90, priceIndex: 0.88, line: 'Prices and rents are falling, buyers get a bargain, landlords earn less.' }
 };

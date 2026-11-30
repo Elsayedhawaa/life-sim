@@ -294,7 +294,7 @@ export function applyPensionGrowth(S) {
 
 export function optOutPension(S) {
   const job = S?.career?.job;
-  if (!job) return { ok: false, msg: 'You are not employed, there is no pension to opt out of.' };
+  if (!job) return { ok: false, msg: 'You are not employed. There is no pension to opt out of.' };
   const scheme = PENSION_SCHEMES[S.country] || PENSION_SCHEMES.usa;
   if (!scheme.canOptOut) {
     return { ok: false, msg: `${scheme.scheme} is part of your social insurance. The law does not let you opt out.` };
@@ -315,14 +315,14 @@ export function optOutPension(S) {
   return {
     ok: true,
     msg: S.country === 'usa'
-      ? `Opted out of the 401(k), you keep the 6% in your pocket, your employer stops matching 3%, and your Social Security remains separate from private savings. What is already in your pot stays yours.`
+      ? `Opted out of the 401(k). You keep the 6% in your pocket, your employer stops matching 3%, and your Social Security remains separate from private savings. What is already in your pot stays yours.`
       : `Opted out, your employer stops paying ${formatMoney(preview.employer, S.country)}/month and you stop paying ${formatMoney(preview.employee, S.country)}/month. What is already in your pot stays yours, and it keeps earning investment growth.`
   };
 }
 
 export function optInPension(S) {
   const job = S?.career?.job;
-  if (!job) return { ok: false, msg: 'You are not employed, there is no pension to opt into.' };
+  if (!job) return { ok: false, msg: 'You are not employed. There is no pension to opt into.' };
   const pen = ensurePension(S);
   if (!pen.optedOut) return { ok: false, msg: 'You are already enrolled.' };
   pen.optedOut = false;
@@ -431,11 +431,11 @@ export function getPerformanceDashboard(S) {
     ? `${boss.firstName}'s respect for you is ${Math.round(boss.rel.respect)}%, deliver a hard assignment (+5 respect) or praise them, and do not argue with them.`
     : boss.rel.respect < 75
     ? `${boss.firstName} rates you well enough. A hard assignment delivered (+5 respect) or a project taken on (+3) would push it higher.`
-    : `${boss.firstName} rates you highly, keep delivering and the next rung is a conversation, not a fight.`;
+    : `${boss.firstName} rates you highly. Keep delivering and the next rung is a conversation, not a fight.`;
 
   const teamValue = teamAvg;
   const teamLever = teamAvg == null
-    ? 'No colleagues on record yet, nobody at work knows you well enough to rate you.'
+    ? 'No colleagues on record yet. Nobody at work knows you well enough to rate you.'
     : teamAvg < 60
     ? `The team rates working with you at ${teamAvg}%, cover someone's shift (+8 trust) or mentor a junior, and they will notice.`
     : `The team thinks well of you (${teamAvg}%). Keep helping when asked and it stays that way.`;
@@ -511,7 +511,7 @@ export function headhunterEligible(S) {
   const st = ensureJobActionState(S);
   if (st.warnings >= 2) return { ok: false, reason: 'you are on a performance plan' };
   if (m.lastApproachTurn != null && S.turn - m.lastApproachTurn < HEADHUNTER_APPROACH_COOLDOWN_TURNS) {
-    return { ok: false, reason: 'a recruiter only just called, they will not call again so soon' };
+    return { ok: false, reason: 'a recruiter only just called. They will not call again so soon' };
   }
   const auth = canLegallyWorkInCurrentCountry(S);
   if (!auth.allowed || auth.partTimeOnly) return { ok: false, reason: 'your work authorisation does not cover a full-time move right now' };
@@ -576,7 +576,7 @@ function buildHeadhunterOffer(S) {
   let moveCity = null;
   if (cities.length && cmChance(S, 0.45)) {
     moveCity = cmPick(S, cities);
-    tradeoffs.push({ kind: 'move_city', city: moveCity, text: `The job is in ${moveCity}, not ${S.city}, you would need to move there.` });
+    tradeoffs.push({ kind: 'move_city', city: moveCity, text: `The job is in ${moveCity}, not ${S.city}. You would need to move there.` });
   }
   if (!tradeoffs.length) {
     tradeoffs.push({
@@ -647,7 +647,7 @@ export function acceptHeadhunterOffer(S) {
   if (!job) return { ok: false, msg: 'You are not employed any more. The offer has lapsed.' };
   const auth = canLegallyWorkInCurrentCountry(S);
   if (!auth.allowed || auth.partTimeOnly) {
-    return { ok: false, msg: 'Your work authorisation does not cover this move right now, the offer lapses.' };
+    return { ok: false, msg: 'Your work authorisation does not cover this move right now. The offer lapses.' };
   }
   const oldEmployer = job.employer;
   const oldGross = job.monthlyGross;
@@ -697,7 +697,7 @@ export function declineHeadhunterOffer(S) {
   const offer = m.offer;
   if (!offer || offer.status !== 'open') return { ok: false, msg: 'There is no open headhunter offer right now.' };
   m.offer = null;
-  recordJournal(S, `Turned down ${offer.recruiterName}'s offer from ${offer.employer}, the money was better, but the trade-offs were not worth it.`, 'career');
+  recordJournal(S, `Turned down ${offer.recruiterName}'s offer from ${offer.employer}. The money was better, but the trade-offs were not worth it.`, 'career');
   return { ok: true, msg: `Declined, ${offer.employer} will hire someone else.` };
 }
 
@@ -732,7 +732,7 @@ export function negotiateWithOffer(S) {
     const old = job.monthlyGross;
     job.monthlyGross = next; job.payIndexYear = S.year;
     if (boss) boss.rel.respect = clamp(boss.rel.respect + 4);
-    recordJournal(S, `You showed ${boss ? boss.firstName : 'management'} the ${offer.employer} offer, they matched most of it on the spot: ${formatMoney(old, S.country)} → ${formatMoney(next, S.country)}/month. You stayed.`, 'career');
+    recordJournal(S, `You showed ${boss ? boss.firstName : 'management'} the ${offer.employer} offer. They matched most of it on the spot: ${formatMoney(old, S.country)} → ${formatMoney(next, S.country)}/month. You stayed.`, 'career');
     return { ok: true, msg: `Counter-offer accepted, your pay rises to ${formatMoney(next, S.country)}/month. You turned ${offer.employer} down.` };
   }
   if (score >= 68) {
@@ -740,7 +740,7 @@ export function negotiateWithOffer(S) {
     job.monthlyGross = Math.round(job.monthlyGross * 1.08);
     if (boss) boss.rel.respect = clamp(boss.rel.respect + 2);
     recordJournal(S, `You showed ${boss ? boss.firstName : 'management'} the ${offer.employer} offer. They would not match it, but they gave you an 8% raise to stay: ${formatMoney(old, S.country)} → ${formatMoney(job.monthlyGross, S.country)}/month.`, 'career');
-    return { ok: true, msg: `They would not match ${offer.employer}, but they gave you an 8% raise to stay, now ${formatMoney(job.monthlyGross, S.country)}/month.` };
+    return { ok: true, msg: `They would not match ${offer.employer}, but they gave you an 8% raise to stay. Now ${formatMoney(job.monthlyGross, S.country)}/month.` };
   }
   if (boss) {
     boss.rel.respect = clamp(boss.rel.respect - 3);
@@ -805,13 +805,13 @@ export function askMentor(S, personId) {
   }
   m.mentor = { personId: person.id, sinceYear: S.year, adviceTurn: 0, introTurn: 0, introductions: 0 };
   rememberDeed(S, person, 'mentor', 'You asked them to mentor you, and they agreed.', { affection: 6, respect: 4, trust: 5 });
-  recordJournal(S, `${person.fullName} agreed to mentor you, a senior colleague who has seen how this company really works.`, 'career');
-  return { ok: true, msg: `${person.firstName} is your mentor now, ask them for advice, or for an introduction.` };
+  recordJournal(S, `${person.fullName} agreed to mentor you. A senior colleague who has seen how this company really works.`, 'career');
+  return { ok: true, msg: `${person.firstName} is your mentor now. Ask them for advice, or for an introduction.` };
 }
 
 export function askMentorAdvice(S) {
   const m = ensureCareerMarket(S);
-  if (!m.mentor) return { ok: false, msg: 'You have no mentor, ask a senior colleague first.' };
+  if (!m.mentor) return { ok: false, msg: 'You have no mentor. Ask a senior colleague first.' };
   const mentor = S.people[m.mentor.personId];
   if (!mentor || !mentor.alive) {
     m.mentor = null;
@@ -830,22 +830,22 @@ export function askMentorAdvice(S) {
   ];
   const weakest = parts.reduce((a, b) => (b.value < a.value ? b : a));
   const adviceText = {
-    boss: `${mentor.firstName} says: your manager's view of you is ${Math.round(dash.bossView.value)}%, the weakest part of your record. Deliver a hard assignment and praise them when they earn it; never argue in front of the team.`,
-    team: `${mentor.firstName} says: the team rates working with you at ${Math.round(dash.teamView.value ?? 60)}%, the weakest part of your record. Cover someone's shift this month; the team remembers who helps.`,
-    numbers: `${mentor.firstName} says: the work itself is ${Math.round(dash.numbers.value)}%, the weakest part of your record. Take a course, or put in overtime for a month; the numbers move when the work does.`
+    boss: `${mentor.firstName} says: your manager's view of you is ${Math.round(dash.bossView.value)}%. The weakest part of your record. Deliver a hard assignment and praise them when they earn it; never argue in front of the team.`,
+    team: `${mentor.firstName} says: the team rates working with you at ${Math.round(dash.teamView.value ?? 60)}%. The weakest part of your record. Cover someone's shift this month; the team remembers who helps.`,
+    numbers: `${mentor.firstName} says: the work itself is ${Math.round(dash.numbers.value)}%. The weakest part of your record. Take a course, or put in overtime for a month; the numbers move when the work does.`
   }[weakest.key];
   if (job.performanceParts && job.performanceParts[weakest.part] != null) {
     job.performanceParts[weakest.part] = clamp(job.performanceParts[weakest.part] + 2, 0, 100);
   }
   job.performance = clamp(job.performance + 1, 0, 100);
   m.mentor.adviceTurn = S.turn;
-  rememberDeed(S, mentor, 'mentor_advice', 'You asked them for advice, they told you plainly what to fix.', { affection: 2, trust: 2 });
-  return { ok: true, msg: `${adviceText} You acted on it, that part of your record rose 2 points, performance +1.` };
+  rememberDeed(S, mentor, 'mentor_advice', 'You asked them for advice. They told you plainly what to fix.', { affection: 2, trust: 2 });
+  return { ok: true, msg: `${adviceText} You acted on it. That part of your record rose 2 points, performance +1.` };
 }
 
 export function askMentorIntroduction(S) {
   const m = ensureCareerMarket(S);
-  if (!m.mentor) return { ok: false, msg: 'You have no mentor, ask a senior colleague first.' };
+  if (!m.mentor) return { ok: false, msg: 'You have no mentor. Ask a senior colleague first.' };
   const mentor = S.people[m.mentor.personId];
   if (!mentor || !mentor.alive) {
     m.mentor = null;
@@ -859,10 +859,10 @@ export function askMentorIntroduction(S) {
   }
   m.mentor.introductions += 1;
   m.mentor.introTurn = S.turn;
-  rememberDeed(S, mentor, 'mentor_intro', `You asked ${mentor.firstName} to introduce you, they put your name forward with hiring managers they know.`, { affection: 2, trust: 3 });
+  rememberDeed(S, mentor, 'mentor_intro', `You asked ${mentor.firstName} to introduce you. They put your name forward with hiring managers they know.`, { affection: 2, trust: 3 });
   const approach = maybeHeadhunterApproach(S, { chance: 0.35, ignorePerformance: true });
   if (approach.ok) {
-    return { ok: true, msg: `${mentor.firstName} introduced you to ${approach.offer.recruiterName} at ${approach.offer.employer}, an offer is on your Career tab.` };
+    return { ok: true, msg: `${mentor.firstName} introduced you to ${approach.offer.recruiterName} at ${approach.offer.employer}. An offer is on your Career tab.` };
   }
   return { ok: true, msg: `${mentor.firstName} put your name forward with two hiring managers they know. Nothing came back yet, but headhunters are twice as likely to call while ${mentor.firstName} is in your corner.` };
 }
@@ -953,9 +953,9 @@ export function rivalAction(S, kind) {
       recordJournal(S, `Word got back to your manager that you tried to undercut ${rival.firstName}. Your manager's respect fell 10 points, and ${rival.firstName} will not forget it.`, 'career');
       return { ok: true, msg: `It backfired, your manager heard about it (respect −10) and ${rival.firstName} knows. Their standing rose, not fell.` };
     }
-    rememberDeed(S, rival, 'undermined', 'You quietly undercut them, they never found out it was you.', { affection: -4, trust: -8 });
+    rememberDeed(S, rival, 'undermined', 'You quietly undercut them. They never found out it was you.', { affection: -4, trust: -8 });
     r.performance = clamp(r.performance - 5, 0, 100);
-    recordJournal(S, `You quietly undercut ${rival.firstName}, a missed credit here, a rumour there. Their standing slipped, and nobody traced it to you.`, 'career');
+    recordJournal(S, `You quietly undercut ${rival.firstName}. A missed credit here, a rumour there. Their standing slipped, and nobody traced it to you.`, 'career');
     return { ok: true, msg: `It worked, ${rival.firstName}'s standing slipped (their performance −5) and nobody traced it to you. Your promotion odds just improved.` };
   }
   return { ok: false, msg: 'Unknown move.' };
@@ -980,7 +980,7 @@ export function tickCareerMarketMonth(S) {
   if (m.offer && S.turn >= m.offer.expiresTurn) {
     const o = m.offer;
     m.offer = null;
-    recordJournal(S, `The offer from ${o.employer} expired, ${o.recruiterName} hired someone else.`, 'career');
+    recordJournal(S, `The offer from ${o.employer} expired. ${o.recruiterName} hired someone else.`, 'career');
   }
   if (m.nonCompete && S.year > m.nonCompete.untilYear) m.nonCompete = null;
   /* Teamwork follows the team's live view of you, slowly — the stored

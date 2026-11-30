@@ -107,8 +107,8 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
     if (before.savings) fxLines.push(`Savings: ${formatMoney(before.savings, before.country)} became ${formatMoney(conv(before.savings), S.country)}`);
   }
   if (redenom) {
-    if (before.cash) fxLines.push(`Lira redenomination: cash ${formatMoney(before.cash, 'tur')} (old lira) is ${formatMoney(conv(before.cash), 'tur')} in new lira, the value is unchanged`);
-    if (before.savings) fxLines.push(`Lira redenomination: savings ${formatMoney(before.savings, 'tur')} (old lira) is ${formatMoney(conv(before.savings), 'tur')} in new lira, the value is unchanged`);
+    if (before.cash) fxLines.push(`Lira redenomination: cash ${formatMoney(before.cash, 'tur')} (old lira) is ${formatMoney(conv(before.cash), 'tur')} in new lira. The value is unchanged`);
+    if (before.savings) fxLines.push(`Lira redenomination: savings ${formatMoney(before.savings, 'tur')} (old lira) is ${formatMoney(conv(before.savings), 'tur')} in new lira. The value is unchanged`);
   }
   const moves = new Map();
   let wentWithout = 0;

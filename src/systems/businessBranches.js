@@ -86,7 +86,7 @@ export const BRANCH_TYPES = {
     id: 'franchise_outlet', label: 'Franchise outlet',
     setupShare: 0.40, revShareHome: 0.50, revShareNew: 0.50,
     costShareHome: 0.50, costShareNew: 0.50, staff: 2, premisesUnitId: 'comm_shop',
-    desc: 'A franchisee funds the fit-out, pays you an upfront fee and 5% of the outlet\'s revenue every month. You pay no setup cost, only the first month\'s rent while it opens.'
+    desc: 'A franchisee funds the fit-out, pays you an upfront fee and 5% of the outlet\'s revenue every month. You pay no setup cost. Only the first month\'s rent while it opens.'
   },
   warehouse: {
     id: 'warehouse', label: 'Warehouse',
@@ -170,7 +170,7 @@ export function branchTypeSetupCost(S, biz, cityId, branchTypeRaw = 'shop') {
     isNewCity,
     fundedByFranchisee,
     reason: fundedByFranchisee
-      ? `A franchisee funds the ${formatMoney(setupCost, S.country)} fit-out and pays you an upfront fee plus 5% of the outlet's revenue every month, you pay no setup cost${isNewCity ? ` (a new city where you have no presence, so the outlet starts with few repeat customers, 30% come back)` : ''}.`
+      ? `A franchisee funds the ${formatMoney(setupCost, S.country)} fit-out and pays you an upfront fee plus 5% of the outlet's revenue every month. You pay no setup cost${isNewCity ? ` (a new city where you have no presence, so the outlet starts with few repeat customers, 30% come back)` : ''}.`
       : isNewCity
         ? `No presence in ${cityId}, setting up there costs ${BRANCH_NEW_CITY_SETUP_MULT}x the base setup (${formatMoney(base, S.country)} → ${formatMoney(setupCost, S.country)}) and the branch starts with almost no repeat customers there (30% come back).`
         : `You already trade in ${cityId}, base setup ${formatMoney(setupCost, S.country)}, and the branch starts with repeat customers close to the parent's rate.`
@@ -194,7 +194,7 @@ export function moveStaffToBranch(S, branchRef, staffId) {
   branch.staff = branch.staff || [];
   branch.staff.push(emp);
   branch.employees = branch.staff.length;
-  recordJournal(S, `${emp.name} (${emp.role}) moved from ${parent.name} to the ${branch.city} branch, they work there now, not at the parent shop.`, 'career');
+  recordJournal(S, `${emp.name} (${emp.role}) moved from ${parent.name} to the ${branch.city} branch. They work there now, not at the parent shop.`, 'career');
   return { ok: true, msg: `${emp.name} now works at the ${branch.city} branch.`, employee: emp, branch };
 }
 
@@ -210,7 +210,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   migrateBusinesses(S);
   const type = BRANCH_TYPES[branchTypeRaw] || null;
   if (!type) {
-    return { ok: false, msg: `No such branch type, choose one of: ${Object.values(BRANCH_TYPES).map(t => t.label).join(', ')}.` };
+    return { ok: false, msg: `No such branch type. Choose one of: ${Object.values(BRANCH_TYPES).map(t => t.label).join(', ')}.` };
   }
   const parent = resolveBusiness(S, bizRef);
   if (!parent) return { ok: false, msg: 'No business to branch from.' };
@@ -220,12 +220,12 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   const countryId = parent.country || S.country;
   const knownCities = getCountry(countryId).cities || [];
   if (!cityId || !knownCities.includes(cityId)) {
-    return { ok: false, msg: `Branches open in a city in ${getCountry(countryId).name || countryId}, choose one of: ${knownCities.join(', ')}.` };
+    return { ok: false, msg: `Branches open in a city in ${getCountry(countryId).name || countryId}. Choose one of: ${knownCities.join(', ')}.` };
   }
   /* v2.20 I4 — one branch per city, per player: any branch in the
      city blocks every type there (see hasBranchInCity). */
   if (hasBranchInCity(S, cityId)) {
-    return { ok: false, msg: `You already have a branch in ${cityId}, one branch per city. Pick a city with no branch yet.` };
+    return { ok: false, msg: `You already have a branch in ${cityId}. One branch per city. Pick a city with no branch yet.` };
   }
   const costing = branchTypeSetupCost(S, parent, cityId, type.id);
   /* v2.20 I4 — units are resolved in the BRANCH's city, so the first
@@ -240,7 +240,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   const totalNeeded = costing.fundedByFranchisee ? firstRent : costing.setupCost + firstRent;
   if ((Number(S.money?.cash) || 0) < totalNeeded) {
     return { ok: false, msg: costing.fundedByFranchisee
-      ? `Opening a franchise outlet in ${cityId} costs ${formatMoney(firstRent, S.country)}, the first month's rent while it opens (the franchisee funds the ${formatMoney(costing.setupCost, S.country)} fit-out). You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}`
+      ? `Opening a franchise outlet in ${cityId} costs ${formatMoney(firstRent, S.country)}. The first month's rent while it opens (the franchisee funds the ${formatMoney(costing.setupCost, S.country)} fit-out). You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}`
       : `Opening a ${type.label.toLowerCase()} in ${cityId} costs ${formatMoney(costing.setupCost, S.country)} to set up plus the first month's rent (${formatMoney(firstRent, S.country)}), ${formatMoney(totalNeeded, S.country)} in total. You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}` };
   }
   const isNewCity = costing.isNewCity;
@@ -262,7 +262,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   if (costing.fundedByFranchisee) {
     if (!Array.isArray(parent.franchisees)) parent.franchisees = [];
     if (parent.franchisees.filter(f => f.status !== 'revoked').length >= 3) {
-      return { ok: false, msg: `${parent.name} already has 3 franchisees, the most the brand can support right now.` };
+      return { ok: false, msg: `${parent.name} already has 3 franchisees. The most the brand can support right now.` };
     }
     franchiseFee = Math.max(10000, Math.round(outletMonthlyRev * 3));
     monthlyRoyalty = Math.max(100, Math.round(outletMonthlyRev * 0.05));
@@ -346,7 +346,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
       /* Rent failed after setup was paid (should not happen — the
          cash was checked up front). Say so plainly; the branch
          stays run-from-home rather than vanishing. */
-      recordJournal(S, `The ${cityId} ${type.label.toLowerCase()} of ${parent.name} could not take a ${unit.label.toLowerCase()} (${rented.msg}), it runs from home for now, at lower revenue.`, 'business');
+      recordJournal(S, `The ${cityId} ${type.label.toLowerCase()} of ${parent.name} could not take a ${unit.label.toLowerCase()} (${rented.msg}). It runs from home for now, at lower revenue.`, 'business');
     }
   }
   /* Staff moved from the parent, if asked: removed from the parent's
@@ -360,7 +360,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     ? 'You run the branch yourself full-time, about 40 hours a week.'
     : 'You run the branch yourself part-time, 18 hours a week. Or hire a manager for it (§2) and it runs without your hours.';
   const typeNote = type.id === 'warehouse'
-    ? ' It earns little itself, its real value is the supply chain: it cuts what every branch pays for stock by another 5%.'
+    ? ' It earns little itself. Its real value is the supply chain: it cuts what every branch pays for stock by another 5%.'
     : type.id === 'kiosk'
       ? ' Cheap and small, one person, a market-stall pitch, a quarter of a shop\'s trade.'
       : franchisee
@@ -441,7 +441,7 @@ export function renderBranchesHtml(S, biz) {
       const pl = b.lastPL;
       const plText = pl
         ? `Last month: revenue ${formatMoney(pl.revenue, S.country)} − costs ${formatMoney(pl.costs, S.country)} − tax ${formatMoney(pl.tax, S.country)} = net ${formatMoney(pl.net, S.country)}`
-        : 'No month settled yet, its first P&L lands at the next monthly settlement.';
+        : 'No month settled yet. Its first P&L lands at the next monthly settlement.';
       /* v2.20 merge — the branch row reads the ALLOCATED hours, not
          the intent (same rule as the card's manager line): a branch
          the owner means to run but has no hours left for says so in

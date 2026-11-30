@@ -248,7 +248,7 @@ export function applyUnmanagedDecay(S, biz) {
     biz.atRisk = false;
     biz.unmanagedSince = null;
     if (wasAtRisk) {
-      recordJournal(S, `${biz.name} is being looked after again, it is managed now, and the slide stops here.`, 'career');
+      recordJournal(S, `${biz.name} is being looked after again. It is managed now, and the slide stops here.`, 'career');
     }
     return { revenueMult: 1, moraleDelta: 0, flagged: false };
   }

@@ -82,7 +82,7 @@ export const SCHOOL_TRACKS = {
     { id: 'jpn_vocational', label: 'Vocational Course', desc: 'Commercial, industrial or agricultural vocational course.' }
   ],
   ita: [
-    { id: 'ita_liceo_classico', label: 'Liceo Classico', desc: 'Latin, Greek and humanities, the classic route to law and letters.' },
+    { id: 'ita_liceo_classico', label: 'Liceo Classico', desc: 'Latin, Greek and humanities. The classic route to law and letters.' },
     { id: 'ita_liceo_scientifico', label: 'Liceo Scientifico', desc: 'Maths and sciences, the route to medicine, engineering and computing.' },
     { id: 'ita_tecnico', label: 'Istituto Tecnico', desc: 'Technical institute (economic or technological).' },
     { id: 'ita_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }

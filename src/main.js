@@ -2023,7 +2023,7 @@ if (typeof document !== 'undefined') {
       } else {
         if (list.length >= 2) {
           list.shift();
-          showToast('Comparing the two latest picks, the oldest was dropped.');
+          showToast('Comparing the two latest picks. The oldest was dropped.');
         }
         list.push(key);
       }

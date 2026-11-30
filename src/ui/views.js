@@ -867,7 +867,7 @@ function renderChapterShelfHtml(S, chapter) {
               <span class="muted mono shelf-page-date">${e.month ? `${esc(MONTH_NAMES[(e.month - 1) % 12].slice(0, 3))} ` : ''}${e.year}</span>
               <span>${esc(countryLevelNarrative(e.text, S))}</span>
             </div>`).join('')
-          : '<div class="muted" style="padding:6px 0">This chapter has just opened, its first page is still being written.</div>'}
+          : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>'}
           ${morePages > 0 ? `<div class="muted shelf-more">… and ${morePages} more page${morePages === 1 ? '' : 's'} in the record below.</div>` : ''}
         </div>
       </div>
@@ -1258,7 +1258,7 @@ function renderProgressPanelHtml(S) {
       `}
       <div style="font-size:0.85rem;margin-bottom:4px"><strong>Milestones earned (${prog.earned.length}/${prog.total}):</strong></div>
       ${prog.earned.length === 0 ? `
-        <div class="muted" style="font-size:0.82rem;margin-bottom:8px">No milestones earned yet, your first job, first home or first finished goal will be the first.</div>
+        <div class="muted" style="font-size:0.82rem;margin-bottom:8px">No milestones earned yet. Your first job, first home or first finished goal will be the first.</div>
       ` : prog.earned.map(a => `
         <div style="font-size:0.82rem;padding:1px 0">✓ ${esc(a.label)}, ${esc(MONTH_NAMES[((a.month || 1) - 1) % 12])} ${a.year} (+${a.xp} XP)</div>
       `).join('')}
@@ -1331,7 +1331,7 @@ function goalProgressDetail(S, g) {
     if (S.education.degrees.length > 0) return { pct: 100, text: 'Degree earned' };
     if (S.education.highSchoolScore != null) return { pct: Math.round(S.education.highSchoolScore), text: S.education.university ? `Exam score ${S.education.highSchoolScore}%, passed, and you are studying at ${S.education.university.name}` : `Exam score ${S.education.highSchoolScore}%, secondary school is complete` };
     /* Progress is the share of the school years (6 to 18) actually lived: nothing before school starts, never an invented flat figure. */
-    if (S.player.age < 6) return { pct: 0, text: 'Not in school yet, it starts at six' };
+    if (S.player.age < 6) return { pct: 0, text: 'Not in school yet. It starts at six' };
     return { pct: Math.max(0, Math.min(90, Math.round(((S.player.age - 6) / 12) * 100))), text: `Still in school (${S.education.stage.replace('_', ' ')}), age ${S.player.age} of 18` };
   }
   if (g.id === 'g_income') {
@@ -2166,7 +2166,7 @@ function renderChildrenSubtabHtml(S) {
                 ${ch.age < 4
                   ? `<span class="hud-pill">Outings from age 4</span>`
                   : S.money.cash < outingCost
-                  ? `<span class="hud-pill">A day out costs ${esc(formatMoney(outingCost, S.country))}, you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  ? `<span class="hud-pill">A day out costs ${esc(formatMoney(outingCost, S.country))}. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
                   : `<button class="btn btn-sm" data-action="child-outing" data-cid="${ch.id}">${ch.age>=18?'Go out together':'Take Out'} (${esc(formatMoney(outingCost, S.country))})</button>`}
                 ${ch.age >= 18 ? '' : ch.age < 6
                   ? `<span class="hud-pill">Not in school yet, homework help starts at 6</span>`
@@ -2286,7 +2286,7 @@ function renderNpcCardHtml(S, p) {
           ? `<span class="hud-pill">Too young to talk on the phone</span>`
           : `<button class="btn btn-sm" data-action="npc-call" data-id="${p.id}">Call${/* v2.15 W3 */ socialEnergyCostLabel(S, p, 'call')}</button>`}
         ${trip.cost > 0 && S.money.cash < trip.cost
-          ? `<span class="hud-pill">Visit costs ${esc(formatMoney(trip.cost, S.country))} for the trip, you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+          ? `<span class="hud-pill">Visit costs ${esc(formatMoney(trip.cost, S.country))} for the trip. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
           : `<button class="btn btn-sm" data-action="npc-visit" data-id="${p.id}">${trip.cost > 0 ? `Visit${socialEnergyCostLabel(S, p, 'visit')} · ${esc(formatMoney(trip.cost, S.country))} trip` : `Visit${socialEnergyCostLabel(S, p, 'visit')}`}</button>`}
         ${S.player.age < 16
           ? `<span class="hud-pill">Gifts from 16</span>`
@@ -2542,7 +2542,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
             ${isCurrent
               ? '<span class="hud-pill">Your track</span>'
               : needsOwnSchool
-              ? '<span class="hud-pill">Needs a different school, see My School above</span>'
+              ? '<span class="hud-pill">Needs a different school. See My School above</span>'
               : `<button type="button" class="btn btn-sm btn-primary" data-action="set-track" data-id="${t.id}" ${canSwitch ? '' : 'disabled'}>${canSwitch ? 'Switch to this track' : 'Tracks open at 12–17'}</button>`}
           </div>
         `;
@@ -2686,7 +2686,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
         <h3>${esc(cObj.examSystem.placementName)}: Projection (not a result)</h3>
         <span class="muted">Exam at 18</span>
       </div>
-      <p>If you took the exam today, you would score about ${projection}%, keep studying to raise it.</p>
+      <p>If you took the exam today, you would score about ${projection}%. Keep studying to raise it.</p>
       <p class="muted">Your final score arrives at 18 and opens university applications. Study hard to improve it; coasting lowers it.</p>
     </div>`}
 
@@ -2803,7 +2803,7 @@ function renderJobActionsHtml(S, job) {
           <button class="btn btn-sm" data-action="job-people" data-act="argue" data-pid="${esc(p.id)}">Argue</button>
         </span>
       </div>`).join('')}
-    ${act.reference ? `<div class="muted" style="margin-top:4px">Reference on file: <strong>${esc(act.reference.fromName)}</strong> (strength ${act.reference.strength}%), it helps your next promotion interview and job application.</div>` : '<div class="muted" style="margin-top:4px">No reference on file yet, ask someone who respects and trusts you (65% respect, 60% trust).</div>'}
+    ${act.reference ? `<div class="muted" style="margin-top:4px">Reference on file: <strong>${esc(act.reference.fromName)}</strong> (strength ${act.reference.strength}%), it helps your next promotion interview and job application.</div>` : '<div class="muted" style="margin-top:4px">No reference on file yet. Ask someone who respects and trusts you (65% respect, 60% trust).</div>'}
 
     <div style="margin-top:12px"><strong>Your standing</strong> <span class="muted">Warnings: ${sec.warnings} of 3${sec.performancePlan ? ' · you are on a performance plan' : ''}${sec.noticeServing ? ` · notice being served (${Math.max(0, sec.noticeServing.untilTurn - S.turn)} month(s) left)` : ''}. Dismissal only follows warnings, never out of nowhere. If you were dismissed today, severance would be ${esc(formatMoney(sec.severanceAmount, S.country))} (${sec.severanceMonths} months’ pay, ${sec.severanceSource === 'law' ? 'by law' : 'usual practice'}).</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
@@ -2978,7 +2978,7 @@ function renderSecondLossNoteHtml(S) {
   if (!note || note.year !== S.year || !Array.isArray(note.kinds) || !note.kinds.length) return '';
   const bits = note.kinds.map((k) => SECOND_LOSS_KIND_WORDS[k] || `the ${k} reaction already fired this year`).join('; ');
   const choice = note.mortgageChoice
-    ? ` The first time, you ${esc(note.mortgageChoice)}, that choice still stands.`
+    ? ` The first time, you ${esc(note.mortgageChoice)}. That choice still stands.`
     : ' The choice you made the first time still stands.';
   return `
     <div class="card" style="border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.10)">
@@ -3400,7 +3400,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
         ${Number.isFinite(pl.ownerCash)?`<tr><td><strong>Your business cash</strong></td><td><strong>${esc(formatMoney(pl.ownerCash,S.country))}</strong></td></tr>`:''}
         ${pl.harvestOut > 0 ? `<tr><td>Plus harvest cash out (lands separately. Taken from the business's capital)</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.harvestOut, S.country))}</td></tr>` : ''}
       </table>` : `
-      <p class="muted">No month settled yet, the first profit-and-loss lands at the end of this month.</p>`;
+      <p class="muted">No month settled yet. The first profit-and-loss lands at the end of this month.</p>`;
     const historyHtml = (biz.history || []).length ? `
       <div class="muted" style="margin:6px 0"><strong>${biz.history.length === 1 ? 'Last month:' : `Last ${Math.min(12, biz.history.length)} months:`}</strong>
         ${(biz.history || []).slice(-12).map(h => `${MONTH_NAMES[(h.month || 1) - 1].slice(0, 3)} ${h.year}: ${formatMoney(h.net, S.country)} net`).join(' · ')}
@@ -3551,7 +3551,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
         /* A launch-time shortlist needs a business-shaped record for
            the tier curve: the venture's own takings and capital. */
         const shortlist = managerShortlist(S, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null });
-        managerHtml = `<div class="muted" style="margin-top:4px">Pick who runs it, they cost their wage every month and it costs none of your hours, so you keep your job:</div>
+        managerHtml = `<div class="muted" style="margin-top:4px">Pick who runs it. They cost their wage every month and it costs none of your hours, so you keep your job:</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${shortlist.map(c => `
           <button class="btn btn-sm" data-action="biz-launch-pick-manager" data-type="${bp.id}" data-name="${esc(c.name)}" data-skill="${c.skill}" data-wage="${c.wage}" data-loyalty="${c.loyalty}" data-person="${esc(c.personId || '')}" title="Hire ${esc(c.name)} to run this business, ${esc(formatMoney(c.wage, S.country))}/month, hiring costs one month's wage">${esc(c.name.split(' ')[0])}, ${esc(c.tier)} · skill ${c.skill} · ${esc(formatMoney(c.wage, S.country))}/mo</button>`).join('')}</div>`;
       }
@@ -3559,7 +3559,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
     const dupHtml = liveSameType && !allowDup
       ? `<div class="muted" style="margin-top:4px">You already own a ${esc(bp.label)} (${esc(liveSameType.name)}, opened ${esc(MONTH_NAMES[(liveSameType.foundedMonth || 1) - 1])} ${liveSameType.foundedYear}). <button class="btn btn-sm" data-action="biz-launch-dup" data-type="${bp.id}">Open a second one</button></div>`
       : liveSameType && allowDup
-        ? `<div class="muted" style="margin-top:4px">Opening a second ${esc(bp.label)}, it will be named ${esc(liveSameType.name)} 2.</div>`
+        ? `<div class="muted" style="margin-top:4px">Opening a second ${esc(bp.label)}. It will be named ${esc(liveSameType.name)} 2.</div>`
         : '';
     return `<article class="biz-start-card"><div class="biz-start-head">${businessIllustration(bp)}<div><small>${esc(businessSector(bp))} · ${bp.id.startsWith('enterprise_')||bp.id==='tech_founder'?'Staged company':'Classic model'}</small><h3>${esc(bp.label)}</h3><strong>${esc(formatMoney(cap,S.country))}</strong><div class="muted">Startup capital</div></div></div><div class="biz-start-costs">Operating estimate ${esc(formatMoney(costFromHome,S.country))}/mo<br>${bp.id==='tech_founder'||bp.id.startsWith('enterprise_')?'Starter workspace included':`Premises rent +${esc(formatMoney(ev.rentEstimateLocal,S.country))}/mo`}</div>${bp.id==='tech_founder'?ventureViabilityWarningHtml(S,bp,ev)+'<p class="muted">Solo founder · optional hires cost extra.</p>':bp.id.startsWith('enterprise_')?ventureViabilityWarningHtml(S,bp,ev)+'<p class="muted">Solo founder · optional hires cost extra.</p>':ventureViabilityWarningHtml(S,bp,ev)}<details><summary>Review startup</summary><div class="muted">Wages ${esc(formatMoney(ev.wageEstimateLocal,S.country))}/mo · Other ${esc(formatMoney(otherEstimateLocal,S.country))}/mo</div>${locksHtml}${dupHtml}${runByHtml}${managerHtml}${ev.ok?(runBy==='manager'&&!pickedMgr?'<p>Choose a manager.</p>':launchBtns):'<p class="muted">Requirements not met.</p>'}</details></article>`;
   };
@@ -3904,7 +3904,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
     if (!parentLives) whereLiveLine = `You live in the family home, the ${whereHomeName}, in ${wherePlace}.`;
     whereCostLine = S.player.age >= 24
       ? (parentLives ? (Number(S.housing.familyBoardMonthly) > 0 ? `You pay your family ${esc(formatMoney(Number(S.housing.familyBoardMonthly), S.country))} a month toward the home.` : 'You pay your family board toward the home each month.') : 'Your parents are gone and nobody charges you for the home.')
-      : 'It costs you nothing, your parents cover the home.';
+      : 'It costs you nothing. Your parents cover the home.';
   } else if (S.housing.mode === 'rent') {
     wherePill = 'Rented';
     whereLiveLine = `You rent the ${whereHomeName} in ${wherePlace}.`;
@@ -4431,7 +4431,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
   if (affordableOnly && shownPlots.length === 0 && plots.length > 0) {
     const cheapest = plots.reduce((a, b) => (priceOf(a).costPlayer <= priceOf(b).costPlayer ? a : b));
     shownPlots = [cheapest];
-    cheapestNote = `Nothing is within reach yet, the cheapest plot here is ${cheapest.name} (${formatMoney(priceOf(cheapest).costPlayer, S.country)}; you could put ${formatMoney(funds, S.country)} toward land today). Save for it below.`;
+    cheapestNote = `Nothing is within reach yet. The cheapest plot here is ${cheapest.name} (${formatMoney(priceOf(cheapest).costPlayer, S.country)}; you could put ${formatMoney(funds, S.country)} toward land today). Save for it below.`;
   }
 
   return `
@@ -4789,7 +4789,7 @@ function renderFinanceChartsHtml(S) {
       </div>
       <div class="money-empty">
         <div class="money-empty-kicker">Monthly household statement</div>
-        <p class="money-empty-lead">Nothing to chart yet, no money has moved in this life. More history needed: each month you play writes its own line here.</p>
+        <p class="money-empty-lead">Nothing to chart yet. No money has moved in this life. More history needed: each month you play writes its own line here.</p>
         <div class="money-empty-rows">
           ${slots.map(([label, note]) => `<div class="money-empty-row"><span>${label}</span><span>${note}</span></div>`).join('')}
         </div>
@@ -4947,7 +4947,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
             const tierLabel = (FAMILY_TIERS[S.familyTier]?.birth || 'your family');
             return pm > 0
               ? `Your pocket money: <strong>${esc(formatMoney(pm, S.country))} a month</strong> from your parents. That is what ${esc(tierLabel)} can give, and it rises if the family does better. It arrives once a year, and your parents still cover housing, food and school.`
-              : `No pocket money right now, either you are under 6, or no parent is alive to give it. Your parents (or guardians) still cover housing, food and school.`;
+              : `No pocket money right now. Either you are under 6, or no parent is alive to give it. Your parents (or guardians) still cover housing, food and school.`;
           })()}
         </div>
       ` : ''}
@@ -5009,7 +5009,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
             Total Pot: <strong class="mono text-good">${esc(formatMoney(S.gamiya.potTotal, S.country))}</strong> (${S.gamiya.receivedPot ? '✓ Pot Collected!' : `Collects in Month ${S.gamiya.slotMonth}`}) · Recorded paid ${esc(formatMoney(S.gamiya.paidTotal||0,S.country))} · Unpaid shares ${esc(formatMoney(S.gamiya.arrears||0,S.country))}. Unpaid shares remain a debt at cycle end.
           </div>
         ` : `
-          <p class="muted" style="margin-bottom:8px">Pool monthly shares with 10 trusted members, pick <strong>Early Slot (Month 2)</strong> for an immediate interest-free lump sum for ${S.country === 'egy' ? 'Shabka/down-payments' : 'down-payments and big purchases'}, or <strong>Late Slot (Month 10)</strong> for disciplined savings!</p>
+          <p class="muted" style="margin-bottom:8px">Pool monthly shares with 10 trusted members. Pick <strong>Early Slot (Month 2)</strong> for an immediate interest-free lump sum for ${S.country === 'egy' ? 'Shabka/down-payments' : 'down-payments and big purchases'}, or <strong>Late Slot (Month 10)</strong> for disciplined savings!</p>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button class="btn btn-sm btn-primary" data-action="join-gamiya" data-tier="standard" data-slot="early">${savingsCircleTierName(S.country, 'standard')} (Early Mo. 2 Pot)</button>
             <button class="btn btn-sm" data-action="join-gamiya" data-tier="wedding" data-slot="early">${savingsCircleTierName(S.country, 'wedding')} (Early Mo. 2)</button>
@@ -5092,7 +5092,7 @@ export function renderBankPassbookHeaderHtml(S) {
     ? posted.join(' · ')
     : (S?.money?.savings > 0
       ? 'No movements posted since this record began. The savings balance was already here.'
-      : 'No movements posted yet, nothing has been deposited into this account.');
+      : 'No movements posted yet. Nothing has been deposited into this account.');
   return `
     <div class="pbk-book">
       <div class="pbk-cover">
@@ -5144,7 +5144,7 @@ function renderBanksSubtabHtml(S, cObj) {
             const intr = Number(S.money.savingsInterestTotal) || 0;
             if (dep === 0 && wd === 0 && intr === 0) {
               return S.money.savings > 0
-                ? `<span class="muted">Where it came from: saved before this breakdown began, this balance was already here when the record started.</span>`
+                ? `<span class="muted">Where it came from: saved before this breakdown began. This balance was already here when the record started.</span>`
                 : `<span class="muted">Where it came from: nothing saved here yet. Move cash in with Deposit below. It comes from your pocket money, gifts and earnings.</span>`;
             }
             return `<span class="muted">Where it came from: ${esc(formatMoney(dep, S.country))} you moved here from your cash (pocket money, gifts and earnings you chose to save) + ${esc(formatMoney(intr, S.country))} interest earned − ${esc(formatMoney(wd, S.country))} withdrawn.</span>`;
@@ -5571,9 +5571,9 @@ export function renderPetCornerHtml(S) {
                 <button class="btn btn-sm" data-action="pet-play" data-id="${pt.id}">Play</button>
                 <button class="btn btn-sm" data-action="pet-train" data-id="${pt.id}">Train</button>
                 ${st.health >= 95
-                  ? `<span class="hud-pill">${esc(pt.name)} is in perfect health, no vet visit needed</span>`
+                  ? `<span class="hud-pill">${esc(pt.name)} is in perfect health. No vet visit needed</span>`
                   : S.money.cash < vetCost
-                  ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))}, you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))}. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
                   : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))})</button>`}
               </span>
             </figcaption>
@@ -5732,7 +5732,7 @@ function renderAppearanceStudioSubtabHtml(S) {
         <h3>Barber &amp; Salon: Haircuts That People Notice</h3>
         <span class="muted">${app.haircut ? `Current: ${esc(app.haircut.label)} (${app.haircut.year})` : 'No haircut yet this life'}</span>
       </div>
-      <p class="muted" style="margin-bottom:8px">A haircut costs real money, changes your looks on your record, and someone close to you reacts to it. The portrait toggles above are free, these are not.</p>
+      <p class="muted" style="margin-bottom:8px">A haircut costs real money, changes your looks on your record, and someone close to you reacts to it. The portrait toggles above are free. These are not.</p>
       ${HAIRCUT_STYLES.map(hs => {
         const fee = Math.round(eraUsdCost(hs.priceUsd, S.country, S.year));
         const afford = S.money.cash >= fee;
@@ -5797,7 +5797,7 @@ ${renderPetCornerHtml(S)}
               <span>Adoption &amp; Vet Setup: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong> · Upkeep: ${esc(formatMoney(upkeep, S.country))}/mo · +${petAdoptionBoost(S, spec).hapBoost} Happiness${S.pets.length ? ' (a smaller lift, the house already has animals)' : ''}</span>
             </div>
             <button class="btn btn-sm ${S.money.cash >= fee ? 'btn-primary' : ''}" data-action="adopt-pet" data-id="${spec.id}" ${(S.pets.length < 4 && S.money.cash >= fee) ? '' : 'disabled'}>Adopt</button>
-            ${(S.pets.length < 4 && S.money.cash >= fee) ? '' : lockReason(S.pets.length >= 4 ? 'You already have 4 pets, the most you can keep' : 'Not enough cash to adopt', S.pets.length >= 4 ? '' : `Need ${formatMoney(fee - S.money.cash, S.country)} more, adoption fee ${formatMoney(fee, S.country)}`)}
+            ${(S.pets.length < 4 && S.money.cash >= fee) ? '' : lockReason(S.pets.length >= 4 ? 'You already have 4 pets. The most you can keep' : 'Not enough cash to adopt', S.pets.length >= 4 ? '' : `Need ${formatMoney(fee - S.money.cash, S.country)} more, adoption fee ${formatMoney(fee, S.country)}`)}
           </div>
         `;
       }).join('')}
@@ -6174,7 +6174,7 @@ export function renderMedicineCabinetHtml(S) {
     if (!serious) status = cd.managed ? 'Managed' : 'Untreated';
     else status = cd.treatmentStatus === 'treated' ? 'Controlled with treatment'
       : cd.treatmentStatus === 'partial' ? 'Partly controlled, needs another round'
-      : cd.treatmentStatus === 'failed' ? 'Treatment did not work, try another course'
+      : cd.treatmentStatus === 'failed' ? 'Treatment did not work. Try another course'
       : 'Untreated';
     const meta = [cd.stage ? `stage ${esc(String(cd.stage))}` : '', `since ${esc(String(cd.sinceYear))}`].filter(Boolean).join(' · ');
     let treatment = '';

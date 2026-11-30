@@ -325,7 +325,7 @@ export function orderStock(S, biz, qty, opts = {}) {
   const unitCost = opsUnitCost(S, biz);
   const cost = Math.round(q * unitCost);
   if ((Number(S.money?.cash) || 0) < cost) {
-    return { ok: false, msg: `Ordering ${q} units from ${biz.supplier.name} costs ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)} in cash.` };
+    return { ok: false, msg: `Ordering ${q} units from ${biz.supplier.name} costs ${fmt(S, cost)}. You have ${fmt(S, S.money?.cash || 0)} in cash.` };
   }
   const now = nowIdx(S);
   const sup = biz.supplier;
@@ -359,7 +359,7 @@ export function pricingEffectFor(S, biz) {
     if (ratio >= OPS_PRICE_HIGH_RATIO) {
       revenueMult *= OPS_PRICE_HIGH_REV;
       repeatRateDelta += OPS_PRICE_HIGH_REPEAT;
-      lines.push(`${it.label} is priced high (${fmt(S, p.price)} vs the usual ${fmt(S, std)}), more money per sale, but some customers stop coming back.`);
+      lines.push(`${it.label} is priced high (${fmt(S, p.price)} vs the usual ${fmt(S, std)}). More money per sale, but some customers stop coming back.`);
     } else if (ratio <= OPS_PRICE_LOW_RATIO) {
       revenueMult *= OPS_PRICE_LOW_REV;
       repeatRateDelta += OPS_PRICE_LOW_REPEAT;
@@ -550,7 +550,7 @@ export function moveBusiness(S, biz, newCity) {
   if (newCity === biz.city) return { ok: false, msg: `${biz.name} is already in ${newCity}.` };
   const cost = opsMoveCost(S, biz);
   if ((Number(S.money?.cash) || 0) < cost) {
-    return { ok: false, msg: `Moving ${biz.name} to ${newCity} costs ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)} in cash.` };
+    return { ok: false, msg: `Moving ${biz.name} to ${newCity} costs ${fmt(S, cost)}. You have ${fmt(S, S.money?.cash || 0)} in cash.` };
   }
   const oldCity = biz.city;
   walletMove(S, -cost, `Moved ${biz.name} from ${oldCity} to ${newCity}`, 'business');
@@ -640,9 +640,9 @@ export function applyOperationsEffects(S, biz, opts = {}) {
     } else {
       biz.lastSupplierOutcome = {
         year: S.year, month: S.month,
-        text: `${d.supplierName} failed to deliver ${Number(d.qty)} units, nothing arrived, nothing was charged, and the shelves stayed empty.`
+        text: `${d.supplierName} failed to deliver ${Number(d.qty)} units. Nothing arrived, nothing was charged, and the shelves stayed empty.`
       };
-      notes.push(`${d.supplierName} failed to deliver ${Number(d.qty)} units, nothing arrived and nothing was charged.`);
+      notes.push(`${d.supplierName} failed to deliver ${Number(d.qty)} units. Nothing arrived and nothing was charged.`);
     }
   }
 
@@ -815,7 +815,7 @@ export function renderSuppliersSectionHtml(S, biz, extras = {}) {
     return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 0;">
       <span><strong>${escHtml(sup.name)}</strong>, costs ${fmt(S, unitCost)} a unit to buy · ${Math.round(sup.reliability * 100)}% of deliveries arrive</span>
       <span>${cur ? '<span class="muted">Current supplier</span>'
-        : `<button class="btn btn-sm" data-action="biz-ops-supplier" data-biz="${escHtml(biz.id)}" data-supplier="${escHtml(sup.id)}">Switch to ${escHtml(sup.name)} (free, next order costs ${fmt(S, unitCost)} a unit to buy)</button>`}</span>
+        : `<button class="btn btn-sm" data-action="biz-ops-supplier" data-biz="${escHtml(biz.id)}" data-supplier="${escHtml(sup.id)}">Switch to ${escHtml(sup.name)} (free. Next order costs ${fmt(S, unitCost)} a unit to buy)</button>`}</span>
     </div>`;
   }).join('');
   return `
@@ -871,7 +871,7 @@ export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
     <summary><strong>Staff</strong>, <span class="muted">${summary}</span></summary>
     <div class="muted">Hygiene ${Math.round(biz.hygiene??80)}/100 · safety ${Math.round(biz.safety??45)}/100. Cleaners maintain hygiene; security reduces robbery risk.${staffingRequirement(biz)?' Core professional: '+staffingRequirement(biz)+' (staffing rule).':''}</div>
     ${extras.staffHtml || ''}
-    <div class="muted" style="margin:4px 0;">One rota choice per person per month. Tired staff make mistakes, their morale shows on the card.</div>
+    <div class="muted" style="margin:4px 0;">One rota choice per person per month. Tired staff make mistakes. Their morale shows on the card.</div>
     ${rows}
     ${extras.managerHtml || ''}
   </details>`;

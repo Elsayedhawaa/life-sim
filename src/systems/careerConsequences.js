@@ -222,7 +222,7 @@ export function warnCrisisYear(S, info) {
   if (!unwarned.length) return { ok: false, msg: 'Already warned for this crisis.' };
   const names = unwarned.map((e) => e.name).join(', ');
   const untilYear = Math.max(...info.events.map((e) => e.endYear || S.year));
-  const frozenTo = setPayFreeze(S, untilYear, `pay is frozen while ${names} lasts, no rises this year`);
+  const frozenTo = setPayFreeze(S, untilYear, `pay is frozen while ${names} lasts. No rises this year`);
   for (const e of unwarned) c.crisisWarnings[e.id] = { year: S.year, month: S.month };
   const scene = buildCrisisWarningScene(S,{names,untilYear:frozenTo,employer:job.employer,key:`crisis_warn_${unwarned.map(e=>e.id).join('_')}_${S.year}`});
   const queued = queueScene(S, scene, true);
@@ -269,7 +269,7 @@ export function makeRedundant(S, opts = {}) {
   if (job.id === 'family_company_post') return { ok: false, msg: 'The family company post is handled by the family, not a crisis redundancy.' };
   const info = crisisInfo(S);
   const p = redundancyChance(S, info);
-  if (!opts.force && p <= 0) return { ok: false, msg: 'No redundancy risk right now, no crisis, or no warning yet.' };
+  if (!opts.force && p <= 0) return { ok: false, msg: 'No redundancy risk right now. No crisis, or no warning yet.' };
   if (!opts.force && !ccChance(S, p)) return { ok: false, msg: 'No redundancy this month.' };
   const employer = job.employer;
   const title = job.title;
@@ -287,7 +287,7 @@ export function makeRedundant(S, opts = {}) {
   S.career.job = null;
   S.career.unemployedMonths = 0;
   if (severance > 0) walletMove(S, severance, `Severance after redundancy, ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
-  if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu, ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+  if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   /* v2.38 — unemployment insurance starts after an involuntary loss with
      >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
      Resignation and dismissal-for-cause never create this record. */
@@ -318,7 +318,7 @@ export function makeRedundant(S, opts = {}) {
     queueScene(S, scene, true);
     S.career._redundantEmployerYear[redKey] = true;
   } else {
-    recordJournal(S, `Made redundant from ${employer} again this year, the second time in ${S.year}. The severance and the journal above are the record; there is no second redundancy scene.`, 'career');
+    recordJournal(S, `Made redundant from ${employer} again this year. The second time in ${S.year}. The severance and the journal above are the record; there is no second redundancy scene.`, 'career');
   }
   return { ok: true, msg: `Made redundant from ${employer}.`, severance, employer, title };
 }
@@ -374,7 +374,7 @@ function buildMortgageScene(S, lossKey, lastJob, propertyId=null) {
           prop.paymentHolidayUntil = untilIdx;
           shiftVitals(st, { stress: -3 });
           st.career.jobLoss.mortgageChoiceTaken = 'took the 3-month payment holiday';
-          recordJournal(st, `Payment holiday: three months on ${prop.name} after you lost your job, no instalment is due and no missed payment is recorded while it lasts. The months are added at the end; the debt does not shrink.`, 'money');
+          recordJournal(st, `Payment holiday: three months on ${prop.name} after you lost your job. No instalment is due and no missed payment is recorded while it lasts. The months are added at the end; the debt does not shrink.`, 'money');
         }
       },
       {
@@ -382,7 +382,7 @@ function buildMortgageScene(S, lossKey, lastJob, propertyId=null) {
         effect: (st) => {
           shiftVitals(st, { stress: 5 });
           st.career.jobLoss.mortgageChoiceTaken = 'did nothing about the instalments';
-          recordJournal(st, `Did nothing about the ${prop.name} instalments after losing your job, the next one falls due with no salary behind it.`, 'money');
+          recordJournal(st, `Did nothing about the ${prop.name} instalments after losing your job. The next one falls due with no salary behind it.`, 'money');
         }
       }
     ]

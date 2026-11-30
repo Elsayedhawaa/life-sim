@@ -173,7 +173,7 @@ export function getBusinessLoan(S, biz) {
 export function payExtraOnBusinessLoan(S, biz, amountLocal) {
   const loan = getBusinessLoan(S, biz);
   if (!loan) return { ok: false, msg: 'This business has no loan to pay down.' };
-  if (loan.inCollections) return { ok: false, msg: 'This loan is in collections, pay it through the normal monthly payments.' };
+  if (loan.inCollections) return { ok: false, msg: 'This loan is in collections. Pay it through the normal monthly payments.' };
   const amt = Math.min(Math.round(Number(amountLocal) || 0), loan.balance);
   if (!Number.isFinite(amt) || amt <= 0) return { ok: false, msg: 'Invalid amount.' };
   if ((Number(S.money.cash) || 0) < amt) {
