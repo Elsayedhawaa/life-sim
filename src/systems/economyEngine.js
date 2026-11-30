@@ -1991,6 +1991,7 @@ export function buyShopItemForEvent(S, item, { secondHand = false, label = null 
     name: itemLabel,
     category: item.category,
     boughtYear: S.year,
+    boughtMonth: S.month, /* v405 wear-out */
     valueLocal: secondHand ? priceLocal : Math.round(priceLocal * 0.6),
     appreciates: !!item.appreciates
   });

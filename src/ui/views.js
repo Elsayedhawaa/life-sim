@@ -114,6 +114,7 @@ import {
   CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence, carInsuranceHistoryLine,
   CAR_LICENCE_RULES,
 } from '../data/megaCarsAndShop.js';
+import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal } from '../systems/shopWearOut.js';
 import {
   V1_BANKS,
   V1_CERTIFICATES,
@@ -6223,15 +6224,25 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       ${S.inventory.length > 0 ? `
         <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
           <strong style="font-size:0.83rem;color:var(--brand-emerald)">Owned Possessions & Collectibles (${S.inventory.length}):</strong>
-          ${S.inventory.slice(0, 8).map(inv => `
+          ${S.inventory.slice(0, 8).map(inv => {
+            /* v405 wear-out: condition ages against the catalog working life;
+               resale scales with it (appreciating assets never wear). */
+            const cond = shopItemCondition(S, inv);
+            const wears = !inv.appreciates && !!SHOP_MEGA_CATALOG.find(i => i.id === inv.catalogId && i.durabilityMonths < 9999);
+            const resale = effectiveResaleLocal(S, inv);
+            return `
             <div class="item-row">
               <div class="item-row-main">
                 <strong>${esc(inv.name)} ${inv.appreciates ? '· ★ Appreciating Asset' : ''}</strong>
-                <span>Resale Value: <strong class="mono">${esc(formatMoney(inv.valueLocal, S.country))}</strong></span>
+                <span>${wears ? `Condition: <strong>${esc(conditionWord(cond))} · ${cond}%</strong> · ` : ''}Resale: <strong class="mono">${esc(formatMoney(resale, S.country))}</strong>${cond === 0 && wears ? ' · worn out - repair it or sell it for parts' : ''}</span>
               </div>
-              <button class="btn btn-sm" data-action="sell-item" data-id="${inv.id}">Resell</button>
-            </div>
-          `).join('')}
+              <div style="display:flex;gap:5px">
+                ${wears && cond < 100 ? `<button class="btn btn-sm" data-action="repair-item" data-id="${inv.id}">Repair · ${esc(formatMoney(repairCostLocal(S, inv), S.country))}</button>` : ''}
+                ${wears && cond === 0 ? `<button class="btn btn-sm" data-action="sell-item-parts" data-id="${inv.id}">Sell for parts · ${esc(formatMoney(partsPayoutLocal(S, inv), S.country))}</button>` : ''}
+                ${cond > 0 || !wears ? `<button class="btn btn-sm" data-action="sell-item" data-id="${inv.id}">Resell</button>` : ''}
+              </div>
+            </div>`;
+          }).join('')}
         </div>
       ` : ''}
 

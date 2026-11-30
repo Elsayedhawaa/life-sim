@@ -79,6 +79,7 @@ import { settleDepositOnSale } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase } from './economyEngine.js';
+import { effectiveResaleLocal } from './shopWearOut.js';
 import { startPregnancy } from './marriageFamilyEngine.js';
 
 /* ============================================================================
@@ -917,6 +918,7 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
     name: `${item.brand} ${item.name}`,
     category: item.category,
     boughtYear: S.year,
+    boughtMonth: S.month, /* v405 wear-out: condition ages from here */
     valueLocal: item.appreciates ? priceLocal : Math.round(priceLocal * 0.6),
     appreciates: !!item.appreciates
   });
@@ -940,9 +942,12 @@ export function resellInventoryItem(S, invId) {
   const idx = S.inventory.findIndex(x => x.id === invId);
   if (idx < 0) return { ok: false, msg: 'Item not found.' };
   const [it] = S.inventory.splice(idx, 1);
-  walletMove(S, it.valueLocal, `Sold ${it.name}`, 'investment');
-  recordJournal(S, `Sold your ${it.name} for ${formatMoney(it.valueLocal, S.country)}.`, 'money');
-  return { ok: true, msg: `Sold for ${formatMoney(it.valueLocal, S.country)}!` };
+  /* v405 wear-out: a worn item resells for its condition-scaled value;
+     appreciating assets ignore condition (shopWearOut.js). */
+  const payout = effectiveResaleLocal(S, it);
+  walletMove(S, payout, `Sold ${it.name}`, 'investment');
+  recordJournal(S, `Sold your ${it.name} for ${formatMoney(payout, S.country)}.`, 'money');
+  return { ok: true, msg: `Sold for ${formatMoney(payout, S.country)}!` };
 }
 
 /* ============================================================================

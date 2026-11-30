@@ -258,6 +258,7 @@ import {
   buyShowroomCar,
   purchaseShopCatalogItem,
   resellInventoryItem,
+
   saveShopItemForLater,
   removeShopWishlist,
   compareShopItems,
@@ -303,7 +304,8 @@ import {
   remodelPropertyRoomPurpose,
   expandPropertyFootprint,
   customizePlayerAppearance
-} from './systems/completeLifeSystems.js'
+} from './systems/completeLifeSystems.js';
+import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
 import { buyUsedCar } from './systems/usedCars.js';;
 /* v2.15 W2 — career market: headhunter offers, pension opt-out/in,
    mentor advice/introductions, rival moves, and the pension pot payout
@@ -2332,6 +2334,16 @@ if (typeof document !== 'undefined') {
 
     if (action === 'sell-item') {
       handleActionResult(resellInventoryItem(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'repair-item') {
+      handleActionResult(repairShopItem(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'sell-item-parts') {
+      handleActionResult(sellShopItemForParts(S, btn.dataset.id));
       return;
     }
 

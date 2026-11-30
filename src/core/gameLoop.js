@@ -52,6 +52,7 @@ import { tickMarriageAndFamilyMonthly,restoreDivorceDecision } from '../systems/
 import { tickHealthAndMortalityYearly, pickCuratedLifeScene,restoreCuratedLifeScene } from '../systems/healthDirectorEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
+import { tickShopWearOut } from '../systems/shopWearOut.js';
 import { checkBusinessFate } from '../systems/businessFate.js';
 /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy. */
 import { checkCareerConsequences } from '../systems/careerConsequences.js';
@@ -485,6 +486,7 @@ export function advanceSingleTurn(S) {
       checkBusinessFate(S); /* v2.17 W5 §6 — a failing or booming business reaches the rest of the life (bank, spouse, friends) */
       checkCareerConsequences(S); /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy */
       tickMegaSystemsMonthly(S);
+      tickShopWearOut(S); /* v405 — one 'your item is failing' scene a month, repair or replace is the player's call */
       tickMarriageAndFamilyMonthly(S);
       tickPeopleAutonomy(S);
     }
