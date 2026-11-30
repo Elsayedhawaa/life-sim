@@ -6706,7 +6706,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
           <h3>Consular Tourist &amp; Business Visa Desk (Biometric Vetting)</h3>
           <span class="muted">Evaluates bank solvency, employment/property ties &amp; clean record</span>
         </div>
-        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it on the Passport &amp; World screen first; every desk below is paused until then.</p>` : ''}
+        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; every desk below is paused until then, including travel on visas already stamped.</p>` : ''}
         ${CONSULAR_TOURIST_VISAS.map(vs => {
           const fee = Math.round(convertCurrency(vs.feeUsd, 'usa', S.country, S.year));
           const reqBank = Math.round(convertCurrency(vs.minBankUsd, 'usa', S.country, S.year));
@@ -6750,7 +6750,7 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
           <button class="btn btn-sm ${gulfTarget === 'sau' ? 'btn-navy' : ''}" data-action="set-gulf-target" data-dest="sau">Saudi Arabia (SAR)</button>
         </div>
       </div>
-      ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it on the Passport &amp; World screen first; the channels below are paused until then.</p>` : ''}
+      ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; the channels below are paused until then.</p>` : ''}
       ${GULF_ENTRY_CHANNELS.map(ch => {
         const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) : 'No Fee';
         return `

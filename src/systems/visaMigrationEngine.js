@@ -28,7 +28,11 @@ import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessD
 import { emitFact, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
 
 export function hasValidPassport(S) {
-  return S.legal.passports.some(p => S.legal.citizenships.includes(p.country)&&p.expiresYear > S.year);
+  /* v411 review: tolerate partial state (fresh or migrated saves without legal yet) instead of
+     throwing before the first render; no passports means not valid. */
+  const ps = S.legal?.passports || [];
+  const cz = S.legal?.citizenships || [];
+  return ps.some(p => cz.includes(p.country) && p.expiresYear > S.year);
 }
 
 export function renewPassport(S, countryId = null) {

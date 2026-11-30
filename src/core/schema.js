@@ -1394,6 +1394,10 @@ export function syncPlayerCareerMirror(S) {
 
 export function ensureExtendedState(S) {
   if (!S) return S;
+  /* v411 review: a partial or corrupted save can reach render with no legal block at all, and the
+     tourist-visa init below then throws before the first paint. Seed an empty shell so migration
+     can proceed; fields beyond the travel arrays stay absent and readers keep their own guards. */
+  if (!S.legal || typeof S.legal !== 'object') S.legal = { passports: [], citizenships: [], touristVisas: [] };
   /* GAME DESIGN (old-save migration): saves made before owner hours were tracked get six months in which no business slides for lack of hours, so loading never punishes a life that was fine when it was saved. Saves with no business are simply marked. New lives carry the flag from birth. */
   if (!S.rules || typeof S.rules !== 'object') S.rules = {};
   if (S.rules.capacity !== true) {
@@ -1504,6 +1508,10 @@ export function ensureExtendedState(S) {
   if (!Array.isArray(S.legal.touristVisas)) {
     S.legal.touristVisas = [];
   }
+  /* v411 review: saves from before passports/citizenships were tracked render the World tab
+     against undefined arrays. Init them empty; renderers already show 'none' for empty lists. */
+  if (!Array.isArray(S.legal.passports)) S.legal.passports = [];
+  if (!Array.isArray(S.legal.citizenships)) S.legal.citizenships = [];
   for (const pr of (S.housing.properties || [])) {
     if (pr.conditionPct === undefined) pr.conditionPct = 100;
     if (!pr.tenantMode) pr.tenantMode = 'long_term';
