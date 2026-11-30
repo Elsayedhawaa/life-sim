@@ -6722,7 +6722,7 @@ export function renderNewLifeModalHtml(defaults = {}) {
                 <input id="nl-year" name="birthYear" type="number" min="1965" max="2008" value="${selYear}">
                 <button type="button" class="nl-year-step" data-action="nl-year-step" data-delta="1" aria-label="One year later">+</button>
               </div>
-              <span class="muted" style="font-size:0.78rem">The year you are born sets the world you grow up in. Prices, schools and laws of that era. Simplified for play.</span>
+              <span class="muted" style="font-size:0.78rem">The year you are born sets the world you grow up in. Prices, schools and laws follow that era.</span>
             </div>
           </div>
 
