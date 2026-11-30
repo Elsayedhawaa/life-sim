@@ -6694,15 +6694,22 @@ export function renderWorldTabHtml(S, uiState = {}) {
           const activeFoil = (S.legal.touristVisas || []).find(tv => tv.id === vs.id && tv.expiresYear > S.year);
           const exemptByPass = S.legal.citizenships.some(c => vs.covers.includes(c) || (S.legal.passports||[]).some(p=>p.country===c&&p.expiresYear>S.year&&['uae', 'deu', 'fra', 'ita', 'nld', 'gbr', 'usa', 'can', 'aus', 'jpn', 'sgp'].includes(c)));
           return `
-            <div class="item-row">
-              <div class="item-row-main">
-                <strong>${esc(vs.regionLabel)} (${vs.validYears}-Yr Multi-Entry · ${esc(vs.ruleCode)})</strong>
-                <span>Embassy Fee: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong> · Min Bank Solvency: <strong class="mono">${esc(formatMoney(reqBank, S.country, true))}</strong> + Job/Uni/Property Ties</span>
-              </div>
-              <button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(activeFoil || exemptByPass || S.money.cash < fee) ? 'disabled' : ''}>
+${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. Fee, solvency floor, validity and rule code are the
+            catalog's own. Chips from real state: VISA-FREE (passport exemption), STAMPED (active foil with its expiry), NEED CASH
+            (cash under the embassy fee), OPEN. Button labels and the cash lock reason are unchanged. */''}
+            ${examCardHtml({
+              title: vs.regionLabel,
+              facts: `${vs.validYears}-Yr Multi-Entry · ${esc(vs.ruleCode)} · job, university or property ties vetted`,
+              figs: [['EMBASSY FEE', esc(formatMoney(fee, S.country))], ['MIN BANK', esc(formatMoney(reqBank, S.country, true))], ['VALIDITY', `${vs.validYears} yr`]],
+              held: !!(activeFoil || exemptByPass),
+              heldText: exemptByPass ? 'VISA-FREE' : 'STAMPED',
+              chip: exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : S.money.cash < fee ? ['#A8741A', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
+              btn: `<button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(activeFoil || exemptByPass || S.money.cash < fee) ? 'disabled' : ''}>
                 ${exemptByPass ? '✓ Visa-Free Passport' : activeFoil ? `✓ Stamped (→ ${activeFoil.expiresYear})` : 'Submit Biometrics'}
               </button>
-              ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
+              ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}`,
+              reqs: []
+            })}
             </div>
           `;
         }).join('')}
@@ -6727,13 +6734,17 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
       ${GULF_ENTRY_CHANNELS.map(ch => {
         const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) : 'No Fee';
         return `
-          <div class="item-row">
-            <div class="item-row-main">
-              <strong>${esc(ch.label)} → ${gulfTarget === 'sau' ? 'Riyadh / Jeddah' : 'Dubai / Abu Dhabi'}</strong>
-              <span>Upfront: <strong class="mono">${esc(fee)}</strong> · Pay Mult: ${ch.salaryMult > 0 ? `${ch.salaryMult}×` : 'Freelance Hustle'}${ch.scamRisk > 0 ? ` · ⚠ ${Math.round(ch.scamRisk * 100)}% Scam Risk` : ''}</span>
-            </div>
-            <button class="btn btn-primary btn-sm" data-action="apply-gulf" data-dest="${gulfTarget}" data-channel="${ch.id}" ${S.country === gulfTarget ? 'disabled' : ''}>Apply</button>
-            ${S.country === gulfTarget ? lockReason('You already live here', 'Pick the other Gulf country above') : ''}
+${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, salary multiplier and scam risk are the catalog's own;
+            the scam warning keeps its ⚠ and percentage verbatim. Chip YOU LIVE HERE when already resident, else OPEN. */''}
+          ${examCardHtml({
+            title: ch.label,
+            facts: `→ ${gulfTarget === 'sau' ? 'Riyadh / Jeddah' : 'Dubai / Abu Dhabi'}${ch.scamRisk > 0 ? ` · ⚠ ${Math.round(ch.scamRisk * 100)}% Scam Risk` : ''}`,
+            figs: [['UPFRONT', esc(fee)], ['PAY MULT', ch.salaryMult > 0 ? `${ch.salaryMult}×` : 'Freelance Hustle']],
+            chip: S.country === gulfTarget ? ['#8A857A', 'YOU LIVE HERE'] : ['#2F6B4F', 'OPEN'],
+            btn: `<button class="btn btn-primary btn-sm" data-action="apply-gulf" data-dest="${gulfTarget}" data-channel="${ch.id}" ${S.country === gulfTarget ? 'disabled' : ''}>Apply</button>
+            ${S.country === gulfTarget ? lockReason('You already live here', 'Pick the other Gulf country above') : ''}`,
+            reqs: []
+          })}
           </div>
         `;
       }).join('')}
@@ -6744,30 +6755,33 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
         <h3>Self-Sponsored Saudi Iqama Mumayaza & UAE 10-Year Golden Visa (2019+)</h3>
         <span class="muted">Zero Kafala · Full family & business freedom</span>
       </div>
-      <div class="item-row">
-        <div class="item-row-main">
-          <strong>Saudi Permanent Premium Residency (800,000 SAR One-Time)</strong>
-          <span>Lifetime self-sponsored Saudi residency (or buy 4M SAR real estate / earn 35k–80k SAR Special Talent!)</span>
-        </div>
-        <button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="sau" data-tier="permanent" ${S.year >= 2019 ? '' : 'disabled'}>Apply (800k SAR)</button>
-        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}
-      </div>
-      <div class="item-row">
-        <div class="item-row-main">
-          <strong>Saudi Annual Premium Residency (100,000 SAR / Year)</strong>
-          <span>1-year renewable self-sponsored Iqama Mumayaza</span>
-        </div>
-        <button class="btn btn-sm" data-action="apply-premium-res" data-dest="sau" data-tier="annual" ${S.year >= 2019 ? '' : 'disabled'}>Apply (100k SAR)</button>
-        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}
-      </div>
-      <div class="item-row">
-        <div class="item-row-main">
-          <strong>UAE 10-Year Investor Golden Visa (2,000,000 AED Capital / Property)</strong>
-          <span>Self-sponsored 10-year residency (also auto-granted at 30k+ AED/mo salary or 2M AED property!)</span>
-        </div>
-        <button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="uae" data-tier="golden" ${S.year >= 2019 ? '' : 'disabled'}>Apply (2M AED)</button>
-        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}
-      </div>
+      ${examCardHtml({
+        title: 'Saudi Permanent Premium Residency',
+        facts: 'Lifetime self-sponsored Saudi residency (or buy 4M SAR real estate / earn 35k–80k SAR Special Talent!)',
+        figs: [["COST", "800,000 SAR one-time"]],
+        chip: S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="sau" data-tier="permanent" ${S.year >= 2019 ? '' : 'disabled'}>Apply (800k SAR)</button>
+        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
+        reqs: []
+      })}
+      ${examCardHtml({
+        title: 'Saudi Annual Premium Residency',
+        facts: '1-year renewable self-sponsored Iqama Mumayaza',
+        figs: [["COST", "100,000 SAR / year"]],
+        chip: S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        btn: `<button class="btn btn-sm" data-action="apply-premium-res" data-dest="sau" data-tier="annual" ${S.year >= 2019 ? '' : 'disabled'}>Apply (100k SAR)</button>
+        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
+        reqs: []
+      })}
+      ${examCardHtml({
+        title: 'UAE 10-Year Investor Golden Visa',
+        facts: 'Self-sponsored 10-year residency (also auto-granted at 30k+ AED/mo salary or 2M AED property!)',
+        figs: [["COST", "2,000,000 AED"], ["VALIDITY", "10 yr"]],
+        chip: S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="uae" data-tier="golden" ${S.year >= 2019 ? '' : 'disabled'}>Apply (2M AED)</button>
+        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
+        reqs: []
+      })}
     </div>
   `;
 }
