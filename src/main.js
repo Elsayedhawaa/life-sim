@@ -594,7 +594,20 @@ if (typeof document !== 'undefined') {
   });
 
   document.addEventListener('change', (e) => {
-    if (syncNewLifeDraft(e.target, true)) return;
+    if (syncNewLifeDraft(e.target, true)) {
+      /* v365: the country cards are radios, so the chosen card is marked here
+         rather than by a re-render (a re-render would drop the sheet's scroll
+         position and the field the player is typing in). */
+      const t = e.target;
+      if (t && t.name === 'country') {
+        const grid = t.closest('.nl-country-grid');
+        if (grid) grid.querySelectorAll('.nl-country-card').forEach(card => {
+          const r = card.querySelector('input[type="radio"]');
+          card.classList.toggle('selected', !!(r && r.checked));
+        });
+      }
+      return;
+    }
     const el = e.target;
     if (!el || !el.dataset || !el.dataset.filter) return;
     if (el.tagName !== 'SELECT') return;
@@ -702,6 +715,24 @@ if (typeof document !== 'undefined') {
     /* v2.49 W116 — opening-experience step navigation. Steps only change
        which panel of the single form is visible; no state is written until
        the final submit. */
+    /* v365: the birth-year steppers. They move the SAME number input the form
+       has always submitted (clamped to its own min/max, read from the element
+       so the range lives in one place), then fire a real input event so the
+       draft sync and the live preview run exactly as they do for typing. */
+    if (action === 'nl-year-step') {
+      const row = btn.closest('.nl-year-row');
+      const inp = row && row.querySelector('input[name="birthYear"]');
+      if (!inp) return;
+      const min = Number(inp.min) || 1965;
+      const max = Number(inp.max) || 2008;
+      const cur = Number(inp.value) || min;
+      const next = Math.min(max, Math.max(min, cur + Number(btn.dataset.delta || 0)));
+      if (next === cur) return;
+      inp.value = String(next);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+
     if (action === 'nl-step-next') {
       uiState.nlStep = Math.min(3, (uiState.nlStep || 1) + 1);
       renderApp();

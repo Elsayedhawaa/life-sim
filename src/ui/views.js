@@ -6389,8 +6389,12 @@ export function renderNewLifePreviewInnerHtml(d = {}) {
       <div class="nl-hero-caption"><strong>${esc(cName)}</strong><span>${esc(FAMILY_TIERS[tier].label)} · born ${year}</span></div>
     </div>
     <div class="nl-hero-side">
-      ${tile(old ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg', old ? 'An older era street' : 'A modern city', old ? 'An older era' : 'The modern era')}
-      ${tile('family_hearth_home_ink.jpg', FAMILY_TIERS[tier].label, FAMILY_TIERS[tier].label)}
+      ${/* v365: the two side tiles are previews, not choices - at phone size
+           they read as tappable options. The captions now say what they are:
+           the era the chosen year falls in, and the household the chosen
+           background gives you. */ ''}
+      ${tile(old ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg', old ? 'An older era street' : 'A modern city', old ? 'Era: older' : 'Era: modern')}
+      ${tile('family_hearth_home_ink.jpg', FAMILY_TIERS[tier].label, `Home: ${FAMILY_TIERS[tier].label}`)}
     </div>`;
 }
 
@@ -6420,19 +6424,47 @@ export function renderNewLifeModalHtml(defaults = {}) {
 
         <form id="new-life-form">
           <div class="form-grid nl-step" data-step="1" ${step === 1 ? '' : 'hidden'}>
+            ${/* v365 — STEP 1 PICKS WITH TAP CARDS, NOT NATIVE CONTROLS (GAME
+                 DESIGN CALLS, mine, unsourced):
+                 - The country was a <select> and the year a bare number box:
+                   the only two raw OS widgets left in a game where every other
+                   choice is a drawn card. Both are now drawn controls over the
+                   SAME form fields (name="country" radio group, name="birthYear"
+                   number input), so the submit contract, the draft sync and the
+                   live preview in src/main.js are unchanged.
+                 - The 18 countries and the 1965-2008 range are exactly the ones
+                   the old controls had; nothing was added, removed or reordered
+                   (COUNTRY_IDS order).
+                 - The grid is capped at three rows with its own scroll so step 1
+                   stays one screen on a phone. 18 cards stacked would push the
+                   Continue button far below the fold.
+                 - "Deep" replaces the unexplained star. src/data/countries.js
+                   calls tier 1 the seven hyper-deep countries, so the chip and
+                   its legend say exactly that and nothing more. */ ''}
             <div class="form-field full">
-              <label for="nl-country">Birth Country (${COUNTRY_IDS.length} available)</label>
-              <select id="nl-country" name="country">
+              <label id="nl-country-label">Birth Country (${COUNTRY_IDS.length} available)</label>
+              <div class="nl-country-grid" role="radiogroup" aria-labelledby="nl-country-label">
                 ${COUNTRY_IDS.map(cid => {
                   const c = COUNTRIES[cid];
-                  return `<option value="${cid}" ${cid === selCountry ? 'selected' : ''}>${esc(c.name)} (${c.currency})${c.tier === 1 ? ' ★ Deep' : ''}</option>`;
+                  return `<label class="nl-country-card${cid === selCountry ? ' selected' : ''}">
+                    <input type="radio" name="country" value="${cid}" ${cid === selCountry ? 'checked' : ''}>
+                    <span class="nl-cc-flag">${esc(c.flagCode)}</span>
+                    <span class="nl-cc-name">${esc(c.name)}</span>
+                    <span class="nl-cc-cur">${esc(c.currency)}</span>
+                    ${c.tier === 1 ? '<span class="nl-cc-deep">Deep</span>' : ''}
+                  </label>`;
                 }).join('')}
-              </select>
+              </div>
+              <span class="muted nl-legend"><span class="nl-cc-deep">Deep</span> marks the seven countries simulated in the most detail.</span>
             </div>
 
             <div class="form-field full">
               <label for="nl-year">Birth Year (1965–2008)</label>
-              <input id="nl-year" name="birthYear" type="number" min="1965" max="2008" value="${selYear}">
+              <div class="nl-year-row">
+                <button type="button" class="nl-year-step" data-action="nl-year-step" data-delta="-1" aria-label="One year earlier">−</button>
+                <input id="nl-year" name="birthYear" type="number" min="1965" max="2008" value="${selYear}">
+                <button type="button" class="nl-year-step" data-action="nl-year-step" data-delta="1" aria-label="One year later">+</button>
+              </div>
               <span class="muted" style="font-size:0.78rem">The year you are born sets the world you grow up in — prices, schools and laws of that era. Simplified for play.</span>
             </div>
           </div>
