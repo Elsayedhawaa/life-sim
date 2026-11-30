@@ -5,7 +5,7 @@ import { isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblin
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
-import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium}from'../systems/economyEngine.js';
+import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct}from'../systems/economyEngine.js';
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
 import{renderCompliance}from'../systems/companyCompliance.js';
@@ -5509,6 +5509,34 @@ export function renderLicenceCardHtml(S) {
   </div>`;
 }
 
+/* v393 GETTING AROUND. DESIGN CALLS (mine, disclosed): this card only reads costs the life already charges, it adds no new cost.
+   No car: the country's usual monthly transport spend (its 2026 basket scaled to the year, the same figure the monthly bill uses).
+   With a car: fuel from the car's own mpg, upkeep, insurance by tier, the same three the monthly bill charges, and the transport
+   basket is not charged then (that is the life's existing rule). Depreciation is shown per year and is NOT in the monthly total.
+   Nothing here says a car is better or worse: both columns are printed and the reader compares. No commute-time claims: the life
+   holds no commute data yet. */
+export function renderGettingAroundHtml(S) {
+  const cur = n => esc(formatMoney(Math.round(n), S.country));
+  const basket = Number(getCountry(S.country)?.monthlyBasket2026?.transport) || 0;
+  const noCar = Math.round(eraLocalCost(basket, S.country, S.year));
+  const cars = S.cars || [];
+  const ink = 'color:#141413', sub = 'color:#524C43';
+  const row = (l, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><span style="${sub}">${l}</span><strong class="mono" style="${ink}">${v}</strong></div>`;
+  let left = `<div style="flex:1;min-width:150px"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITHOUT A CAR</div>${row('Buses, trains, taxis', cur(noCar) + ' a month')}<div style="font-size:0.78rem;${sub};margin-top:6px">The country's usual monthly transport spend, adjusted to ${S.year}.</div></div>`;
+  let right;
+  if (cars.length) {
+    const fuel = cars.reduce((t, c) => t + monthlyCarFuelCost(S, c), 0);
+    const upkeep = cars.reduce((t, c) => t + (Number(c.monthlyUpkeep) || 0), 0);
+    const ins = monthlyAutoInsurancePremium(S);
+    const dep = cars.reduce((t, c) => t + (Number(c.valueLocal) || 0) * carDepreciationPct(c) / 100, 0);
+    const total = fuel + upkeep + ins;
+    right = `<div style="flex:1;min-width:150px"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'}</div>${row('Fuel', cur(fuel))}${row('Upkeep', cur(upkeep))}${row('Insurance', cur(ins))}${row('Monthly total', cur(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${cur(dep)} in value a year, not counted above.</div></div>`;
+  } else {
+    right = `<div style="flex:1;min-width:150px"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITH A CAR</div><div style="font-size:0.82rem;${sub};padding-top:4px">You do not own one. Once you buy one, its fuel, upkeep and insurance show here next to the cost of going without.</div></div>`;
+  }
+  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px"><div style="font-weight:800;margin-bottom:8px;${ink}">Getting around</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div></div>`;
+}
+
 export function renderGarageHtml(S) {
   const cars = S.cars || [];
   if (!cars.length) return '';
@@ -5873,6 +5901,7 @@ function renderCarShowroomSubtabHtml(S, uiState) {
       </div>
 
       ${renderLicenceCardHtml(S)}
+      ${renderGettingAroundHtml(S)}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
         ${renderCar3dTurntableHtml(previewCar, selColor.hex)}
         <div style="flex:1;min-width:210px">
