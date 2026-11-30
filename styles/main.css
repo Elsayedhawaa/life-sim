@@ -2120,3 +2120,55 @@ h1, h2, h3,
   .scene-card h2 { font-size: 1.38rem; }
   .card { padding: 16px; }
 }
+
+/* ---------- W120: the portrait wall frames ---------- */
+.pw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 14px;
+}
+.pw-frame {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 8px 8px 10px;
+  box-shadow: var(--shadow-card);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pw-mat {
+  display: block;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background: var(--bg-subtle);
+  padding: 6px 0 2px;
+}
+.pw-name {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.pw-rel {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+.pw-bond {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+}
+@media (max-width: 640px) {
+  .pw-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pw-name { font-size: 0.85rem; }
+  .pw-bond { font-size: 0.66rem; }
+}

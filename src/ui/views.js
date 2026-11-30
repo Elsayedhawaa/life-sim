@@ -1466,6 +1466,64 @@ function renderLegacyScreenHtml(S) {
 /* ============================================================================
    TAB 2: PEOPLE (Sub-tabs: Circle & Soul | Relationships & Marriage | Children & Nurseries)
    ========================================================================== */
+/* v2.46 W120 — THE PORTRAIT WALL (design calls, all mine, disclosed,
+   unsourced): the people in the player's life as a gallery of framed
+   portraits instead of rows of text.
+   - One frame per LIVING person, ordered by recorded closeness (the people
+     the life is closest to lead the wall). The departed keep the separate,
+     quieter In Memoriam list — no greyed frames.
+   - Every word on a frame comes from recorded state: the generated portrait,
+     name, relation label, a bond band computed from the recorded rel
+     channels (affection, trust, respect, chemistry — plain average, no
+     hidden weighting) and the recorded last-contact year. Flat bands, no
+     praise or blame: very close >= 75, close >= 55, cordial >= 35, else
+     distant. "In touch this year" vs "not seen since YYYY" reads
+     rel.lastContactYear exactly.
+   - Frames are decorative: the existing cards below still carry every
+     action. No new systems, no invented text. */
+export function portraitWallCloseness(p) {
+  const r = p.rel || {};
+  const vals = ['affection', 'trust', 'respect', 'chemistry'].map(k => Number(r[k]) || 0);
+  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+}
+export function portraitWallBondLabel(c) {
+  return c >= 75 ? 'very close' : c >= 55 ? 'close' : c >= 35 ? 'cordial' : 'distant';
+}
+export function renderPortraitWallHtml(S, livingPeople) {
+  if (!livingPeople || !livingPeople.length) return '';
+  const frames = livingPeople
+    .map(p => ({ p, c: portraitWallCloseness(p) }))
+    .sort((a, b) => b.c - a.c)
+    .map(({ p, c }) => {
+      /* v341 (parent-approved change): a last-contact year that only records
+         the player's BIRTH year (the initialization for people present at
+         birth) is not a real recorded contact — the "not seen since" part is
+         omitted rather than accusing a bond the record knows nothing about. */
+      const lastYear = Number(p.rel?.lastContactYear) || 0;
+      const birthY = Number(S.player?.birthYear) || 0;
+      const touch = lastYear >= S.year
+        ? 'In touch this year'
+        : (lastYear > birthY ? `Not seen since ${lastYear}` : '');
+      return `
+        <figure class="pw-frame">
+          <span class="pw-mat">${renderPortraitSvg(p, 72)}</span>
+          <figcaption>
+            <span class="pw-name">${esc(p.fullName)}</span>
+            <span class="pw-rel">${esc(p.relationLabel)}</span>
+            <span class="pw-bond">Bond: ${esc(portraitWallBondLabel(c))}${touch ? ` · ${esc(touch)}` : ''}</span>
+          </figcaption>
+        </figure>`;
+    }).join('');
+  return `
+    <div class="card pw-wall">
+      <div class="section-head">
+        <h3>${icon('people', 18)} The Portrait Wall</h3>
+        <span class="muted">${livingPeople.length} ${livingPeople.length === 1 ? 'person' : 'people'} in your life</span>
+      </div>
+      <div class="pw-grid">${frames}</div>
+    </div>`;
+}
+
 export function renderPeopleTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const ageP = S.player?.age ?? 0;
@@ -1513,6 +1571,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'circle'), `${getCountry(S.country).name} · People`)}
     ${nav}
+    ${renderPortraitWallHtml(S, livingPeople)}
     <div class="card card-elevated">
       <div class="section-head">
         <h3>${icon('people', 18)} People in Your Life (${livingPeople.length})</h3>
