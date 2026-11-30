@@ -601,7 +601,7 @@ export function renderHudHtml(S, flashKeys) {
               <span>${esc(statusPill)}</span>
             </div>
             <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-              ${macro.generic ? '' : `<span class="hud-pill" style="font-size:0.71rem;background:#FAF4EA">Macro: ${esc(macro.label)}</span>`}
+              ${macro.generic ? '' : `<span class="hud-pill" style="font-size:0.71rem;background:#FAF4EA;color:#141413">Macro: ${esc(macro.label)}</span>`}
               <button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:0.71rem" data-action="open-appearance-studio">✎ Face &amp; Tailor</button>
               ${/* v2.16 W1 — light/dark toggle, in the header so it is on the main page on every tab. */ renderThemeToggleHtml()}
             </div>
@@ -2842,10 +2842,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
     currentJobHtml = `
       <div class="card card-elevated">
         <section data-desk="current-work">
-          <div class="section-head">
-            <h2>${icon('work', 18)} ${esc(job.title)}</h2>
-            <span class="hud-pill">${esc(job.employer)}</span>
-          </div>
+          ${renderTheDeskHtml(S) /* v2.18 W2 §2, redrawn W135: the desk's nameplate now carries the role and the firm this heading used to print. */}
           <div class="item-row">
             <div class="item-row-main">
               <span>${esc(cObj.name)} · ${S.career.yearsExperience} yrs experience · ${job.monthsInRole} months in this role (since ${job.startYear})</span>
@@ -5007,6 +5004,94 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
         `).join('')}
       </div>
     ` : ''; })()}
+  `;
+}
+
+/* ==== W135 — THE DESK =====================================================
+   The Career tab's current-job card now opens with a drawn desk. The brass
+   nameplate carries the two facts the plain heading used to carry (role
+   title, employer), so the heading is replaced, not duplicated.
+   DESIGN CALLS (disclosed):
+   - One desk, drawn once, only while the record says the player is employed.
+     No job -> no desk (the unemployed card and the age<18 card are unchanged).
+   - The wall above the desk holds one framed plaque per promotion the journal
+     still records AT THIS EMPLOYER, each printing the journal entry verbatim
+     with its own year. Promotions at a former employer belong to that
+     employer's record and are not shown on this desk.
+   - No matching promotion line -> the wall is not rendered at all. The journal
+     keeps only the newest 350 entries, so a missing line is NOT proof that no
+     promotion happened; the desk never prints "first rung", a count of zero,
+     or any other claim the record cannot prove.
+   - Cap: the six newest plaques (journal order), then a plain count of the
+     older ones still on record.
+   - The desk's wood and brass keep their own light colours in both themes
+     (a physical object, like a garage bay), so every ink colour on them is
+     explicit — the v355 dark-mode rule.
+   - Pay, contract, promotion ladder, benefits, standing and actions are
+     untouched; the desk is the top of the same current-work section.
+   ========================================================================== */
+const DESK_ART = `
+<svg class="dsk-art" viewBox="0 0 320 84" aria-hidden="true" focusable="false">
+  <!-- monitor -->
+  <rect x="118" y="2" width="84" height="40" rx="4" fill="#2E2A20"/>
+  <rect x="123" y="7" width="74" height="30" rx="2" fill="#EFE9DA"/>
+  <path d="M150 42h20l4 8h-28z" fill="#2E2A20"/>
+  <!-- keyboard -->
+  <rect x="132" y="56" width="58" height="9" rx="2" fill="#3B362B"/>
+  <!-- mug -->
+  <rect x="58" y="34" width="18" height="15" rx="3" fill="#B4412F"/>
+  <path d="M76 38h4a4 4 0 0 1 0 8h-4" fill="none" stroke="#B4412F" stroke-width="2.5"/>
+  <!-- plant -->
+  <path d="M42 40c-7-8-5-17 2-19 2 6 2 13-2 19z" fill="#4F6B3A"/>
+  <path d="M44 40c6-9 13-11 17-9-4 7-11 9-17 9z" fill="#5E7C46"/>
+  <rect x="34" y="40" width="16" height="10" rx="2" fill="#8A5A3B"/>
+  <!-- papers -->
+  <path d="M214 50l46-6 2 6-46 6z" fill="#FDF9EC" stroke="#B9B2A0" stroke-width="1"/>
+  <path d="M216 44l44-6 2 6-44 6z" fill="#F4EEDD" stroke="#B9B2A0" stroke-width="1"/>
+  <!-- pen pot -->
+  <rect x="274" y="32" width="16" height="18" rx="3" fill="#3B362B"/>
+  <path d="M279 32l3-10M286 32l2-9" stroke="#B4412F" stroke-width="2" stroke-linecap="round"/>
+  <!-- desk top -->
+  <path d="M14 50h292l-10 26H24z" fill="#C9A27A"/>
+  <path d="M14 50h292l-2 4H16z" fill="#B08A62"/>
+  <rect x="30" y="76" width="10" height="8" fill="#8A6444"/>
+  <rect x="280" y="76" width="10" height="8" fill="#8A6444"/>
+</svg>`;
+
+export function renderTheDeskHtml(S) {
+  const job = S?.career?.job;
+  if (!job || !S?.career?.employed) return '';
+  const firm = typeof job.employer === 'string' ? job.employer : '';
+  const promoLines = (S.journal || []).filter(en => en && typeof en.text === 'string'
+    && /^Promoted to /.test(en.text)
+    && firm && en.text.includes(` at ${firm}!`));
+  const shown = promoLines.slice(0, 6);
+  const older = promoLines.length - shown.length;
+  return `
+    <div class="dsk-box">
+      <div class="dsk-head">
+        <h3>${icon('work', 18)} The Desk</h3>
+        ${promoLines.length ? `<span class="muted">${promoLines.length} promotion${promoLines.length > 1 ? 's' : ''} on record at ${esc(firm)}</span>` : ''}
+      </div>
+      <div class="dsk-scene">
+        ${DESK_ART}
+        <div class="dsk-front">
+          <div class="dsk-plate">
+            <h2 class="dsk-role">${esc(job.title)}</h2>
+            ${firm ? `<span class="dsk-firm">${esc(firm)}</span>` : ''}
+          </div>
+        </div>
+      </div>
+      ${shown.length ? `
+      <div class="dsk-wall">
+        ${shown.map(en => `
+          <figure class="dsk-plaque">
+            ${Number.isFinite(en.year) ? `<span class="dsk-plaque-year mono">${esc(String(en.year))}</span>` : ''}
+            <span class="dsk-plaque-line">${esc(en.text)}</span>
+          </figure>`).join('')}
+        ${older > 0 ? `<span class="dsk-more">${older} earlier promotion${older > 1 ? 's' : ''} at ${esc(firm)} still on the journal record.</span>` : ''}
+      </div>` : ''}
+    </div>
   `;
 }
 
