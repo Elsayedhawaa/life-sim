@@ -2291,7 +2291,9 @@ export function tickCareerMonthly(S) {
   if (healthDrag > 0) {
     job.performance = clamp(job.performance - healthDrag, 0, 100);
     job.performanceParts.attendance = clamp(job.performanceParts.attendance - healthDrag, 0, 100);
-    if (job.healthDragTier !== prevDragTier) {
+    /* v385 REPEAT CAP (design call, mine): the tier-change line is written at most once every 3 years, since a long illness can flip the tier many times. */
+    if (job.healthDragTier !== prevDragTier && (S.career.healthDragNoteTurn ?? -99) + 36 <= S.turn) {
+      S.career.healthDragNoteTurn = S.turn;
       recordJournal(S, job.healthDragTier === 'heavy'
         ? 'Your health is badly hurting your work — attendance and reviews are suffering. Poor health drags performance each month until you recover.'
         : 'Your health is starting to tell at work — performance takes a small monthly drag until you recover.', 'career');
@@ -2324,7 +2326,7 @@ export function tickCareerMonthly(S) {
     const check=job.actionState?.licence||{};
     const overdue=(check.medicalDueYear!=null&&check.medicalDueYear<S.year)||(check.simDueYear!=null&&check.simDueYear<S.year)||PROFESSIONAL_LICENSES.some(l=>(track?.reqDegrees||[]).includes(l.reqDegree)&&(S.credentials.licenses||[]).includes(l.id)&&(S.credentials.licenceRenewals?.[l.id]?.validUntilYear??Infinity)<S.year);
     const wouldPromote = nextRung && trackExp >= nextRung.minExp && job.performance + mentorBoost >= 72 && !payFrozen && !overdue;
-    if(overdue&&nextRung&&trackExp>=nextRung.minExp){const as=job.actionState||(job.actionState={});const fresh=as.promoPauseSeenYear==null||as.promoPauseSeenYear<S.year-1;as.promoPauseSeenYear=S.year;if(fresh)as.promoPauseSinceYear=S.year;if(fresh||S.year-(as.promoPauseNotedYear??-1e9)>=1){as.promoPauseNotedYear=S.year;const held=S.year-(as.promoPauseSinceYear??S.year);recordJournal(S,held>=1?`Promotion still on hold: your licence check has been overdue for ${held} year${held===1?'':'s'} and you have met the bar for the next rung. Nothing moves until you renew it under Train & Licences.`:'Promotion on hold: your licence check is overdue. Renew it under Train & Licences.','career');}}
+    if(overdue&&nextRung&&trackExp>=nextRung.minExp){const as=job.actionState||(job.actionState={});const fresh=as.promoPauseSeenYear==null||as.promoPauseSeenYear<S.year-1;as.promoPauseSeenYear=S.year;if(fresh)as.promoPauseSinceYear=S.year;/* v385 - REPEAT CAP (design call, mine): the hold is noted when it starts, then once every 5 years, not every year. */if((fresh||S.year-(as.promoPauseNotedYear??-1e9)>=5)&&(S.career.promoHoldNoteYear??-1e9)+5<=S.year&&(S.career.promoHoldNotes||0)<3/* max 3 lines per life; v385 REPEAT CAP (design call, mine): also across jobs */){S.career.promoHoldNoteYear=S.year;S.career.promoHoldNotes=(S.career.promoHoldNotes||0)+1;as.promoPauseNotedYear=S.year;const held=S.year-(as.promoPauseSinceYear??S.year);recordJournal(S,held>=1?`Promotion still on hold: your licence check has been overdue for ${held} year${held===1?'':'s'} and you have met the bar for the next rung. Nothing moves until you renew it under Train & Licences.`:'Promotion on hold: your licence check is overdue. Renew it under Train & Licences.','career');}}
     /* GAME DESIGN (not a real-world figure): the two senior rungs (level 3 and
        above) are not handed out by a tenure clock. Meeting the bar makes you
        eligible; the player applies under Career (the existing promotion
@@ -2397,15 +2399,20 @@ export function tickCareerMonthly(S) {
         const explain=job.payReviewExplained?'':` Pay for this role tops out near ${formatMoney(Math.round(market*headroom),S.country)} a month until you move up.`;
         job.payReviewExplained=true;
         const rose=job.monthlyGross>previousGross;
+        /* v385 - REPEAT CAP (design call, mine): a held-pay year is written when the hold starts, then every 3rd held year. Pay itself is unchanged. */
+        job.heldPayYears=rose?0:(job.heldPayYears||0)+1;
+        if(!rose&&job.heldPayYears>1&&job.heldPayYears%3!==1){/* quiet held year: no line */}else
         recordJournal(S,rose?`Annual pay review at ${job.employer}: ${formatMoney(previousGross,S.country)} to ${formatMoney(job.monthlyGross,S.country)} a month gross, up ${Math.max(1,Math.round((job.monthlyGross/previousGross-1)*100))}%.${explain}`:`Annual pay review at ${job.employer}: no rise this year. At ${formatMoney(previousGross,S.country)} a month you already earn more than this role normally tops out at, so your pay is held, not cut.${explain}`,'career');
       }
       if (wouldPromote && rivalBlocks) {
         const rivalPerson = S.people[rivalRec.personId];
+        /* v385 REPEAT CAP (design call, mine): the rival-promotion line is written at most once every 3 years. */
+        if ((S.career.rivalNoteTurn ?? -99) + 36 <= S.turn) { S.career.rivalNoteTurn = S.turn;
         recordJournal(
           S,
           `The ${nextRung.title} promotion went to ${rivalPerson ? rivalPerson.firstName : 'your rival'} this year — their performance is higher than yours. Outperform them and the next seat is yours.`,
           'career'
-        );
+        ); }
       }
     }
 

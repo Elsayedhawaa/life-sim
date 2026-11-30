@@ -979,7 +979,7 @@ function completeNoticeResignation(S) {
   recordJournal(S, `Your notice period ended at ${job.employer}. Reference: ${S.career.lastReference.kind} — ${S.career.lastReference.note}`, 'career');
 }
 
-function dismissForCause(S) {
+export function dismissForCause(S) {
   const job = S.career.job;
   if (!job) return;
   const { noticeMonths, severanceMonths, source } = noticeAndSeveranceFor(S.country, yearsService(S));
@@ -1167,14 +1167,15 @@ export function buildCareerReviewScene(S,snapshot){
     careerReviewSnapshot:snapshot,
     choices: [
       {
-        label: 'Thank them, and ask what to improve',
+        /* v385 - ROTATION (design call, mine): the same choice reads three ways across years, so a long career does not show one label 30 times. Same effect each time. */
+        label: ['Thank them, and ask what to improve','Take the feedback, and ask what to work on','Thank them, and ask where you can grow'][Math.abs(year) % 3],
         effect: (stt) => {
           if(!stt.career.job||stt.career.job.employer!==employer||(jobId&&stt.career.job.id!==jobId)||!stt.people[bossId]?.alive)return;
           stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
           const b = stt.people[bossId];
           if (b) rememberDeed(stt, b, 'review_good', 'You took the review well and asked how to improve.', { affection: 3, respect: 4 });
           if (stt.career.job) stt.career.job.performance = clamp(stt.career.job.performance + 2, 0, 100);
-          recordJournal(stt, `Your annual review with ${boss.firstName}: ${perf}% — you thanked them and asked what to improve. Performance +2.`, 'career');
+          recordJournal(stt, [`Your annual review with ${boss.firstName}: ${perf}%. You thanked them and asked what to improve. Performance +2.`,`Annual review, ${boss.firstName} rated you ${perf}%. You took the feedback and asked what to work on. Performance +2.`,`${boss.firstName} gave you ${perf}% at review. You thanked them and asked where you can grow. Performance +2.`][Math.abs(year) % 3], 'career');
         }
       },
       {
@@ -1182,9 +1183,9 @@ export function buildCareerReviewScene(S,snapshot){
         effect: (stt) => {
           if(!stt.career.job||stt.career.job.employer!==employer||(jobId&&stt.career.job.id!==jobId)||!stt.people[bossId]?.alive)return;
           stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
-          recordJournal(stt, `At your review you asked ${boss.firstName} directly about promotion.`, 'career');
           const res = applyPromotion(stt);
-          if (!res.ok) recordJournal(stt, `${boss.firstName}’s answer: ${res.msg}`, 'career');
+          /* v385 - REPEAT CAP (design call, mine): the ask and the answer are one journal line, not two. */
+          recordJournal(stt, res.ok ? `At your review you asked ${boss.firstName} directly about promotion.` : `At your review you asked ${boss.firstName} directly about promotion. The answer: ${res.msg}`, 'career');
         }
       },
       {

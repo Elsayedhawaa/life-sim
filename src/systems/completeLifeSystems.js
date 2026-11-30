@@ -2229,14 +2229,14 @@ export function registerProfessionalSyndicate(S) {
     law: 'Bar & Advocates Syndicate',
     business: 'Commerce & Chartered Accountants Syndicate'
   };
-  const synName = `${getCountry(S.country).adjective} ${deg==='medicine'?'Medical':deg==='engineering'?'Engineering':'Professional'} Association (game membership)`;
+  const synName = `${getCountry(S.country).adjective} ${deg==='medicine'?'Medical':deg==='engineering'?'Engineering':'Professional'} Association (membership)`;
   const fee = Math.round(eraUsdCost(185, S.country, S.year));
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for game professional-association membership.` };
 
   walletMove(S, -fee, `Syndicate registration: ${synName}`, 'career');
   S.syndicate = { registered: true, name: synName, joinedYear: S.year };
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
-  recordJournal(S, `Joined ${synName}. This game membership grants a healthcare discount and retirement supplement; it is not a professional licence.`, 'milestone');
+  recordJournal(S, `Joined ${synName}. This membership grants a healthcare discount and retirement supplement; it is not a professional licence.`, 'milestone');
   return { ok: true, msg: `Registered in ${synName}!` };
 }
 

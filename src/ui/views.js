@@ -109,7 +109,7 @@ import {
   CARS_MEGA_CATALOG, carSoldInCountry,
   SHOP_MEGA_CATALOG,
   BNPL_PROVIDERS,
-  CAR_INSURANCE_TIERS, carInsuranceLaw
+  CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence
 } from '../data/megaCarsAndShop.js';
 import {
   V1_BANKS,
@@ -5034,7 +5034,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
              legality table; premium quoted live from the household's actual
              cars (tier rate x current value x class risk). */ const _tier = getAutoInsuranceTier(S); const _law = carInsuranceLaw(S.country, S.year); const _prem = monthlyAutoInsurancePremium(S); return `
           <div style="margin-bottom:6px"><strong>Car insurance:</strong> ${esc(CAR_INSURANCE_TIERS[_tier].label)}${_prem > 0 ? ` — <strong class="mono">${esc(formatMoney(_prem, S.country))}</strong>/mo for ${S.cars.length} car${S.cars.length > 1 ? 's' : ''}` : S.cars.length === 0 ? ' — no cars yet' : ''}
-            <span class="muted">· ${_law.mandatory ? `Third-party cover compulsory in ${esc(getCountry(S.country).name)} since ${_law.from} (${esc(_law.note)})` : `No insurance mandate in ${esc(getCountry(S.country).name)} in ${S.year} (compulsory from ${_law.from}: ${esc(_law.note)})`}</span></div>
+            <span class="muted">· ${_law.mandatory ? `<span title="Why: ${esc(_law.note)}">${esc(carInsuranceLawSentence(S.country))}</span>` : `No insurance mandate in ${esc(getCountry(S.country).name)} in ${S.year}.`}</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
             ${Object.entries(CAR_INSURANCE_TIERS).map(([key, t]) => `<button class="btn btn-sm ${_tier === key ? 'btn-navy' : ''}" data-action="set-auto-insurance" data-tier="${key}" ${_tier === key ? 'disabled' : ''}>${t.mult === 0 ? '' : `${(t.mult * 100).toFixed(1)}%/yr · `}${esc(t.label)}${key === 'none' && _law.mandatory ? ' ⚠ illegal here' : ''}</button>`).join('')}
           </div>`; })()}

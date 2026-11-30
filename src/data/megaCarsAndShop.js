@@ -1545,6 +1545,18 @@ export const CAR_INSURANCE_LAW = {
 export const CAR_INSURANCE_LAW_DEFAULT = { from: 1970, minTier: 'tp', fineUsd2026: 150, note: 'Third-party cover compulsory from about 1970' };
 
 /* The law in force for a country in a year: mandatory flag plus the row. */
+/* v385 (design call, mine): the player sees a plain sentence. A year is shown
+   only where a statute pins it (rows with a named law, not the approximate
+   Saudi row and not the placeholder default); the citation stays in `note`
+   and is offered only as a hover "Why" (title) in the Finance panel. */
+export function carInsuranceYearSourced(countryId) {
+  const row = CAR_INSURANCE_LAW[countryId];
+  return !!row && !/approximate/i.test(row.note);
+}
+export function carInsuranceLawSentence(countryId) {
+  const row = CAR_INSURANCE_LAW[countryId];
+  return carInsuranceYearSourced(countryId) ? `Third-party cover has been compulsory here since ${row.from}.` : 'Third-party cover is compulsory here.';
+}
 export function carInsuranceLaw(countryId, year) {
   const row = CAR_INSURANCE_LAW[countryId] || CAR_INSURANCE_LAW_DEFAULT;
   return { ...row, mandatory: year >= row.from };

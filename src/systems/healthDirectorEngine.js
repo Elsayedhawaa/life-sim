@@ -97,7 +97,7 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   const key=`${kind}_${id}`;
   if(history[key]===period)return {ok:false,msg:'Already completed this month.'};
   const matches=S.medical.conditions.filter(c=>(kind==='test'?item.detects:item.treats||[]).includes(c.id));
-  if(kind==='med'&&!matches.length)return {ok:false,msg:'No matching active condition for this game prescription.'};
+  if(kind==='med'&&!matches.length)return {ok:false,msg:'No matching active condition for this prescription.'};
   const cost=S.player.age<18?0:Math.max(kind==='test'?8:5,Math.round(convertCurrency(((kind==='test'?item.costEGP:item.monthlyEGP)||450)/50,'usa',S.country,S.year)));
   if(S.money.cash<cost)return {ok:false,msg:`Need ${formatMoney(cost,S.country)} for ${item.label}.`};
   if(cost>0)walletMove(S,-cost,`${kind==='test'?'Diagnostic screening':'Prescription course'}: ${item.label}`,'medical');
@@ -108,7 +108,7 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   }else{
     for(const c of matches){c.managed=true;c.lastPrescriptionPeriod=period;}
     S.player.vitals.health=clamp(S.player.vitals.health+5);
-    recordJournal(S,`Filled one game course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. No automatic refill.`,'health');
+    recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. No automatic refill.`,'health');
   }
   return {ok:true,msg:kind==='test'?'Screening done, no treatment effect.':'Prescription course filled for matching conditions.'};
 }
@@ -1189,7 +1189,7 @@ export function restoreCuratedLifeScene(S,saved){
 export function buildBurnoutScene(S,{stageId,stageTitle,fee:originalFee,country:originalCountry}={}){
  if(!stageId||!stageTitle)return null;
  const fee=originalFee??Math.round(eraLocalCost(getCountry(S.country).healthcare.checkup2026*2,S.country,S.year)),country=originalCountry||S.country;
- return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counseling session. Game mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));recordJournal(st,'You reset your work pace and accepted practical support.','health');}},{label:'Counseling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counseling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournal(st,'You paid for a counseling session. It helps, but it is not a cure.','health');}}]};
+ return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counseling session. Game mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));/* v385 ROTATION (design call, mine) */recordJournal(st,['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.'][Math.abs(st.year)%3],'health');}},{label:'Counseling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counseling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournal(st,'You paid for a counseling session. It helps, but it is not a cure.','health');}}]};
 }
 export function restoreBurnoutScene(S,saved){return saved?.burnoutSnapshot?buildBurnoutScene(S,saved.burnoutSnapshot):null;}
 

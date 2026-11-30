@@ -474,7 +474,7 @@ export function payDividends(S, swing) {
   if (mine > 0) {
     f.dividendsPaid = (f.dividendsPaid || 0) + mine; f.yearDividend = mine;
     addGrant(f, S, 'dividend', mine, f.company.name);
-    recordJournal(S, `${f.company.name} paid you a dividend of ${formatMoney(mine, S.country)}.`, 'money');
+    recordJournal(S, [`${f.company.name} paid you a dividend of ${formatMoney(mine, S.country)}.`,`Your dividend from ${f.company.name} came to ${formatMoney(mine, S.country)}.`,`${formatMoney(mine, S.country)} arrived from ${f.company.name} as your share of profit.`][Math.abs(S.year) % 3], 'money'); /* v385 ROTATION (design call, mine) */
   }
   return mine;
 }

@@ -1,0 +1,21 @@
+// v386: over ten full played lives, no journal line repeats more than 3 times in one life,
+// except the named yearly ledger lines below (one line per year, each carries that year's
+// real figures: pay review, annual review). Design call, disclosed: those are yearly records.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+// Also exempt: per-person relationship drift lines (one person, years apart, three rotating wordings: a 4th repeat can occur).
+const LEDGER = /^(Annual pay review at|Annual review#|Your parents paid another year of tuition|Your annual review with|.{1,30} gave you #% at review|At your review you asked|After about # years of silence|.{1,30} has gone quiet)/;
+const bad = [];
+['egy','usa','gbr','deu','ind','bra','jpn','fra','can','aus'].forEach((c, i) => {
+  const S = createNewLifeState({ seed: 7000 + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' }); ensureExtendedState(S); S.pacing = 'monthly';
+  for (let g = 0; g < 900 && S.player.age < 70 && !S.gameOver; g++) { if (S.activeScene) resolveActiveSceneChoice(S, i % 3 ? 0 : (g % 2)); else advanceSingleTurn(S); }
+  const per = new Map(); const years = new Map();
+  for (const e of S.journal || []) {
+    const t = String(e.text || e.msg || e.line || '').replace(/[\d,.]+/g, '#').slice(0, 90);
+    per.set(t, (per.get(t) || 0) + 1);
+  }
+  for (const [k, n] of per) { if (LEDGER.test(k)) continue; if (n > 3) bad.push(`${c}: x${n} ${k}`); }
+});
+assert.equal(bad.length, 0, 'repeated journal lines:\n' + bad.join('\n'));
+console.log('w386 ok');

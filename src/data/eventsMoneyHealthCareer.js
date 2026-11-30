@@ -2511,15 +2511,15 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Pay repair, apply game rent credit",
+            label: "Pay repair, apply rent credit",
             available: st=>st.money.cash>=A&&st.housing.mode==='rent',
             effect: (st) => {
               if(st.housing.mode!=='rent'||st.money.cash<A)return;
-              walletMove(st, -A, 'Repair paid against game rent credit', 'money');
+              walletMove(st, -A, 'Repair paid against rent credit', 'money');
               st.housing.repairCredit={amount:(Number(st.housing.repairCredit?.amount)||0)+A,country:st.country,homeId:st.housing.currentHomeId};
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+7));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (-2));
-              recordJournal(st, `You paid the repair and recorded ${formatMoney(A,S.country)} game rent credit, used against future rent for this home. This is a simulation option, not a legal right.`, 'money');
+              recordJournal(st, `You paid the repair and recorded ${formatMoney(A,S.country)} rent credit, used against future rent for this home.`, 'money');
             },
           },
         ],

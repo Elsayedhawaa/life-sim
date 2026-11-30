@@ -122,7 +122,7 @@ export function childCourseQuote(S,childId){
  return{annual:Math.round(annual),monthly:Math.round(annual/12),country:ch.residenceCountry||S.country};
 }
 export function enrollChildCourse(S,childId){
- const ch=S.people[childId],q=childCourseQuote(S,childId);if(!q)return{ok:false,msg:'This game course is available for your living children aged 18 to 30.'};
+ const ch=S.people[childId],q=childCourseQuote(S,childId);if(!q)return{ok:false,msg:'This course is available for your living children aged 18 to 30.'};
  if(ch.parentFundedCourse)return{ok:false,msg:'A course is already active or completed.'};
  const fund=convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||q.country,S.country,S.year);
  const bill=convertCurrency(q.monthly,q.country,S.country,S.year);

@@ -558,8 +558,8 @@ export function grantGameGraduatePermit(S,level='bachelor',majorId='cs'){
  if(S.country==='gbr')months=level==='phd'?36:S.year>=2027?18:24;
  if(S.country==='usa')months=['cs','engineering'].includes(majorId)?36:12;
  const expiry=S.year*12+S.month-1+months;
- transitionResidency(S,'post_study_work',{permitName:`Modelled graduate job-search/work route (${months} months)`,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,force:true});
- recordJournal(S,'Game graduate route activated. Real eligibility, applications and work restrictions vary; this is not an automatic real-world entitlement.','visa');
+ transitionResidency(S,'post_study_work',{permitName:pipe?.postStudyVisaName||'Post-study work permit',expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,force:true});
+ recordJournal(S,'Your post-study work permit has started. Check the rules on who can take it up and what work it allows.','visa');
 }
 export function applyOverseasScholarship(S,dest,level='bachelor'){
   if(!['bachelor','masters','phd'].includes(level))return {ok:false,msg:'Choose a study level.'};
@@ -872,7 +872,7 @@ export function applyDirectSkilledVisa(S, destCountry) {
 
 /* 4. DIRECT SAUDI IQAMA MUMAYAZA (800k / 100k SAR) & UAE 2M AED INVESTOR GOLDEN VISA */
 export function premiumResidencyQuote(S,destCountry=S.country,tier='permanent'){
- if(S.year<2019||!['sau','uae'].includes(destCountry)||!['annual','permanent'].includes(tier))return{ok:false,msg:'This game residency route is unavailable.'};
+ if(S.year<2019||!['sau','uae'].includes(destCountry)||!['annual','permanent'].includes(tier))return{ok:false,msg:'This residency route is not open to you.'};
  if(S.legal.citizenships.includes(destCountry)||S.legal.residency.kind==='golden_visa'&&S.country===destCountry)return{ok:false,msg:'Already holds this status.'};
  const fee=destCountry==='sau'?Math.round(convertCurrency(eraLocalCost(tier==='annual'?100000:800000,'sau',S.year),'sau',S.country,S.year)):Math.round(convertCurrency(1250,'usa',S.country,S.year));
  const capital=destCountry==='uae'?Math.round(convertCurrency(eraLocalCost(2000000,'uae',S.year),'uae',S.country,S.year)):0;

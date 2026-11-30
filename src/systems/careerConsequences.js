@@ -633,7 +633,7 @@ export function buildCrisisWarningScene(S,{names,untilYear,employer,key}){
     maxPerLife: 3,
     category: 'career',
     title: `${names} — Your Job Is About to Feel It`,
-    text: `${job.employer} · ${names}. Game effects: ${untilYear ? `pay frozen until ${untilYear}, ` : ''}fewer job leads, higher layoff risk.`,
+    text: `${job.employer} · ${names}. What changes: ${untilYear ? `pay frozen until ${untilYear}, ` : ''}fewer job leads, higher layoff risk.`,
     crisisWarningSnapshot:{names,untilYear,employer:job.employer,key},
     choices: [
       {
