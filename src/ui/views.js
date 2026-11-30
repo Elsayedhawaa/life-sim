@@ -1118,7 +1118,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
       </div>
       <div style="margin-top:8px">
         ${chapter.beats.map(b => `
-          <div style="font-size:0.85rem;padding:2px 0">${b.state === 'done' ? '✓' : '○'} ${esc(countryLevelNarrative(b.text,S))}</div>
+          <div style="display:flex;gap:9px;align-items:flex-start;font-size:0.85rem;padding:5px 0;border-top:1px solid var(--line-soft)">${jobReqIcon(b.state === 'done' ? 'met' : 'later')}<div>${esc(countryLevelNarrative(b.text,S))}</div></div>
         `).join('')}
       </div>
     </div>
@@ -1434,29 +1434,27 @@ function renderGoalsCardHtml(S) {
         <span class="hud-pill mono">Legacy Score: ${score}/100</span>
       </div>
       <div class="muted" style="font-size:0.82rem;margin-bottom:8px">Your goals, tracked live, and your Legacy Score as it stands today, not only at the end of your life.</div>
-      <div style="margin-bottom:10px;padding:8px 10px;border:1px solid var(--line-soft);border-radius:8px">
+      <div style="margin-bottom:10px;padding:10px 12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413">
         <div style="font-size:0.85rem"><strong>Your ambition: ${esc(amb.label)}</strong>, ${amb.state === 'achieved' ? 'Achieved' : amb.state === 'failed' ? 'Ended' : 'In progress'} (${amb.pct}%)</div>
-        <div class="muted" style="font-size:0.82rem">${esc(amb.reason)}</div>
-        ${amb.failNote ? `<div class="muted" style="font-size:0.8rem">${esc(amb.failNote)}</div>` : ''}
+        <div style="font-size:0.82rem;color:#524C43">${esc(amb.reason)}</div>
+        ${amb.failNote ? `<div style="font-size:0.8rem;color:#524C43">${esc(amb.failNote)}</div>` : ''}
       </div>
       ${S.goals.map(g => {
         const d = goalProgressDetail(S, g);
         const stages = goalStageProgress(S, g);
+        /* v399 GOAL CARDS. DESIGN CALL (mine): each goal is a cream paper card: title and a Done or percent chip, the engine's own progress line, the
+           bar, then one row per step with an icon (green check done, amber arrow current, grey dash locked or still ahead). Every word is the
+           engine's, including "locked until the step before is done". */
+        const ink = 'color:#141413', sub = 'color:#524C43', chipC = g.done ? '#2F6B4F' : '#524C43';
         return `
-          <div class="item-row">
-            <div class="item-row-main">
-              <strong>${g.done ? '✓ ' : ''}${esc(g.label)}</strong>
-              <span>${esc(d.text)}</span>
-              <div style="height:6px;background:var(--line-soft);border-radius:3px;margin-top:4px;overflow:hidden">
-                <div style="height:100%;width:${d.pct}%;background:${g.done ? '#1B734E' : '#1D3557'};border-radius:3px"></div>
-              </div>
-              ${stages.length ? `<div style="margin-top:6px">
-                ${stages.map(st => `
-                  <div style="font-size:0.8rem;padding:1px 0;color:${st.state === 'locked' ? 'var(--muted)' : 'inherit'}">${st.state === 'done' ? '✓' : st.state === 'current' ? '→' : '○'} ${esc(st.label)}${st.state === 'locked' ? ', locked until the step before is done' : ''}</div>
-                `).join('')}
-              </div>` : ''}
+          <div class="goal-card" style="margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%">
+            <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between">
+              <div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.25">${esc(g.label)}</div>
+              <span class="mono" style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:800;border:1.4px solid ${chipC};color:${chipC}">${g.done ? 'DONE' : `${d.pct}%`}</span>
             </div>
-            <span class="mono">${g.done ? 'Done' : `${d.pct}%`}</span>
+            <div style="${sub};font-size:0.8rem;padding-top:4px">${esc(d.text)}</div>
+            <div style="height:6px;background:rgba(20,20,19,0.14);border-radius:3px;margin:8px 0;overflow:hidden"><div style="height:100%;width:${d.pct}%;background:${g.done ? '#2F6B4F' : '#141413'};border-radius:3px"></div></div>
+            ${stages.map(st => `<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12);font-size:0.8rem;${st.state === 'locked' ? sub : ink}">${jobReqIcon(st.state === 'done' ? 'met' : st.state === 'current' ? 'missing' : 'later')}<div>${esc(st.label)}${st.state === 'locked' ? ', locked until the step before is done' : ''}</div></div>`).join('')}
           </div>
         `;
       }).join('')}
@@ -2839,8 +2837,8 @@ function renderJobActionsHtml(S, job) {
    Every word still comes from the record: the reasons are the engine's own, nothing is added or reworded here. */
 const JOB_BLOCKED_LABELS = ['Right to work here', 'Military service', 'Getting there', 'Finished university'];
 function jobReqIcon(state) {
-  const c = { met: '#2F6B4F', missing: '#A8741A', blocked: '#B03A2E' }[state];
-  const path = { met: 'M5 10.5l3.2 3.2L15 6.8', missing: 'M10 15V5M5.8 9.2L10 5l4.2 4.2', blocked: 'M6 6l8 8M14 6l-8 8' }[state];
+  const c = { met: '#2F6B4F', missing: '#A8741A', blocked: '#B03A2E', later: '#8A857A' }[state];
+  const path = { met: 'M5 10.5l3.2 3.2L15 6.8', missing: 'M10 15V5M5.8 9.2L10 5l4.2 4.2', blocked: 'M6 6l8 8M14 6l-8 8', later: 'M7 10h6' }[state];
   return `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex:none"><circle cx="10" cy="10" r="9" fill="${c}" fill-opacity="0.14" stroke="${c}" stroke-width="1.4"/><path d="${path}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 /* v398 EXAM CARD. DESIGN CALL (mine): language exams and licensing boards share one cream paper card. The left icon is the status
