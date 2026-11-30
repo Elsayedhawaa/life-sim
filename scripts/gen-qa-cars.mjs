@@ -27,7 +27,10 @@ S.inventory = S.inventory || [];
 S.inventory.unshift(
   { id: 'inv_qa_phone', catalogId: 'sh_136', name: 'Apple AirPods 3rd gen', category: 'audio', boughtYear: 2023, boughtMonth: 3, valueLocal: 107, appreciates: false },
   { id: 'inv_qa_laptop', catalogId: 'sh_248', name: 'Dell Inspiron 1525', category: 'laptop', boughtYear: 2016, boughtMonth: 1, valueLocal: 900, appreciates: false },
-  { id: 'inv_qa_gold', catalogId: 'sh_809', name: 'Austrian Mint Philharmonic 1oz Coin', category: 'gold', boughtYear: 2010, boughtMonth: 1, valueLocal: 4000, appreciates: true }
+  { id: 'inv_qa_gold', catalogId: 'sh_809', name: 'Austrian Mint Philharmonic 1oz Coin', category: 'gold', boughtYear: 2010, boughtMonth: 1, valueLocal: 4000, appreciates: true },
+  /* v405 revision: a consumable bought months ago must show NO condition and
+     NO repair/parts buttons (used up, not broken) */
+  { id: 'inv_qa_soap', catalogId: 'sh_683', name: 'Dish soap and sponge pack', category: 'essentials', boughtYear: 2024, boughtMonth: 1, valueLocal: 4, appreciates: false }
 );
 /* a recent insured crash so the premium-loading note shows */
 S.carCrashes = [{ carId: S.cars[0].id, carName: S.cars[0].name, year: 2024, month: 2, severity: 'moderate', repair: 2400, paid: 360, owed: 0, insured: true, injury: false }];

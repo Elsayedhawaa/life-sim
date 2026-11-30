@@ -11,7 +11,10 @@ const RANGES = {
   tv: [60, 180], appliance: [60, 240], appliances: [72, 216],
   audio: [12, 96], electronics: [24, 240],
   furniture: [24, 240], fashion: [6, 120],
-  watch: [24, 480], essentials: [1, 12],
+  /* essentials is a mixed starter-home block: consumables at 1mo plus real
+     durables (bed frame, mattress, tools) at 24-120mo - the reviewer caught
+     the block recorded in years, fixed in the v405 revision (w426) */
+  watch: [24, 480], essentials: [12, 120],
 };
 const byCat = {};
 for (const i of SHOP_MEGA_CATALOG) {

@@ -4,10 +4,19 @@
    from the owned months - no hidden tick, no drifting state. Every number the
    player sees is named.
 
-   TUNED (no source): repair costs 30% of the item's current price and brings
-   it back to 70% (a repair is never as good as new); selling a worn-out item
-   for parts pays 10% of its current price. durabilityMonths itself is TUNED,
-   anchored per the field comment in megaCarsAndShop.js.
+   TUNED (no source): a repair restores the item to 70% (never as good as
+   new) and costs 30% of the current catalog price AT MOST - the quote scales
+   with the wear actually repaired: cost = 30% x (condition points restored
+   / 70). You pay for the damage fixed, so a lightly worn item is a cheap fix
+   and a worn-out one is the full 30%. Selling a worn-out item for parts pays
+   10% of its current price. durabilityMonths itself is TUNED, anchored per
+   the field comment in megaCarsAndShop.js.
+
+   Consumables (subcat 'consumables' or a consumable:true flag - dish soap,
+   detergent, toilet paper, refills) are USED UP, not broken: they never show
+   a condition, never get repair quotes or parts sales, and never fire the
+   failing scene. Repair is only offered once an item is genuinely worn
+   (condition 50 or below) - nobody repairs a like-new smoke alarm.
 
    Import note: completeLifeSystems.js imports condition helpers from here and
    this file imports shopItemPriceLocal/resellInventoryItem back from it. ES
@@ -19,11 +28,17 @@ import { formatMoney } from '../data/countries.js';
 import { purchase } from './economyEngine.js';
 import { shopItemPriceLocal, resellInventoryItem } from './completeLifeSystems.js';
 
-const REPAIR_PRICE_PCT = 30;    /* TUNED: repair costs 30% of current price */
+const REPAIR_PRICE_PCT = 30;    /* TUNED: full-restore repair costs 30% of current price, scaled by wear repaired */
 const REPAIR_TO_CONDITION = 70; /* TUNED: a repair restores to 70%, not 100 */
 const PARTS_PRICE_PCT = 10;     /* TUNED: a worn-out item parts out at 10% */
+const REPAIR_OFFER_MAX = 50;    /* only offer repairs at Worn (50%) or below */
 
 export const catalogEntryFor = inv => SHOP_MEGA_CATALOG.find(i => i.id === inv?.catalogId) || null;
+
+/* Consumables are used up, not repaired: dish soap, detergent, toilet paper,
+   cleaning refills. essentials/consumables is the subcat; a consumable:true
+   flag covers the cleaning products filed under furniture/*. */
+export const isConsumableItem = cat => !!cat && (cat.subcat === 'consumables' || cat.consumable === true);
 
 /* Months the player has owned the item. A repaired item wears from its repair
    date instead of the purchase date. Old saves carry boughtYear only: the
@@ -35,12 +50,12 @@ export function ownedMonths(S, inv) {
   return Math.max(0, (S.year - by) * 12 + (S.month - bm));
 }
 
-/* 0-100. Permanent items (durability 9999) and appreciating assets never
-   wear; items without a catalog entry (event gifts, custom rows) stay at
-   100 because we have no honest working life for them. */
+/* 0-100. Permanent items (durability 9999), appreciating assets and
+   consumables never wear; items without a catalog entry (event gifts,
+   custom rows) stay at 100 because we have no honest working life for them. */
 export function shopItemCondition(S, inv) {
   const cat = catalogEntryFor(inv);
-  if (!cat || cat.durabilityMonths >= 9999 || inv?.appreciates) return 100;
+  if (!cat || cat.durabilityMonths >= 9999 || inv?.appreciates || isConsumableItem(cat)) return 100;
   const dur = Math.max(1, cat.durabilityMonths);
   /* a repaired item comes back at 70% and wears from there, so the player
      can read the row the same way before and after a repair */
@@ -65,16 +80,24 @@ export function effectiveResaleLocal(S, inv) {
   return Math.max(0, Math.round((inv.valueLocal || 0) * shopItemCondition(S, inv) / 100));
 }
 
+/* The repair quote scales with the wear actually repaired (TUNED): a full
+   restore from 0% costs 30% of the current price; from the failing band it
+   is roughly a fifth. Repairing is priced against the item you keep, not
+   against what a broken item fetches for scrap. */
 export function repairCostLocal(S, inv) {
   const cat = catalogEntryFor(inv);
   if (!cat) return 0;
-  return Math.max(5, Math.round(shopItemPriceLocal(S, cat) * REPAIR_PRICE_PCT / 100));
+  const cond = shopItemCondition(S, inv);
+  const restored = Math.max(0, REPAIR_TO_CONDITION - cond);
+  return Math.max(5, Math.round(shopItemPriceLocal(S, cat) * REPAIR_PRICE_PCT / 100 * restored / REPAIR_TO_CONDITION));
 }
 
 export function repairShopItem(S, invId) {
   const inv = (S.inventory || []).find(x => x.id === invId);
   if (!inv) return { ok: false, msg: 'Item not found.' };
-  if (shopItemCondition(S, inv) >= 100) return { ok: false, msg: `${inv.name} does not need a repair.` };
+  const cond = shopItemCondition(S, inv);
+  if (cond >= 100) return { ok: false, msg: `${inv.name} does not need a repair.` };
+  if (cond > REPAIR_OFFER_MAX) return { ok: false, msg: `${inv.name} is still in good shape - no repair needed yet.` };
   const cost = repairCostLocal(S, inv);
   const paid = purchase(S, cost, `Repaired ${inv.name}`, 'cash', { category: 'lifestyle' });
   if (!paid.ok) return paid;
@@ -102,9 +125,51 @@ export function sellShopItemForParts(S, invId) {
   return { ok: true, msg: `Sold ${inv.name} for parts: ${formatMoney(payout, S.country)}.` };
 }
 
+/* The failing card, built from live state so it works both when the monthly
+   tick fires it and when a saved game restores it (effects do not survive
+   JSON, so the restore chain rebuilds them from the item id). */
+function buildWearScene(S, inv) {
+  const now = shopItemCondition(S, inv);
+  const cost = repairCostLocal(S, inv);
+  const resale = effectiveResaleLocal(S, inv);
+  const canAfford = (S.money?.cash || 0) >= cost;
+  /* Only offer the repair when the player can actually pay: a choice that
+     fails silently does nothing (path-coherence). When broke, the card
+     says what the repair would cost and leaves sell/keep. */
+  const choices = [];
+  if (canAfford) choices.push({ label: `Repair it (${formatMoney(cost, S.country)})`, effect: () => { repairShopItem(S, inv.id); } });
+  choices.push({ label: `Sell it (${formatMoney(resale, S.country)})`, effect: () => { resellInventoryItem(S, inv.id); } });
+  choices.push({ label: 'Continue - keep using it as it is', effect: () => {} });
+  /* the body starts with "After" on purpose: the shared scene style renders
+     a drop cap, and a two-letter first word reads "I t is 27 months old" */
+  return {
+    key: `shop_wear_${inv.id}_${S.year}_${S.month}`,
+    baseId: 'shop_wear',
+    maxPerLife: 999,
+    category: 'lifestyle',
+    invId: inv.id,
+    title: `Your ${inv.name} is failing`,
+    text: `After ${ownedMonths(S, inv)} months of use, your ${inv.name} is down to ${now}% (${conditionWord(now)}). ${canAfford ? `Repair it for about ${formatMoney(cost, S.country)} (back to ${REPAIR_TO_CONDITION}%), sell` : `A repair would cost about ${formatMoney(cost, S.country)}, which you do not have right now. Sell`} it now for about ${formatMoney(resale, S.country)}, or keep using it as it is.`,
+    choices
+  };
+}
+
+/* Save/load: rebuild a saved wear card from live state. The item may have
+   been repaired or sold since the save; then the card is honestly stale and
+   the restore chain sets it aside. */
+export function restoreShopWearScene(S, scene) {
+  if (!scene || scene.baseId !== 'shop_wear' || !scene.invId) return null;
+  const inv = (S.inventory || []).find(x => x.id === scene.invId);
+  if (!inv) return null;
+  const now = shopItemCondition(S, inv);
+  if (now > 25) return null; /* repaired or replaced since the save */
+  return buildWearScene(S, inv);
+}
+
 /* Monthly tick (gameLoop, after tickMegaSystemsMonthly): at most ONE scene a
    month, for the first item that crossed into Failing this month. Choices are
-   real: repair charges, sell removes, keep does nothing. */
+   real: repair charges, sell removes, keep does nothing. Consumables never
+   cross: their condition is pinned at 100. */
 export function tickShopWearOut(S) {
   if (!S.player || S.player.age < 18) return;
   if (!Array.isArray(S.inventory) || !S.inventory.length) return;
@@ -112,7 +177,7 @@ export function tickShopWearOut(S) {
   if (S._shopWearSceneMonth === monthKey) return;
   for (const inv of S.inventory) {
     const cat = catalogEntryFor(inv);
-    if (!cat || cat.durabilityMonths >= 9999 || inv.appreciates) continue;
+    if (!cat || cat.durabilityMonths >= 9999 || inv.appreciates || isConsumableItem(cat)) continue;
     const now = shopItemCondition(S, inv);
     if (now > 25 || now <= 0) continue; /* the failing band only; worn-out items act through the row buttons */
     const dur = Math.max(1, cat.durabilityMonths);
@@ -120,25 +185,7 @@ export function tickShopWearOut(S) {
     const was = Math.max(0, Math.min(100, Math.round(start - ((ownedMonths(S, inv) - 1) / dur) * 100)));
     if (was <= 25) continue; /* already failing last month - not a new crossing */
     S._shopWearSceneMonth = monthKey;
-    const cost = repairCostLocal(S, inv);
-    const resale = effectiveResaleLocal(S, inv);
-    const canAfford = (S.money?.cash || 0) >= cost;
-    /* Only offer the repair when the player can actually pay: a choice that
-       fails silently does nothing (path-coherence). When broke, the card
-       says what the repair would cost and leaves sell/keep. */
-    const choices = [];
-    if (canAfford) choices.push({ label: `Repair it (${formatMoney(cost, S.country)})`, effect: () => { repairShopItem(S, inv.id); } });
-    choices.push({ label: `Sell it (${formatMoney(resale, S.country)})`, effect: () => { resellInventoryItem(S, inv.id); } });
-    choices.push({ label: 'Continue - keep using it as it is', effect: () => {} });
-    queueScene(S, {
-      key: `shop_wear_${inv.id}_${S.year}_${S.month}`,
-      baseId: 'shop_wear',
-      maxPerLife: 999,
-      category: 'lifestyle',
-      title: `Your ${inv.name} is failing`,
-      text: `It is ${ownedMonths(S, inv)} months old and down to ${now}% (${conditionWord(now)}). ${canAfford ? `Repair it for about ${formatMoney(cost, S.country)} (back to ${REPAIR_TO_CONDITION}%), sell` : `A repair would cost about ${formatMoney(cost, S.country)}, which you do not have right now. Sell`} it now for about ${formatMoney(resale, S.country)}, or keep using it as it is.`,
-      choices
-    });
+    queueScene(S, buildWearScene(S, inv));
     return;
   }
 }

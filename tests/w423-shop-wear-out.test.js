@@ -1,8 +1,10 @@
 // w423 - v405: shop wear-out. Condition is computed on read from owned months
-// vs the catalog working life (durabilityMonths). Repair costs 30% and caps at
-// 70% (TUNED); worn-out items part out at 10% (TUNED); resale scales with
-// condition; appreciating assets and permanent (9999) items never wear; at
-// most one "failing" scene fires per month.
+// vs the catalog working life (durabilityMonths). Repair costs up to 30% of
+// current price scaled by the wear repaired and caps at 70% (TUNED); worn-out
+// items part out at 10% (TUNED); resale scales with condition; appreciating
+// assets and permanent (9999) items never wear; at most one "failing" scene
+// fires per month. Realism guards (consumables, repair gating, reload
+// persistence) live in w426.
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { SHOP_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
