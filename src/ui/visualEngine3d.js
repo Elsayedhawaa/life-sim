@@ -1607,7 +1607,7 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
   const n = (h % 3) - 1; /* -1/0/1 roof nudge so two of one body are not stamped out */
   const ink = '#18181B';
   const isSport = key === 'coupe' || car?.class === 'hyper' || car?.class === 'sport';
-  let bodyPath, glassPath, extra = '', rearX = 17, w1 = 52, w2 = 148, wr = 12.5;
+  let bodyPath, glassPath, extra = '', rearX = 17, rearY = 48, w1 = 52, w2 = 148, wr = 12.5;
   if (key === 'suv') {
     /* tall box: high flat roof, high beltline, big wheels, roof rails */
     bodyPath = `M20,62 L22,34 L44,${17 + n} L140,${17 + n} L160,34 L180,42 L184,62 Z`;
@@ -1621,12 +1621,14 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
     if (h % 2 === 1) extra = `<rect x="58" y="${18 + n}" width="56" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
     rearX = 21; w1 = 50; w2 = 150; wr = 13.2;
   } else if (key === 'pickup') {
-    /* cab at the front, long open bed at the rear */
-    bodyPath = `M12,63 L12,44 L84,44 L92,${25 + n} L136,${25 + n} L148,42 L182,45 L186,63 Z`;
-    glassPath = `M96,${29 + n} L132,${29 + n} L142,42 L90,42 Z`;
-    extra = `<line x1="84" y1="44" x2="84" y2="63" stroke="${ink}" stroke-width="1.6"/>`
-      + `<line x1="14" y1="48" x2="82" y2="48" stroke="${ink}" stroke-width="1"/>`;
-    rearX = 13; w1 = 46; w2 = 152; wr = 13.5;
+    /* v406 fix: tall upright cab, and a visibly LOWER open bed drawn as its
+       own box with a daylight gap between cab and bed, so a Hilux cannot
+       read as a long low sedan. */
+    bodyPath = `M86,63 L88,26 L94,${21 + n} L134,${21 + n} L146,42 L178,45 L186,63 Z`;
+    glassPath = `M96,${25 + n} L132,${25 + n} L142,42 L90,42 Z`;
+    extra = `<path d="M12,63 L12,45 L78,45 L78,63 Z" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`
+      + `<line x1="15" y1="49" x2="75" y2="49" stroke="${ink}" stroke-width="1"/>`;
+    rearX = 14; w1 = 44; w2 = 152; wr = 14;
   } else if (key === 'coupe') {
     /* low and sleek: long hood, cabin set back, short deck */
     bodyPath = `M18,64 L26,50 L52,42 L86,${33 + n} L124,${34 + n} L162,45 L184,50 L186,64 Z`;
@@ -1646,10 +1648,11 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
     extra = `<line x1="110" y1="${18 + n}" x2="110" y2="63" stroke="${ink}" stroke-width="1.2"/>`;
     rearX = 19; w1 = 48; w2 = 152; wr = 12.8;
   } else if (key === 'wagon') {
-    /* sedan nose, roof carried flat to a vertical tail */
-    bodyPath = `M15,64 L15,38 L22,${27 + n} L124,${27 + n} L152,42 L182,46 L184,64 Z`;
-    glassPath = `M28,${31 + n} L120,${31 + n} L140,42 L20,42 Z`;
-    if (h % 2 === 0) extra = `<rect x="36" y="${23 + n}" width="64" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
+    /* v406 fix: one long FLAT roof carried all the way to a vertical
+       tailgate — no trunk step, no chopped rear. */
+    bodyPath = `M14,64 L14,32 L18,${27 + n} L132,${27 + n} L158,44 L180,47 L184,64 Z`;
+    glassPath = `M20,${31 + n} L128,${31 + n} L146,43 L18,43 Z`;
+    if (h % 2 === 0) extra = `<rect x="30" y="${23 + n}" width="84" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
     rearX = 16; w1 = 52; w2 = 148; wr = 12.5;
   } else if (key === 'cabrio') {
     /* no roof: low tub, windshield sliver, open cabin */
@@ -1659,17 +1662,18 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
       + `<line x1="108" y1="40" x2="108" y2="46" stroke="${ink}" stroke-width="1"/>`;
     rearX = 17; w1 = 52; w2 = 148; wr = 12.5;
   } else if (key === 'hatch') {
-    /* short with a chopped tail: roof runs into a near-vertical rear */
-    bodyPath = `M34,64 L35,44 L44,34 L64,${27 + n} L122,${27 + n} L150,42 L180,46 L184,64 Z`;
-    glassPath = `M48,37 L66,${31 + n} L120,${31 + n} L140,42 L44,41 Z`;
-    rearX = 35; w1 = 62; w2 = 148; wr = 12.2;
+    /* v406 fix: short, NO trunk — the rear runs in one slope from the roof
+       almost down to the bumper. */
+    bodyPath = `M36,64 L37,44 L50,33 L64,${29 + n} L120,${29 + n} L148,43 L178,47 L184,64 Z`;
+    glassPath = `M54,37 L66,${32 + n} L118,${32 + n} L138,43 L50,42 Z`;
+    rearX = 38; w1 = 64; w2 = 148; wr = 12.2;
   } else {
-    /* sedan: three boxes, trunk lip at the rear */
-    bodyPath = h % 2 === 0
-      ? `M16,64 L17,51 L32,51 L44,44 L56,${28 + n} L124,${28 + n} L152,44 L182,47 L184,64 Z`
-      : `M17,64 L18,50 L33,50 L46,43 L52,${27 + n} L128,${27 + n} L154,43 L181,46 L183,64 Z`;
-    glassPath = `M59,${32 + n} L121,${32 + n} L145,44 L48,44 Z`;
-    rearX = 17; w1 = 52; w2 = 148; wr = 12.5;
+    /* sedan: three boxes with a clear STEP down from the cabin to a separate
+       horizontal trunk deck — the thing that keeps it distinct from hatch
+       (sloped rear, no deck) and wagon (flat roof to the tail). */
+    bodyPath = `M16,64 L17,50 L34,50 L42,45 L52,${31 + n} L122,${31 + n} L144,45 L180,48 L184,64 Z`;
+    glassPath = `M56,${35 + n} L118,${35 + n} L140,45 L46,45 Z`;
+    rearX = 17; rearY = 51; w1 = 52; w2 = 148; wr = 12.5;
   }
 
   /* v402 - class-scaled length, the only dimension-honest signal the catalog
@@ -1693,7 +1697,7 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
       <path d="${bodyPath}" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
       <path d="${glassPath}" fill="#BAE6FD" stroke="${ink}" stroke-width="1.4"/>
       <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${ink}" stroke-width="1"/>
-      <rect x="${rearX}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1"/>
+      <rect x="${rearX}" y="${rearY}" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1"/>
       ${renderWheel(w1, wr)}
       ${renderWheel(w2, wr)}
   `.replaceAll('stroke="' + ink + '"', 'stroke="' + ink + '" vector-effect="non-scaling-stroke"');
