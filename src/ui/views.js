@@ -5271,41 +5271,43 @@ function renderBanksSubtabHtml(S, cObj) {
           <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.shortName || b.name)} · ${(bankEffectiveSavingsRate(S, b) * 100).toFixed(1)}%</button>
         `).join('')}
       </div>
-      <div class="item-row">
-        <div class="item-row-main">
-          <strong>Savings Account (${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(1)}% APY at ${esc(S.money.bankName || 'your bank')})</strong>
-          <details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rates are estimates anchored to each country's inflation era; the per-bank spread is approximate, not quoted from real banks.</p></details>
-          <span>Balance: <strong class="mono">${esc(formatMoney(S.money.savings, S.country))}</strong> (auto-protects against overdrafts)</span>
-          ${(() => {
-            const dep = Number(S.money.savingsDepositsTotal) || 0;
-            const wd = Number(S.money.savingsWithdrawalsTotal) || 0;
-            const intr = Number(S.money.savingsInterestTotal) || 0;
-            if (dep === 0 && wd === 0 && intr === 0) {
-              return S.money.savings > 0
-                ? `<span class="muted">Where it came from: saved before this breakdown began. This balance was already here when the record started.</span>`
-                : `<span class="muted">Where it came from: nothing saved here yet. Move cash in with Deposit below. It comes from your pocket money, gifts and earnings.</span>`;
-            }
-            return `<span class="muted">Where it came from: ${esc(formatMoney(dep, S.country))} you moved here from your cash (pocket money, gifts and earnings you chose to save) + ${esc(formatMoney(intr, S.country))} interest earned − ${esc(formatMoney(wd, S.country))} withdrawn.</span>`;
-          })()}
-          <span class="muted">Deposit 50% moves half of the cash in your hand (${esc(formatMoney(Math.floor(S.money.cash * 0.5), S.country))}) into this savings account. Savings earns interest, and it is used first if a bill would leave your cash short.</span>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button class="btn btn-sm" data-action="bank-deposit" data-pct="0.5" ${halfDepositAmount(S) >= 1 ? '' : 'disabled'}>Deposit 50% of cash (${esc(formatMoney(halfDepositAmount(S), S.country))} → savings)</button>
-          ${halfDepositAmount(S) < 1 ? lockReason('Not enough cash to deposit', `You hold ${esc(formatMoney(S.money.cash, S.country))}, half of that is under ${esc(formatMoney(1, S.country))}, so there is nothing to deposit`) : ''}
-          <button class="btn btn-sm" data-action="bank-withdraw" ${S.money.savings > 0 ? '' : 'disabled'}>Withdraw All</button>
-          ${S.money.savings <= 0 ? lockReason('Nothing in savings to withdraw', 'Deposit cash first') : ''}
-        </div>
-      </div>
-      <div class="item-row">
-        <div class="item-row-main">
-          <strong>High-Yield Bank Certificate (${(bankEffectiveCdRate(S, 1) * 100).toFixed(1)}% APY${cdsHere[0] ? ` · ${cdsHere[0].name}` : ''})</strong>
-          <span>Active CDs: ${S.money.certificates.length} (${esc(formatMoney(S.money.certificates.reduce((a, c) => a + c.principal, 0), S.country))})</span>
-        </div>
-        <button class="btn btn-primary btn-sm" data-action="buy-cd" ${S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? '' : 'disabled'}>
-          Lock ${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year), S.country))}
-        </button>
-        ${S.money.cash < eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? lockReason('Not enough cash to lock this certificate', `Need ${esc(formatMoney(Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) - S.money.cash), S.country))} more`) : ''}
-      </div>
+${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate and loan rows were plain item-rows; they are
+       now cream paper cards in the same language as the job and listing cards. Every figure, rate, fee and sentence below is the
+       engine's own, moved into the card layout unchanged. Chips are status from real state: EARNING/EMPTY from the savings
+       balance, CAN LOCK/NEED CASH from cash versus the lock amount, OPEN/LOCKED from personalLoanGates. */''}
+    ${examCardHtml({
+      title: 'Savings Account',
+      facts: `at ${esc(S.money.bankName || 'your bank')} · auto-protects against overdrafts`,
+      figs: [['APY', `${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(1)}%`], ['BALANCE', esc(formatMoney(S.money.savings, S.country))]],
+      chip: S.money.savings > 0 ? ['#2F6B4F', 'EARNING'] : ['#8A857A', 'EMPTY'],
+      note: `<details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rates are estimates anchored to each country's inflation era; the per-bank spread is approximate, not quoted from real banks.</p></details>
+      ${(() => {
+        const dep = Number(S.money.savingsDepositsTotal) || 0;
+        const wd = Number(S.money.savingsWithdrawalsTotal) || 0;
+        const intr = Number(S.money.savingsInterestTotal) || 0;
+        if (dep === 0 && wd === 0 && intr === 0) {
+          return S.money.savings > 0
+            ? `<span class="muted">Where it came from: saved before this breakdown began. This balance was already here when the record started.</span>`
+            : `<span class="muted">Where it came from: nothing saved here yet. Move cash in with Deposit below. It comes from your pocket money, gifts and earnings.</span>`;
+        }
+        return `<span class="muted">Where it came from: ${esc(formatMoney(dep, S.country))} you moved here from your cash (pocket money, gifts and earnings you chose to save) + ${esc(formatMoney(intr, S.country))} interest earned − ${esc(formatMoney(wd, S.country))} withdrawn.</span>`;
+      })()}
+      <div class="muted" style="margin-top:6px">Deposit 50% moves half of the cash in your hand (${esc(formatMoney(Math.floor(S.money.cash * 0.5), S.country))}) into this savings account. Savings earns interest, and it is used first if a bill would leave your cash short.</div>`,
+      actions: `<button class="btn btn-sm" data-action="bank-deposit" data-pct="0.5" ${halfDepositAmount(S) >= 1 ? '' : 'disabled'}>Deposit 50% of cash (${esc(formatMoney(halfDepositAmount(S), S.country))} → savings)</button>
+        ${halfDepositAmount(S) < 1 ? lockReason('Not enough cash to deposit', `You hold ${esc(formatMoney(S.money.cash, S.country))}, half of that is under ${esc(formatMoney(1, S.country))}, so there is nothing to deposit`) : ''}
+        <button class="btn btn-sm" data-action="bank-withdraw" ${S.money.savings > 0 ? '' : 'disabled'}>Withdraw All</button>
+        ${S.money.savings <= 0 ? lockReason('Nothing in savings to withdraw', 'Deposit cash first') : ''}`,
+      reqs: []
+    })}
+    ${examCardHtml({
+      title: 'High-Yield Bank Certificate',
+      facts: `${cdsHere[0] ? esc(cdsHere[0].name) : 'bank certificate'}`,
+      figs: [['APY', `${(bankEffectiveCdRate(S, 1) * 100).toFixed(1)}%`], ['ACTIVE CDS', `${S.money.certificates.length} (${esc(formatMoney(S.money.certificates.reduce((a, c) => a + c.principal, 0), S.country))})`], ['LOCK', esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year), S.country))]],
+      chip: S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? ['#2F6B4F', 'CAN LOCK'] : ['#A8741A', 'NEED CASH'],
+      btn: `<button class="btn btn-primary btn-sm" data-action="buy-cd" ${S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? '' : 'disabled'}>Lock ${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year), S.country))}</button>
+        ${S.money.cash < eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? lockReason('Not enough cash to lock this certificate', `Need ${esc(formatMoney(Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) - S.money.cash), S.country))} more`) : ''}`,
+      reqs: []
+    })}
     </div>
 
     ${S.player.age >= 18 ? `
@@ -5321,26 +5323,30 @@ function renderBanksSubtabHtml(S, cObj) {
           const amt = eraLocalCost(cObj.monthlyBasket2026.rentStandard * mult, S.country, S.year);
           const prodName = `${mult === 3 ? 'Small' : mult === 8 ? 'Standard' : 'Large'} unsecured personal loan`;
           return `
-            <div class="item-row">
-              <div class="item-row-main">
-                <strong>${esc(prodName)}</strong>
-                <span>Principal: <strong class="mono">${esc(formatMoney(amt, S.country))}</strong> · 36-Month Term</span>
-                <span style="display:block;margin-top:2px">${/* v381 - DESIGN CALL (mine, parent-approved): the quote shows the rate and monthly payment the loan will be booked at, from the same engine functions, so a money commitment names its cost before the tap. */''}About <strong class="mono">${esc(formatMoney(loanMonthlyPayment(amt, personalLoanRate(S), 3), S.country))}</strong>/month at ${(personalLoanRate(S) * 100).toFixed(1)}% a year</span>
-              </div>
-              <button class="btn btn-sm" data-action="take-loan" data-amt="${amt}" ${(!personalLoanGates(S)) ? '' : 'disabled'}>Borrow</button>
-              ${personalLoanGates(S)?lockReason(personalLoanGates(S),''):''}
+${examCardHtml({
+              title: prodName,
+              facts: `unsecured · 36-Month Term · ${(personalLoanRate(S) * 100).toFixed(1)}% a year`,
+              figs: [['PRINCIPAL', esc(formatMoney(amt, S.country))], ['MONTHLY', esc(formatMoney(loanMonthlyPayment(amt, personalLoanRate(S), 3), S.country))]],
+              chip: personalLoanGates(S) ? ['#B03A2E', 'LOCKED'] : ['#2F6B4F', 'OPEN'],
+              btn: `<button class="btn btn-sm" data-action="take-loan" data-amt="${amt}" ${(!personalLoanGates(S)) ? '' : 'disabled'}>Borrow</button>
+              ${personalLoanGates(S) ? lockReason(personalLoanGates(S), '') : ''}`,
+              reqs: []
+            })}
             </div>
           `;
         }).join('')}
         ${staffTerms.eligible ? (() => {
           const amt = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 3, S.country, S.year);
           return `
-            <div class="item-row">
-              <div class="item-row-main">
-                <strong>Staff Loan, bank staff rate ${(staffTerms.staffRate * 100).toFixed(1)}%</strong>
-                <span>Principal: <strong class="mono">${esc(formatMoney(amt, S.country))}</strong> · 36-Month Term · the staff rate is the bank’s own 1-year deposit rate with no markup. The usual personal rate is ${(staffTerms.standardRate * 100).toFixed(1)}%. The loan record carries the staff rate, and it is repaid like any other loan.</span>
-              </div>
-              <button class="btn btn-sm btn-primary" data-action="take-staff-loan" data-amt="${amt}" ${(!personalLoanGates(S)) ? '' : 'disabled'}>Borrow at staff rate</button>
+${examCardHtml({
+              title: 'Staff Loan',
+              facts: `the staff rate is the bank's own 1-year deposit rate with no markup. The usual personal rate is ${(staffTerms.standardRate * 100).toFixed(1)}%. The loan record carries the staff rate, and it is repaid like any other loan.`,
+              figs: [['PRINCIPAL', esc(formatMoney(amt, S.country))], ['STAFF RATE', `${(staffTerms.staffRate * 100).toFixed(1)}%`], ['TERM', '36 months']],
+              chip: personalLoanGates(S) ? ['#B03A2E', 'LOCKED'] : ['#2F6B4F', 'STAFF RATE'],
+              btn: `<button class="btn btn-sm btn-primary" data-action="take-staff-loan" data-amt="${amt}" ${(!personalLoanGates(S)) ? '' : 'disabled'}>Borrow at staff rate</button>
+              ${personalLoanGates(S) ? lockReason(personalLoanGates(S), '') : ''}`,
+              reqs: []
+            })}
             </div>
           `;
         })() : ''}
@@ -5408,13 +5414,22 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
         const held = S.creditCards.some(c => c.catalogId === spec.id);
         const tooYoung = S.player.age < 21;
         return `
-          <div class="item-row">
-            <div class="item-row-main">
-              <strong>${esc(spec.name)} (${esc((spec.tier || 'classic').toUpperCase())})</strong>
-              <span>Req Score: <strong>${spec.reqScore || 580}</strong> · Cashback: ${((spec.cashbackRate || 0.01) * 100).toFixed(1)}% · APR: ${Math.round((spec.apr || 0.24) * 100)}%</span>
-              ${tooYoung && !held ? `<span class="muted" style="font-size:0.72rem">Need age 21+ to apply (you are ${S.player.age})</span>` : ''}
-            </div>
-            <button class="btn btn-sm ${held ? '' : 'btn-primary'}" data-action="open-card" data-id="${spec.id}" ${(held || tooYoung) ? 'disabled' : ''}>${held ? '✓ In Wallet' : 'Apply'}</button>
+${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figures are the catalog's own (required score,
+            cashback, APR). The Requirements list shows score and age against the player's real state; the engine's gate is
+            unchanged (age 21+ and not already held), a low score shows as a red cross but the Apply button behaves exactly as
+            before, since the engine owns the real decision on open-card. */''}
+          ${examCardHtml({
+            title: spec.name,
+            facts: `${esc((spec.tier || 'classic'))} tier`,
+            figs: [['REQ SCORE', `${spec.reqScore || 580}`], ['CASHBACK', `${((spec.cashbackRate || 0.01) * 100).toFixed(1)}%`], ['APR', `${Math.round((spec.apr || 0.24) * 100)}%`]],
+            reqs: [
+              { text: `Credit score ${spec.reqScore || 580} (yours ${S.money.creditScore})`, met: S.money.creditScore >= (spec.reqScore || 580) },
+              { text: `Age 21+ to apply (you are ${S.player.age})`, met: S.player.age >= 21 }
+            ],
+            held, heldText: 'IN WALLET',
+            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#A8741A', 'UNDER 21'] : ['#2F6B4F', 'OPEN'],
+            btn: `<button class="btn btn-sm ${held ? '' : 'btn-primary'}" data-action="open-card" data-id="${spec.id}" ${(held || tooYoung) ? 'disabled' : ''}>${held ? '✓ In Wallet' : 'Apply'}</button>`
+          })}
           </div>
         `;
       }).join('')}

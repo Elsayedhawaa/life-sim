@@ -18,6 +18,6 @@ if (r.ok) {
 } else console.log('gate refused in fixture:', r.msg);
 assert.ok(loanMonthlyPayment(12000, 0, 1) === 1000, 'zero rate divides evenly');
 const v = fs.readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
-assert.ok(v.includes('display:block;margin-top:2px">${/* v381'), 'quote on its own line');
+assert.ok(v.includes("['MONTHLY', esc(formatMoney(loanMonthlyPayment(amt, personalLoanRate(S), 3), S.country))]"), 'v404: the quote is the card MONTHLY figure, same engine call');
 assert.ok(v.includes('loanMonthlyPayment(amt, personalLoanRate(S), 3)'), 'card shows the quote');
 console.log('w381 ok');
