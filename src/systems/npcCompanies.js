@@ -218,7 +218,7 @@ export function companyStatusLabel(health) {
    tab: every input that moved health this month, in plain words. */
 export function companyCauseRows(S, c) {
   const rows = [];
-  rows.push({ label: 'The firm itself', detail: `A ${c.sector} employer. Left alone, it would carry on at its usual footing.` });
+  rows.push({ label: 'The firm itself', detail: `${/^[aeiou]/i.test(String(c.sector)) ? 'An' : 'A'} ${c.sector} employer. Left alone, it would carry on at its usual footing.` });
   const wEff = worldEventEffects(S, c.country);
   const active = (wEff.activeNames || []);
   if (active.length && Math.abs((wEff.businessRevenue || 1) - 1) > 0.001) {
