@@ -1513,7 +1513,7 @@ if (typeof document !== 'undefined') {
       const res = doDailyActivity(S, btn.dataset.id);
       if (res && res.ok) {
         const r = buildTurnResult(S, beforeAct, 'choice');
-        r.title = res.actLabel ? `${res.actLabel} — what it did` : 'Habit — what it did';
+        r.title = res.actLabel ? `${res.actLabel}, what it did` : 'Habit, what it did';
         if (Array.isArray(res.deltas) && res.deltas.length) {
           r.vitalDeltas = res.deltas.map(d => ({ label: d.label, delta: d.delta }));
         }
@@ -1727,7 +1727,7 @@ if (typeof document !== 'undefined') {
       }
       if (queueScene(S, buildJobInterviewScene(S, chosen))) {
         saveGameToStorage(S);
-        showToast(`Interview at ${chosen.employer} — open the Timeline tab to answer.`);
+        showToast(`Interview at ${chosen.employer}, open the Timeline tab to answer.`);
         renderApp();
       } else {
         handleActionResult(applyForJob(S, chosen));
@@ -1948,7 +1948,7 @@ if (typeof document !== 'undefined') {
         const cheapest = furnishingOptions(S, prop, room.key)
           .reduce((a, b) => (!a || b.priceLocal < a.priceLocal ? b : a), null);
         if (cheapest && furnishingStyleKey(quality) !== cheapest.key) {
-          res.msg = `Need ${price} to furnish room ${room.no} (${room.name}) as ${quality}. Cheapest is ${cheapest.styleName} at ${formatMoney(Math.round(cheapest.priceLocal), S.country)} — try that button for this room instead.`;
+          res.msg = `Need ${price} to furnish room ${room.no} (${room.name}) as ${quality}. Cheapest is ${cheapest.styleName} at ${formatMoney(Math.round(cheapest.priceLocal), S.country)}, try that button for this room instead.`;
         } else {
           res.msg = `Need ${price} to furnish room ${room.no} (${room.name}).`;
         }
@@ -2023,7 +2023,7 @@ if (typeof document !== 'undefined') {
       } else {
         if (list.length >= 2) {
           list.shift();
-          showToast('Comparing the two latest picks — the oldest was dropped.');
+          showToast('Comparing the two latest picks, the oldest was dropped.');
         }
         list.push(key);
       }

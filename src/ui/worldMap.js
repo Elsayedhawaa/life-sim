@@ -157,7 +157,7 @@ export function renderWorldMapHtml(S) {
     const cObj = getCountry(id);
     const r = st === 'none' ? 8 : 11;
     return `<g data-country="${esc(id)}" data-status="${esc(st)}">
-      <title>${esc(cObj.name)} (${esc(COUNTRY_CAPITAL_COORDS[id].capital)}) — ${esc(MAP_STATUS[st].label)}</title>
+      <title>${esc(cObj.name)} (${esc(COUNTRY_CAPITAL_COORDS[id].capital)}), ${esc(MAP_STATUS[st].label)}</title>
       <circle cx="${pt.x}" cy="${pt.y}" r="${r}" fill="${col}" stroke="rgba(20,20,19,0.55)" stroke-width="1.8"/>
       ${st === 'none' ? '' : `<text x="${pt.x}" y="${pt.y + r + 17}" text-anchor="middle" font-size="18" font-weight="700" fill="#3A352E" stroke="#EDF2F5" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${esc(cObj.flagCode)}</text>`}
     </g>`;
@@ -166,15 +166,15 @@ export function renderWorldMapHtml(S) {
   const legendRow = (st) => {
     const ids = byStatus[st];
     if (st === 'none') {
-      return `<div style="display:flex;gap:6px;align-items:baseline"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${MAP_STATUS[st].color};border:1px solid rgba(20,20,19,0.45);flex-shrink:0;transform:translateY(1px)"></span><span><strong>${esc(MAP_STATUS[st].label)}</strong> — ${ids.length} ${ids.length === 1 ? 'country' : 'countries'}: <span class="muted">${esc(nameList(ids))}</span></span></div>`;
+      return `<div style="display:flex;gap:6px;align-items:baseline"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${MAP_STATUS[st].color};border:1px solid rgba(20,20,19,0.45);flex-shrink:0;transform:translateY(1px)"></span><span><strong>${esc(MAP_STATUS[st].label)}</strong>, ${ids.length} ${ids.length === 1 ? 'country' : 'countries'}: <span class="muted">${esc(nameList(ids))}</span></span></div>`;
     }
-    return `<div style="display:flex;gap:6px;align-items:baseline"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${MAP_STATUS[st].color};flex-shrink:0;transform:translateY(1px)"></span><span><strong>${esc(MAP_STATUS[st].label)}</strong>${ids.length ? ` — ${esc(nameList(ids))}` : ' — none yet'}</span></div>`;
+    return `<div style="display:flex;gap:6px;align-items:baseline"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${MAP_STATUS[st].color};flex-shrink:0;transform:translateY(1px)"></span><span><strong>${esc(MAP_STATUS[st].label)}</strong>${ids.length ? `, ${esc(nameList(ids))}` : ', none yet'}</span></div>`;
   };
 
   return `
     <div class="wl-world-map-wrap" style="margin-bottom:14px" data-map="world">
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:6px">
-        <h3 style="margin:0;font-size:0.95rem">Where you have been — drawn map</h3>
+        <h3 style="margin:0;font-size:0.95rem">Where you have been, drawn map</h3>
         <span class="muted" style="font-size:0.72rem">Drawn diagram, not a photograph. Each dot sits where that country's capital city really is.</span>
       </div>
       <svg class="wl-world-map" viewBox="0 0 ${MAP_WIDTH} ${MAP_HEIGHT}" width="100%" role="img" aria-label="Drawn world map showing the countries you have been to, hold citizenship of, or hold a valid visa for" style="display:block;background:#EDF2F5;border:1px solid rgba(20,20,19,0.18);border-radius:10px">

@@ -81,7 +81,7 @@ export function businessLoanTerms(S, amountLocal, opts = {}) {
     const rates = eraDepositRates(countryId, S.year);
     annualRate = Number((rates.cd1Yr + 0.075).toFixed(4));
     termYears = FALLBACK_TERM_YEARS;
-    source = `Bank business loan — no dedicated SME product in ${getCountry(countryId).name || countryId}, priced at deposit rate + 7.5pp (${(annualRate * 100).toFixed(1)}% APR)`;
+    source = `Bank business loan, no dedicated SME product in ${getCountry(countryId).name || countryId}, priced at deposit rate + 7.5pp (${(annualRate * 100).toFixed(1)}% APR)`;
   }
   const amt = Math.max(0, Math.round(Number(amountLocal) || 0));
   const months = termYears * 12;
@@ -101,15 +101,15 @@ export function businessLoanTerms(S, amountLocal, opts = {}) {
 export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
   const typeId = biz?.typeId || opts.typeId || null;
   if (!biz && !typeId) {
-    return { ok: false, msg: 'A business loan needs a business — or a venture type to launch.' };
+    return { ok: false, msg: 'A business loan needs a business. Or a venture type to launch.' };
   }
   if (S.player.age < 21) return { ok: false, msg: 'Must be at least 21 for bank credit.' };
-  if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'New bank credit requires a valid residence status — regularise your visa first.' };
+  if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'New bank credit requires a valid residence status. Regularise your visa first.' };
   if (S.year <= S.money.bankruptUntilYear) {
     return { ok: false, msg: `Bankruptcy flag blocks new credit until ${S.money.bankruptUntilYear}.` };
   }
   if ((S.money.loans || []).length >= MAX_ACTIVE_LOANS) {
-    return { ok: false, msg: 'Maximum active loans reached (2) — clear one first.' };
+    return { ok: false, msg: 'Maximum active loans reached (2), clear one first.' };
   }
   const amt = Math.round(Number(amountLocal) || 0);
   if (!Number.isFinite(amt) || amt <= 0) return { ok: false, msg: 'Invalid loan amount.' };
@@ -130,7 +130,7 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
   const bizName = biz?.name || (typeId ? `your planned ${typeId.replace(/_/g, ' ')}` : 'your business');
   const loan = {
     id: nextId(S, 'loan'),
-    label: `Business Loan — ${bizName} (${terms.termYears}y)`,
+    label: `Business Loan, ${bizName} (${terms.termYears}y)`,
     balance: amt,
     monthlyPayment: terms.monthlyPayment,
     annualRate: terms.annualRate,
@@ -147,8 +147,8 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
     biz.loanId = loan.id;
     loan.businessId = biz.id;
   }
-  walletMove(S, amt, `Business loan disbursement — ${bizName}`, 'bank');
-  recordJournal(S, `Took a ${formatMoney(amt, S.country)} business loan for ${bizName} at ${(terms.annualRate * 100).toFixed(1)}% (${formatMoney(terms.monthlyPayment, S.country)}/mo for ${terms.termYears} years). The payments run through your normal debts — miss one and the usual fee, warning, then collections follow.`, 'money');
+  walletMove(S, amt, `Business loan disbursement, ${bizName}`, 'bank');
+  recordJournal(S, `Took a ${formatMoney(amt, S.country)} business loan for ${bizName} at ${(terms.annualRate * 100).toFixed(1)}% (${formatMoney(terms.monthlyPayment, S.country)}/mo for ${terms.termYears} years). The payments run through your normal debts. Miss one and the usual fee, warning, then collections follow.`, 'money');
   return { ok: true, msg: `Business loan approved: ${formatMoney(amt, S.country)} at ${(terms.annualRate * 100).toFixed(1)}%.`, loan, terms };
 }
 
@@ -173,7 +173,7 @@ export function getBusinessLoan(S, biz) {
 export function payExtraOnBusinessLoan(S, biz, amountLocal) {
   const loan = getBusinessLoan(S, biz);
   if (!loan) return { ok: false, msg: 'This business has no loan to pay down.' };
-  if (loan.inCollections) return { ok: false, msg: 'This loan is in collections — pay it through the normal monthly payments.' };
+  if (loan.inCollections) return { ok: false, msg: 'This loan is in collections, pay it through the normal monthly payments.' };
   const amt = Math.min(Math.round(Number(amountLocal) || 0), loan.balance);
   if (!Number.isFinite(amt) || amt <= 0) return { ok: false, msg: 'Invalid amount.' };
   if ((Number(S.money.cash) || 0) < amt) {
@@ -192,7 +192,7 @@ export function payExtraOnBusinessLoan(S, biz, amountLocal) {
     recordJournal(S, `Cleared the business loan for ${biz.name} in full with an extra payment.`, 'money');
     return { ok: true, msg: `Business loan for ${biz.name} cleared in full.`, cleared: true };
   }
-  recordJournal(S, `Paid an extra ${formatMoney(amt, S.country)} off the ${biz.name} business loan — ${formatMoney(loan.balance, S.country)} left.`, 'money');
+  recordJournal(S, `Paid an extra ${formatMoney(amt, S.country)} off the ${biz.name} business loan, ${formatMoney(loan.balance, S.country)} left.`, 'money');
   return { ok: true, msg: `Paid ${formatMoney(amt, S.country)} extra. ${formatMoney(loan.balance, S.country)} left on the loan.`, loan };
 }
 
@@ -215,7 +215,7 @@ export function renderBusinessLoanSection(S, biz) {
       <button class="btn btn-sm" data-action="biz-loan-extra" data-biz="${escHtml(biz.id)}" data-amount="${extraOne}">Pay extra ${formatMoney(extraOne, countryId)}</button>
       <button class="btn btn-sm" data-action="biz-loan-extra" data-biz="${escHtml(biz.id)}" data-amount="${extraTen}">Pay extra ${formatMoney(extraTen, countryId)}</button>
     </div>
-    <div class="muted" style="font-size:12px;margin-top:4px;">If ${escHtml(biz.name)} closes or fails, this loan stays — you still owe it, as a personal debt.</div>
+    <div class="muted" style="font-size:12px;margin-top:4px;">If ${escHtml(biz.name)} closes or fails, this loan stays. You still owe it, as a personal debt.</div>
   </div>`;
   }
   /* No loan (yet): show the product on offer and the take-loan buttons. */
@@ -236,6 +236,6 @@ export function renderBusinessLoanSection(S, biz) {
     <h4>Business loan</h4>
     <div class="muted">${escHtml(terms.source)}${terms.maxAmount > 0 ? ` · ${formatMoney(terms.minAmount, countryId)}–${formatMoney(terms.maxAmount, countryId)} · up to ${terms.termYears} years` : ''}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${buttons || '<span class="muted">No loan amounts available.</span>'}${!canBorrow ? lockReason(lenderCreditScore(S) < terms.reqScore ? `Credit score ${S.money.creditScore}${lenderCreditScore(S) > S.money.creditScore ? ` (${lenderCreditScore(S)} to lenders with your family name)` : ''} is below the ${terms.reqScore} this loan requires` : 'You already have the maximum 2 active loans', lenderCreditScore(S) < terms.reqScore ? 'Raise your credit score first' : 'Pay a loan off first') : ''}</div>
-    <div class="muted" style="font-size:12px;margin-top:4px;">Payments run through your normal debts: miss one and there is a fee, miss two and you get a warning, miss three and it goes to collections. If the business closes, the loan stays — you still owe it.</div>
+    <div class="muted" style="font-size:12px;margin-top:4px;">Payments run through your normal debts: miss one and there is a fee, miss two and you get a warning, miss three and it goes to collections. If the business closes, the loan stays. You still owe it.</div>
   </div>`;
 }

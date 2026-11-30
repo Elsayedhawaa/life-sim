@@ -159,7 +159,7 @@ export function workModePreview(S) {
     const pay = m === 'overtime'
       ? `Pay +${formatMoney(ot.otGross, S.country)}/mo gross (+${formatMoney(ot.netExtra, S.country)} net, ${ot.mult}× overtime${ot.source === 'modelled' ? ', typical rate' : ''})`
       : m === 'hard'
-      ? 'Pay unchanged (salaried — the extra hours are unpaid)'
+      ? 'Pay unchanged (salaried, the extra hours are unpaid)'
       : 'Pay unchanged';
     const stress = WORK_MODES[m].stressPerMonth > 0 ? `Stress +${WORK_MODES[m].stressPerMonth}/mo`
       : WORK_MODES[m].stressPerMonth < 0 ? `Stress ${WORK_MODES[m].stressPerMonth}/mo` : 'Stress unchanged';
@@ -181,7 +181,7 @@ export function setWorkMode(S, mode) {
   if(partTimeJob(S.career.job)&&['hard','overtime'].includes(mode))return{ok:false,msg:'This part-time contract is capped at20h/week. Change contract before adding full-time hours.'};
   const st = ensureJobActionState(S);
   if (mode === 'overtime' && st.licence.lapsed) {
-    return { ok: false, msg: 'Your licence check is overdue — renew it before taking overtime shifts (see Train & Licences).' };
+    return { ok: false, msg: 'Your licence check is overdue, renew it before taking overtime shifts (see Train & Licences).' };
   }
   S.career.job.workMode = mode;
   recordJournal(S, `Switched to ${WORK_MODES[mode].label.toLowerCase()} at ${S.career.job.employer} (${careerHours(S,mode)}h/week).`, 'career');
@@ -219,7 +219,7 @@ export function takeOnWork(S, kind) {
   const st = ensureJobActionState(S);
   const cdKey = `takeon_${kind}`;
   if (S.cooldowns[cdKey] && S.turn < S.cooldowns[cdKey]) {
-    return { ok: false, msg: 'You only just did that — give it a few months before volunteering again.' };
+    return { ok: false, msg: 'You only just did that, give it a few months before volunteering again.' };
   }
   S.cooldowns[cdKey] = S.turn + 3;
   const boss = bossOf(S);
@@ -231,8 +231,8 @@ export function takeOnWork(S, kind) {
       S.player.vitals.stress = clamp(S.player.vitals.stress + 5);
       st.steppedUp.push({ kind, label: def.label + ' (went wrong)', year: S.year, month: S.month });
       if (boss) rememberDeed(S, boss, 'stepped_up_failed', 'You volunteered for the hard assignment and it went wrong.', { respect: -2, resentment: 2 });
-      recordJournal(S, `Volunteered for the hardest assignment at ${job.employer} — and it went wrong. Your manager saw you try, and saw it fail.`, 'career');
-      return { ok: true, msg: 'The hard assignment went wrong — performance −3, stress +5. Your manager remembers you tried.' };
+      recordJournal(S, `Volunteered for the hardest assignment at ${job.employer}, and it went wrong. Your manager saw you try, and saw it fail.`, 'career');
+      return { ok: true, msg: 'The hard assignment went wrong, performance −3, stress +5. Your manager remembers you tried.' };
     }
     job.performance = clamp(job.performance + 4, 0, 100);
     S.player.vitals.stress = clamp(S.player.vitals.stress + 2);
@@ -242,7 +242,7 @@ export function takeOnWork(S, kind) {
     st.steppedUp.push({ kind, label: def.label, year: S.year, month: S.month });
     if (boss) rememberDeed(S, boss, 'stepped_up', 'You volunteered for the hard assignment and delivered.', { respect: 5, affection: 2 });
     recordJournal(S, `Volunteered for the hardest assignment at ${job.employer} and delivered. ${boss ? boss.firstName : 'Your manager'} noticed.`, 'career');
-    return { ok: true, msg: 'Delivered the hard assignment — performance +4, manager respect +5.' };
+    return { ok: true, msg: 'Delivered the hard assignment, performance +4, manager respect +5.' };
   }
   if (kind === 'project') {
     job.performance = clamp(job.performance + 3, 0, 100);
@@ -252,7 +252,7 @@ export function takeOnWork(S, kind) {
     st.steppedUp.push({ kind, label: def.label, year: S.year, month: S.month });
     if (boss) rememberDeed(S, boss, 'stepped_up', 'You took on a project without being asked.', { respect: 3 });
     recordJournal(S, `Took on a project at ${job.employer} without being asked.`, 'career');
-    return { ok: true, msg: 'Project taken on — performance +3, manager respect +3, stress +4.' };
+    return { ok: true, msg: 'Project taken on, performance +3, manager respect +3, stress +4.' };
   }
   if (kind === 'mentor') {
     job.performance = clamp(job.performance + 1, 0, 100);
@@ -264,7 +264,7 @@ export function takeOnWork(S, kind) {
     if (junior) rememberDeed(S, junior, 'mentored', 'You mentored them when they were struggling.', { affection: 6, respect: 4, trust: 4 });
     if (boss) rememberDeed(S, boss, 'stepped_up', 'You mentored a junior colleague.', { respect: 3 });
     recordJournal(S, `Started mentoring a junior colleague at ${job.employer}.`, 'career');
-    return { ok: true, msg: 'Mentoring a junior — performance +1, manager respect +3, stress +2.' };
+    return { ok: true, msg: 'Mentoring a junior, performance +1, manager respect +3, stress +2.' };
   }
   /* cover_shift */
   job.performance = clamp(job.performance + 2, 0, 100);
@@ -276,7 +276,7 @@ export function takeOnWork(S, kind) {
   const colleague = colleaguesOf(S)[0];
   if (colleague) rememberDeed(S, colleague, 'covered_shift', 'You covered their shift when they needed it.', { affection: 5, trust: 8 });
   recordJournal(S, `Covered a colleague’s shift at ${job.employer}.`, 'career');
-  return { ok: true, msg: 'Shift covered — performance +2, colleague trust +8, stress +3.' };
+  return { ok: true, msg: 'Shift covered, performance +2, colleague trust +8, stress +3.' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -343,14 +343,14 @@ export function trainOptions(S) {
       opts.push({
         kind: 'certification', id: cert.id,
         label: `Renew ${cert.label}`,
-        preview: `You hold this licence${rec ? ` (current until ${rec.validUntilYear})` : ' (renewal not yet tracked)'}. Renewal costs ${formatMoney(renewFee, S.country)} and keeps it current for 5 years — the same licence the Education tab shows.`
+        preview: `You hold this licence${rec ? ` (current until ${rec.validUntilYear})` : ' (renewal not yet tracked)'}. Renewal costs ${formatMoney(renewFee, S.country)} and keeps it current for 5 years. The same licence the Education tab shows.`
       });
     } else {
       const fee = Math.round(convertCurrency(cert.feeUsd, 'usa', S.country, S.year));
       opts.push({
         kind: 'certification', id: cert.id,
         label: `Sit ${cert.label}`,
-        preview: `Costs ${formatMoney(fee, S.country)} to sit. Passing it is the same board exam the Education tab shows — and it unlocks the next rung.`
+        preview: `Costs ${formatMoney(fee, S.country)} to sit. Passing it is the same board exam the Education tab shows. And it unlocks the next rung.`
       });
     }
   }
@@ -360,7 +360,7 @@ export function trainOptions(S) {
     opts.push({
       kind: 'medical', id: null,
       label: 'Annual fitness medical check',
-      preview: `Costs ${formatMoney(fee, S.country)}. Your fitness check is due ${ls.medicalOverdue ? 'NOW — it is overdue, and promotion and overtime are blocked until you renew it' : `in ${ls.medicalDue}`}. Renewing keeps you cleared to practise for another year.`
+      preview: `Costs ${formatMoney(fee, S.country)}. Your fitness check is due ${ls.medicalOverdue ? 'NOW, it is overdue, and promotion and overtime are blocked until you renew it' : `in ${ls.medicalDue}`}. Renewing keeps you cleared to practise for another year.`
     });
   }
   if (ls.simDue != null) {
@@ -368,7 +368,7 @@ export function trainOptions(S) {
     opts.push({
       kind: 'sim', id: null,
       label: 'Simulator proficiency session',
-      preview: `Costs ${formatMoney(fee, S.country)}. Your simulator check is due ${ls.simOverdue ? 'NOW — it is overdue, and promotion and overtime are blocked until you renew it' : `in ${ls.simDue}`}. Renewing keeps you cleared to fly for another year.`
+      preview: `Costs ${formatMoney(fee, S.country)}. Your simulator check is due ${ls.simOverdue ? 'NOW, it is overdue, and promotion and overtime are blocked until you renew it' : `in ${ls.simDue}`}. Renewing keeps you cleared to fly for another year.`
     });
   }
   return opts.map(o=>({...o,locked:trainingLock(S,o.kind,o.id)}));
@@ -398,8 +398,8 @@ export function trainQualify(S, kind, licId = null) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 2);
     st.training.push({ kind, label: 'Short professional course', year: S.year, month:S.month, cost: fee });
     if (boss) rememberDeed(S, boss, 'stepped_up', 'You paid for a professional course in your own time.', { respect: 2 });
-    recordJournal(S, `Completed a short professional course (${formatMoney(fee, S.country)}) — new skills for the next rung.`, 'career');
-    return { ok: true, msg: 'Course completed — performance +3, manager respect +2.' };
+    recordJournal(S, `Completed a short professional course (${formatMoney(fee, S.country)}), new skills for the next rung.`, 'career');
+    return { ok: true, msg: 'Course completed, performance +3, manager respect +2.' };
   }
 
   if (kind === 'certification' && licId) {
@@ -412,7 +412,7 @@ export function trainQualify(S, kind, licId = null) {
       walletMove(S, -fee, `${cert.label} renewal`, 'career');
       licenceRenewals(S)[licId] = { lastRenewedYear: S.year, validUntilYear: S.year + 5 };
       st.training.push({ kind, label: `Renewed ${cert.label}`, year: S.year, cost: fee });
-      recordJournal(S, `Renewed ${cert.label} (${formatMoney(fee, S.country)}) — current until ${S.year + 5}.`, 'career');
+      recordJournal(S, `Renewed ${cert.label} (${formatMoney(fee, S.country)}), current until ${S.year + 5}.`, 'career');
       return { ok: true, msg: `${cert.label} renewed until ${S.year + 5}.` };
     }
     /* First sitting — the real board exam, same as the Education tab. */
@@ -433,8 +433,8 @@ export function trainQualify(S, kind, licId = null) {
     st.licence.medicalDueYear = S.year + 1;
     st.licence.lapsed = false;
     st.training.push({ kind, label: 'Annual fitness medical check', year: S.year, cost: fee });
-    recordJournal(S, `Passed the annual fitness medical check (${formatMoney(fee, S.country)}) — cleared to practise until ${S.year + 1}.`, 'career');
-    return { ok: true, msg: `Medical check passed — cleared until ${S.year + 1}.` };
+    recordJournal(S, `Passed the annual fitness medical check (${formatMoney(fee, S.country)}), cleared to practise until ${S.year + 1}.`, 'career');
+    return { ok: true, msg: `Medical check passed, cleared until ${S.year + 1}.` };
   }
 
   if (kind === 'sim') {
@@ -447,8 +447,8 @@ export function trainQualify(S, kind, licId = null) {
     st.licence.lapsed = false;
     job.performance = clamp(job.performance + 2, 0, 100);
     st.training.push({ kind, label: 'Simulator proficiency session', year: S.year, cost: fee });
-    recordJournal(S, `Passed the simulator proficiency session (${formatMoney(fee, S.country)}) — cleared to fly until ${S.year + 1}.`, 'career');
-    return { ok: true, msg: `Simulator check passed — cleared to fly until ${S.year + 1}.` };
+    recordJournal(S, `Passed the simulator proficiency session (${formatMoney(fee, S.country)}), cleared to fly until ${S.year + 1}.`, 'career');
+    return { ok: true, msg: `Simulator check passed, cleared to fly until ${S.year + 1}.` };
   }
 
   return { ok: false, msg: 'Unknown training.' };
@@ -466,11 +466,11 @@ export const ASK_KINDS = {
   },
   vacation: {
     label: 'Ask for 3 extra vacation days',
-    preview: 'Three more paid days off a year, added to your real balance. Needs a good year behind you — your manager can say no.'
+    preview: 'Three more paid days off a year, added to your real balance. Needs a good year behind you. Your manager can say no.'
   },
   bonus: {
     label: 'Ask for a bonus',
-    preview: 'A one-off payment of half a month’s pay if they agree. Needs strong performance and a manager who rates you — and the company has to be able to afford it.'
+    preview: 'A one-off payment of half a month’s pay if they agree. Needs strong performance and a manager who rates you. And the company has to be able to afford it.'
   }
 };
 
@@ -482,14 +482,14 @@ export function askForMore(S, kind) {
   const job = S.career.job;
   const st = ensureJobActionState(S);
   if (st.lastAskYear[kind] === S.year) {
-    return { ok: false, msg: 'You already asked about that this year — asking again now would only annoy your manager.' };
+    return { ok: false, msg: 'You already asked about that this year. Asking again now would only annoy your manager.' };
   }
   st.lastAskYear[kind] = S.year;
   const { boss, bossRespect, score } = bossScore(S);
   const bossName = boss ? boss.firstName : 'Management';
 
   const refuseReason = () => {
-    if (job.performance < 60) return `your performance is ${Math.round(job.performance)}% — they want it higher before they agree to anything extra`;
+    if (job.performance < 60) return `your performance is ${Math.round(job.performance)}%, they want it higher before they agree to anything extra`;
     if (bossRespect < 55) return `${bossName} does not rate you highly enough yet (their respect for you is ${Math.round(bossRespect)}%)`;
     return 'the company is tight on money this year, so nothing extra is being approved';
   };
@@ -499,11 +499,11 @@ export function askForMore(S, kind) {
       S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 3);
       if (boss) rememberDeed(S, boss, 'ask_granted', 'You asked for a better shift and they arranged it.', { affection: 3 });
-      recordJournal(S, `${bossName} moved you onto a better shift at ${job.employer} — no more nights for now.`, 'career');
-      return { ok: true, msg: 'Better shift agreed — stress −3, happiness +3.' };
+      recordJournal(S, `${bossName} moved you onto a better shift at ${job.employer}, no more nights for now.`, 'career');
+      return { ok: true, msg: 'Better shift agreed, stress −3, happiness +3.' };
     }
-    recordJournal(S, `Asked ${bossName} for a better shift — refused, because ${refuseReason()}.`, 'career');
-    return { ok: false, msg: `Shift request refused — ${refuseReason()}.` };
+    recordJournal(S, `Asked ${bossName} for a better shift, refused, because ${refuseReason()}.`, 'career');
+    return { ok: false, msg: `Shift request refused, ${refuseReason()}.` };
   }
   if (kind === 'vacation') {
     if (score >= 62 && chance(S, 0.4 + score / 200)) {
@@ -519,19 +519,19 @@ export function askForMore(S, kind) {
       recordJournal(S, `${bossName} added 3 extra vacation days to your yearly balance at ${job.employer}.`, 'career');
       return { ok: true, msg: '3 extra vacation days added to your yearly balance.' };
     }
-    recordJournal(S, `Asked ${bossName} for extra vacation days — refused, because ${refuseReason()}.`, 'career');
-    return { ok: false, msg: `Extra vacation days refused — ${refuseReason()}.` };
+    recordJournal(S, `Asked ${bossName} for extra vacation days, refused, because ${refuseReason()}.`, 'career');
+    return { ok: false, msg: `Extra vacation days refused, ${refuseReason()}.` };
   }
   /* bonus */
   if (score >= 75 && chance(S, 0.35 + score / 220)) {
     const bonus = Math.round(job.monthlyGross * 0.5);
-    walletMove(S, bonus, `Performance bonus — ${job.employer}`, 'career');
+    walletMove(S, bonus, `Performance bonus, ${job.employer}`, 'career');
     if (boss) rememberDeed(S, boss, 'ask_granted', 'You asked for a bonus and they paid one.', { affection: 4, respect: 2 });
     recordJournal(S, `${bossName} approved a ${formatMoney(bonus, S.country)} bonus at ${job.employer}.`, 'career');
-    return { ok: true, msg: `Bonus approved — ${formatMoney(bonus, S.country)} paid into your account.` };
+    return { ok: true, msg: `Bonus approved, ${formatMoney(bonus, S.country)} paid into your account.` };
   }
-  recordJournal(S, `Asked ${bossName} for a bonus — refused, because ${refuseReason()}.`, 'career');
-  return { ok: false, msg: `Bonus refused — ${refuseReason()}.` };
+  recordJournal(S, `Asked ${bossName} for a bonus, refused, because ${refuseReason()}.`, 'career');
+  return { ok: false, msg: `Bonus refused, ${refuseReason()}.` };
 }
 
 /* ------------------------------------------------------------------ */
@@ -545,7 +545,7 @@ export function requestTransfer(S) {
   if (!S.career.employed || !S.career.job) return { ok: false, msg: 'You are not currently employed.' };
   const queued=queueScene(S,buildCareerMobilityScene(S));
   if (!queued) return { ok: false, msg: 'A transfer conversation is already open.' };
-  return { ok: true, msg: 'Transfer request opened — pick a destination.' };
+  return { ok: true, msg: 'Transfer request opened, pick a destination.' };
 }
 
 export function buildCareerMobilityScene(S,snapshot){
@@ -565,7 +565,7 @@ function doTransfer(S, destCountry) {
   const spouseId = (S.relations.spouseIds || [])[0];
   const spouse = spouseId ? S.people[spouseId] : null;
   if (spouse && spouse.alive && spouse.rel.affection < 45) {
-    recordJournal(S, `You asked ${spouse.firstName} about moving the family to ${destName} for a transfer — they refused. “I am not leaving my life here.” The transfer is off until your marriage is stronger.`, 'career');
+    recordJournal(S, `You asked ${spouse.firstName} about moving the family to ${destName} for a transfer, they refused. “I am not leaving my life here.” The transfer is off until your marriage is stronger.`, 'career');
     return;
   }
   const children = (S.relations.childIds || []).map(id => S.people[id]).filter(p => p && p.alive);
@@ -582,7 +582,7 @@ function doTransfer(S, destCountry) {
     spouse.career.title = 'Seeking Work';
     spouse.career.employer = null;
     spouse.career.monthlyIncomeLocal = 0;
-    recordJournal(S, `${spouse.firstName} left ${oldJob} in ${getCountry(oldCountry).name} for the move to ${destName} — they will need to find work there.`, 'career');
+    recordJournal(S, `${spouse.firstName} left ${oldJob} in ${getCountry(oldCountry).name} for the move to ${destName}, they will need to find work there.`, 'career');
   }
   if (children.length) {
     recordJournal(S, `The children (${children.map(c => c.firstName).join(', ')}) will need new schools in ${destName}.`, 'career');
@@ -609,9 +609,9 @@ export function leavePreview(S) {
   return {
     balance: bal,
     vacation5: `Needs your manager’s approval. Approved: ${bal.left} → ${Math.max(0, bal.left - 5)} days left, stress −5, happiness +5. Refused: nothing spent, but your manager remembers you asked.`,
-    vacation10: `Needs your manager’s approval and ${bal.left >= 10 ? 'you have the days' : 'you do NOT have 10 days left — it will be refused'}. Approved: stress −10, happiness +10.`,
+    vacation10: `Needs your manager’s approval and ${bal.left >= 10 ? 'you have the days' : 'you do NOT have 10 days left. It will be refused'}. Approved: stress −10, happiness +10.`,
     sick: `Paid, 3 days, once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`,
-    parental: `30 days at half pay — about ${formatMoney(Math.round(net * 0.5), S.country)} less in your pocket. Once per 12 months, only during pregnancy or with a baby under one. Performance −2, happiness +4.`,
+    parental: `30 days at half pay, about ${formatMoney(Math.round(net * 0.5), S.country)} less in your pocket. Once per 12 months, only during pregnancy or with a baby under one. Performance −2, happiness +4.`,
     unpaid: `One 5-day block per month with no pay, about ${formatMoney(dailyNet * 5, S.country)} less. Performance −2, stress −3. Your manager can say no.`
   };
 }
@@ -637,7 +637,7 @@ export function requestLeave(S, kindKey) {
     const bal = vacationBalance(S);
     if (bal.left < def.days) {
       log(false, `Only ${bal.left} of ${bal.entitlement} vacation days left this year.`);
-      return { ok: false, msg: `You only have ${bal.left} of your ${bal.entitlement} vacation days left this year — not enough for ${def.days} days.` };
+      return { ok: false, msg: `You only have ${bal.left} of your ${bal.entitlement} vacation days left this year, not enough for ${def.days} days.` };
     }
     if (score < 55 || !chance(S, 0.5 + score / 200)) {
       const reason = score < 55
@@ -645,8 +645,8 @@ export function requestLeave(S, kindKey) {
         : 'the team is short-staffed this month';
       log(false, `Manager refused: ${reason}.`);
       if (boss) rememberDeed(S, boss, 'leave_refused', 'You asked for vacation and they said no.', { resentment: 2 });
-      recordJournal(S, `Asked ${bossName} for ${def.days} days’ vacation — refused, because ${reason}. The days stay in your balance.`, 'career');
-      return { ok: false, msg: `Vacation refused — ${reason}. No days spent.` };
+      recordJournal(S, `Asked ${bossName} for ${def.days} days’ vacation, refused, because ${reason}. The days stay in your balance.`, 'career');
+      return { ok: false, msg: `Vacation refused, ${reason}. No days spent.` };
     }
     /* Spend from the ONE balance: job.leave.usedDays. */
     const contract = getJobContract(S);
@@ -655,8 +655,8 @@ export function requestLeave(S, kindKey) {
     S.player.vitals.stress = clamp(S.player.vitals.stress - def.days);
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + def.days);
     log(true, `Approved by ${bossName}.`);
-    recordJournal(S, `${bossName} approved ${def.days} days’ vacation — ${bal.left - def.days} of your ${bal.entitlement} days left this year.`, 'career');
-    return { ok: true, msg: `${def.days} days’ vacation approved — ${bal.left - def.days} days left this year.` };
+    recordJournal(S, `${bossName} approved ${def.days} days’ vacation, ${bal.left - def.days} of your ${bal.entitlement} days left this year.`, 'career');
+    return { ok: true, msg: `${def.days} days’ vacation approved, ${bal.left - def.days} days left this year.` };
   }
 
   if (def.kind === 'sick') {
@@ -666,42 +666,42 @@ export function requestLeave(S, kindKey) {
     S.player.vitals.health = clamp(S.player.vitals.health + 2);
     log(true, 'Paid sick leave.');
     recordJournal(S, `Took 3 days’ paid sick leave to recover.`, 'career');
-    return { ok: true, msg: 'Sick leave approved (paid) — stress −4, health +2, performance −1.' };
+    return { ok: true, msg: 'Sick leave approved (paid), stress −4, health +2, performance −1.' };
   }
 
   if (def.kind === 'parental') {
     const hasBaby = S.marriage.pregnancy ||
       (S.relations.childIds || []).some(id => { const c = S.people[id]; return c && c.alive && c.age < 1; });
     if (!hasBaby) {
-      return { ok: false, msg: 'Parental leave is for a new baby — your partner is not pregnant and you have no baby under one.' };
+      return { ok: false, msg: 'Parental leave is for a new baby. Your partner is not pregnant and you have no baby under one.' };
     }
     st.parentalLeavePeriod=period;
     const net = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true).net;
     const deduction = Math.round(net * 0.5);
-    walletMove(S, -deduction, 'Parental leave — 30 days at half pay', 'career');
+    walletMove(S, -deduction, 'Parental leave, 30 days at half pay', 'career');
     job.performance = clamp(job.performance - 2, 0, 100);
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
     log(true, 'Half pay for 30 days.');
     recordJournal(S, `Took 30 days’ parental leave at half pay (${formatMoney(deduction, S.country)} less this month) to be with the baby.`, 'career');
-    return { ok: true, msg: `Parental leave approved — 30 days at half pay (${formatMoney(deduction, S.country)} less).` };
+    return { ok: true, msg: `Parental leave approved, 30 days at half pay (${formatMoney(deduction, S.country)} less).` };
   }
 
   /* unpaid */
   if (score < 50 || !chance(S, 0.55 + score / 220)) {
     const reason = score < 50 ? 'your performance is too low for time off without pay' : 'your manager needs you in the office this month';
     log(false, `Manager refused: ${reason}.`);
-    recordJournal(S, `Asked ${bossName} for 5 days’ unpaid leave — refused, because ${reason}.`, 'career');
-    return { ok: false, msg: `Unpaid leave refused — ${reason}.` };
+    recordJournal(S, `Asked ${bossName} for 5 days’ unpaid leave, refused, because ${reason}.`, 'career');
+    return { ok: false, msg: `Unpaid leave refused, ${reason}.` };
   }
   st.unpaidLeavePeriod=period;
   const net = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true).net;
   const deduction = Math.round((net / 30) * def.days);
-  walletMove(S, -deduction, `Unpaid leave — ${def.days} days without pay`, 'career');
+  walletMove(S, -deduction, `Unpaid leave, ${def.days} days without pay`, 'career');
   job.performance = clamp(job.performance - 2, 0, 100);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
   log(true, `Unpaid: ${formatMoney(deduction, S.country)} deducted.`);
   recordJournal(S, `Took ${def.days} days’ unpaid leave (${formatMoney(deduction, S.country)} less this month).`, 'career');
-  return { ok: true, msg: `Unpaid leave approved — ${formatMoney(deduction, S.country)} less this month, stress −3.` };
+  return { ok: true, msg: `Unpaid leave approved, ${formatMoney(deduction, S.country)} less this month, stress −3.` };
 }
 
 /* ------------------------------------------------------------------ */
@@ -717,14 +717,14 @@ export function promotionEligibility(S) {
   if (!nextRung) return { nextRung: null, missing: ['You are already at the top rung of this track.'], eligible: false };
   const missing = [];
   const trackExp = S.career.trackExperience[job.track] || 0;
-  if (trackExp < nextRung.minExp) missing.push(`needs ${nextRung.minExp} years’ experience in this track — you have ${trackExp}`);
-  if ((job.monthsInRole || 0) < 6) missing.push(`needs at least 6 months in your current role — you have ${job.monthsInRole || 0}`);
-  if (job.performance < 72) missing.push(`needs performance of 72% — yours is ${Math.round(job.performance)}%`);
+  if (trackExp < nextRung.minExp) missing.push(`needs ${nextRung.minExp} years’ experience in this track, you have ${trackExp}`);
+  if ((job.monthsInRole || 0) < 6) missing.push(`needs at least 6 months in your current role, you have ${job.monthsInRole || 0}`);
+  if (job.performance < 72) missing.push(`needs performance of 72%, yours is ${Math.round(job.performance)}%`);
   const ls = licenceStatus(S);
-  if (ls.required && !ls.held) missing.push(`needs ${ls.required.label} — you do not hold it (see Train & Licences)`);
-  if (ls.lapsed) missing.push('your licence check is overdue — renew it under Train & Licences');
+  if (ls.required && !ls.held) missing.push(`needs ${ls.required.label}, you do not hold it (see Train & Licences)`);
+  if (ls.lapsed) missing.push('your licence check is overdue, renew it under Train & Licences');
   const st = ensureJobActionState(S);
-  if (st.warnings >= 2) missing.push('you are on a performance plan after warnings — clear it first');
+  if (st.warnings >= 2) missing.push('you are on a performance plan after warnings, clear it first');
   return { nextRung, missing, eligible: missing.length === 0 };
 }
 
@@ -739,12 +739,12 @@ function buildPromotionInterviewScene(S, nextRung) {
   return {
     key: `promotion_${nextRung.title}_${S.year}`,
     baseId: 'promotion_interview',
-    title: `Promotion interview — ${nextRung.title}`,
+    title: `Promotion interview, ${nextRung.title}`,
     category: 'career',
-    text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it — but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}%, you have ${st.steppedUp.length} time(s) on record stepping up for the team, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
+    text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it, but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}%, you have ${st.steppedUp.length} time(s) on record stepping up for the team, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
     choices: [
       {
-        label: 'Talk through the numbers — what you delivered this year',
+        label: 'Talk through the numbers, what you delivered this year',
         effect: (stt) => decidePromotion(stt, 'numbers')
       },
       {
@@ -753,7 +753,7 @@ function buildPromotionInterviewScene(S, nextRung) {
           const j = stt.career.job;
           if (!j) return;
           j.performance = clamp(j.performance + 1, 0, 100);
-          recordJournal(stt, `In the promotion interview you asked what the ${nextRung.title} role really needs — ${bossName} was impressed you listened, and told you exactly what to build. The application stays open.`, 'career');
+          recordJournal(stt, `In the promotion interview you asked what the ${nextRung.title} role really needs, ${bossName} was impressed you listened, and told you exactly what to build. The application stays open.`, 'career');
         }
       },
       {
@@ -761,7 +761,7 @@ function buildPromotionInterviewScene(S, nextRung) {
         effect: (stt) => {
           const ast = ensureJobActionState(stt);
           if (ast) ast.promotion = null;
-          recordJournal(stt, `Withdrew your application for ${nextRung.title} — the timing did not feel right.`, 'career');
+          recordJournal(stt, `Withdrew your application for ${nextRung.title}, the timing did not feel right.`, 'career');
         }
       }
     ]
@@ -790,7 +790,7 @@ export function applyPromotion(S) {
   }
   const st = ensureJobActionState(S);
   if (st.promotion && st.promotion.stage === 'interview') {
-    return { ok: false, msg: 'Your promotion interview is already scheduled — check your scenes.' };
+    return { ok: false, msg: 'Your promotion interview is already scheduled, check your scenes.' };
   }
   const boss = bossOf(S);
   const bossName = boss ? boss.fullName : 'your manager';
@@ -799,8 +799,8 @@ export function applyPromotion(S) {
   st.promotion = { rungTitle: nextRung.title, stage: 'interview', appliedYear: S.year };
 
   const queued = queueScene(S, buildPromotionInterviewScene(S, nextRung));
-  if (!queued) return { ok: false, msg: 'The interview could not be scheduled right now — another scene is waiting.' };
-  return { ok: true, msg: `Promotion interview scheduled with ${bossName} — check the scene and answer it.` };
+  if (!queued) return { ok: false, msg: 'The interview could not be scheduled right now. Another scene is waiting.' };
+  return { ok: true, msg: `Promotion interview scheduled with ${bossName}, check the scene and answer it.` };
 }
 
 function decidePromotion(S, approach) {
@@ -824,7 +824,7 @@ function decidePromotion(S, approach) {
   const frozen = chance(S, 0.12);
   if (frozen) {
     st.promotion = { rungTitle: rung.title, stage: 'rejected', appliedYear: S.year };
-    recordJournal(S, `Your promotion interview for ${rung.title} went well — but the company froze promotions above your grade this cycle. Nothing about you: there is simply no seat to fill.`, 'career');
+    recordJournal(S, `Your promotion interview for ${rung.title} went well, but the company froze promotions above your grade this cycle. Nothing about you: there is simply no seat to fill.`, 'career');
     return;
   }
   if (score >= 150) {
@@ -842,12 +842,12 @@ function decidePromotion(S, approach) {
   }
   st.promotion = { rungTitle: rung.title, stage: 'rejected', appliedYear: S.year };
   let reason;
-  if (rivalRec && rivalTerm < 0) reason = `${rivalPerson ? rivalPerson.firstName : 'Your rival'} had the panel's ear this time — their performance is ${Math.round(rivalRec.performance)}% against your ${Math.round(job.performance)}%`;
+  if (rivalRec && rivalTerm < 0) reason = `${rivalPerson ? rivalPerson.firstName : 'Your rival'} had the panel's ear this time, their performance is ${Math.round(rivalRec.performance)}% against your ${Math.round(job.performance)}%`;
   else if (job.performance < 78) reason = `your performance (${Math.round(job.performance)}%) dipped below what the panel wanted this year`;
   else if (steppedUp === 0) reason = 'the other candidate had led more projects and stepped up more visibly than you';
-  else if (boss && boss.rel.respect < 70) reason = `${boss.firstName} could not argue your case strongly enough in the room — their respect for you is ${Math.round(boss.rel.respect)}%`;
+  else if (boss && boss.rel.respect < 70) reason = `${boss.firstName} could not argue your case strongly enough in the room. Their respect for you is ${Math.round(boss.rel.respect)}%`;
   else reason = 'the other candidate had more years in the grade than you';
-  recordJournal(S, `Passed over for ${rung.title} at ${job.employer}: ${reason}. The application stays on your record — fix it and apply again.`, 'career');
+  recordJournal(S, `Passed over for ${rung.title} at ${job.employer}: ${reason}. The application stays on your record. Fix it and apply again.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */
@@ -866,22 +866,22 @@ export function peopleAtWork(S, action, personId) {
 
   if (action === 'praise') {
     rememberDeed(S, person, 'praised', `You praised ${person.firstName} in front of the team.`, { affection: 5, respect: 3 });
-    if (isBoss) recordJournal(S, `You told ${person.firstName} — your manager — that their leadership this quarter was genuinely good. They remembered it.`, 'career');
+    if (isBoss) recordJournal(S, `You told ${person.firstName}, your manager, that their leadership this quarter was genuinely good. They remembered it.`, 'career');
     else recordJournal(S, `You praised ${person.firstName} in front of the team.`, 'career');
-    return { ok: true, msg: `${person.firstName} appreciated it — affection +5, respect +3.` };
+    return { ok: true, msg: `${person.firstName} appreciated it, affection +5, respect +3.` };
   }
 
   if (action === 'ask_help') {
     const cdKey = `help_${person.id}`;
     if (S.cooldowns[cdKey] && S.turn < S.cooldowns[cdKey]) {
-      return { ok: false, msg: `You asked ${person.firstName} for help only recently — do not lean on them again yet.` };
+      return { ok: false, msg: `You asked ${person.firstName} for help only recently, do not lean on them again yet.` };
     }
     S.cooldowns[cdKey] = S.turn + 6;
     rememberDeed(S, person, 'helped', `You asked ${person.firstName} for help and they gave it.`, { affection: 3, trust: 4 });
     job.performance = clamp(job.performance + 2, 0, 100);
     S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
-    recordJournal(S, `${person.firstName} helped you through a hard week at ${job.employer} — you owe them one.`, 'career');
-    return { ok: true, msg: `${person.firstName} helped — performance +2, stress −3, trust +4.` };
+    recordJournal(S, `${person.firstName} helped you through a hard week at ${job.employer}, you owe them one.`, 'career');
+    return { ok: true, msg: `${person.firstName} helped, performance +2, stress −3, trust +4.` };
   }
 
   if (action === 'ask_reference') {
@@ -889,27 +889,27 @@ export function peopleAtWork(S, action, personId) {
       const missing = [];
       if (person.rel.respect < 65) missing.push(`their respect for you is ${Math.round(person.rel.respect)}% (needs 65%)`);
       if (person.rel.trust < 60) missing.push(`their trust in you is ${Math.round(person.rel.trust)}% (needs 60%)`);
-      return { ok: false, msg: `${person.firstName} will not write you a reference yet — ${missing.join(' and ')}. Build the relationship first.` };
+      return { ok: false, msg: `${person.firstName} will not write you a reference yet, ${missing.join(' and ')}. Build the relationship first.` };
     }
     st.reference = { fromId: person.id, fromName: person.fullName, strength: Math.round(person.rel.respect) };
     rememberDeed(S, person, 'reference', `You asked ${person.firstName} for a reference and they agreed to write a strong one.`, { affection: 3, respect: 2 });
-    recordJournal(S, `${person.firstName} agreed to write you a strong reference — it will help your next promotion interview and your next job application.`, 'career');
+    recordJournal(S, `${person.firstName} agreed to write you a strong reference. It will help your next promotion interview and your next job application.`, 'career');
     return { ok: true, msg: `${person.firstName} will write you a strong reference (strength ${st.reference.strength}%).` };
   }
 
   if (action === 'argue') {
     rememberDeed(S, person, 'argued', `You argued with ${person.firstName} at work.`, { affection: -8, respect: -5, resentment: 10 });
-    recordJournal(S, `You argued with ${person.firstName} at ${job.employer} — voices raised, in front of people. It reached the rest of the team.`, 'career');
+    recordJournal(S, `You argued with ${person.firstName} at ${job.employer}, voices raised, in front of people. It reached the rest of the team.`, 'career');
     if (isBoss) {
       const boss = person;
       if (boss.rel.respect < 40 && st.warnings < 3) {
         st.warnings += 1;
-        recordJournal(S, `${boss.firstName} put a formal warning on your file after the argument — warning ${st.warnings} of 3. One more process and you are on a performance plan.`, 'career');
-        return { ok: true, msg: `The argument reached your manager — and earned you a formal warning (${st.warnings} of 3).` };
+        recordJournal(S, `${boss.firstName} put a formal warning on your file after the argument, warning ${st.warnings} of 3. One more process and you are on a performance plan.`, 'career');
+        return { ok: true, msg: `The argument reached your manager, and earned you a formal warning (${st.warnings} of 3).` };
       }
-      return { ok: true, msg: `You argued with your manager — respect −5, resentment +10 on their record.` };
+      return { ok: true, msg: `You argued with your manager, respect −5, resentment +10 on their record.` };
     }
-    return { ok: true, msg: `You argued with ${person.firstName} — affection −8, respect −5, resentment +10 on their record.` };
+    return { ok: true, msg: `You argued with ${person.firstName}, affection −8, respect −5, resentment +10 on their record.` };
   }
 
   return { ok: false, msg: 'Unknown interaction.' };
@@ -944,13 +944,13 @@ export function requestResign(S) {
   const st = ensureJobActionState(S);
   if (st.noticeServing) {
     const left = Math.max(0, st.noticeServing.untilTurn - S.turn);
-    return { ok: false, msg: `Your notice is already being served — ${left} month(s) left. Walking out now is still possible, but it costs you the reference.` };
+    return { ok: false, msg: `Your notice is already being served, ${left} month(s) left. Walking out now is still possible, but it costs you the reference.` };
   }
   const { noticeMonths } = noticeAndSeveranceFor(S.country, yearsService(S));
   const months = Math.max(1, Math.ceil(noticeMonths));
   st.noticeServing = { untilTurn: S.turn + months, months };
-  recordJournal(S, `You handed in your notice at ${S.career.job.employer} — ${months} month(s) to work before you leave. Your reference depends on how you leave: work the notice well and it is a good one.`, 'career');
-  return { ok: true, msg: `Notice handed in — ${months} month(s) to serve. You keep working (and being paid) until then.` };
+  recordJournal(S, `You handed in your notice at ${S.career.job.employer}, ${months} month(s) to work before you leave. Your reference depends on how you leave: work the notice well and it is a good one.`, 'career');
+  return { ok: true, msg: `Notice handed in, ${months} month(s) to serve. You keep working (and being paid) until then.` };
 }
 
 export function walkOut(S) {
@@ -959,8 +959,8 @@ export function walkOut(S) {
   const employer = S.career.job.employer;
   S.career.lastReference = { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Walked out without serving notice.' };
   const res = resignCurrentJob(S);
-  recordJournal(S, `You walked out of ${employer} without serving notice — no handover, no goodbye. Your reference from ${boss ? boss.fullName : 'management'} will say so.`, 'career');
-  return { ok: res.ok, msg: `${res.msg} You walked out — your reference is now poor.` };
+  recordJournal(S, `You walked out of ${employer} without serving notice, no handover, no goodbye. Your reference from ${boss ? boss.fullName : 'management'} will say so.`, 'career');
+  return { ok: res.ok, msg: `${res.msg} You walked out, your reference is now poor.` };
 }
 
 function completeNoticeResignation(S) {
@@ -976,7 +976,7 @@ function completeNoticeResignation(S) {
   };
   st.noticeServing = null;
   const res = resignCurrentJob(S);
-  recordJournal(S, `Your notice period ended at ${job.employer}. Reference: ${S.career.lastReference.kind} — ${S.career.lastReference.note}`, 'career');
+  recordJournal(S, `Your notice period ended at ${job.employer}. Reference: ${S.career.lastReference.kind}, ${S.career.lastReference.note}`, 'career');
 }
 
 export function dismissForCause(S) {
@@ -995,12 +995,12 @@ export function dismissForCause(S) {
   S.career.lastReference = { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Dismissed after three warnings.' };
   (S.career.dismissedFrom ||= []).push({ employer, year: S.year });
   if (severance > 0) {
-    walletMove(S, severance, `Severance after dismissal — ${employer}`, 'career');
+    walletMove(S, severance, `Severance after dismissal, ${employer}`, 'career');
   }
   if (noticePay > 0) {
-    walletMove(S, noticePay, `Notice pay in lieu after dismissal — ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+    walletMove(S, noticePay, `Notice pay in lieu after dismissal, ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   }
-  recordJournal(S, `Dismissed from ${employer} after three formal warnings — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
+  recordJournal(S, `Dismissed from ${employer} after three formal warnings, ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */
@@ -1071,7 +1071,7 @@ export function tickCareerActionsMonthly(S) {
   if (ls.lapsed && !st.licence.lapsedNoted) {
     st.licence.lapsed = true;
     st.licence.lapsedNoted = true;
-    recordJournal(S, `Your licence check is overdue (${ls.medicalOverdue ? 'fitness medical' : ''}${ls.medicalOverdue && ls.simOverdue ? ' and ' : ''}${ls.simOverdue ? 'simulator' : ''}${ls.renewalLapsed ? 'board renewal' : ''}) — renew it under Train & Licences. Flying duty is suspended for pilots with overdue medical/simulator checks; you are put on ground duty at 50% base pay. Promotion and overtime are blocked until renewed.`, 'career');
+    recordJournal(S, `Your licence check is overdue (${ls.medicalOverdue ? 'fitness medical' : ''}${ls.medicalOverdue && ls.simOverdue ? ' and ' : ''}${ls.simOverdue ? 'simulator' : ''}${ls.renewalLapsed ? 'board renewal' : ''}), renew it under Train & Licences. Flying duty is suspended for pilots with overdue medical/simulator checks; you are put on ground duty at 50% base pay. Promotion and overtime are blocked until renewed.`, 'career');
   } else if (!ls.lapsed) {
     st.licence.lapsed = false;
     st.licence.lapsedNoted = false;
@@ -1194,7 +1194,7 @@ export function buildCareerReviewScene(S,snapshot){
         }
       },
       {
-        label: 'Push back — the rating is unfair',
+        label: 'Push back, the rating is unfair',
         effect: (stt) => {
           if(!stt.career.job||stt.career.job.employer!==employer||(jobId&&stt.career.job.id!==jobId)||!stt.people[bossId]?.alive)return;
           stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
@@ -1202,10 +1202,10 @@ export function buildCareerReviewScene(S,snapshot){
           if (!b) return;
           if (chance(stt, 0.4)) {
             rememberDeed(stt, b, 'review_pushback', 'You pushed back on your review rating and made a fair case.', { respect: 2 });
-            recordJournal(stt, `You pushed back on your review rating — and ${boss.firstName} admitted the year had been harder than the file showed.`, 'career');
+            recordJournal(stt, `You pushed back on your review rating, and ${boss.firstName} admitted the year had been harder than the file showed.`, 'career');
           } else {
             rememberDeed(stt, b, 'review_pushback_bad', 'You pushed back on your review rating and it went badly.', { respect: -5, resentment: 6 });
-            recordJournal(stt, `You pushed back on your review rating and ${boss.firstName} did not take it well — respect −5 on their record.`, 'career');
+            recordJournal(stt, `You pushed back on your review rating and ${boss.firstName} did not take it well, respect −5 on their record.`, 'career');
           }
         }
       }
@@ -1223,7 +1223,7 @@ export function buildCareerWarningScene(S,snapshot){
     recurring: true, /* played defect: the anti-spam caps silently dropped the third warning, and later warnings in any later job */
     title: `A formal warning from ${boss.firstName}`,
     category: 'career',
-    text: `${boss.firstName} calls you in. “Your performance has been under 45% for three months now. This is formal warning ${st.warnings} of 3. ${st.warnings >= 3 ? 'That is the last warning. The next step is dismissal.' : st.warnings >= 2 ? 'You are now on a performance plan — improve, or the next step is dismissal.' : 'Two more warnings and you are on a performance plan. After that, dismissal.'}” What do you do?`,
+    text: `${boss.firstName} calls you in. “Your performance has been under 45% for three months now. This is formal warning ${st.warnings} of 3. ${st.warnings >= 3 ? 'That is the last warning. The next step is dismissal.' : st.warnings >= 2 ? 'You are now on a performance plan. Improve, or the next step is dismissal.' : 'Two more warnings and you are on a performance plan. After that, dismissal.'}” What do you do?`,
     careerWarningSnapshot:snapshot,
     choices: [
       {
@@ -1238,7 +1238,7 @@ export function buildCareerWarningScene(S,snapshot){
         }
       },
       {
-        label: 'Appeal it — the targets were impossible',
+        label: 'Appeal it, the targets were impossible',
         effect: (stt) => {
           if(!stt.career.job||stt.career.job.employer!==employer||(jobId&&stt.career.job.id!==jobId)||!stt.people[bossId]?.alive)return;
           stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
@@ -1248,10 +1248,10 @@ export function buildCareerWarningScene(S,snapshot){
             const ast = ensureJobActionState(stt);
             if (ast && ast.warnings > 0) ast.warnings -= 1;
             rememberDeed(stt, b, 'warning_appealed', 'You appealed a warning and it was withdrawn.', { respect: 2 });
-            recordJournal(stt, `You appealed the warning — ${boss.firstName} checked the targets and withdrew it.`, 'career');
+            recordJournal(stt, `You appealed the warning, ${boss.firstName} checked the targets and withdrew it.`, 'career');
           } else {
             rememberDeed(stt, b, 'warning_appeal_failed', 'You appealed a warning and it was refused.', { respect: -3, resentment: 4 });
-            recordJournal(stt, `You appealed the warning and ${boss.firstName} refused — the warning stands.`, 'career');
+            recordJournal(stt, `You appealed the warning and ${boss.firstName} refused, the warning stands.`, 'career');
           }
         }
       }

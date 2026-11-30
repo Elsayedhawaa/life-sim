@@ -11,7 +11,7 @@ import{personMind,canContactPerson}from './personMind.js';
    ========================================================================== */
 
 import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
-import { createPerson, nextId, recordJournal, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple } from '../core/schema.js';
+import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple } from '../core/schema.js';
 import { getCountry, formatMoney, COUNTRY_IDS } from '../data/countries.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { SHOP_MEGA_CATALOG } from '../data/megaCarsAndShop.js';
@@ -664,14 +664,14 @@ function npcMove(S, person) {
     npcRelocateMoney(S, person, fromCountry, dest);
     person.residenceCountry = dest;
     person.city = npcPick(S, dCountry.cities) || dCountry.cities[0];
-    recordJournal(S, `Your ${kin} ${person.firstName} moved to ${dCountry.name} — ${reason}, after their work visa came through.`, 'relationship');
+    recordJournal(S, `Your ${kin} ${person.firstName} moved to ${dCountry.name}, ${reason}, after their work visa came through.`, 'relationship');
   } else {
     const cities = getCountry(fromCountry).cities.filter(c => c !== fromCity);
     if (!cities.length) return;
     const toCity = npcPick(S, cities);
     const reason = npcPick(S, ['a bigger place', 'to be closer to family', 'a shorter commute', 'a fresh start']);
     person.city = toCity;
-    recordJournal(S, `Your ${kin} ${person.firstName} moved to another city in ${getCountry(fromCountry).name} — ${reason}.`, 'relationship'); /* the journal keeps places at country level, so naming the two cities read "from Egypt to Egypt" */
+    recordJournal(S, `Your ${kin} ${person.firstName} moved to another city in ${getCountry(fromCountry).name}, ${reason}.`, 'relationship'); /* the journal keeps places at country level, so naming the two cities read "from Egypt to Egypt" */
   }
 }
 
@@ -770,7 +770,7 @@ export function npcJobChange(S, person) {
     else if (title.startsWith('Principal ')) person.career.title = title; // already at the top; the pay still rises
     else person.career.title = `Senior ${title.replace(/^(Apprentice \/|Apprentice|Junior|Trainee|Assistant|Graduate) /, '')}`; /* "Senior Junior Data Analyst" is a contradiction */
     person.career.monthlyIncomeLocal = Math.round(income * 1.18);
-    recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} was promoted to ${person.career.title.toLowerCase()} in ${person.city} — now earning ${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo.`, 'career');
+    recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} was promoted to ${person.career.title.toLowerCase()} in ${person.city}, now earning ${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo.`, 'career');
     return;
   }
   /* A career change starts again at entry pay, so it is only drawn for someone who earns about that already; a physician or pilot does not become a driver. GAME DESIGN (not a real-world figure): up to 1.8x the entry pay. */
@@ -874,12 +874,12 @@ export function tickNpcAutonomyYearly(S) {
         person.career.monthlyIncomeLocal = Math.round(person.career.monthlyIncomeLocal * 0.52);
         const kin = person.role === 'father' || person.role === 'mother';
         if (kin && relied) {
-          recordJournal(S, `Your ${person.role} retired at ${person.age} because you promised to top up the pension — about half the old salary now comes from you, every month.`, 'family');
+          recordJournal(S, `Your ${person.role} retired at ${person.age} because you promised to top up the pension. About half the old salary now comes from you, every month.`, 'family');
         } else if (kin) {
           recordJournal(S, person.age < 64
-            ? `Your ${person.role} retired early at ${person.age} — the savings were there to stop working (${formatMoney(npcSavings, person.residenceCountry || S.country)} put by). The pension is about half the last salary.`
+            ? `Your ${person.role} retired early at ${person.age}, the savings were there to stop working (${formatMoney(npcSavings, person.residenceCountry || S.country)} put by). The pension is about half the last salary.`
             : person.age >= 70
-              ? `Your ${person.role} finally retired at ${person.age} — working past seventy was never the plan, but the savings were not there sooner. The pension is about half the last salary.`
+              ? `Your ${person.role} finally retired at ${person.age}, working past seventy was never the plan, but the savings were not there sooner. The pension is about half the last salary.`
               : `Your ${person.role} retired at ${person.age}. The pension is about half the last salary.`, 'family');
         }
       } else {
@@ -894,7 +894,7 @@ export function tickNpcAutonomyYearly(S) {
         const kin = person.role === 'father' || person.role === 'mother';
         if (kin && person.age >= 64 && mustKeepWorking && !person.career.keptWorkingNoted) {
           person.career.keptWorkingNoted = true; /* journal once, not every year */
-          recordJournal(S, `Your ${person.role} is ${person.age} but keeps working — the savings are not there to retire on yet.`, 'family');
+          recordJournal(S, `Your ${person.role} is ${person.age} but keeps working, the savings are not there to retire on yet.`, 'family');
         }
       }
     }
@@ -1202,7 +1202,7 @@ export function generateContextualLine(S, person) {
 
   const openProm = person.rel.promises.find(pr => pr.status === 'open');
   if (openProm) {
-    return `"Don’t forget what we talked about — ${openProm.description} by ${openProm.dueYear}."`;
+    return `"Don’t forget what we talked about, ${openProm.description} by ${openProm.dueYear}."`;
   }
 
   const lastMem = person.rel.memories[0];
@@ -1227,7 +1227,7 @@ export function generateContextualLine(S, person) {
     if (person.role === 'mother' || person.role === 'father') {
       return `"The house in ${here} feels quieter with you in ${getCountry(S.country).name}. Take care of your health."`;
     }
-    return `"Life in ${getCountry(S.country).name} suits you — tell me when you’re visiting me in ${here} next."`;
+    return `"Life in ${getCountry(S.country).name} suits you, tell me when you’re visiting me in ${here} next."`;
   }
 
   if (person.rel.resentment >= 55) {
@@ -1402,7 +1402,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
     rememberDeed(S, p, 'visited', `Hosted a warm family table.`, { affection: 10, trust: 7, resentment: -9 });
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
     S.player.vitals.stress = clamp(S.player.vitals.stress - 6);
-    recordJournal(S, `Gathered around a long family meal with ${p.fullName} — laughter and home cooking melted the week’s stress.`, 'family');
+    recordJournal(S, `Gathered around a long family meal with ${p.fullName}, laughter and home cooking melted the week’s stress.`, 'family');
     return { ok: true, msg: `Warm family meal with ${p.firstName}!` };
   }
 
@@ -1501,7 +1501,7 @@ export function visitPerson(S, personId) {
   const trip = visitTripCostLocal(S, p);
   if (trip.cost > 0 && S.money.cash < trip.cost) {
     S.cooldowns[`visit_${p.id}`] = S.turn; // don't burn the month's visit on a failed trip
-    return { ok: false, msg: `Visiting ${p.firstName} in ${p.city} costs ${formatMoney(trip.cost, S.country)} for the trip — you hold ${formatMoney(S.money.cash, S.country)}.` };
+    return { ok: false, msg: `Visiting ${p.firstName} in ${p.city} costs ${formatMoney(trip.cost, S.country)} for the trip, you hold ${formatMoney(S.money.cash, S.country)}.` };
   }
   spendSocialEnergy(S, visitCost);
   if (trip.cost > 0) walletMove(S, -trip.cost, `Trip to visit ${p.fullName} in ${p.city}`, 'family');
@@ -1562,7 +1562,7 @@ export function openGiftScene(S, personId, rebuild = false) {
     text: `You want to give ${p.fullName} something. ${ctxLead(S, p)}What do you choose?`,
     choices: [
       ...spread.map(item => ({
-        label: `Buy the ${item.brand} ${item.name} — ${formatMoney(item.priceLocal, S.country)}`,
+        label: `Buy the ${item.brand} ${item.name}, ${formatMoney(item.priceLocal, S.country)}`,
         effect: (st) => {
           /* v2.15 W3 — the giving costs 2 social energy and is a real contact. */
           if (oncePerTurn(st, `gift_${p.id}`)) { recordJournal(st, `You already gave ${p.firstName} a gift ${st.pacing === 'yearly' ? 'this year' : 'this month'}. Nothing was bought, and you were not charged.`, 'relationship'); return; }
@@ -1589,13 +1589,13 @@ export function openGiftScene(S, personId, rebuild = false) {
         }
       }] : []),
       {
-        label: 'Just warm words — free, and honest',
+        label: 'Just warm words, free, and honest',
         effect: (st) => {
           /* v2.15 W3 — warm words cost no money, but the evening still costs 2 social energy, and it is a real contact. */
           if (oncePerTurn(st, `gift_${p.id}`)) { recordJournal(st, `You already gave ${p.firstName} a gift ${st.pacing === 'yearly' ? 'this year' : 'this month'}. Nothing was bought, and you were not charged.`, 'relationship'); return; }
           noteSocialContact(st, p);
           rememberDeed(st, p, 'gift', `Warm words, no money spent.`, { affection: 2, trust: 2 });
-          recordJournal(st, `You told ${p.fullName} plainly what they mean to you. No gift — just the words.`, 'relationship');
+          recordJournal(st, `You told ${p.fullName} plainly what they mean to you. No gift, just the words.`, 'relationship');
         }
       }
     ]
@@ -1622,7 +1622,7 @@ export function openAskHelpScene(S, personId, rebuild = false) {
   if (!helpEnergy.ok) return helpEnergy;
   const monthTag = `${S.year}-${String(S.month || 1).padStart(2, '0')}`;
   const adviceLine = p.traits.warmth >= 70
-    ? `"Take it one step at a time, and don't carry it all alone — that's what family is for."`
+    ? `"Take it one step at a time, and don't carry it all alone, that's what family is for."`
     : p.traits.pride >= 72
     ? `"Hold your head high, work twice as hard, and let results answer for you."`
     : p.traits.materialism >= 70
@@ -1658,7 +1658,7 @@ export function openAskHelpScene(S, personId, rebuild = false) {
           if (oncePerTurn(st, `askHelp_${p.id}`)) { recordJournal(st, `You already asked ${p.firstName} for help ${st.pacing === 'yearly' ? 'this year' : 'this month'}, so asking again now changes nothing. Nothing was spent.`, 'relationship'); return; }
           noteSocialContact(st, p);
           if (p.rel.resentment >= 60) {
-            recordJournal(st, `You asked ${p.firstName} for advice, but they are too angry with you right now to help (resentment is high — clear the air first).`, 'relationship');
+            recordJournal(st, `You asked ${p.firstName} for advice, but they are too angry with you right now to help (resentment is high. Clear the air first).`, 'relationship');
             return;
           }
           st.player.vitals.smarts = clamp(st.player.vitals.smarts + 3);
@@ -1667,7 +1667,7 @@ export function openAskHelpScene(S, personId, rebuild = false) {
         }
       },
       {
-        label: 'Never mind — handle it alone',
+        label: 'Never mind, handle it alone',
         effect: (st) => {
           recordJournal(st, `You almost asked ${p.firstName} for help, then decided to handle it alone.`, 'relationship');
         }
@@ -1687,7 +1687,7 @@ export function openConversationScene(S, personId, rebuild = false) {
   if (!p || !p.alive) return { ok: false, msg: 'Person unavailable.' };
   if(!canContactPerson(S,p))return{ok:false,msg:p.firstName+' is not accepting contact.'};
   if (p.age < 4) return { ok: false, msg: `${p.firstName} is too young for a real conversation.` };
-  if (p.rel.resentment >= 80) return { ok: false, msg: `${p.firstName} will not talk to you right now — clear the air first (Apologize / Clear Air).` };
+  if (p.rel.resentment >= 80) return { ok: false, msg: `${p.firstName} will not talk to you right now. Clear the air first (Apologize / Clear Air).` };
   if (!rebuild && S.activeScene) return { ok: false, msg: 'Finish the open moment first.' };
   /* v2.15 W3 — a real conversation costs 2 social energy. Checked here,
      spent in the choice effect (the talking itself). */
@@ -1702,7 +1702,7 @@ export function openConversationScene(S, personId, rebuild = false) {
     category: 'relationship',
     speakerId: p.id,
     title: `A real conversation with ${p.firstName} (${monthTag})`,
-    text: `You sit down properly with ${p.fullName} — no small talk. ${ctxLead(S, p)}What do you talk about?`,
+    text: `You sit down properly with ${p.fullName}, no small talk. ${ctxLead(S, p)}What do you talk about?`,
     choices: [
       {
         label: 'Ask how work is going',
@@ -1712,7 +1712,7 @@ export function openConversationScene(S, personId, rebuild = false) {
           if (oncePerTurn(st, `talk_${p.id}`)) { repeatTalkReward(st, p); return; }
           noteSocialContact(st, p);
           rememberDeed(st, p, 'visited', `A long talk about work and where life is heading.`, { affection: 5, trust: 3 });
-          recordJournal(st, `You talked properly with ${p.fullName} about work — the pressures, the plans, what comes next.${ctxTail(st, p)}`, 'relationship');
+          recordJournal(st, `You talked properly with ${p.fullName} about work, the pressures, the plans, what comes next.${ctxTail(st, p)}`, 'relationship');
         }
       },
       {
@@ -1723,7 +1723,7 @@ export function openConversationScene(S, personId, rebuild = false) {
           if (oncePerTurn(st, `talk_${p.id}`)) { repeatTalkReward(st, p); return; }
           noteSocialContact(st, p);
           rememberDeed(st, p, 'visited', `A long family talk.`, { affection: 5, respect: 2 });
-          recordJournal(st, `You and ${p.fullName} talked family — who needs help, who is proud of whom, what home means now.`, 'relationship');
+          recordJournal(st, `You and ${p.fullName} talked family, who needs help, who is proud of whom, what home means now.`, 'relationship');
         }
       },
       {
@@ -1747,7 +1747,7 @@ export function openConversationScene(S, personId, rebuild = false) {
           noteSocialContact(st, p);
           rememberDeed(st, p, 'visited', `Shared real news about your life.`, { affection: 4, trust: 3 });
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-          recordJournal(st, `You told ${p.fullName} your real news — not the polite version. They listened properly.`, 'relationship');
+          recordJournal(st, `You told ${p.fullName} your real news, not the polite version. They listened properly.`, 'relationship');
         }
       },
       {
@@ -1787,7 +1787,7 @@ export function buildNpcWeddingScene(S,invite){
  if(!invite || !Number.isFinite(invite.giftCost) || invite.giftCost<=0 || !invite.country)return null;
  const person=S.people[invite.personId],partner=S.people[invite.partnerId];if(!person?.alive||!partner?.alive)return null;
  const cost=Math.round(convertCurrency(invite.giftCost,invite.country,S.country,S.year));
- return{key:`npc_wedding_${person.id}_${invite.year}`,weddingInvite:invite,category:'family',title:person.firstName+' Is Getting Married',text:`${person.firstName} and ${partner.fullName}: ${invite.place}. The gift comes out of your cash.`,choices:[{label:`Send wedding gift · ${formatMoney(cost,S.country)}`,available:()=>S.money.cash>=cost&&!S.legal.weddingReplies?.[person.id+'_'+invite.year],effect:st=>{const p=st.people[invite.personId];if(!p?.alive||st.money.cash<cost)return;st.legal.weddingReplies??={};const key=person.id+'_'+invite.year;if(st.legal.weddingReplies[key])return;walletMove(st,-cost,'Wedding gift for '+p.firstName,'family');noteSocialContact(st,p);p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(cost,st.country,p.residenceCountry||st.country,st.year);st.legal.weddingReplies[key]='gift';rememberDeed(st,p,'wedding_gift','Sent a wedding gift.',{affection:10,respect:6,trust:5});recordJournal(st,[`You sent ${p.firstName} a wedding gift. No trip was booked.`,`A wedding gift went to ${p.firstName}. You did not travel for it.`,`You gave ${p.firstName} a wedding gift and stayed home.`][Math.abs(invite.year)%3],'family');}},{label:'Send congratulations without a gift',effect:st=>{st.legal.weddingReplies??={};st.legal.weddingReplies[person.id+'_'+invite.year]='congratulations';if(st.people[person.id])noteSocialContact(st,st.people[person.id]);/* v385 ROTATION (design call, mine): three wordings by year so repeated invitations do not read the same. */recordJournal(st,[`You congratulated ${person.firstName} but sent no gift.`,`You wrote to ${person.firstName} to say congratulations. No gift went with it.`,`${person.firstName}'s wedding got your good wishes and no gift.`][Math.abs(invite.year)%3],'family');}}]};
+ return{key:`npc_wedding_${person.id}_${invite.year}`,weddingInvite:invite,category:'family',title:person.firstName+' Is Getting Married',text:`${person.firstName} and ${partner.fullName}: ${invite.place}. The gift comes out of your cash.`,choices:[{label:`Send wedding gift · ${formatMoney(cost,S.country)}`,available:()=>S.money.cash>=cost&&!S.legal.weddingReplies?.[person.id+'_'+invite.year],effect:st=>{const p=st.people[invite.personId];if(!p?.alive||st.money.cash<cost)return;st.legal.weddingReplies??={};const key=person.id+'_'+invite.year;if(st.legal.weddingReplies[key])return;walletMove(st,-cost,'Wedding gift for '+p.firstName,'family');noteSocialContact(st,p);p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(cost,st.country,p.residenceCountry||st.country,st.year);st.legal.weddingReplies[key]='gift';rememberDeed(st,p,'wedding_gift','Sent a wedding gift.',{affection:10,respect:6,trust:5});recordJournalCapped(st,'wedding_gift',[`You sent ${p.firstName} a wedding gift. No trip was booked.`,`A wedding gift went to ${p.firstName}. You did not travel for it.`,`You gave ${p.firstName} a wedding gift and stayed home.`,`You paid for a wedding gift for ${p.firstName} and sent it ahead.`,`Your gift reached ${p.firstName} for the wedding. You were not there.`],'family',3);}},{label:'Send congratulations without a gift',effect:st=>{st.legal.weddingReplies??={};st.legal.weddingReplies[person.id+'_'+invite.year]='congratulations';if(st.people[person.id])noteSocialContact(st,st.people[person.id]);recordJournalCapped(st,'wedding_no_gift',[`You congratulated ${person.firstName} but sent no gift.`,`You wrote to ${person.firstName} to say congratulations. No gift went with it.`,`${person.firstName}'s wedding got your good wishes and no gift.`,`You sent ${person.firstName} your best wishes and kept the money.`,`Your note to ${person.firstName} was warm, and it came without a gift.`],'family',3);}}]};
 }
 export function restoreNpcWeddingScene(S,saved){return saved?.weddingInvite?buildNpcWeddingScene(S,saved.weddingInvite):null;}
 

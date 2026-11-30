@@ -354,7 +354,7 @@ export function buildHome3DSceneFaces(spec = {}) {
     // Tower Crane
     addPrism(faces, 48, 0, 28, 3.6, 56, 3.6, '#EAB308', '#FACC15', { lightVec });
     addPrism(faces, 22, 53, 28, 66, 2.4, 2.4, '#EAB308', '#FACC15', { lightVec });
-    faces.datums = [{ y: hDone + 4, label: `Building — ${buildPct}% done` }];
+    faces.datums = [{ y: hDone + 4, label: `Building, ${buildPct}% done` }];
     return faces;
   }
 

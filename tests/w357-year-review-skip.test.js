@@ -17,7 +17,7 @@ const mk = () => {
   const s = mk();
   const html = renderYearReviewHtml(s, 2028, 1, 23);
   assert.ok(html.includes('data-action="skip-all-year-reviews"'), 'skip-all control present');
-  assert.ok(html.includes('Skip the rest — 22 more years'), 'names how many remain');
+  assert.ok(html.includes('Skip the rest: 22 more years'), 'names how many remain');
   assert.ok(html.includes('data-action="close-year-review"'), 'one-year step stays');
 }
 
@@ -33,7 +33,7 @@ const mk = () => {
 {
   const s = mk();
   const html = renderYearReviewHtml(s, 2029, 1, 2);
-  assert.ok(html.includes('Skip the rest — 1 more year'), 'singular');
+  assert.ok(html.includes('Skip the rest: 1 more year'), 'singular');
 }
 
 // 4) a finished life may still clear its review queue (reading/navigation action)

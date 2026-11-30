@@ -587,7 +587,7 @@ export const COUNTRIES = {
       1986: 'Prime Minister Olof Palme is assassinated on a Stockholm street; the murder is never solved.',
       1995: 'Sweden joins the European Union after a narrow referendum.',
       2003: 'Voters reject the euro; Sweden keeps the krona.',
-      2020: 'COVID-19 takes a light-touch path — no lockdowns, but high deaths in care homes.',
+      2020: 'COVID-19 takes a light-touch path, no lockdowns, but high deaths in care homes.',
       2024: 'Sweden joins NATO, ending two centuries of military non-alignment.'
     }
   },

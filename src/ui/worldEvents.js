@@ -31,10 +31,10 @@ export function renderWorldMarketPanelHtml(S) {
   const st = getMarketState(S, S.country);
   const cObj = getCountry(S.country);
   const stateWord = st.state === 'Rising'
-    ? 'Rising — house prices are being pushed up'
+    ? 'Rising, house prices are being pushed up'
     : st.state === 'Falling'
-    ? 'Falling — house prices are being pushed down'
-    : 'Stable — nothing in the world is pushing house prices either way';
+    ? 'Falling, house prices are being pushed down'
+    : 'Stable, nothing in the world is pushing house prices either way';
   const active = st.activeEvents;
   const history = st.history || [];
 
@@ -53,9 +53,9 @@ export function renderWorldMarketPanelHtml(S) {
     }).join('');
 
   const historyHtml = history.length === 0
-    ? `<p class="muted">No world event has touched your life yet — the first one arrives when the calendar reaches it.</p>`
+    ? `<p class="muted">No world event has touched your life yet. The first one arrives when the calendar reaches it.</p>`
     : `<div style="display:flex;flex-wrap:wrap;gap:6px">${history.map((h) => `
-        <span class="hud-pill" title="${esc(h.name)} — house prices ${pct(h.housePrice)}, businesses ${pct(h.businessRevenue)}">${esc(h.name)} (${h.startYear}–${h.endYear})</span>
+        <span class="hud-pill" title="${esc(h.name)}, house prices ${pct(h.housePrice)}, businesses ${pct(h.businessRevenue)}">${esc(h.name)} (${h.startYear}–${h.endYear})</span>
       `).join('')}</div>`;
 
   return `

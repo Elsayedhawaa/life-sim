@@ -64,9 +64,9 @@ function managerWalletMove(S,biz,amount,note){walletMove(S,managerWalletAmount(S
 
 export const MANAGER_POLICIES = ['growth', 'safe', 'harvest'];
 export const MANAGER_POLICY_TEXT = {
-  growth: 'Growth — reinvest, higher risk, higher return',
-  safe: 'Safe — steady, lower return, lower risk',
-  harvest: 'Harvest — take cash out, the business slowly declines'
+  growth: 'Growth, reinvest, higher risk, higher return',
+  safe: 'Safe, steady, lower return, lower risk',
+  harvest: 'Harvest, take cash out, the business slowly declines'
 };
 /* Promote-from-within bar, stated plainly wherever a refusal is shown. */
 export const PROMOTE_MIN_SKILL = 65;
@@ -131,7 +131,7 @@ export function takeOverBusiness(S, biz) {
   ensureExtendedState(S);
   normalizeManagerState(S, biz);
   if (!biz) return { ok: false, msg: 'No business found.' };
-  if (biz.manager) return { ok: false, msg: `${biz.name} already has a manager (${biz.manager.name}) — fire them first if you want to run it yourself.` };
+  if (biz.manager) return { ok: false, msg: `${biz.name} already has a manager (${biz.manager.name}), fire them first if you want to run it yourself.` };
   if (biz.ownerManaged) return { ok: false, msg: `You already run ${biz.name} yourself.` };
   /* v2.14 merge (W1 blocker 5): taking over needs free hours for the
      mode — taking over a full-time business with a full week leaves it
@@ -139,13 +139,13 @@ export function takeOverBusiness(S, biz) {
   const needHours = hoursNeededForMode(biz.mode);
   const freeHours = managementCapacityInfo(S).ownerHoursFree;
   if (needHours > freeHours) {
-    return { ok: false, msg: `You have ${freeHours}h/week free — not enough to run ${biz.name} yourself (${needHours}h/week ${biz.mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it, or free up hours first.` };
+    return { ok: false, msg: `You have ${freeHours}h/week free, not enough to run ${biz.name} yourself (${needHours}h/week ${biz.mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it, or free up hours first.` };
   }
   biz.ownerManaged = true;
   biz.ownerHoursPerWeek = biz.mode === 'full_time' ? OWNER_FULL_TIME_HOURS : OWNER_PART_TIME_HOURS;
   biz.unmanagedMonths = 0;
   biz.unmanagedSince = null;
-  recordJournal(S, `You took over running ${biz.name} yourself (${biz.ownerHoursPerWeek} hours a week) — it is managed again.`, 'career');
+  recordJournal(S, `You took over running ${biz.name} yourself (${biz.ownerHoursPerWeek} hours a week), it is managed again.`, 'career');
   return { ok: true, msg: `You run ${biz.name} yourself now (${biz.ownerHoursPerWeek} hours a week).`, biz };
 }
 
@@ -266,7 +266,7 @@ const CANDIDATE_TIERS = [
   { tier: 'junior', minTier: 'small', skillMin: 35, skillMax: 55, line: 'Keen, cheap, still learning the trade.' },
   { tier: 'junior', minTier: 'small', skillMin: 35, skillMax: 55, line: 'Organised and steady, no big-business experience yet.' },
   { tier: 'experienced', minTier: 'medium', skillMin: 55, skillMax: 75, line: 'Has run a shop like yours before and knows the suppliers.' },
-  { tier: 'senior', minTier: 'large', skillMin: 75, skillMax: 92, line: 'A proper operator — has turned around bigger businesses than this.' }
+  { tier: 'senior', minTier: 'large', skillMin: 75, skillMax: 92, line: 'A proper operator, has turned around bigger businesses than this.' }
 ];
 
 function makeCandidate(S, biz, spec) {
@@ -314,7 +314,7 @@ export function hireManager(S, biz, candidate) {
   const wage = Math.max(1, Math.round(Number(candidate.wage) || 0));
   const charge=Math.round(convertCurrency(wage,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if ((Number(S.money?.cash) || 0) < charge) {
-    return { ok: false, msg: `Hiring ${candidate.name} costs one month's wage (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}) to onboard — not enough cash.` };
+    return { ok: false, msg: `Hiring ${candidate.name} costs one month's wage (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}) to onboard, not enough cash.` };
   }
   /* v2.20 I3 — never hire silently into a loss: when the wage is more
      than the business netted last month, say so in plain words with
@@ -323,9 +323,9 @@ export function hireManager(S, biz, candidate) {
      but nobody hires one by accident any more. */
   const wageWarning = managerWageVsLastNet(S, biz, wage);
   const wageWarningText = wageWarning
-    ? ` Warning: ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month — you will pay about ${formatMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month from your salary until it earns more.`
+    ? ` Warning: ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month, you will pay about ${formatMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month from your salary until it earns more.`
     : '';
-  walletMove(S, -charge, `Onboarding — ${candidate.name} (manager, ${biz.name})`, 'business');
+  walletMove(S, -charge, `Onboarding, ${candidate.name} (manager, ${biz.name})`, 'business');
   biz.manager = {
     name: candidate.name,
     skill: clamp(Math.round(Number(candidate.skill) || 50), 0, 100),
@@ -356,7 +356,7 @@ export function hireManager(S, biz, candidate) {
       absorbedNote = ` ${leaver.name}, who minded the stall day to day, moves on now that ${candidate.name} runs it.`;
     }
   }
-  recordJournal(S, `Hired ${candidate.name} to manage ${biz.name} (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, skill ${biz.manager.skill}, loyalty ${biz.manager.loyalty}). ${candidate.line || ''} You no longer spend your own hours running it.${absorbedNote}${wageWarning ? ` ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month — about ${formatMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month comes from your salary until it earns more.` : ''}`, 'career');
+  recordJournal(S, `Hired ${candidate.name} to manage ${biz.name} (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, skill ${biz.manager.skill}, loyalty ${biz.manager.loyalty}). ${candidate.line || ''} You no longer spend your own hours running it.${absorbedNote}${wageWarning ? ` ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month, about ${formatMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month comes from your salary until it earns more.` : ''}`, 'career');
   return { ok: true, msg: `${candidate.name} now manages ${biz.name} for ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month.${wageWarningText}`, manager: biz.manager, hiringFee: wage, wageWarning };
 }
 
@@ -373,7 +373,7 @@ export function applyManagerEffects(S, biz) {
     return {
       revenueMult: 1, moraleDelta: 0, costDelta: 0, revenueVariance: 0,
       harvestCashOut: 0, reinvestAmount: 0,
-      notes: ['No manager — the business runs on your hours, or not at all.']
+      notes: ['No manager, the business runs on your hours, or not at all.']
     };
   }
   const now = monthIndex(S);
@@ -383,10 +383,10 @@ export function applyManagerEffects(S, biz) {
   const notes = [];
   let rev = 1 + (skill - 50) * 0.006;
   notes.push(skill >= 70
-    ? `${mgr.name} is a strong manager (skill ${skill}) — revenue ×${(1 + (skill - 50) * 0.006).toFixed(2)} from skill alone.`
+    ? `${mgr.name} is a strong manager (skill ${skill}), revenue ×${(1 + (skill - 50) * 0.006).toFixed(2)} from skill alone.`
     : skill >= 50
       ? `${mgr.name} is a competent manager (skill ${skill}).`
-      : `${mgr.name} is a weak manager (skill ${skill}) — the business earns less under them.`);
+      : `${mgr.name} is a weak manager (skill ${skill}), the business earns less under them.`);
   let revenueVariance = 0.05;
   let reinvestAmount = 0;
   let harvestCashOut = 0;
@@ -394,35 +394,35 @@ export function applyManagerEffects(S, biz) {
     rev += 0.08;
     revenueVariance = 0.15;
     reinvestAmount = Math.round((Number(biz.monthlyRev) || 0) * 0.08);
-    notes.push('Policy: growth — reinvesting for a higher return, but results swing more month to month.');
+    notes.push('Policy: growth, reinvesting for a higher return, but results swing more month to month.');
   } else if (policy === 'safe') {
     rev -= 0.03;
     revenueVariance = 0.05;
-    notes.push('Policy: safe — steady, a little lower return, few surprises.');
+    notes.push('Policy: safe, steady, a little lower return, few surprises.');
   } else {
     rev -= 0.10;
     revenueVariance = 0.03;
     harvestCashOut = Math.round((Number(biz.monthlyRev) || 0) * 0.10);
-    notes.push(`Policy: harvest — taking ${formatMoney(harvestCashOut, biz.figuresCurrency || biz.country || S.country)} a month out in cash, and the business slowly declines.`);
+    notes.push(`Policy: harvest, taking ${formatMoney(harvestCashOut, biz.figuresCurrency || biz.country || S.country)} a month out in cash, and the business slowly declines.`);
   }
   let moraleDelta = clamp(Math.round((skill - 50) * 0.12), -6, 6);
   if (loyalty < 30) {
     rev -= 0.05;
     moraleDelta -= 3;
-    notes.push(`${mgr.name}'s loyalty is low (${loyalty}) — they are checked out, and the team can tell.`);
+    notes.push(`${mgr.name}'s loyalty is low (${loyalty}), they are checked out, and the team can tell.`);
   } else if (loyalty > 70) {
     rev += 0.02;
     moraleDelta += 2;
-    notes.push(`${mgr.name} is loyal (${loyalty}) — they stay through a bad year and the team trusts them.`);
+    notes.push(`${mgr.name} is loyal (${loyalty}), they stay through a bad year and the team trusts them.`);
   }
   moraleDelta = clamp(moraleDelta, -6, 6);
   if (biz.managerOnLeaveUntil && now <= biz.managerOnLeaveUntil) {
     rev *= 0.95;
-    notes.push(`${mgr.name} is on leave this month — the business runs at 95% without them.`);
+    notes.push(`${mgr.name} is on leave this month, the business runs at 95% without them.`);
   }
   if (biz.managerBudgetBoostUntil && now <= biz.managerBudgetBoostUntil) {
     rev *= 1.05;
-    notes.push('The extra budget you approved is working — revenue ×1.05 this month.');
+    notes.push('The extra budget you approved is working, revenue ×1.05 this month.');
   }
   const costDelta = Math.max(0, Math.round(Number(mgr.wage) || 0) + reinvestAmount);
   notes.push(`Manager salary ${formatMoney(mgr.wage, biz.figuresCurrency || biz.country || S.country)}/month is charged in the monthly P&L${reinvestAmount > 0 ? `, plus ${formatMoney(reinvestAmount, biz.figuresCurrency || biz.country || S.country)} reinvested under the growth policy` : ''}.`);
@@ -446,7 +446,7 @@ export function postManagerSalary(S, biz) {
   normalizeManagerState(S, biz);
   if (!biz || !biz.manager) return { ok: false, msg: 'No manager to pay.' };
   const wage = Math.round(Number(biz.manager.wage) || 0);
-  managerWalletMove(S, biz, -wage, `Manager salary — ${biz.manager.name} (${biz.name})`);
+  managerWalletMove(S, biz, -wage, `Manager salary, ${biz.manager.name} (${biz.name})`);
   return { ok: true, amount: wage, msg: `Paid ${biz.manager.name} ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)} for managing ${biz.name}.` };
 }
 
@@ -456,12 +456,12 @@ export function postManagerSalary(S, biz) {
 export function setManagerPolicy(S, biz, policy) {
   ensureExtendedState(S);
   normalizeManagerState(S, biz);
-  if (!biz || !biz.manager) return { ok: false, msg: 'No manager to brief — hire one first.' };
-  if (!MANAGER_POLICIES.includes(policy)) return { ok: false, msg: `Unknown policy — choose growth, safe or harvest.` };
+  if (!biz || !biz.manager) return { ok: false, msg: 'No manager to brief, hire one first.' };
+  if (!MANAGER_POLICIES.includes(policy)) return { ok: false, msg: `Unknown policy, choose growth, safe or harvest.` };
   const before = biz.manager.policy;
   biz.manager.policy = policy;
   recordJournal(S, `You briefed ${biz.manager.name} at ${biz.name}: ${MANAGER_POLICY_TEXT[policy]} (was ${before}).`, 'career');
-  return { ok: true, msg: `${biz.manager.name} is now on a ${policy} brief — ${MANAGER_POLICY_TEXT[policy]}.`, policy };
+  return { ok: true, msg: `${biz.manager.name} is now on a ${policy} brief, ${MANAGER_POLICY_TEXT[policy]}.`, policy };
 }
 
 /* ------------------------------------------------------------------ *
@@ -501,7 +501,7 @@ export function generateManagerAsk(S, biz, kind = null) {
     createdMonthIndex: monthIndex(S)
   };
   biz.managerAsks.push(ask);
-  recordJournal(S, `${biz.manager.name} (${biz.name}) asks for ${def.text}${cost > 0 ? ` — ${formatMoney(cost, biz.figuresCurrency || biz.country || S.country)}` : ''}. Saying yes costs loyalty if you refuse.`, 'career');
+  recordJournal(S, `${biz.manager.name} (${biz.name}) asks for ${def.text}${cost > 0 ? `, ${formatMoney(cost, biz.figuresCurrency || biz.country || S.country)}` : ''}. Saying yes costs loyalty if you refuse.`, 'career');
   return ask;
 }
 
@@ -529,36 +529,36 @@ export function answerManagerAsk(S, biz, askId, accept) {
     mgr.loyalty = clamp(mgr.loyalty + 12, 0, 100);
     bumpStaffMorale(3);
     recordJournal(S, `You gave ${mgr.name} a 10% rise (${formatMoney(oldWage, biz.figuresCurrency || biz.country || S.country)} → ${formatMoney(mgr.wage, biz.figuresCurrency || biz.country || S.country)}/month). Loyalty rose to ${mgr.loyalty}.`, 'career');
-    return { ok: true, accepted: true, loyalty: mgr.loyalty, newWage: mgr.wage, msg: `Raise given — wage is now ${formatMoney(mgr.wage, biz.figuresCurrency || biz.country || S.country)}/month, loyalty ${mgr.loyalty}.` };
+    return { ok: true, accepted: true, loyalty: mgr.loyalty, newWage: mgr.wage, msg: `Raise given, wage is now ${formatMoney(mgr.wage, biz.figuresCurrency || biz.country || S.country)}/month, loyalty ${mgr.loyalty}.` };
   }
   if (ask.kind === 'bonus') {
     if ((Number(S.money?.cash) || 0) < managerWalletAmount(S,biz,ask.cost)) {
       biz.managerAsks.splice(idx, 0, ask); /* put it back — not answered */
       return { ok: false, msg: `The bonus is ${formatMoney(ask.cost, biz.figuresCurrency || biz.country || S.country)} and you do not have it in cash.` };
     }
-    managerWalletMove(S, biz, -ask.cost, `Bonus — ${mgr.name} (${biz.name})`);
+    managerWalletMove(S, biz, -ask.cost, `Bonus, ${mgr.name} (${biz.name})`);
     mgr.loyalty = clamp(mgr.loyalty + 8, 0, 100);
     bumpStaffMorale(5);
     recordJournal(S, `You paid ${mgr.name} a ${formatMoney(ask.cost, biz.figuresCurrency || biz.country || S.country)} bonus. Loyalty rose to ${mgr.loyalty} and the team is buzzing.`, 'career');
-    return { ok: true, accepted: true, loyalty: mgr.loyalty, paid: ask.cost, msg: `Bonus paid — loyalty ${mgr.loyalty}.` };
+    return { ok: true, accepted: true, loyalty: mgr.loyalty, paid: ask.cost, msg: `Bonus paid, loyalty ${mgr.loyalty}.` };
   }
   if (ask.kind === 'budget') {
     if ((Number(S.money?.cash) || 0) < managerWalletAmount(S,biz,ask.cost)) {
       biz.managerAsks.splice(idx, 0, ask);
       return { ok: false, msg: `The extra budget is ${formatMoney(ask.cost, biz.figuresCurrency || biz.country || S.country)} and you do not have it in cash.` };
     }
-    managerWalletMove(S, biz, -ask.cost, `Extra budget — ${biz.name} (manager's plan)`);
+    managerWalletMove(S, biz, -ask.cost, `Extra budget, ${biz.name} (manager's plan)`);
     biz.managerBudgetBoostUntil = monthIndex(S) + 1;
     mgr.loyalty = clamp(mgr.loyalty + 6, 0, 100);
-    recordJournal(S, `You approved ${formatMoney(ask.cost, biz.figuresCurrency || biz.country || S.country)} of extra budget for ${mgr.name}'s plan at ${biz.name} — revenue gets a lift next month.`, 'career');
-    return { ok: true, accepted: true, loyalty: mgr.loyalty, paid: ask.cost, msg: `Budget approved — revenue ×1.05 next month, loyalty ${mgr.loyalty}.` };
+    recordJournal(S, `You approved ${formatMoney(ask.cost, biz.figuresCurrency || biz.country || S.country)} of extra budget for ${mgr.name}'s plan at ${biz.name}, revenue gets a lift next month.`, 'career');
+    return { ok: true, accepted: true, loyalty: mgr.loyalty, paid: ask.cost, msg: `Budget approved, revenue ×1.05 next month, loyalty ${mgr.loyalty}.` };
   }
   /* time off */
   biz.managerOnLeaveUntil = monthIndex(S) + 1;
   mgr.loyalty = clamp(mgr.loyalty + 6, 0, 100);
   bumpStaffMorale(4);
   recordJournal(S, `You gave ${mgr.name} a month off. They come back rested (loyalty ${mgr.loyalty}); the business runs at 95% while they are away.`, 'career');
-  return { ok: true, accepted: true, loyalty: mgr.loyalty, msg: `Time off given — loyalty ${mgr.loyalty}, business at 95% next month.` };
+  return { ok: true, accepted: true, loyalty: mgr.loyalty, msg: `Time off given, loyalty ${mgr.loyalty}, business at 95% next month.` };
 }
 
 /* ------------------------------------------------------------------ *
@@ -570,13 +570,13 @@ function doSkim(S, biz, amount) {
   const amt = Math.max(1, Math.round(amount));
   biz.embezzlement.stolenTotal = Math.round((biz.embezzlement.stolenTotal || 0) + amt);
   biz.embezzlement.lastSkimMonth = monthIndex(S);
-  managerWalletMove(S, biz, -amt, `Money missing at ${biz.name} — the books do not add up`);
+  managerWalletMove(S, biz, -amt, `Money missing at ${biz.name}, the books do not add up`);
   const clues = biz.embezzlement.clues;
   if (clues.length === 0) {
-    clues.push(`The books at ${biz.name} do not add up — ${formatMoney(amt, biz.figuresCurrency || biz.country || S.country)} is missing this month and nobody can explain it.`);
-    recordJournal(S, `The books at ${biz.name} do not add up — ${formatMoney(amt, biz.figuresCurrency || biz.country || S.country)} is missing and nobody can explain it.`, 'money');
+    clues.push(`The books at ${biz.name} do not add up, ${formatMoney(amt, biz.figuresCurrency || biz.country || S.country)} is missing this month and nobody can explain it.`);
+    recordJournal(S, `The books at ${biz.name} do not add up, ${formatMoney(amt, biz.figuresCurrency || biz.country || S.country)} is missing and nobody can explain it.`, 'money');
   } else if (clues.length === 1) {
-    clues.push(`A supplier of ${biz.name} complains they were paid late — twice — even though the money left the account.`);
+    clues.push(`A supplier of ${biz.name} complains they were paid late, twice. Even though the money left the account.`);
     recordJournal(S, `A supplier of ${biz.name} complains they were paid late even though the money left the account. Something is wrong with the books.`, 'money');
   } else if (!clues.some(c => c.includes('short every month'))) {
     clues.push(`Cash at ${biz.name} keeps coming up short every month, always by a little, never by a lot.`);
@@ -606,7 +606,7 @@ export function embezzlementClues(S, biz) {
 export function investigationCost(S, biz) {
   normalizeManagerState(S, biz);
   const cost = Math.max(500, Math.round((Number(biz?.monthlyRev) || 0) * 0.1));
-  return { cost, timeMonths: 0, text: `A forensic audit of ${biz?.name || 'the business'} costs ${formatMoney(cost, biz?.country || S.country)} and finishes now. It finds the truth — or clears ${biz?.manager ? biz.manager.name : 'your manager'}. A false accusation costs loyalty.` };
+  return { cost, timeMonths: 0, text: `A forensic audit of ${biz?.name || 'the business'} costs ${formatMoney(cost, biz?.country || S.country)} and finishes now. It finds the truth, or clears ${biz?.manager ? biz.manager.name : 'your manager'}. A false accusation costs loyalty.` };
 }
 
 export function investigateEmbezzlement(S, biz) {
@@ -615,7 +615,7 @@ export function investigateEmbezzlement(S, biz) {
   if (!biz || !biz.manager) return { ok: false, msg: 'No manager to investigate.' };
   const { cost, timeMonths } = investigationCost(S, biz);
   if ((Number(S.money?.cash) || 0) < managerWalletAmount(S,biz,cost)) {
-    return { ok: false, msg: `The audit costs ${formatMoney(cost, biz.figuresCurrency || biz.country || S.country)} — not enough cash.` };
+    return { ok: false, msg: `The audit costs ${formatMoney(cost, biz.figuresCurrency || biz.country || S.country)}, not enough cash.` };
   }
   managerWalletMove(S, biz, -cost, `Audit of ${biz.name} books (embezzlement investigation)`);
   biz.embezzlement.investigated = true;
@@ -625,13 +625,13 @@ export function investigateEmbezzlement(S, biz) {
     /* False accusation: the books were clean. Loyalty pays for it. */
     const before = mgr.loyalty;
     mgr.loyalty = clamp(mgr.loyalty - 15, 0, 100);
-    recordJournal(S, `The audit of ${biz.name} found nothing — the books were clean. ${mgr.name} knows you had them investigated, and it stings (loyalty ${before} → ${mgr.loyalty}).`, 'money');
-    return { ok: true, found: false, cost, timeMonths, stolenTotal: 0, recovered: 0, loyalty: mgr.loyalty, msg: `The audit found nothing. ${mgr.name} was innocent — loyalty fell ${before} → ${mgr.loyalty}.` };
+    recordJournal(S, `The audit of ${biz.name} found nothing, the books were clean. ${mgr.name} knows you had them investigated, and it stings (loyalty ${before} → ${mgr.loyalty}).`, 'money');
+    return { ok: true, found: false, cost, timeMonths, stolenTotal: 0, recovered: 0, loyalty: mgr.loyalty, msg: `The audit found nothing. ${mgr.name} was innocent, loyalty fell ${before} → ${mgr.loyalty}.` };
   }
   /* Caught: half the money comes back, the manager is fired on the
      spot with NO severance (caught stealing), and the law is an option. */
   const recovered = Math.round(stolen * EMBEZZLEMENT_RECOVERY_FRACTION);
-  managerWalletMove(S, biz, recovered, `Recovered from ${mgr.name} — embezzlement at ${biz.name}`);
+  managerWalletMove(S, biz, recovered, `Recovered from ${mgr.name}, embezzlement at ${biz.name}`);
   biz.embezzlement.caught = {
     name: mgr.name, personId: mgr.personId, stolenTotal: stolen,
     recovered, unrecovered: stolen - recovered,
@@ -666,7 +666,7 @@ export function sueManagerCost(S, biz) {
   const cost = Math.max(1000, Math.round(unrecovered * 0.1));
   return {
     ok: true, cost, unrecovered, winChance: 0.7,
-    text: `Suing ${caught.name} in ${getCountry(biz.country || S.country).name} costs ${formatMoney(cost, biz.figuresCurrency || biz.country || S.country)} in legal fees. With the audit as evidence you are likely to win (about 7 in 10) — a win recovers 60% of the ${formatMoney(unrecovered, biz.figuresCurrency || biz.country || S.country)} still missing. A loss costs the fees and recovers nothing.`
+    text: `Suing ${caught.name} in ${getCountry(biz.country || S.country).name} costs ${formatMoney(cost, biz.figuresCurrency || biz.country || S.country)} in legal fees. With the audit as evidence you are likely to win (about 7 in 10). A win recovers 60% of the ${formatMoney(unrecovered, biz.figuresCurrency || biz.country || S.country)} still missing. A loss costs the fees and recovers nothing.`
   };
 }
 
@@ -675,25 +675,25 @@ export function sueManager(S, biz) {
   normalizeManagerState(S, biz);
   const caught = biz?.embezzlement?.caught;
   if (!caught) return { ok: false, msg: 'Nobody has been caught stealing from this business.' };
-  if (caught.sued) return { ok: false, msg: `You already took ${caught.name} to court — the case was ${caught.sued}.` };
+  if (caught.sued) return { ok: false, msg: `You already took ${caught.name} to court, the case was ${caught.sued}.` };
   const quote = sueManagerCost(S, biz);
   if (!quote.ok) return quote;
   if ((Number(S.money?.cash) || 0) < managerWalletAmount(S,biz,quote.cost)) {
-    return { ok: false, msg: `The lawsuit costs ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)} in legal fees — not enough cash.` };
+    return { ok: false, msg: `The lawsuit costs ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)} in legal fees, not enough cash.` };
   }
-  managerWalletMove(S, biz, -quote.cost, `Legal fees — suing ${caught.name} (embezzlement, ${biz.name})`);
+  managerWalletMove(S, biz, -quote.cost, `Legal fees, suing ${caught.name} (embezzlement, ${biz.name})`);
   const won = rand(S) < quote.winChance;
   if (won) {
     const extra = Math.round(quote.unrecovered * 0.6);
-    managerWalletMove(S, biz, extra, `Court award — ${caught.name} ordered to repay (${biz.name})`);
+    managerWalletMove(S, biz, extra, `Court award, ${caught.name} ordered to repay (${biz.name})`);
     caught.sued = 'won';
     caught.courtRecovered = extra;
     recordJournal(S, `You won in court against ${caught.name}: the judge ordered them to repay ${formatMoney(extra, biz.figuresCurrency || biz.country || S.country)} of the ${formatMoney(quote.unrecovered, biz.figuresCurrency || biz.country || S.country)} still missing from ${biz.name} (legal fees were ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)}).`, 'money');
-    return { ok: true, won: true, cost: quote.cost, recovered: extra, msg: `Won in court — ${formatMoney(extra, biz.figuresCurrency || biz.country || S.country)} recovered (fees ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)}).` };
+    return { ok: true, won: true, cost: quote.cost, recovered: extra, msg: `Won in court, ${formatMoney(extra, biz.figuresCurrency || biz.country || S.country)} recovered (fees ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)}).` };
   }
   caught.sued = 'lost';
-  recordJournal(S, `You lost the case against ${caught.name} — the court did not order repayment, and the ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)} in legal fees is gone too.`, 'money');
-  return { ok: true, won: false, cost: quote.cost, recovered: 0, msg: `Lost in court — nothing recovered, ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)} in fees gone.` };
+  recordJournal(S, `You lost the case against ${caught.name}, the court did not order repayment, and the ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)} in legal fees is gone too.`, 'money');
+  return { ok: true, won: false, cost: quote.cost, recovered: 0, msg: `Lost in court, nothing recovered, ${formatMoney(quote.cost, biz.figuresCurrency || biz.country || S.country)} in fees gone.` };
 }
 
 /* ------------------------------------------------------------------ *
@@ -707,14 +707,14 @@ export function managerQuits(S, biz, reason = 'low loyalty') {
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   for (const e of staff) e.morale = clamp((Number(e.morale) || 0) - 5, 5, 100);
   biz.lastManagerQuit = { name: mgr.name, reason, year: S.year, month: S.month };
-  recordJournal(S, `${mgr.name} quit as manager of ${biz.name} (${reason}; loyalty had fallen to ${mgr.loyalty}). ${biz.name} is unmanaged now — hire a new manager or run it yourself, or revenue and morale will slide.`, 'career');
+  recordJournal(S, `${mgr.name} quit as manager of ${biz.name} (${reason}; loyalty had fallen to ${mgr.loyalty}). ${biz.name} is unmanaged now, hire a new manager or run it yourself, or revenue and morale will slide.`, 'career');
   queueScene(S, {
     key: `biz_mgr_quit_${biz.id}_${S.year}_${S.month}`,
         baseId:'business_quit_notice',
     category: 'career',
     title: `${mgr.name} quit`,
     text: `${mgr.name} has left ${biz.name} (${reason}). The business is unmanaged until you hire a new manager or take it over yourself.`,
-    choices: [{ label: 'Understood — I need a new manager', effect: () => {} }]
+    choices: [{ label: 'Understood: I need a new manager', effect: () => {} }]
   });
   if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeLocal=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
   biz.manager = null;
@@ -747,9 +747,9 @@ export function fireManager(S, biz) {
   const sev = managerSeveranceFor(S, biz);
   const charge=Math.round(convertCurrency(sev.amount,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if ((Number(S.money?.cash) || 0) < charge) {
-    return { ok: false, msg: `Severance for ${mgr.name} is ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${getCountry(biz.country || S.country).name} law) — not enough cash to let them go properly.` };
+    return { ok: false, msg: `Severance for ${mgr.name} is ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${getCountry(biz.country || S.country).name} law), not enough cash to let them go properly.` };
   }
-  walletMove(S, -charge, `Severance — ${mgr.name} (manager, ${biz.name})`, 'business');
+  walletMove(S, -charge, `Severance, ${mgr.name} (manager, ${biz.name})`, 'business');
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   for (const e of staff) e.morale = clamp((Number(e.morale) || 0) - 8, 5, 100);
   recordJournal(S, `You fired ${mgr.name} as manager of ${biz.name}. Severance ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} came out of your own pocket; the remaining team is shaken (morale −8). ${biz.name} is unmanaged until you hire a replacement or run it yourself.`, 'career');
@@ -783,7 +783,7 @@ export function promoteStaffToManager(S, biz, staffId) {
   if (idx < 0) {
     const qualified = listPromotableStaff(S, biz);
     if (qualified.length === 0) {
-      return { ok: false, msg: `Nobody on the team can be promoted yet — a manager needs skill ${PROMOTE_MIN_SKILL}+ and morale ${PROMOTE_MIN_MORALE}+. Nobody on the team has both right now.` };
+      return { ok: false, msg: `Nobody on the team can be promoted yet. A manager needs skill ${PROMOTE_MIN_SKILL}+ and morale ${PROMOTE_MIN_MORALE}+. Nobody on the team has both right now.` };
     }
     return { ok: false, msg: 'That person no longer works here.' };
   }
@@ -791,7 +791,7 @@ export function promoteStaffToManager(S, biz, staffId) {
   const skill = Math.round(Number(emp.skill) || 0);
   const morale = Math.round(Number(emp.morale) || 0);
   if (skill < PROMOTE_MIN_SKILL || morale < PROMOTE_MIN_MORALE) {
-    return { ok: false, msg: `${emp.name} cannot be promoted yet — a manager needs skill ${PROMOTE_MIN_SKILL}+ and morale ${PROMOTE_MIN_MORALE}+ (they have skill ${skill}, morale ${morale}).` };
+    return { ok: false, msg: `${emp.name} cannot be promoted yet, a manager needs skill ${PROMOTE_MIN_SKILL}+ and morale ${PROMOTE_MIN_MORALE}+ (they have skill ${skill}, morale ${morale}).` };
   }
   const outsideWage = goingRateForSkill(S, biz, skill);
   const wage = Math.round((Number(emp.wageLocal) || 0) * 1.25);
@@ -814,10 +814,10 @@ export function promoteStaffToManager(S, biz, staffId) {
   biz.unmanagedMonths = 0;
   biz.unmanagedSince = null;
   normalizeManagerState(S,biz);
-  recordJournal(S, `Promoted ${emp.name} from ${emp.role} to manager of ${biz.name} — no hiring fee, ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month (cheaper than hiring outside, about ${formatMoney(outsideWage, biz.figuresCurrency || biz.country || S.country)}/month for this skill). They start loyal (75) but less skilled as a manager than on the tools (skill ${mgrSkill}, was ${skill}).`, 'career');
+  recordJournal(S, `Promoted ${emp.name} from ${emp.role} to manager of ${biz.name}, no hiring fee, ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month (cheaper than hiring outside, about ${formatMoney(outsideWage, biz.figuresCurrency || biz.country || S.country)}/month for this skill). They start loyal (75) but less skilled as a manager than on the tools (skill ${mgrSkill}, was ${skill}).`, 'career');
   return {
     ok: true,
-    msg: `${emp.name} is now manager of ${biz.name} — ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, loyalty 75, skill ${mgrSkill}.`,
+    msg: `${emp.name} is now manager of ${biz.name}, ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, loyalty 75, skill ${mgrSkill}.`,
     manager: biz.manager,
     hiringFeeSaved: outsideWage,
     outsideWage,
@@ -895,7 +895,7 @@ export function tickManagerMonth(S, biz) {
   let skimmed = 0;
   if (mgr.loyalty < 35 && rand(S) < (35 - mgr.loyalty) * 0.02) {
     skimmed = doSkim(S, biz, Math.max(100, Math.round((Number(biz.monthlyRev) || 0) * (0.03 + rand(S) * 0.05))));
-    notes.push(`skimmed ${formatMoney(skimmed, biz.figuresCurrency || biz.country || S.country)} — see the clues on the business card`);
+    notes.push(`skimmed ${formatMoney(skimmed, biz.figuresCurrency || biz.country || S.country)}, see the clues on the business card`);
   }
   /* Quitting: loyalty at the floor, or a better offer elsewhere. */
   if (mgr.loyalty <= MANAGER_QUIT_LOYALTY) {
@@ -906,7 +906,7 @@ export function tickManagerMonth(S, biz) {
     const rivalWage = Math.round(mgr.wage * 1.3);
     const rival = `${pickFirstName(biz.country || S.country, rand(S) < 0.5 ? 'm' : 'f', () => rand(S))} ${pickFamilyName(biz.country || S.country, () => rand(S))}`;
     biz.lastManagerOffer = { name: mgr.name, wage: rivalWage, from: rival, year: S.year, month: S.month };
-    const q = managerQuits(S, biz, `a better offer — ${rival} offered ${formatMoney(rivalWage, biz.figuresCurrency || biz.country || S.country)}/month`);
+    const q = managerQuits(S, biz, `a better offer, ${rival} offered ${formatMoney(rivalWage, biz.figuresCurrency || biz.country || S.country)}/month`);
     return { ok: true, managed: false, quit: true, reason: 'better offer', offer: biz.lastManagerOffer, loyalty: mgr.loyalty, notes, quitResult: q };
   }
   return { ok: true, managed: true, loyalty: mgr.loyalty, drift, notes, ask, skimmed };
@@ -926,7 +926,7 @@ export function renderManagerSectionHtml(S, biz) {
   const head = `<h4>Manager</h4>`;
   const sueRow = caught && !caught.sued
     ? (() => { const q = sueManagerCost(S, biz); return q.ok ? `
-      <div style="margin-top:8px;"><strong>${esc(caught.name)} was caught stealing ${formatMoney(caught.stolenTotal, countryId)} — ${formatMoney(caught.recovered, countryId)} recovered.</strong>
+      <div style="margin-top:8px;"><strong>${esc(caught.name)} was caught stealing ${formatMoney(caught.stolenTotal, countryId)}, ${formatMoney(caught.recovered, countryId)} recovered.</strong>
       <div class="muted" style="font-size:12px;">${esc(q.text)}</div>
       <button class="btn btn-sm" data-action="biz-sue-manager" data-biz="${esc(biz.id)}">Take them to court (${formatMoney(q.cost, countryId)})</button></div>` : ''; })()
     : caught ? `<div class="muted" style="font-size:12px;margin-top:8px;">Court case against ${esc(caught.name)}: ${esc(caught.sued)}.</div>` : '';
@@ -942,7 +942,7 @@ export function renderManagerSectionHtml(S, biz) {
     const cands = shortlist.map(c => {
       const warn = managerWageVsLastNet(S, biz, c.wage);
       const warnLine = warn
-        ? `<div style="font-size:12px;color:var(--brand-crimson)">⚠ ${esc(c.name.split(' ')[0])} asks ${formatMoney(warn.wage, countryId)}/month but ${esc(biz.name)} netted ${formatMoney(warn.lastNet, countryId)} last month — you will pay about ${formatMoney(warn.topUp, countryId)}/month from your salary.</div>`
+        ? `<div style="font-size:12px;color:var(--brand-crimson)">⚠ ${esc(c.name.split(' ')[0])} asks ${formatMoney(warn.wage, countryId)}/month but ${esc(biz.name)} netted ${formatMoney(warn.lastNet, countryId)} last month, you will pay about ${formatMoney(warn.topUp, countryId)}/month from your salary.</div>`
         : '';
       return `
       <div style="padding:6px 0;border-bottom:1px solid var(--hatch-widget-border, #ddd);">
@@ -957,7 +957,7 @@ export function renderManagerSectionHtml(S, biz) {
       ? `<div style="margin-top:6px;">Promote from within (skill ${PROMOTE_MIN_SKILL}+, morale ${PROMOTE_MIN_MORALE}+, no hiring fee): ${promotable.map(e => `<button class="btn btn-sm" data-action="biz-promote-manager" data-biz="${esc(biz.id)}" data-staff="${esc(e.id)}">Promote ${esc(e.name)}</button>`).join(' ')}</div>`
       : `<div class="muted" style="font-size:12px;margin-top:6px;">Promote from within: nobody on the team has skill ${PROMOTE_MIN_SKILL}+ and morale ${PROMOTE_MIN_MORALE}+ right now.</div>`;
     const unmanagedNote = isUnmanaged(S, biz)
-      ? `<div style="margin-top:6px;"><strong>Unmanaged${biz.unmanagedMonths > 0 ? ` — ${biz.unmanagedMonths} month${biz.unmanagedMonths > 1 ? 's' : ''}` : ''}.</strong> No manager and no owner-hours. <button class="btn btn-sm" data-action="biz-take-over" data-biz="${esc(biz.id)}">Run it yourself</button></div>`
+      ? `<div style="margin-top:6px;"><strong>Unmanaged${biz.unmanagedMonths > 0 ? `, ${biz.unmanagedMonths} month${biz.unmanagedMonths > 1 ? 's' : ''}` : ''}.</strong> No manager and no owner-hours. <button class="btn btn-sm" data-action="biz-take-over" data-biz="${esc(biz.id)}">Run it yourself</button></div>`
       : '';
     /* v2.20 I4 — the hours line reads the ALLOCATED figure, not the
        intent: a business the owner means to run but has no hours
@@ -966,11 +966,11 @@ export function renderManagerSectionHtml(S, biz) {
     const needHours = hoursNeededForMode(biz.mode);
     const selfRunLine = !biz.ownerManaged ? 'nobody is running it.'
       : allocatedHours >= needHours ? `you run it yourself (${allocatedHours} hrs/week).`
-      : `you mean to run it yourself, but your week is full — no hours left for it (it needs ${needHours} hrs/week). It is unmanaged until you hire a manager or free up time.`;
+      : `you mean to run it yourself, but your week is full. No hours left for it (it needs ${needHours} hrs/week). It is unmanaged until you hire a manager or free up time.`;
     return `<div class="biz-manager-section" style="margin-top:10px;">${head}
-      <div class="muted">No manager — ${selfRunLine}</div>
+      <div class="muted">No manager, ${selfRunLine}</div>
       ${unmanagedNote}
-      <div style="margin-top:6px;"><strong>Candidates for ${esc(biz.name)}</strong> (${esc(businessSizeTier(S, biz))} business — better managers want bigger businesses)</div>
+      <div style="margin-top:6px;"><strong>Candidates for ${esc(biz.name)}</strong> (${esc(businessSizeTier(S, biz))} business, better managers want bigger businesses)</div>
       ${rangeLine}
       ${cands}${promo}${sueRow}</div>`;
   }
@@ -982,7 +982,7 @@ export function renderManagerSectionHtml(S, biz) {
     ? `<div class="muted">No requests waiting.</div>`
     : asks.map(a => `
       <div style="padding:6px 0;border-bottom:1px solid var(--hatch-widget-border, #ddd);">
-        <div>${esc(a.text)}${a.cost > 0 ? ` — costs ${formatMoney(a.cost, countryId)}` : ' — no cash cost'}</div>
+        <div>${esc(a.text)}${a.cost > 0 ? `, costs ${formatMoney(a.cost, countryId)}` : ', no cash cost'}</div>
         <button class="btn btn-sm" data-action="biz-manager-ask" data-biz="${esc(biz.id)}" data-ask="${esc(a.id)}" data-accept="yes">Accept</button>
         <button class="btn btn-sm" data-action="biz-manager-ask" data-biz="${esc(biz.id)}" data-ask="${esc(a.id)}" data-accept="no">Decline</button>
       </div>`).join('');
@@ -993,7 +993,7 @@ export function renderManagerSectionHtml(S, biz) {
       <button class="btn btn-sm" data-action="biz-investigate" data-biz="${esc(biz.id)}">Investigate (${formatMoney(inv.cost, countryId)})</button>
     </div>`;
   return `<div class="biz-manager-section" style="margin-top:10px;">${head}
-    <div><strong>${esc(mgr.name)}</strong> <span class="muted">— skill ${mgr.skill} · wage ${formatMoney(mgr.wage, countryId)}/mo · loyalty ${mgr.loyalty} · since ${mgr.hiredMonth}/${mgr.hiredYear}</span></div>
+    <div><strong>${esc(mgr.name)}</strong> <span class="muted">Skill ${mgr.skill} · wage ${formatMoney(mgr.wage, countryId)}/mo · loyalty ${mgr.loyalty} · since ${mgr.hiredMonth}/${mgr.hiredYear}</span></div>
     <div class="muted" style="font-size:12px;">${fx.notes.map(n => esc(n)).join('<br>')}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"><span class="muted">Brief:</span> ${policyBtns}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">

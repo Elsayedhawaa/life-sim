@@ -115,7 +115,7 @@ export const CAREER_WORK_TEMPLATES = {
   medicine: {
     skillId: 'diagnosis', skillLabel: 'Diagnosis', deadlineMonths: 1,
     variants: [
-      { title: 'A patient comes in with chest pain', detail: 'A 58-year-old man arrives at A&E clutching his chest. Rule out a heart attack: the right tests, in the right order, and then the call — admit him, or send him home.', achievement: 'Caught a silent heart attack in A&E and got the patient to treatment in time' },
+      { title: 'A patient comes in with chest pain', detail: 'A 58-year-old man arrives at A&E clutching his chest. Rule out a heart attack: the right tests, in the right order, and then the call. Admit him, or send him home.', achievement: 'Caught a silent heart attack in A&E and got the patient to treatment in time' },
       { title: 'A child with a high fever that will not break', detail: 'A four-year-old has had 40°C for two days and her parents are frightened. Work out what it is, explain it to them plainly, and decide whether she stays in tonight.', achievement: 'Diagnosed a child\'s fever correctly and kept a frightened family calm' }
     ],
     hardLabel: 'Take the difficult case yourself',
@@ -127,7 +127,7 @@ export const CAREER_WORK_TEMPLATES = {
     skillId: 'flying', skillLabel: 'Flying', deadlineMonths: 1,
     variants: [
       { title: 'Fly Cairo to Dubai, then turn around and fly back', detail: 'A two-sector day: Cairo–Dubai out, Dubai–Cairo back, a tight turnaround in between. Weather over the Gulf is building and the fuel plan is yours to sign.', achievement: 'Flew Cairo–Dubai–Cairo on time through bad Gulf weather' },
-      { title: 'A night cargo run with a crosswind landing', detail: 'A freighter leg landing after midnight, crosswind at the limit, and a tired crew. The approach is yours — and so is the decision to go around if it does not feel right.', achievement: 'Brought a night cargo flight in safely in a limit crosswind' }
+      { title: 'A night cargo run with a crosswind landing', detail: 'A freighter leg landing after midnight, crosswind at the limit, and a tired crew. The approach is yours, and so is the decision to go around if it does not feel right.', achievement: 'Brought a night cargo flight in safely in a limit crosswind' }
     ],
     hardLabel: 'Take the two-sector day yourself',
     difficultLabel: 'Ask for the bad-weather roster',
@@ -148,7 +148,7 @@ export const CAREER_WORK_TEMPLATES = {
   law: {
     skillId: 'advocacy', skillLabel: 'Advocacy', deadlineMonths: 2,
     variants: [
-      { title: 'Argue a tenant\'s eviction defence in court', detail: 'A family faces eviction over three months of unpaid rent after the father lost his job. The landlord\'s papers are in order — your case is the human one, and the judge will want it argued properly.', achievement: 'Won a tenant family time to stay in their home' },
+      { title: 'Argue a tenant\'s eviction defence in court', detail: 'A family faces eviction over three months of unpaid rent after the father lost his job. The landlord\'s papers are in order, your case is the human one, and the judge will want it argued properly.', achievement: 'Won a tenant family time to stay in their home' },
       { title: 'Draft a contract for a client buying their first shop', detail: 'A shopkeeper is buying the premises she has rented for ten years. The seller\'s draft hides two traps in the fine print. Find them before she signs.', achievement: 'Spotted the traps in a shop purchase contract before the client signed' }
     ],
     hardLabel: 'Take the case to a full hearing yourself',
@@ -159,7 +159,7 @@ export const CAREER_WORK_TEMPLATES = {
   software: {
     skillId: 'coding', skillLabel: 'Coding', deadlineMonths: 2,
     variants: [
-      { title: 'Ship the new checkout, and fix the bug that eats payments', detail: 'The payment page fails one time in twenty and nobody knows why. Find it, fix it, and get the new checkout live before the sale starts — real customers\' money is on the line.', achievement: 'Fixed the checkout bug that was eating payments, and shipped the new page on time' },
+      { title: 'Ship the new checkout, and fix the bug that eats payments', detail: 'The payment page fails one time in twenty and nobody knows why. Find it, fix it, and get the new checkout live before the sale starts, real customers\' money is on the line.', achievement: 'Fixed the checkout bug that was eating payments, and shipped the new page on time' },
       { title: 'Rebuild the search that times out at rush hour', detail: 'Every evening the search slows to a crawl and customers leave. The fix means rewriting the slow query and proving it holds up under load.', achievement: 'Rebuilt the search so it holds up at rush hour' }
     ],
     hardLabel: 'Take the payment bug yourself',
@@ -182,8 +182,8 @@ export const CAREER_WORK_TEMPLATES = {
   engineering: {
     skillId: 'site', skillLabel: 'Site management', deadlineMonths: 2,
     variants: [
-      { title: 'Pour the slab for the new tower block', detail: 'Forty cubic metres of concrete, a night pour, and a crew of twenty. If the mix is wrong or the pour stalls, the whole floor is lost — and so is the week.', achievement: 'Delivered a forty-cubic-metre night pour without a hitch' },
-      { title: 'Inspect the steelwork before the client walks the site', detail: 'The client is coming and the steel has to be right. Walk every joint, check the drawings against what is actually built, and sign it off — or stop the job.', achievement: 'Signed off the steelwork after catching a bad joint the drawings missed' }
+      { title: 'Pour the slab for the new tower block', detail: 'Forty cubic metres of concrete, a night pour, and a crew of twenty. If the mix is wrong or the pour stalls, the whole floor is lost. And so is the week.', achievement: 'Delivered a forty-cubic-metre night pour without a hitch' },
+      { title: 'Inspect the steelwork before the client walks the site', detail: 'The client is coming and the steel has to be right. Walk every joint, check the drawings against what is actually built, and sign it off. Or stop the job.', achievement: 'Signed off the steelwork after catching a bad joint the drawings missed' }
     ],
     hardLabel: 'Run the night pour yourself',
     difficultLabel: 'Ask for the site with the safety record nobody wants',
@@ -193,7 +193,7 @@ export const CAREER_WORK_TEMPLATES = {
   finance: {
     skillId: 'analysis', skillLabel: 'Analysis', deadlineMonths: 1,
     variants: [
-      { title: 'Close a small business loan file before month-end', detail: 'A bakery needs its loan approved this week or it misses the rent on its new shop. The numbers are close to the line — check them properly and make the call.', achievement: 'Got a small bakery its loan in time to sign the shop lease' },
+      { title: 'Close a small business loan file before month-end', detail: 'A bakery needs its loan approved this week or it misses the rent on its new shop. The numbers are close to the line. Check them properly and make the call.', achievement: 'Got a small bakery its loan in time to sign the shop lease' },
       { title: 'Audit a branch whose books do not add up', detail: 'One branch is 40,000 short and the manager swears it is a system error. Trace every entry until you know whether it is an error, a mistake, or something worse.', achievement: 'Traced a 40,000 gap in a branch\'s books to its real cause' }
     ],
     hardLabel: 'Take the borderline loan file yourself',
@@ -216,7 +216,7 @@ export const CAREER_WORK_TEMPLATES = {
     skillId: 'selling', skillLabel: 'Selling', deadlineMonths: 2,
     variants: [
       { title: 'Win back a corporate account that is about to leave', detail: 'A client worth a fifth of your region\'s sales is talking to your rival. They have a real complaint and a deadline: fix it this month, or they walk.', achievement: 'Won back a corporate account that was about to leave' },
-      { title: 'Close the quarter with a new account nobody has cracked', detail: 'A chain of pharmacies has said no to every rep for two years. The quarter ends in six weeks. Crack it — or explain to your manager why you did not.', achievement: 'Closed the pharmacy chain no rep had cracked in two years' }
+      { title: 'Close the quarter with a new account nobody has cracked', detail: 'A chain of pharmacies has said no to every rep for two years. The quarter ends in six weeks. Crack it, or explain to your manager why you did not.', achievement: 'Closed the pharmacy chain no rep had cracked in two years' }
     ],
     hardLabel: 'Take the at-risk account yourself',
     difficultLabel: 'Ask for the account that has said no for two years',
@@ -237,8 +237,8 @@ export const CAREER_WORK_TEMPLATES = {
   trades: {
     skillId: 'craft', skillLabel: 'Craft', deadlineMonths: 1,
     variants: [
-      { title: 'Fix a family\'s boiler in the middle of winter', detail: 'A family with two small children has no heating and the temperature is dropping. Diagnose it properly — a bodged fix on a gas boiler can kill.', achievement: 'Got a family\'s heating back on in a freezing week, done properly' },
-      { title: 'Rewire a shop before it opens', detail: 'A shop owner opens in days and the wiring fails its test at the last minute. Rewire the fault, test every circuit, and sign it safe — or tell her she cannot open.', achievement: 'Rewired a shop over a weekend and signed it safe for opening day' }
+      { title: 'Fix a family\'s boiler in the middle of winter', detail: 'A family with two small children has no heating and the temperature is dropping. Diagnose it properly, a bodged fix on a gas boiler can kill.', achievement: 'Got a family\'s heating back on in a freezing week, done properly' },
+      { title: 'Rewire a shop before it opens', detail: 'A shop owner opens in days and the wiring fails its test at the last minute. Rewire the fault, test every circuit, and sign it safe. Or tell her she cannot open.', achievement: 'Rewired a shop over a weekend and signed it safe for opening day' }
     ],
     hardLabel: 'Take the emergency call-out yourself',
     difficultLabel: 'Ask for the job with the failed safety test',
@@ -249,7 +249,7 @@ export const CAREER_WORK_TEMPLATES = {
     skillId: 'reporting', skillLabel: 'Reporting', deadlineMonths: 1,
     variants: [
       { title: 'File a story on the hospital waiting lists', detail: 'Patients are waiting months for operations and the hospital will not comment. Find the people, check the numbers twice, and file a story that is fair and true.', achievement: 'Filed a hospital waiting-list story that was checked, fair and true' },
-      { title: 'Cover a local election on the night', detail: 'Results come in fast, the count is disputed, and your editor wants the story before midnight. Get it right first time — a wrong call on election night does not wash off.', achievement: 'Called a disputed local election right, on the night' }
+      { title: 'Cover a local election on the night', detail: 'Results come in fast, the count is disputed, and your editor wants the story before midnight. Get it right first time, a wrong call on election night does not wash off.', achievement: 'Called a disputed local election right, on the night' }
     ],
     hardLabel: 'Take the investigation yourself',
     difficultLabel: 'Ask for the story the hospital will not comment on',
@@ -305,8 +305,8 @@ function genericTemplate(S) {
     skillLabel: label + ' work',
     deadlineMonths: 2,
     variants: [
-      { title: `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label} job lands on your desk`, detail: `A real piece of ${label} work — the kind ${/^[aeiou]/i.test(job.title || 'person') ? 'an' : 'a'} ${job.title || 'person in this job'} does every week — with a deadline and a name attached to it. Do it well and it is noticed; let it slip and it is noticed too.`, achievement: `Delivered a difficult piece of ${label} work on time` },
-      { title: `A client asks for your ${label} work by name`, detail: `A client has heard of you and wants you on their job, not just anyone in the team. It is a compliment — and a test, because the client will judge you on the result.`, achievement: `Won a client who asked for you by name` }
+      { title: `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label} job lands on your desk`, detail: `A real piece of ${label} work, the kind ${/^[aeiou]/i.test(job.title || 'person') ? 'an' : 'a'} ${job.title || 'person in this job'} does every week, with a deadline and a name attached to it. Do it well and it is noticed; let it slip and it is noticed too.`, achievement: `Delivered a difficult piece of ${label} work on time` },
+      { title: `A client asks for your ${label} work by name`, detail: `A client has heard of you and wants you on their job, not just anyone in the team. It is a compliment, and a test, because the client will judge you on the result.`, achievement: `Won a client who asked for you by name` }
     ],
     hardLabel: 'Take the job yourself',
     difficultLabel: 'Ask for the hardest job going',
@@ -320,8 +320,8 @@ function genericTemplate(S) {
 export function choicesForWork(work) {
   return [
     { id: 'hard', label: work.hardLabel, tradeoff: 'Hard work, real deadline: your evenings for the month. Lands well and your boss notices; slips and your record takes the hit.' },
-    { id: 'corner', label: work.cornerLabel, tradeoff: 'Quick gain now: time back and the job looks done. About a 1-in-3 chance someone checks and finds it — and your boss\'s trust takes the hit.' },
-    { id: 'help', label: work.helpLabel, tradeoff: 'Costs you time this month and a little of your own output — but the team remembers, and the favour comes back when you need it.' },
+    { id: 'corner', label: work.cornerLabel, tradeoff: 'Quick gain now: time back and the job looks done. About a 1-in-3 chance someone checks and finds it, and your boss\'s trust takes the hit.' },
+    { id: 'help', label: work.helpLabel, tradeoff: 'Costs you time this month and a little of your own output. But the team remembers, and the favour comes back when you need it.' },
     { id: 'difficult', label: work.difficultLabel, tradeoff: 'The hardest job going: the biggest upside if it lands, the biggest fall if it does not.' }
   ];
 }
@@ -431,7 +431,7 @@ export function maybeAssignCareerWork(S) {
   const job = S.career.job;
   let work = S.career.currentWork;
   if (work && work.trackId !== job.track) {
-    recordJournal(S, `You left "${work.title}" unfinished when you changed jobs — the new role has its own work.`, 'career');
+    recordJournal(S, `You left "${work.title}" unfinished when you changed jobs, the new role has its own work.`, 'career');
     S.career.currentWork = null;
     work = null;
   }
@@ -461,7 +461,7 @@ function missWork(S, work) {
   S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) + 4, 0, 100);
   /* Status stays 'open': the work is overdue, not gone. It is cleared
      only when the player resolves it, or changes jobs. */
-  recordJournal(S, `The deadline passed on “${work.title}” — it is still sitting on your desk, overdue, and ${boss ? boss.firstName : 'your manager'} noticed. Performance −3, and your manager's respect slipped. Deal with it to get fresh work.`, 'career');
+  recordJournal(S, `The deadline passed on “${work.title}”, it is still sitting on your desk, overdue, and ${boss ? boss.firstName : 'your manager'} noticed. Performance −3, and your manager's respect slipped. Deal with it to get fresh work.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */
@@ -526,7 +526,7 @@ function countTowardPromotion(S, work, outcomeLabel) {
   const st = ensureJobActionState(S);
   if (st) {
     if (!Array.isArray(st.steppedUp)) st.steppedUp = [];
-    st.steppedUp.push({ kind: 'work', label: `${work.title} — ${outcomeLabel}`, year: S.year, month: S.month });
+    st.steppedUp.push({ kind: 'work', label: `${work.title}, ${outcomeLabel}`, year: S.year, month: S.month });
   }
   S.career.workCompletions = (S.career.workCompletions || 0) + 1;
 }
@@ -570,15 +570,15 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
       S.player.vitals.happiness = clamp((S.player.vitals.happiness ?? 60) + 2, 0, 100);
       S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) + 2, 0, 100);
       return finishWork(S, work, 'delivered',
-        `You delivered “${work.title}” — on time, done properly. ${bossName} noticed: performance +4, and a visible win for your record.`);
+        `You delivered “${work.title}”, on time, done properly. ${bossName} noticed: performance +4, and a visible win for your record.`);
     }
     moveParts(S, { perf: -2, quality: -2, managerView: -2 });
     moveBoss(S, { respect: -3 });
     useSkill(S, work.skillId, 2);
-    countTowardPromotion(S, work, 'attempted — it slipped');
+    countTowardPromotion(S, work, 'attempted, it slipped');
     S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) + 4, 0, 100);
     return finishWork(S, work, 'slipped',
-      `You took “${work.title}” on and it slipped — the deadline beat you. Performance −2, and ${bossName} noticed. You still learned from doing it.`);
+      `You took “${work.title}” on and it slipped, the deadline beat you. Performance −2, and ${bossName} noticed. You still learned from doing it.`);
   }
 
   if (choiceId === 'corner') {
@@ -589,7 +589,7 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
       const st = ensureJobActionState(S);
       if (st) st.warnings = (st.warnings || 0) + 1;
       useSkill(S, work.skillId, 0);
-      countTowardPromotion(S, work, 'cut a corner — and got caught');
+      countTowardPromotion(S, work, 'cut a corner, and got caught');
       return finishWork(S, work, 'caught',
         `Someone checked “${work.title}” and found the shortcut. ${bossName}'s trust fell 10 points, respect fell 8, and it went on your record as a warning. The hour you saved cost you far more.`);
     }
@@ -597,7 +597,7 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
     S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) - 2, 0, 100);
     countTowardPromotion(S, work, 'finished fast');
     return finishWork(S, work, 'finished-fast',
-      `You cut the corner on “${work.title}” and nobody checked. It looks done and you got an hour back — but nothing was learned, and the risk is still sitting there.`);
+      `You cut the corner on “${work.title}” and nobody checked. It looks done and you got an hour back. But nothing was learned, and the risk is still sitting there.`);
   }
 
   if (choiceId === 'help') {
@@ -611,8 +611,8 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
     countTowardPromotion(S, work, 'helped a colleague');
     return finishWork(S, work, 'helped',
       helped.length
-        ? `You put your own work aside and covered for ${helped[0].firstName}. It cost you time — performance −1 — but the team noticed: their trust in you rose 8, and ${helped[0].firstName} owes you one.`
-        : `You put your own work aside to help the team. It cost you time — performance −1 — but the team noticed, and the goodwill will come back.`);
+        ? `You put your own work aside and covered for ${helped[0].firstName}. It cost you time, performance −1. But the team noticed: their trust in you rose 8, and ${helped[0].firstName} owes you one.`
+        : `You put your own work aside to help the team. It cost you time, performance −1. But the team noticed, and the goodwill will come back.`);
   }
 
   if (choiceId === 'difficult') {
@@ -627,12 +627,12 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
       countTowardPromotion(S, work, 'won the difficult one');
       S.player.vitals.happiness = clamp((S.player.vitals.happiness ?? 60) + 3, 0, 100);
       return finishWork(S, work, 'won',
-        `You asked for the hardest job going — “${work.title}” — and you landed it. Performance +6, ${bossName}'s respect +7, and a visible win for your record.`);
+        `You asked for the hardest job going, “${work.title}”, and you landed it. Performance +6, ${bossName}'s respect +7, and a visible win for your record.`);
     }
     moveParts(S, { perf: -4, quality: -3, managerView: -4 });
     moveBoss(S, { respect: -5 });
     useSkill(S, work.skillId, 2);
-    countTowardPromotion(S, work, 'took the difficult one — it fell through');
+    countTowardPromotion(S, work, 'took the difficult one, it fell through');
     S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) + 5, 0, 100);
     return finishWork(S, work, 'fell-through',
       `You asked for the hardest job going and “${work.title}” fell through. Performance −4, ${bossName}'s respect −5. A big swing, and this time it missed.`);
@@ -724,7 +724,7 @@ export function renderCareerWorkHtml(S) {
         <div class="item-row"><div class="item-row-main">
           <strong>${esc(work.title)}</strong>
           <span>${esc(work.detail)}</span>
-          <span>Deadline: ${work.overdue ? 'overdue — your boss is waiting on this' : `${work.monthsLeft} month${work.monthsLeft === 1 ? '' : 's'} left`} · Skill: ${esc(skillLabel)} (${skillLevel}%) · ${esc(job.title)} at ${esc(job.employer)}</span>
+          <span>Deadline: ${work.overdue ? 'overdue, your boss is waiting on this' : `${work.monthsLeft} month${work.monthsLeft === 1 ? '' : 's'} left`} · Skill: ${esc(skillLabel)} (${skillLevel}%) · ${esc(job.title)} at ${esc(job.employer)}</span>
         </div></div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
           ${work.choices.map((c) => `
@@ -733,9 +733,9 @@ export function renderCareerWorkHtml(S) {
             <strong>${esc(c.label)}</strong>
           </button>`).join('')}
         </div>` : `
-        <div class="muted">No open piece of work right now — the next one arrives with the new month.</div>`}
-        ${last && last.status === 'done' ? `<div class="muted" style="margin-top:6px">Last finished: ${esc(last.title)} — ${esc(last.outcome)}.</div>` : ''}
+        <div class="muted">No open piece of work right now. The next one arrives with the new month.</div>`}
+        ${last && last.status === 'done' ? `<div class="muted" style="margin-top:6px">Last finished: ${esc(last.title)}, ${esc(last.outcome)}.</div>` : ''}
         ${achievements.length ? `<div style="margin-top:8px"><strong>Visible wins (${S.career.workAchievementCount}):</strong> ${achievements.map((a) => `<div class="muted">· ${esc(a.label)} (${a.year})</div>`).join('')}</div>` : ''}
-        ${skills.length ? `<div class="muted" style="margin-top:6px">Skills that grow by doing: ${skills.map((s) => `${esc(s.label)} ${s.level}%`).join(' · ')} — a skill you never use falls a little every month.</div>` : ''}
+        ${skills.length ? `<div class="muted" style="margin-top:6px">Skills that grow by doing: ${skills.map((s) => `${esc(s.label)} ${s.level}%`).join(' · ')}, a skill you never use falls a little every month.</div>` : ''}
       </div>`;
 }

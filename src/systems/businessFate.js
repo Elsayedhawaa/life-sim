@@ -179,7 +179,7 @@ function rawBankCallScene(S, biz) {
   const loan = getBusinessLoan(S, biz);
   const debt = Math.round(Number(biz.debtLocal) || 0);
   const deadNote = biz.dead === true
-    ? `${biz.name} has closed${biz.deathCause ? ` — ${biz.deathCause}` : ''}. `
+    ? `${biz.name} has closed${biz.deathCause ? `, ${biz.deathCause}` : ''}. `
     : '';
   if (loan) {
     const monthly = Math.round(Number(loan.monthlyPayment) || 0);
@@ -194,10 +194,10 @@ function rawBankCallScene(S, biz) {
       maxPerLife: 1,
       category: 'money',
       title: `The Bank Calls About ${biz.name}`,
-      text: `${deadNote}Your bank's business team is on the phone about the ${biz.name} loan — ${formatMoney(balance, S.country)} still owed, ${formatMoney(monthly, S.country)} a month. "${biz.name} is not covering its payments. We need a plan today — restructure the loan, or pay something now."`,
+      text: `${deadNote}Your bank's business team is on the phone about the ${biz.name} loan, ${formatMoney(balance, S.country)} still owed, ${formatMoney(monthly, S.country)} a month. "${biz.name} is not covering its payments. We need a plan today, restructure the loan, or pay something now."`,
       choices: [
         {
-          label: `Restructure — ${formatMoney(extendedPayment, S.country)}/mo for ${extendedMonths} months`,
+          label: `Restructure, ${formatMoney(extendedPayment, S.country)}/mo for ${extendedMonths} months`,
           available:st=>!getBusinessLoan(st,biz)?.inCollections,
           effect: (st) => {
             const l = getBusinessLoan(st, biz);
@@ -205,11 +205,11 @@ function rawBankCallScene(S, biz) {
             l.monthlyPayment = extendedPayment;
             l.remainingMonths = extendedMonths;
             if (st.money) st.money.creditScore = clamp(Math.round((Number(st.money.creditScore) || 600) - 5), 300, 850);
-            recordJournal(st, `Restructured the ${biz.name} loan — ${formatMoney(l.monthlyPayment, st.country)}/month for ${l.remainingMonths} months at the existing rate. The final payment is capped at the balance; the bank notes the change on your credit file.`, 'money');
+            recordJournal(st, `Restructured the ${biz.name} loan, ${formatMoney(l.monthlyPayment, st.country)}/month for ${l.remainingMonths} months at the existing rate. The final payment is capped at the balance; the bank notes the change on your credit file.`, 'money');
           },
         },
         {
-          label: `${extraPayment >= balance ? 'Clear the loan' : 'Pay extra principal'} — ${formatMoney(extraPayment, S.country)}`,
+          label: `${extraPayment >= balance ? 'Clear the loan' : 'Pay extra principal'}, ${formatMoney(extraPayment, S.country)}`,
           available: (st) => !getBusinessLoan(st,biz)?.inCollections && extraPayment > 0 && (Number(st.money?.cash) || 0) >= extraPayment,
           effect: (st) => {
             const r = payExtraOnBusinessLoan(st, biz, extraPayment);
@@ -221,7 +221,7 @@ function rawBankCallScene(S, biz) {
           },
         },
         {
-          label: 'Decline a plan — keep the current payment schedule',
+          label: 'Decline a plan, keep the current payment schedule',
           effect: (st) => {
             if (st.money) st.money.creditScore = clamp(Math.round((Number(st.money.creditScore) || 600) - 3), 300, 850);
             shiftVitals(st, { stress: 4 });
@@ -244,7 +244,7 @@ function rawBankCallScene(S, biz) {
     text: `${deadNote}Your bank is on the phone about ${biz.name}: ${formatMoney(debt, biz.figuresCurrency||biz.country||S.country)} of unpaid business bills is on the books${(Number(biz.misses) || 0) > 0 ? ` after ${biz.misses} missed month${biz.misses === 1 ? '' : 's'}` : ''}. "The arrears need clearing, or we start collections."`,
     choices: [
       {
-        label: `Clear the arrears now — ${formatMoney(debt, biz.figuresCurrency||biz.country||S.country)}`,
+        label: `Clear the arrears now, ${formatMoney(debt, biz.figuresCurrency||biz.country||S.country)}`,
         available: (st) => (Number(st.money?.cash) || 0) >= Math.round(convertCurrency(Number(biz.debtLocal)||0,biz.figuresCurrency||biz.country||st.country,st.country,st.year)) && (Number(biz.debtLocal) || 0) > 0,
         effect: (st) => {
           const owed = Math.round(Number(biz.debtLocal) || 0);
@@ -252,7 +252,7 @@ function rawBankCallScene(S, biz) {
           walletMove(st, -Math.round(convertCurrency(owed,biz.figuresCurrency||biz.country||st.country,st.country,st.year)), `Cleared ${biz.name} business arrears after the bank's call`, 'bank');
           biz.debtLocal = 0;
           biz.misses = 0;
-          recordJournal(st, `Cleared the ${formatMoney(owed, biz.figuresCurrency||biz.country||st.country)} of arrears on ${biz.name} after the bank's call — the account is clean again.`, 'money');
+          recordJournal(st, `Cleared the ${formatMoney(owed, biz.figuresCurrency||biz.country||st.country)} of arrears on ${biz.name} after the bank's call, the account is clean again.`, 'money');
         },
       },
       {
@@ -280,7 +280,7 @@ function rawSpouseReactionScene(S, biz, spouse) {
     ? ` It lost ${formatMoney(Math.abs(biz.lastPL.net), S.country)} last month alone.`
     : '';
   const deadNote = biz.dead === true
-    ? `${biz.name} has closed${biz.deathCause ? ` — ${biz.deathCause}` : ''} — and the income it brought in is gone.`
+    ? `${biz.name} has closed${biz.deathCause ? `, ${biz.deathCause}` : ''}, and the income it brought in is gone.`
     : `${biz.name} has lost money ${Number(biz.monthsLosing) || 0} month${(Number(biz.monthsLosing) || 0) === 1 ? '' : 's'} in a row.${lost}`;
   if (affection >= 55) {
     /* Support: a strong relationship holds — and the spouse helps cut
@@ -291,15 +291,15 @@ function rawSpouseReactionScene(S, biz, spouse) {
       maxPerLife: 1,
       category: 'relationship',
       title: `${first} Worries About ${biz.name}`,
-      text: `${deadNote} ${first} sits down with you after dinner. "I know this hurts. We will get through it — but we have to stop the bleeding. Let us go through the costs together and cut what we can."`,
+      text: `${deadNote} ${first} sits down with you after dinner. "I know this hurts. We will get through it, but we have to stop the bleeding. Let us go through the costs together and cut what we can."`,
       choices: [
         {
-          label: 'Cut costs together — trim the business by 5%',
+          label: 'Cut costs together, trim the business by 5%',
           effect: (st) => {
             biz.monthlyCost = Math.max(1, Math.round((Number(biz.monthlyCost) || 0) * 0.95));
             shiftAffection(spouse, 5);
             shiftVitals(st, { stress: -5 });
-            recordJournal(st, `${first} sat down with the ${biz.name} books and helped cut the monthly costs by 5% — the business is leaner, and you faced it together.`, 'relationship');
+            recordJournal(st, `${first} sat down with the ${biz.name} books and helped cut the monthly costs by 5%. The business is leaner, and you faced it together.`, 'relationship');
           },
         },
         {
@@ -307,7 +307,7 @@ function rawSpouseReactionScene(S, biz, spouse) {
           effect: (st) => {
             shiftAffection(spouse, -4);
             shiftVitals(st, { stress: 4 });
-            recordJournal(st, `Told ${first} you would handle ${biz.name} alone. They backed off — but the worry did not go away.`, 'relationship');
+            recordJournal(st, `Told ${first} you would handle ${biz.name} alone. They backed off, but the worry did not go away.`, 'relationship');
           },
         },
       ],
@@ -320,7 +320,7 @@ function rawSpouseReactionScene(S, biz, spouse) {
     maxPerLife: 1,
     category: 'relationship',
     title: `A Row About ${biz.name}`,
-    text: `${deadNote} ${first} does not hide it any more. "We are paying for a business that does not pay us. How much longer? I need to know there is a plan — not just hope."`,
+    text: `${deadNote} ${first} does not hide it any more. "We are paying for a business that does not pay us. How much longer? I need to know there is a plan, not just hope."`,
     choices: [
       {
         label: 'Apologise and make a plan together',
@@ -328,15 +328,15 @@ function rawSpouseReactionScene(S, biz, spouse) {
           biz.monthlyCost = Math.max(1, Math.round((Number(biz.monthlyCost) || 0) * 0.97));
           shiftAffection(spouse, 6);
           shiftVitals(st, { stress: -3 });
-          recordJournal(st, `Apologised to ${first} about ${biz.name} and made a real plan together — costs trimmed by 3%, and the row ended in a plan instead of silence.`, 'relationship');
+          recordJournal(st, `Apologised to ${first} about ${biz.name} and made a real plan together. Costs trimmed by 3%, and the row ended in a plan instead of silence.`, 'relationship');
         },
       },
       {
-        label: "Row back — it's your business, not theirs",
+        label: "Row back, it's your business, not theirs",
         effect: (st) => {
           shiftAffection(spouse, -10);
           shiftVitals(st, { stress: 8, happiness: -5 });
-          recordJournal(st, `Rowed with ${first} about ${biz.name} and told them it was your business, not theirs. The money is still lost — and now the evening is lost too.`, 'relationship');
+          recordJournal(st, `Rowed with ${first} about ${biz.name} and told them it was your business, not theirs. The money is still lost, and now the evening is lost too.`, 'relationship');
         },
       },
     ],
@@ -393,7 +393,7 @@ function rawFriendJobScene(S, biz, friend, savedOffer=null) {
   const fname = personName(friend, 'A friend');
   const first = fname.split(' ')[0];
   const deadNote = biz.dead === true
-    ? `${biz.name} is finished${biz.deathCause ? ` — ${biz.deathCause}` : ''} — and ${first} knows it.`
+    ? `${biz.name} is finished${biz.deathCause ? `, ${biz.deathCause}` : ''}, and ${first} knows it.`
     : `${biz.name} is bleeding money, and ${first} has watched it happen.`;
   return {
     key: `fate_friendjob_${biz.id}`,
@@ -401,20 +401,20 @@ function rawFriendJobScene(S, biz, friend, savedOffer=null) {
     maxPerLife: 1,
     category: 'career',
     title: `${first} Offers You a Job`,
-    text: `${deadNote} ${first} calls: "Come and work with me at ${offer.employerLabel} — ${offer.title}, ${formatMoney(offer.monthlyGross, S.country)} a month. You still need the right qualifications and permission to work. The offer stands until the end of the month."`,
+    text: `${deadNote} ${first} calls: "Come and work with me at ${offer.employerLabel}, ${offer.title}, ${formatMoney(offer.monthlyGross, S.country)} a month. You still need the right qualifications and permission to work. The offer stands until the end of the month."`,
     choices: [
       {
-        label: `Take the job — ${offer.title}, ${formatMoney(offer.monthlyGross, S.country)}/mo`,
+        label: `Take the job, ${offer.title}, ${formatMoney(offer.monthlyGross, S.country)}/mo`,
         available:st=>checkJobApplication(st,friendJobApplication(st,offer)).ok,
         lockReason:st=>checkJobApplication(st,friendJobApplication(st,offer)).msg||'You do not meet the requirements for this job yet.',
         effect: (st) => {
           const application=friendJobApplication(st,offer);const gate=checkJobApplication(st,application);if(!gate.ok)return {ok:false};hireIntoJob(st,application,gate.workAuth);
           shiftVitals(st, { stress: -6 });
-          recordJournal(st, `Took the ${offer.title} job ${first} offered at ${offer.employerLabel} (${formatMoney(offer.monthlyGross, st.country)}/month) while ${biz.name} ${biz.dead === true ? 'is closed' : 'struggles'} — steady pay again, from next month's settlement.`, 'career');
+          recordJournal(st, `Took the ${offer.title} job ${first} offered at ${offer.employerLabel} (${formatMoney(offer.monthlyGross, st.country)}/month) while ${biz.name} ${biz.dead === true ? 'is closed' : 'struggles'}, steady pay again, from next month's settlement.`, 'career');
         },
       },
       {
-        label: biz.dead === true ? 'Turn it down — you keep looking on your own terms' : 'Turn it down — you stay with the business',
+        label: biz.dead === true ? 'Turn it down, you keep looking on your own terms' : 'Turn it down, you stay with the business',
         effect: (st) => {
           shiftAffection(friend, 2);
           shiftVitals(st, { stress: -2 });
@@ -441,10 +441,10 @@ function rawBiggerHouseScene(S, biz, spouse) {
     maxPerLife: 1,
     category: 'relationship',
     title: `${first} Wants a Bigger House`,
-    text: `${biz.name} is doing real money now.${profit} ${first} has been looking at bigger places — more room, a better street. "We can finally afford it. Let us start looking — properly, this time."`,
+    text: `${biz.name} is doing real money now.${profit} ${first} has been looking at bigger places. More room, a better street. "We can finally afford it. Let us start looking, properly, this time."`,
     choices: [
       {
-        label: 'Agree — start looking for a bigger place',
+        label: 'Agree, start looking for a bigger place',
         effect: (st) => {
           shiftAffection(spouse, 8);
           shiftVitals(st, { happiness: 4 });
@@ -453,15 +453,15 @@ function rawBiggerHouseScene(S, biz, spouse) {
              household is hunting for a bigger home, for which
              business, and since when. */
           st.fateHouseHunt = { bizId: biz.id, bizName: biz.name, year: st.year, month: st.month };
-          recordJournal(st, `Agreed with ${first} to start looking for a bigger house — ${biz.name} is earning enough to afford it now.`, 'relationship');
+          recordJournal(st, `Agreed with ${first} to start looking for a bigger house, ${biz.name} is earning enough to afford it now.`, 'relationship');
         },
       },
       {
-        label: 'Not yet — the money stays in the business',
+        label: 'Not yet, the money stays in the business',
         effect: (st) => {
           shiftAffection(spouse, -4);
           shiftVitals(st, { stress: -2 });
-          recordJournal(st, `Told ${first} the ${biz.name} money stays in the business for now — no bigger house yet. They understand, but they are disappointed.`, 'relationship');
+          recordJournal(st, `Told ${first} the ${biz.name} money stays in the business for now. No bigger house yet. They understand, but they are disappointed.`, 'relationship');
         },
       },
     ],
@@ -494,10 +494,10 @@ function rawBiggerLoanScene(S, biz) {
     maxPerLife: 1,
     category: 'money',
     title: `The Bank Offers ${biz.name} a Bigger Loan`,
-    text: `${biz.name} is trading well, and the bank has noticed. They offer ${formatMoney(amount, S.country)} to grow — ${terms.source}, ${formatMoney(terms.monthlyPayment, S.country)} a month for ${terms.termYears} years. The money lands in your account the moment you sign.`,
+    text: `${biz.name} is trading well, and the bank has noticed. They offer ${formatMoney(amount, S.country)} to grow, ${terms.source}, ${formatMoney(terms.monthlyPayment, S.country)} a month for ${terms.termYears} years. The money lands in your account the moment you sign.`,
     choices: [
       {
-        label: `Take it — ${formatMoney(amount, S.country)} at ${formatMoney(terms.monthlyPayment, S.country)}/mo`,
+        label: `Take it, ${formatMoney(amount, S.country)} at ${formatMoney(terms.monthlyPayment, S.country)}/mo`,
         effect: (st) => {
           const r = takeBusinessLoan(st, biz, amount);
           if (!r.ok) {
@@ -507,9 +507,9 @@ function rawBiggerLoanScene(S, biz) {
         },
       },
       {
-        label: 'Turn it down — grow on your own money',
+        label: 'Turn it down, grow on your own money',
         effect: (st) => {
-          recordJournal(st, `Turned down the bank's ${formatMoney(amount, st.country)} growth loan for ${biz.name} — the business grows on its own money, not borrowed money.`, 'money');
+          recordJournal(st, `Turned down the bank's ${formatMoney(amount, st.country)} growth loan for ${biz.name}, the business grows on its own money, not borrowed money.`, 'money');
         },
       },
     ],
@@ -527,21 +527,21 @@ function rawRivalScene(S, biz) {
     maxPerLife: 1,
     category: 'business',
     title: `A Rival Copies ${biz.name}`,
-    text: `A copycat has opened two streets away from ${biz.name} — same look, same prices, undercutting you by a little on everything. Your regulars have noticed, and so have you. What do you do?`,
+    text: `A copycat has opened two streets away from ${biz.name}, same look, same prices, undercutting you by a little on everything. Your regulars have noticed, and so have you. What do you do?`,
     choices: [
       {
         label: 'Cut prices to hold your customers (−8% revenue, +3% repeat customers)',
         effect: (st) => {
           biz.monthlyRev = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * 0.92));
           biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) + 0.03, 0, 1);
-          recordJournal(st, `Cut prices at ${biz.name} to hold customers against the copycat — revenue down 8%, but more customers come back.`, 'business');
+          recordJournal(st, `Cut prices at ${biz.name} to hold customers against the copycat. Revenue down 8%, but more customers come back.`, 'business');
         },
       },
       {
-        label: 'Hold your prices — your regulars will stay (−4% repeat customers)',
+        label: 'Hold your prices, your regulars will stay (−4% repeat customers)',
         effect: (st) => {
           biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) - 0.04, 0, 1);
-          recordJournal(st, `Held prices at ${biz.name} while the copycat undercuts you — the margin stays, but some regulars drift to the cheaper shop.`, 'business');
+          recordJournal(st, `Held prices at ${biz.name} while the copycat undercuts you, the margin stays, but some regulars drift to the cheaper shop.`, 'business');
         },
       },
     ],
@@ -566,7 +566,7 @@ export function checkBusinessFate(S) {
 
   for (const biz of list) {
     if (report.fired.length >= FATE_MAX_SCENES_PER_CALL) break;
-    if (!biz) continue; /* Branches included: a branch is its own business record with its own P&L and loan, so its fate fires its own scenes, named for the branch ("Parent — City"). */
+    if (!biz) continue; /* Branches included: a branch is its own business record with its own P&L and loan, so its fate fires its own scenes, named for the branch ("Parent: City"). */
     if (firedThisMonth(S, biz)) continue;
 
     if (isFailingBusiness(S, biz)) {
@@ -597,7 +597,7 @@ export function checkBusinessFate(S) {
           report.skipped.push({ kind, bizId: biz.id, reason: 'queue refused (already queued, or cap)' });
         }
       } else {
-        report.skipped.push({ bizId: biz.id, reason: 'no failing consequence available (no loan/debt, no spouse, no friend — or all fired)' });
+        report.skipped.push({ bizId: biz.id, reason: 'no failing consequence available (no loan/debt, no spouse, no friend, or all fired)' });
       }
       continue;
     }

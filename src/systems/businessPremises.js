@@ -213,7 +213,7 @@ export const COMMERCIAL_PREMISES_TYPES = [
   {
     id: 'comm_stall', kind: 'stall', label: 'Market Stall',
     areaM2: 6, rentUsd2026: 120, valueUsd2026: 9000,
-    desc: 'A pitch in the local market — cheap, busy, and weather-dependent.',
+    desc: 'A pitch in the local market. Cheap, busy, and weather-dependent.',
   },
   {
     id: 'comm_shop', kind: 'shop', label: 'Small Shop',
@@ -223,7 +223,7 @@ export const COMMERCIAL_PREMISES_TYPES = [
   {
     id: 'comm_office', kind: 'office', label: 'Small Office',
     areaM2: 60, rentUsd2026: 450, valueUsd2026: 130000,
-    desc: 'A plain office floor — desks, a door, and a sign outside.',
+    desc: 'A plain office floor, desks, a door, and a sign outside.',
   },
   {
     id: 'comm_workshop', kind: 'workshop', label: 'Workshop / Warehouse',
@@ -283,7 +283,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
       monthlyRentLocal: 0,
       valueLocal: Math.round(convertCurrency(Number(pr.valueLocal||0),S.country,figuresCurrency,S.year)),
       conditionPct: Number(pr.conditionPct ?? 100),
-      desc: 'A property you already own — no rent, and its condition is the shop’s condition.',
+      desc: 'A property you already own, no rent, and its condition is the shop’s condition.',
       propId: pr.id,
     });
   }
@@ -309,22 +309,22 @@ export function rentBusinessPremises(S, biz, unitId) {
   const unit = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country).find((u) => u.unitId === unitId);
   if (!unit) return { ok: false, msg: 'That unit is not available here.' };
   if (unit.city && biz.city && unit.city !== biz.city) {
-    return { ok: false, msg: `That unit is in ${unit.city} — ${biz.name} trades in ${biz.city}. A business rents premises in its own city.` };
+    return { ok: false, msg: `That unit is in ${unit.city}, ${biz.name} trades in ${biz.city}. A business rents premises in its own city.` };
   }
   if (unit.kind === 'owned') {
     const prop = (S.housing.properties || []).find((p) => p.id === unit.propId);
     if (!prop) return { ok: false, msg: 'You no longer own that property.' };
     if (prop.country !== biz.country) {
-      return { ok: false, msg: `${biz.name} trades in ${getCountry(biz.country).name} — this property is in ${getCountry(prop.country).name}.` };
+      return { ok: false, msg: `${biz.name} trades in ${getCountry(biz.country).name}, this property is in ${getCountry(prop.country).name}.` };
     }
   }
   const rentCharge=Math.round(convertCurrency(unit.monthlyRentLocal,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if (unit.kind === 'rented' && S.money.cash < rentCharge) {
-    return { ok: false, msg: `The first month's rent is ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} — you have ${formatMoney(S.money.cash, S.country)}.` };
+    return { ok: false, msg: `The first month's rent is ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)}, you have ${formatMoney(S.money.cash, S.country)}.` };
   }
   const oldLabel = biz.premises ? biz.premises.label : null;
   if (unit.kind === 'rented') {
-    walletMove(S, -rentCharge, `First month's rent — ${unit.label} for ${biz.name}`, 'business');
+    walletMove(S, -rentCharge, `First month's rent, ${unit.label} for ${biz.name}`, 'business');
   }
   biz.premises = {
     kind: unit.kind,
@@ -347,8 +347,8 @@ export function rentBusinessPremises(S, biz, unitId) {
   return {
     ok: true,
     msg: unit.kind === 'rented'
-      ? `${biz.name} is now in ${unit.label} — ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month, charged every month from the P&L.`
-      : `${biz.name} now trades from ${unit.label} — no rent, you own it.`,
+      ? `${biz.name} is now in ${unit.label}, ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month, charged every month from the P&L.`
+      : `${biz.name} now trades from ${unit.label}, no rent, you own it.`,
   };
 }
 
@@ -378,9 +378,9 @@ export function setBusinessHomePremises(S, biz) {
   let cutNote = '';
   if (wasLevel > businessLevelCap(biz)) {
     biz.level = businessLevelCap(biz);
-    cutNote = ` It was level ${wasLevel} — a home business caps at level ${businessLevelCap(biz)}, so it is cut back to a small operation.`;
+    cutNote = ` It was level ${wasLevel}, a home business caps at level ${businessLevelCap(biz)}, so it is cut back to a small operation.`;
   }
-  recordJournal(S, `${biz.name} now runs from home — no rent, but a home business earns less and cannot grow past level 2.${cutNote}`, 'business');
+  recordJournal(S, `${biz.name} now runs from home, no rent, but a home business earns less and cannot grow past level 2.${cutNote}`, 'business');
   return {
     ok: true,
     msg: `${biz.name} now runs from home: no rent, revenue x0.8, level capped at 2.${cutNote}`,
@@ -402,14 +402,14 @@ export function repairCostLocal(S, biz) {
 export function repairBusinessPremises(S, biz) {
   ensureExtendedState(S);
   if (!biz) return { ok: false, msg: 'No business to repair.' };
-  if (!biz.premises) return { ok: false, msg: `${biz.name} has no premises to repair — rent a unit or run it from home first.` };
+  if (!biz.premises) return { ok: false, msg: `${biz.name} has no premises to repair, rent a unit or run it from home first.` };
   if (biz.premises.kind === 'home') return { ok: false, msg: 'A home business has no commercial premises to repair.' };
   const cond = Number(biz.premises.conditionPct ?? 100);
   if (cond >= 95) return { ok: false, msg: `${biz.premises.label} is already in good shape (${Math.round(cond)}%).` };
   const cost = repairCostLocal(S, biz);
   const charge = Math.round(convertCurrency(cost,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if (S.money.cash < charge) {
-    return { ok: false, msg: `Repairing ${biz.premises.label} from ${Math.round(cond)}% to 100% costs ${formatMoney(cost, biz.figuresCurrency||biz.country||S.country)} — you have ${formatMoney(S.money.cash, S.country)}.` };
+    return { ok: false, msg: `Repairing ${biz.premises.label} from ${Math.round(cond)}% to 100% costs ${formatMoney(cost, biz.figuresCurrency||biz.country||S.country)}, you have ${formatMoney(S.money.cash, S.country)}.` };
   }
   walletMove(S, -charge, `Repairs at ${biz.premises.label} for ${biz.name}`, 'business');
   biz.premises.conditionPct = 100;
@@ -420,7 +420,7 @@ export function repairBusinessPremises(S, biz) {
     const prop = (S.housing.properties || []).find((p) => p.id === propId);
     if (prop) prop.conditionPct = Math.max(Number(prop.conditionPct ?? 0), 100);
   }
-  recordJournal(S, `You paid ${formatMoney(cost, biz.figuresCurrency||biz.country||S.country)} to repair ${biz.premises.label} for ${biz.name} — condition back to 100%.`, 'business');
+  recordJournal(S, `You paid ${formatMoney(cost, biz.figuresCurrency||biz.country||S.country)} to repair ${biz.premises.label} for ${biz.name}, condition back to 100%.`, 'business');
   return { ok: true, msg: `${biz.premises.label} repaired to 100% for ${formatMoney(cost, biz.figuresCurrency||biz.country||S.country)}.` };
 }
 
@@ -458,7 +458,7 @@ export function reviewBusinessRent(S, biz) {
     return { ok: true, msg: `The landlord already proposed ${formatMoney(p.newRentLocal, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(biz.premises.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)}). Accept it on the business card, or decline it.` };
   }
   if (!rentReviewDue(S, biz)) {
-    return { ok: false, msg: `The lease on ${biz.premises.label} is not up for review yet — it renews yearly.` };
+    return { ok: false, msg: `The lease on ${biz.premises.label} is not up for review yet, it renews yearly.` };
   }
   const oldRent = Number(biz.premises.monthlyRentLocal || 0);
   const pct = randInt(S, -5, 20);
@@ -467,7 +467,7 @@ export function reviewBusinessRent(S, biz) {
   recordJournal(S, `The landlord of ${biz.premises.label} proposed a new rent for ${biz.name}: ${formatMoney(newRent, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}). You have not accepted it yet.`, 'business');
   return {
     ok: true,
-    msg: `Rent review: the landlord wants ${formatMoney(newRent, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}, ${pct >= 0 ? '+' : ''}${pct}%). Nothing changes until you accept — the old rent is still what is charged.`,
+    msg: `Rent review: the landlord wants ${formatMoney(newRent, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}, ${pct >= 0 ? '+' : ''}${pct}%). Nothing changes until you accept, the old rent is still what is charged.`,
   };
 }
 
@@ -489,7 +489,7 @@ export function acceptBusinessRentReview(S, biz) {
   recordJournal(S, `You accepted the new rent for ${biz.name}: ${formatMoney(p.newRentLocal, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}). That is the rent the business will be charged from next month.`, 'business');
   return {
     ok: true,
-    msg: `Accepted: rent is now ${formatMoney(p.newRentLocal, biz.figuresCurrency||biz.country||S.country)} a month — that is the rent charged from next month, not the old ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}.`,
+    msg: `Accepted: rent is now ${formatMoney(p.newRentLocal, biz.figuresCurrency||biz.country||S.country)} a month, that is the rent charged from next month, not the old ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}.`,
   };
 }
 
@@ -501,8 +501,8 @@ export function declineBusinessRentReview(S, biz) {
   }
   biz.premises.pendingReview = null;
   biz.premises.leaseMonthsLeft = 3;
-  recordJournal(S, `You turned down the landlord's new rent for ${biz.name}. The old rent stands for 3 more months — then you must move out or agree a new rent.`, 'business');
-  return { ok: true, msg: 'Declined. The old rent stands for 3 more months — then you must move out or agree a new rent.' };
+  recordJournal(S, `You turned down the landlord's new rent for ${biz.name}. The old rent stands for 3 more months. Then you must move out or agree a new rent.`, 'business');
+  return { ok: true, msg: 'Declined. The old rent stands for 3 more months. Then you must move out or agree a new rent.' };
 }
 
 /* --------------------------------------------------------------------------
@@ -530,14 +530,14 @@ export function renderBusinessPremisesSection(S, biz) {
   const due = p ? rentReviewDue(S, biz) : false;
   const pending = p && p.pendingReview ? p.pendingReview : null;
 
-  const current = !p ? `<span class="muted">No premises yet — the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
+  const current = !p ? `<span class="muted">No premises yet, the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
     : p.kind === 'home'
       ? `<span><strong>Run from home</strong> · No rent · Revenue x0.8</span>`
-      : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'Owned — no rent'} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
+      : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'Owned, no rent'} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
   return `
     <div class="card" style="margin-top:8px">
-      <div class="section-head"><h4>Premises — ${esc(biz.name)}</h4></div>
+      <div class="section-head"><h4>Premises, ${esc(biz.name)}</h4></div>
       <div class="item-row"><div class="item-row-main">${current}</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
           ${p && p.kind !== 'home' && repairCost > 0 ? `<button class="btn btn-sm" data-action="biz-premises-repair" data-biz="${esc(biz.id)}">Repair (${esc(formatMoney(repairCost, biz.figuresCurrency||biz.country||S.country))})</button>` : ''}
@@ -548,14 +548,14 @@ export function renderBusinessPremisesSection(S, biz) {
           ${!p || p.kind !== 'home' ? `<button class="btn btn-sm" data-action="biz-premises-home" data-biz="${esc(biz.id)}">Run from home (no rent, x0.8 revenue)</button>` : ''}
         </div>
       </div>
-      ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="mono">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept — the old rent is still charged.</p>` : ''}
+      ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="mono">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept, the old rent is still charged.</p>` : ''}
       <div style="margin-top:6px">
         <strong style="font-size:0.82rem">Rent a unit in ${esc(biz.city || S.city)}:</strong>
         ${units.map((u) => `
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(u.label)}</strong>
-              <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(u.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'No rent — you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
+              <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(u.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
             </div>
             <button class="btn btn-sm ${(p && p.unitId === u.unitId) ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${(p && p.unitId === u.unitId) ? 'disabled' : ''}>${(p && p.unitId === u.unitId) ? '✓ In use' : (u.kind === 'rented' ? 'Rent this unit' : 'Use this property')}</button>
           </div>`).join('')}

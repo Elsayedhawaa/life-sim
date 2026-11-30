@@ -79,7 +79,7 @@ export const GULF_SPONSOR_ARCHETYPES = {
     grantsTransferNocChance: 0.70,
     grantsExitReentryChance: 0.75,
     withholdsPassport: false,
-    desc: 'Illegal paper sponsorship: no salary paid—you hustle freelance cash work under inspection risk.'
+    desc: 'Illegal paper sponsorship: no salary paid, you hustle freelance cash work under inspection risk.'
   }
 };
 
@@ -299,7 +299,7 @@ export const MARRIAGE_PROFILES = {
     hasMahr: true,
     mahrPrompt2026: { modest: 25000, standard: 75000, generous: 200000 },
     mahrDeferred2026: { modest: 60000, standard: 150000, generous: 400000 },
-    hasQaimaList: true, // قائمة المنقولات الزوجية — Bride's furnishings contract enforceable in court
+    hasQaimaList: true, // قائمة المنقولات الزوجية: Bride's furnishings contract enforceable in court
     gehazBrideSharePct: 0.40,
     housingExpectation: 'owned_or_long_lease',
     khulaAvailableFromYear: 2000, // Law No. 1 of 2000
@@ -525,7 +525,7 @@ const WL_NO_FAULT_DIVORCE_YEAR = {
   bra: 1977, // Divorce Act (Lei 6.515/1977)
   ind: 1976, // mutual-consent divorce, Hindu Marriage Act amendment 1976
   che: 2000, // new divorce law, 2000
-  swe: 1974, // Marriage Code 1973, in force 1974 — divorce on either spouse's request, no fault
+  swe: 1974, // Marriage Code 1973, in force 1974. Divorce on either spouse's request, no fault
   tur: 2002 // Civil Code art. 166 (Law 4721, 2002) — irretrievable breakdown
 };
 

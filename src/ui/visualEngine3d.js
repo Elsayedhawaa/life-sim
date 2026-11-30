@@ -231,7 +231,7 @@ const A101_SCHEMATICS = {
   studio: [
     {
       code: 'A-101',
-      title: 'URBAN STUDIO RESIDENCE — ARCHITECTURAL PLAN',
+      title: 'URBAN STUDIO RESIDENCE: ARCHITECTURAL PLAN',
       dimsMm: ['8,400', '7,200'],
       baysX: [['A', 150], ['B', 350], ['C', 570]],
       baysY: [['1', 110], ['2', 265], ['3', 420]],
@@ -250,7 +250,7 @@ const A101_SCHEMATICS = {
   apartment: [
     {
       code: 'A-101',
-      title: '3-BEDROOM APARTMENT — FLOOR PLAN (SALAMLIK / HARAMLIK ZONING)',
+      title: '3-BEDROOM APARTMENT: FLOOR PLAN (SALAMLIK / HARAMLIK ZONING)',
       dimsMm: ['14,800', '10,600'],
       baysX: [['A', 84], ['B', 260], ['C', 416], ['D', 554], ['E', 684]],
       baysY: [['1', 92], ['2', 238], ['3', 292], ['4', 428]],
@@ -273,7 +273,7 @@ const A101_SCHEMATICS = {
   duplex: [
     {
       code: 'A-101',
-      title: 'DOUBLE-HEIGHT DUPLEX — LOWER LEVEL (RECEPTION & SERVICE)',
+      title: 'DOUBLE-HEIGHT DUPLEX: LOWER LEVEL (RECEPTION & SERVICE)',
       dimsMm: ['15,200', '11,000'],
       baysX: [['A', 84], ['B', 294], ['C', 464], ['D', 684]],
       baysY: [['1', 92], ['2', 248], ['3', 428]],
@@ -291,7 +291,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-102',
-      title: 'DOUBLE-HEIGHT DUPLEX — UPPER LEVEL (MEZZANINE & SUITES)',
+      title: 'DOUBLE-HEIGHT DUPLEX: UPPER LEVEL (MEZZANINE & SUITES)',
       dimsMm: ['15,200', '11,000'],
       baysX: [['A', 84], ['B', 294], ['C', 464], ['D', 684]],
       baysY: [['1', 92], ['2', 248], ['3', 428]],
@@ -311,7 +311,7 @@ const A101_SCHEMATICS = {
   penthouse: [
     {
       code: 'A-101',
-      title: 'SKY PENTHOUSE PAVILION — PANORAMIC WRAPAROUND TERRACE PLAN',
+      title: 'SKY PENTHOUSE PAVILION: PANORAMIC WRAPAROUND TERRACE PLAN',
       dimsMm: ['18,400', '12,600'],
       baysX: [['A', 84], ['B', 240], ['C', 440], ['D', 684]],
       baysY: [['1', 92], ['2', 246], ['3', 392]],
@@ -330,7 +330,7 @@ const A101_SCHEMATICS = {
   townhouse: [
     {
       code: 'A-101',
-      title: 'ROW TOWNHOUSE — GROUND FLOOR (COURTYARD & LIVING)',
+      title: 'ROW TOWNHOUSE: GROUND FLOOR (COURTYARD & LIVING)',
       dimsMm: ['9,600', '14,200'],
       baysX: [['A', 134], ['B', 334], ['C', 520], ['D', 634]],
       baysY: [['1', 92], ['2', 246], ['3', 424]],
@@ -347,7 +347,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-102',
-      title: 'ROW TOWNHOUSE — FIRST FLOOR (3 BEDROOM SUITES)',
+      title: 'ROW TOWNHOUSE: FIRST FLOOR (3 BEDROOM SUITES)',
       dimsMm: ['9,600', '14,200'],
       baysX: [['A', 134], ['B', 334], ['C', 520], ['D', 634]],
       baysY: [['1', 92], ['2', 246], ['3', 424]],
@@ -364,7 +364,7 @@ const A101_SCHEMATICS = {
   twin_house: [
     {
       code: 'A-101',
-      title: 'SEMI-DETACHED TWIN VILLA — GROUND FLOOR (PARTY WALL ON AXIS A)',
+      title: 'SEMI-DETACHED TWIN VILLA: GROUND FLOOR (PARTY WALL ON AXIS A)',
       dimsMm: ['13,800', '12,400'],
       baysX: [['A', 94], ['B', 284], ['C', 484], ['D', 684]],
       baysY: [['1', 92], ['2', 252], ['3', 424]],
@@ -381,7 +381,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-102',
-      title: 'SEMI-DETACHED TWIN VILLA — FIRST FLOOR (FAMILY LIVING & SUITES)',
+      title: 'SEMI-DETACHED TWIN VILLA: FIRST FLOOR (FAMILY LIVING & SUITES)',
       dimsMm: ['13,800', '12,400'],
       baysX: [['A', 94], ['B', 284], ['C', 484], ['D', 684]],
       baysY: [['1', 92], ['2', 252], ['3', 424]],
@@ -399,7 +399,7 @@ const A101_SCHEMATICS = {
   villa: [
     {
       code: 'A-101',
-      title: 'STANDALONE COMPOUND VILLA — GROUND FLOOR (MAJLIS, SALAMLIK & POOL)',
+      title: 'STANDALONE COMPOUND VILLA: GROUND FLOOR (MAJLIS, SALAMLIK & POOL)',
       dimsMm: ['18,600', '14,400'],
       baysX: [['A', 76], ['B', 246], ['C', 456], ['D', 576], ['E', 692]],
       baysY: [['1', 88], ['2', 236], ['3', 290], ['4', 418]],
@@ -418,7 +418,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-102',
-      title: 'STANDALONE COMPOUND VILLA — FIRST FLOOR (4 ENSUITE BEDROOM WINGS)',
+      title: 'STANDALONE COMPOUND VILLA: FIRST FLOOR (4 ENSUITE BEDROOM WINGS)',
       dimsMm: ['18,600', '14,400'],
       baysX: [['A', 76], ['B', 246], ['C', 456], ['D', 576], ['E', 692]],
       baysY: [['1', 88], ['2', 236], ['3', 290], ['4', 418]],
@@ -436,7 +436,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-103',
-      title: 'STANDALONE COMPOUND VILLA — ROOF PENTHOUSE, SKY PERGOLA & SOLAR DECK',
+      title: 'STANDALONE COMPOUND VILLA: ROOF PENTHOUSE, SKY PERGOLA & SOLAR DECK',
       dimsMm: ['18,600', '14,400'],
       baysX: [['A', 76], ['B', 246], ['C', 456], ['D', 576], ['E', 692]],
       baysY: [['1', 88], ['2', 236], ['3', 418]],
@@ -452,7 +452,7 @@ const A101_SCHEMATICS = {
   chalet: [
     {
       code: 'A-101',
-      title: 'COASTAL LAGOON / SEAFRONT CHALET — ARCHITECTURAL DECK PLAN',
+      title: 'COASTAL LAGOON / SEAFRONT CHALET: ARCHITECTURAL DECK PLAN',
       dimsMm: ['13,200', '9,800'],
       baysX: [['A', 104], ['B', 304], ['C', 484], ['D', 664]],
       baysY: [['1', 96], ['2', 248], ['3', 396]],
@@ -471,7 +471,7 @@ const A101_SCHEMATICS = {
   mansion: [
     {
       code: 'A-101',
-      title: 'PALATIAL AMBASSADORIAL ESTATE — SYMMETRICAL COURTYARD GROUND PLAN',
+      title: 'PALATIAL AMBASSADORIAL ESTATE: SYMMETRICAL COURTYARD GROUND PLAN',
       dimsMm: ['28,500', '19,200'],
       baysX: [['A', 68], ['B', 218], ['C', 384], ['D', 550], ['E', 700]],
       baysY: [['1', 86], ['2', 230], ['3', 284], ['4', 414]],
@@ -489,7 +489,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-102',
-      title: 'PALATIAL AMBASSADORIAL ESTATE — UPPER ROYAL SUITES & CINEMA WING',
+      title: 'PALATIAL AMBASSADORIAL ESTATE: UPPER ROYAL SUITES & CINEMA WING',
       dimsMm: ['28,500', '19,200'],
       baysX: [['A', 68], ['B', 218], ['C', 384], ['D', 550], ['E', 700]],
       baysY: [['1', 86], ['2', 230], ['3', 284], ['4', 414]],
@@ -506,7 +506,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-103',
-      title: 'PALATIAL AMBASSADORIAL ESTATE — ROOF BELVEDERE, HELIPAD & SOLAR DECK',
+      title: 'PALATIAL AMBASSADORIAL ESTATE: ROOF BELVEDERE, HELIPAD & SOLAR DECK',
       dimsMm: ['28,500', '19,200'],
       baysX: [['A', 68], ['B', 218], ['C', 384], ['D', 550], ['E', 700]],
       baysY: [['1', 86], ['2', 230], ['3', 414]],
@@ -522,7 +522,7 @@ const A101_SCHEMATICS = {
   commercial: [
     {
       code: 'A-101',
-      title: 'COMMERCIAL FLAGSHIP SHOWROOM / CLINIC — LEASEHOLD FIT-OUT PLAN',
+      title: 'COMMERCIAL FLAGSHIP SHOWROOM / CLINIC: LEASEHOLD FIT-OUT PLAN',
       dimsMm: ['16,000', '11,400'],
       baysX: [['A', 90], ['B', 290], ['C', 490], ['D', 684]],
       baysY: [['1', 92], ['2', 236], ['3', 422]],
@@ -700,7 +700,7 @@ export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = n
     }
   }
   for (const floor of floors) {
-    floor.title = `${String(shape).replace(/_/g, ' ').toUpperCase()} — FICTIONAL HOME LAYOUT · LEVEL ${floors.indexOf(floor)+1}`;
+    floor.title = `${String(shape).replace(/_/g, ' ').toUpperCase()}: FICTIONAL HOME LAYOUT · LEVEL ${floors.indexOf(floor)+1}`;
     if (floor.core) {
       const hall=floor.rooms.find(r=>r.key==='corridor'&&/stair|landing/i.test(r.name))||floor.rooms.find(r=>r.key==='corridor');
       if(hall){floor.core={x:hall.x+hall.w*.25,y:hall.y+hall.h*.12,w:hall.w*.5,h:hall.h*.65,label:'STAIRS / SHARED ACCESS'};}
@@ -1124,7 +1124,7 @@ export function renderArchitecturalFloorplanSvg(
         <text x="${sh.x + sh.w / 2}" y="${sh.y + sh.h / 2 - 8}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="800" fill="#15803D">YOU CAN BUILD ON THIS PART OF THE PLOT (UP TO 60%)</text>
         <text x="${sh.x + sh.w / 2}" y="${sh.y + sh.h / 2 + 14}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="11" fill="${inkSub}">Plot area: ${customAreaM2 || 500} m² · Leave 4.0 m clear at the front, 3.0 m at the sides</text>
         <rect x="${plan.terrace.x}" y="${plan.terrace.y}" width="${plan.terrace.w}" height="${plan.terrace.h}" fill="${cardBg}" stroke="${inkMain}" stroke-width="1.4"/>
-        <text x="${plan.terrace.x + plan.terrace.w / 2}" y="${plan.terrace.y + 26}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="${inkMain}">Street in front — water, power and fibre</text>
+        <text x="${plan.terrace.x + plan.terrace.w / 2}" y="${plan.terrace.y + 26}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="${inkMain}">Street in front, water, power and fibre</text>
         <rect x="736" y="14" width="170" height="472" fill="${cardBg}" stroke="${inkMain}" stroke-width="1.6"/>
         <text x="821" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800" fill="${inkMain}">PLAN C-101</text>
         <text x="821" y="60" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9" fill="${inkSub}">Land survey</text>
@@ -1183,10 +1183,10 @@ export function renderArchitecturalFloorplanSvg(
       <rect x="12" y="12" width="714" height="512" fill="none" stroke="${inkMain}" stroke-width="1.6"/>
       <rect x="16" y="16" width="706" height="504" fill="none" stroke="${inkMain}" stroke-width="0.6"/>
 
-      <!-- Which floor, which view, what time — plain words at the top of the sheet -->
+      <!-- Which floor, which view, what time. Plain words at the top of the sheet -->
       <text x="28" y="36" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="800" fill="${inkMain}">${escAttr(floorLabel)} · View: ${viewLabel} · ${timeLabel}</text>
 
-      <!-- Outdoor Terrace / Balcony / Pool Zone — part of the plan, sharing its wall -->
+      <!-- Outdoor Terrace / Balcony / Pool Zone. Part of the plan, sharing its wall -->
       ${plan.terrace ? `
         <g>
           <rect x="${plan.terrace.x}" y="${plan.terrace.y}" width="${plan.terrace.w}" height="${plan.terrace.h}" fill="url(#a101Tile_${patKey})" stroke="${inkMain}" stroke-width="3.2"/>
@@ -1292,7 +1292,7 @@ export function renderArchitecturalFloorplanSvg(
       <!-- Inside view: the cut line itself, drawn bold across the plan -->
       ${viewMode === 'cutaway' ? `
         <line x1="${sh.x}" y1="${sh.y + Math.round(sh.h * 0.45)}" x2="${sh.x + sh.w}" y2="${sh.y + Math.round(sh.h * 0.45)}" stroke="#C84B31" stroke-width="2.5" stroke-dasharray="12 5"/>
-        <text x="${sh.x + 10}" y="${sh.y + Math.round(sh.h * 0.45) - 6}" font-family="DM Sans, sans-serif" font-size="9" font-weight="800" fill="#C84B31" stroke="${paperBg}" stroke-width="3" paint-order="stroke">Cut line — 1.2 m above the floor</text>
+        <text x="${sh.x + 10}" y="${sh.y + Math.round(sh.h * 0.45) - 6}" font-family="DM Sans, sans-serif" font-size="9" font-weight="800" fill="#C84B31" stroke="${paperBg}" stroke-width="3" paint-order="stroke">Cut line, 1.2 m above the floor</text>
       ` : ''}
 
       <!-- Exploded floors: a ghost outline of the plan, shifted down and right -->
@@ -1311,7 +1311,7 @@ export function renderArchitecturalFloorplanSvg(
         <text x="14" y="3" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="${inkSub}">${isRoof ? 'Roof plan · No cut through the rooms · Diagram only' : 'Cut at 1.2 m above the floor · Diagram only'}</text>
       </g>
 
-      <!-- Slim side block: plan name, floor, scale, view — no room list here any more -->
+      <!-- Slim side block: plan name, floor, scale, view, no room list here any more -->
       <g transform="translate(734, 12)">
         <rect x="0" y="0" width="174" height="512" fill="${cardBg}" stroke="${inkMain}" stroke-width="1.6"/>
 
@@ -1344,14 +1344,14 @@ export function renderArchitecturalFloorplanSvg(
         <text x="12" y="298" font-family="DM Sans, sans-serif" font-size="8.5" fill="${inkSub}">Green tick = furnished room</text>
         ${clickablePropId ? `<text x="12" y="322" font-family="DM Sans, sans-serif" font-size="8.5" font-weight="700" fill="#15803D">Tap a room for details</text>` : ''}
 
-        <text x="12" y="492" font-family="DM Sans, sans-serif" font-size="8.5" fill="${inkSub}">Layout diagram —</text>
+        <text x="12" y="492" font-family="DM Sans, sans-serif" font-size="8.5" fill="${inkSub}">Layout diagram, </text>
         <text x="12" y="506" font-family="DM Sans, sans-serif" font-size="8.5" fill="${inkSub}">not to scale.</text>
       </g>
 
       <!-- Full-width room list, below the drawing -->
       <rect x="12" y="${schedTop}" width="896" height="${viewBoxH - schedTop - 12}" fill="${cardBg}" stroke="${inkMain}" stroke-width="1.6"/>
-      <text x="28" y="${titleY}" font-family="DM Sans, sans-serif" font-size="11" font-weight="800" fill="${inkMain}">Room list — ${escAttr(floorLabel)} · ${totalPlanM2} m² in total</text>
-      ${showDeed ? `<text x="28" y="${deedY}" font-family="DM Sans, sans-serif" font-size="8.5" fill="${inkSub}">Deed area: ${customAreaM2} m² — the whole property, not just this floor.</text>` : ''}
+      <text x="28" y="${titleY}" font-family="DM Sans, sans-serif" font-size="11" font-weight="800" fill="${inkMain}">Room list, ${escAttr(floorLabel)} · ${totalPlanM2} m² in total</text>
+      ${showDeed ? `<text x="28" y="${deedY}" font-family="DM Sans, sans-serif" font-size="8.5" fill="${inkSub}">Deed area: ${customAreaM2} m², the whole property, not just this floor.</text>` : ''}
       ${schedRows.map((r, ri) => {
         const ry = rowStartY + ri * rowH;
         const furn = isRoomFurnished(furnishedRooms, r);
@@ -1478,8 +1478,8 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
   return `
     <div class="vis3d-home-wrap">
       <!-- One plain "change view" control (v2.7 item 5): the picture itself
-         is the home. How you look at it — from outside or inside, morning
-         or night, which floor, drawing style — lives behind this single
+         is the home. How you look at it, from outside or inside, morning
+         or night, which floor, drawing style. Lives behind this single
          control, in plain words. No technical toolbar on the main view. -->
       
       <details style="margin-bottom:8px">
@@ -1540,7 +1540,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
         <div style="display:flex;align-items:center;gap:10px">
           ${renderHomeTypeArt(shape, country, 92, home?.styleId || home?.unitId || home?.id)}
           <div>
-            <strong style="font-size:0.86rem;letter-spacing:0.01em">${shape === 'land' ? 'Your Land — Plot Plan' : `Your ${shapeName} — Floor Plan`}</strong>
+            <strong style="font-size:0.86rem;letter-spacing:0.01em">${shape === 'land' ? 'Your Land: Plot Plan' : `Your ${shapeName}: Floor Plan`}</strong>
             <div class="muted" style="font-size:0.75rem">
               ${shape === 'land' ? 'Land · Plot, no building' : `${shapeName} · ${floors.length} floor${floors.length > 1 ? 's' : ''}`} · Finish: <strong>${finish.replace(/_/g, ' ')}</strong> · Condition: <strong class="${conditionPct < 70 ? 'text-bad' : 'text-good'}">${conditionPct}%</strong> · Furnished rooms: <strong>${furnishedCount} of ${totalFurnishable}</strong>${home?.areaM2 ? ` · Indoor area: ${home.areaM2} m²` : ''}
             </div>

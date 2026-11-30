@@ -40,7 +40,7 @@ import { clamp } from '../core/rng.js';
 import { rememberDeed } from './soulEngine.js';
 import { homeKeeper } from './familyFortune.js';
 
-const UPKEEP_SHARE = 0.005; /* annual upkeep: 0.5% of the home's recorded value — a rule, not a study */
+const UPKEEP_SHARE = 0.005; /* annual upkeep: 0.5% of the home's recorded value, a rule, not a study */
 
 export function parentsHomeGiftOptions(S) {
   const father = S.people?.[S.relations?.fatherId], mother = S.people?.[S.relations?.motherId];
@@ -68,7 +68,7 @@ export function buyParentsHomeGift(S, catalogId) {
   const opt = q.options.find(o => o.id === catalogId);
   if (!opt) return { ok: false, msg: 'Property not found.' };
   if (S.money.cash < opt.pricePlayer) {
-    return { ok: false, msg: `Need ${formatMoney(opt.pricePlayer, S.country)} cash — a home for your parents is bought outright, not on a plan you would still owe on.` };
+    return { ok: false, msg: `Need ${formatMoney(opt.pricePlayer, S.country)} cash, a home for your parents is bought outright, not on a plan you would still owe on.` };
   }
   const keeper = S.people[q.keeperId];
   const father = S.people?.[S.relations?.fatherId], mother = S.people?.[S.relations?.motherId];
@@ -88,7 +88,7 @@ export function buyParentsHomeGift(S, catalogId) {
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
   if (S.values) S.values.familyDevotion = clamp((S.values.familyDevotion || 65) + 3);
   recordJournal(S, `You bought your parents a home outright: ${opt.name} in ${q.countryName} for ${formatMoney(opt.pricePlayer, S.country)}${traded > 0 ? `; their old home's value (${formatMoney(traded, q.country)}) went back to their savings` : ''}. The title is theirs now.`, 'milestone');
-  return { ok: true, msg: `Bought your parents ${opt.name} — the title is theirs.`, prop: keeper.assets.home };
+  return { ok: true, msg: `Bought your parents ${opt.name}, the title is theirs.`, prop: keeper.assets.home };
 }
 
 /* Annual upkeep on recorded parent homes (design call 3) lives in

@@ -521,7 +521,7 @@ export function createNewLifeState(opts = {}) {
 
   recordJournal(
     S,
-    `Born in ${S.city}, ${cObj.name} in ${birthYear} into ${tier.birth || 'a ' + tier.label.toLowerCase()} — ${father.firstName} (${father.career.title.toLowerCase()}) and ${mother.firstName} (${mother.career.title.toLowerCase()}), ${sibLine}.`,
+    `Born in ${S.city}, ${cObj.name} in ${birthYear} into ${tier.birth || 'a ' + tier.label.toLowerCase()}, ${father.firstName} (${father.career.title.toLowerCase()}) and ${mother.firstName} (${mother.career.title.toLowerCase()}), ${sibLine}.`,
     'milestone'
   );
 
@@ -587,7 +587,7 @@ export function ambitionProgress(S,rankPct=null){
  const worthPct=Math.max(0,Math.min(100,Math.round(worth/target*100)));
  const rank=rankPct==null?0:Math.max(0,Math.min(100,Math.round(rankPct)));
  const pct=Math.round((worthPct+rank)/2);
- return{pct,complete:worth>=target&&rank>=100,reason:`Net worth ${formatMoney(worth,S.country)} / ${formatMoney(target,S.country)} (${worthPct}%) · career rank ${rankPct==null?'none — no current job':rank+'%'}. A chosen ambition's checklist, not a measure of a life.`};
+ return{pct,complete:worth>=target&&rank>=100,reason:`Net worth ${formatMoney(worth,S.country)} / ${formatMoney(target,S.country)} (${worthPct}%) · career rank ${rankPct==null?'none, no current job':rank+'%'}. A chosen ambition's checklist, not a measure of a life.`};
 }
 
 export function buildStarterGoals(S) {
@@ -606,7 +606,7 @@ export function buildStarterGoals(S) {
     : S.ambition === 'family_dynasty'
     ? [
       { id: 's1', label: 'Marry (a lasting marriage)', check: 'married_or_widowed' },
-      { id: 's2', label: 'Honor your parents — a recorded act', check: 'honored_parents' },
+      { id: 's2', label: 'Honor your parents, a recorded act', check: 'honored_parents' },
       { id: 's3', label: 'Have a child', check: 'has_child' },
       { id: 's4', label: 'Own a family home', check: 'owns_home' }
     ]
@@ -696,7 +696,7 @@ export function createSaveGoal(S, { kind, refId, label, target, deposit = false 
   const id = `g_save_${deposit ? 'deposit_' : ''}${kind}_${refId}`;
   const existing = S.goals.find(g => g.id === id);
   if (existing) {
-    return { ok: false, msg: existing.done ? `You already saved enough for ${label}.` : `You are already saving for ${label} — track it under Life Goals on the Timeline tab.` };
+    return { ok: false, msg: existing.done ? `You already saved enough for ${label}.` : `You are already saving for ${label}, track it under Life Goals on the Timeline tab.` };
   }
   const goal = {
     id,
@@ -756,6 +756,16 @@ function pronounizeJournal(S, text) {
   let out = text;
   for (const [re, fn] of PRONOUN_PHRASES) out = out.replace(re, (m, ...a) => fn(g, m, ...a));
   return out;
+}
+/* v387 REPEAT CAP (design call, mine): a note that can recur is written from a list of wordings, in turn, at most `max` times in one life.
+   After that the event still happens, but the journal does not say it again. */
+export function recordJournalCapped(S, key, variants, category = 'life', max = 3) {
+  if (!S || !variants || !variants.length) return;
+  S.journalCaps ??= {};
+  const n = S.journalCaps[key] || 0;
+  if (n >= max) return;
+  S.journalCaps[key] = n + 1;
+  recordJournal(S, variants[n % variants.length], category);
 }
 export function recordJournal(S, text, category = 'life', meta = {}) {
   if (!S || !text) return;

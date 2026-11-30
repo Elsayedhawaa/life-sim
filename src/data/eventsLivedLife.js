@@ -143,7 +143,7 @@ export const EVENTS_LIVED_LIFE = [
   story('ev_lived_interview_after', 'After You Press Send',
     { ...techHunt, afterEvent: 'ev_lived_interview_practice', afterEventMinTurns: 1 },
     'You return to the example you prepared. The employer has not promised anything, but the next application no longer starts from a blank page.', [
-      ['Reuse the honest example where it fits', 'You reused your honest interview example — the small, true one — as the answer in the next application.', { 'vitals.stress': -2 }],
+      ['Reuse the honest example where it fits', 'You reused your honest interview example. The small, true one. As the answer in the next application.', { 'vitals.stress': -2 }],
       ['Take a proper break before continuing', 'You closed the applications for the evening. Rest did not cancel the work you had already done.', { 'vitals.stress': -5 }],
     ], { category: 'career' }),
   story('ev_lived_comparison', 'Everyone Seems Ahead', { minAge: 18, minYear: 2010 },
@@ -173,7 +173,7 @@ export const EVENTS_LIVED_LIFE = [
     }, [
       ['Write down what you wanted to tell them', 'You wrote down the small thing you had wanted to share with your late parent. The loss remained, but the memory had somewhere to go.', { 'vitals.stress': -3 }],
       ['Make room for a quiet day', 'You gave yourself a quieter day after a reminder of your late parent. You did not demand that grief follow a timetable.', { 'vitals.stress': -4 }],
-    ], { category: 'family' })),
+    ], { category: 'family', repeatable: false })),
   story('ev_lived_sibling_paths', 'Same Home, Different Lives', { ...adult, requiredPeople: ['sib'] },
     (S, name) => `${name} remembers a family moment completely differently from you. For a minute it sounds like you grew up in different houses.`, [
       ['Listen before defending your version', 'You listened to your sibling\'s version of growing up and discovered something you had missed.', { 'skills.charisma': 2 }, { trust: 5 }],

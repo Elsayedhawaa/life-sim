@@ -199,10 +199,10 @@ export function furnishedRoomsWithKeys(furnishedRooms, shape) {
 export function roomInfoMessage(key, no) {
   const n = String(no ?? '').trim();
   const where = n ? `Room ${n}` : 'This space';
-  if (key === 'foyer') return `${where} is the entrance hall — part of the home's layout, not a room you furnish.`;
-  if (key === 'wc') return `${where} is a guest toilet — not a room you furnish.`;
-  if (key === 'corridor') return `${where} is a hallway — it connects the rooms, it isn't a room you furnish.`;
-  if (key === 'void') return `${where} is open space above the room below — nothing to furnish there.`;
+  if (key === 'foyer') return `${where} is the entrance hall, part of the home's layout, not a room you furnish.`;
+  if (key === 'wc') return `${where} is a guest toilet, not a room you furnish.`;
+  if (key === 'corridor') return `${where} is a hallway, it connects the rooms, it isn't a room you furnish.`;
+  if (key === 'void') return `${where} is open space above the room below. Nothing to furnish there.`;
   if (FURNISHABLE_KEYS.includes(key)) return `${where} can be furnished using the room controls below the floor plan.`;
   return `${where} is part of the home's layout, not a room you furnish.`;
 }
@@ -217,15 +217,15 @@ export function resolveFurnishTarget(properties, pid, picturedShape, roomNo) {
   const prop = props.find(p => p && p.id === pid);
   if (!prop) {
     return { ok: false, msg: props.length
-      ? 'This is a preview — furnish rooms in a home you own.'
+      ? 'This is a preview, furnish rooms in a home you own.'
       : 'Own a home first to furnish rooms permanently.' };
   }
   if (picturedShape && picturedShape !== prop.shape) {
-    return { ok: false, msg: 'This is a preview — furnish rooms in a home you own.' };
+    return { ok: false, msg: 'This is a preview, furnish rooms in a home you own.' };
   }
   const room = findPlanRoom(prop.shape, roomNo);
   if (!room) {
-    return { ok: false, msg: `There is no room ${roomNo} in ${prop.name} — nothing was furnished and nothing was charged.` };
+    return { ok: false, msg: `There is no room ${roomNo} in ${prop.name}, nothing was furnished and nothing was charged.` };
   }
   if (!FURNISHABLE_KEYS.includes(room.key)) {
     return { ok: false, msg: roomInfoMessage(room.key, room.no) };

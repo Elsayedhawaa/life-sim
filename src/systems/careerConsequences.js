@@ -222,14 +222,14 @@ export function warnCrisisYear(S, info) {
   if (!unwarned.length) return { ok: false, msg: 'Already warned for this crisis.' };
   const names = unwarned.map((e) => e.name).join(', ');
   const untilYear = Math.max(...info.events.map((e) => e.endYear || S.year));
-  const frozenTo = setPayFreeze(S, untilYear, `pay is frozen while ${names} lasts — no rises this year`);
+  const frozenTo = setPayFreeze(S, untilYear, `pay is frozen while ${names} lasts, no rises this year`);
   for (const e of unwarned) c.crisisWarnings[e.id] = { year: S.year, month: S.month };
   const scene = buildCrisisWarningScene(S,{names,untilYear:frozenTo,employer:job.employer,key:`crisis_warn_${unwarned.map(e=>e.id).join('_')}_${S.year}`});
   const queued = queueScene(S, scene, true);
   if (queued) {
     recordJournal(S, `${names}: headhunters are calling less, ${frozenTo ? `your pay at ${job.employer} is frozen until ${frozenTo}, and ` : ''}redundancies are a real risk while the crisis lasts.`, 'career');
   }
-  return { ok: queued, msg: queued ? (frozenTo ? `Warned about ${names} — pay frozen until ${frozenTo}.` : `Warned about ${names}.`) : 'Warning could not be queued.' };
+  return { ok: queued, msg: queued ? (frozenTo ? `Warned about ${names}, pay frozen until ${frozenTo}.` : `Warned about ${names}.`) : 'Warning could not be queued.' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -269,7 +269,7 @@ export function makeRedundant(S, opts = {}) {
   if (job.id === 'family_company_post') return { ok: false, msg: 'The family company post is handled by the family, not a crisis redundancy.' };
   const info = crisisInfo(S);
   const p = redundancyChance(S, info);
-  if (!opts.force && p <= 0) return { ok: false, msg: 'No redundancy risk right now — no crisis, or no warning yet.' };
+  if (!opts.force && p <= 0) return { ok: false, msg: 'No redundancy risk right now, no crisis, or no warning yet.' };
   if (!opts.force && !ccChance(S, p)) return { ok: false, msg: 'No redundancy this month.' };
   const employer = job.employer;
   const title = job.title;
@@ -286,8 +286,8 @@ export function makeRedundant(S, opts = {}) {
   S.career.employed = false;
   S.career.job = null;
   S.career.unemployedMonths = 0;
-  if (severance > 0) walletMove(S, severance, `Severance after redundancy — ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
-  if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu — ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+  if (severance > 0) walletMove(S, severance, `Severance after redundancy, ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+  if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu, ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   /* v2.38 — unemployment insurance starts after an involuntary loss with
      >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
      Resignation and dismissal-for-cause never create this record. */
@@ -305,7 +305,7 @@ export function makeRedundant(S, opts = {}) {
     }
   }
   shiftVitals(S, { stress: 10, happiness: -8 });
-  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance (${severanceMonths} months' pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
+  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis, ${[severance > 0 ? `${formatMoney(severance, S.country)} severance (${severanceMonths} months' pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
   const scene=buildRedundancyScene(S,{employer,title,severance,severanceMonths,noticePay,noticeMonths,country:S.country,year:S.year,month:S.month});
   /* Same employer, same year, second redundancy: the scene has a
      fixed title ("Made Redundant at X"), so a second queue would
@@ -318,7 +318,7 @@ export function makeRedundant(S, opts = {}) {
     queueScene(S, scene, true);
     S.career._redundantEmployerYear[redKey] = true;
   } else {
-    recordJournal(S, `Made redundant from ${employer} again this year — the second time in ${S.year}. The severance and the journal above are the record; there is no second redundancy scene.`, 'career');
+    recordJournal(S, `Made redundant from ${employer} again this year, the second time in ${S.year}. The severance and the journal above are the record; there is no second redundancy scene.`, 'career');
   }
   return { ok: true, msg: `Made redundant from ${employer}.`, severance, employer, title };
 }
@@ -352,7 +352,7 @@ function buildMortgageScene(S, lossKey, lastJob, propertyId=null) {
     text: `A letter from the bank, not a phone call. You lost your job${lastJob ? ` at ${lastJob.employer}` : ''}, and the ${prop.name} instalments do not stop with it: ${formatMoney(instLocal, S.country)} a month, ${formatMoney(remainingLocal, S.country)} still owed, ${prop.monthsLeft} months left. Miss three and they foreclose. What do you do?`,
     choices: [
       {
-        label: `Pay next month's instalment early from savings — ${formatMoney(instLocal, S.country)}`,
+        label: `Pay next month's instalment early from savings, ${formatMoney(instLocal, S.country)}`,
         available: (st) => (Number(st.money?.cash) || 0) >= Math.round(convertCurrency(prop.nativeMonthlyInstallment, prop.country, st.country, st.year)),
         effect: (st) => {
           const amt = Math.round(convertCurrency(prop.nativeMonthlyInstallment, prop.country, st.country, st.year));
@@ -365,7 +365,7 @@ function buildMortgageScene(S, lossKey, lastJob, propertyId=null) {
              can be told, in plain words, what the first loss's choice
              was and that it still stands. */
           st.career.jobLoss.mortgageChoiceTaken = 'paid the next instalment early from savings';
-          recordJournal(st, `Paid next month's ${prop.name} instalment (${formatMoney(amt, st.country)}) early from savings after losing your job — ${prop.monthsLeft} months left on it now.`, 'money');
+          recordJournal(st, `Paid next month's ${prop.name} instalment (${formatMoney(amt, st.country)}) early from savings after losing your job, ${prop.monthsLeft} months left on it now.`, 'money');
         }
       },
       {
@@ -374,15 +374,15 @@ function buildMortgageScene(S, lossKey, lastJob, propertyId=null) {
           prop.paymentHolidayUntil = untilIdx;
           shiftVitals(st, { stress: -3 });
           st.career.jobLoss.mortgageChoiceTaken = 'took the 3-month payment holiday';
-          recordJournal(st, `Payment holiday: three months on ${prop.name} after you lost your job — no instalment is due and no missed payment is recorded while it lasts. The months are added at the end; the debt does not shrink.`, 'money');
+          recordJournal(st, `Payment holiday: three months on ${prop.name} after you lost your job, no instalment is due and no missed payment is recorded while it lasts. The months are added at the end; the debt does not shrink.`, 'money');
         }
       },
       {
-        label: 'Do nothing — hope work comes back first',
+        label: 'Do nothing, hope work comes back first',
         effect: (st) => {
           shiftVitals(st, { stress: 5 });
           st.career.jobLoss.mortgageChoiceTaken = 'did nothing about the instalments';
-          recordJournal(st, `Did nothing about the ${prop.name} instalments after losing your job — the next one falls due with no salary behind it.`, 'money');
+          recordJournal(st, `Did nothing about the ${prop.name} instalments after losing your job, the next one falls due with no salary behind it.`, 'money');
         }
       }
     ]
@@ -402,16 +402,16 @@ function buildSpouseScene(S, lossKey, spouse, lastJob) {
     category: 'relationship',
     title: `${first} Hears You Lost Your Job`,
     text: supportive
-      ? `You tell ${first} you lost your job${lastJob ? ` at ${lastJob.employer}` : ''}. They put the kettle on. "We will manage. I will cover what I can, and we cut back until you are working again — together, not apart."`
-      : `You tell ${first} you lost your job${lastJob ? ` at ${lastJob.employer}` : ''}. The silence lasts too long. "And the bills? Who pays them while you look? I need to know there is a plan — not just hope."`,
+      ? `You tell ${first} you lost your job${lastJob ? ` at ${lastJob.employer}` : ''}. They put the kettle on. "We will manage. I will cover what I can, and we cut back until you are working again, together, not apart."`
+      : `You tell ${first} you lost your job${lastJob ? ` at ${lastJob.employer}` : ''}. The silence lasts too long. "And the bills? Who pays them while you look? I need to know there is a plan, not just hope."`,
     choices: [
       {
-        label: 'Tighten the belt together — live frugally until work comes back',
+        label: 'Tighten the belt together, live frugally until work comes back',
         effect: (st) => {
           st.money.lifestyleMode = 'frugal';
           shiftAffection(spouse, 5);
           shiftVitals(st, { stress: -3 });
-          recordJournal(st, `After losing your job, you and ${first} agreed to live frugally until work comes back — the household spends less, and you faced it together.`, 'relationship');
+          recordJournal(st, `After losing your job, you and ${first} agreed to live frugally until work comes back. The household spends less, and you faced it together.`, 'relationship');
         }
       },
       {
@@ -419,7 +419,7 @@ function buildSpouseScene(S, lossKey, spouse, lastJob) {
         effect: (st) => {
           shiftAffection(spouse, -3);
           shiftVitals(st, { stress: 3 });
-          recordJournal(st, `Told ${first} you would find work fast and carry on as normal after losing your job — they are not convinced, and the bills are still coming.`, 'relationship');
+          recordJournal(st, `Told ${first} you would find work fast and carry on as normal after losing your job. They are not convinced, and the bills are still coming.`, 'relationship');
         }
       }
     ]
@@ -437,21 +437,21 @@ function buildChildrenScene(S, lossKey, children, lastJob) {
     maxPerLife: 3,
     category: 'family',
     title: `The Children Notice`,
-    text: `Children notice before you tell them — the quiet at dinner, the phone calls behind closed doors. ${names} ${alive.length === 1 ? 'asks' : 'ask'} what is happening${lastJob ? ` since you left ${lastJob.employer}` : ''}. What do you say?`,
+    text: `Children notice before you tell them. The quiet at dinner, the phone calls behind closed doors. ${names} ${alive.length === 1 ? 'asks' : 'ask'} what is happening${lastJob ? ` since you left ${lastJob.employer}` : ''}. What do you say?`,
     choices: [
       {
-        label: 'Tell them honestly — money is tight until you find work',
+        label: 'Tell them honestly, money is tight until you find work',
         effect: (st) => {
           for (const c of alive) { shiftAffection(c, 2); shiftTrust(c, 4); }
           shiftVitals(st, { stress: -2 });
-          recordJournal(st, `Told the children honestly that money is tight until you find work — ${names} took it better for being told straight.`, 'family');
+          recordJournal(st, `Told the children honestly that money is tight until you find work, ${names} took it better for being told straight.`, 'family');
         }
       },
       {
-        label: 'Keep it from them — they are too young to worry',
+        label: 'Keep it from them, they are too young to worry',
         effect: (st) => {
           shiftVitals(st, { stress: 2 });
-          recordJournal(st, `Kept the job loss from the children — they are too young to worry, you told yourself. They noticed anyway.`, 'family');
+          recordJournal(st, `Kept the job loss from the children. They are too young to worry, you told yourself. They noticed anyway.`, 'family');
         }
       }
     ]
@@ -533,7 +533,7 @@ export function fireJobLossReactions(S, lossKey) {
   /* Visa — only where the permit depends on employment. */
   const res = S?.legal?.residency;
   if (!res || !VISA_DEPENDS_ON_JOB.includes(res.kind)) {
-    report.skipped.push({ kind: 'visa', reason: `residency is ${res?.kind || 'none'} — the permit does not depend on the job` });
+    report.skipped.push({ kind: 'visa', reason: `residency is ${res?.kind || 'none'}, the permit does not depend on the job` });
   } else {
     tryFire('visa', buildVisaScene(S, lossKey));
   }
@@ -551,7 +551,7 @@ export function fireJobLossReactions(S, lossKey) {
       kinds: [...yearSuppressedKinds],
       mortgageChoice: c.jobLoss.mortgageChoiceTaken || null
     };
-    recordJournal(S, `Lost your job again this year — ${secondLossJournalBits(yearSuppressedKinds)} The choice you made the first time still stands.`, 'career');
+    recordJournal(S, `Lost your job again this year, ${secondLossJournalBits(yearSuppressedKinds)} The choice you made the first time still stands.`, 'career');
   }
   return report;
 }
@@ -599,7 +599,7 @@ export function checkCareerConsequences(S) {
     const lossKey = `loss_${S.year}_${S.month}`;
     report.jobLoss = fireJobLossReactions(S, lossKey);
   } else if (wasEmployed && !S.career.employed && S.career.retired) {
-    report.skipped.push('retired — not a job loss');
+    report.skipped.push('retired, not a job loss');
   }
 
   c._lastMonthEmployed = !!S.career.employed;
@@ -632,7 +632,7 @@ export function buildCrisisWarningScene(S,{names,untilYear,employer,key}){
     baseId: 'crisis_career_warning',
     maxPerLife: 3,
     category: 'career',
-    title: `${names} — Your Job Is About to Feel It`,
+    title: `${names}: Your Job Is About to Feel It`,
     text: `${job.employer} · ${names}. What changes: ${untilYear ? `pay frozen until ${untilYear}, ` : ''}fewer job leads, higher layoff risk.`,
     crisisWarningSnapshot:{names,untilYear,employer:job.employer,key},
     choices: [
@@ -640,14 +640,14 @@ export function buildCrisisWarningScene(S,{names,untilYear,employer,key}){
         label: 'Tighten the belt and keep your head down',
         effect: (st) => {
           shiftVitals(st, { stress: 2 });
-          recordJournal(st, `With ${names} in the news, you decided to keep your head down at ${job.employer} — ${untilYear ? 'pay frozen, ' : ''}hiring frozen, and redundancies coming.`, 'career');
+          recordJournal(st, `With ${names} in the news, you decided to keep your head down at ${job.employer}, ${untilYear ? 'pay frozen, ' : ''}hiring frozen, and redundancies coming.`, 'career');
         }
       },
       {
         label: 'Start looking now, before the cuts come',
         effect: (st) => {
           ensureCareerConsequenceState(st).jobLoss.lookingEarly = true;
-          recordJournal(st, `With ${names} in the news, you started looking for work before the cuts came${untilYear ? ` — pay is frozen at ${job.employer} until ${untilYear}` : ''}.`, 'career');
+          recordJournal(st, `With ${names} in the news, you started looking for work before the cuts came${untilYear ? `, pay is frozen at ${job.employer} until ${untilYear}` : ''}.`, 'career');
         }
       }
     ]
@@ -663,7 +663,7 @@ export function buildRedundancyScene(S,q){
     maxPerLife: 3,
     category: 'career',
     title: `Made Redundant at ${employer}`,
-    text: `${employer} called you in today. The crisis has cut their work, and your role is gone — ${title}, finished at the end of the month. ${[severance > 0 ? `They pay ${formatMoney(severance, country)} severance (${severanceMonths} months' pay).` : '', noticePay > 0 ? `${severance > 0 ? 'Plus' : 'They pay'} ${formatMoney(noticePay, country)} notice pay in lieu (${noticeMonths || 0} month${noticeMonths === 1 ? '' : 's'}).` : ''].filter(Boolean).join(' ') || 'There is no severance under local rules.'} The pay cheques stop now, but the mortgage, the family and the visa do not.`,
+    text: `${employer} called you in today. The crisis has cut their work, and your role is gone, ${title}, finished at the end of the month. ${[severance > 0 ? `They pay ${formatMoney(severance, country)} severance (${severanceMonths} months' pay).` : '', noticePay > 0 ? `${severance > 0 ? 'Plus' : 'They pay'} ${formatMoney(noticePay, country)} notice pay in lieu (${noticeMonths || 0} month${noticeMonths === 1 ? '' : 's'}).` : ''].filter(Boolean).join(' ') || 'There is no severance under local rules.'} The pay cheques stop now, but the mortgage, the family and the visa do not.`,
     redundancySnapshot:q,
     choices: [
       {
@@ -671,15 +671,15 @@ export function buildRedundancyScene(S,q){
         effect: (st) => {
           if(st.career.job)return;st.career.redundancyReplies??={};const key=employer+'_'+year+'_'+month;if(st.career.redundancyReplies[key])return;st.career.redundancyReplies[key]=true;
           ensureCareerConsequenceState(st).jobLoss.lookingEarly = true;
-          recordJournal(st, `Made redundant — you started looking for work the same day.`, 'career');
+          recordJournal(st, `Made redundant, you started looking for work the same day.`, 'career');
         }
       },
       {
         label: 'Ask for a reference before you go',
         effect: (st) => {
           if(st.career.job)return;st.career.redundancyReplies??={};const key=employer+'_'+year+'_'+month;if(st.career.redundancyReplies[key])return;st.career.redundancyReplies[key]=true;
-          st.career.lastReference = { kind: 'good', from: 'Management', note: 'Made redundant in the crisis — not dismissed for cause.' };
-          recordJournal(st, `Made redundant — you left with a good reference: cut in the crisis, not dismissed for cause.`, 'career');
+          st.career.lastReference = { kind: 'good', from: 'Management', note: 'Made redundant in the crisis, not dismissed for cause.' };
+          recordJournal(st, `Made redundant, you left with a good reference: cut in the crisis, not dismissed for cause.`, 'career');
         }
       }
     ]

@@ -179,7 +179,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     styleId: unit.styleId || null,
     hasGarden: unit.hasGarden === true || /garden/i.test(unit.name),
     hasPool: unit.hasPool === true || /private.pool/i.test(unit.name),
-    name: `${dev.name} — ${unit.name}`,
+    name: `${dev.name}, ${unit.name}`,
     country: targetCountry,
     city: dev.city || getCountry(targetCountry).cities[0],
     tier: dev.tier,
@@ -221,7 +221,7 @@ function checkRealEstateResidencyUnlocks(S, prop) {
     if (S.country === 'sau') {
       transitionResidency(S, 'golden_visa', { permitName: 'Saudi Real-Estate Premium Residency (Iqama Mumayaza)', expiresYear: null, force: true });
     }
-    recordJournal(S, `Owning an unencumbered 4M+ SAR home qualified you for Saudi Premium Residency (Iqama Mumayaza) — full self-sponsorship without a Kafeel!`, 'visa');
+    recordJournal(S, `Owning an unencumbered 4M+ SAR home qualified you for Saudi Premium Residency (Iqama Mumayaza). Full self-sponsorship without a Kafeel!`, 'visa');
   }
 
   /* UAE 2,000,000 AED Property Value -> 10-Year UAE Golden Visa! */
@@ -268,7 +268,7 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
   }
 
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
-  recordJournal(S, `Completed ${nextF.label} interior finishing on ${prop.name} — ready for living or premium tenants!`, 'milestone');
+  recordJournal(S, `Completed ${nextF.label} interior finishing on ${prop.name}, ready for living or premium tenants!`, 'milestone');
   return { ok: true, msg: `Finished to ${nextF.label}!` };
 }
 
@@ -373,7 +373,7 @@ export const FURNISHING_STYLES = {
     materials: ['Laminate and MDF', 'Polyester fabric', 'Powder-coated steel'],
     colours: ['White', 'Light grey', 'Beige'],
     brands: ['IKEA', 'Home Centre', 'Al Araby'],
-    eraNote: 'Fits any era — the sensible choice in every decade.',
+    eraNote: 'Fits any era, the sensible choice in every decade.',
     pieces: {
       living: ['Three-seat fabric sofa + two armchairs', 'Flat-pack TV stand with 55-inch TV', 'Coffee table, rug and floor lamp'],
       kitchen: ['Ready-made wall and base cabinets', 'Four-burner cooker, fridge and sink', 'Laminate worktop and basic tiling'],
@@ -421,7 +421,7 @@ export const FURNISHING_STYLES = {
     materials: ['Restored teak and oak', 'Brass and enamel', 'Wool and patterned cotton'],
     colours: ['Mustard', 'Avocado green', 'Warm walnut'],
     brands: ['Vintage markets', 'Restoration workshops', 'Etsy'],
-    eraNote: 'Suits older homes best — 1960s to 1980s pieces in a home of that time.',
+    eraNote: 'Suits older homes best, 1960s to 1980s pieces in a home of that time.',
     pieces: {
       living: ['Restored 1960s–70s sofa and armchairs', 'Wooden sideboard, record player and vinyl shelf', 'Patterned rug, brass lamp, framed prints'],
       kitchen: ['Retro-style fridge and enamel cooker', 'Wooden cabinets with brass handles', 'Checkered tiles, open shelves, hanging pans'],
@@ -433,7 +433,7 @@ export const FURNISHING_STYLES = {
   },
   antique: {
     name: 'Antique', anchorTier: 2, mult: 1.35, moodDelta: 2,
-    description: 'Genuine period pieces — hand-carved wood, gilded frames, Persian carpets and crystal: the most expensive way to furnish a room, and the one that holds its value.',
+    description: 'Genuine period pieces, hand-carved wood, gilded frames, Persian carpets and crystal: the most expensive way to furnish a room, and the one that holds its value.',
     materials: ['Hand-carved mahogany and walnut', 'Gilt and ormolu', 'Persian wool and silk'],
     colours: ['Burgundy', 'Antique gold', 'Dark walnut'],
     brands: ['Christie’s', 'Sotheby’s', 'Heritage auction houses'],
@@ -453,7 +453,7 @@ export const FURNISHING_STYLES = {
     materials: ['Commissioned rare woods and stone', 'Bronze and hand-blown glass', 'Hand-knotted silk'],
     colours: ['Black and gold', 'Ivory', 'Midnight blue'],
     brands: ['Bespoke', 'Fendi Casa', 'Versace Home'],
-    eraNote: 'Suits any era if the money is there — commissioned pieces are timeless by design.',
+    eraNote: 'Suits any era if the money is there. Commissioned pieces are timeless by design.',
     pieces: {
       living: ['Commissioned designer sofa set, one of a kind', 'Museum-grade media wall with 85-inch 8K display', 'Bespoke marble and bronze tables, hand-knotted silk rug'],
       kitchen: ['Commissioned kitchen by a named designer', 'Professional chef suite with teppanyaki and wine wall', 'Rare stone worktops, custom brass, smart everything'],
@@ -465,13 +465,13 @@ export const FURNISHING_STYLES = {
   },
   minimalism: {
     name: 'Minimalism', anchorTier: 1, mult: 1.3, moodDelta: 0,
-    description: 'Less, but better — and better costs more: one good designer chair can cost more than a whole budget set. A Vitra or Cassina piece, white walls and empty space on purpose. Calm, bright, and expensive in its restraint.',
+    description: 'Less, but better, and better costs more: one good designer chair can cost more than a whole budget set. A Vitra or Cassina piece, white walls and empty space on purpose. Calm, bright, and expensive in its restraint.',
     materials: ['Designer moulded plywood and leather', 'Brushed steel and glass', 'White bouclé and linen'],
     colours: ['White', 'Off-white', 'Pale grey'],
     brands: ['Vitra', 'Cassina', 'B&B Italia', 'Arper', 'HAY'],
     eraNote: 'Designer minimalism from the 1990s onward; almost unknown before then, and the designer pieces are what make it dear.',
     pieces: {
-      living: ['Designer sofa with a Vitra Eames lounge chair', 'Single floating shelf with a 65-inch TV on a bare wall', 'One Cassina coffee table, one rug, one designer floor lamp — nothing else'],
+      living: ['Designer sofa with a Vitra Eames lounge chair', 'Single floating shelf with a 65-inch TV on a bare wall', 'One Cassina coffee table, one rug, one designer floor lamp, nothing else'],
       kitchen: ['Flat-front designer cabinets in matte white', 'Integrated fridge, induction hob, hidden storage', 'Stone worktop, no handles, no clutter'],
       bedroom: ['Low designer platform bed with white linen', 'Single wardrobe wall and one bedside table', 'Blackout blinds, no ornaments, calm light'],
       bathroom: ['Floating designer vanity and wall-hung WC', 'Frameless glass shower, one mirror', 'White tiles, one plant, folded towels'],
@@ -481,11 +481,11 @@ export const FURNISHING_STYLES = {
   },
   classic: {
     name: 'Classic', anchorTier: 1, mult: 1.1, moodDelta: 1,
-    description: 'Traditional pieces that never go out of fashion: Chesterfield sofas, shaker cabinets, brass lamps and wool rugs — warm and proper.',
+    description: 'Traditional pieces that never go out of fashion: Chesterfield sofas, shaker cabinets, brass lamps and wool rugs, warm and proper.',
     materials: ['Solid oak and mahogany', 'Brass and leather', 'Wool and cotton'],
     colours: ['Cream', 'Sage green', 'Navy'],
     brands: ['Ethan Allen', 'Restoration Hardware', 'Laura Ashley'],
-    eraNote: 'Fits any era — traditional pieces never really go out of fashion.',
+    eraNote: 'Fits any era, traditional pieces never really go out of fashion.',
     pieces: {
       living: ['Chesterfield-style sofa and wingback chairs', 'Wooden coffee table and bookcase wall', 'Wool rug, table lamps, framed landscapes'],
       kitchen: ['Shaker-style cabinets in cream or sage', 'Range cooker, Belfast sink, wooden worktops', 'Glass-front dresser and pendant lights'],
@@ -513,7 +513,7 @@ export const FURNISHING_STYLES = {
   },
   industrial: {
     name: 'Industrial', anchorTier: 1, mult: 1.05, moodDelta: 0,
-    description: 'Steel, reclaimed wood and exposed bulbs: the converted-loft look — tough materials, dark colours and furniture built to last.',
+    description: 'Steel, reclaimed wood and exposed bulbs: the converted-loft look, tough materials, dark colours and furniture built to last.',
     materials: ['Black steel and iron', 'Reclaimed wood', 'Concrete and leather'],
     colours: ['Charcoal', 'Rust', 'Raw steel'],
     brands: ['Industrial salvage yards', 'CB2', 'West Elm'],
@@ -533,7 +533,7 @@ export const FURNISHING_STYLES = {
     materials: ['Rattan and wicker', 'Kilim wool and cotton', 'Macramé and ceramic'],
     colours: ['Terracotta', 'Turquoise', 'Mustard'],
     brands: ['Anthropologie', 'World Market', 'Local artisans'],
-    eraNote: 'Fits any era — layered textiles and plants suit a 1970s home as well as a new one.',
+    eraNote: 'Fits any era, layered textiles and plants suit a 1970s home as well as a new one.',
     pieces: {
       living: ['Low rattan sofas with layered cushions', 'Patterned kilim rugs and macramé wall hangings', 'Plants, floor cushions, lanterns and books'],
       kitchen: ['Open wooden shelves with jars and ceramics', 'Colourful tiles and a freestanding dresser', 'Hanging herbs, woven baskets, patterned textiles'],
@@ -563,7 +563,7 @@ function ownedPropertyOrRefusal(S, propId, noHomeMsg) {
   const list = (S.housing && S.housing.properties) || [];
   if (!list.length) return { ok: false, msg: noHomeMsg };
   const prop = list.find(p => p.id === propId);
-  if (!prop) return { ok: false, msg: `No home with id "${String(propId)}" was found — nothing was changed.` };
+  if (!prop) return { ok: false, msg: `No home with id "${String(propId)}" was found, nothing was changed.` };
   return { ok: true, prop };
 }
 
@@ -658,7 +658,7 @@ export function furnishPropertyRoom(S, propId, roomKey, quality = 'standard') {
   prop.furnishingUpkeepPerYear = Object.values(prop.furnishingUpkeepByRoom).reduce((a, b) => a + (Number(b) || 0), 0);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + priced.moodBonus);
 
-  recordJournal(S, `Furnished the ${roomKey} in ${prop.name} in ${priced.styleName} style (${priced.roomM2} m², ${formatMoney(costLocal, S.country)}) — visible right on your home blueprint!`, 'life');
+  recordJournal(S, `Furnished the ${roomKey} in ${prop.name} in ${priced.styleName} style (${priced.roomM2} m², ${formatMoney(costLocal, S.country)}), visible right on your home blueprint!`, 'life');
   return { ok: true, msg: `Furnished ${roomKey} (${priced.styleName})!`, priceLocal: costLocal, style: styleKey, roomM2: priced.roomM2 };
 }
 
@@ -815,8 +815,8 @@ export function obtainOrRenewDrivingLicence(S) {
 
   walletMove(S, -fee, 'Driving licence exam & issuance', 'lifestyle');
   if (!S.drivingLicence.valid && !chance(S, rule.passBase ?? 0.6)) {
-    recordJournal(S, `Clipped a cone during parallel parking at the traffic test — retake next month.`, 'life');
-    return { ok: false, msg: 'Failed road test parallel-parking check — try again!' };
+    recordJournal(S, `Clipped a cone during parallel parking at the traffic test, retake next month.`, 'life');
+    return { ok: false, msg: 'Failed road test parallel-parking check, try again!' };
   }
 
   S.drivingLicence.valid = true;
@@ -886,12 +886,12 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
     let saving = 0;
     let perkPct = 0;
     if (opts.perk) {
-      if (card.perkUsedYear === S.year) return { ok: false, msg: `You already used the ${card.name} perk this year — it refreshes next year.` };
+      if (card.perkUsedYear === S.year) return { ok: false, msg: `You already used the ${card.name} perk this year, it refreshes next year.` };
       perkPct = CARD_PERK_DISCOUNT_PCT[card.tier] ?? 5;
       saving = Math.round(priceLocal * perkPct / 100);
       charge = priceLocal - saving;
     }
-    if ((card.limit - card.balance) < charge) return { ok: false, msg: `${card.name} has only ${formatMoney(card.limit - card.balance, S.country)} of limit left — need ${formatMoney(charge, S.country)}.` };
+    if ((card.limit - card.balance) < charge) return { ok: false, msg: `${card.name} has only ${formatMoney(card.limit - card.balance, S.country)} of limit left, need ${formatMoney(charge, S.country)}.` };
     const paid = purchase(S, charge, `Bought ${item.brand} ${item.name}${opts.perk ? ` (${card.name} perk −${perkPct}%)` : ''}`, 'card', { card, category: 'lifestyle' });
     if (!paid.ok) return paid;
     if (opts.perk) card.perkUsedYear = S.year;
@@ -901,7 +901,7 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   } else if (payMethod === 'bnpl') {
     const bnpl = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
     if (S.year < bnpl.availableFrom) return { ok: false, msg: `${bnpl.name} did not exist in ${S.year}!` };
-    if (S.bnplPlans.length >= 5) return { ok: false, msg: 'Too many active BNPL installment plans — pay existing splits down first!' };
+    if (S.bnplPlans.length >= 5) return { ok: false, msg: 'Too many active BNPL installment plans. Pay existing splits down first!' };
     const paid = purchase(S, priceLocal, `${item.brand} ${item.name}`, 'bnpl', { bnpl: { providerName: bnpl.name, markup: bnpl.markup, months: bnpl.months }, category: 'lifestyle' });
     if (!paid.ok) return paid;
   }
@@ -927,7 +927,7 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   const perkSaving = perkCard ? Math.round(priceLocal * (CARD_PERK_DISCOUNT_PCT[perkCard.tier] ?? 5) / 100) : 0;
 
   recordJournal(S, `Purchased ${item.brand} ${item.name} (${formatMoney(priceLocal, S.country)} via ${payMethod.toUpperCase()}${perkSaving > 0 ? `, perk saved ${formatMoney(perkSaving, S.country)}` : ''}).`, 'lifestyle');
-  return { ok: true, msg: perkSaving > 0 ? `Bought ${item.brand} ${item.name} with the ${perkCard.name} perk — saved ${formatMoney(perkSaving, S.country)}!` : `Bought ${item.brand} ${item.name}!` };
+  return { ok: true, msg: perkSaving > 0 ? `Bought ${item.brand} ${item.name} with the ${perkCard.name} perk, saved ${formatMoney(perkSaving, S.country)}!` : `Bought ${item.brand} ${item.name}!` };
 }
 
 export function resellInventoryItem(S, invId) {
@@ -959,14 +959,14 @@ export function saveShopItemForLater(S, itemId) {
   if ((S.shopWishlist || []).some(w => w.catalogId === item.id)) {
     return { ok: false, msg: `${item.brand} ${item.name} is already on your wishlist.` };
   }
-  if ((S.shopWishlist || []).length >= 20) return { ok: false, msg: 'Your wishlist is full (20 items) — buy or remove one first.' };
+  if ((S.shopWishlist || []).length >= 20) return { ok: false, msg: 'Your wishlist is full (20 items). Buy or remove one first.' };
   const priceLocal = shopItemPriceLocal(S, item);
   S.shopWishlist.push({ id: nextId(S, 'wish'), catalogId: item.id, name: `${item.brand} ${item.name}`, priceLocal, addedYear: S.year });
   recordJournal(S, `Saved ${item.brand} ${item.name} (${formatMoney(priceLocal, S.country)}) for later.`, 'lifestyle');
   /* The reminder: the wishlist section in the Shop render repeats it, and
      the save itself says so when the player can already afford it. */
-  if (S.money.cash >= priceLocal) return { ok: true, msg: `Saved for later — and good news, you can already afford it (${formatMoney(priceLocal, S.country)} in cash).` };
-  return { ok: true, msg: `Saved ${item.brand} ${item.name} for later — you need ${formatMoney(priceLocal - S.money.cash, S.country)} more to afford it.` };
+  if (S.money.cash >= priceLocal) return { ok: true, msg: `Saved for later, and good news, you can already afford it (${formatMoney(priceLocal, S.country)} in cash).` };
+  return { ok: true, msg: `Saved ${item.brand} ${item.name} for later, you need ${formatMoney(priceLocal - S.money.cash, S.country)} more to afford it.` };
 }
 
 export function removeShopWishlist(S, itemId) {
@@ -979,9 +979,9 @@ export function removeShopWishlist(S, itemId) {
 
 function shopCompareLine(S, entry) {
   if (entry.kind === 'owned') {
-    return `${entry.name} (yours) — resale ${formatMoney(entry.priceLocal, S.country)}${entry.appreciates ? ' · ★ appreciating asset' : ''}`;
+    return `${entry.name} (yours), resale ${formatMoney(entry.priceLocal, S.country)}${entry.appreciates ? ' · ★ appreciating asset' : ''}`;
   }
-  return `${entry.name} — ${formatMoney(entry.priceLocal, S.country)} · quality +${entry.quality} (mood + looks)`;
+  return `${entry.name}, ${formatMoney(entry.priceLocal, S.country)} · quality +${entry.quality} (mood + looks)`;
 }
 
 export function compareShopItems(S, itemId, otherRef) {
@@ -1016,7 +1016,7 @@ export function compareShopItems(S, itemId, otherRef) {
     text: `Side by side:\n• ${shopCompareLine(S, a)}\n• ${shopCompareLine(S, other)}\n${cheaperName} is the cheaper of the two${a.quality !== other.quality ? `, and ${a.quality >= other.quality ? a.name : other.name} gives the better mood-and-looks lift (+${Math.max(a.quality, other.quality)} vs +${Math.min(a.quality, other.quality)})` : ''}.`,
     choices: [{ label: 'Done comparing', effect: () => {} }]
   });
-  return { ok: true, msg: `Compared ${a.name} with ${other.name} — ${cheaperName} is cheaper.` };
+  return { ok: true, msg: `Compared ${a.name} with ${other.name}, ${cheaperName} is cheaper.` };
 }
 
 export function askShopkeeperAboutItem(S, itemId) {
@@ -1039,9 +1039,9 @@ export function askShopkeeperAboutItem(S, itemId) {
     title: `Ask about the ${item.brand} ${item.name}`,
     text: `${formatMoney(priceLocal,S.country)} · +${item.hap||0} Mood${item.looks?` · +${item.looks} Looks`:''}\nCategory median: ${formatMoney(medianLocal,S.country)} · ${verdict}.${item.appreciates?' Collectible value can change.':''}`,
 
-    choices: [{ label: 'Thanks — I will think about it', effect: () => {} }]
+    choices: [{ label: 'Thanks: I will think about it', effect: () => {} }]
   });
-  recordJournal(S, `Asked the shopkeeper about the ${item.brand} ${item.name} — ${verdict}.`, 'lifestyle');
+  recordJournal(S, `Asked the shopkeeper about the ${item.brand} ${item.name}, ${verdict}.`, 'lifestyle');
   return { ok: true, msg: `The shopkeeper says it is ${verdict}.` };
 }
 
@@ -1052,7 +1052,7 @@ export function askShopkeeperAboutItem(S, itemId) {
 export function openCreditCard(S, cardId) {
   ensureExtendedState(S);
   if (S.player.age < 21) return { ok: false, msg: 'Minimum age 21 for credit cards.' };
-  if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'New credit cards require a valid residence status — regularise your visa first.' };
+  if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'New credit cards require a valid residence status. Regularise your visa first.' };
   const cardsHere = V1_CREDIT_CARDS[S.country] || V1_CREDIT_CARDS.usa || [];
   const spec = cardsHere.find(c => c.id === cardId) || cardsHere[0];
   if (!spec) return { ok: false, msg: 'Card product unavailable.' };
@@ -1112,8 +1112,8 @@ export function cardLimitBenefit(S, ccId) {
     baseId: 'card_limit',
     maxPerLife: 99,
     category: 'money',
-    title: `${cc.name} — limit & benefits`,
-    text: `${cc.name} (${(cc.tier || 'classic').toUpperCase()}): limit ${formatMoney(cc.limit, S.country)}, balance ${formatMoney(cc.balance, S.country)}, so ${formatMoney(available, S.country)} is still available to spend. APR ${Math.round((cc.apr || 0.24) * 100)}% a year, cashback ${((cc.cashbackRate || 0.01) * 100).toFixed(1)}%. Perks: ${perks}.${cc.perkUsedYear === S.year ? ' You already used this year’s perk discount.' : ' This year’s perk discount is still unused — use it on a wishlist item from this screen.'}`,
+    title: `${cc.name}, limit & benefits`,
+    text: `${cc.name} (${(cc.tier || 'classic').toUpperCase()}): limit ${formatMoney(cc.limit, S.country)}, balance ${formatMoney(cc.balance, S.country)}, so ${formatMoney(available, S.country)} is still available to spend. APR ${Math.round((cc.apr || 0.24) * 100)}% a year, cashback ${((cc.cashbackRate || 0.01) * 100).toFixed(1)}%. Perks: ${perks}.${cc.perkUsedYear === S.year ? ' You already used this year’s perk discount.' : ' This year’s perk discount is still unused. Use it on a wishlist item from this screen.'}`,
     choices: [{ label: 'Done', effect: () => {} }]
   });
   return { ok: true, msg: `${cc.name}: ${formatMoney(available, S.country)} available of a ${formatMoney(cc.limit, S.country)} limit.` };
@@ -1124,10 +1124,10 @@ export function payWithCard(S, ccId, itemId) {
   const cc = S.creditCards.find(c => c.id === ccId);
   if (!cc) return { ok: false, msg: 'Card not found in your wallet.' };
   const item = SHOP_MEGA_CATALOG.find(i => i.id === itemId);
-  if (!item) return { ok: false, msg: 'Item not found — save it for later in the Shop first.' };
+  if (!item) return { ok: false, msg: 'Item not found, save it for later in the Shop first.' };
   const r = purchaseShopCatalogItem(S, itemId, 'card', { cardId: ccId });
   if (!r.ok) return r;
-  return { ok: true, msg: `Paid for ${item.brand} ${item.name} with ${cc.name} — see the ledger line naming the card.` };
+  return { ok: true, msg: `Paid for ${item.brand} ${item.name} with ${cc.name}, see the ledger line naming the card.` };
 }
 
 export function useCardPerk(S, ccId, itemId) {
@@ -1135,7 +1135,7 @@ export function useCardPerk(S, ccId, itemId) {
   const cc = S.creditCards.find(c => c.id === ccId);
   if (!cc) return { ok: false, msg: 'Card not found in your wallet.' };
   const item = SHOP_MEGA_CATALOG.find(i => i.id === itemId);
-  if (!item) return { ok: false, msg: 'Item not found — save it for later in the Shop first.' };
+  if (!item) return { ok: false, msg: 'Item not found, save it for later in the Shop first.' };
   return purchaseShopCatalogItem(S, itemId, 'card', { cardId: ccId, perk: true });
 }
 
@@ -1279,7 +1279,7 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
 
     const passed = S.player.vitals.smarts >= ex.minSmartsForBand7 || chance(S, 0.72);
     if (!passed) {
-      recordJournal(S, `Fell half a band short on ${ex.label} — study harder and retake.`, 'career');
+      recordJournal(S, `Fell half a band short on ${ex.label}, study harder and retake.`, 'career');
       return { ok: false, msg: `Missed target score on ${ex.label}.` };
     }
     S.credentials.languageCerts = S.credentials.languageCerts.filter(c => c.id !== ex.id);
@@ -1419,7 +1419,7 @@ export function undergoSurgeryOrFertility(S, kind, id) {
     }
     if (surg.looksBoost||surg.cosmetic) S.player.vitals.looks = clamp(S.player.vitals.looks + (surg.looksBoost||5));
     S.player.vitals.health = clamp(S.player.vitals.health + (surg.healthBoost || 6));
-    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}) — ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${surg.recoveryMonths||0} months.`, 'health');
+    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}), ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${surg.recoveryMonths||0} months.`, 'health');
     return { ok: true, msg: `Completed ${surg.label}. ${surg.partial?'Condition remains under ongoing care. ':''}Recovery: ${surg.recoveryMonths||0} months.` };
   }
 
@@ -1445,8 +1445,8 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   if (!S.marriage.pregnancy && ft.successPct>0 && chance(S, ft.successPct)) {
     const spId = partner.id;
     startPregnancy(S, S.player.gender === 'f' ? 'player' : spId, { dueMonths: 9 });
-    recordJournal(S, `Joyful news from the fertility clinic — the IVF/ICSI embryo transfer succeeded! Baby due in 9 months!`, 'milestone');
-    return { ok: true, msg: 'IVF Succeeded — Expecting in 9 months!' };
+    recordJournal(S, `Joyful news from the fertility clinic. The IVF/ICSI embryo transfer succeeded! Baby due in 9 months!`, 'milestone');
+    return { ok: true, msg: 'IVF Succeeded: Expecting in 9 months!' };
   }
   recordJournal(S, ft.successPct>0?`Completed ${ft.label}; no pregnancy this cycle.`:`Completed ${ft.label}; assessment only, no procedure performed.`, 'health');
   return { ok: true, msg: ft.successPct>0?'Fertility cycle completed. No pregnancy this cycle.':'Fertility consultation completed. No procedure was performed.' };
@@ -1519,37 +1519,37 @@ export function planTrip(S, destId) {
   ensureExtendedState(S);
   const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
-  if (dest.pilgrimage === 'hajj' && S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj — there is nothing left to plan.' };
-  if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${dest.name} — take that trip instead of planning it twice.` };
-  if (S.player.age < 18) return { ok: false, msg: 'Trips are planned from age 18 — minors travel with family.' };
+  if (dest.pilgrimage === 'hajj' && S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj. There is nothing left to plan.' };
+  if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${dest.name}, take that trip instead of planning it twice.` };
+  if (S.player.age < 18) return { ok: false, msg: 'Trips are planned from age 18. Minors travel with family.' };
 
   const cost = tripCostLocal(S, dest);
   const days = dest.days_typical || 5;
   const visa = dest.country === S.country ? null : needsTouristVisaFor(S, dest.country);
   const papers = [];
   if (dest.country === S.country) {
-    papers.push('National ID — a domestic trip, no passport needed.');
+    papers.push('National ID, a domestic trip, no passport needed.');
   } else {
-    papers.push(hasValidPassport(S) ? 'Valid passport — yours is in date.' : 'Valid passport — yours is EXPIRED. Renew it on the Passport & World screen first.');
+    papers.push(hasValidPassport(S) ? 'Valid passport, yours is in date.' : 'Valid passport, yours is EXPIRED. Renew it on the Passport & World screen first.');
     if (visa) {
       const feeLocal = Math.round(convertCurrency(visa.feeUsd, 'usa', S.country, S.year));
-      papers.push(`Tourist visa: ${visa.regionLabel} — ${formatMoney(feeLocal, S.country)} embassy fee. Apply at Passport → Consular Visa Desk.`);
+      papers.push(`Tourist visa: ${visa.regionLabel}, ${formatMoney(feeLocal, S.country)} embassy fee. Apply at Passport → Consular Visa Desk.`);
     } else {
       papers.push('No tourist visa needed for your passport on this route.');
     }
   }
-  if (dest.pilgrimage === 'hajj') papers.push('Nusuk Hajj package — booked through the official Nusuk platform.');
-  if (dest.pilgrimage === 'umrah') papers.push('Nusuk Umrah package — booked through the official Nusuk platform.');
-  papers.push(`Money: ${formatMoney(cost, S.country)} travel cost, unpaid leave extra${S.money.cash >= cost ? ' — you can afford it now.' : ` — you still need ${formatMoney(cost - S.money.cash, S.country)}.`}`);
+  if (dest.pilgrimage === 'hajj') papers.push('Nusuk Hajj package, booked through the official Nusuk platform.');
+  if (dest.pilgrimage === 'umrah') papers.push('Nusuk Umrah package, booked through the official Nusuk platform.');
+  papers.push(`Money: ${formatMoney(cost, S.country)} travel cost, unpaid leave extra${S.money.cash >= cost ? ', you can afford it now.' : `, you still need ${formatMoney(cost - S.money.cash, S.country)}.`}`);
   if (S.career?.employed && S.career?.job) {
     const job = S.career.job;
     const yearsService = Math.floor((job.monthsInRole || 0) / 12);
     const annualDays = job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country, yearsService);
     const used = (job.leave && job.leave.year === S.year) ? (job.leave.usedDays || 0) : 0;
     const left = Math.max(0, annualDays - used);
-    papers.push(`${days} days of leave — you have ${left} paid days left this year${left < days ? `, so ${days - left} day(s) would be unpaid (${formatMoney(tripLeaveImpact(S,dest).lostPay,S.country)} lost pay)` : ''}.`);
+    papers.push(`${days} days of leave, you have ${left} paid days left this year${left < days ? `, so ${days - left} day(s) would be unpaid (${formatMoney(tripLeaveImpact(S,dest).lostPay,S.country)} lost pay)` : ''}.`);
   } else {
-    papers.push(`${days} days — no job leave to use, you travel on your own time.`);
+    papers.push(`${days} days, no job leave to use, you travel on your own time.`);
   }
 
   let departMonth = S.month + 1;
@@ -1587,7 +1587,7 @@ export function compareTrips(S, destId, otherId) {
   const b = line(other);
   S.tripLastCompare = { a, b, cheaperId: a.costLocal <= b.costLocal ? a.id : b.id, year: S.year };
   const cheaper = a.costLocal <= b.costLocal ? a : b;
-  const side = (x) => `• ${x.name} — ${formatMoney(x.costLocal, S.country)} · ${x.days} days · ${x.visaNeeded ? `visa needed: ${x.visaLabel}` : 'no visa needed'}`;
+  const side = (x) => `• ${x.name}, ${formatMoney(x.costLocal, S.country)} · ${x.days} days · ${x.visaNeeded ? `visa needed: ${x.visaLabel}` : 'no visa needed'}`;
   queueScene(S, {
     key: `trip_compare_${dest.id}_${S.year}_${S.month}_${S.turn}`,
     baseId: 'trip_compare',
@@ -1597,7 +1597,7 @@ export function compareTrips(S, destId, otherId) {
     text: `Side by side:\n${side(a)}\n${side(b)}\n${cheaper.name} is the cheaper trip${a.days !== b.days ? `, and ${a.days < b.days ? a.name : b.name} is the shorter one (${Math.min(a.days, b.days)} days vs ${Math.max(a.days, b.days)})` : ''}.`,
     choices: [{ label: 'Done comparing', effect: () => {} }]
   });
-  return { ok: true, msg: `Compared ${a.name} with ${b.name} — ${cheaper.name} is cheaper.` };
+  return { ok: true, msg: `Compared ${a.name} with ${b.name}, ${cheaper.name} is cheaper.` };
 }
 
 export function takeVacationOrPilgrimage(S, destId) {
@@ -1668,7 +1668,7 @@ export function takeVacationOrPilgrimage(S, destId) {
     if(lostPay>0)walletMove(S,-lostPay,`Unpaid vacation days (${newUnpaid})`,'career');
     const left = Math.max(0, job.leave.annualDays - job.leave.usedDays);
     leaveNote = job.leave.usedDays > job.leave.annualDays
-      ? ` This used ${tripDays} days of leave — ${newUnpaid} unpaid day(s), reducing pay by ${formatMoney(lostPay,S.country)}.`
+      ? ` This used ${tripDays} days of leave, ${newUnpaid} unpaid day(s), reducing pay by ${formatMoney(lostPay,S.country)}.`
       : ` This used ${tripDays} days of your paid leave (${left} left this year).`;
   }
   const staffNote = staffTravelApplied ? ' Staff travel covered 90% of the flight.' : '';
@@ -1681,7 +1681,7 @@ export function takeVacationOrPilgrimage(S, destId) {
       const p = pid && S.people[pid];
       if (p && p.alive) rememberDeed(S, p, 'proud_moment', 'Completed the sacred Hajj pilgrimage.', { affection: 12, respect: 16 });
     }
-    recordJournal(S, `Stood on the plains of Arafat and completed the sacred Hajj pilgrimage via Nusuk (${formatMoney(totalCostLocal, S.country)}) — returning home renewed in spirit.`, 'milestone');
+    recordJournal(S, `Stood on the plains of Arafat and completed the sacred Hajj pilgrimage via Nusuk (${formatMoney(totalCostLocal, S.country)}), returning home renewed in spirit.`, 'milestone');
     return { ok: true, msg: `Hajj Mabroor! Lifelong spiritual milestone fulfilled!${leaveNote}` };
   }
 
@@ -1948,7 +1948,7 @@ function gigWhenLabel(gig, kind) {
 }
 
 function gigPayerLabel(S, gig, kind) {
-  if (kind === 'cash') return 'Cash in hand — no employer on record';
+  if (kind === 'cash') return 'Cash in hand, no employer on record';
   const id = gig.id || '';
   if (id === 'tutor' || id === 'language_tutor_online') return `A family in ${S.city} who hires you as a tutor`;
   if (id === 'delivery' || id === 'courier_scooter' || id === 'pharmacy_delivery') return 'The delivery platform / pharmacy that hires you (per-order pay)';
@@ -1977,22 +1977,22 @@ function gigRiskLines(S, gig, kind, hoursPerWeek) {
   const res = S.legal.residency.kind;
   if (/night/.test(hay)) risks.push('Night shifts: tired days, worse sleep, worse health over time.');
   if (gig.requiresCar) risks.push('Fuel and wear on your own car come out of your pocket.');
-  if (gig.requiresBike) risks.push('Delivery on a bicycle in traffic — a fall is on you.');
-  if (employed) risks.push('Your manager may hear you are working a second job — it can count against you at review time.');
-  if (inSchool && gig.affectsGrades !== false && hoursPerWeek >= 20) risks.push('These hours eat into study time — your grades will slip if you keep this up.');
+  if (gig.requiresBike) risks.push('Delivery on a bicycle in traffic. A fall is on you.');
+  if (employed) risks.push('Your manager may hear you are working a second job. It can count against you at review time.');
+  if (inSchool && gig.affectsGrades !== false && hoursPerWeek >= 20) risks.push('These hours eat into study time. Your grades will slip if you keep this up.');
   if (employed && hoursPerWeek + careerHours(S) > 60) risks.push('60+ hour weeks will hurt your health and your job performance.');
   if (kind === 'cash') {
     const rl = Number(gig.riskLevel) || 0;
-    if (rl === 0) risks.push('Low risk — honest cash work, but no contract and no protection if you are hurt.');
+    if (rl === 0) risks.push('Low risk, honest cash work, but no contract and no protection if you are hurt.');
     else if (rl <= 2) risks.push('Off the books: no contract, no sick pay, and if you are hurt nobody pays.');
     else if (rl <= 4) risks.push('High risk: undeclared work, no safety net, and the police do check.');
     else risks.push('Very high risk: raids, violence, and arrest are real possibilities here.');
-    if (res === 'student_visa') risks.push('Cash work is NOT covered by your student visa — if you are caught you can be fined, and a second offence can cost you the visa itself.');
-    else if (res === 'undocumented' || res === 'grace_period') risks.push('You have no valid status — an inspection can mean a fine and deportation back home.');
+    if (res === 'student_visa') risks.push('Cash work is NOT covered by your student visa. If you are caught you can be fined, and a second offence can cost you the visa itself.');
+    else if (res === 'undocumented' || res === 'grace_period') risks.push('You have no valid status, an inspection can mean a fine and deportation back home.');
     else risks.push('If the authorities catch undeclared cash work, expect a fine.');
   }
-  if (gig.requiresPhysical) risks.push('Heavy lifting with no safety net — a bad back or a fall is on you.');
-  if (!risks.length) risks.push('Low risk — steady hours, but the time still comes out of your evenings.');
+  if (gig.requiresPhysical) risks.push('Heavy lifting with no safety net. A bad back or a fall is on you.');
+  if (!risks.length) risks.push('Low risk, steady hours, but the time still comes out of your evenings.');
   return risks;
 }
 
@@ -2018,25 +2018,25 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   const minAge = Number(gig.minAge) || 16;
   addReq(`Age ${minAge}+`, S.player.age >= minAge, S.player.age >= minAge
     ? `You are ${S.player.age}`
-    : `You are ${S.player.age} — this gig needs ${minAge}+`);
+    : `You are ${S.player.age}: this gig needs ${minAge}+`);
 
   if (gig.requiresCar) {
     const ownsCar = (S.cars || []).length > 0;
     const licenceOk = !!(S.drivingLicence?.valid && (S.drivingLicence.expiresYear == null || S.drivingLicence.expiresYear > S.year));
-    addReq('Own car', ownsCar, ownsCar ? 'You own a car' : 'Needs your own car — you own none');
+    addReq('Own car', ownsCar, ownsCar ? 'You own a car' : 'Needs your own car, you own none');
     addReq('Valid driving licence', licenceOk, licenceOk ? 'Your licence is valid' : 'Needs a valid driving licence');
   }
   if (gig.requiresBike) {
     const ownsBike = (S.inventory || []).some(it => /bicycle|bike/i.test(`${it.catalogId || ''} ${it.name || ''}`));
-    addReq('Bicycle', ownsBike, ownsBike ? 'You own a bicycle' : 'Needs a bicycle — you own none, and none is sold in the shops');
+    addReq('Bicycle', ownsBike, ownsBike ? 'You own a bicycle' : 'Needs a bicycle, you own none, and none is sold in the shops');
   }
   if (gig.requiresSmart) {
     const smarts = S.player.vitals.smarts || 0;
-    addReq(`Smarts ${gig.requiresSmart}+`, smarts >= gig.requiresSmart, `Needs Smarts ${gig.requiresSmart} — yours is ${smarts}`);
+    addReq(`Smarts ${gig.requiresSmart}+`, smarts >= gig.requiresSmart, `Needs Smarts ${gig.requiresSmart}, yours is ${smarts}`);
   }
   if (gig.requiresEnglish) {
     const ok = hasCertifiedEnglish(S);
-    addReq(`English (IELTS ${gig.requiresEnglish})`, ok, ok ? 'Your English is certified (IELTS C1 / Fluent)' : `Needs certified English (IELTS ${gig.requiresEnglish}) — school "English (Basic)" is not enough`);
+    addReq(`English (IELTS ${gig.requiresEnglish})`, ok, ok ? 'Your English is certified (IELTS C1 / Fluent)' : `Needs certified English (IELTS ${gig.requiresEnglish}), school "English (Basic)" is not enough`);
   }
   if (gig.requiresDegree) {
     const ok = (S.education.degrees || []).includes(gig.requiresDegree);
@@ -2044,22 +2044,22 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   }
   if (gig.reqSocial) {
     const social = S.skills?.charisma || 45;
-    addReq(`People skills ${gig.reqSocial}+`, social >= gig.reqSocial, `Needs Charisma ${gig.reqSocial} — yours is ${social}`);
+    addReq(`People skills ${gig.reqSocial}+`, social >= gig.reqSocial, `Needs Charisma ${gig.reqSocial}, yours is ${social}`);
   }
   if (gig.requiresPhysical) {
     const fit = S.skills?.fitness || 50;
-    addReq('Fitness 50+', fit >= 50, `Needs Fitness 50 — yours is ${fit}`);
+    addReq('Fitness 50+', fit >= 50, `Needs Fitness 50, yours is ${fit}`);
   }
   if (gig.reqSmarts) {
     const smarts = S.player.vitals.smarts || 0;
-    addReq(`Smarts ${gig.reqSmarts}+`, smarts >= gig.reqSmarts, `Needs Smarts ${gig.reqSmarts} — yours is ${smarts}`);
+    addReq(`Smarts ${gig.reqSmarts}+`, smarts >= gig.reqSmarts, `Needs Smarts ${gig.reqSmarts}, yours is ${smarts}`);
   }
 
   const res = S.legal.residency.kind;
   if (kind === 'parttime') {
     const auth = canLegallyWorkInCurrentCountry(S);
     if (!auth.allowed) {
-      addReq('Work permit', false, `${auth.reason} Formal part-time work needs a permit — cash gigs are the only option without one.`);
+      addReq('Work permit', false, `${auth.reason} Formal part-time work needs a permit. Cash gigs are the only option without one.`);
     } else if (auth.partTimeOnly) {
       const otherHours=careerHours(S),ok = hoursPerWeek+otherHours <= STUDENT_VISA_MAX_HOURS_PER_WEEK;
       addReq(`Student visa: ${STUDENT_VISA_MAX_HOURS_PER_WEEK}h/week max`, ok, ok
@@ -2069,7 +2069,7 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
       addReq('Work permit', true, 'You may work here');
     }
   } else {
-    addReq('Work permit', true, 'Cash work asks no papers — but it carries the risks below, not a permit.');
+    addReq('Work permit', true, 'Cash work asks no papers, but it carries the risks below, not a permit.');
   }
 
   const lock = requirements.find(r => !r.met);
@@ -2095,11 +2095,11 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
   const ev = evaluateGig(S, kind, idx);
   if (!ev.available) return { ok: false, msg: ev.lockReason };
   const key = `side_gig_${S.year}_${S.month}`;
-  if (S.cooldowns[key]) return { ok: false, msg: 'You already worked a gig this month — one gig at a time. Come back next month.' };
+  if (S.cooldowns[key]) return { ok: false, msg: 'You already worked a gig this month. One gig at a time. Come back next month.' };
   S.cooldowns[key] = 999999;
 
   const before = S.money.cash;
-  walletMove(S, ev.pay, `Gig pay — ${ev.label} (${ev.payer})`, 'money');
+  walletMove(S, ev.pay, `Gig pay, ${ev.label} (${ev.payer})`, 'money');
   const paid = Math.round((S.money.cash - before) * 100) / 100;
 
   const hist = gigHistory(S, ev.gig.id || ev.label);
@@ -2134,7 +2134,7 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
   if (chance(S, complaintChance)) {
     hist.complaints += 1;
     hist.reputation = clamp(hist.reputation - 8);
-    complaintNote = ' A customer complained — your reputation for this gig fell.';
+    complaintNote = ' A customer complained, your reputation for this gig fell.';
   } else {
     hist.reputation = clamp(hist.reputation + 2);
   }
@@ -2145,26 +2145,26 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
     const catchChance = 0.03 + (Number(ev.gig.riskLevel) || 0) * 0.03;
     if (chance(S, catchChance)) {
       const fine = Math.min(Math.max(0, S.money.cash), Math.round(ev.pay * 2));
-      if (fine > 0) walletMove(S, -fine, `Fine — caught working ${ev.label} without papers`, 'legal');
+      if (fine > 0) walletMove(S, -fine, `Fine, caught working ${ev.label} without papers`, 'legal');
       S.player.vitals.stress = clamp(S.player.vitals.stress + 12);
       const res = S.legal.residency.kind;
       if (res === 'student_visa') {
         const st = gigState(S);
         st.warnings += 1;
         if (st.warnings >= 2) {
-          transitionResidency(S, 'grace_period', { permitName: 'Student Visa Revoked — 60-Day Grace', graceMonthsLeft: 2 });
-          caughtNote = ` Caught working cash-in-hand on a student visa — fined ${formatMoney(fine, S.country)}. This was your second offence: your student visa was revoked and you have a 60-day grace period to fix your status or leave.`;
-          recordJournal(S, `Caught working ${ev.label} cash-in-hand on a student visa — fined ${formatMoney(fine, S.country)} and your visa was revoked (60-day grace).`, 'visa');
+          transitionResidency(S, 'grace_period', { permitName: 'Student Visa Revoked, 60-Day Grace', graceMonthsLeft: 2 });
+          caughtNote = ` Caught working cash-in-hand on a student visa, fined ${formatMoney(fine, S.country)}. This was your second offence: your student visa was revoked and you have a 60-day grace period to fix your status or leave.`;
+          recordJournal(S, `Caught working ${ev.label} cash-in-hand on a student visa, fined ${formatMoney(fine, S.country)} and your visa was revoked (60-day grace).`, 'visa');
         } else {
-          caughtNote = ` Caught working cash-in-hand on a student visa — fined ${formatMoney(fine, S.country)} and warned. One more offence and the visa is revoked.`;
-          recordJournal(S, `Caught working ${ev.label} cash-in-hand on a student visa — fined ${formatMoney(fine, S.country)} and warned by the authorities.`, 'visa');
+          caughtNote = ` Caught working cash-in-hand on a student visa, fined ${formatMoney(fine, S.country)} and warned. One more offence and the visa is revoked.`;
+          recordJournal(S, `Caught working ${ev.label} cash-in-hand on a student visa, fined ${formatMoney(fine, S.country)} and warned by the authorities.`, 'visa');
         }
       } else if (res === 'undocumented' || res === 'grace_period') {
-        caughtNote = ` Caught by an inspection — fined ${formatMoney(fine, S.country)}. With no valid status, the next raid can mean deportation.`;
-        recordJournal(S, `Caught working ${ev.label} without papers — fined ${formatMoney(fine, S.country)}.`, 'visa');
+        caughtNote = ` Caught by an inspection, fined ${formatMoney(fine, S.country)}. With no valid status, the next raid can mean deportation.`;
+        recordJournal(S, `Caught working ${ev.label} without papers, fined ${formatMoney(fine, S.country)}.`, 'visa');
       } else {
-        caughtNote = ` Caught working off the books — fined ${formatMoney(fine, S.country)}.`;
-        recordJournal(S, `Caught working ${ev.label} off the books — fined ${formatMoney(fine, S.country)}.`, 'legal');
+        caughtNote = ` Caught working off the books, fined ${formatMoney(fine, S.country)}.`;
+        recordJournal(S, `Caught working ${ev.label} off the books, fined ${formatMoney(fine, S.country)}.`, 'legal');
       }
     }
   }
@@ -2292,7 +2292,7 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   if (S.player.age < 16) return { ok: false, msg: 'Available from age 16+.' };
   if (S.year < 2006) return { ok: false, msg: 'Online creator & video channels emerged from 2006 onward!' };
   const key = `creator_post_${S.year}_${S.month}`;
-  if (S.cooldowns[key]) return { ok: false, msg: 'Already published content this month — advance to next month!' };
+  if (S.cooldowns[key]) return { ok: false, msg: 'Already published content this month, advance to next month!' };
   S.cooldowns[key] = 999999;
 
   const labels = {
@@ -2310,7 +2310,7 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   S.creatorChannel.monthlyIncomeLocal = usdPerMo > 0 ? Math.round(convertCurrency(usdPerMo, 'usa', S.country, S.year)) : 0;
 
   if (S.creatorChannel.followers >= 25000 && S.creatorChannel.followers - gain < 25000) {
-    recordJournal(S, `Your ${S.creatorChannel.niche} crossed 25,000 subscribers — brand sponsorships now bring in ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month!`, 'milestone');
+    recordJournal(S, `Your ${S.creatorChannel.niche} crossed 25,000 subscribers, brand sponsorships now bring in ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month!`, 'milestone');
   }
   return {
     ok: true,
@@ -2365,7 +2365,7 @@ export function adoptCompanionPet(S, petId, customName = '') {
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + hapBoost);
   S.player.vitals.stress = clamp(S.player.vitals.stress - stressRelief);
   recordJournal(S, `Welcomed ${petName} (${spec.label}) into your home!`, 'life');
-  return { ok: true, msg: `Adopted ${petName} (${spec.label})!${dim < 1 ? ` A smaller lift than your first — the house already has ${nth === 1 ? 'an animal' : nth + ' animals'}.` : ''}` };
+  return { ok: true, msg: `Adopted ${petName} (${spec.label})!${dim < 1 ? ` A smaller lift than your first. The house already has ${nth === 1 ? 'an animal' : nth + ' animals'}.` : ''}` };
 }
 
 /* ============================================================================
@@ -2404,11 +2404,11 @@ export function feedPet(S, petId) {
   if (!pt) return { ok: false, msg: 'Pet not found.' };
   petStats(pt);
   const cost = petFeedCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)} — you hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}, you hold ${formatMoney(S.money.cash, S.country)}.` };
   walletMove(S, -cost, `Fed ${pt.name} (${pt.species})`, 'lifestyle');
   pt.health = clamp(pt.health + 6);
   pt.happiness = clamp(pt.happiness + 4);
-  recordJournal(S, `Fed ${pt.name} properly — good food, fresh water, a full belly.`, 'life');
+  recordJournal(S, `Fed ${pt.name} properly, good food, fresh water, a full belly.`, 'life');
   return { ok: true, msg: `Fed ${pt.name} (+6 Health, +4 Happiness)!` };
 }
 
@@ -2422,7 +2422,7 @@ export function playWithPet(S, petId) {
   pt.happiness = clamp(pt.happiness + 8);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 3);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
-  recordJournal(S, `Played with ${pt.name} until you were both tired out — fetch, fuss, and a happy animal.`, 'life');
+  recordJournal(S, `Played with ${pt.name} until you were both tired out. Fetch, fuss, and a happy animal.`, 'life');
   return { ok: true, msg: `Played with ${pt.name} (+8 Happiness)!` };
 }
 
@@ -2436,7 +2436,7 @@ export function trainPet(S, petId) {
   if (used) return { ok: false, msg: used };
   pt.obedience = clamp(pt.obedience + 8);
   pt.happiness = clamp(pt.happiness + 2);
-  recordJournal(S, `Trained with ${pt.name} — patient repetition, a treat for every step done right (+8 Obedience).`, 'life');
+  recordJournal(S, `Trained with ${pt.name}, patient repetition, a treat for every step done right (+8 Obedience).`, 'life');
   return { ok: true, msg: `Trained ${pt.name} (+8 Obedience)!` };
 }
 
@@ -2446,13 +2446,13 @@ export function takePetToVet(S, petId) {
   const pt = findPet(S, petId);
   if (!pt) return { ok: false, msg: 'Pet not found.' };
   petStats(pt);
-  if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health — no vet visit needed.` };
+  if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health, no vet visit needed.` };
   const cost = petVetCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)} — you hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}, you hold ${formatMoney(S.money.cash, S.country)}.` };
   walletMove(S, -cost, `Vet visit for ${pt.name} (${pt.species})`, 'health');
   pt.health = clamp(pt.health + 20);
   pt.happiness = clamp(pt.happiness + 3);
-  recordJournal(S, `Took ${pt.name} to the vet — checkup, treatment, and a clean bill of health (${formatMoney(cost, S.country)}).`, 'health');
+  recordJournal(S, `Took ${pt.name} to the vet, checkup, treatment, and a clean bill of health (${formatMoney(cost, S.country)}).`, 'health');
   return { ok: true, msg: `Vet visit for ${pt.name} (+20 Health)!` };
 }
 
@@ -2538,7 +2538,7 @@ export function renovateProperty(S, propId) {
   prop.nativeValue = Math.round((prop.nativeValue || prop.valueLocal) * 1.055);
   prop.valueLocal = Math.round(prop.valueLocal * 1.055);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
-  recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}) — condition restored to 100% and appraisal rose +5.5%!`, 'housing');
+  recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100% and appraisal rose +5.5%!`, 'housing');
   return { ok: true, msg: `Restored ${prop.name} to 100% (+5.5% equity)!` };
 }
 
@@ -2565,7 +2565,7 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
      stayed in the player's cash after a plain sale. */
   const dep = settleDepositOnSale(S, prop, 'sold');
   const depNote = dep.tenantName
-    ? ` — ${dep.tenantName}'s deposit settled (${formatMoney(dep.kept, S.country)} kept for damage, ${formatMoney(dep.returned, S.country)} returned)`
+    ? `, ${dep.tenantName}'s deposit settled (${formatMoney(dep.kept, S.country)} kept for damage, ${formatMoney(dep.returned, S.country)} returned)`
     : '';
 
   S.housing.properties.splice(idx, 1);
@@ -2588,7 +2588,7 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
   S.skills.financialIq = clamp((S.skills.financialIq || 40) + 3);
   recordJournal(
     S,
-    `Closed the sale of ${prop.name} at ${formatMoney(grossSale, S.country)} — netting ${formatMoney(netProceeds, S.country)} cash after 2.5% transfer fees${debtPayoff > 0 ? ` and ${formatMoney(debtPayoff, S.country)} ${instalmentsWord(S.country)} settlement` : ''}${depNote}.`,
+    `Closed the sale of ${prop.name} at ${formatMoney(grossSale, S.country)}, netting ${formatMoney(netProceeds, S.country)} cash after 2.5% transfer fees${debtPayoff > 0 ? ` and ${formatMoney(debtPayoff, S.country)} ${instalmentsWord(S.country)} settlement` : ''}${depNote}.`,
     'milestone'
   );
   return { ok: true, msg: `Sold ${prop.name}! Netted ${formatMoney(netProceeds, S.country)}.` };
@@ -2814,7 +2814,7 @@ export function getHaircut(S, styleId) {
     rememberDeed(S, reactor, 'proud_moment', `Loved your new ${style.label} haircut.`, { affection: 3, respect: 1 });
     reaction = ` ${reactor.firstName || 'Someone close'} loved it (+3 affection).`;
   }
-  recordJournal(S, `Got a ${style.label} haircut (${formatMoney(fee, S.country)}) — looks ${Math.round(S.player.vitals.looks)}%.${reaction}`, 'lifestyle');
+  recordJournal(S, `Got a ${style.label} haircut (${formatMoney(fee, S.country)}), looks ${Math.round(S.player.vitals.looks)}%.${reaction}`, 'lifestyle');
   return { ok: true, msg: `Fresh ${style.label}! Looks +${style.looks}${style.charisma ? `, Charisma +${style.charisma}` : ''}.${reaction}` };
 }
 
@@ -2829,7 +2829,7 @@ export function buyOutfit(S, styleId) {
   S.skills.charisma = clamp((S.skills.charisma || 45) + style.charisma);
   if (!S.player.appearance) S.player.appearance = { seed: S.seed || 17 };
   S.player.appearance.outfit = { styleId: style.id, label: style.label, year: S.year };
-  recordJournal(S, `Bought the ${style.label} (${formatMoney(fee, S.country)}) — looks ${Math.round(S.player.vitals.looks)}%, charisma ${Math.round(S.skills.charisma)}.`, 'lifestyle');
+  recordJournal(S, `Bought the ${style.label} (${formatMoney(fee, S.country)}), looks ${Math.round(S.player.vitals.looks)}%, charisma ${Math.round(S.skills.charisma)}.`, 'lifestyle');
   return { ok: true, msg: `New look: ${style.label}! Looks +${style.looks}, Charisma +${style.charisma}.` };
 }
 
@@ -2861,7 +2861,7 @@ export function tickMegaSystemsMonthly(S) {
     const execTalent = gross >= 80000;
     if (medTalent || execTalent) {
       transitionResidency(S, 'golden_visa', { permitName: 'Saudi Special Talent Premium Residency (Iqama Mumayaza)', expiresYear: S.year + 5, force: true });
-      recordJournal(S, `Qualified for Saudi Special Talent Premium Residency (Iqama Mumayaza) — exempt from Kafala & Nitaqat!`, 'visa');
+      recordJournal(S, `Qualified for Saudi Special Talent Premium Residency (Iqama Mumayaza). Exempt from Kafala & Nitaqat!`, 'visa');
     }
   }
 
@@ -2956,7 +2956,7 @@ export function tickMegaSystemsMonthly(S) {
         land.buildProject = null;
         S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
         checkRealEstateResidencyUnlocks(S, newProp);
-        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name} — valued at ${formatMoney(newProp.valueLocal, S.country)} (+28% development equity)!`, 'milestone');
+        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueLocal, S.country)} (+28% development equity)!`, 'milestone');
       }
     }
   }

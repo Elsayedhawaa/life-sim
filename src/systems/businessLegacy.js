@@ -211,9 +211,9 @@ export function setBusinessHeir(S, biz, personId) {
   const match = eligible.find(e => e.person.id === personId);
   if (!match) {
     if (eligible.length === 0) {
-      return { ok: false, msg: 'Nobody is eligible to inherit — no living spouse, child, parent or sibling. The business will be sold to the estate instead.' };
+      return { ok: false, msg: 'Nobody is eligible to inherit, no living spouse, child, parent or sibling. The business will be sold to the estate instead.' };
     }
-    return { ok: false, msg: 'That person cannot inherit this business — choose a living spouse, adult child, parent or adult sibling.' };
+    return { ok: false, msg: 'That person cannot inherit this business. Choose a living spouse, adult child, parent or adult sibling.' };
   }
   biz.heirId = personId;
   if (!S.willPlan) S.willPlan = { charityPct: 0, primaryHeirId: null, draftedYear: null };
@@ -222,7 +222,7 @@ export function setBusinessHeir(S, biz, personId) {
   const name = match.person.fullName || match.person.firstName;
   recordJournal(
     S,
-    `Named ${name} (${match.relation}) as heir to ${biz.name} in your will${match.adult ? '' : ' — held in trust until they turn 18'}.`,
+    `Named ${name} (${match.relation}) as heir to ${biz.name} in your will${match.adult ? '' : ', held in trust until they turn 18'}.`,
     'milestone'
   );
   return { ok: true, msg: `${name} will inherit ${biz.name}.` };
@@ -237,9 +237,9 @@ export function setWillPrimaryHeir(S, personId) {
   const match = eligible.find(e => e.person.id === personId);
   if (!match) {
     if (eligible.length === 0) {
-      return { ok: false, msg: 'Nobody is eligible to inherit — no living spouse, child, parent or sibling. Without an heir, your businesses will be sold to the estate.' };
+      return { ok: false, msg: 'Nobody is eligible to inherit, no living spouse, child, parent or sibling. Without an heir, your businesses will be sold to the estate.' };
     }
-    return { ok: false, msg: 'That person cannot be your heir — choose a living spouse, adult child, parent or adult sibling.' };
+    return { ok: false, msg: 'That person cannot be your heir. Choose a living spouse, adult child, parent or adult sibling.' };
   }
   if (!S.willPlan) S.willPlan = { charityPct: 0, primaryHeirId: null, draftedYear: null };
   S.willPlan.primaryHeirId = personId;
@@ -247,7 +247,7 @@ export function setWillPrimaryHeir(S, personId) {
   const name = match.person.fullName || match.person.firstName;
   recordJournal(
     S,
-    `Named ${name} (${match.relation}) as the primary heir in your will${match.adult ? '' : ' — held in trust until they turn 18'}.`,
+    `Named ${name} (${match.relation}) as the primary heir in your will${match.adult ? '' : ', held in trust until they turn 18'}.`,
     'milestone'
   );
   return { ok: true, msg: `${name} is now your primary heir.` };
@@ -365,10 +365,10 @@ export function keepBusinessRemote(S, biz) {
   biz.history.push({ year: S.year, month: S.month, event: 'kept_remote', note: `Kept after moving abroad; revenue x0.7, manager ${formatMoney(biz.remoteManagerWageLocal, origin)}/mo.` });
   recordJournal(
     S,
-    `Kept ${biz.name} in ${getCountry(origin).name} and will manage it from abroad — revenue runs at 70% under remote management, with a local manager costing ${formatMoney(biz.remoteManagerWageLocal, origin)} a month.`,
+    `Kept ${biz.name} in ${getCountry(origin).name} and will manage it from abroad. Revenue runs at 70% under remote management, with a local manager costing ${formatMoney(biz.remoteManagerWageLocal, origin)} a month.`,
     'money'
   );
-  return { ok: true, msg: `Keeping ${biz.name} — managed from abroad at 70% revenue.` };
+  return { ok: true, msg: `Keeping ${biz.name}, managed from abroad at 70% revenue.` };
 }
 
 /* Coming home to a remote business's country ends remote management:
@@ -381,8 +381,8 @@ export function restoreBusinessLocal(S, biz) {
   biz.remoteSinceYear = null;
   biz.remoteSinceMonth = null;
   if (!Array.isArray(biz.history)) biz.history = [];
-  biz.history.push({ year: S.year, month: S.month, event: 'returned_local', note: 'Owner back in country — full revenue restored.' });
-  recordJournal(S, `Back in ${getCountry(biz.country).name} — you are running ${biz.name} yourself again at full revenue.`, 'money');
+  biz.history.push({ year: S.year, month: S.month, event: 'returned_local', note: 'Owner back in country, full revenue restored.' });
+  recordJournal(S, `Back in ${getCountry(biz.country).name}, you are running ${biz.name} yourself again at full revenue.`, 'money');
   return { ok: true, msg: `Running ${biz.name} yourself again.` };
 }
 
@@ -484,7 +484,7 @@ export function describeBusinessDeathOutcome(S) {
   return getBusinesses(S).map(biz => {
     const { heir } = resolveBusinessHeir(S, biz);
     if (heir) return { biz, heir, text: `Your will names ${heir.fullName || heir.firstName} as heir to ${biz.name}.` };
-    return { biz, heir: null, text: `No heir is named for ${biz.name} — it will be sold and the money will go to your estate.` };
+    return { biz, heir: null, text: `No heir is named for ${biz.name}, it will be sold and the money will go to your estate.` };
   });
 }
 
@@ -589,14 +589,14 @@ export function renderBusinessWillSection(S, biz) {
   const { heir } = resolveBusinessHeir(S, biz);
   const eligible = listEligibleHeirs(S);
   const heirLine = biz.trustPlan?'Company trust plan overrides the individual heir for this company.':heir
-    ? `Heir: <strong>${esc(heir.fullName || heir.firstName)}</strong> — ${esc(biz.name)} passes to them when you die.`
-    : `<strong>No heir named</strong> — ${esc(biz.name)} will be sold and the money will go to your estate.`;
+    ? `Heir: <strong>${esc(heir.fullName || heir.firstName)}</strong>, ${esc(biz.name)} passes to them when you die.`
+    : `<strong>No heir named</strong>, ${esc(biz.name)} will be sold and the money will go to your estate.`;
   const buttons = eligible.length > 0
     ? eligible.map(e => `
       <button class="btn btn-sm ${heir && heir.id === e.person.id ? 'btn-navy' : ''}" data-action="biz-set-heir" data-biz="${esc(biz.id)}" data-person="${esc(e.person.id)}">
-        ${heir && heir.id === e.person.id ? '✓ ' : ''}${esc(e.person.fullName || e.person.firstName)} (${esc(e.relation)}${e.adult ? '' : ', under 18 — held in trust'})
+        ${heir && heir.id === e.person.id ? '✓ ' : ''}${esc(e.person.fullName || e.person.firstName)} (${esc(e.relation)}${e.adult ? '' : ', under 18, held in trust'})
       </button>`).join('')
-    : `<span class="muted">Nobody is eligible to inherit — no living spouse, child, parent or sibling.</span>`;
+    : `<span class="muted">Nobody is eligible to inherit, no living spouse, child, parent or sibling.</span>`;
   return `
     <div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px">
       <div class="muted" style="margin-bottom:6px"><strong>Will &amp; heir:</strong> ${heirLine}</div>${biz.estateTrust?'<p class="muted">Inherited trust: operations paused until age 18. No free trustee or child work.</p>':''}
@@ -615,14 +615,14 @@ export function renderWillHeirSection(S) {
   const primary = primaryId && S.people ? S.people[primaryId] : null;
   const eligible = listEligibleHeirs(S);
   const heirLine = (primary && primary.alive)
-    ? `Primary heir: <strong>${esc(primary.fullName || primary.firstName)}</strong> — your businesses pass to them when you die (unless a business names its own heir).`
-    : `<strong>No primary heir named</strong> — your businesses will be sold and the money will go to your estate.`;
+    ? `Primary heir: <strong>${esc(primary.fullName || primary.firstName)}</strong>, your businesses pass to them when you die (unless a business names its own heir).`
+    : `<strong>No primary heir named</strong>, your businesses will be sold and the money will go to your estate.`;
   const buttons = eligible.length > 0
     ? eligible.map(e => `
       <button class="btn btn-sm ${primary && primary.id === e.person.id ? 'btn-navy' : ''}" data-action="biz-set-heir" data-person="${esc(e.person.id)}">
-        ${primary && primary.id === e.person.id ? '✓ ' : ''}${esc(e.person.fullName || e.person.firstName)} (${esc(e.relation)}${e.adult ? '' : ', under 18 — held in trust'})
+        ${primary && primary.id === e.person.id ? '✓ ' : ''}${esc(e.person.fullName || e.person.firstName)} (${esc(e.relation)}${e.adult ? '' : ', under 18, held in trust'})
       </button>`).join('')
-    : `<span class="muted">Nobody is eligible to inherit — no living spouse, child, parent or sibling.</span>`;
+    : `<span class="muted">Nobody is eligible to inherit, no living spouse, child, parent or sibling.</span>`;
   return `
     <div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px">
       <div class="muted" style="margin-bottom:6px"><strong>Primary heir:</strong> ${heirLine}</div>

@@ -163,12 +163,12 @@ export function businessOpInfo(S, biz, opIdRaw) {
         label: businessOpLabel(biz, opId),
         cost: 0,
         effect: ind === 'food'
-          ? 'Removed — refresh the menu from Decisions below (the real decision, one price).'
-          : 'Removed — run a sale from Decisions below (the real decision, one price).',
+          ? 'Removed: refresh the menu from Decisions below (the real decision, one price).'
+          : 'Removed: run a sale from Decisions below (the real decision, one price).',
         cooldownMonths: cd,
         available: false,
         availableInMonths: 0,
-        nextAvailableLabel: 'Removed — see Decisions',
+        nextAvailableLabel: 'Removed: see Decisions',
         removed: true
       };
     }
@@ -454,11 +454,11 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   const selfRunNote = selfRunFullTimeOk
     ? 'You run this yourself: 40h/week.'
     : selfRunPartTimeOk
-      ? `You run this yourself: 18h/week part-time — a full-time business needs 40h/week, and you have ${ownerHoursFree}h/week free.`
+      ? `You run this yourself: 18h/week part-time, a full-time business needs 40h/week, and you have ${ownerHoursFree}h/week free.`
       : '';
   const managerNote = `Needs a manager: managers for a business this size ask about ${formatMoney(managerWageRangeLocal.low, S.country)}–${formatMoney(managerWageRangeLocal.high, S.country)}/month (skill ${managerWageRangeLocal.lowSkill}–${managerWageRangeLocal.highSkill}).`;
   const constraintNote = needsManager
-    ? `${managerNote} You have ${ownerHoursFree}h/week free — not enough to run it yourself, even part-time.`
+    ? `${managerNote} You have ${ownerHoursFree}h/week free, not enough to run it yourself, even part-time.`
     : `${selfRunNote} Or hire a manager instead: managers for a business this size ask about ${formatMoney(managerWageRangeLocal.low, S.country)}–${formatMoney(managerWageRangeLocal.high, S.country)}/month, and it costs none of your hours.`;
   /* When the caller knows the mode (the launch screen does), report
      the constraint for that mode specifically. */
@@ -812,7 +812,7 @@ export function applyWorkloadMonth(S) {
     S.player.vitals.stress = clamp((S.player.vitals.stress || 0) + 5);
     if (!S.career._stretchedNoted) {
       S.career._stretchedNoted = true;
-      recordJournal(S, `You are Stretched — ${w.totalHours} hours a week across your job and your businesses (over 50). Stress rises each month until the load drops.`, 'work');
+      recordJournal(S, `You are Stretched, ${w.totalHours} hours a week across your job and your businesses (over 50). Stress rises each month until the load drops.`, 'work');
     }
   }
   if (S.career.employed && S.career.job && (w.stretched || w.partTimeWithJob)) {
@@ -864,7 +864,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     } else {
       const who = eligibleFronters(S);
       const names = who.map(f => `${f.name} (${f.role})`).join(', ');
-      return { ok: false, msg: `The registry refuses the filing: your residency here does not allow you to register a company. Fix your status first (Passport tab)${who.length ? `, or have it registered in the name of an adult family member who is a citizen — ${names}. It would be legally theirs until your status is fixed` : ''}.` , needsFronter: who.length > 0 };
+      return { ok: false, msg: `The registry refuses the filing: your residency here does not allow you to register a company. Fix your status first (Passport tab)${who.length ? `, or have it registered in the name of an adult family member who is a citizen, ${names}. It would be legally theirs until your status is fixed` : ''}.` , needsFronter: who.length > 0 };
     }
   }
   /* No number cap (v2.14 §1): as many businesses as you can staff
@@ -914,12 +914,12 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     return { ok: false, msg: `Running this full-time yourself means leaving your job at ${employer}. Either hire a manager to run it for ~${formatMoney(ev.managerWageEstimateLocal, S.country)}/month and keep your job, or resign from ${employer} first and then launch.` };
   }
   if (opts.runBy === 'manager' && !managerOpt) {
-    return { ok: false, msg: 'This launch needs a manager to run it — hire a manager from the shortlist first.' };
+    return { ok: false, msg: 'This launch needs a manager to run it. Hire a manager from the shortlist first.' };
   }
   if (opts.runBy === 'self' && !managerOpt) {
     const free = managementCapacityInfo(S).ownerHoursFree;
     if (free < modeHours) {
-      return { ok: false, msg: `You have ${free}h/week free — not enough to run this yourself (${modeHours}h/week ${mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it (managers for a business this size ask about ${formatMoney(ev.managerWageRangeLocal.low, S.country)}–${formatMoney(ev.managerWageRangeLocal.high, S.country)}/month), or free up hours first.` };
+      return { ok: false, msg: `You have ${free}h/week free, not enough to run this yourself (${modeHours}h/week ${mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it (managers for a business this size ask about ${formatMoney(ev.managerWageRangeLocal.low, S.country)}–${formatMoney(ev.managerWageRangeLocal.high, S.country)}/month), or free up hours first.` };
     }
   }
   /* v2.20 I1 — one launch, one record: a live business of the same
@@ -995,21 +995,21 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     biz.registeredOwnerId = frontedBy.id;
     biz.equityOwned = 49;
     biz.familyCoOwners = (biz.familyCoOwners || []).concat([{ personId: frontedBy.id, equityPercent: 51 }]);
-    recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name — your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed.`, 'business');
+    recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed.`, 'business');
   }
   S.career.businesses.push(biz);
   syncBusinessMirror(S);
   const hoursNote = managerOpt
-    ? `run by ${managerOpt.name} (${formatMoney(managerOpt.wage, S.country)}/month — none of your hours)`
+    ? `run by ${managerOpt.name} (${formatMoney(managerOpt.wage, S.country)}/month, none of your hours)`
     : mode === 'full_time'
       ? 'full-time, about 40 hours a week'
       : 'part-time, 18 hours a week (revenue ×0.6; alongside a job your performance falls)';
-  recordJournal(S, `Registered and opened ${name} (${bp.label}) with ${formatMoney(ev.capitalLocal, S.country)} in capital — ${hoursNote}.`, 'milestone');
+  recordJournal(S, `Registered and opened ${name} (${bp.label}) with ${formatMoney(ev.capitalLocal, S.country)} in capital, ${hoursNote}.`, 'milestone');
   /* Launched with no hours left for it (legacy path, no runBy gate):
      say so at once — it will sit unmanaged until a manager is hired
      or hours are freed, and revenue and morale will slip each month. */
   if (!managerOpt && !businessIsManaged(S, biz)) {
-    recordJournal(S, `${name} has nobody with hours to run it — you have no free hours left for it. It will sit unmanaged until you hire a manager or free up time, and revenue and staff morale will slip each month it stays unmanaged.`, 'money');
+    recordJournal(S, `${name} has nobody with hours to run it. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time, and revenue and staff morale will slip each month it stays unmanaged.`, 'money');
   }
   return { ok: true, msg: `Launched ${name} (${hoursNote})!`, biz };
 }
@@ -1052,7 +1052,7 @@ export function expandBusiness(S, bizRef) {
      business that expands. */
   if (biz.isBranch) {
     const parent = (S.career.businesses || []).find(b => b && b.id === biz.parentBusinessId);
-    return { ok: false, msg: `A branch cannot expand on its own — expand ${parent ? parent.name : 'the parent business'} instead, or open a new branch.` };
+    return { ok: false, msg: `A branch cannot expand on its own, expand ${parent ? parent.name : 'the parent business'} instead, or open a new branch.` };
   }
   /* v2.20 I4 — the cap is ONE number, businessLevelCap(biz): a home
      business cannot grow past level 2, a rented or owned unit has no
@@ -1060,7 +1060,7 @@ export function expandBusiness(S, bizRef) {
      display can never disagree. */
   const levelCap = businessLevelCap(biz);
   if (Number.isFinite(levelCap) && biz.level >= levelCap) {
-    return { ok: false, msg: `${biz.name} runs from home and cannot grow past level ${levelCap} — rent a shop or office to expand further.` };
+    return { ok: false, msg: `${biz.name} runs from home and cannot grow past level ${levelCap}, rent a shop or office to expand further.` };
   }
   /* v2.17 — the level gate is real state now, not a score. To grow to
      level L+1 the business must have traded 3×(L+1) months, made a
@@ -1074,9 +1074,9 @@ export function expandBusiness(S, bizRef) {
   const needProfitable = nextLevel;
   const needSkill = 40 + 5 * nextLevel;
   const missing = [];
-  if (monthsOpen < needMonths) missing.push(`${biz.name} has only traded ${monthsOpen} month${monthsOpen === 1 ? '' : 's'} — growing to level ${nextLevel} needs ${needMonths}`);
-  if (profitableRun < needProfitable) missing.push(`only ${profitableRun} profitable month${profitableRun === 1 ? '' : 's'} in a row — growing to level ${nextLevel} needs ${needProfitable}`);
-  if (staffSkill < needSkill) missing.push(`the team's average skill is ${Math.round(staffSkill)} — growing to level ${nextLevel} needs ${needSkill}`);
+  if (monthsOpen < needMonths) missing.push(`${biz.name} has only traded ${monthsOpen} month${monthsOpen === 1 ? '' : 's'}, growing to level ${nextLevel} needs ${needMonths}`);
+  if (profitableRun < needProfitable) missing.push(`only ${profitableRun} profitable month${profitableRun === 1 ? '' : 's'} in a row, growing to level ${nextLevel} needs ${needProfitable}`);
+  if (staffSkill < needSkill) missing.push(`the team's average skill is ${Math.round(staffSkill)}, growing to level ${nextLevel} needs ${needSkill}`);
   if (missing.length) {
     return { ok: false, msg: `${biz.name} is not ready to grow to level ${nextLevel}: ${missing.join('; ')}.` };
   }
@@ -1092,7 +1092,7 @@ export function expandBusiness(S, bizRef) {
   biz.totalCapitalIn = Math.round((Number(biz.totalCapitalIn) || Math.max(0, biz.capitalInvested - expandCost)) + expandCost);
   biz.monthlyRev = Math.round(biz.monthlyRev * 1.42);
   biz.monthlyCost = Math.round(biz.monthlyCost * 1.32);
-  recordJournal(S, `Expanded ${biz.name} to level ${biz.level} — monthly revenue capacity grew substantially.`, 'career');
+  recordJournal(S, `Expanded ${biz.name} to level ${biz.level}, monthly revenue capacity grew substantially.`, 'career');
   return { ok: true, msg: `Expanded ${biz.name} (level ${biz.level})!`, biz };
 }
 
@@ -1170,7 +1170,7 @@ export function closeBusiness(S, biz, reason, opts = {}) {
   S.career.businesses = (S.career.businesses || []).filter(b => b.id !== target.id);
   syncBusinessMirror(S);
   if (!opts.viaSettlement && exit.proceeds > 0) {
-    walletMove(S, exit.proceeds, `Salvage sale — ${target.name} (${reason})`, 'business');
+    walletMove(S, exit.proceeds, `Salvage sale, ${target.name} (${reason})`, 'business');
   }
   recordJournal(S, `${target.name} closed (${reason}). Sold off for ${formatMoney(salvage, S.country)} in salvage; ${formatMoney(exit.debtPaid, S.country)} paid unpaid bills, ${formatMoney(exit.proceeds, S.country)} returned to you.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`, 'money');
   /* quietScene (v2.11 merge): the relocation decision scene already
@@ -1184,7 +1184,7 @@ export function closeBusiness(S, biz, reason, opts = {}) {
     text: `${target.name} could not keep paying its bills and has closed (${reason}). The salvage sale returned ${formatMoney(exit.proceeds, S.country)} after unpaid bills; ${formatMoney(exit.shortfall, S.country)} remains owed in collections.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`,
     choices: [{ label: 'Understood', effect: () => {} }]
   });
-  return { ok: true, msg: `${target.name} closed — salvage ${formatMoney(salvage, S.country)}.`, salvage: exit.proceeds, grossSalvage: salvage, debtPaid: exit.debtPaid, shortfall: exit.shortfall, staffCount, severancePaid, severanceUnpaid };
+  return { ok: true, msg: `${target.name} closed, salvage ${formatMoney(salvage, S.country)}.`, salvage: exit.proceeds, grossSalvage: salvage, debtPaid: exit.debtPaid, shortfall: exit.shortfall, staffCount, severancePaid, severanceUnpaid };
 }
 
 /* Switch full-time <-> part-time. Going full-time while employed
@@ -1200,7 +1200,7 @@ export function setBusinessMode(S, bizRef, mode, opts = {}) {
      player can see. Refused, with the parent named. */
   if (biz.isBranch) {
     const parent = (S.career.businesses || []).find(b => b && b.id === biz.parentBusinessId);
-    return { ok: false, msg: `A branch runs on the same hours as its parent — change the mode on ${parent ? parent.name : 'the parent business'} instead.` };
+    return { ok: false, msg: `A branch runs on the same hours as its parent. Change the mode on ${parent ? parent.name : 'the parent business'} instead.` };
   }
   const next = mode === 'full_time' ? 'full_time' : 'part_time';
   if (biz.mode === next) return { ok: false, msg: `${biz.name} is already ${next === 'full_time' ? 'full-time' : 'part-time'}.` };
@@ -1216,7 +1216,7 @@ export function setBusinessMode(S, bizRef, mode, opts = {}) {
   }
   recordJournal(S, `${biz.name} is now run ${next === 'full_time' ? 'full-time (about 40 hours a week)' : 'part-time (18 hours a week, revenue ×0.6)'}.`, 'career');
   if (!biz.manager && !businessIsManaged(S, biz)) {
-    recordJournal(S, `${biz.name} has nobody with hours to run it at this size — you have no free hours left for it. It will sit unmanaged until you hire a manager or free up time.`, 'money');
+    recordJournal(S, `${biz.name} has nobody with hours to run it at this size. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time.`, 'money');
   }
   return { ok: true, msg: `${biz.name} is now ${next === 'full_time' ? 'full-time' : 'part-time'}.`, biz };
 }
@@ -1230,12 +1230,12 @@ export function setBusinessMode(S, bizRef, mode, opts = {}) {
 export function computeBusinessTax(S, profit) {
   const cObj = getCountry(S.country);
   const p = Math.max(0, Math.round(profit || 0));
-  if (p <= 0) return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit) — no profit, no tax` };
+  if (p <= 0) return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit), no profit, no tax` };
   const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
   const pay = computeMonthlyNetPay(p, S.country, S.year, isCit);
   const tax = Math.round(pay.incomeTax || 0);
   if (tax <= 0) {
-    return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit) — no income tax was due on this month's profit` };
+    return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit), no income tax was due on this month's profit` };
   }
   return { tax, label: `Business tax (${cObj.name} income-tax brackets on profit)` };
 }
@@ -1358,20 +1358,20 @@ export function runBusinessOp(S, bizRef, opIdRaw) {
        Promotion) is not "used recently": it no longer exists, and the
        Decisions tab holds the real one. Say so plainly instead of
        printing a 0-month cooldown. */
-    if (info.removed) return { ok: false, msg: `${info.label} was removed — ${info.effect.replace(/^Removed — /, '')}` };
-    return { ok: false, msg: `${info.label} was used recently — available again in ${info.availableInMonths} month${info.availableInMonths > 1 ? 's' : ''} (${info.nextAvailableLabel}).` };
+    if (info.removed) return { ok: false, msg: `${info.label} was removed: ${info.effect.replace(/^Removed: /, '')}` };
+    return { ok: false, msg: `${info.label} was used recently, available again in ${info.availableInMonths} month${info.availableInMonths > 1 ? 's' : ''} (${info.nextAvailableLabel}).` };
   }
   if (info.cost > 0 && (S.money?.cash || 0) < info.cost) {
     return { ok: false, msg: `Need ${formatMoney(info.cost, S.country)} for ${info.label}.` };
   }
   const now = businessMonthIndex(S);
-  if (info.cost > 0) walletMove(S, -info.cost, `${biz.name} — ${info.label}`, 'business');
+  if (info.cost > 0) walletMove(S, -info.cost, `${biz.name}, ${info.label}`, 'business');
   biz.lastOpUsed[opId] = now;
   if (opId === 'rd') {
     biz.buffs.rdUntil = now + 12;
     S.skills.creativity = clamp((S.skills.creativity || 40) + 3);
     recordJournal(S, `${info.label} at ${biz.name}: ${info.effect}.`, 'work');
-    return { ok: true, msg: `${biz.name}: ${info.label} — ${info.effect}. Can be used again in 12 months.` };
+    return { ok: true, msg: `${biz.name}: ${info.label}, ${info.effect}. Can be used again in 12 months.` };
   }
   if (opId === 'bonus') {
     biz.buffs.bonusUntil = now + 3;
@@ -1382,7 +1382,7 @@ export function runBusinessOp(S, bizRef, opIdRaw) {
        marriage/gig/event uses) is untouched. */
     applyStaffBonus(biz); /* W2: the whole team feels it (morale +10 each) */
     recordJournal(S, `${info.label} at ${biz.name}: ${info.effect}.`, 'work');
-    return { ok: true, msg: `${biz.name}: ${info.label} — ${info.effect}. Can be used again in 3 months.` };
+    return { ok: true, msg: `${biz.name}: ${info.label}, ${info.effect}. Can be used again in 3 months.` };
   }
   /* pricing: toggle premium <-> value. */
   const nextDir = (biz.buffs.pricingDir === 1) ? -1 : 1;
@@ -1404,6 +1404,6 @@ export function regulariseBusinessOwnership(S, bizId) {
   biz.familyCoOwners = (biz.familyCoOwners || []).filter(c => c.personId !== biz.registeredOwnerId);
   biz.equityOwned = Math.min(100, (biz.equityOwned ?? 49) + 51);
   biz.registeredOwnerId = null;
-  recordJournal(S, `${owner ? (owner.fullName || owner.firstName) : 'Your family member'} signed ${biz.name} over to you — your residency is valid now, so the registration moves into your name.`, 'business');
+  recordJournal(S, `${owner ? (owner.fullName || owner.firstName) : 'Your family member'} signed ${biz.name} over to you, your residency is valid now, so the registration moves into your name.`, 'business');
   return { ok: true, msg: `${biz.name} is now registered in your name.` };
 }

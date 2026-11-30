@@ -23,7 +23,7 @@ export function rand(S) {
     if (S.seed != null) {
       S.rngState = hashSeed(S.seed);
     } else {
-      throw new Error('rand() called on a game state with no rngState and no seed — the life was never seeded.');
+      throw new Error('rand() called on a game state with no rngState and no seed. The life was never seeded.');
     }
   }
   let t = (S.rngState = (S.rngState + 0x6D2B79F5) >>> 0);

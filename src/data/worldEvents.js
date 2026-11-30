@@ -111,7 +111,7 @@ export const WORLD_EVENTS = [
     id: 'sweden_banking_1992',
     name: 'Sweden’s Banking Crisis',
     startYear: 1992, startMonth: 9, endYear: 1994, endMonth: 12,
-    headline: 'Sweden’s banks are failing and the krona is under attack — the central bank briefly raised rates to 500%.',
+    headline: 'Sweden’s banks are failing and the krona is under attack. The central bank briefly raised rates to 500%.',
     whatItMeans: 'Swedish house prices fall sharply, businesses struggle to borrow, and pay freezes.',
     effects: {
       countries: {
@@ -123,7 +123,7 @@ export const WORLD_EVENTS = [
     id: 'asian_crisis_1997',
     name: 'The Asian Financial Crisis',
     startYear: 1997, startMonth: 7, endYear: 1998, endMonth: 12,
-    headline: 'Currencies across Asia are collapsing — Thailand floated the baht and the panic spread to Singapore, Japan and beyond.',
+    headline: 'Currencies across Asia are collapsing: Thailand floated the baht and the panic spread to Singapore, Japan and beyond.',
     whatItMeans: 'Property and business fall hardest in Asia, and the shock drags on trade everywhere else.',
     effects: {
       all: { house: 0.99, business: 0.97, salary: 0.99, rate: 0 },
@@ -138,7 +138,7 @@ export const WORLD_EVENTS = [
     id: 'dotcom_crash_2000',
     name: 'The Dot-Com Crash',
     startYear: 2000, startMonth: 3, endYear: 2002, endMonth: 10,
-    headline: 'The tech bubble has burst — the NASDAQ has lost most of its value and start-ups are folding.',
+    headline: 'The tech bubble has burst, the NASDAQ has lost most of its value and start-ups are folding.',
     whatItMeans: 'Tech and finance businesses earn far less, hiring freezes, and house prices soften in the big tech cities.',
     effects: {
       all: { house: 0.99, business: 0.97, salary: 0.99, rate: -0.01 },
@@ -171,8 +171,8 @@ export const WORLD_EVENTS = [
     id: 'financial_crisis_2008',
     name: 'The 2008 Financial Crisis',
     startYear: 2008, startMonth: 9, endYear: 2010, endMonth: 6,
-    headline: 'Lehman Brothers has collapsed and banks are failing worldwide — house prices are falling fast.',
-    whatItMeans: 'House prices fall hardest in America and Britain, businesses earn far less, pay is cut or frozen, and central banks slash interest rates to near zero — so borrowing gets cheap even as jobs get scarce.',
+    headline: 'Lehman Brothers has collapsed and banks are failing worldwide. House prices are falling fast.',
+    whatItMeans: 'House prices fall hardest in America and Britain, businesses earn far less, pay is cut or frozen, and central banks slash interest rates to near zero. So borrowing gets cheap even as jobs get scarce.',
     effects: {
       all: { house: 0.92, business: 0.90, salary: 0.95, rate: -0.03 },
       countries: {
@@ -218,7 +218,7 @@ export const WORLD_EVENTS = [
     id: 'egypt_revolution_2011',
     name: 'The Egyptian Revolution',
     startYear: 2011, startMonth: 1, endYear: 2013, endMonth: 12,
-    headline: 'Egypt is in revolution — the streets are full, tourists have vanished, and the economy has stalled.',
+    headline: 'Egypt is in revolution, the streets are full, tourists have vanished, and the economy has stalled.',
     whatItMeans: 'In Egypt, tourism and investment collapse, businesses lose a fifth of their trade, house prices fall and pay is cut. Life carries on, but money is tight for years.',
     effects: {
       countries: {
@@ -251,8 +251,8 @@ export const WORLD_EVENTS = [
     id: 'egypt_float_2016',
     name: 'Egypt Floats the Pound (2016)',
     startYear: 2016, startMonth: 11, endYear: 2018, endMonth: 12,
-    headline: 'Egypt has floated the pound — it has lost about half its value against the dollar within weeks and prices are jumping.',
-    whatItMeans: 'In Egypt, everything imported costs far more, house prices jump in pounds, real pay buys much less, and the central bank raises rates by three points at once and keeps raising them, to nearly 19% by 2017 — borrowing gets very expensive.',
+    headline: 'Egypt has floated the pound, it has lost about half its value against the dollar within weeks and prices are jumping.',
+    whatItMeans: 'In Egypt, everything imported costs far more, house prices jump in pounds, real pay buys much less, and the central bank raises rates by three points at once and keeps raising them, to nearly 19% by 2017. Borrowing gets very expensive.',
     effects: {
       countries: {
         egy: { house: 1.25, business: 0.92, salary: 0.90, rate: 0.06 },
@@ -275,7 +275,7 @@ export const WORLD_EVENTS = [
     id: 'covid_2020',
     name: 'The Covid Pandemic',
     startYear: 2020, startMonth: 3, endYear: 2022, endMonth: 6,
-    headline: 'A pandemic has shut the world down — streets are empty, shops are closed, and nobody knows how long this lasts.',
+    headline: 'A pandemic has shut the world down. Streets are empty, shops are closed, and nobody knows how long this lasts.',
     whatItMeansNoHousingBoom: 'Businesses lose a fifth of their trade and pay is cut or frozen, while central banks slash rates and house prices dip.',
     whatItMeans: 'Businesses lose a fifth of their trade and pay is cut or frozen, while central banks slash rates. Oddly, house prices RISE in America and Britain, as cheap mortgages and working from home push people to buy bigger homes.',
     effects: {
@@ -297,7 +297,7 @@ export const WORLD_EVENTS = [
     id: 'turkey_lira_2021',
     name: 'Turkey’s Lira Crisis',
     startYear: 2021, startMonth: 9, endYear: 2023, endMonth: 12,
-    headline: 'The lira is collapsing while the central bank cuts rates into triple-digit inflation — prices double within months.',
+    headline: 'The lira is collapsing while the central bank cuts rates into triple-digit inflation. Prices double within months.',
     whatItMeans: 'In Turkey, prices in lira soar, real pay collapses, and businesses struggle to plan anything. Savers watch their money melt.',
     effects: {
       countries: {
@@ -326,7 +326,7 @@ export const WORLD_EVENTS = [
     id: 'egypt_float_2024',
     name: 'Egypt Floats the Pound Again (2024)',
     startYear: 2024, startMonth: 3, endYear: 2025, endMonth: 12,
-    headline: 'Egypt has floated the pound again — it has fallen from 30 to about 50 to the dollar, and rates have jumped to 27%.',
+    headline: 'Egypt has floated the pound again. It has fallen from 30 to about 50 to the dollar, and rates have jumped to 27%.',
     whatItMeans: 'In Egypt, prices jump again, house prices rise in pounds while real pay falls, and borrowing at 27% is ruinously expensive. Cash in the bank finally pays real interest, though.',
     effects: {
       countries: {

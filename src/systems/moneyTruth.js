@@ -83,9 +83,9 @@ export function businessesLastMonthNet(S) {
    Timeline — the same words, the same number, both places. */
 export function businessNetLine(S, biz) {
   const r = businessLastMonthNet(S, biz);
-  if (!r.hasPL) return `${r.name || 'Your business'} — no month settled yet.`;
+  if (!r.hasPL) return `${r.name || 'Your business'}, no month settled yet.`;
   const when = r.month ? `${r.month}/${r.year}` : '';
-  return `${r.name} — last month ${when ? `(${when}) ` : ''}net ${formatMoney(r.net, S.country)} (revenue ${formatMoney(r.revenue, S.country)} − costs ${formatMoney(r.costs, S.country)} − tax ${formatMoney(r.tax, S.country)})`;
+  return `${r.name}, last month ${when ? `(${when}) ` : ''}net ${formatMoney(r.net, S.country)} (revenue ${formatMoney(r.revenue, S.country)} − costs ${formatMoney(r.costs, S.country)} − tax ${formatMoney(r.tax, S.country)})`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -135,7 +135,7 @@ export function salaryNetFor(S) {
   const isCit = (S.legal?.citizenships || []).includes(S.country) || S.legal?.residency?.kind === 'permanent_resident';
   const frozen = isPayFrozen(S);
   const freezeNote = frozen
-    ? `Pay is frozen${job.payFrozenUntilYear ? ` until ${job.payFrozenUntilYear}` : ''} — ${job.payFreezeReason || 'the crisis means no rises this year'}. Your gross does not rise while the freeze lasts.`
+    ? `Pay is frozen${job.payFrozenUntilYear ? ` until ${job.payFrozenUntilYear}` : ''}, ${job.payFreezeReason || 'the crisis means no rises this year'}. Your gross does not rise while the freeze lasts.`
     : '';
   if (!canLegallyEarnSalary(S)) {
     return { ...empty, hasJob: true, withheld: true, payFrozen: frozen, freezeNote, workMode: job.workMode || 'normal' };
@@ -182,7 +182,7 @@ export function salaryNetFor(S) {
 export function financeSalaryLine(S) {
   const parts = S?.money?.lastMonthSummary?.incomeParts;
   if (!Array.isArray(parts)) return null;
-  const part = parts.find((p) => typeof p.label === 'string' && p.label.startsWith('Salary — '));
+  const part = parts.find((p) => typeof p.label === 'string' && p.label.startsWith('Salary: '));
   if (!part) return null;
   return { label: part.label, amount: Math.round(Number(part.amount) || 0) };
 }

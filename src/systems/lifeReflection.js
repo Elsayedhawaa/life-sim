@@ -77,7 +77,7 @@ export function computeLifeReflection(S){
   if(lost>=1)threads.push({id:'lost',title:lost===1?'You have lost someone close.':`You have lost ${lost} people close to you.`,detail:'Deaths recorded in your family and close circle.'});
   const single=!S.relations?.spouseIds?.length&&!(S.relations?.childIds||[]).length;
   if(single&&(S.player?.age||0)>=40){
-    if(closeBonds>=2)threads.push({id:'solitude',title:'A life lived unmarried, not unloved.',detail:'No spouse or children on record, and real close bonds besides — chosen solitude, not isolation.'});
+    if(closeBonds>=2)threads.push({id:'solitude',title:'A life lived unmarried, not unloved.',detail:'No spouse or children on record, and real close bonds besides. Chosen solitude, not isolation.'});
     else if(lapsed>=2||letDown>=2)threads.push({id:'isolation',title:'Your circle has been narrowing.',detail:'Few close bonds, and quiet or strained relationships on record.'});
   }
   return{threads,lapsedIds,hasRecords:showedUp+letDown+lost>0||closeBonds>0};
@@ -136,7 +136,7 @@ function buildLifeReviewScene(S, chapter, r) {
     maxPerLife: 1,
     category: 'milestone',
     title: 'A Life, Looked Back On',
-    text: `${chapter.name}. The whole record is on the table now. ${lines}${pastLine}${r.lapsedIds.length ? ` ${names.slice(0, 2).join(' and ')}${r.lapsedIds.length > 2 ? ` and ${r.lapsedIds.length - 2} more` : ''} ${r.lapsedIds.length === 1 ? 'is' : 'are'} still out there.` : ''} Nothing here is a verdict — it is what happened. How do you want to hold it?`,
+    text: `${chapter.name}. The whole record is on the table now. ${lines}${pastLine}${r.lapsedIds.length ? ` ${names.slice(0, 2).join(' and ')}${r.lapsedIds.length > 2 ? ` and ${r.lapsedIds.length - 2} more` : ''} ${r.lapsedIds.length === 1 ? 'is' : 'are'} still out there.` : ''} Nothing here is a verdict, it is what happened. How do you want to hold it?`,
     choices: [
       ...(r.lapsedIds.length ? [{
         label: `Call the ones still here (${r.lapsedIds.length})`,
@@ -152,16 +152,16 @@ function buildLifeReviewScene(S, chapter, r) {
         label: 'Pass on what you learned',
         effect: (st) => {
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2, 0, 100);
-          recordJournal(st, `You told the people around you what the record of your life taught you — the showed-up times, the no's, the people who drifted. It landed as a gift, not a lecture.`, 'milestone');
+          recordJournal(st, `You told the people around you what the record of your life taught you. The showed-up times, the no's, the people who drifted. It landed as a gift, not a lecture.`, 'milestone');
           recordLifeResolution(st, chapter, r, 'legacy');
         }
       },
       {
-        label: 'Rest — the record is what it is',
+        label: 'Rest, the record is what it is',
         effect: (st) => {
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1, 0, 100);
           st.player.vitals.stress = clamp(st.player.vitals.stress - 2, 0, 100);
-          recordJournal(st, `You made peace with the record of your life as it stands — the whole of it, none of it a verdict.`, 'milestone');
+          recordJournal(st, `You made peace with the record of your life as it stands. The whole of it, none of it a verdict.`, 'milestone');
           recordLifeResolution(st, chapter, r, 'rest');
         }
       }
@@ -180,7 +180,7 @@ function buildReflectionScene(S, chapter, r) {
     baseId: `life_reflection_${chapter.id}`,
     maxPerLife: 1,
     category: 'milestone',
-    title: `Looking back — ${chapter.name}`,
+    title: `Looking back, ${chapter.name}`,
     text: `A new chapter begins, and the one behind you is on the record. ${lines}${lapsedLine} What do you do with that?`,
     choices: [
       ...(r.lapsedIds.length ? [{

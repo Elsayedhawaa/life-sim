@@ -123,7 +123,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     const deadPl = {
       year: S.year, month: S.month, name: biz.name, typeId: biz.typeId,
       revenue: 0, rent: 0, wages: 0, other: 0, remote: 0, manager: 0, costs: 0, profit: 0, tax: 0,
-      taxLabel: 'No tax — the business is closed', net: 0, wave: 0, dead: true,
+      taxLabel: 'No tax, the business is closed', net: 0, wave: 0, dead: true,
       repeatRate: Number((Number(biz.repeatRate ?? 0.5)).toFixed(3))
     };
     biz.lastPL = deadPl;

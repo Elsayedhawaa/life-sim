@@ -223,7 +223,7 @@ export function companyCauseRows(S, c) {
   const active = (wEff.activeNames || []);
   if (active.length && Math.abs((wEff.businessRevenue || 1) - 1) > 0.001) {
     for (const n of active) {
-      rows.push({ label: n, detail: `Business conditions ×${Number(wEff.businessRevenue).toFixed(2)} while it lasts — the same event moves your pay and any business you own.` });
+      rows.push({ label: n, detail: `Business conditions ×${Number(wEff.businessRevenue).toFixed(2)} while it lasts, the same event moves your pay and any business you own.` });
     }
   } else if (active.length) {
     for (const n of active) rows.push({ label: n, detail: 'Active in the news; it does not touch business conditions.' });
@@ -266,7 +266,7 @@ export function tickCompaniesMonthly(S) {
       if (playerCo && c.id === playerCo.id && !c.dead && c.health < 35 && (S.career.job?.monthsInRole || 0) >= 3) {
         const p = ((35 - c.health) / 35) * 0.25;
         if (rand(S) < p) {
-          recordJournal(S, `${c.name} cannot carry its wage bill any more — the firm is cutting staff, and your role is one of them.`, 'career');
+          recordJournal(S, `${c.name} cannot carry its wage bill any more. The firm is cutting staff, and your role is one of them.`, 'career');
           makeRedundant(S, { force: true });
           continue;
         }
@@ -280,7 +280,7 @@ export function tickCompaniesMonthly(S) {
           recordJournal(S, `${c.name} has folded. The doors are shut and everyone is let go, you included.`, 'career');
           makeRedundant(S, { force: true });
         } else if (country === S.country) {
-          recordJournal(S, `${c.name} has folded — ${c.headcount.toLocaleString('en')} jobs gone in ${getCountry(country)?.name || country}.`, 'world');
+          recordJournal(S, `${c.name} has folded, ${c.headcount.toLocaleString('en')} jobs gone in ${getCountry(country)?.name || country}.`, 'world');
         }
       }
     }

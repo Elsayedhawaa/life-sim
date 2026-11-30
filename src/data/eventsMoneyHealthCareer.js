@@ -126,7 +126,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_electricity_spike',
         category: 'money',
         title: "The Electricity Bill Doubles",
-        text: `The electricity bill arrives and it is ${formatMoney(A, S.country)} — nearly double last month. The meter man shrugs: the air conditioning ran all summer, and the tariff went up again in ${S.year}.`,
+        text: `The electricity bill arrives and it is ${formatMoney(A, S.country)}, nearly double last month. The meter man shrugs: the air conditioning ran all summer, and the tariff went up again in ${S.year}.`,
         choices: [
           {
             label: "Pay it in full and cut back on the air conditioning",
@@ -242,7 +242,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_washing_machine',
         category: 'money',
         title: "The Washing Machine Floods the Kitchen",
-        text: `Halfway through a wash the machine stops, the kitchen floor is under water, and the drum will not turn. The repairman quotes ${formatMoney(A, S.country)} to fix it. A second-hand ${washer ? `${washer.brand} ${washer.name}` : 'washing machine'} from the shop costs ${formatMoney(B, S.country)} — half its new shop price — and would be delivered to your home.`,
+        text: `Halfway through a wash the machine stops, the kitchen floor is under water, and the drum will not turn. The repairman quotes ${formatMoney(A, S.country)} to fix it. A second-hand ${washer ? `${washer.brand} ${washer.name}` : 'washing machine'} from the shop costs ${formatMoney(B, S.country)}, half its new shop price. And would be delivered to your home.`,
         choices: [
           {
             label: "Repair it",
@@ -450,7 +450,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_school_fees_due',
         category: 'money',
         title: "School Fees Are Due",
-        text: `${childName}’s school sends the note home: fees of ${formatMoney(A, S.country)} are due this week, or ${childName} cannot sit the new term. The school office is firm — they have heard every excuse before.`,
+        text: `${childName}’s school sends the note home: fees of ${formatMoney(A, S.country)} are due this week, or ${childName} cannot sit the new term. The school office is firm, they have heard every excuse before.`,
         choices: [
           {
             label: "Pay the fees in full",
@@ -781,7 +781,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Give what you can', 'money');
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
-              recordJournal(st, `You gave ${formatMoney(B, S.country)} to the funeral collection — less than asked, all you could spare.`, 'money');
+              recordJournal(st, `You gave ${formatMoney(B, S.country)} to the funeral collection, less than asked, all you could spare.`, 'money');
             },
           },
           {
@@ -823,7 +823,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Buy the clothes and give the money', 'money');
               if (ctx.child) rememberDeed(st, ctx.child, 'event', 'Buy the clothes and give the money', { affection: (+6) });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+5));
-              recordJournal(st, `You bought Eid clothes and gave the children their Eid money — ${formatMoney(A, S.country)} in total.`, 'money');
+              recordJournal(st, `You bought Eid clothes and gave the children their Eid money, ${formatMoney(A, S.country)} in total.`, 'money');
             },
           },
           {
@@ -867,7 +867,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_ramadan_food',
         category: 'money',
         title: "Ramadan Food Costs Climb",
-        text: `Ramadan is a week away and the market prices have already climbed. The month’s food — dates, meat, sweets for the family table — will cost about ${formatMoney(A, S.country)} more than a normal month.`,
+        text: `Ramadan is a week away and the market prices have already climbed. The month’s food, dates, meat, sweets for the family table. Will cost about ${formatMoney(A, S.country)} more than a normal month.`,
         choices: [
           {
             label: "Buy properly for the month",
@@ -965,7 +965,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_ac_bill',
         category: 'money',
         title: "The Summer Air Conditioning Bill",
-        text: `August is brutal, and the air conditioning has run day and night. The bill is ${formatMoney(A, S.country)} — the biggest of the year — and there are still three hot weeks left.`,
+        text: `August is brutal, and the air conditioning has run day and night. The bill is ${formatMoney(A, S.country)}, the biggest of the year. And there are still three hot weeks left.`,
         choices: [
           {
             label: "Pay it and keep cool",
@@ -1063,7 +1063,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_stolen_wallet',
         category: 'money',
         title: "Your Wallet Is Stolen",
-        text: `On a crowded bus, your pocket feels suddenly light. Your wallet is gone — ${A > 0 ? `${formatMoney(A, S.country)} in cash, ` : 'no cash in it, but '}your ID, and every card. The police station takes a report and shrugs.`,
+        text: `On a crowded bus, your pocket feels suddenly light. Your wallet is gone, ${A > 0 ? `${formatMoney(A, S.country)} in cash, ` : 'no cash in it, but '}your ID, and every card. The police station takes a report and shrugs.`,
         choices: [
           {
             label: "Cancel everything and replace the ID",
@@ -1115,7 +1115,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_grocery_inflation',
         category: 'money',
         title: "The Market Prices Jump Again",
-        text: `At the market, the same weekly shop that cost ${formatMoney(B, S.country)} last year now costs ${formatMoney(A, S.country)}. The seller does not even apologise anymore — he just weighs, bags, and names the new price.`,
+        text: `At the market, the same weekly shop that cost ${formatMoney(B, S.country)} last year now costs ${formatMoney(A, S.country)}. The seller does not even apologise anymore. He just weighs, bags, and names the new price.`,
         choices: [
           {
             label: "Buy the same shop and pay it",
@@ -1194,11 +1194,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               if(!asset||!investInMarketAsset(st,asset.id,B).ok)return;
               if (st.skills) st.skills.financialIq = clamp(st.skills.financialIq + (+3));
-              recordJournal(st, `You put a small test amount, ${formatMoney(B, S.country)}, into the tip — enough to learn, not enough to hurt.`, 'money');
+              recordJournal(st, `You put a small test amount, ${formatMoney(B, S.country)}, into the tip, enough to learn, not enough to hurt.`, 'money');
             },
           },
           {
-            label: "Decline \u2014 you do not gamble on tips",
+            label: "Decline, you do not gamble on tips",
             effect: (st) => {
               if (st.skills) st.skills.financialIq = clamp(st.skills.financialIq + (+4));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+1));
@@ -1334,7 +1334,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_moving_costs',
         category: 'money',
         title: "Moving Day Costs More Than Planned",
-        text: `The movers, the van, the new locks, the cleaning of the old flat — moving day in your city adds up to ${formatMoney(A, S.country)}, and the van driver wants cash before he unloads a single box.`,
+        text: `The movers, the van, the new locks, the cleaning of the old flat. Moving day in your city adds up to ${formatMoney(A, S.country)}, and the van driver wants cash before he unloads a single box.`,
         choices: [
           {
             label: "Pay it all and get it done",
@@ -1384,7 +1384,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_baby_costs',
         category: 'money',
         title: "The Baby Needs Everything at Once",
-        text: `The baby has outgrown the clothes, the nappies are nearly gone, and the clinic visit costs ${formatMoney(A, S.country)}. Babies do not wait for payday — everything is needed this week.`,
+        text: `The baby has outgrown the clothes, the nappies are nearly gone, and the clinic visit costs ${formatMoney(A, S.country)}. Babies do not wait for payday. Everything is needed this week.`,
         choices: [
           {
             label: "Buy everything now",
@@ -1437,7 +1437,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_child_phone',
         category: 'money',
         title: `${childName} Wants a Phone Like Everyone Else`,
-        text: `${childName} comes home from school: everyone in the class has a phone, and the cheapest decent one — a ${phoneItem ? `${phoneItem.brand} ${phoneItem.name}` : 'basic mobile'} from the shop — is ${formatMoney(A, S.country)}. ${childName} promises to look after it, to study harder, to never lose it.`,
+        text: `${childName} comes home from school: everyone in the class has a phone, and the cheapest decent one, a ${phoneItem ? `${phoneItem.brand} ${phoneItem.name}` : 'basic mobile'} from the shop, is ${formatMoney(A, S.country)}. ${childName} promises to look after it, to study harder, to never lose it.`,
         choices: [
           {
             label: `Buy the phone (${formatMoney(A, S.country)})`,
@@ -1471,9 +1471,9 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Say no \u2014 too young, too expensive",
+            label: "Say no, too young, too expensive",
             effect: (st) => {
-              if (ctx.child) rememberDeed(st, ctx.child, 'event', 'Say no — too young, too expensive', { affection: (-6) });
+              if (ctx.child) rememberDeed(st, ctx.child, 'event', 'Say no, too young, too expensive', { affection: (-6) });
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
               recordJournal(st, `You told ${childName} no phone yet. The argument lasted the whole evening.`, 'money');
             },
@@ -1500,7 +1500,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_child_tutor',
         category: 'money',
         title: `${childName} Is Falling Behind in Maths`,
-        text: `The teacher calls: ${childName} is falling behind in maths, and a tutor would help. A good tutor costs ${formatMoney(A, S.country)} a month — money you had not planned to spend.`,
+        text: `The teacher calls: ${childName} is falling behind in maths, and a tutor would help. A good tutor costs ${formatMoney(A, S.country)} a month, money you had not planned to spend.`,
         choices: [
           {
             label: "Hire the tutor",
@@ -1554,7 +1554,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_spouse_sofa',
         category: 'money',
         title: `${spName} Wants a New Sofa`,
-        text: `${spName} has been looking at the sofa — the springs, the stain, the way it sags in the middle — and found a good one, a ${sofa ? `${sofa.brand} ${sofa.name}` : 'new sofa'} from the shop, for ${formatMoney(A, S.country)}. "We sit on it every single day," ${spName} says, which is hard to argue with.`,
+        text: `${spName} has been looking at the sofa. The springs, the stain, the way it sags in the middle. And found a good one, a ${sofa ? `${sofa.brand} ${sofa.name}` : 'new sofa'} from the shop, for ${formatMoney(A, S.country)}. "We sit on it every single day," ${spName} says, which is hard to argue with.`,
         choices: [
           {
             label: `Buy the sofa (${formatMoney(A, S.country)})`,
@@ -1573,7 +1573,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: `Buy a cheaper one — second-hand (${formatMoney(B, S.country)})`,
+            label: `Buy a cheaper one, second-hand (${formatMoney(B, S.country)})`,
             available: (st) => st.money.cash >= B,
             effect: (st) => {
               const res = sofa
@@ -1618,7 +1618,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_spouse_family_gift',
         category: 'money',
         title: `A Gift Is Expected for ${spName}\u2019s Family`,
-        text: `${spName}’s family is visiting, and custom says you arrive with a proper gift — about ${formatMoney(A, S.country)}. ${spName} is nervous about it: the family notices these things, and remembers.`,
+        text: `${spName}’s family is visiting, and custom says you arrive with a proper gift, about ${formatMoney(A, S.country)}. ${spName} is nervous about it: the family notices these things, and remembers.`,
         choices: [
           {
             label: "Buy the proper gift",
@@ -1668,7 +1668,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_car_insurance',
         category: 'money',
         title: "Car Insurance Renewal",
-        text: `The car insurance renewal arrives: ${formatMoney(A, S.country)} for the year. Without it you cannot legally drive, and the price has gone up since last year — as it does every year.`,
+        text: `The car insurance renewal arrives: ${formatMoney(A, S.country)} for the year. Without it you cannot legally drive, and the price has gone up since last year. As it does every year.`,
         choices: [
           {
             label: "Pay it in full",
@@ -1692,7 +1692,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -B, 'Shop around for a cheaper insurer', 'money');
               if (st.skills) st.skills.financialIq = clamp(st.skills.financialIq + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You shopped around and found insurance for ${formatMoney(B, S.country)} — cheaper, with less cover.`, 'money');
+              recordJournal(st, `You shopped around and found insurance for ${formatMoney(B, S.country)}, cheaper, with less cover.`, 'money');
             },
           },
         ],
@@ -1771,7 +1771,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       // choice says so plainly instead of pretending a shop item exists.
       const carName = (S.cars && S.cars[0]) ? S.cars[0].name : 'your car';
       const fitTyre = (st, price, kind) => {
-        walletMove(st, -price, `Buy a ${kind} tyre — fitted to ${carName}`, 'money');
+        walletMove(st, -price, `Buy a ${kind} tyre, fitted to ${carName}`, 'money');
         const car = st.cars && st.cars[0];
         if (car) car.condition = clamp((car.condition ?? 95) + (kind === 'new' ? 12 : 6), 20, 100);
         st.player.vitals.stress = clamp(st.player.vitals.stress + (kind === 'new' ? (+2) : (+4)));
@@ -1784,11 +1784,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `The steering pulls hard to one side and the tyre is flat on the rim. The nearest tyre shop charges ${formatMoney(A, S.country)} for a new one, ${formatMoney(B, S.country)} for a used one that will last a while. Either way it is fitted to your ${carName} there and then.`,
         choices: [
           {
-            label: `Buy a new tyre — fitted to your car (${formatMoney(A, S.country)})`,
+            label: `Buy a new tyre, fitted to your car (${formatMoney(A, S.country)})`,
             effect: (st) => { fitTyre(st, A, 'new'); },
           },
           {
-            label: `Buy a used tyre — fitted to your car (${formatMoney(B, S.country)})`,
+            label: `Buy a used tyre, fitted to your car (${formatMoney(B, S.country)})`,
             effect: (st) => { fitTyre(st, B, 'used'); },
           },
           {
@@ -1822,7 +1822,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_side_hustle',
         category: 'money',
         title: "A Weekend Job Offer",
-        text: `A neighbour asks if you can do some weekend work — a few hours, cash in hand, ${formatMoney(A, S.country)} for the weekend. It would mean giving up your only free days, but the money is real.`,
+        text: `A neighbour asks if you can do some weekend work. A few hours, cash in hand, ${formatMoney(A, S.country)} for the weekend. It would mean giving up your only free days, but the money is real.`,
         choices: [
           {
             label: "Take the weekend work",
@@ -1842,7 +1842,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Turn it down \u2014 you need the rest",
+            label: "Turn it down, you need the rest",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-4));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
@@ -1882,7 +1882,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Keep them \u2014 you might need them",
+            label: "Keep them, you might need them",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-1));
               recordJournal(st, `You kept the old furniture. It still sits there, gathering dust.`, 'money');
@@ -2016,7 +2016,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_freelance_gig',
         category: 'money',
         title: "A Freelance Gig on the Side",
-        text: `Someone you know from work asks if you can do a small freelance job — a few evenings, ${formatMoney(A, S.country)} when it is done. It is not your job, but it is your skill, and the money is tempting.`,
+        text: `Someone you know from work asks if you can do a small freelance job. A few evenings, ${formatMoney(A, S.country)} when it is done. It is not your job, but it is your skill, and the money is tempting.`,
         choices: [
           {
             label: "Take the gig",
@@ -2037,7 +2037,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Turn it down \u2014 too much on your plate",
+            label: "Turn it down, too much on your plate",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
               recordJournal(st, `You turned down the freelance gig. Your evenings stayed yours.`, 'money');
@@ -2243,7 +2243,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_school_trip_fee',
         category: 'money',
         title: `${childName}\u2019s School Trip`,
-        text: `${childName} comes home waving a letter: the class trip costs ${formatMoney(A, S.country)}, and everyone is going. ${childName} has already told friends you said yes — which you have not, yet.`,
+        text: `${childName} comes home waving a letter: the class trip costs ${formatMoney(A, S.country)}, and everyone is going. ${childName} has already told friends you said yes. Which you have not, yet.`,
         choices: [
           {
             label: "Pay for the trip",
@@ -2264,9 +2264,9 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Say no \u2014 the money is not there",
+            label: "Say no, the money is not there",
             effect: (st) => {
-              if (ctx.child) rememberDeed(st, ctx.child, 'event', 'Say no — the money is not there', { affection: (-5) });
+              if (ctx.child) rememberDeed(st, ctx.child, 'event', 'Say no, the money is not there', { affection: (-5) });
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
               recordJournal(st, `You told ${childName} the school trip was too expensive this year. ${childName} cried.`, 'money');
             },
@@ -2295,7 +2295,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_haircut_price',
         category: 'money',
         title: "The Barber Puts His Prices Up",
-        text: `Your usual barber has new prices on the wall: a cut now costs ${formatMoney(A, S.country)}, double what it was. He shrugs — rent, electricity, everything has gone up, and his chair is still full.`,
+        text: `Your usual barber has new prices on the wall: a cut now costs ${formatMoney(A, S.country)}, double what it was. He shrugs, rent, electricity, everything has gone up, and his chair is still full.`,
         choices: [
           {
             label: "Pay the new price",
@@ -2545,7 +2545,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_birthday_gift_spouse',
         category: 'money',
         title: `${spName}\u2019s Birthday Is Coming`,
-        text: `${spName}’s birthday is next week, and you have not bought anything yet. A proper gift — the one ${spName} has mentioned twice — costs ${formatMoney(A, S.country)}. A smaller one costs ${formatMoney(B, S.country)}.`,
+        text: `${spName}’s birthday is next week, and you have not bought anything yet. A proper gift, the one ${spName} has mentioned twice, costs ${formatMoney(A, S.country)}. A smaller one costs ${formatMoney(B, S.country)}.`,
         choices: [
           {
             label: "Buy the proper gift",
@@ -2668,7 +2668,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_flu',
         category: 'health',
         title: "Flu Knocks You Flat",
-        text: `It starts as a shiver and becomes a fever, aching joints, and a bed you cannot leave. The flu has you properly this time — three days, at least.`,
+        text: `It starts as a shiver and becomes a fever, aching joints, and a bed you cannot leave. The flu has you properly this time. Three days, at least.`,
         choices: [
           {
             label: "Stay in bed and recover",
@@ -2719,7 +2719,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_toothache',
         category: 'health',
         title: "A Toothache at Night",
-        text: `The tooth starts aching just as you try to sleep, and by midnight it is throbbing. Nothing helps — not the cold water, not the painkillers, not pressing your cheek.`,
+        text: `The tooth starts aching just as you try to sleep, and by midnight it is throbbing. Nothing helps, not the cold water, not the painkillers, not pressing your cheek.`,
         choices: [
           {
             label: "See the dentist in the morning",
@@ -2743,7 +2743,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-1));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You treated the toothache the old way — salt water and cloves — and it eased a little.`, 'health');
+              recordJournal(st, `You treated the toothache the old way. Salt water and cloves. And it eased a little.`, 'health');
             },
           },
         ],
@@ -2868,7 +2868,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_eye_test',
         category: 'health',
         title: "Your Eyes Are Getting Worse",
-        text: `The board at school, the road signs, the small print — everything far away has gone soft at the edges. The eye test confirms it: you need glasses now.`,
+        text: `The board at school, the road signs, the small print. Everything far away has gone soft at the edges. The eye test confirms it: you need glasses now.`,
         choices: [
           {
             label: "Buy proper glasses",
@@ -2922,7 +2922,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `At a routine check-up the doctor takes your blood pressure, listens to your heart, and orders blood tests. "Everything looks fine," she says, "but watch the salt, and walk more."`,
         choices: [
           {
-            label: "Follow the advice \u2014 walk daily",
+            label: "Follow the advice, walk daily",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
@@ -2968,7 +2968,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_blood_pressure',
         category: 'health',
         title: "High Blood Pressure",
-        text: `The nurse takes your blood pressure twice, frowns, and takes it a third time. It is high — properly high — and the doctor wants you on tablets and a lower-salt diet.`,
+        text: `The nurse takes your blood pressure twice, frowns, and takes it a third time. It is high, properly high. And the doctor wants you on tablets and a lower-salt diet.`,
         choices: [
           {
             label: "Take the tablets and change your diet",
@@ -2988,7 +2988,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Refuse the tablets \u2014 you feel fine",
+            label: "Refuse the tablets, you feel fine",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-6));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
@@ -3115,7 +3115,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_migraine',
         category: 'health',
         title: "A Migraine That Blinds One Eye",
-        text: `The light starts to hurt, then the shapes appear at the edge of your sight, then the pain arrives like a hammer. A migraine — the kind that ends the day entirely.`,
+        text: `The light starts to hurt, then the shapes appear at the edge of your sight, then the pain arrives like a hammer. A migraine, the kind that ends the day entirely.`,
         choices: [
           {
             label: "Lie in a dark room",
@@ -3173,7 +3173,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-5));
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+2));
-              recordJournal(st, `You fixed your sleep routine — no screens, same hour every night — and the sleep came back.`, 'health');
+              recordJournal(st, `You fixed your sleep routine, no screens, same hour every night. And the sleep came back.`, 'health');
             },
           },
           {
@@ -3267,7 +3267,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_low_mood',
         category: 'health',
         title: "A Low Mood That Lingers",
-        text: `For weeks now, nothing has felt quite worth doing. Food tastes flat, sleep is heavy, and the things that used to make you laugh barely register. It is not sadness exactly — it is emptiness.`,
+        text: `For weeks now, nothing has felt quite worth doing. Food tastes flat, sleep is heavy, and the things that used to make you laugh barely register. It is not sadness exactly, it is emptiness.`,
         choices: [
           {
             label: "See a doctor about it",
@@ -3467,7 +3467,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_smoking_cough',
         category: 'health',
         title: "The Smoker\u2019s Cough",
-        text: `The cough has been there for months now — first thing in the morning, every morning. Your chest rattles, and climbing stairs leaves you short of breath.`,
+        text: `The cough has been there for months now. First thing in the morning, every morning. Your chest rattles, and climbing stairs leaves you short of breath.`,
         choices: [
           {
             label: "Quit smoking now",
@@ -3565,7 +3565,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_vitamin_deficiency',
         category: 'health',
         title: "Always Tired, Always Pale",
-        text: `You are tired no matter how much you sleep, and your nails break, and your hair is dull. A blood test shows it plainly: low iron, low vitamin D — your diet has been running on empty.`,
+        text: `You are tired no matter how much you sleep, and your nails break, and your hair is dull. A blood test shows it plainly: low iron, low vitamin D, your diet has been running on empty.`,
         choices: [
           {
             label: "Take supplements and eat better",
@@ -3614,7 +3614,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_broken_arm',
         category: 'health',
         title: "A Broken Arm",
-        text: `You fall hard — a wrong step, a slippery floor — and the arm bends where it should not. The hospital confirms it: a clean break, a cast for six weeks, and no lifting anything.`,
+        text: `You fall hard, a wrong step, a slippery floor. And the arm bends where it should not. The hospital confirms it: a clean break, a cast for six weeks, and no lifting anything.`,
         choices: [
           {
             label: "Rest and follow the doctor\u2019s orders",
@@ -3662,7 +3662,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_health_appendicitis',
         category: 'health',
-        title: "Appendicitis \u2014 Straight to Surgery",
+        title: "Appendicitis, Straight to Surgery",
         text: `The stomach pain starts dull and becomes sharp, low on the right side, and the doctor does not hesitate: appendicitis, surgery tonight, or it bursts. There is no time to think.`,
         choices: [
           {
@@ -3672,7 +3672,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (-6));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
               const left = st.money && typeof st.money.cash === 'number' ? st.money.cash : null;
-              const tail = left === null ? '' : left < A * 0.1 ? ' — and left you almost nothing in savings' : left < A * 2 ? ' — and took a big bite out of your savings' : '';
+              const tail = left === null ? '' : left < A * 0.1 ? ', and left you almost nothing in savings' : left < A * 2 ? ', and took a big bite out of your savings' : '';
               recordJournal(st, `You had emergency appendix surgery, costing ${formatMoney(A, S.country)}. It saved you${tail}.`, 'health');
             },
           },
@@ -3715,7 +3715,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_fever_virus',
         category: 'health',
         title: "A Fever That Spreads Through the House",
-        text: `A fever, a cough, and a test that comes back positive — the virus is going through the whole house, one person at a time. You are next, and the week is written off.`,
+        text: `A fever, a cough, and a test that comes back positive. The virus is going through the whole house, one person at a time. You are next, and the week is written off.`,
         choices: [
           {
             label: "Isolate and rest properly",
@@ -3864,7 +3864,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_spouse_sick',
         category: 'health',
         title: `${spName} Is Ill in Bed`,
-        text: `${spName} has been in bed for three days with a fever that will not break, too weak to eat properly. The house has gone quiet, and everything — cooking, cleaning, the children — is on you.`,
+        text: `${spName} has been in bed for three days with a fever that will not break, too weak to eat properly. The house has gone quiet, and everything. Cooking, cleaning, the children, is on you.`,
         choices: [
           {
             label: `Look after ${spName} properly`,
@@ -3872,7 +3872,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               if (ctx.spouse) rememberDeed(st, ctx.spouse, 'event', `Look after ${spName} properly`, { affection: (+7) });
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
               st.player.vitals.health = clamp(st.player.vitals.health + (-1));
-              recordJournal(st, `You looked after ${spName} through the illness — food, medicine, and patience.`, 'health');
+              recordJournal(st, `You looked after ${spName} through the illness, food, medicine, and patience.`, 'health');
             },
           },
           {
@@ -3914,7 +3914,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_gym_membership',
         category: 'health',
         title: "A Gym Opens Near Your Home",
-        text: `A new gym opens two streets away, and the opening offer is ${formatMoney(A, S.country)} a month — half price for the first year. The equipment is new, the trainers are keen, and it is close enough that you have no excuse.`,
+        text: `A new gym opens two streets away, and the opening offer is ${formatMoney(A, S.country)} a month, half price for the first year. The equipment is new, the trainers are keen, and it is close enough that you have no excuse.`,
         choices: [
           {
             label: "Join and go three times a week",
@@ -3932,11 +3932,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Join and go when you feel like it', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+2));
               if (st.skills) st.skills.fitness = clamp(st.skills.fitness + (+2));
-              recordJournal(st, `You joined the gym but went when you felt like it — about twice a month.`, 'health');
+              recordJournal(st, `You joined the gym but went when you felt like it. About twice a month.`, 'health');
             },
           },
           {
-            label: "Skip it \u2014 you can exercise at home",
+            label: "Skip it, you can exercise at home",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
               if (st.skills) st.skills.fitness = clamp(st.skills.fitness + (+1));
@@ -3964,7 +3964,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_running_habit',
         category: 'health',
         title: "You Start Running in the Mornings",
-        text: `A neighbour who runs every morning asks if you want to join. The first run is humiliating — two streets and you are gasping — but the air is cool and the streets are empty.`,
+        text: `A neighbour who runs every morning asks if you want to join. The first run is humiliating, two streets and you are gasping. But the air is cool and the streets are empty.`,
         choices: [
           {
             label: "Keep running every morning",
@@ -4065,7 +4065,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_meditation',
         category: 'health',
         title: "Learning to Sit Still",
-        text: `A friend who meditates swears by it: ten minutes a day, breathing, nothing else. You have tried before and lasted two minutes. This time, something about the offer is different — a free group, every evening.`,
+        text: `A friend who meditates swears by it: ten minutes a day, breathing, nothing else. You have tried before and lasted two minutes. This time, something about the offer is different. A free group, every evening.`,
         choices: [
           {
             label: "Join the group and practise daily",
@@ -4114,7 +4114,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_therapy_first',
         category: 'health',
         title: "Your First Therapy Session",
-        text: `You sit in a small room with a therapist who asks, simply, how you are — and means it. The hour passes faster than you expected, and you leave feeling lighter than you have in months.`,
+        text: `You sit in a small room with a therapist who asks, simply, how you are, and means it. The hour passes faster than you expected, and you leave feeling lighter than you have in months.`,
         choices: [
           {
             label: "Book weekly sessions",
@@ -4216,7 +4216,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_lasik',
         category: 'health',
         title: "Laser Eye Surgery",
-        text: `You have worn glasses for years, and the clinic offers laser surgery for ${formatMoney(A, S.country)} — twenty minutes, and no more glasses. The surgeon is honest about the risks, and about the odds.`,
+        text: `You have worn glasses for years, and the clinic offers laser surgery for ${formatMoney(A, S.country)}, twenty minutes, and no more glasses. The surgeon is honest about the risks, and about the odds.`,
         choices: [
           {
             label: "Have the surgery",
@@ -4338,7 +4338,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You skipped the vaccination. Nothing happened — this time.`, 'health');
+              recordJournal(st, `You skipped the vaccination. Nothing happened, this time.`, 'health');
             },
           },
         ],
@@ -4415,7 +4415,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_sunburn',
         category: 'health',
         title: "A Bad Sunburn",
-        text: `A day at the beach without sunscreen leaves your shoulders red, blistered, and painful to touch. Even a shirt hurts. The pharmacist shakes her head — she has seen this all summer.`,
+        text: `A day at the beach without sunscreen leaves your shoulders red, blistered, and painful to touch. Even a shirt hurts. The pharmacist shakes her head, she has seen this all summer.`,
         choices: [
           {
             label: "Treat it properly with cream",
@@ -4464,7 +4464,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_stomach_ulcer',
         category: 'health',
         title: "A Burning Pain After Meals",
-        text: `After every meal, a burning pain sits under your ribs. The doctor says it is an ulcer — stress, coffee, and eating at odd hours. The treatment is tablets, and a calmer life.`,
+        text: `After every meal, a burning pain sits under your ribs. The doctor says it is an ulcer. Stress, coffee, and eating at odd hours. The treatment is tablets, and a calmer life.`,
         choices: [
           {
             label: "Take the treatment and slow down",
@@ -4564,7 +4564,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_diabetes_scare',
         category: 'health',
         title: "The Blood Sugar Warning",
-        text: `The blood test comes back with a warning: your blood sugar is high, on the edge of diabetes. The doctor is blunt — this is the moment to change, while changing still works.`,
+        text: `The blood test comes back with a warning: your blood sugar is high, on the edge of diabetes. The doctor is blunt, this is the moment to change, while changing still works.`,
         choices: [
           {
             label: "Change your diet and walk daily",
@@ -4613,7 +4613,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_cholesterol',
         category: 'health',
         title: "High Cholesterol at the Check-Up",
-        text: `The cholesterol number on the lab report is circled in red. The doctor talks about fried food, about walking, about statins${ctx.dad && ctx.dad.illness ? ` — and about ${dadName}, who is living with an illness` : ''}.`,
+        text: `The cholesterol number on the lab report is circled in red. The doctor talks about fried food, about walking, about statins${ctx.dad && ctx.dad.illness ? `, and about ${dadName}, who is living with an illness` : ''}.`,
         choices: [
           {
             label: "Take statins and eat better",
@@ -4670,7 +4670,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Go to the emergency room at once', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
-              recordJournal(st, `You went to the emergency room with chest pain and paid ${formatMoney(A, S.country)}. It was angina — a warning, caught in time.`, 'health');
+              recordJournal(st, `You went to the emergency room with chest pain and paid ${formatMoney(A, S.country)}. It was angina, a warning, caught in time.`, 'health');
             },
           },
           {
@@ -4712,7 +4712,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_cancer_screening',
         category: 'health',
         title: "A Screening Appointment",
-        text: `The letter invites you for a cancer screening — routine, free, and easy to ignore. The clinic is busy, the appointment is awkward to reach, and most people put it off.`,
+        text: `The letter invites you for a cancer screening. Routine, free, and easy to ignore. The clinic is busy, the appointment is awkward to reach, and most people put it off.`,
         choices: [
           {
             label: "Go to the screening",
@@ -4759,7 +4759,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_quit_sugar',
         category: 'health',
         title: "Giving Up Sugar",
-        text: `Your teeth, your weight, your energy — everything points the same way. You decide to give up sugar for a month: no sweets, no soft drinks, no sugar in tea.`,
+        text: `Your teeth, your weight, your energy. Everything points the same way. You decide to give up sugar for a month: no sweets, no soft drinks, no sugar in tea.`,
         choices: [
           {
             label: "Stick to it for the full month",
@@ -4808,7 +4808,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_swimming',
         category: 'health',
         title: "Swimming at the Local Pool",
-        text: `The local pool offers a monthly pass for ${formatMoney(A, S.country)}. The water is warm, the lanes are quiet in the mornings, and your joints — which hate running — love the water.`,
+        text: `The local pool offers a monthly pass for ${formatMoney(A, S.country)}. The water is warm, the lanes are quiet in the mornings, and your joints. Which hate running, love the water.`,
         choices: [
           {
             label: "Swim three times a week",
@@ -4830,7 +4830,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Skip it \u2014 the pool is too far",
+            label: "Skip it, the pool is too far",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-1));
               recordJournal(st, `You skipped the pool. It was too far, or so you told yourself.`, 'health');
@@ -4858,7 +4858,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_sleep_apnea',
         category: 'health',
         title: "You Stop Breathing in Your Sleep",
-        text: `${spName} tells you, quietly, that you stop breathing in your sleep — long pauses, then a gasp. It has been happening for months. A sleep study would confirm it, and a machine would fix it.`,
+        text: `${spName} tells you, quietly, that you stop breathing in your sleep. Long pauses, then a gasp. It has been happening for months. A sleep study would confirm it, and a machine would fix it.`,
         choices: [
           {
             label: "Do the sleep study",
@@ -4866,7 +4866,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Do the sleep study', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
-              recordJournal(st, `You did the sleep study for ${formatMoney(A, S.country)}. The machine changed your nights — and your days.`, 'health');
+              recordJournal(st, `You did the sleep study for ${formatMoney(A, S.country)}. The machine changed your nights, and your days.`, 'health');
             },
           },
           {
@@ -4878,7 +4878,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Dismiss it \u2014 everyone snores",
+            label: "Dismiss it, everyone snores",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
@@ -4907,7 +4907,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_pregnancy_check',
         category: 'health',
         title: "The Pregnancy Test",
-        text: `The test sits on the bathroom shelf, and the two lines are clear. You are pregnant. The joy and the fear arrive together — the clinic, the costs, the nine months ahead.`,
+        text: `The test sits on the bathroom shelf, and the two lines are clear. You are pregnant. The joy and the fear arrive together. The clinic, the costs, the nine months ahead.`,
         choices: [
           {
             label: "Book the first clinic visit",
@@ -4956,7 +4956,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_mental_health_day',
         category: 'health',
         title: "A Day to Breathe",
-        text: `You have not stopped in months, and your body is keeping score: headaches, a short temper, sleep that does not rest you. One day off — a real day off — is the only thing that sounds right.`,
+        text: `You have not stopped in months, and your body is keeping score: headaches, a short temper, sleep that does not rest you. One day off, a real day off. Is the only thing that sounds right.`,
         choices: [
           {
             label: "Take the day off and rest",
@@ -4976,7 +4976,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Keep working \u2014 there is too much to do",
+            label: "Keep working, there is too much to do",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
@@ -5006,7 +5006,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_old_age_aches',
         category: 'health',
         title: "The Morning Aches",
-        text: `Mornings are slower now. Your knees complain on the stairs, your hands are stiff until midday, and getting out of bed is a small project. It is not illness — it is age, arriving quietly.`,
+        text: `Mornings are slower now. Your knees complain on the stairs, your hands are stiff until midday, and getting out of bed is a small project. It is not illness, it is age, arriving quietly.`,
         choices: [
           {
             label: "Start gentle morning stretches",
@@ -5056,7 +5056,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_dentist_child',
         category: 'health',
         title: `${childName} Is Afraid of the Dentist`,
-        text: `${childName} needs a filling, and is terrified of the dentist — crying at the mention of the chair, the light, the sound. The appointment is tomorrow, and ${childName} is begging not to go.`,
+        text: `${childName} needs a filling, and is terrified of the dentist. Crying at the mention of the chair, the light, the sound. The appointment is tomorrow, and ${childName} is begging not to go.`,
         choices: [
           {
             label: `Go with ${childName} and hold their hand`,
@@ -5105,7 +5105,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_boss_praise',
         category: 'career',
         title: "The Boss Notices Your Work",
-        text: `${bossName} stops by your desk after the meeting and says, plainly, that your work on the project was excellent. No audience, no ceremony — just a real compliment, from the person whose opinion matters.`,
+        text: `${bossName} stops by your desk after the meeting and says, plainly, that your work on the project was excellent. No audience, no ceremony, just a real compliment, from the person whose opinion matters.`,
         choices: [
           {
             label: `Thank ${bossName} and ask what is next`,
@@ -5155,7 +5155,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_boss_criticism',
         category: 'career',
         title: "A Public Correction",
-        text: `In the meeting, ${bossName} corrects your numbers in front of everyone — and is right. The room goes quiet, and you can feel every eye on you while you fix the slide.`,
+        text: `In the meeting, ${bossName} corrects your numbers in front of everyone, and is right. The room goes quiet, and you can feel every eye on you while you fix the slide.`,
         choices: [
           {
             label: "Take it on the chin and fix it",
@@ -5213,7 +5213,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+6));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+3));
               if (st.skills) st.skills.charisma = clamp(st.skills.charisma + (+2));
-              recordJournal(st, `You prepared hard for the senior role interview — every project, every number, ready.`, 'career');
+              recordJournal(st, `You prepared hard for the senior role interview. Every project, every number, ready.`, 'career');
             },
           },
           {
@@ -5253,7 +5253,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_passed_over',
         category: 'career',
         title: "Passed Over for Promotion",
-        text: `The promotion goes to someone else — someone with less experience, but a louder voice in meetings. ${bossName} says "next time", and means it, or does not. The sting is real either way.`,
+        text: `The promotion goes to someone else. Someone with less experience, but a louder voice in meetings. ${bossName} says "next time", and means it, or does not. The sting is real either way.`,
         choices: [
           {
             label: `Ask ${bossName} what you need to do differently`,
@@ -5302,7 +5302,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_credit_stolen',
         category: 'career',
         title: "A Colleague Takes Credit for Your Work",
-        text: `In the presentation, a colleague presents your idea as their own — your slides, your numbers, your words. ${bossName} nods, impressed. Nobody in the room knows it was yours.`,
+        text: `In the presentation, a colleague presents your idea as their own. Your slides, your numbers, your words. ${bossName} nods, impressed. Nobody in the room knows it was yours.`,
         choices: [
           {
             label: "Speak up in the meeting",
@@ -5351,7 +5351,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_colleague_quits',
         category: 'career',
         title: "Your Closest Colleague Quits",
-        text: `The colleague you eat lunch with, who covers for you and knows how the place really works, hands in their notice. Their workload lands on the team — which means, mostly, on you.`,
+        text: `The colleague you eat lunch with, who covers for you and knows how the place really works, hands in their notice. Their workload lands on the team. Which means, mostly, on you.`,
         choices: [
           {
             label: "Offer to take on their work",
@@ -5375,7 +5375,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               if (st.career.job) st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * (1 + (+5) / 100));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
-              recordJournal(st, `With your colleague gone and the work on you, you asked for a raise — and got it.`, 'career');
+              recordJournal(st, `With your colleague gone and the work on you, you asked for a raise, and got it.`, 'career');
             },
           },
         ],
@@ -5399,7 +5399,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_new_manager',
         category: 'career',
         title: "A New Manager Arrives",
-        text: `A new manager arrives from outside, with new rules, new meetings, and opinions about how everything should be done. The old ways — your ways — are suddenly "the problem".`,
+        text: `A new manager arrives from outside, with new rules, new meetings, and opinions about how everything should be done. The old ways, your ways, are suddenly "the problem".`,
         choices: [
           {
             label: "Win the new manager over",
@@ -5450,7 +5450,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_overtime_ask',
         category: 'career',
         title: "Asked to Work the Weekend",
-        text: `${bossName} asks you to work the weekend — a deadline, a client, an emergency that is somehow always an emergency. Your plans are already made, and your family is expecting you.`,
+        text: `${bossName} asks you to work the weekend. A deadline, a client, an emergency that is somehow always an emergency. Your plans are already made, and your family is expecting you.`,
         choices: [
           {
             label: "Work the weekend",
@@ -5471,7 +5471,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Refuse \u2014 your weekend is yours",
+            label: "Refuse, your weekend is yours",
             effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
@@ -5550,7 +5550,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_client_loss',
         category: 'career',
         title: "You Lose a Client",
-        text: `The client you managed for two years leaves — a competitor offered less, or the relationship soured, or nobody knows. ${bossName} wants to know what happened, and the answer is not comfortable.`,
+        text: `The client you managed for two years leaves. A competitor offered less, or the relationship soured, or nobody knows. ${bossName} wants to know what happened, and the answer is not comfortable.`,
         choices: [
           {
             label: "Own it and explain honestly",
@@ -5650,7 +5650,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_presentation',
         category: 'career',
         title: "Presenting to the Whole Company",
-        text: `You are asked to present your project to the whole company — fifty people, the directors in the front row, and a projector that has failed before. Your hands are already sweating.`,
+        text: `You are asked to present your project to the whole company. Fifty people, the directors in the front row, and a projector that has failed before. Your hands are already sweating.`,
         choices: [
           {
             label: "Rehearse until it is perfect",
@@ -5662,7 +5662,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Wing it \u2014 you know the work",
+            label: "Wing it, you know the work",
             effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
@@ -5699,7 +5699,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_training_course',
         category: 'career',
         title: "A Training Course Is Offered",
-        text: `The company offers a training course — three days, a real certificate, and skills that would make you worth more anywhere. It costs ${formatMoney(A, S.country)}, and the company will pay half if you commit to staying a year.`,
+        text: `The company offers a training course. Three days, a real certificate, and skills that would make you worth more anywhere. It costs ${formatMoney(A, S.country)}, and the company will pay half if you commit to staying a year.`,
         choices: [
           {
             label: "Take the course and pay your half",
@@ -5720,7 +5720,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Skip it \u2014 you are too busy",
+            label: "Skip it, you are too busy",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (-1));
@@ -5758,7 +5758,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               if (st.career.job) st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * (1 + (+15) / 100));
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
-              recordJournal(st, `You took the rival company’s offer — a step up, at ${formatMoney(A, S.country)} a month.`, 'career');
+              recordJournal(st, `You took the rival company’s offer. A step up, at ${formatMoney(A, S.country)} a month.`, 'career');
             },
           },
           {
@@ -5770,7 +5770,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Turn it down \u2014 you like your team",
+            label: "Turn it down, you like your team",
             effect: (st) => {
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+2));
@@ -5798,7 +5798,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_raise_denied',
         category: 'career',
         title: "The Raise Request Is Refused",
-        text: `You ask for a raise, with your numbers ready, and ${bossName} listens carefully — then says no. Budgets, timing, next year. The words are kind. The answer is still no.`,
+        text: `You ask for a raise, with your numbers ready, and ${bossName} listens carefully, then says no. Budgets, timing, next year. The words are kind. The answer is still no.`,
         choices: [
           {
             label: "Accept it and keep working",
@@ -5848,7 +5848,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_raise_granted',
         category: 'career',
         title: "The Raise Comes Through",
-        text: `${bossName} calls you in with good news: your salary rises by ${formatMoney(A, S.country)} a month, backdated to last month. It is not a fortune, but it is recognition — and it changes the monthly maths.`,
+        text: `${bossName} calls you in with good news: your salary rises by ${formatMoney(A, S.country)} a month, backdated to last month. It is not a fortune, but it is recognition. And it changes the monthly maths.`,
         choices: [
           {
             label: "Save the extra money",
@@ -5906,7 +5906,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
               st.player.vitals.health = clamp(st.player.vitals.health + (-2));
-              recordJournal(st, `With layoffs rumoured, you worked visibly harder — early, late, and on everything.`, 'career');
+              recordJournal(st, `With layoffs rumoured, you worked visibly harder. Early, late, and on everything.`, 'career');
             },
           },
           {
@@ -5947,7 +5947,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_restructure',
         category: 'career',
         title: "The Company Restructures",
-        text: `The restructure is announced: departments merge, roles change, and your job — as you know it — will not exist in its current form. Everyone is asked to reapply for their own job.`,
+        text: `The restructure is announced: departments merge, roles change, and your job. As you know it. Will not exist in its current form. Everyone is asked to reapply for their own job.`,
         choices: [
           {
             label: "Reapply and fight for your place",
@@ -6044,7 +6044,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_remote_work',
         category: 'career',
         title: "Working from Home",
-        text: `The company offers two days a week from home. No commute, no office noise — but also no one watching you work, and a fridge that is always two steps away.`,
+        text: `The company offers two days a week from home. No commute, no office noise, but also no one watching you work, and a fridge that is always two steps away.`,
         choices: [
           {
             label: "Take the home days and stay disciplined",
@@ -6093,7 +6093,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_relocation_offer',
         category: 'career',
         title: "A Transfer to Another City",
-        text: `The company offers a transfer to another city — a bigger role, a higher salary, and a life somewhere new. Your family, your friends, and your home are all here.`,
+        text: `The company offers a transfer to another city. A bigger role, a higher salary, and a life somewhere new. Your family, your friends, and your home are all here.`,
         choices: [
           {
             label: "Take the transfer",
@@ -6101,7 +6101,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               if (st.career.job) st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * (1 + (+12) / 100));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+2));
-              recordJournal(st, `You took the transfer to another city — a bigger role, a new life.`, 'career');
+              recordJournal(st, `You took the transfer to another city. A bigger role, a new life.`, 'career');
             },
           },
           {
@@ -6141,7 +6141,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_business_trip',
         category: 'career',
         title: "A Business Trip Abroad",
-        text: `The company sends you abroad for a week — flights, a hotel, meetings in a city you have never seen. It is work, but it is also a window into a different life.`,
+        text: `The company sends you abroad for a week. Flights, a hotel, meetings in a city you have never seen. It is work, but it is also a window into a different life.`,
         choices: [
           {
             label: "Work hard and impress the clients",
@@ -6189,7 +6189,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_mentor',
         category: 'career',
         title: "A Senior Colleague Takes You Under Their Wing",
-        text: `A senior colleague — twenty years in, respected by everyone — starts stopping by your desk, sharing how things really work, and introducing you to the right people. Mentors like this are rare.`,
+        text: `A senior colleague, twenty years in, respected by everyone. Starts stopping by your desk, sharing how things really work, and introducing you to the right people. Mentors like this are rare.`,
         choices: [
           {
             label: "Learn everything you can",
@@ -6209,7 +6209,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Keep your distance \u2014 you work alone",
+            label: "Keep your distance, you work alone",
             effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (-1));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+1));
@@ -6237,7 +6237,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_train_intern',
         category: 'career',
         title: "You Are Asked to Train the Intern",
-        text: `A new intern arrives — young, nervous, and assigned to you. You are asked to train them, on top of your own work, with no extra time and no extra pay.`,
+        text: `A new intern arrives, young, nervous, and assigned to you. You are asked to train them, on top of your own work, with no extra time and no extra pay.`,
         choices: [
           {
             label: "Train them properly",
@@ -6257,7 +6257,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Refuse \u2014 it is not your job",
+            label: "Refuse, it is not your job",
             effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (-2));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (-2));
@@ -6286,7 +6286,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_coworker_conflict',
         category: 'career',
         title: "A Row with a Colleague",
-        text: `A disagreement over who should have done a task turns into a real row — raised voices, in front of the team, over something small that somehow became big.`,
+        text: `A disagreement over who should have done a task turns into a real row. Raised voices, in front of the team, over something small that somehow became big.`,
         choices: [
           {
             label: "Apologise first",
@@ -6335,7 +6335,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_hr_complaint',
         category: 'career',
         title: "A Complaint Reaches HR",
-        text: `A colleague files a complaint with HR — and your name is in it. The details are exaggerated, you believe, but HR takes every complaint seriously, and now there is a file with your name on it.`,
+        text: `A colleague files a complaint with HR. And your name is in it. The details are exaggerated, you believe, but HR takes every complaint seriously, and now there is a file with your name on it.`,
         choices: [
           {
             label: "Cooperate fully and tell the truth",
@@ -6382,7 +6382,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_whistleblow',
         category: 'career',
         title: "You See Something Wrong",
-        text: `You find the numbers do not add up — money moving where it should not, signed off by someone senior. Reporting it could end a career: theirs, or yours.`,
+        text: `You find the numbers do not add up. Money moving where it should not, signed off by someone senior. Reporting it could end a career: theirs, or yours.`,
         choices: [
           {
             label: "Report it through the proper channel",
@@ -6402,7 +6402,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Say nothing \u2014 it is not your fight",
+            label: "Say nothing, it is not your fight",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
@@ -6480,7 +6480,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_burnout',
         category: 'career',
         title: "Burnout Catches Up with You",
-        text: `You have been running on empty for months — late nights, no weekends, a phone that never stops. Now even small tasks feel impossible, and your body is refusing to cooperate.`,
+        text: `You have been running on empty for months. Late nights, no weekends, a phone that never stops. Now even small tasks feel impossible, and your body is refusing to cooperate.`,
         choices: [
           {
             label: "Take two weeks off, properly",
@@ -6497,7 +6497,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-5));
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+1));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
-              recordJournal(st, `You asked ${bossName} to cut your workload. ${bossName} agreed — and meant it.`, 'career');
+              recordJournal(st, `You asked ${bossName} to cut your workload. ${bossName} agreed, and meant it.`, 'career');
             },
           },
           {
@@ -6580,7 +6580,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_night_shift',
         category: 'career',
         title: "Offered the Night Shift",
-        text: `The night shift pays ${formatMoney(A, S.country)} more a month, and nobody wants it. The hours would turn your life upside down — sleeping while the world is awake, awake while it sleeps.`,
+        text: `The night shift pays ${formatMoney(A, S.country)} more a month, and nobody wants it. The hours would turn your life upside down. Sleeping while the world is awake, awake while it sleeps.`,
         choices: [
           {
             label: "Take the night shift",
@@ -6634,7 +6634,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_side_business',
         category: 'career',
         title: "A Side Business Idea",
-        text: `A customer asks if you do this work privately — and offers ${formatMoney(A, S.country)} for a small job on the side. It could be the start of your own business, or a distraction that costs you your job.`,
+        text: `A customer asks if you do this work privately. And offers ${formatMoney(A, S.country)} for a small job on the side. It could be the start of your own business, or a distraction that costs you your job.`,
         choices: [
           {
             label: "Take the side job carefully",
@@ -6646,7 +6646,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: `Turn it into a real business plan${venture ? ` (needs ${formatMoney(capLocal, S.country)} to start)` : ` (needs reputation 58 to register a company — yours is ${Math.round(Number(S.reputation ?? 55))})`}`,
+            label: `Turn it into a real business plan${venture ? ` (needs ${formatMoney(capLocal, S.country)} to start)` : ` (needs reputation 58 to register a company, yours is ${Math.round(Number(S.reputation ?? 55))})`}`,
             effect: (st) => {
               /* v2.11 W3 — this choice CREATES a real business in
                  S.career.businesses (staff + P&L), via Worker 1's
@@ -6668,7 +6668,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               const sidePay = usdMonthlyPayToLocal(st.country, st.year, 6000);
               if (!v) {
                 walletMove(st, +sidePay, 'Take the side job carefully', 'career');
-                recordJournal(st, `You tried to turn the side job into a real business, but registering a company needs reputation 58 and yours is ${Math.round(Number(st.reputation ?? 55))} — no venture would take you yet. You took the paid job instead and kept building your name.`, 'career');
+                recordJournal(st, `You tried to turn the side job into a real business, but registering a company needs reputation 58 and yours is ${Math.round(Number(st.reputation ?? 55))}, no venture would take you yet. You took the paid job instead and kept building your name.`, 'career');
                 return;
               }
               /* v2.20 I1 — the event launch goes through the same
@@ -6681,7 +6681,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
                 const cashBefore = st.money.cash;
                 walletMove(st, +sidePay, 'Take the side job carefully', 'career');
                 st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-                recordJournal(st, `You costed turning the side job into a real ${v.label} business: it needs ${formatMoney(cap, st.country)} to start${res && res.msg ? ` — ${res.msg}` : `, and you have ${formatMoney(cashBefore, st.country)}`}. The plan stays on paper for now; you took the paid side job instead.`, 'career');
+                recordJournal(st, `You costed turning the side job into a real ${v.label} business: it needs ${formatMoney(cap, st.country)} to start${res && res.msg ? `, ${res.msg}` : `, and you have ${formatMoney(cashBefore, st.country)}`}. The plan stays on paper for now; you took the paid side job instead.`, 'career');
                 return;
               }
               const biz = res.biz || (businessesOf(st).length ? businessesOf(st)[businessesOf(st).length - 1] : st.career.business);
@@ -6693,7 +6693,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
                 }
                 try { computeBusinessMonth(st, biz); } catch (_) { /* P&L fills in at the next settlement if this fails */ }
               }
-              walletMove(st, +sidePay, `First paying client — ${biz ? biz.name : v.label}`, 'career');
+              walletMove(st, +sidePay, `First paying client, ${biz ? biz.name : v.label}`, 'career');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
               if (st.skills) st.skills.financialIq = clamp(st.skills.financialIq + (+4));
               recordJournal(st, biz
@@ -6702,7 +6702,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Decline \u2014 your job comes first",
+            label: "Decline, your job comes first",
             effect: (st) => {
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
@@ -6730,7 +6730,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_idea_stolen_boss',
         category: 'career',
         title: `${bossName} Presents Your Idea as Their Own`,
-        text: `${bossName} presents your idea to the directors — your words, almost exactly — and takes the praise. Nobody in the room knows it was yours. ${bossName} thanks you afterwards, privately, "for the help".`,
+        text: `${bossName} presents your idea to the directors. Your words, almost exactly. And takes the praise. Nobody in the room knows it was yours. ${bossName} thanks you afterwards, privately, "for the help".`,
         choices: [
           {
             label: `Confront ${bossName} privately`,
@@ -6750,7 +6750,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Let it go \u2014 the idea was good for the team",
+            label: "Let it go, the idea was good for the team",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
@@ -6828,7 +6828,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_mistake_costly',
         category: 'career',
         title: "A Costly Mistake",
-        text: `You send the wrong file to the client — the old prices, not the new ones — and the client signs on the wrong numbers. The mistake costs the company ${formatMoney(A, S.country)}, and ${bossName} wants an explanation.`,
+        text: `You send the wrong file to the client. The old prices, not the new ones. And the client signs on the wrong numbers. The mistake costs the company ${formatMoney(A, S.country)}, and ${bossName} wants an explanation.`,
         choices: [
           {
             label: "Own the mistake at once",
@@ -6878,7 +6878,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_new_job_offer',
         category: 'career',
         title: "A Better Job Offer",
-        text: `A company you admire offers you a role: better title, better pay — ${formatMoney(A, S.country)} a month — and a team you would love. The only problem is leaving the team you already love.`,
+        text: `A company you admire offers you a role: better title, better pay, ${formatMoney(A, S.country)} a month, and a team you would love. The only problem is leaving the team you already love.`,
         choices: [
           {
             label: "Accept the offer",
@@ -6894,7 +6894,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               if (st.career.job) st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * (1 + (+7) / 100));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
-              recordJournal(st, `You asked your employer to match the offer. They did — almost.`, 'career');
+              recordJournal(st, `You asked your employer to match the offer. They did, almost.`, 'career');
             },
           },
           {
@@ -6978,7 +6978,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_fired',
         category: 'career',
         title: "You Are Let Go",
-        text: `${bossName} asks you to sit down, and the words come slowly: the company is cutting costs, and your role is gone. You have a month’s pay of ${formatMoney(A, S.country)}, a reference, and a desk to clear by the end of the week. Take the package and it is yours today. Or keep your paperwork and claim the unpaid package in court — that costs a retainer and about three months of waiting, and the job ends either way.`,
+        text: `${bossName} asks you to sit down, and the words come slowly: the company is cutting costs, and your role is gone. You have a month’s pay of ${formatMoney(A, S.country)}, a reference, and a desk to clear by the end of the week. Take the package and it is yours today. Or keep your paperwork and claim the unpaid package in court. That costs a retainer and about three months of waiting, and the job ends either way.`,
         choices: [
           {
             label: "Take the package and start again",
@@ -7028,7 +7028,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_interview_panel',
         category: 'career',
         title: "Sitting on the Interview Panel",
-        text: `You are asked to sit on the interview panel for a new hire — the first time you have been on this side of the table. The candidates are nervous, and their futures are partly in your hands.`,
+        text: `You are asked to sit on the interview panel for a new hire. The first time you have been on this side of the table. The candidates are nervous, and their futures are partly in your hands.`,
         choices: [
           {
             label: "Judge fairly and kindly",
@@ -7124,7 +7124,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_strike_day',
         category: 'career',
         title: "A Strike Day",
-        text: `The union calls a strike day: no work, a picket line, and a day’s pay lost — ${formatMoney(A, S.country)}. Crossing the line means working while your colleagues stand outside in the cold.`,
+        text: `The union calls a strike day: no work, a picket line, and a day’s pay lost, ${formatMoney(A, S.country)}. Crossing the line means working while your colleagues stand outside in the cold.`,
         choices: [
           {
             label: "Join the strike",
@@ -7196,7 +7196,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Skip it \u2014 too much work at the office",
+            label: "Skip it, too much work at the office",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (-1));
@@ -7270,7 +7270,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_work_friendship',
         category: 'career',
         title: "A Real Friendship at Work",
-        text: `A colleague you barely knew becomes a real friend — lunches, honest talk, someone who covers for you and tells you the truth. Work feels different with a friend in it.`,
+        text: `A colleague you barely knew becomes a real friend. Lunches, honest talk, someone who covers for you and tells you the truth. Work feels different with a friend in it.`,
         choices: [
           {
             label: "Invest in the friendship",
@@ -7290,7 +7290,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Pull back \u2014 work is work",
+            label: "Pull back, work is work",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+1));
@@ -7318,7 +7318,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_office_romance',
         category: 'career',
         title: "A Spark with a Colleague",
-        text: `A colleague — the one who makes you laugh in meetings — asks if you want coffee after work. It is not quite a date, and it is not quite not one. The office will notice, whatever you do.`,
+        text: `A colleague, the one who makes you laugh in meetings. Asks if you want coffee after work. It is not quite a date, and it is not quite not one. The office will notice, whatever you do.`,
         choices: [
           {
             label: "Say yes to coffee",
@@ -7338,7 +7338,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Say no \u2014 never mix work and love",
+            label: "Say no, never mix work and love",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
               recordJournal(st, `You said no to coffee with the colleague. Work and love do not mix, you decided.`, 'career');
@@ -7365,7 +7365,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_boss_leaves',
         category: 'career',
         title: `${bossName} Leaves the Company`,
-        text: `${bossName} announces they are leaving — a better offer, a new city, a new life. The team is stunned. ${bossName} was the reason half of you stayed, and now the future of the department is an open question.`,
+        text: `${bossName} announces they are leaving, a better offer, a new city, a new life. The team is stunned. ${bossName} was the reason half of you stayed, and now the future of the department is an open question.`,
         choices: [
           {
             label: `Ask ${bossName} to take you along`,
@@ -7412,7 +7412,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_new_hire_rival',
         category: 'career',
         title: "A Brilliant New Hire Arrives",
-        text: `A brilliant new hire arrives — younger, faster, and fluent in everything new. Suddenly your experience feels old, and your desk feels like the past. The new hire is friendly, which somehow makes it worse.`,
+        text: `A brilliant new hire arrives, younger, faster, and fluent in everything new. Suddenly your experience feels old, and your desk feels like the past. The new hire is friendly, which somehow makes it worse.`,
         choices: [
           {
             label: "Learn from them",
@@ -7476,7 +7476,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_overtime_burn',
         category: 'career',
         title: "Three Months of Overtime",
-        text: `Three months of late nights, and the overtime pay is ${formatMoney(A, S.country)} — but your health, your sleep, and your family have all paid for it too. The money is in the account. The question is what it cost.`,
+        text: `Three months of late nights, and the overtime pay is ${formatMoney(A, S.country)}, but your health, your sleep, and your family have all paid for it too. The money is in the account. The question is what it cost.`,
         choices: [
           {
             label: "Bank the money and rest now",
@@ -7488,9 +7488,9 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Keep going \u2014 the money is too good",
+            label: "Keep going, the money is too good",
             effect: (st) => {
-              walletMove(st, +A, 'Keep going — the money is too good', 'career');
+              walletMove(st, +A, 'Keep going, the money is too good', 'career');
               st.player.vitals.health = clamp(st.player.vitals.health + (-4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
               recordJournal(st, `You kept going with the overtime. The money was too good to stop.`, 'career');
@@ -7526,7 +7526,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_client_dinner',
         category: 'career',
         title: "Dinner with the Client",
-        text: `The client invites you to dinner — a proper restaurant, the kind with no prices on the menu. It is business, but it is also a test: how you carry yourself when nobody is watching the clock.`,
+        text: `The client invites you to dinner. A proper restaurant, the kind with no prices on the menu. It is business, but it is also a test: how you carry yourself when nobody is watching the clock.`,
         choices: [
           {
             label: "Be yourself and listen well",
@@ -7576,7 +7576,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_language_course',
         category: 'career',
         title: "A Language Course for Work",
-        text: `Work offers a language course — ${formatMoney(A, S.country)} for the year, evenings after work. The language would open doors: clients, postings abroad, a different career entirely.`,
+        text: `Work offers a language course, ${formatMoney(A, S.country)} for the year, evenings after work. The language would open doors: clients, postings abroad, a different career entirely.`,
         choices: [
           {
             label: "Enrol and study seriously",
@@ -7596,7 +7596,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Skip it \u2014 evenings are yours",
+            label: "Skip it, evenings are yours",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
               recordJournal(st, `You skipped the language course. Your evenings stayed yours.`, 'career');
@@ -7624,7 +7624,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_pension_gap',
         category: 'career',
         title: "The Pension Gap",
-        text: `The pension statement arrives, and the gap is plain: at this rate, retirement will be tight. You have fifteen years to close it — or to accept a smaller life later.`,
+        text: `The pension statement arrives, and the gap is plain: at this rate, retirement will be tight. You have fifteen years to close it. Or to accept a smaller life later.`,
         choices: [
           {
             label: "Transfer one-off savings top-up to private pension",
@@ -7685,7 +7685,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_first_exam',
         category: 'school',
         title: "Your First Big Exam",
-        text: `The first big exam is tomorrow, and the whole class is nervous. Your teacher says it is just a test of what you know — but everyone knows it decides who sits where next term.`,
+        text: `The first big exam is tomorrow, and the whole class is nervous. Your teacher says it is just a test of what you know. But everyone knows it decides who sits where next term.`,
         choices: [
           {
             label: "Study hard tonight",
@@ -7733,7 +7733,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_bully',
         category: 'school',
         title: "The Bully in the Corridor",
-        text: `A bigger boy waits for you in the corridor every day now — shoves, insults, taking your lunch money. You have told no one, because telling feels like losing.`,
+        text: `A bigger boy waits for you in the corridor every day now. Shoves, insults, taking your lunch money. You have told no one, because telling feels like losing.`,
         choices: [
           {
             label: "Tell a teacher",
@@ -7759,7 +7759,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (-2));
-              recordJournal(st, `You fought the bully in the corridor. It stopped — but so did something else.`, 'school');
+              recordJournal(st, `You fought the bully in the corridor. It stopped, but so did something else.`, 'school');
             },
           },
           {
@@ -7842,7 +7842,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_teacher_praise',
         category: 'school',
         title: "The Teacher Praises You in Front of the Class",
-        text: `Your teacher holds up your work and reads it to the class — the best essay, the neatest sums, the answer nobody else got. The class claps, and your face burns with pride.`,
+        text: `Your teacher holds up your work and reads it to the class. The best essay, the neatest sums, the answer nobody else got. The class claps, and your face burns with pride.`,
         choices: [
           {
             label: "Work even harder",
@@ -7891,7 +7891,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_teacher_scold',
         category: 'school',
         title: "Scolded in Front of Everyone",
-        text: `Your homework is not done, and the teacher makes an example of you — in front of the whole class, with your name said slowly. The shame sits in your chest all day.`,
+        text: `Your homework is not done, and the teacher makes an example of you. In front of the whole class, with your name said slowly. The shame sits in your chest all day.`,
         choices: [
           {
             label: "Do the homework properly from now on",
@@ -7939,7 +7939,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_cheating_temptation',
         category: 'school',
         title: "The Answers Are Right There",
-        text: `During the exam, the boy next to you slides his paper where you can see it — every answer, clear as day. The teacher is looking the other way. One glance and you pass.`,
+        text: `During the exam, the boy next to you slides his paper where you can see it. Every answer, clear as day. The teacher is looking the other way. One glance and you pass.`,
         choices: [
           {
             label: "Look away and do your own work",
@@ -7956,7 +7956,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.education.academicSkill = clamp(st.education.academicSkill + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (-3));
-              recordJournal(st, `You copied the answers in the exam. You passed — and felt sick about it for weeks.`, 'school');
+              recordJournal(st, `You copied the answers in the exam. You passed, and felt sick about it for weeks.`, 'school');
             },
           },
           {
@@ -7989,7 +7989,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_homework_pile',
         category: 'school',
         title: "A Mountain of Homework",
-        text: `Three subjects, all due tomorrow, and you have not started any of them. The evening stretches ahead — homework, or everything else you would rather do.`,
+        text: `Three subjects, all due tomorrow, and you have not started any of them. The evening stretches ahead, homework, or everything else you would rather do.`,
         choices: [
           {
             label: "Do it all, properly",
@@ -8037,7 +8037,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_trip',
         category: 'school',
         title: "The School Trip",
-        text: `The school trip is announced — a whole day away, a bus, a museum or a beach, and freedom from the classroom. Everyone is talking about it, and the permission slip is in your bag.`,
+        text: `The school trip is announced, a whole day away, a bus, a museum or a beach, and freedom from the classroom. Everyone is talking about it, and the permission slip is in your bag.`,
         choices: [
           {
             label: "Go on the trip",
@@ -8085,7 +8085,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_sports_day',
         category: 'school',
         title: "Sports Day",
-        text: `Sports day: the whole school on the field, races, cheering, and your event — the one you have been dreading, or the one you have been waiting for all year.`,
+        text: `Sports day: the whole school on the field, races, cheering, and your event. The one you have been dreading, or the one you have been waiting for all year.`,
         choices: [
           {
             label: "Run your hardest and win",
@@ -8093,7 +8093,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
               if (st.skills) st.skills.fitness = clamp(st.skills.fitness + (+4));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+6));
-              recordJournal(st, `You ran your hardest on sports day — and won. The whole school cheered.`, 'school');
+              recordJournal(st, `You ran your hardest on sports day, and won. The whole school cheered.`, 'school');
             },
           },
           {
@@ -8161,7 +8161,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Join nothing \u2014 focus on lessons",
+            label: "Join nothing, focus on lessons",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+2));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-1));
@@ -8190,7 +8190,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_crush',
         category: 'school',
         title: "A Crush in Class",
-        text: `Someone in your class makes your heart beat faster — the way they laugh, the way they answer in lessons. You have never told anyone, and the secret is getting heavy.`,
+        text: `Someone in your class makes your heart beat faster. The way they laugh, the way they answer in lessons. You have never told anyone, and the secret is getting heavy.`,
         choices: [
           {
             label: "Tell them how you feel",
@@ -8286,7 +8286,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_lost_book',
         category: 'school',
         title: "You Lose Your School Books",
-        text: `Your school books are gone — left on the bus, or in the playground, or somewhere you cannot remember. The teacher wants them tomorrow, and replacing them costs ${formatMoney(A, S.country)}.`,
+        text: `Your school books are gone, left on the bus, or in the playground, or somewhere you cannot remember. The teacher wants them tomorrow, and replacing them costs ${formatMoney(A, S.country)}.`,
         choices: [
           {
             label: `Tell ${momName} and replace them`,
@@ -8335,7 +8335,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_new_uniform',
         category: 'school',
         title: "Outgrowing the Uniform",
-        text: `The uniform does not fit anymore — the sleeves stop at your wrists, the trousers at your ankles. A new one costs ${formatMoney(A, S.country)}, and ${momName} has been putting it off for a month.`,
+        text: `The uniform does not fit anymore. The sleeves stop at your wrists, the trousers at your ankles. A new one costs ${formatMoney(A, S.country)}, and ${momName} has been putting it off for a month.`,
         choices: [
           {
             label: "Get the new uniform",
@@ -8387,10 +8387,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `The school writes to your parents: fees rise next term, to ${formatMoney(A, S.country)}. ${momName} reads the letter twice, then puts it down without a word. The money has to come from somewhere.`,
         choices: [
           {
-            label: "Your parents pay it \u2014 you study harder",
+            label: "Your parents pay it, you study harder",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+4));
-              if (ctx.mom) rememberDeed(st, ctx.mom, 'event', 'Your parents pay it — you study harder', { affection: (+3) });
+              if (ctx.mom) rememberDeed(st, ctx.mom, 'event', 'Your parents pay it, you study harder', { affection: (+3) });
               recordJournal(st, `The school fees went up, your parents paid them, and you studied harder to be worth it.`, 'school');
             },
           },
@@ -8433,7 +8433,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_tutor_offer',
         category: 'school',
         title: "A Tutor Is Offered",
-        text: `Your teacher suggests a tutor — two evenings a week, ${formatMoney(A, S.country)} a month — to push your grades from good to excellent. Your parents are willing, if you are.`,
+        text: `Your teacher suggests a tutor, two evenings a week, ${formatMoney(A, S.country)} a month, to push your grades from good to excellent. Your parents are willing, if you are.`,
         choices: [
           {
             label: "Take the tutor",
@@ -8453,7 +8453,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Refuse \u2014 you are doing fine",
+            label: "Refuse, you are doing fine",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (-1));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+1));
@@ -8482,7 +8482,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_grade_drop',
         category: 'school',
         title: "Your Grades Slip",
-        text: `The report card is worse than last term — two grades down, and a note from the teacher asking what has changed. ${momName} reads it in silence, then looks at you.`,
+        text: `The report card is worse than last term. Two grades down, and a note from the teacher asking what has changed. ${momName} reads it in silence, then looks at you.`,
         choices: [
           {
             label: "Study hard to fix it",
@@ -8529,10 +8529,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_grade_rise',
         category: 'school',
         title: "Your Grades Jump",
-        text: `The report card is the best you have ever had — top of the class in two subjects, and a note from the teacher saying you have real talent. ${momName} shows it to everyone who visits.`,
+        text: `The report card is the best you have ever had. Top of the class in two subjects, and a note from the teacher saying you have real talent. ${momName} shows it to everyone who visits.`,
         choices: [
           {
-            label: "Keep pushing \u2014 aim for the top",
+            label: "Keep pushing, aim for the top",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+5));
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+3));
@@ -8579,7 +8579,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_science_fair',
         category: 'school',
         title: "The Science Fair",
-        text: `The science fair is coming, and your project — a small machine, a real experiment — could actually win. It needs ${formatMoney(A, S.country)} of materials, and three weekends of work.`,
+        text: `The science fair is coming, and your project. A small machine, a real experiment, could actually win. It needs ${formatMoney(A, S.country)} of materials, and three weekends of work.`,
         choices: [
           {
             label: "Build it properly",
@@ -8627,7 +8627,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_art_competition',
         category: 'school',
         title: "The Art Competition",
-        text: `The school holds an art competition, and your drawing — the one you worked on for weeks — is chosen for the wall. The prize is small, but the wall is in the main hall, where everyone sees it.`,
+        text: `The school holds an art competition, and your drawing. The one you worked on for weeks. Is chosen for the wall. The prize is small, but the wall is in the main hall, where everyone sees it.`,
         choices: [
           {
             label: "Enter the competition",
@@ -8675,7 +8675,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_music_lesson',
         category: 'school',
         title: "Music Lessons",
-        text: `The school offers music lessons — an instrument, a teacher, ${formatMoney(A, S.country)} a month. You have always wanted to play, and the teacher says you have a good ear.`,
+        text: `The school offers music lessons, an instrument, a teacher, ${formatMoney(A, S.country)} a month. You have always wanted to play, and the teacher says you have a good ear.`,
         choices: [
           {
             label: "Take the lessons",
@@ -8695,7 +8695,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Skip it \u2014 too expensive",
+            label: "Skip it, too expensive",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
               recordJournal(st, `You skipped the music lessons. ${formatMoney(A, S.country)} a month was too much.`, 'school');
@@ -8771,7 +8771,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_national_exam',
         category: 'school',
         title: "The National Exam Year",
-        text: `This is the year that decides everything: the national exam, the score, the university. Your teachers say it plainly — this score follows you. The pressure is in every room of the house.`,
+        text: `This is the year that decides everything: the national exam, the score, the university. Your teachers say it plainly, this score follows you. The pressure is in every room of the house.`,
         choices: [
           {
             label: "Study hard every day",
@@ -8852,7 +8852,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Pull away early \u2014 it hurts less",
+            label: "Pull away early, it hurts less",
             effect: (st) => {
               const p = moveFriend(st);
               if (p) rememberDeed(st, p, 'event', `You pulled away early when ${frName} moved`, { affection: -5, resentment: 3 });
@@ -8882,7 +8882,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_new_student',
         category: 'school',
         title: "A New Student Arrives",
-        text: `A new student arrives in your class — shy, from another country, sitting alone at lunch. The teacher asks if someone will show them around. Nobody volunteers. Yet.`,
+        text: `A new student arrives in your class. Shy, from another country, sitting alone at lunch. The teacher asks if someone will show them around. Nobody volunteers. Yet.`,
         choices: [
           {
             label: "Show them around",
@@ -8929,7 +8929,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_teacher_inspires',
         category: 'school',
         title: "A Teacher Who Believes in You",
-        text: `One teacher sees something in you that nobody else has named — a talent, a way of thinking — and says so, plainly, after class. "You should take this seriously," they say. "You could go far with it."`,
+        text: `One teacher sees something in you that nobody else has named. A talent, a way of thinking. And says so, plainly, after class. "You should take this seriously," they say. "You could go far with it."`,
         choices: [
           {
             label: "Take it seriously",
@@ -8945,11 +8945,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+2));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
-              recordJournal(st, `You thanked the teacher who believed in you, and carried on — a little taller.`, 'school');
+              recordJournal(st, `You thanked the teacher who believed in you, and carried on, a little taller.`, 'school');
             },
           },
           {
-            label: "Dismiss it \u2014 teachers say that to everyone",
+            label: "Dismiss it, teachers say that to everyone",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (-1));
               recordJournal(st, `You dismissed the teacher’s belief in you. Teachers say that to everyone, you thought.`, 'school');
@@ -8977,7 +8977,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_playground_fight',
         category: 'school',
         title: "A Fight in the Playground",
-        text: `Words turn to shoves in the playground, and before you know it you are in a fight — fists, shouting, teachers running over. Both of you are sent to the headteacher’s office.`,
+        text: `Words turn to shoves in the playground, and before you know it you are in a fight. Fists, shouting, teachers running over. Both of you are sent to the headteacher’s office.`,
         choices: [
           {
             label: "Apologise and make peace",
@@ -9025,7 +9025,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_library_discovery',
         category: 'school',
         title: "A Book That Changes Everything",
-        text: `In the school library, you find a book — by chance, on a shelf you never look at — and it opens a world you did not know existed. You read it in three days, then read it again.`,
+        text: `In the school library, you find a book. By chance, on a shelf you never look at. And it opens a world you did not know existed. You read it in three days, then read it again.`,
         choices: [
           {
             label: "Read everything by that author",
@@ -9097,7 +9097,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              recordJournal(st, `You cried, and promised never to cheat again. The teacher believed you — this time.`, 'school');
+              recordJournal(st, `You cried, and promised never to cheat again. The teacher believed you, this time.`, 'school');
             },
           },
         ],
@@ -9168,7 +9168,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_graduation_party',
         category: 'school',
         title: "The School Leavers\u2019 Party",
-        text: `The last day of school ends with a party — music, photographs, shirts signed by everyone, and the strange feeling that a whole chapter is closing tonight.`,
+        text: `The last day of school ends with a party. Music, photographs, shirts signed by everyone, and the strange feeling that a whole chapter is closing tonight.`,
         choices: [
           {
             label: "Go and celebrate properly",
@@ -9186,10 +9186,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Skip it \u2014 you hate goodbyes",
+            label: "Skip it, you hate goodbyes",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
-              if (ctx.friend) rememberDeed(st, ctx.friend, 'event', 'Skip it — you hate goodbyes', { affection: (-2) });
+              if (ctx.friend) rememberDeed(st, ctx.friend, 'event', 'Skip it, you hate goodbyes', { affection: (-2) });
               recordJournal(st, `You skipped the leavers’ party. You hate goodbyes.`, 'school');
             },
           },
@@ -9262,7 +9262,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_talent_show',
         category: 'school',
         title: "The School Talent Show",
-        text: `The talent show is announced, and your friends are signing you up — for singing, or playing, or the act you do that makes everyone laugh. The stage, the lights, the whole school watching.`,
+        text: `The talent show is announced, and your friends are signing you up. For singing, or playing, or the act you do that makes everyone laugh. The stage, the lights, the whole school watching.`,
         choices: [
           {
             label: "Perform on stage",
@@ -9312,7 +9312,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_lunch_money',
         category: 'school',
         title: "Lunch Money Runs Out",
-        text: `Your lunch money runs out midweek, with two days still to go. The canteen does not give credit, and your friends are sharing — but not quite enough.`,
+        text: `Your lunch money runs out midweek, with two days still to go. The canteen does not give credit, and your friends are sharing. But not quite enough.`,
         choices: [
           {
             label: `Tell ${momName} honestly`,
@@ -9505,7 +9505,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_exam_season',
         category: 'school',
         title: "Exam Season at University",
-        text: `Exam season: the library is full at midnight, the coffee is terrible, and everyone is revising like their life depends on it — because, in a way, it does.`,
+        text: `Exam season: the library is full at midnight, the coffee is terrible, and everyone is revising like their life depends on it. Because, in a way, it does.`,
         choices: [
           {
             label: "Revise in the library every day",
@@ -9605,7 +9605,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_group_project',
         category: 'school',
         title: "The Group Project from Hell",
-        text: `Your group project has four members, and two of them have done nothing. The deadline is days away, the presentation is yours to give, and the grade is shared — fairly or not.`,
+        text: `Your group project has four members, and two of them have done nothing. The deadline is days away, the presentation is yours to give, and the grade is shared, fairly or not.`,
         choices: [
           {
             label: "Do the missing work yourself",
@@ -9663,7 +9663,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.education.academicSkill = clamp(st.education.academicSkill + (+3));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
               if (st.skills) st.skills.charisma = clamp(st.skills.charisma + (+2));
-              recordJournal(st, `You applied for the scholarship with everything you had — essay, references, and hope.`, 'school');
+              recordJournal(st, `You applied for the scholarship with everything you had. Essay, references, and hope.`, 'school');
             },
           },
           {
@@ -9702,7 +9702,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_scholarship_win',
         category: 'school',
         title: "You Win the Scholarship",
-        text: `The letter arrives: you have won the scholarship. A year of tuition, paid — ${formatMoney(A, S.country)} you will never have to find. Your parents cry. You try not to.`,
+        text: `The letter arrives: you have won the scholarship. A year of tuition, paid, ${formatMoney(A, S.country)} you will never have to find. Your parents cry. You try not to.`,
         choices: [
           {
             label: "Celebrate with your family",
@@ -9710,7 +9710,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, +A, 'Celebrate with your family', 'school');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+7));
               if (ctx.mom) rememberDeed(st, ctx.mom, 'event', 'Celebrate with your family', { affection: (+5) });
-              recordJournal(st, `You won the scholarship — ${formatMoney(A, S.country)} of tuition paid — and celebrated with your family.`, 'school');
+              recordJournal(st, `You won the scholarship, ${formatMoney(A, S.country)} of tuition paid, and celebrated with your family.`, 'school');
             },
           },
           {
@@ -9752,7 +9752,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_parttime_job',
         category: 'school',
         title: "A Part-Time Job at University",
-        text: `A café near campus needs weekend staff: ${formatMoney(A, S.country)} a month, cash, flexible hours. It would pay for food and books — and take the weekends you use for studying.`,
+        text: `A café near campus needs weekend staff: ${formatMoney(A, S.country)} a month, cash, flexible hours. It would pay for food and books. And take the weekends you use for studying.`,
         choices: [
           {
             label: "Take the caf\u00e9 job",
@@ -9772,7 +9772,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Turn it down \u2014 study comes first",
+            label: "Turn it down, study comes first",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
@@ -9862,7 +9862,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_exchange',
         category: 'school',
         title: "A Semester Abroad",
-        text: `The university offers a semester abroad — a partner university, a new country, a term that counts toward your degree. It costs ${formatMoney(A, S.country)}, and it would change how you see the world.`,
+        text: `The university offers a semester abroad. A partner university, a new country, a term that counts toward your degree. It costs ${formatMoney(A, S.country)}, and it would change how you see the world.`,
         choices: [
           {
             label: "Go abroad for the semester",
@@ -9883,7 +9883,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Stay home \u2014 too expensive",
+            label: "Stay home, too expensive",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
@@ -9911,7 +9911,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_club_society',
         category: 'school',
         title: "Joining a University Society",
-        text: `The societies fair is chaos: hundreds of stalls, free pens, and everyone trying to recruit you. The debating society, the football club, the photography group — all of them want you.`,
+        text: `The societies fair is chaos: hundreds of stalls, free pens, and everyone trying to recruit you. The debating society, the football club, the photography group. All of them want you.`,
         choices: [
           {
             label: "Join the debating society",
@@ -9932,7 +9932,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Join nothing \u2014 focus on the degree",
+            label: "Join nothing, focus on the degree",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+2));
               recordJournal(st, `You joined no society, and focused on the degree. It was quieter.`, 'school');
@@ -9969,7 +9969,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_plagiarism_accusation',
         category: 'school',
         title: "Accused of Plagiarism",
-        text: `Your essay is flagged: too similar to a source, the software says. You know you wrote it yourself — badly cited, maybe, but yours. The hearing is next week, and your degree is on the line.`,
+        text: `Your essay is flagged: too similar to a source, the software says. You know you wrote it yourself. Badly cited, maybe, but yours. The hearing is next week, and your degree is on the line.`,
         choices: [
           {
             label: "Defend yourself with your drafts",
@@ -10019,7 +10019,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_internship',
         category: 'school',
         title: "An Internship Offer",
-        text: `A company offers you an internship — three months, real work, ${formatMoney(A, S.country)} a month, and a foot in the door of the career you want. It clashes with your summer plans.`,
+        text: `A company offers you an internship. Three months, real work, ${formatMoney(A, S.country)} a month, and a foot in the door of the career you want. It clashes with your summer plans.`,
         choices: [
           {
             label: "Take the internship",
@@ -10118,7 +10118,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_love',
         category: 'school',
         title: "Love at University",
-        text: `Someone in your seminar — the one who always has the interesting question — asks you for coffee. Your heart does something unfamiliar, and the whole campus suddenly looks different.`,
+        text: `Someone in your seminar, the one who always has the interesting question. Asks you for coffee. Your heart does something unfamiliar, and the whole campus suddenly looks different.`,
         choices: [
           {
             label: "Say yes to coffee",
@@ -10136,7 +10136,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Say no \u2014 the degree comes first",
+            label: "Say no, the degree comes first",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+2));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
@@ -10166,7 +10166,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_money_tight',
         category: 'school',
         title: "Money Runs Out Before the Month Ends",
-        text: `It is the 20th, and your money is gone — food, books, and the bus have eaten it all. There are ten days left in the month, and your account is empty.`,
+        text: `It is the 20th, and your money is gone. Food, books, and the bus have eaten it all. There are ten days left in the month, and your account is empty.`,
         choices: [
           {
             label: `Ask ${momName} and ${dadName} for help`,
@@ -10215,7 +10215,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_professor_argument',
         category: 'school',
         title: "An Argument with a Professor",
-        text: `You challenge the professor in the seminar — the theory is wrong, you say, and you have the evidence. The room goes silent. The professor looks at you for a long moment.`,
+        text: `You challenge the professor in the seminar. The theory is wrong, you say, and you have the evidence. The room goes silent. The professor looks at you for a long moment.`,
         choices: [
           {
             label: "Stand your ground, politely",
@@ -10264,7 +10264,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_graduation',
         category: 'school',
         title: "Graduation Day",
-        text: `The gown, the cap, the hall full of families, your name called out — graduation day. ${momName} is crying, ${dadName} is filming everything, and four years of work end in a single walk across a stage.`,
+        text: `The gown, the cap, the hall full of families, your name called out, graduation day. ${momName} is crying, ${dadName} is filming everything, and four years of work end in a single walk across a stage.`,
         choices: [
           {
             label: "Celebrate with your family",
@@ -10272,7 +10272,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+8));
               if (ctx.mom) rememberDeed(st, ctx.mom, 'event', 'Celebrate with your family', { affection: (+5) });
               if (ctx.dad) rememberDeed(st, ctx.dad, 'event', 'Celebrate with your family', { affection: (+5) });
-              recordJournal(st, `You graduated, and celebrated with your family — ${momName} crying, ${dadName} filming everything.`, 'school');
+              recordJournal(st, `You graduated, and celebrated with your family, ${momName} crying, ${dadName} filming everything.`, 'school');
             },
           },
           {
@@ -10313,7 +10313,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_cheating_ring',
         category: 'school',
         title: "An Exam Answers Group",
-        text: `A group chat is selling exam answers for ${formatMoney(A, S.country)} — the real ones, they claim, from someone inside. Everyone is talking about it, and a few have already paid.`,
+        text: `A group chat is selling exam answers for ${formatMoney(A, S.country)}, the real ones, they claim, from someone inside. Everyone is talking about it, and a few have already paid.`,
         choices: [
           {
             label: "Report the group",
@@ -10337,7 +10337,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.education.academicSkill = clamp(st.education.academicSkill + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (-4));
-              recordJournal(st, `You paid ${formatMoney(A, S.country)} for the exam answers. They were wrong — and you knew it the moment you saw them.`, 'school');
+              recordJournal(st, `You paid ${formatMoney(A, S.country)} for the exam answers. They were wrong, and you knew it the moment you saw them.`, 'school');
             },
           },
         ],
@@ -10361,7 +10361,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_mental_health',
         category: 'school',
         title: "University Counselling",
-        text: `The pressure has built for months — deadlines, money, being far from home — and the university offers free counselling. The first session is just talking, but the waiting list is long.`,
+        text: `The pressure has built for months. Deadlines, money, being far from home. And the university offers free counselling. The first session is just talking, but the waiting list is long.`,
         choices: [
           {
             label: "Book the counselling",
@@ -10411,7 +10411,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_housing_deposit',
         category: 'school',
         title: "The Student Flat Deposit",
-        text: `The student flat you want needs a deposit of ${formatMoney(A, S.country)}, paid today, or it goes to someone else. Your parents can help, or you can find it yourself — but the clock is ticking.`,
+        text: `The student flat you want needs a deposit of ${formatMoney(A, S.country)}, paid today, or it goes to someone else. Your parents can help, or you can find it yourself. But the clock is ticking.`,
         choices: [
           {
             label: "Pay the deposit yourself",
@@ -10481,7 +10481,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Turn it down \u2014 too much",
+            label: "Turn it down, too much",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
               recordJournal(st, `You turned down the research assistant work. It was too much, on top of everything.`, 'school');
@@ -10510,7 +10510,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_language_abroad',
         category: 'school',
         title: "A Language Summer Abroad",
-        text: `A summer language course abroad: six weeks, a host family, and a language you will actually speak. It costs ${formatMoney(A, S.country)}, and it would change your CV — and your life.`,
+        text: `A summer language course abroad: six weeks, a host family, and a language you will actually speak. It costs ${formatMoney(A, S.country)}, and it would change your CV, and your life.`,
         choices: [
           {
             label: "Go for the summer",
@@ -10559,7 +10559,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_final_year_panic',
         category: 'school',
         title: "Final Year Panic",
-        text: `Final year, and suddenly everything counts: the dissertation, the exams, the job market, the future. Everyone around you seems to have a plan. You do not — not yet.`,
+        text: `Final year, and suddenly everything counts: the dissertation, the exams, the job market, the future. Everyone around you seems to have a plan. You do not, not yet.`,
         choices: [
           {
             label: "Make a plan and follow it",
@@ -10628,7 +10628,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Skip it \u2014 networking is not you",
+            label: "Skip it, networking is not you",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-1));
               recordJournal(st, `You skipped the alumni event. Networking was not you, you decided.`, 'school');
@@ -10656,7 +10656,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_dorm_flood',
         category: 'school',
         title: "The Dorm Floods",
-        text: `A pipe bursts above your dorm room at 2 a.m., and your books, your laptop, and your clothes are soaked. The university offers a temporary room — and a form to claim ${formatMoney(A, S.country)} for the damage.`,
+        text: `A pipe bursts above your dorm room at 2 a.m., and your books, your laptop, and your clothes are soaked. The university offers a temporary room. And a form to claim ${formatMoney(A, S.country)} for the damage.`,
         choices: [
           {
             label: "Claim the compensation",
@@ -10703,7 +10703,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_sports_team',
         category: 'school',
         title: "Making the University Team",
-        text: `Trials for the university team: a hundred students, twenty places, and you. The coach watches everything — the speed, the passing, the way you handle losing a drill.`,
+        text: `Trials for the university team: a hundred students, twenty places, and you. The coach watches everything, the speed, the passing, the way you handle losing a drill.`,
         choices: [
           {
             label: "Make the team",
@@ -10724,7 +10724,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Miss out \u2014 try again next year",
+            label: "Miss out, try again next year",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
@@ -10775,7 +10775,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Turn it down \u2014 study first",
+            label: "Turn it down, study first",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+2));
               recordJournal(st, `You turned down the tutoring work. Study came first.`, 'school');
@@ -10822,7 +10822,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_gulf_pay_gap',
         category: 'life',
         title: "The Nationality Pay Gap",
-        text: `At lunch, a colleague from another country mentions their salary — for the same job, the same hours — and it is nearly double yours. The difference is the passport, and everyone knows it.`,
+        text: `At lunch, a colleague from another country mentions their salary. For the same job, the same hours. And it is nearly double yours. The difference is the passport, and everyone knows it.`,
         choices: [
           {
             label: "Ask HR about the gap",
@@ -10870,7 +10870,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_gulf_homesick',
         category: 'life',
         title: "Homesickness in the Gulf",
-        text: `It is Eid, and you are far from home — the family table, the noise, ${momName}’s cooking, all of it a phone call away and a world away. The flat is quiet, and the homesickness is physical.`,
+        text: `It is Eid, and you are far from home. The family table, the noise, ${momName}’s cooking, all of it a phone call away and a world away. The flat is quiet, and the homesickness is physical.`,
         choices: [
           {
             label: "Call home and talk for an hour",
@@ -10943,7 +10943,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_gulf_ramadan_hours',
         category: 'life',
         title: "Ramadan Working Hours",
-        text: `Ramadan arrives, and the working hours shorten — six hours instead of eight, and the office empties early. But the workload does not shorten, and the deadline does not move.`,
+        text: `Ramadan arrives, and the working hours shorten. Six hours instead of eight, and the office empties early. But the workload does not shorten, and the deadline does not move.`,
         choices: [
           {
             label: "Work the shorter hours and cope",
@@ -10992,7 +10992,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_gulf_heat',
         category: 'health',
         title: "The August Heat",
-        text: `August in the Gulf: 48 degrees, humidity that feels like a wall, and a walk to the car that leaves you soaked. The heat is not weather here — it is a condition of life.`,
+        text: `August in the Gulf: 48 degrees, humidity that feels like a wall, and a walk to the car that leaves you soaked. The heat is not weather here. It is a condition of life.`,
         choices: [
           {
             label: "Stay indoors and hydrate",
@@ -11047,7 +11047,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+5));
               if (ctx.friend) rememberDeed(st, ctx.friend, 'event', 'Embrace compound life', { affection: (+4) });
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
-              recordJournal(st, `You embraced compound life — the pool, the neighbours, the peace of it.`, 'life');
+              recordJournal(st, `You embraced compound life, the pool, the neighbours, the peace of it.`, 'life');
             },
           },
           {
@@ -11194,7 +11194,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_gulf_eid_abroad',
         category: 'life',
         title: "Eid Far from Home",
-        text: `Eid abroad is different: the prayers are the same, but the house is quiet, the family is a phone screen, and the food is never quite ${momName}’s. The expat community gathers, and it helps — a little.`,
+        text: `Eid abroad is different: the prayers are the same, but the house is quiet, the family is a phone screen, and the food is never quite ${momName}’s. The expat community gathers, and it helps, a little.`,
         choices: [
           {
             label: "Join the expat Eid gathering",
@@ -11275,7 +11275,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_mother_promise',
         category: 'life',
         title: `${momName} Remembers the Medicine Money`,
-        text: `${momName} calls — not to ask for anything, but to tell you she is better, the medicine worked, and she has been telling the neighbours about her child who sends money without being asked twice.`,
+        text: `${momName} calls, not to ask for anything, but to tell you she is better, the medicine worked, and she has been telling the neighbours about her child who sends money without being asked twice.`,
         choices: [
           {
             label: "Visit her and bring food",
@@ -11336,7 +11336,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Stop the tutor \u2014 you can do it alone now",
+            label: "Stop the tutor, you can do it alone now",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
@@ -11373,7 +11373,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_gym_shoulder',
         category: 'health',
         title: "The Shoulder Comes Back",
-        text: `The shoulder you injured at the gym is back — the same pull, the same pain, the first time you lift heavy again. The trainer looks at you and says the words you already know.`,
+        text: `The shoulder you injured at the gym is back. The same pull, the same pain, the first time you lift heavy again. The trainer looks at you and says the words you already know.`,
         choices: [
           {
             label: "Rest it again, properly this time",
@@ -11420,10 +11420,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_boss_remembers',
         category: 'career',
         title: `${bossName} Brings Up Your Old Win`,
-        text: `Months after the praise, ${bossName} brings up your old project win in a meeting — as an example of how the work should be done. Your name, in front of everyone, attached to the standard.`,
+        text: `Months after the praise, ${bossName} brings up your old project win in a meeting. As an example of how the work should be done. Your name, in front of everyone, attached to the standard.`,
         choices: [
           {
-            label: "Build on it \u2014 ask for more responsibility",
+            label: "Build on it, ask for more responsibility",
             effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+5));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+4));
@@ -11466,7 +11466,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_child_thanks',
         category: 'life',
         title: `${childName} Thanks You for the Phone`,
-        text: `Months later, ${childName} comes to you — not asking for anything, just saying thank you for the phone, and for trusting them with it. It is a small moment, and it lands hard.`,
+        text: `Months later, ${childName} comes to you, not asking for anything, just saying thank you for the phone, and for trusting them with it. It is a small moment, and it lands hard.`,
         choices: [
           {
             label: "Hug them and say you are proud",
@@ -11514,12 +11514,12 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_spouse_sofa_later',
         category: 'life',
         title: "The Sofa, Six Months Later",
-        text: `Six months after the sofa arrived, ${spName} is sitting on it with tea, and says — out of nowhere — that it was the best thing you bought together. The living room is where the family lives now.`,
+        text: `Six months after the sofa arrived, ${spName} is sitting on it with tea, and says. Out of nowhere. That it was the best thing you bought together. The living room is where the family lives now.`,
         choices: [
           {
-            label: "Agree \u2014 it was worth it",
+            label: "Agree, it was worth it",
             effect: (st) => {
-              if (ctx.spouse) rememberDeed(st, ctx.spouse, 'event', 'Agree — it was worth it', { affection: (+4) });
+              if (ctx.spouse) rememberDeed(st, ctx.spouse, 'event', 'Agree, it was worth it', { affection: (+4) });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
               recordJournal(st, `Six months later, ${spName} said the new sofa was the best thing you bought together. You agreed.`, 'life');
             },
@@ -11572,7 +11572,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_colleague_credit_later',
         category: 'career',
         title: "The Colleague Does It Again",
-        text: `The same colleague takes credit for someone else’s work — and this time, the whole team sees it happen. People look at you, because you were the first one it happened to.`,
+        text: `The same colleague takes credit for someone else’s work. And this time, the whole team sees it happen. People look at you, because you were the first one it happened to.`,
         choices: [
           {
             label: "Speak up for the other person",
@@ -11580,7 +11580,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+5));
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You spoke up when the colleague took credit again — this time for someone else. The team remembered.`, 'career');
+              recordJournal(st, `You spoke up when the colleague took credit again. This time for someone else. The team remembered.`, 'career');
             },
           },
           {
@@ -11620,7 +11620,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_school_bully_later',
         category: 'school',
         title: "The Bully Apologises",
-        text: `Years later — or so it feels — the bully finds you after school and apologises. Awkwardly, badly, but sincerely. His own life, it turns out, was harder than yours.`,
+        text: `Years later, or so it feels. The bully finds you after school and apologises. Awkwardly, badly, but sincerely. His own life, it turns out, was harder than yours.`,
         choices: [
           {
             label: "Accept the apology",
@@ -11688,7 +11688,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Decline \u2014 you are too busy",
+            label: "Decline, you are too busy",
             effect: (st) => {
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (-1));
               recordJournal(st, `You declined to speak to the new scholarship applicants. You were too busy.`, 'school');
@@ -11715,10 +11715,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_gulf_sponsor_later',
         category: 'life',
         title: "The Sponsor Asks a Favour",
-        text: `The sponsor who once ignored your calls now asks you a favour — a relative needs a job, a signature, a word in the right ear. The power has shifted, quietly, and you both know it.`,
+        text: `The sponsor who once ignored your calls now asks you a favour. A relative needs a job, a signature, a word in the right ear. The power has shifted, quietly, and you both know it.`,
         choices: [
           {
-            label: "Help him \u2014 generously",
+            label: "Help him, generously",
             effect: (st) => {
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
@@ -11734,7 +11734,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Refuse \u2014 you owe him nothing",
+            label: "Refuse, you owe him nothing",
             effect: (st) => {
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
@@ -11763,14 +11763,14 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_health_checkup_later',
         category: 'health',
         title: "The Follow-Up Check-Up",
-        text: `A year after the check-up, the doctor sees you again — and the numbers tell the story of what you did with the advice. The blood pressure, the weight, the walking: all of it is in the file.`,
+        text: `A year after the check-up, the doctor sees you again. And the numbers tell the story of what you did with the advice. The blood pressure, the weight, the walking: all of it is in the file.`,
         choices: [
           {
             label: "Show the improvement",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
-              recordJournal(st, `The follow-up check-up showed real improvement — the walking, the salt, all of it worked.`, 'health');
+              recordJournal(st, `The follow-up check-up showed real improvement. The walking, the salt, all of it worked.`, 'health');
             },
           },
           {
@@ -11845,7 +11845,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_mother_promise_l2',
         category: 'life',
         title: `${momName} Wants Everyone Together`,
-        text: `${momName} has told the whole family about the medicine money, and now she wants everyone together — a gathering at home, all of you at one table, because she is better and she wants to see it with her own eyes.`,
+        text: `${momName} has told the whole family about the medicine money, and now she wants everyone together. A gathering at home, all of you at one table, because she is better and she wants to see it with her own eyes.`,
         choices: [
           {
             label: "Go home for the gathering",
@@ -11887,15 +11887,15 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_boss_remembers_l2',
         category: 'career',
         title: `${bossName} Has a Bigger Assignment for You`,
-        text: `${bossName} has remembered your old win one too many times — and now there is a reason: a bigger assignment, more responsibility, the kind of work that gets noticed. It comes with longer days and no promise of a raise yet.`,
+        text: `${bossName} has remembered your old win one too many times. And now there is a reason: a bigger assignment, more responsibility, the kind of work that gets noticed. It comes with longer days and no promise of a raise yet.`,
         choices: [
           {
-            label: "Take it — this is how you move up",
+            label: "Take it, this is how you move up",
             effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+6));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+3));
-              recordJournal(st, `You took the bigger assignment ${bossName} offered — longer days, more responsibility, no raise promised yet.`, 'career');
+              recordJournal(st, `You took the bigger assignment ${bossName} offered, longer days, more responsibility, no raise promised yet.`, 'career');
             },
           },
           {
@@ -11908,11 +11908,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Turn it down — you have enough on your plate",
+            label: "Turn it down, you have enough on your plate",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
-              recordJournal(st, `You turned down the bigger assignment from ${bossName} — you have enough on your plate.`, 'career');
+              recordJournal(st, `You turned down the bigger assignment from ${bossName}, you have enough on your plate.`, 'career');
             },
           },
         ],
@@ -11929,14 +11929,14 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_colleague_credit_later_l2',
         category: 'career',
         title: "The Manager Asks You to Speak Up",
-        text: `The colleague has done it again, and this time the manager saw it too. Now the manager is asking you — quietly, after the meeting — to say on the record what happened the first time. Your word would settle it.`,
+        text: `The colleague has done it again, and this time the manager saw it too. Now the manager is asking you. Quietly, after the meeting. To say on the record what happened the first time. Your word would settle it.`,
         choices: [
           {
             label: "Speak up plainly, on the record",
             effect: (st) => {
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You spoke up on the record about the colleague taking credit — your word settled it.`, 'career');
+              recordJournal(st, `You spoke up on the record about the colleague taking credit. Your word settled it.`, 'career');
             },
           },
           {
@@ -11947,11 +11947,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Say nothing — it is not your fight",
+            label: "Say nothing, it is not your fight",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
-              recordJournal(st, `You said nothing when the manager asked about the colleague — it is not your fight, you told yourself.`, 'career');
+              recordJournal(st, `You said nothing when the manager asked about the colleague. It is not your fight, you told yourself.`, 'career');
             },
           },
         ],
@@ -12011,7 +12011,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_health_checkup_later_l2',
         category: 'health',
         title: "The Numbers, a Year On",
-        text: `A year after the last check-up, the doctor has the new numbers in front of her — and they tell the story of the year you actually lived. Some of them are better. One of them is not, and she is not going to let it pass twice.`,
+        text: `A year after the last check-up, the doctor has the new numbers in front of her. And they tell the story of the year you actually lived. Some of them are better. One of them is not, and she is not going to let it pass twice.`,
         choices: [
           {
             label: "Follow the plan properly this time",
@@ -12066,7 +12066,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_back_spouse_sofa_later_l2',
         category: 'money',
         title: `${spName} Wants the Whole Room Redone`,
-        text: `The sofa was the best thing you bought together — ${spName} said so herself. And now the rest of the room looks wrong next to it. She has a plan for the whole room, and a list, and she has already measured the walls.`,
+        text: `The sofa was the best thing you bought together, ${spName} said so herself. And now the rest of the room looks wrong next to it. She has a plan for the whole room, and a list, and she has already measured the walls.`,
         choices: [
           {
             label: "Redo the room, properly",
@@ -12195,7 +12195,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_funeral_collection_l1',
         category: 'money',
         title: "The Family Gathers Again",
-        text: `Months after the funeral, the family gathers again — and who paid for what is still on everyone’s mind. The collection covered it, but nobody has said out loud who gave what, and the silence is doing its own damage.`,
+        text: `Months after the funeral, the family gathers again. And who paid for what is still on everyone’s mind. The collection covered it, but nobody has said out loud who gave what, and the silence is doing its own damage.`,
         choices: [
           {
             label: "Host the gathering yourself",
@@ -12239,7 +12239,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_baby_costs_l1',
         category: 'money',
         title: `${childName} Turns One`,
-        text: `${childName} is nearly one, and everyone expects a first birthday — a small party, a cake, family crowding into the flat. It is the kind of day that costs money you had not planned to spend, and the kind you will remember anyway.`,
+        text: `${childName} is nearly one, and everyone expects a first birthday. A small party, a cake, family crowding into the flat. It is the kind of day that costs money you had not planned to spend, and the kind you will remember anyway.`,
         choices: [
           {
             label: "Throw a proper little party",
@@ -12259,11 +12259,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Skip it — money is tight",
+            label: "Skip it, money is tight",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
-              recordJournal(st, `You skipped ${childName}’s first birthday party — money is tight, and the day passed quietly.`, 'money');
+              recordJournal(st, `You skipped ${childName}’s first birthday party, money is tight, and the day passed quietly.`, 'money');
             },
           },
         ],

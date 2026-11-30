@@ -52,9 +52,9 @@ export const EVENTS_MEMORY = [
       const betrayal = findMemory(friend, BETRAYAL_MEMORY_KINDS);
       const name = nm(friend, 'your friend');
       const memoryLine = favour
-        ? `${name} has not forgotten what you did — "${favour.summary}"`
+        ? `${name} has not forgotten what you did, "${favour.summary}"`
         : betrayal
-          ? `${name} has not forgotten — "${betrayal.summary}"`
+          ? `${name} has not forgotten, "${betrayal.summary}"`
           : findMemory(friend, ['proud_moment', 'visited', 'kept_promise'])
             ? `${name} remembers: "${findMemory(friend, ['proud_moment', 'visited', 'kept_promise']).summary}"`
             : `${name} likes you well enough, but you have no real history of standing by each other.`;
@@ -67,24 +67,24 @@ export const EVENTS_MEMORY = [
             const fr = st.people[friend.id];
             if (!fr) return;
             if (favour) {
-              walletMove(st, amount, `${name} lent you money — returning an old favour`, 'family');
+              walletMove(st, amount, `${name} lent you money, returning an old favour`, 'family');
               recordMemory(st, fr, 'supported_crisis', `They stood by you when money was tight in ${st.year}.`, { affection: 8, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
-              recordJournal(st, `${name} lent you ${formatMoney(amount, st.country)} without a second thought. "${favour.summary}" — they remembered, and it mattered.`, 'friends');
+              recordJournal(st, `${name} lent you ${formatMoney(amount, st.country)} without a second thought. "${favour.summary}", they remembered, and it mattered.`, 'friends');
             } else if (betrayal) {
-              recordMemory(st, fr, 'refused_help', `They said no when you asked for help in ${st.year} — they still remember being let down themselves.`, { affection: -8, trust: -8, resentment: 8 });
+              recordMemory(st, fr, 'refused_help', `They said no when you asked for help in ${st.year}, they still remember being let down themselves.`, { affection: -8, trust: -8, resentment: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 6);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
-              recordJournal(st, `You asked ${name} for ${formatMoney(amount, st.country)} and they said no. "${betrayal.summary}" — that is the reason they gave, in those words.`, 'friends');
+              recordJournal(st, `You asked ${name} for ${formatMoney(amount, st.country)} and they said no. "${betrayal.summary}", that is the reason they gave, in those words.`, 'friends');
             } else {
               const half = Math.round(amount / 2);
               walletMove(st, half, `${name} lent you half of what you asked for`, 'family');
               recordMemory(st, fr, 'helped_money', `They lent you ${formatMoney(half, st.country)} when you asked, though you had never really helped them before.`, { affection: 4, trust: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              recordJournal(st, `${name} lent you ${formatMoney(half, st.country)} — half of what you asked for. No history between you, no full trust.`, 'friends');
+              recordJournal(st, `${name} lent you ${formatMoney(half, st.country)}, half of what you asked for. No history between you, no full trust.`, 'friends');
             }
           } },
-          { label: 'Do not ask — handle it alone', effect: (st) => {
+          { label: 'Do not ask, handle it alone', effect: (st) => {
             st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
             recordJournal(st, `Money was tight and you did not ask ${name} for help. You handled it alone.`, 'friends');
           } },
@@ -107,7 +107,7 @@ export const EVENTS_MEMORY = [
       return {
         key: 'ev_memory_favour_returns', category: 'friends',
         title: 'A Favour Comes Back',
-        text: `${name} turns up at your door with an envelope. "You helped me when I needed it," they say. "${favour ? favour.summary : 'You stood by me.'} I have not forgotten. Take this — and if you ever need a hand again, you only have to ask." Inside is ${formatMoney(amount, S.country)}.`,
+        text: `${name} turns up at your door with an envelope. "You helped me when I needed it," they say. "${favour ? favour.summary : 'You stood by me.'} I have not forgotten. Take this, and if you ever need a hand again, you only have to ask." Inside is ${formatMoney(amount, S.country)}.`,
         choices: [
           { label: `Accept the ${formatMoney(amount, S.country)} and thank them`, effect: (st) => {
             const p = st.people[person.id];
@@ -116,9 +116,9 @@ export const EVENTS_MEMORY = [
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
             recordJournal(st, `${name} came to your door and repaid an old favour with ${formatMoney(amount, st.country)}. Good turns come back.`, 'friends');
           } },
-          { label: 'Refuse the money — the help was freely given', effect: (st) => {
+          { label: 'Refuse the money, the help was freely given', effect: (st) => {
             const p = st.people[person.id];
-            if (p) recordMemory(st, p, 'supported_crisis', `You refused repayment for your old favour in ${st.year} — they respect you more for it.`, { affection: 12, trust: 8, respect: 6 });
+            if (p) recordMemory(st, p, 'supported_crisis', `You refused repayment for your old favour in ${st.year}, they respect you more for it.`, { affection: 12, trust: 8, respect: 6 });
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
             recordJournal(st, `${name} tried to repay an old favour and you refused the money. The ${bond} is worth more than the cash.`, 'friends');
           } },
@@ -150,7 +150,7 @@ export const EVENTS_MEMORY = [
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
             recordJournal(st, `You apologised properly to ${name} for what happened, and meant it. The ${bond} has a chance again.`, 'friends');
           } },
-          { label: kin ? 'Let it go — the relationship is over' : 'Let it go — the friendship is over', effect: (st) => {
+          { label: kin ? 'Let it go, the relationship is over' : 'Let it go, the friendship is over', effect: (st) => {
             const p = st.people[person.id];
             if (p) {
               recordMemory(st, p, 'neglected', `You let the ${bond} end in ${st.year} without a word, after they told you plainly what was wrong.`, { affection: -40, trust: -40, resentment: 30 });

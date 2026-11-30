@@ -4423,7 +4423,7 @@ export const COMPOUNDS_BY_COUNTRY = {
       "delivery": "ready",
       "Coastal": true,
       "amenities": ["parks", "schools", "security"],
-      "tag": "Royal Seaport — Stockholm's newest sustainable quarter."
+      "tag": "Royal Seaport: Stockholm's newest sustainable quarter."
     },
     {
       "id": "swe_vastra_hamnen",
@@ -9516,7 +9516,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 1,
       "footprint": 0.5,
       "buildMonths": 10,
-      "desc": "Attached townhouse style \u2014 efficient footprint."
+      "desc": "Attached townhouse style, efficient footprint."
     },
     {
       "id": "duplex",
@@ -9526,7 +9526,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 1,
       "footprint": 0.45,
       "buildMonths": 10,
-      "desc": "Two stacked residences \u2014 keep one, rent/sell the other."
+      "desc": "Two stacked residences, keep one, rent/sell the other."
     },
     {
       "id": "triplex",
@@ -9536,7 +9536,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 1,
       "footprint": 0.48,
       "buildMonths": 12,
-      "desc": "Three stacked units \u2014 classic income house."
+      "desc": "Three stacked units, classic income house."
     },
     {
       "id": "small_building",
@@ -9566,7 +9566,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 3,
       "footprint": 0.55,
       "buildMonths": 20,
-      "desc": "Serious density \u2014 elevator recommended."
+      "desc": "Serious density, elevator recommended."
     },
     {
       "id": "tower",
@@ -9596,7 +9596,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 3,
       "footprint": 0.6,
       "buildMonths": 18,
-      "desc": "Ground-floor commercial + residential above \u2014 higher yield potential."
+      "desc": "Ground-floor commercial + residential above, higher yield potential."
     }
   ],
   "MATERIALS": [

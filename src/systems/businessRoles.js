@@ -60,58 +60,58 @@ import {
    monthlyRev; negative = saves money), moraleDelta (morale points). */
 export const ROLE_EFFECTS = {
   /* Food — the chef is the food: regulars and price tolerance. */
-  chef:      { repeatRate: 0.06, revenueMult: 0.03, revenueAdd: 0,    costAdd: 0,     moraleDelta: 0, verb: 'cooks — food quality brings regulars back and lets prices hold' },
-  baker:     { repeatRate: 0.04, revenueMult: 0.02, revenueAdd: 0.02, costAdd: 0,     moraleDelta: 0, verb: 'bakes — fresh goods bring regulars back' },
-  barista:   { repeatRate: 0.03, revenueMult: 0.01, revenueAdd: 0.03, costAdd: 0,     moraleDelta: 0, verb: 'makes the coffee — regulars come back for a good cup' },
-  waiter:    { repeatRate: 0,    revenueMult: 0.02, revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'serves tables — more covers a night, faster service' },
+  chef:      { repeatRate: 0.06, revenueMult: 0.03, revenueAdd: 0,    costAdd: 0,     moraleDelta: 0, verb: 'cooks, food quality brings regulars back and lets prices hold' },
+  baker:     { repeatRate: 0.04, revenueMult: 0.02, revenueAdd: 0.02, costAdd: 0,     moraleDelta: 0, verb: 'bakes, fresh goods bring regulars back' },
+  barista:   { repeatRate: 0.03, revenueMult: 0.01, revenueAdd: 0.03, costAdd: 0,     moraleDelta: 0, verb: 'makes the coffee, regulars come back for a good cup' },
+  waiter:    { repeatRate: 0,    revenueMult: 0.02, revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'serves tables, more covers a night, faster service' },
   /* Money-handling — the till, the books. */
-  cashier:   { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.02, costAdd: -0.03, moraleDelta: 0, verb: 'runs the till — a tight till stops theft and keeps the queue moving' },
-  bookkeeper:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 0, verb: 'keeps the books — fewer tax mistakes and late fees' },
-  accountant:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 0, verb: 'does the accounts — clients stay with an accountant they trust, and the books have fewer tax mistakes' },
+  cashier:   { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.02, costAdd: -0.03, moraleDelta: 0, verb: 'runs the till, a tight till stops theft and keeps the queue moving' },
+  bookkeeper:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 0, verb: 'keeps the books, fewer tax mistakes and late fees' },
+  accountant:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 0, verb: 'does the accounts, clients stay with an accountant they trust, and the books have fewer tax mistakes' },
   /* Reach and customers. */
-  driver:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'drives deliveries — further reach, more orders' },
-  marketing: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'brings in new customers — word gets out' },
-  sales:     { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'sells — more customers walk out with something' },
-  agent:     { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'brings in clients — more deals closed' },
+  driver:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'drives deliveries, further reach, more orders' },
+  marketing: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'brings in new customers, word gets out' },
+  sales:     { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'sells, more customers walk out with something' },
+  agent:     { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'brings in clients, more deals closed' },
   /* The place itself. */
   security:{repeatRate:0,revenueMult:0,revenueAdd:0,costAdd:0,moraleDelta:0,verb:'protects the premises, reduces robbery losses'},
-  cleaner:   { repeatRate: 0.02, revenueMult: 0.01, revenueAdd: 0,    costAdd: 0,     moraleDelta: 0, verb: 'keeps the place clean — customers notice, and come back' },
-  manager:   { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the team — better service and a steadier crew' },
+  cleaner:   { repeatRate: 0.02, revenueMult: 0.01, revenueAdd: 0,    costAdd: 0,     moraleDelta: 0, verb: 'keeps the place clean, customers notice, and come back' },
+  manager:   { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the team, better service and a steadier crew' },
   /* Front of house. */
-  receptionist: { repeatRate: 0.02, revenueMult: 0, revenueAdd: 0.02, costAdd: 0,     moraleDelta: 0, verb: 'greets customers — a good first minute brings them back' },
+  receptionist: { repeatRate: 0.02, revenueMult: 0, revenueAdd: 0.02, costAdd: 0,     moraleDelta: 0, verb: 'greets customers, a good first minute brings them back' },
   /* Skilled work — the work itself is the product. */
-  developer: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'builds the product — better work, more paying customers' },
-  designer:  { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'designs — better work wins more clients' },
-  teacher:   { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'teaches — students stay and tell their friends' },
-  stylist:   { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'cuts and styles — happy clients rebook' },
-  trainer:   { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'trains clients — members renew' },
-  pharmacist:{ repeatRate: 0.01, revenueMult: 0,    revenueAdd: 0.05, costAdd: 0,     moraleDelta: 0, verb: 'serves patients — trusted advice brings them back' },
-  doctor:    { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats patients — good care brings them back' },
-  dentist:   { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats patients — good care brings them back' },
-  vet:       { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats animals — owners come back' },
-  physio:    { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats patients — good care brings them back' },
-  nurse:     { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'looks after patients — good care brings them back' },
-  lawyer:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'wins cases — clients come back and recommend the firm' },
-  paralegal: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: -0.01, moraleDelta: 0, verb: 'does the casework — fewer mistakes, faster files' },
-  architect: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'designs — a good plan wins the client the next project too' },
-  consultant:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'advises clients — good advice brings them back' },
-  technician:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.05, costAdd: -0.01, moraleDelta: 0, verb: 'does the technical work — jobs done right, fewer callbacks' },
-  dispatcher:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: -0.01, moraleDelta: 0, verb: 'runs the routes — vans on time, fewer wasted trips' },
-  packager:  { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.03, costAdd: -0.01, moraleDelta: 0, verb: 'packs orders — fewer mistakes, faster dispatch' },
-  assistant: { repeatRate: 0.01, revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'helps out — errands, paperwork, whatever the day needs' },
-  worker:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'does the shift work — the day runs because they are there' },
-  dishwasher:{ repeatRate: 0.01, revenueMult: 0,    revenueAdd: 0.01, costAdd: 0,     moraleDelta: 0, verb: 'keeps the dishes moving — a backed-up kitchen loses tables' },
-  nanny:     { repeatRate: 0.01, revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'looks after the children — parents trust the place' },
-  director:  { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the business — better decisions, steadier crew' },
-  executive: { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the business — better decisions, steadier crew' },
-  head:      { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the business — better decisions, steadier crew' },
-  cto:       { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the technology — better product, steadier crew' },
-  cfo:       { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 5, verb: 'runs the money — fewer mistakes, steadier crew' },
-  weaver:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.05, costAdd: 0,     moraleDelta: 0, verb: 'weaves — better cloth sells for more' },
-  typesetter:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'sets the print — clean work, happy customers' },
-  photographer: { repeatRate: 0, revenueMult: 0,   revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'takes the photos — good shots bring clients back' },
+  developer: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'builds the product, better work, more paying customers' },
+  designer:  { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'designs, better work wins more clients' },
+  teacher:   { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'teaches, students stay and tell their friends' },
+  stylist:   { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'cuts and styles, happy clients rebook' },
+  trainer:   { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'trains clients, members renew' },
+  pharmacist:{ repeatRate: 0.01, revenueMult: 0,    revenueAdd: 0.05, costAdd: 0,     moraleDelta: 0, verb: 'serves patients, trusted advice brings them back' },
+  doctor:    { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats patients, good care brings them back' },
+  dentist:   { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats patients, good care brings them back' },
+  vet:       { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats animals, owners come back' },
+  physio:    { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'treats patients, good care brings them back' },
+  nurse:     { repeatRate: 0.02, revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'looks after patients, good care brings them back' },
+  lawyer:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'wins cases, clients come back and recommend the firm' },
+  paralegal: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: -0.01, moraleDelta: 0, verb: 'does the casework, fewer mistakes, faster files' },
+  architect: { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'designs, a good plan wins the client the next project too' },
+  consultant:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.07, costAdd: 0,     moraleDelta: 0, verb: 'advises clients, good advice brings them back' },
+  technician:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.05, costAdd: -0.01, moraleDelta: 0, verb: 'does the technical work, jobs done right, fewer callbacks' },
+  dispatcher:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: -0.01, moraleDelta: 0, verb: 'runs the routes, vans on time, fewer wasted trips' },
+  packager:  { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.03, costAdd: -0.01, moraleDelta: 0, verb: 'packs orders, fewer mistakes, faster dispatch' },
+  assistant: { repeatRate: 0.01, revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'helps out, errands, paperwork, whatever the day needs' },
+  worker:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'does the shift work, the day runs because they are there' },
+  dishwasher:{ repeatRate: 0.01, revenueMult: 0,    revenueAdd: 0.01, costAdd: 0,     moraleDelta: 0, verb: 'keeps the dishes moving, a backed-up kitchen loses tables' },
+  nanny:     { repeatRate: 0.01, revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'looks after the children, parents trust the place' },
+  director:  { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the business, better decisions, steadier crew' },
+  executive: { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the business, better decisions, steadier crew' },
+  head:      { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the business, better decisions, steadier crew' },
+  cto:       { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the technology, better product, steadier crew' },
+  cfo:       { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0,    costAdd: -0.04, moraleDelta: 5, verb: 'runs the money, fewer mistakes, steadier crew' },
+  weaver:    { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.05, costAdd: 0,     moraleDelta: 0, verb: 'weaves, better cloth sells for more' },
+  typesetter:{ repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.04, costAdd: 0,     moraleDelta: 0, verb: 'sets the print, clean work, happy customers' },
+  photographer: { repeatRate: 0, revenueMult: 0,   revenueAdd: 0.06, costAdd: 0,     moraleDelta: 0, verb: 'takes the photos, good shots bring clients back' },
   /* Anything else a type hires: the work itself is the product. */
-  _generic:  { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.05, costAdd: 0,     moraleDelta: 0, verb: 'does the work — good work brings more business' }
+  _generic:  { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.05, costAdd: 0,     moraleDelta: 0, verb: 'does the work, good work brings more business' }
 };
 
 export const MONEY_HANDLING_ROLES = ['cashier', 'bookkeeper', 'accountant'];
@@ -149,7 +149,7 @@ function repeatSpecFor(S, role, spec) {
 export function roleHireBlurb(role) {
   const spec = roleEffectSpec(role);
   const label = roleLabel(role);
-  return `${label} — ${spec.verb}`;
+  return `${label}, ${spec.verb}`;
 }
 
 export function roleLabel(role) {
@@ -253,7 +253,7 @@ export function personEffectText(S, biz, emp, precomputed) {
     parts.push(`cuts robbery risk to about ${(4 * k).toFixed(1)}% a month (from 4%) and the loss to ${(5 * k).toFixed(1)}% of monthly sales (from 5%). It only shows in the books in a month a robbery happens`);
   }
   if (c.dishonest) {
-    parts.push('the till never adds up — money is going missing');
+    parts.push('the till never adds up, money is going missing');
   }
   /* v2.20 I4 — an average worker adds nothing, and the row already
      shows their name, role, wage, skill and morale: a line that says
@@ -360,10 +360,10 @@ export function trainBusinessEmployee(S, biz, staffId) {
   }
   const cost = Math.round(convertCurrency(trainingCostFor(emp),biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if ((Number(S.money.cash) || 0) < cost) {
-    return { ok: false, msg: `Training ${emp.name} costs ${formatMoney(cost,S.country)} — not enough cash.` };
+    return { ok: false, msg: `Training ${emp.name} costs ${formatMoney(cost,S.country)}, not enough cash.` };
   }
   const before = Math.round(Number(emp.skill) || 0);
-  walletMove(S, -cost, `Training — ${emp.name} (${emp.role})`, 'business');
+  walletMove(S, -cost, `Training, ${emp.name} (${emp.role})`, 'business');
   emp.skill = clamp((Number(emp.skill) || 0) + TRAIN_SKILL_GAIN, 0, TRAIN_MAX_SKILL);
   const after = Math.round(emp.skill);
   fulfillEmployeeRequest(S,biz,emp,'training');
@@ -407,7 +407,7 @@ export function promoteBusinessEmployee(S, biz, staffId, newRole) {
   if (!emp) return { ok: false, msg: 'That employee no longer works here.' };
   const targets = promotionTargetsFor(S, biz, emp);
   if (!newRole || !targets.includes(newRole)) {
-    return { ok: false, msg: `${emp.name} (${emp.role}) cannot move into that role here — this business hires: ${staffRolesForType(biz.typeId).join(', ')}.` };
+    return { ok: false, msg: `${emp.name} (${emp.role}) cannot move into that role here. This business hires: ${staffRolesForType(biz.typeId).join(', ')}.` };
   }
   if ((Number(emp.skill) || 0) < PROMOTION_MIN_SKILL) {
     return { ok: false, msg: `${emp.name} needs skill ${PROMOTION_MIN_SKILL} to be promoted (now ${Math.round(emp.skill)}). Train them first.` };
@@ -465,7 +465,7 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
      ("repeat customers 0%") is the same dead text as the zeroes above. */
   if (Math.round(eff.repeatRateDelta * 100) !== 0) effectParts.push(`repeat customers ${eff.repeatRateDelta > 0 ? '+' : ''}${Math.round(eff.repeatRateDelta * 100)}%`);
   const effectSummary = biz.enterprise?'Core roles add operating capacity. All hires add recurring payroll.':biz.tech?'Engineers build the product; sales bring users; support reduces churn.':staff.length === 0
-    ? 'No staff yet — it is just you.'
+    ? 'No staff yet, it is just you.'
     : effectParts.length ? `Staff ${effectParts.join(', ')} this month.` : '';
   const rows = staff.length === 0
     ? `<div class="muted">No role employees yet. Hire below; wages come out of the business every month. Managers are listed separately.</div>`
@@ -488,13 +488,13 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
         const promoteBtns = targets.map(t => {
           const wage = Math.round(convertCurrency(roleWageLocal(S,t,biz.country||S.country),biz.country||S.country,countryId,S.year));
           const disabled = (Number(emp.skill) || 0) < PROMOTION_MIN_SKILL;
-          return `<button class="btn btn-sm" data-action="biz-promote" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-role="${escHtml(t)}" ${disabled ? 'disabled' : ''} title="${disabled ? `Needs skill ${PROMOTION_MIN_SKILL} (now ${Math.round(emp.skill)})` : `Promote to ${escHtml(t)} — wage ${formatMoney(wage, countryId)}/month, bigger effect`}">${disabled ? `Promote to ${escHtml(t)} (needs skill ${PROMOTION_MIN_SKILL})` : `Promote to ${escHtml(t)} (${formatMoney(wage, countryId)}/mo)`}</button>`;
+          return `<button class="btn btn-sm" data-action="biz-promote" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-role="${escHtml(t)}" ${disabled ? 'disabled' : ''} title="${disabled ? `Needs skill ${PROMOTION_MIN_SKILL} (now ${Math.round(emp.skill)})` : `Promote to ${escHtml(t)}, wage ${formatMoney(wage, countryId)}/month, bigger effect`}">${disabled ? `Promote to ${escHtml(t)} (needs skill ${PROMOTION_MIN_SKILL})` : `Promote to ${escHtml(t)} (${formatMoney(wage, countryId)}/mo)`}</button>`;
         }).join(' ');
         return `
       <div class="biz-staff-row" style="padding:6px 0;border-bottom:1px solid var(--hatch-widget-border, #ddd);">
         <div>
           <span style="float:left;margin-right:8px">${renderPortraitSvg(employeePerson(S,biz,emp),44)}</span><strong>${escHtml(emp.name)}</strong> · ${escHtml(roleLabel(emp.role))}
-          <span class="muted"> — ${formatMoney(emp.wageLocal, countryId)}/mo · skill ${Math.round(emp.skill)} · morale ${Math.round(emp.morale)}</span>
+          <span class="muted">, ${formatMoney(emp.wageLocal, countryId)}/mo · skill ${Math.round(emp.skill)} · morale ${Math.round(emp.morale)}</span>
           <div class="muted">${escHtml(staffPreference(S,biz,emp))}${emp.request?` · Wants ${emp.request.kind==='raise'?'pay review':emp.request.kind==='rest'?'time off':'training'}`:''}</div>
           ${emp.request?.kind==='raise'?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="yes">Raise 10% · ${formatMoney(Math.round(emp.wageLocal*1.1),countryId)}/mo</button>`:''}
           ${emp.request?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="no">Decline request</button>`:''}
@@ -528,6 +528,6 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
     <div class="biz-roster">${staff.map(emp=>`<button data-action="biz-employee" data-staff="${escHtml(emp.id)}" class="${emp.id===(staff.find(e=>e.id===selectedId)||staff[0])?.id?'active':''}">${renderPortraitSvg(employeePerson(S,biz,emp),32)}<span><strong>${escHtml(emp.name)}</strong><small>${escHtml(roleLabel(emp.role))}</small></span><span class="biz-roster-score">${Math.round(emp.morale)}<small>morale</small></span></button>`).join('')}</div>
     ${rows}
     <details class="biz-hiring"><summary>Hire an employee</summary>${hireBtns}</details>
-    <details class="biz-employment-rules"><summary>Employment costs &amp; rules</summary><div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to onboard. Firing costs severance based on the country table, paid from your own cash — and shakes the team (morale −8). Persistent distress can lead to resignation. A bad hire hurts: low skill loses customers and sales, and a dishonest cashier steals from the till.</div></details>
+    <details class="biz-employment-rules"><summary>Employment costs &amp; rules</summary><div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to onboard. Firing costs severance based on the country table, paid from your own cash. And shakes the team (morale −8). Persistent distress can lead to resignation. A bad hire hurts: low skill loses customers and sales, and a dishonest cashier steals from the till.</div></details>
   </div>`;
 }

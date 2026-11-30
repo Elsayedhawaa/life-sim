@@ -19,11 +19,11 @@ export const EVICTION_LAW = {
   egy: { noticeMonths: 1, courtMonths: 9, costRentMonths: 2.0, court: 'the Civil Court', depositMonths: 2, depositNote: 'Held by you as landlord; there is no deposit-protection scheme, so a dispute is decided by the court on the evidence.' },
   sau: { noticeMonths: 1, courtMonths: 3, costRentMonths: 1.0, court: 'the Rental Disputes Committee (Ejar)', depositMonths: 1, depositNote: 'Held by you as landlord under the Ejar contract; the committee decides disputes fast.' },
   uae: { noticeMonths: 3, courtMonths: 4, costRentMonths: 1.5, court: 'the Rental Dispute Settlement Centre (RDC)', depositMonths: 1, depositNote: 'Held by you as landlord; the RDC in Dubai (or the Rent Committee elsewhere) decides disputes.' },
-  gbr: { noticeMonths: 2, courtMonths: 4, costRentMonths: 1.5, court: 'the County Court', depositMonths: 1, depositNote: 'Protected in a government-backed deposit scheme (DPS, TDS or mydeposits) — the scheme, not you, holds it.' },
+  gbr: { noticeMonths: 2, courtMonths: 4, costRentMonths: 1.5, court: 'the County Court', depositMonths: 1, depositNote: 'Protected in a government-backed deposit scheme (DPS, TDS or mydeposits). The scheme, not you, holds it.' },
   usa: { noticeMonths: 1, courtMonths: 2, costRentMonths: 1.0, court: 'the local Housing Court', depositMonths: 1, depositNote: 'Held by you as landlord; most states cap it at 1–2 months and require it back within 30 days of the tenant leaving.' },
   deu: { noticeMonths: 3, courtMonths: 6, costRentMonths: 2.0, court: 'the local court (Amtsgericht)', depositMonths: 2, depositNote: 'The Kaution is capped by law at 3 months’ cold rent; the deposit here is 2 months. It must sit in a separate account.' },
   can: { noticeMonths: 2, courtMonths: 3, costRentMonths: 1.0, court: 'the provincial Landlord and Tenant Board / tribunal', depositMonths: 1, depositNote: 'Held by you as landlord; in several provinces a deposit is really a last month’s rent, not a damage deposit.' },
-  aus: { noticeMonths: 2, courtMonths: 2, costRentMonths: 1.0, court: 'the state Civil and Administrative Tribunal (NCAT / VCAT)', depositMonths: 1, depositNote: 'Lodged with the state bond authority — the tribunal decides any claim against it.' },
+  aus: { noticeMonths: 2, courtMonths: 2, costRentMonths: 1.0, court: 'the state Civil and Administrative Tribunal (NCAT / VCAT)', depositMonths: 1, depositNote: 'Lodged with the state bond authority. The tribunal decides any claim against it.' },
   nld: { noticeMonths: 3, courtMonths: 5, costRentMonths: 1.5, court: 'the cantonal court (kantonrechter)', depositMonths: 2, depositNote: 'Held by you as landlord; Dutch law caps it at 3 months’ rent and the judge decides disputes.' },
   fra: { noticeMonths: 3, courtMonths: 6, costRentMonths: 1.5, court: 'the local court (tribunal d’instance)', depositMonths: 1, depositNote: 'Capped by law at 1 month’s rent (2 if furnished). The deposit must be returned within 1–2 months of the tenant leaving.' },
   jpn: { noticeMonths: 6, courtMonths: 4, costRentMonths: 1.5, court: 'the summary court', depositMonths: 2, depositNote: 'The shikikin deposit is held by you; the guarantor company, not the court, usually settles disputes first.' },
@@ -32,7 +32,7 @@ export const EVICTION_LAW = {
   bra: { noticeMonths: 1, courtMonths: 6, costRentMonths: 1.5, court: 'the civil court (Juizado Especial Cível)', depositMonths: 2, depositNote: 'Held by you as landlord; the caução is usually 1–3 months’ rent under the Tenancy Act.' },
   ind: { noticeMonths: 1, courtMonths: 8, costRentMonths: 1.0, court: 'the Rent Control Tribunal / civil court', depositMonths: 2, depositNote: 'Held by you as landlord; Indian courts are slow, so an eviction can drag on for years in practice.' },
   che: { noticeMonths: 3, courtMonths: 5, costRentMonths: 1.5, court: 'the cantonal conciliation authority, then the court', depositMonths: 2, depositNote: 'The deposit must sit in a blocked bank account in the tenant’s name; the bank only releases it with both signatures or a court order.' },
-  swe: { noticeMonths: 3, courtMonths: 4, costRentMonths: 1.0, court: 'the Rent Tribunal (Hyresnämnden)', depositMonths: 1, depositNote: 'Deposits are uncommon in Sweden — the tribunal, not a deposit, is what protects you.' },
+  swe: { noticeMonths: 3, courtMonths: 4, costRentMonths: 1.0, court: 'the Rent Tribunal (Hyresnämnden)', depositMonths: 1, depositNote: 'Deposits are uncommon in Sweden, the tribunal, not a deposit, is what protects you.' },
   tur: { noticeMonths: 1, courtMonths: 6, costRentMonths: 1.5, court: 'the civil court of peace (Sulh Hukuk)', depositMonths: 2, depositNote: 'Held by you as landlord; the deposit is usually 1–3 months’ rent and disputes go to the Sulh Hukuk court.' }
 };
 
@@ -57,7 +57,7 @@ export function evictionLawFor(countryId) {
    ------------------------------------------------------------------ */
 export const DAMAGE_TYPES = [
   { key: 'boiler', label: 'Boiler / water heater failed', pctOfValue: 0.025, condHit: 6, tenantCaused: false },
-  { key: 'roof', label: 'Roof leak — water coming through the ceiling', pctOfValue: 0.018, condHit: 8, tenantCaused: false },
+  { key: 'roof', label: 'Roof leak, water coming through the ceiling', pctOfValue: 0.018, condHit: 8, tenantCaused: false },
   { key: 'plumbing', label: 'Burst pipe / plumbing leak', pctOfValue: 0.012, condHit: 5, tenantCaused: false },
   { key: 'appliance', label: 'Fridge / cooker broke down', pctOfValue: 0.008, condHit: 3, tenantCaused: false },
   { key: 'wall', label: 'Tenant damaged a wall and the door frames', pctOfValue: 0.006, condHit: 4, tenantCaused: true },
@@ -74,9 +74,9 @@ export const DAMAGE_TYPES = [
    ------------------------------------------------------------------ */
 export const MARKET_CYCLE_LENGTH = 7;
 export const MARKET_STATES = {
-  rising: { label: 'Rising', rentIndex: 1.10, priceIndex: 1.12, line: 'Prices and rents are climbing — a good time to own, a hard time to buy.' },
+  rising: { label: 'Rising', rentIndex: 1.10, priceIndex: 1.12, line: 'Prices and rents are climbing, a good time to own, a hard time to buy.' },
   stable: { label: 'Stable', rentIndex: 1.00, priceIndex: 1.00, line: 'Prices and rents are holding steady.' },
-  falling: { label: 'Falling', rentIndex: 0.90, priceIndex: 0.88, line: 'Prices and rents are falling — buyers get a bargain, landlords earn less.' }
+  falling: { label: 'Falling', rentIndex: 0.90, priceIndex: 0.88, line: 'Prices and rents are falling, buyers get a bargain, landlords earn less.' }
 };
 
 /* Tenant job titles — ordinary jobs a tenant plausibly holds. The

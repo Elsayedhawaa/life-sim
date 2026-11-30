@@ -16,29 +16,29 @@
    national / international / vocational set. */
 export const SCHOOL_TRACKS = {
   egy: [
-    { id: 'egy_science', label: 'Thanaweya Amma — Science', desc: 'Physics, chemistry, biology and maths. The road to medicine, engineering and pharmacy.' },
-    { id: 'egy_literary', label: 'Thanaweya Amma — Literary', desc: 'History, geography, languages and philosophy. The road to law, business and media.' },
+    { id: 'egy_science', label: 'Thanaweya Amma: Science', desc: 'Physics, chemistry, biology and maths. The road to medicine, engineering and pharmacy.' },
+    { id: 'egy_literary', label: 'Thanaweya Amma: Literary', desc: 'History, geography, languages and philosophy. The road to law, business and media.' },
     { id: 'egy_stem', label: 'STEM School Track', desc: 'Science, technology, engineering and maths in English at a STEM school. Very competitive entry.' },
     { id: 'egy_igcse', label: 'British IGCSE / A-Levels', desc: 'Cambridge IGCSE then A-Levels at a British-curriculum school.' },
     { id: 'egy_american', label: 'American Diploma', desc: 'US high-school diploma with SAT / ACT at an American-curriculum school.' },
     { id: 'egy_french', label: 'French Baccalaureate', desc: 'Baccalauréat at a French-language school such as Sainte-Famille or Saint-Marc.' }
   ],
   sau: [
-    { id: 'sau_science', label: 'Tawjihi — Science Path', desc: 'Science stream plus Qudurat and Tahsili tests for university admission.' },
-    { id: 'sau_literary', label: 'Tawjihi — Literary Path', desc: 'Humanities stream plus Qudurat and Tahsili tests.' },
+    { id: 'sau_science', label: 'Tawjihi: Science Path', desc: 'Science stream plus Qudurat and Tahsili tests for university admission.' },
+    { id: 'sau_literary', label: 'Tawjihi: Literary Path', desc: 'Humanities stream plus Qudurat and Tahsili tests.' },
     { id: 'sau_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
     { id: 'sau_american', label: 'American Diploma', desc: 'US diploma with SAT at an American-curriculum school.' }
   ],
   uae: [
-    { id: 'uae_science', label: 'UAE Ministry — Science', desc: 'EmSAT science stream for federal university admission.' },
-    { id: 'uae_arts', label: 'UAE Ministry — Arts', desc: 'EmSAT arts and humanities stream.' },
+    { id: 'uae_science', label: 'UAE Ministry: Science', desc: 'EmSAT science stream for federal university admission.' },
+    { id: 'uae_arts', label: 'UAE Ministry: Arts', desc: 'EmSAT arts and humanities stream.' },
     { id: 'uae_alevels', label: 'British A-Levels', desc: 'GCSEs then A-Levels at a British-curriculum school.' },
     { id: 'uae_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
     { id: 'uae_american', label: 'American Diploma', desc: 'US diploma with SAT / AP at an American-curriculum school.' }
   ],
   gbr: [
-    { id: 'gbr_alevel_science', label: 'A-Levels — Sciences', desc: 'Maths, further maths, physics, chemistry or biology. The road to medicine, engineering and computing.' },
-    { id: 'gbr_alevel_humanities', label: 'A-Levels — Humanities', desc: 'History, English, economics, politics or languages.' },
+    { id: 'gbr_alevel_science', label: 'A-Levels: Sciences', desc: 'Maths, further maths, physics, chemistry or biology. The road to medicine, engineering and computing.' },
+    { id: 'gbr_alevel_humanities', label: 'A-Levels: Humanities', desc: 'History, English, economics, politics or languages.' },
     { id: 'gbr_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma instead of A-Levels.' },
     { id: 'gbr_btec', label: 'BTEC Vocational', desc: 'Practical vocational qualifications alongside or instead of A-Levels.' }
   ],
@@ -49,7 +49,7 @@ export const SCHOOL_TRACKS = {
     { id: 'usa_cte', label: 'Career & Technical (CTE)', desc: 'Vocational and technical training alongside the diploma.' }
   ],
   deu: [
-    { id: 'deu_gymnasium', label: 'Gymnasium — Abitur', desc: 'Academic Gymnasium leading to the Abitur, the university entrance exam.' },
+    { id: 'deu_gymnasium', label: 'Gymnasium: Abitur', desc: 'Academic Gymnasium leading to the Abitur, the university entrance exam.' },
     { id: 'deu_realschule', label: 'Realschule', desc: 'Intermediate school; can lead on to Fachabitur and applied universities.' },
     { id: 'deu_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ],
@@ -60,19 +60,19 @@ export const SCHOOL_TRACKS = {
     { id: 'can_french', label: 'French Immersion', desc: 'Bilingual French-immersion stream.' }
   ],
   aus: [
-    { id: 'aus_atar_science', label: 'ATAR — Sciences', desc: 'HSC / VCE science and maths subjects for a high ATAR.' },
-    { id: 'aus_atar_humanities', label: 'ATAR — Humanities', desc: 'HSC / VCE humanities subjects for a high ATAR.' },
+    { id: 'aus_atar_science', label: 'ATAR: Sciences', desc: 'HSC / VCE science and maths subjects for a high ATAR.' },
+    { id: 'aus_atar_humanities', label: 'ATAR: Humanities', desc: 'HSC / VCE humanities subjects for a high ATAR.' },
     { id: 'aus_vet', label: 'Vocational (VET)', desc: 'Vocational training subjects alongside the senior certificate.' },
     { id: 'aus_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' }
   ],
   nld: [
-    { id: 'nld_vwo', label: 'VWO — Pre-University', desc: 'The highest Dutch stream, leading directly to research universities.' },
-    { id: 'nld_havo', label: 'HAVO — Applied Sciences', desc: 'Senior general secondary, leading to universities of applied sciences.' },
+    { id: 'nld_vwo', label: 'VWO: Pre-University', desc: 'The highest Dutch stream, leading directly to research universities.' },
+    { id: 'nld_havo', label: 'HAVO: Applied Sciences', desc: 'Senior general secondary, leading to universities of applied sciences.' },
     { id: 'nld_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ],
   fra: [
-    { id: 'fra_bac_general_science', label: 'Bac Général — Scientifique', desc: 'Maths, physics-chemistry and life sciences specialities.' },
-    { id: 'fra_bac_general_letters', label: 'Bac Général — Lettres & Sciences Humaines', desc: 'Humanities, languages, history-geography and philosophy.' },
+    { id: 'fra_bac_general_science', label: 'Bac Général: Scientifique', desc: 'Maths, physics-chemistry and life sciences specialities.' },
+    { id: 'fra_bac_general_letters', label: 'Bac Général: Lettres & Sciences Humaines', desc: 'Humanities, languages, history-geography and philosophy.' },
     { id: 'fra_bac_techno', label: 'Bac Technologique', desc: 'Technological baccalaureate (STMG, STI2D and others).' },
     { id: 'fra_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ],
@@ -82,41 +82,41 @@ export const SCHOOL_TRACKS = {
     { id: 'jpn_vocational', label: 'Vocational Course', desc: 'Commercial, industrial or agricultural vocational course.' }
   ],
   ita: [
-    { id: 'ita_liceo_classico', label: 'Liceo Classico', desc: 'Latin, Greek and humanities — the classic route to law and letters.' },
-    { id: 'ita_liceo_scientifico', label: 'Liceo Scientifico', desc: 'Maths and sciences — the route to medicine, engineering and computing.' },
+    { id: 'ita_liceo_classico', label: 'Liceo Classico', desc: 'Latin, Greek and humanities, the classic route to law and letters.' },
+    { id: 'ita_liceo_scientifico', label: 'Liceo Scientifico', desc: 'Maths and sciences, the route to medicine, engineering and computing.' },
     { id: 'ita_tecnico', label: 'Istituto Tecnico', desc: 'Technical institute (economic or technological).' },
     { id: 'ita_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ],
   sgp: [
-    { id: 'sgp_science', label: 'GCE A-Levels — Science', desc: 'H2 maths, physics, chemistry or biology.' },
-    { id: 'sgp_arts', label: 'GCE A-Levels — Arts', desc: 'H2 humanities, economics and languages.' },
+    { id: 'sgp_science', label: 'GCE A-Levels: Science', desc: 'H2 maths, physics, chemistry or biology.' },
+    { id: 'sgp_arts', label: 'GCE A-Levels: Arts', desc: 'H2 humanities, economics and languages.' },
     { id: 'sgp_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' },
     { id: 'sgp_poly', label: 'Polytechnic Diploma', desc: 'Applied diploma route instead of A-Levels.' }
   ],
   bra: [
-    { id: 'bra_general', label: 'Ensino Médio — General', desc: 'General secondary aiming at the ENEM exam.' },
+    { id: 'bra_general', label: 'Ensino Médio: General', desc: 'General secondary aiming at the ENEM exam.' },
     { id: 'bra_tecnico', label: 'Ensino Técnico', desc: 'Technical secondary (integrated with a trade qualification).' }
   ],
   ind: [
-    { id: 'ind_science', label: 'CBSE — Science (PCM/PCB)', desc: 'Physics, chemistry, maths or biology. The road to JEE / NEET.' },
-    { id: 'ind_commerce', label: 'CBSE — Commerce', desc: 'Accountancy, business studies and economics.' },
-    { id: 'ind_humanities', label: 'CBSE — Humanities', desc: 'History, political science, geography and languages.' }
+    { id: 'ind_science', label: 'CBSE: Science (PCM/PCB)', desc: 'Physics, chemistry, maths or biology. The road to JEE / NEET.' },
+    { id: 'ind_commerce', label: 'CBSE: Commerce', desc: 'Accountancy, business studies and economics.' },
+    { id: 'ind_humanities', label: 'CBSE: Humanities', desc: 'History, political science, geography and languages.' }
   ],
   che: [
-    { id: 'che_gymnasium', label: 'Gymnasium — Matura', desc: 'Cantonal Gymnasium leading to the Matura, the university entrance certificate.' },
+    { id: 'che_gymnasium', label: 'Gymnasium: Matura', desc: 'Cantonal Gymnasium leading to the Matura, the university entrance certificate.' },
     { id: 'che_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
     { id: 'che_vocational', label: 'Vocational (EFZ)', desc: 'Swiss dual apprenticeship route with a federal certificate.' }
   ],
   swe: [
-    { id: 'swe_natural', label: 'Naturvetenskapsprogrammet', desc: 'Natural science programme — maths, physics, chemistry and biology.' },
-    { id: 'swe_social', label: 'Samhällsvetenskapsprogrammet', desc: 'Social science programme — history, civics and languages.' },
-    { id: 'swe_economics', label: 'Ekonomiprogrammet', desc: 'Economics programme — business, law and enterprise.' },
+    { id: 'swe_natural', label: 'Naturvetenskapsprogrammet', desc: 'Natural science programme, maths, physics, chemistry and biology.' },
+    { id: 'swe_social', label: 'Samhällsvetenskapsprogrammet', desc: 'Social science programme, history, civics and languages.' },
+    { id: 'swe_economics', label: 'Ekonomiprogrammet', desc: 'Economics programme, business, law and enterprise.' },
     { id: 'swe_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' }
   ],
   tur: [
-    { id: 'tur_science', label: 'Fen Lisesi — Science', desc: 'Science high school track, aiming at the YKS exam for medicine and engineering.' },
-    { id: 'tur_anadolu', label: 'Anadolu Lisesi — General', desc: 'Anatolian high school, general academic track with a foreign language.' },
-    { id: 'tur_social', label: 'Sosyal Bilimler Lisesi', desc: 'Social sciences high school — history, literature and languages.' },
+    { id: 'tur_science', label: 'Fen Lisesi: Science', desc: 'Science high school track, aiming at the YKS exam for medicine and engineering.' },
+    { id: 'tur_anadolu', label: 'Anadolu Lisesi: General', desc: 'Anatolian high school, general academic track with a foreign language.' },
+    { id: 'tur_social', label: 'Sosyal Bilimler Lisesi', desc: 'Social sciences high school, history, literature and languages.' },
     { id: 'tur_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ]
 };

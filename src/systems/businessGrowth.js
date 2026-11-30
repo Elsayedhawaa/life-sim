@@ -285,7 +285,7 @@ export function brandDamage(S, biz, amount, reason = 'a scandal') {
   if (hit <= 0) return { ok: false, msg: 'No brand damage.' };
   const before = Number(biz.brandValue ?? BRAND_START_VALUE);
   biz.brandValue = Math.max(0, before - hit);
-  recordJournal(S, `${biz.name} took a hit to its name — ${reason} — and its brand value fell from ${formatMoney(before, S.country)} to ${formatMoney(biz.brandValue, S.country)}.`, 'money');
+  recordJournal(S, `${biz.name} took a hit to its name, ${reason}, and its brand value fell from ${formatMoney(before, S.country)} to ${formatMoney(biz.brandValue, S.country)}.`, 'money');
   return { ok: true, before, after: biz.brandValue, hit };
 }
 
@@ -300,11 +300,11 @@ export function breakoutCheck(S, biz) {
   const staffSkill = averageStaffSkill(biz);
   const brandValue = Number(biz.brandValue ?? BRAND_START_VALUE);
   const missing = [];
-  if (level < BREAKOUT_MIN_LEVEL) missing.push(`level ${level} — breaking out needs level ${BREAKOUT_MIN_LEVEL}`);
-  if (profitable < BREAKOUT_MIN_PROFITABLE_MONTHS) missing.push(`only ${profitable} profitable month${profitable === 1 ? '' : 's'} in a row — breaking out needs ${BREAKOUT_MIN_PROFITABLE_MONTHS}`);
-  if (repeatRate < BREAKOUT_MIN_REPEAT_RATE) missing.push(`only ${Math.round(repeatRate * 100)}% repeat customers — breaking out needs ${Math.round(BREAKOUT_MIN_REPEAT_RATE * 100)}%`);
-  if (staffSkill < BREAKOUT_MIN_STAFF_SKILL) missing.push(`the team's average skill is ${Math.round(staffSkill)} — breaking out needs ${BREAKOUT_MIN_STAFF_SKILL}`);
-  if (brandValue < BREAKOUT_MIN_BRAND_VALUE) missing.push(`brand value ${formatMoney(brandValue, S.country)} — breaking out needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)}`);
+  if (level < BREAKOUT_MIN_LEVEL) missing.push(`level ${level}, breaking out needs level ${BREAKOUT_MIN_LEVEL}`);
+  if (profitable < BREAKOUT_MIN_PROFITABLE_MONTHS) missing.push(`only ${profitable} profitable month${profitable === 1 ? '' : 's'} in a row, breaking out needs ${BREAKOUT_MIN_PROFITABLE_MONTHS}`);
+  if (repeatRate < BREAKOUT_MIN_REPEAT_RATE) missing.push(`only ${Math.round(repeatRate * 100)}% repeat customers, breaking out needs ${Math.round(BREAKOUT_MIN_REPEAT_RATE * 100)}%`);
+  if (staffSkill < BREAKOUT_MIN_STAFF_SKILL) missing.push(`the team's average skill is ${Math.round(staffSkill)}, breaking out needs ${BREAKOUT_MIN_STAFF_SKILL}`);
+  if (brandValue < BREAKOUT_MIN_BRAND_VALUE) missing.push(`brand value ${formatMoney(brandValue, S.country)}, breaking out needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)}`);
   return {
     ok: missing.length === 0,
     level, profitableMonths: profitable, repeatRate, staffSkill, brandValue,
@@ -322,7 +322,7 @@ export function breakoutCheck(S, biz) {
 export function formGroup(S, biz) {
   ensureExtendedState(S);
   ensureGrowthState(S, biz);
-  if (biz.isBranch) return { ok: false, msg: 'A branch cannot become a group — the parent business breaks out, and the branches belong to it.' };
+  if (biz.isBranch) return { ok: false, msg: 'A branch cannot become a group. The parent business breaks out, and the branches belong to it.' };
   if (biz.group) return { ok: false, msg: `${biz.name} is already a group.` };
   const check = breakoutCheck(S, biz);
   if (!check.ok) {
@@ -350,8 +350,8 @@ export function formGroup(S, biz) {
   };
   biz.group.headOffice.monthlyCostLocal = headOfficeCost(S, biz);
   biz.brokeOut = true;
-  recordJournal(S, `${biz.name} has broken out — it is now a group. A head office opened in ${biz.group.headOffice.city} (${formatMoney(biz.group.headOffice.monthlyCostLocal, S.country)} a month, ${HEAD_OFFICE_STAFF} staff), ${rmName} runs the regions as regional manager (${formatMoney(rmWage, S.country)} a month — every branch earns ${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% more revenue under them), and buying in bulk now cuts what every branch pays for stock by ${Math.round(bulkDiscount * 100)}%.`, 'milestone');
-  return { ok: true, check, group: biz.group, msg: `${biz.name} broke out and is now a group — head office, regional manager ${rmName}, and a supply chain cutting stock costs ${Math.round(bulkDiscount * 100)}% for every branch.` };
+  recordJournal(S, `${biz.name} has broken out, it is now a group. A head office opened in ${biz.group.headOffice.city} (${formatMoney(biz.group.headOffice.monthlyCostLocal, S.country)} a month, ${HEAD_OFFICE_STAFF} staff), ${rmName} runs the regions as regional manager (${formatMoney(rmWage, S.country)} a month, every branch earns ${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% more revenue under them), and buying in bulk now cuts what every branch pays for stock by ${Math.round(bulkDiscount * 100)}%.`, 'milestone');
+  return { ok: true, check, group: biz.group, msg: `${biz.name} broke out and is now a group. Head office, regional manager ${rmName}, and a supply chain cutting stock costs ${Math.round(bulkDiscount * 100)}% for every branch.` };
 }
 
 /* ------------------------------------------------------------------ *
@@ -386,11 +386,11 @@ export function distressCause(S, biz) {
   if (mgr && ((Number(mgr.skill) || 0) < 30 || (Number(mgr.loyalty) || 0) < 25)) {
     return `a manager who ran it into the ground (${escText(mgr.name || 'the manager')}, skill ${mgr.skill ?? '?'}, loyalty ${mgr.loyalty ?? '?'})`;
   }
-  if (biz.lastCriticVerdict === 'pan') return 'a decision that backfired — a critic panned it and customers stayed away';
-  if (biz.lastSupplierOutcome === 'failed') return 'a decision that backfired — a supplier failed to deliver and the shelves stood empty';
-  if (biz.lastCompetitionResult === 'lost') return 'a decision that backfired — a rival won the customers it was chasing';
+  if (biz.lastCriticVerdict === 'pan') return 'a decision that backfired, a critic panned it and customers stayed away';
+  if (biz.lastSupplierOutcome === 'failed') return 'a decision that backfired, a supplier failed to deliver and the shelves stood empty';
+  if (biz.lastCompetitionResult === 'lost') return 'a decision that backfired, a rival won the customers it was chasing';
   if ((Number(biz.repeatRate ?? 0.5)) < 0.25) {
-    return `customers stopped coming back — only ${Math.round((Number(biz.repeatRate ?? 0.5)) * 100)}% return`;
+    return `customers stopped coming back, only ${Math.round((Number(biz.repeatRate ?? 0.5)) * 100)}% return`;
   }
   return 'months of losses that ate all its capital';
 }
@@ -408,7 +408,7 @@ export function checkDistressAndDeath(S, biz, pl) {
   if (net > 0) {
     if ((biz.distressStage || 0) > 0) {
       biz.distressStage = 0;
-      recordJournal(S, `${biz.name} made a profit again — the danger has passed for now, but the capital it burned is gone.`, 'money');
+      recordJournal(S, `${biz.name} made a profit again, the danger has passed for now, but the capital it burned is gone.`, 'money');
     }
     return { died: false, stage: 0, streak };
   }
@@ -427,14 +427,14 @@ export function checkDistressAndDeath(S, biz, pl) {
     if ((biz.distressStage || 0) < 2) {
       biz.distressStage = 2;
       const cause = distressCause(S, biz);
-      recordJournal(S, `${biz.name} is in serious trouble — ${cause}. It has lost money ${streak} month${streak === 1 ? '' : 's'} in a row and only ${formatMoney(Math.max(0, equity), S.country)} of its capital is left. Put more money in, cut costs, sell it, or close it now — if the losses go on, it will close on its own and the staff will lose their jobs.`, 'money');
+      recordJournal(S, `${biz.name} is in serious trouble, ${cause}. It has lost money ${streak} month${streak === 1 ? '' : 's'} in a row and only ${formatMoney(Math.max(0, equity), S.country)} of its capital is left. Put more money in, cut costs, sell it, or close it now. If the losses go on, it will close on its own and the staff will lose their jobs.`, 'money');
     }
     return { died: false, stage: 2, streak };
   }
   if (streak >= DISTRESS_STAGE1_LOSING_MONTHS) {
     if ((biz.distressStage || 0) < 1) {
       biz.distressStage = 1;
-      recordJournal(S, `${biz.name} has lost money ${streak} months in a row. It is at risk — if the losses go on, the capital will run out and the business will close. Cut costs, change the prices, or put money in.`, 'money');
+      recordJournal(S, `${biz.name} has lost money ${streak} months in a row. It is at risk, if the losses go on, the capital will run out and the business will close. Cut costs, change the prices, or put money in.`, 'money');
     }
     return { died: false, stage: 1, streak };
   }
@@ -461,7 +461,7 @@ export function killBusiness(S, biz, cause) {
   let severanceUnpaid = 0;
   if (staffCount > 0) {
     try {
-      const fired = fireAllStaff(S, biz, `closed — ${cause}`);
+      const fired = fireAllStaff(S, biz, `closed, ${cause}`);
       severancePaid = Math.max(0, (fired?.totalSeverance || 0) - (fired?.unpaid || 0));
       severanceUnpaid = fired?.unpaid || 0;
     } catch (_) {
@@ -476,7 +476,7 @@ export function killBusiness(S, biz, cause) {
   if (remainder > 0) walletMove(S, remainder, `Salvage sale, after bills: ${name} (${cause})`, 'business');
   biz.capitalInvested = 0;
   const debtLeft = exit.shortfall;
-  recordJournal(S, `${name} has closed — ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in salvage${debtPaid > 0 ? `, of which ${formatMoney(debtPaid, S.country)} went to pay its debts` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} of business debt is still owed` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs (severance ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}).` : ''}`, 'money');
+  recordJournal(S, `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in salvage${debtPaid > 0 ? `, of which ${formatMoney(debtPaid, S.country)} went to pay its debts` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} of business debt is still owed` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs (severance ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}).` : ''}`, 'money');
   return { ok: true, salvage, debtPaid, debtLeft, staffCount, severancePaid, severanceUnpaid };
 }
 
@@ -509,14 +509,14 @@ export function applyMarketShock(S, biz, pl) {
       pl.breakdownCost = breakdown;
     }
     pl.marketShock = 'severe';
-    recordJournal(S, `A bad month at ${biz.name}: takings collapsed and something broke (${formatMoney(breakdown, S.country)} to fix). Bad months happen — but two or three in a row will eat the capital.`, 'money');
+    recordJournal(S, `A bad month at ${biz.name}: takings collapsed and something broke (${formatMoney(breakdown, S.country)} to fix). Bad months happen, but two or three in a row will eat the capital.`, 'money');
     return { shock: 'severe', breakdown };
   }
   if (r < SHOCK_SLUMP_CHANCE) {
     biz.marketSlumpMonths = SHOCK_SLUMP_MONTHS - 1; /* this month counts as the first of three */
     pl.revenue = Math.max(0, Math.round(pl.revenue * SHOCK_SLUMP_REV_MULT));
     pl.marketSlump = true;
-    recordJournal(S, `Trade has turned down for ${biz.name} — fewer customers through the door, and it looks like it will last a few months. A short slump is survivable; a long one eats the capital.`, 'money');
+    recordJournal(S, `Trade has turned down for ${biz.name}, fewer customers through the door, and it looks like it will last a few months. A short slump is survivable; a long one eats the capital.`, 'money');
     return { shock: 'slump', monthsLeft: Number(biz.marketSlumpMonths) };
   }
   return { shock: 'none' };
@@ -565,15 +565,15 @@ export function renderBrandHtml(S, biz) {
     [`Brand value ${formatMoney(brand, S.country)} (needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)})`, brand >= BREAKOUT_MIN_BRAND_VALUE]
   ].map(([label, met]) => `<div>${met ? '✓' : '·'} ${escText(label)}</div>`).join('');
   const groupNote = biz.group
-    ? `<div class="muted">Part of the ${escText(biz.name)} group — the brand that moves revenue is the whole group's (${formatMoney(groupBrandValue(S, biz), S.country)}).</div>`
+    ? `<div class="muted">Part of the ${escText(biz.name)} group, the brand that moves revenue is the whole group's (${formatMoney(groupBrandValue(S, biz), S.country)}).</div>`
     : '';
   return `
   <div class="biz-brand-section" style="margin-top:10px;">
-    <h4>Brand — ${escText(biz.name)}</h4>
-    <div>Brand value: <strong>${escText(formatMoney(brand, S.country))}</strong>${escText(deltaText)} — worth <strong>${pct > 0 ? `+${pct}%` : 'no extra'} revenue</strong>${pct > 0 ? ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% per ${formatMoney(1000, S.country)}, up to +50%)` : ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% revenue per ${formatMoney(1000, S.country)})`}.</div>
+    <h4>Brand, ${escText(biz.name)}</h4>
+    <div>Brand value: <strong>${escText(formatMoney(brand, S.country))}</strong>${escText(deltaText)}, worth <strong>${pct > 0 ? `+${pct}%` : 'no extra'} revenue</strong>${pct > 0 ? ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% per ${formatMoney(1000, S.country)}, up to +50%)` : ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% revenue per ${formatMoney(1000, S.country)})`}.</div>
     <div class="muted" style="font-size:12px;">A profitable month grows the brand (+${formatMoney(BRAND_PROFIT_BASE, S.country)} + 2% of the profit); a losing month shrinks it.</div>
     ${groupNote}
-    <div style="margin-top:6px;"><strong>Breaking out — what it takes:</strong></div>
+    <div style="margin-top:6px;"><strong>Breaking out, what it takes:</strong></div>
     ${rows}
     ${biz.group ? '' : `<div class="muted" style="font-size:12px;">Meet all five and ${escText(biz.name)} becomes a group: a head office, a regional manager and a supply chain.</div>`}
   </div>`;
@@ -592,16 +592,16 @@ export function renderGroupHtml(S, biz) {
     const plText = pl
       ? `last month net ${formatMoney(pl.net, S.country)}`
       : 'no month settled yet';
-    return `<div>· <strong>${escText(b.name)}</strong> — ${escText(b.branchType || 'shop')} in ${escText(b.city)} · ${(b.staff || []).length} staff · ${plText}</div>`;
+    return `<div>· <strong>${escText(b.name)}</strong>, ${escText(b.branchType || 'shop')} in ${escText(b.city)} · ${(b.staff || []).length} staff · ${plText}</div>`;
   }).join('');
   return `
   <div class="biz-group-section" style="margin-top:10px;">
-    <h4>Group — ${escText(biz.name)} (formed ${escText(String(g.formedMonth || ''))}/${escText(String(g.formedYear || ''))})</h4>
+    <h4>Group, ${escText(biz.name)} (formed ${escText(String(g.formedMonth || ''))}/${escText(String(g.formedYear || ''))})</h4>
     <div>Head office in ${escText(g.headOffice?.city || biz.city || '')}: <strong>${escText(formatMoney(g.headOffice?.monthlyCostLocal || headOfficeCost(S, biz), S.country))}/month</strong> · ${g.headOffice?.staff ?? HEAD_OFFICE_STAFF} staff (an office manager and an admin).</div>
-    <div>Regional manager: <strong>${escText(rm.name || '—')}</strong> (skill ${rm.skill ?? '?'}) — ${escText(formatMoney(rm.wage || 0, S.country))}/month. Every branch earns <strong>+${rmPct}% revenue</strong> under them.</div>
+    <div>Regional manager: <strong>${escText(rm.name || '—')}</strong> (skill ${rm.skill ?? '?'}), ${escText(formatMoney(rm.wage || 0, S.country))}/month. Every branch earns <strong>+${rmPct}% revenue</strong> under them.</div>
     <div>Supply chain: buying in bulk cuts what every branch pays for stock by <strong>${Math.round(discount * 100)}%</strong> (${branches.length} ${branches.length === 1 ? 'branch' : 'branches'}${branches.some(b => b.branchType === 'warehouse') ? `, including ${branches.filter(b => b.branchType === 'warehouse').length} warehouse${branches.filter(b => b.branchType === 'warehouse').length === 1 ? '' : 's'}` : ''}).</div>
-    <div>Group brand value: <strong>${escText(formatMoney(groupBrandValue(S, biz), S.country))}</strong> — worth <strong>+${Math.round((brandRevenueMult(S, biz) - 1) * 100)}% revenue</strong> across the group.</div>
-    <div style="margin-top:4px;">${rows || '<div class="muted">No branches yet — open one and it joins the group.</div>'}</div>
+    <div>Group brand value: <strong>${escText(formatMoney(groupBrandValue(S, biz), S.country))}</strong>, worth <strong>+${Math.round((brandRevenueMult(S, biz) - 1) * 100)}% revenue</strong> across the group.</div>
+    <div style="margin-top:4px;">${rows || '<div class="muted">No branches yet, open one and it joins the group.</div>'}</div>
   </div>`;
 }
 
@@ -621,7 +621,7 @@ export function renderGroupCashLinesHtml(S, biz) {
   return `
   <div style="margin-top:6px;"><strong>Group costs (paid by ${escText(biz.name)}).</strong>
     <div class="muted">Head office in ${escText(g.headOffice?.city || biz.city || '')}: ${escText(formatMoney(hoCost, S.country))}/month · ${g.headOffice?.staff ?? HEAD_OFFICE_STAFF} staff (an office manager and an admin).</div>
-    <div class="muted">Regional manager: ${escText(rm.name || '—')} (skill ${rm.skill ?? '?'}) — ${escText(formatMoney(rmWage, S.country))}/month. Every branch earns +${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% revenue under them.</div>
+    <div class="muted">Regional manager: ${escText(rm.name || '—')} (skill ${rm.skill ?? '?'}), ${escText(formatMoney(rmWage, S.country))}/month. Every branch earns +${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% revenue under them.</div>
   </div>`;
 }
 

@@ -21,9 +21,9 @@ assert.ok(one.includes('You climbed Mount Sinai at dawn.'), 'shows the ended yea
 assert.ok(!one.includes('sailboat'), 'never leaks a later year into an earlier review');
 
 const queued = renderYearReviewHtml(s, 2024, 1, 3);
-assert.ok(queued.includes('Reviewing each ended year in order — 1 of 3'), 'queue position label');
+assert.ok(queued.includes('Reviewing each ended year in order: 1 of 3'), 'queue position label');
 const last = renderYearReviewHtml(s, 2025, 3, 3);
-assert.ok(last.includes('— 3 of 3'), 'position advances through the run');
+assert.ok(last.includes(': 3 of 3'), 'position advances through the run');
 assert.ok(last.includes('sailboat'), 'later review shows its own year');
 
 /* main.js queues every crossed year and steps the queue on close. */

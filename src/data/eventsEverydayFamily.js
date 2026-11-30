@@ -309,7 +309,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_lost_keys', category: 'life',
         title: 'Locked Out',
-        text: `You reach your front door and pat your pockets. Nothing. Your keys are gone — left at work, or dropped somewhere on the way home. A locksmith can open the door for ${formatMoney(locksmith, S.country)}, or you could wait until someone else gets home.`,
+        text: `You reach your front door and pat your pockets. Nothing. Your keys are gone, left at work, or dropped somewhere on the way home. A locksmith can open the door for ${formatMoney(locksmith, S.country)}, or you could wait until someone else gets home.`,
         choices: [
           { label: `Call the locksmith (${formatMoney(locksmith, S.country)})`, effect: (st) => {
               walletMove(st, -locksmith, 'Locksmith call-out', 'money');
@@ -362,7 +362,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_fridge_breaks', category: 'life',
         title: 'The Fridge Goes Warm',
-        text: `You open the fridge and the air inside is warm. The motor has died overnight, and a week's worth of food is already starting to turn. A repairman quotes ${formatMoney(repair, S.country)} — or the fridge is old enough that a new one makes more sense.`,
+        text: `You open the fridge and the air inside is warm. The motor has died overnight, and a week's worth of food is already starting to turn. A repairman quotes ${formatMoney(repair, S.country)}, or the fridge is old enough that a new one makes more sense.`,
         choices: [
           { label: `Pay for the repair (${formatMoney(repair, S.country)})`, effect: (st) => {
               walletMove(st, -repair, 'Fridge repair', 'money');
@@ -389,10 +389,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_leaky_tap', category: 'life',
         title: 'Drip, Drip, All Night',
-        text: `The bathroom tap in your home has started dripping — one drop every few seconds, loud enough to hear from bed. It has been going on for a week, and the water bill will notice. A plumber will fix it for ${formatMoney(plumber, S.country)}.`,
+        text: `The bathroom tap in your home has started dripping. One drop every few seconds, loud enough to hear from bed. It has been going on for a week, and the water bill will notice. A plumber will fix it for ${formatMoney(plumber, S.country)}.`,
         choices: [
           { label: `Call the plumber (${formatMoney(plumber, S.country)})`, effect: (st) => {
-              walletMove(st, -plumber, 'Plumber — leaking tap', 'money');
+              walletMove(st, -plumber, 'Plumber, leaking tap', 'money');
               st.player.vitals.health = clamp(st.player.vitals.health + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
               recordJournal(st, `You finally called a plumber to fix the tap that had been dripping all night for a week.`, 'life');
@@ -426,7 +426,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: 'Wait it out and miss the deadline', effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 60) - 6);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
-              recordJournal(st, `Your internet died before a work deadline and you waited it out — the deadline passed.`, 'life');
+              recordJournal(st, `Your internet died before a work deadline and you waited it out, the deadline passed.`, 'life');
           } },
         ],
       };
@@ -441,7 +441,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_old_photos', category: 'life',
         title: 'A Box of Old Photographs',
-        text: `While clearing a cupboard you find a box of old photographs — your parents young and laughing, a street that looks nothing like it does now, yourself as a small child holding a toy you had forgotten. You sit on the floor for an hour, going through them one by one.`,
+        text: `While clearing a cupboard you find a box of old photographs. Your parents young and laughing, a street that looks nothing like it does now, yourself as a small child holding a toy you had forgotten. You sit on the floor for an hour, going through them one by one.`,
         choices: [
           { label: 'Show them to your family over tea', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
@@ -526,14 +526,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_fake_watch', category: 'life',
         title: 'A Watch That Is Too Cheap to Be Real',
-        text: `A street vendor holds up a gleaming watch and whispers a price far below the shop price — ${formatMoney(price, S.country)}. He swears it is genuine, but the weight feels wrong in your hand and the second hand ticks too loudly.`,
+        text: `A street vendor holds up a gleaming watch and whispers a price far below the shop price, ${formatMoney(price, S.country)}. He swears it is genuine, but the weight feels wrong in your hand and the second hand ticks too loudly.`,
         choices: [
-          { label: `Buy it — a bargain is a bargain (${formatMoney(price, S.country)})`, effect: (st) => {
+          { label: `Buy it, a bargain is a bargain (${formatMoney(price, S.country)})`, effect: (st) => {
               walletMove(st, -price, 'Street watch that turned out fake', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `You bought a "genuine" watch from a street vendor in ${st.city}. It stopped working the next day.`, 'life');
           } },
-          { label: 'Walk away — it is clearly fake', effect: (st) => {
+          { label: 'Walk away, it is clearly fake', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.skills.financialIq = clamp(st.skills.financialIq + 3);
               recordJournal(st, `A street vendor tried to sell you a fake watch in ${st.city}; you walked away.`, 'life');
@@ -606,7 +606,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'Someone Pushes In',
         text: `You have been queuing at the bakery in your city for ten minutes when a man walks straight to the front and starts ordering as if the queue does not exist. Everyone behind him exchanges looks.`,
         choices: [
-          { label: 'Speak up — the queue starts back here', effect: (st) => {
+          { label: 'Speak up, the queue starts back here', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               st.skills.charisma = clamp(st.skills.charisma + 3);
               st.reputation = clamp(st.reputation + 2);
@@ -696,7 +696,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.skills.charisma = clamp(st.skills.charisma + 2);
               recordJournal(st, `Your favourite café in ${st.city} closed down; you went in to wish the owner well.`, 'life');
           } },
-          { label: 'Walk on — cafés come and go', effect: (st) => {
+          { label: 'Walk on, cafés come and go', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `Your favourite café in ${st.city} closed down and you walked straight past.`, 'life');
           } },
@@ -717,7 +717,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'A New Place Opens',
         text: `A new café has opened on your street, all fresh paint and the smell of baking bread. A chalkboard outside promises the best coffee in the neighbourhood. It is busy already.`,
         choices: [
-          { label: `Try it — coffee and a pastry (${formatMoney(coffee, S.country)})`, effect: (st) => {
+          { label: `Try it, coffee and a pastry (${formatMoney(coffee, S.country)})`, effect: (st) => {
               walletMove(st, -coffee, 'Coffee at a new café', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
@@ -751,7 +751,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `You joined a gym near work in ${st.city} for ${formatMoney(month, st.country)} a month.`, 'life');
           } },
-          { label: 'Turn it down — you will exercise at home', effect: (st) => {
+          { label: 'Turn it down, you will exercise at home', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 1);
               st.skills.financialIq = clamp(st.skills.financialIq + 2);
               recordJournal(st, `You turned down a gym offer in ${st.city} and decided to exercise at home instead.`, 'life');
@@ -795,7 +795,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_cooking_fail', category: 'life',
         title: 'Dinner, Ruined',
-        text: `You tried a new recipe tonight and it has gone badly wrong — the sauce has split, the rice is burnt at the bottom, and the kitchen smells of smoke. Dinner is in the pot, but nobody would call it dinner.`,
+        text: `You tried a new recipe tonight and it has gone badly wrong. The sauce has split, the rice is burnt at the bottom, and the kitchen smells of smoke. Dinner is in the pot, but nobody would call it dinner.`,
         choices: [
           { label: 'Order takeaway and laugh about it', effect: (st) => {
               walletMove(st, -cost(st, 150), 'Takeaway after a ruined dinner', 'money');
@@ -803,7 +803,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You ruined dinner trying a new recipe and ordered takeaway instead.`, 'life');
           } },
-          { label: 'Eat it anyway — waste not', effect: (st) => {
+          { label: 'Eat it anyway, waste not', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health - 2);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `You ate the burnt dinner you had ruined rather than waste the food.`, 'life');
@@ -827,7 +827,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_cooking_win', category: 'life',
         title: 'The Dish That Actually Worked',
-        text: `Tonight everything in the kitchen went right. The dish you have been practising for months came out exactly as you imagined it — the smell alone fills the whole flat, and the first bite makes you close your eyes.`,
+        text: `Tonight everything in the kitchen went right. The dish you have been practising for months came out exactly as you imagined it. The smell alone fills the whole flat, and the first bite makes you close your eyes.`,
         choices: [
           { label: 'Write the recipe down before you forget it', effect: (st) => {
               st.skills.creativity = clamp(st.skills.creativity + 5);
@@ -856,7 +856,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'The Plant on the Windowsill',
         text: `The plant on your windowsill in your city is drooping badly, its leaves yellow at the edges. You have been forgetting to water it for weeks, and it is clearly giving up.`,
         choices: [
-          { label: 'Nurse it back — water, light, patience', effect: (st) => {
+          { label: 'Nurse it back, water, light, patience', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You nursed your drooping windowsill plant back to health with steady watering.`, 'life');
@@ -879,7 +879,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_wrong_parcel', category: 'life',
         title: 'A Parcel for the Wrong Flat',
-        text: `The courier leaves a parcel at your door — but the name on it is your neighbour's, two floors up. Inside, by the weight of it, is something they have clearly been waiting for.`,
+        text: `The courier leaves a parcel at your door. But the name on it is your neighbour's, two floors up. Inside, by the weight of it, is something they have clearly been waiting for.`,
         choices: [
           { label: 'Carry it up to them', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
@@ -892,7 +892,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.values.integrity = clamp(st.values.integrity + 2);
               recordJournal(st, `You left your neighbour's misdelivered parcel by their door.`, 'life');
           } },
-          { label: 'Keep it — finders keepers', effect: (st) => {
+          { label: 'Keep it, finders keepers', effect: (st) => {
               st.values.integrity = clamp(st.values.integrity - 6);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -912,7 +912,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_lost_parcel', category: 'life',
         title: 'The Parcel That Never Arrived',
-        text: `A parcel you ordered weeks ago — worth about ${formatMoney(value, S.country)} — still has not arrived. The tracking page has not moved in ten days, and the seller says it was definitely posted.`,
+        text: `A parcel you ordered weeks ago. Worth about ${formatMoney(value, S.country)}, still has not arrived. The tracking page has not moved in ten days, and the seller says it was definitely posted.`,
         choices: [
           { label: 'Chase the seller for a refund', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
@@ -946,7 +946,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You spotted a forgotten subscription charging ${formatMoney(fee, st.country)} a month and cancelled it.`, 'life');
           } },
-          { label: 'Keep it — you might use it one day', effect: (st) => {
+          { label: 'Keep it, you might use it one day', effect: (st) => {
               walletMove(st, -fee, 'Monthly streaming subscription', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `You kept paying ${formatMoney(fee, st.country)} a month for a streaming service you barely use.`, 'life');
@@ -990,7 +990,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_wallet_stolen', category: 'life',
         title: 'Your Pocket Feels Light',
-        text: `On a crowded street you reach for your wallet — and it is gone. Your pocket was picked clean in the crowd. Inside was about ${formatMoney(lost, S.country)} in cash, your ID, and your bank cards.`,
+        text: `On a crowded street you reach for your wallet. And it is gone. Your pocket was picked clean in the crowd. Inside was about ${formatMoney(lost, S.country)} in cash, your ID, and your bank cards.`,
         choices: [
           { label: 'Report it to the police and cancel everything', effect: (st) => {
               walletMove(st, -lost, 'Cash stolen by a pickpocket', 'money');
@@ -1124,10 +1124,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_toothache', category: 'life',
         title: 'A Tooth That Will Not Let You Sleep',
-        text: `A back tooth has started throbbing, sharp and deep, and it is worse at night. Cold water makes it sing. A dentist in your city can see you tomorrow for ${formatMoney(dentist, S.country)} — or you could wait and hope it settles.`,
+        text: `A back tooth has started throbbing, sharp and deep, and it is worse at night. Cold water makes it sing. A dentist in your city can see you tomorrow for ${formatMoney(dentist, S.country)}, or you could wait and hope it settles.`,
         choices: [
           { label: `See the dentist tomorrow (${formatMoney(dentist, S.country)})`, effect: (st) => {
-              walletMove(st, -dentist, 'Dentist — aching tooth', 'money');
+              walletMove(st, -dentist, 'Dentist, aching tooth', 'money');
               st.player.vitals.health = clamp(st.player.vitals.health + 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
               recordJournal(st, `A throbbing tooth drove you to the dentist in ${st.city}; you paid ${formatMoney(dentist, st.country)} and the pain stopped.`, 'life');
@@ -1205,7 +1205,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_alarm_fails_work', category: 'life',
         title: 'The Alarm That Never Rang',
-        text: `You wake up in a panic: sunlight is already pouring through the window, your alarm never rang, and you are an hour late for work. Your phone shows the alarm was set — but on silent.`,
+        text: `You wake up in a panic: sunlight is already pouring through the window, your alarm never rang, and you are an hour late for work. Your phone shows the alarm was set, but on silent.`,
         choices: [
           { label: 'Rush in, apologise, and work through lunch', effect: (st) => {
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 60) - 2);
@@ -1232,9 +1232,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_oversleep_weekend', category: 'life',
         title: 'Sleeping Until Noon',
-        text: `You wake up to find it is already noon. The whole morning is gone — the market is closing, the sun is high, and you have slept through the best part of the day in your city.`,
+        text: `You wake up to find it is already noon. The whole morning is gone, the market is closing, the sun is high, and you have slept through the best part of the day in your city.`,
         choices: [
-          { label: 'Enjoy it — you clearly needed the sleep', effect: (st) => {
+          { label: 'Enjoy it, you clearly needed the sleep', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
@@ -1285,14 +1285,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_old_song', category: 'life',
         title: 'A Song From Years Ago',
-        text: `A song comes on the radio that you have not heard in years — one from when you were young, tied to a summer and people you barely think about any more. For a moment you are right back there.`,
+        text: `A song comes on the radio that you have not heard in years. One from when you were young, tied to a summer and people you barely think about any more. For a moment you are right back there.`,
         choices: [
           { label: 'Turn it up and let the memory sit', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
               recordJournal(st, `An old song on the radio took you straight back to a summer from years ago.`, 'life');
           } },
-          { label: 'Change the station — the past is the past', effect: (st) => {
+          { label: 'Change the station, the past is the past', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `An old song came on the radio and you changed the station.`, 'life');
           } },
@@ -1311,7 +1311,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_lottery_win_small', category: 'life',
         title: 'A Small Win',
-        text: `On a whim you buy a lottery ticket at a kiosk in your city for ${formatMoney(ticket, S.country)}. That evening you check the numbers — and you have actually won something: ${formatMoney(win, S.country)}. Not life-changing, but real.`,
+        text: `On a whim you buy a lottery ticket at a kiosk in your city for ${formatMoney(ticket, S.country)}. That evening you check the numbers. And you have actually won something: ${formatMoney(win, S.country)}. Not life-changing, but real.`,
         choices: [
           { label: 'Pocket the win and buy another ticket', effect: (st) => {
               walletMove(st, win - ticket, 'Small lottery win, minus a new ticket', 'money');
@@ -1341,12 +1341,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'Numbers That Mean Nothing',
         text: `You buy a lottery ticket for ${formatMoney(ticket, S.country)} and spend the evening half-dreaming about what you would do with a fortune. The draw comes: not a single number matches.`,
         choices: [
-          { label: 'Laugh it off — it was only a ticket', effect: (st) => {
+          { label: 'Laugh it off, it was only a ticket', effect: (st) => {
               walletMove(st, -ticket, 'Lottery ticket', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `You bought a lottery ticket in ${st.city} and matched nothing at all.`, 'life');
           } },
-          { label: 'Buy another — your luck has to turn', effect: (st) => {
+          { label: 'Buy another, your luck has to turn', effect: (st) => {
               walletMove(st, -ticket * 2, 'Two lottery tickets', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               st.skills.financialIq = clamp(st.skills.financialIq - 2);
@@ -1401,7 +1401,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.reputation = clamp(st.reputation + 3);
               recordJournal(st, `You gave blood at the donation van in ${st.city}. The nurse said the hospital was short this month.`, 'life');
           } },
-          { label: 'Walk past — needles are not for you', effect: (st) => {
+          { label: 'Walk past, needles are not for you', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `You walked past the blood donation van in ${st.city}.`, 'life');
           } },
@@ -1427,7 +1427,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.reputation = clamp(st.reputation + 2);
               recordJournal(st, `You queued at the school in ${st.city} and voted on election day.`, 'life');
           } },
-          { label: 'Stay home — it changes nothing', effect: (st) => {
+          { label: 'Stay home, it changes nothing', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               st.values.integrity = clamp(st.values.integrity - 2);
               recordJournal(st, `You stayed home on election day and did not vote.`, 'life');
@@ -1475,7 +1475,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_street_festival', category: 'life',
         title: 'A Festival in Your Street',
-        text: `Your street is closed to cars today for a festival — stalls selling food, children running between tables, music from a speaker tied to a lamppost. The smell of grilling meat drifts through the whole neighbourhood.`,
+        text: `Your street is closed to cars today for a festival. Stalls selling food, children running between tables, music from a speaker tied to a lamppost. The smell of grilling meat drifts through the whole neighbourhood.`,
         choices: [
           { label: `Spend the afternoon there (${formatMoney(spend, S.country)})`, effect: (st) => {
               walletMove(st, -spend, 'Street festival food and stalls', 'money');
@@ -1504,7 +1504,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'A Birthday Nobody Mentioned',
         text: `It is your birthday, and by evening nobody has mentioned it. No call, no message, no cake. You check your phone again, just in case. Nothing. The day is nearly over.`,
         choices: [
-          { label: 'Treat yourself — a good dinner, on your own terms', effect: (st) => {
+          { label: 'Treat yourself, a good dinner, on your own terms', effect: (st) => {
               walletMove(st, -cost(st, 150), 'Birthday dinner for yourself', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
@@ -1529,7 +1529,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_birthday_surprise', category: 'life',
         title: 'A Birthday Surprise',
-        text: `You walk through your front door and the lights are off — then they snap on, and a room full of people shouts your name. There is a cake, there are balloons, and ${p.mom ? nm(p.mom, 'your mother') : 'your mother'} is already filming.`,
+        text: `You walk through your front door and the lights are off. Then they snap on, and a room full of people shouts your name. There is a cake, there are balloons, and ${p.mom ? nm(p.mom, 'your mother') : 'your mother'} is already filming.`,
         choices: [
           { label: 'Laugh, hug everyone, and enjoy it', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
@@ -1555,9 +1555,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_first_grey_hair', category: 'life',
         title: 'The First Grey Hair',
-        text: `You catch yourself in the mirror this morning and there it is — a single grey hair, right at the front, catching the light. You pull it out, then immediately wonder if that was the right thing to do.`,
+        text: `You catch yourself in the mirror this morning and there it is. A single grey hair, right at the front, catching the light. You pull it out, then immediately wonder if that was the right thing to do.`,
         choices: [
-          { label: 'Laugh — it was bound to happen', effect: (st) => {
+          { label: 'Laugh, it was bound to happen', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You found your first grey hair in the mirror and laughed about it.`, 'life');
@@ -1581,7 +1581,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_reading_glasses', category: 'life',
         title: 'The Print Keeps Getting Smaller',
-        text: `You have started holding menus and newspapers at arm's length to read them, and it is not working any more. The optician in your city says you need reading glasses — ${formatMoney(glasses, S.country)} for a decent pair.`,
+        text: `You have started holding menus and newspapers at arm's length to read them, and it is not working any more. The optician in your city says you need reading glasses, ${formatMoney(glasses, S.country)} for a decent pair.`,
         choices: [
           { label: `Buy the reading glasses (${formatMoney(glasses, S.country)})`, effect: (st) => {
               walletMove(st, -glasses, 'Reading glasses', 'money');
@@ -1589,7 +1589,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You finally admitted you need reading glasses and bought a pair for ${formatMoney(glasses, st.country)}.`, 'life');
           } },
-          { label: 'Keep squinting — glasses are for old people', effect: (st) => {
+          { label: 'Keep squinting, glasses are for old people', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health - 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `You refused reading glasses and kept squinting at menus at arm's length.`, 'life');
@@ -1611,7 +1611,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_bad_mattress', category: 'life',
         title: 'Waking Up With a Bad Back',
-        text: `You have woken up with a stiff, aching back three mornings in a row. Your mattress has a dip in the middle you can feel with your hand, and it is older than you want to admit. A decent replacement — a ${mattressItem ? `${mattressItem.brand} ${mattressItem.name}` : 'new mattress'} from the shop — costs ${formatMoney(mattress, S.country)}.`,
+        text: `You have woken up with a stiff, aching back three mornings in a row. Your mattress has a dip in the middle you can feel with your hand, and it is older than you want to admit. A decent replacement, a ${mattressItem ? `${mattressItem.brand} ${mattressItem.name}` : 'new mattress'} from the shop, costs ${formatMoney(mattress, S.country)}.`,
         choices: [
           { label: `Buy a new mattress (${formatMoney(mattress, S.country)})`, available: (st) => st.money.cash >= mattress, effect: (st) => {
               const res = mattressItem
@@ -1651,7 +1651,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.reputation = clamp(st.reputation + 2);
               recordJournal(st, `Your neighbour brought over a plate of food, still warm, just because.`, 'life');
           } },
-          { label: 'Accept — and return the plate tomorrow full of something of yours', effect: (st) => {
+          { label: 'Accept, and return the plate tomorrow full of something of yours', effect: (st) => {
               walletMove(st, -cost(st, 60), 'Food to return the neighbour\'s kindness', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               st.reputation = clamp(st.reputation + 4);
@@ -1696,7 +1696,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_water_cut', category: 'life',
         title: 'No Water Today',
-        text: `You turn on the tap in the morning and nothing comes out — not a drop. A notice in the building says the water is cut for repairs all day. The bottles you have will need to last until evening.`,
+        text: `You turn on the tap in the morning and nothing comes out, not a drop. A notice in the building says the water is cut for repairs all day. The bottles you have will need to last until evening.`,
         choices: [
           { label: 'Buy bottled water and manage carefully', effect: (st) => {
               walletMove(st, -cost(st, 40), 'Bottled water during a water cut', 'money');
@@ -1721,14 +1721,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_street_works', category: 'life',
         title: 'The Street Is Torn Up',
-        text: `Roadworks have torn up your whole street in your city — jackhammers from 7 a.m., dust on every windowsill, and the pavement closed off. The sign says three weeks. It has already been two.`,
+        text: `Roadworks have torn up your whole street in your city. Jackhammers from 7 a.m., dust on every windowsill, and the pavement closed off. The sign says three weeks. It has already been two.`,
         choices: [
           { label: 'Complain to the council office', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               st.skills.charisma = clamp(st.skills.charisma + 2);
               recordJournal(st, `Roadworks tore up your street for weeks; you went to the council office to complain.`, 'life');
           } },
-          { label: 'Endure it — the street needs the work', effect: (st) => {
+          { label: 'Endure it, the street needs the work', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Roadworks tore up your street for weeks and you endured the dust and the noise.`, 'life');
@@ -1772,15 +1772,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_new_year_resolution', category: 'life',
         title: 'A Resolution for the New Year',
-        text: `The new year has begun, and everyone is talking about resolutions. Yours has been the same for three years running — and you have never kept it past February. This year feels different. Or does it?`,
+        text: `The new year has begun, and everyone is talking about resolutions. Yours has been the same for three years running. And you have never kept it past February. This year feels different. Or does it?`,
         choices: [
-          { label: 'Commit properly this time — daily walks and less spending', effect: (st) => {
+          { label: 'Commit properly this time, daily walks and less spending', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 3);
               st.skills.financialIq = clamp(st.skills.financialIq + 3);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              recordJournal(st, `You made a proper New Year resolution: daily walks and less spending — and meant it this time.`, 'life');
+              recordJournal(st, `You made a proper New Year resolution: daily walks and less spending, and meant it this time.`, 'life');
           } },
-          { label: 'Skip resolutions — they never stick', effect: (st) => {
+          { label: 'Skip resolutions, they never stick', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 1);
               recordJournal(st, `You skipped New Year resolutions entirely this year.`, 'life');
@@ -1809,7 +1809,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
               recordJournal(st, `You walked the winter-lit high street in ${st.city} and took in the decorations.`, 'life');
           } },
-          { label: 'Stay in — the cold is not worth it', effect: (st) => {
+          { label: 'Stay in, the cold is not worth it', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.player.vitals.health = clamp(st.player.vitals.health + 1);
               recordJournal(st, `You stayed in while the winter lights went up on the high street in ${st.city}.`, 'life');
@@ -1856,12 +1856,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_found_old_letter', category: 'life',
         title: 'A Letter You Never Sent',
-        text: `Inside an old school book you find a letter you wrote years ago and never sent — to a friend you lost touch with, full of plans you both made and never kept. The handwriting looks like a stranger's.`,
+        text: `Inside an old school book you find a letter you wrote years ago and never sent. To a friend you lost touch with, full of plans you both made and never kept. The handwriting looks like a stranger's.`,
         choices: [
           { label: 'Try to find them and send it now, years late', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               st.skills.charisma = clamp(st.skills.charisma + 3);
-              recordJournal(st, `You found a letter you wrote years ago and never sent — and decided to track the friend down and send it now.`, 'life');
+              recordJournal(st, `You found a letter you wrote years ago and never sent. And decided to track the friend down and send it now.`, 'life');
           } },
           { label: 'Fold it away and keep it as a memory', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
@@ -1881,14 +1881,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_childhood_toy', category: 'life',
         title: 'A Toy From Childhood',
-        text: `At the back of a cupboard you find a toy from your childhood — worn, missing a piece, but unmistakable. You used to carry it everywhere. Holding it now, you can almost hear the house you grew up in.`,
+        text: `At the back of a cupboard you find a toy from your childhood. Worn, missing a piece, but unmistakable. You used to carry it everywhere. Holding it now, you can almost hear the house you grew up in.`,
         choices: [
           { label: 'Keep it on a shelf where you can see it', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You found a worn toy from your childhood and put it on a shelf where you can see it.`, 'life');
           } },
-          { label: 'Throw it away — you are not a child any more', effect: (st) => {
+          { label: 'Throw it away, you are not a child any more', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `You found a toy from your childhood and threw it away.`, 'life');
           } },
@@ -1906,7 +1906,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_dog_barking', category: 'life',
         title: 'A Dog That Barks All Night',
-        text: `The neighbour's dog has been barking since midnight, sharp and endless. You have work in the morning, and every time it stops you hold your breath — then it starts again.`,
+        text: `The neighbour's dog has been barking since midnight, sharp and endless. You have work in the morning, and every time it stops you hold your breath. Then it starts again.`,
         choices: [
           { label: 'Talk to the neighbour about it tomorrow, calmly', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
@@ -1936,7 +1936,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_loan_request', category: 'family',
         title: `${dadName} Asks for Help`,
-        text: `${dadName} calls you in the evening, and it takes him a while to get to the point. Money has run short for him this month and he needs ${formatMoney(ask, S.country)} to cover it. He hates asking — you can hear it in his voice.`,
+        text: `${dadName} calls you in the evening, and it takes him a while to get to the point. Money has run short for him this month and he needs ${formatMoney(ask, S.country)} to cover it. He hates asking, you can hear it in his voice.`,
         choices: [
           { label: `Lend him ${formatMoney(ask, S.country)}`, effect: (st) => {
               walletMove(st, -ask, `Loan to ${dadName}`, 'money');
@@ -1950,7 +1950,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `Your father asked to borrow money and you had to say you could not spare it. He said he understood.`, 'family');
           } },
-          { label: `Lend half — ${formatMoney(Math.round(ask / 2), S.country)}`, effect: (st) => {
+          { label: `Lend half, ${formatMoney(Math.round(ask / 2), S.country)}`, effect: (st) => {
               walletMove(st, -Math.round(ask / 2), `Part-loan to ${dadName}`, 'money');
               if (p.dad) rememberDeed(st, p.dad, 'helped_money', 'Lent half of what he asked for.', { affection: 5, trust: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
@@ -1971,7 +1971,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_loan_repaid', category: 'family',
         title: `${dadName} Pays You Back`,
-        text: `${dadName} comes to your door with an envelope. Things have eased for him, he says, and he is returning the money you lent him — every note of it, plus a little extra "for the trouble". He looks ten years younger.`,
+        text: `${dadName} comes to your door with an envelope. Things have eased for him, he says, and he is returning the money you lent him. Every note of it, plus a little extra "for the trouble". He looks ten years younger.`,
         choices: [
           { label: 'Take it back and thank him', effect: (st) => {
               walletMove(st, back, `Loan repaid by ${dadName}`, 'money'); settleLoan(st, 'ev_family_dad_loan_request', 'repaid');
@@ -1979,7 +1979,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `Your father came to your door and repaid the money you had lent him, in full.`, 'family');
           } },
-          { label: 'Refuse the extra — take only what you lent', effect: (st) => {
+          { label: 'Refuse the extra, take only what you lent', effect: (st) => {
               walletMove(st, back, `Loan repaid by ${dadName}`, 'money'); settleLoan(st, 'ev_family_dad_loan_request', 'repaid');
               if (p.dad) rememberDeed(st, p.dad, 'kept_promise', 'Repaid the loan; you refused the extra.', { affection: 10, trust: 8, respect: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
@@ -2004,7 +2004,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'The Loan Is Still Unpaid',
         text: `It has been over a year since you lent ${dadName} ${formatMoney(loanFromOutcome(S, 'ev_family_dad_loan_request')?.amount ?? 0, S.country)}, and he has not mentioned it since. He changes the subject whenever money comes up. The silence between you is starting to feel heavier than the money itself.`,
         choices: [
-          { label: 'Tell him to forget it — family comes first', effect: (st) => {
+          { label: 'Tell him to forget it, family comes first', effect: (st) => {
               settleLoan(st, 'ev_family_dad_loan_request', 'forgiven'); if (p.dad) rememberDeed(st, p.dad, 'helped_money', 'Forgave the unpaid loan.', { affection: 8, trust: 6, resentment: -8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
@@ -2038,7 +2038,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `Your mother said she misses your voice; you stayed on the phone and caught up.`, 'family');
           } },
-          { label: 'Say you have just been busy — it is nothing personal', effect: (st) => {
+          { label: 'Say you have just been busy. It is nothing personal', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Brushed off her wish for more calls.', { affection: -6, trust: -4, resentment: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Your mother said she misses your voice; you told her you had just been busy.`, 'family');
@@ -2057,7 +2057,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_birthday_forgot', category: 'family',
         title: `You Forgot ${momName}'s Birthday`,
-        text: `You are scrolling through your phone in the evening when you see the date — and your stomach drops. It was ${momName}'s birthday today, and you did not call, did not send anything, did not even remember until now.`,
+        text: `You are scrolling through your phone in the evening when you see the date. And your stomach drops. It was ${momName}'s birthday today, and you did not call, did not send anything, did not even remember until now.`,
         choices: [
           { label: 'Call her right now and apologise properly', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Forgot her birthday, then called to apologise.', { affection: -3, trust: 2 });
@@ -2086,7 +2086,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_favourite_meal', category: 'family',
         title: `${momName}'s Cooking`,
-        text: `${momName} has spent the whole afternoon in the kitchen making your favourite meal — the one she only cooks when she wants to say something without words. The smell reaches you from the hallway, and the table is already set.`,
+        text: `${momName} has spent the whole afternoon in the kitchen making your favourite meal. The one she only cooks when she wants to say something without words. The smell reaches you from the hallway, and the table is already set.`,
         choices: [
           { label: 'Sit down and eat like you mean it', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
@@ -2095,7 +2095,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.mom) rememberDeed(st, p.mom, 'gift', 'Cooked your favourite meal.', { affection: 8, trust: 4 });
               recordJournal(st, `Your mother cooked your favourite meal and you sat down and ate like you meant it.`, 'family');
           } },
-          { label: 'Eat quickly — you have somewhere to be', effect: (st) => {
+          { label: 'Eat quickly, you have somewhere to be', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Rushed through a meal she spent hours cooking.', { affection: -5, trust: -3, resentment: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Your mother cooked your favourite meal and you ate it in a hurry, on your way out.`, 'family');
@@ -2115,7 +2115,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_health_scare', category: 'family',
         title: `A Call About ${dadName}`,
-        text: `${momName} calls you, her voice tight: ${dadName} felt a pain in his chest this afternoon and is at the hospital for tests. The doctors say it might be nothing — or it might not be. She is trying not to cry on the phone.`,
+        text: `${momName} calls you, her voice tight: ${dadName} felt a pain in his chest this afternoon and is at the hospital for tests. The doctors say it might be nothing. Or it might not be. She is trying not to cry on the phone.`,
         choices: [
           { label: 'Drop everything and go to the hospital', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
@@ -2144,7 +2144,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_health_followup', category: 'family',
         title: `${dadName}'s Test Results`,
-        text: `The hospital calls with ${dadName}'s test results. The doctors found nothing urgent — a warning, they call it — but he must change how he eats, how he works, and how much he worries. He is already arguing that he feels fine.`,
+        text: `The hospital calls with ${dadName}'s test results. The doctors found nothing urgent, a warning, they call it. But he must change how he eats, how he works, and how much he worries. He is already arguing that he feels fine.`,
         choices: [
           { label: 'Sit him down and make a real plan with him', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'supported_crisis', 'Made a health plan with him after the scare.', { affection: 8, trust: 6 });
@@ -2152,7 +2152,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `Your father's tests came back clear but with a warning; you sat down and made a real health plan with him.`, 'family');
           } },
-          { label: 'Let it go — he says he feels fine', effect: (st) => {
+          { label: 'Let it go, he says he feels fine', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'neglected', 'Let the health warning slide.', { affection: -3, trust: -3 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `Your father's tests came back with a warning, but he said he felt fine and you let it go.`, 'family');
@@ -2179,7 +2179,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `Your father retired; you took him out to celebrate properly.`, 'family');
           } },
-          { label: 'Help him plan what comes next — a hobby, a routine', effect: (st) => {
+          { label: 'Help him plan what comes next. A hobby, a routine', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'supported_crisis', 'Helped him plan life after retirement.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `Your father retired and did not know what to do with himself; you helped him plan what comes next.`, 'family');
@@ -2200,7 +2200,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${momName} Asks About Grandchildren`,
         text: `Over tea, ${momName} looks at you and then at your spouse, and asks the question she has been holding back for a year: "So... when will I have a grandchild to hold?" She tries to make it sound like a joke. It does not quite land as one.`,
         choices: [
-          { label: 'Tell her honestly — you are not ready yet', effect: (st) => {
+          { label: 'Tell her honestly, you are not ready yet', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'broke_promise', 'Said grandchildren are not coming yet.', { affection: -4, trust: 2, resentment: 3 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `Your mother asked about grandchildren over tea; you told her honestly that you are not ready yet.`, 'family');
@@ -2226,7 +2226,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_tuition', category: 'family',
         title: `${sibName} Needs Tuition Money`,
-        text: `${sibName} has been accepted into a good programme, but the fees are more than the family can manage this year — ${formatMoney(fee, S.country)} for the first term alone. They are too proud to ask directly, so ${p.mom ? 'your mother' : 'someone in the family'} asks for them.`,
+        text: `${sibName} has been accepted into a good programme, but the fees are more than the family can manage this year, ${formatMoney(fee, S.country)} for the first term alone. They are too proud to ask directly, so ${p.mom ? 'your mother' : 'someone in the family'} asks for them.`,
         choices: [
           { label: `Pay the first term (${formatMoney(fee, S.country)})`, effect: (st) => {
               walletMove(st, -fee, `Tuition for ${sibName}`, 'money');
@@ -2254,14 +2254,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_borrow_car', category: 'family',
         title: `${sibName} Wants the Car for the Weekend`,
-        text: `${sibName} calls: they have a trip planned for the weekend and their own car is in the garage. Can they borrow yours? They promise to bring it back with a full tank and not a scratch — a promise they have made before.`,
+        text: `${sibName} calls: they have a trip planned for the weekend and their own car is in the garage. Can they borrow yours? They promise to bring it back with a full tank and not a scratch. A promise they have made before.`,
         choices: [
           { label: 'Hand over the keys', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'helped_money', 'Lent them the car for the weekend.', { affection: 6, trust: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You lent your car to ${sibName} for the weekend.`, 'family');
           } },
-          { label: 'Say no — you need it yourself', effect: (st) => {
+          { label: 'Say no, you need it yourself', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Would not lend the car.', { affection: -5, trust: -4, resentment: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `You said no when ${sibName} asked to borrow your car for the weekend.`, 'family');
@@ -2282,7 +2282,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${sibName} Is Getting Engaged`,
         text: `${sibName} arrives at the family home beaming, barely able to get the words out: they are engaged. The ring is shown around the table three times, ${p.mom ? 'your mother is already crying' : 'everyone is congratulating them'}${p.dad ? ', and your father is asking about the other family' : ''}.`,
         choices: [
-          { label: 'Celebrate properly — dinner on you tonight', effect: (st) => {
+          { label: 'Celebrate properly, dinner on you tonight', effect: (st) => {
               walletMove(st, -cost(st, 300), 'Celebration dinner for sibling\'s engagement', 'money');
               if (p.sib) rememberDeed(st, p.sib, 'proud_moment', 'Celebrated their engagement properly.', { affection: 10, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
@@ -2308,7 +2308,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_wedding', category: 'family',
         title: `${sibName}'s Wedding Day`,
-        text: `The day has come: ${sibName} is getting married. The hall is full, the music is loud, and ${p.mom ? 'your mother has been crying since the morning' : 'the whole family is emotional from the morning'}. As the eldest present, people keep looking to you — and the gift you bring matters.`,
+        text: `The day has come: ${sibName} is getting married. The hall is full, the music is loud, and ${p.mom ? 'your mother has been crying since the morning' : 'the whole family is emotional from the morning'}. As the eldest present, people keep looking to you. And the gift you bring matters.`,
         choices: [
           { label: `Give a generous wedding gift (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Wedding gift for ${sibName}`, 'money');
@@ -2337,7 +2337,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_lost_job', category: 'family',
         title: `${sibName} Lost Their Job`,
-        text: `${sibName} calls you late at night. They have been let go — no warning, no severance worth speaking of — and the rent is due next week. They are trying to sound calm, but their voice keeps breaking.`,
+        text: `${sibName} calls you late at night. They have been let go, no warning, no severance worth speaking of. And the rent is due next week. They are trying to sound calm, but their voice keeps breaking.`,
         choices: [
           { label: `Cover their rent this month (${formatMoney(help, S.country)})`, effect: (st) => {
               walletMove(st, -help, `Helped ${sibName} after job loss`, 'money');
@@ -2370,7 +2370,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_moves_abroad', category: 'family',
         title: `${sibName} Is Moving Abroad`,
-        text: `${sibName} has accepted a job in another country and is leaving next month. The family gathers for a farewell dinner, and everyone is proud — but the house will feel emptier, and ${p.mom ? 'your mother is already counting the time zones' : 'everyone is already counting the time zones'}.`,
+        text: `${sibName} has accepted a job in another country and is leaving next month. The family gathers for a farewell dinner, and everyone is proud. But the house will feel emptier, and ${p.mom ? 'your mother is already counting the time zones' : 'everyone is already counting the time zones'}.`,
         choices: [
           { label: 'Help them pack and plan the move', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'supported_crisis', 'Helped them pack for the move abroad.', { affection: 9, trust: 7 });
@@ -2398,7 +2398,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_parents_argue', category: 'family',
         title: 'Your Parents Are Arguing Again',
-        text: `You can hear ${momName} and ${dadName} arguing in the next room — about money, as usual, voices rising and falling. The door is closed, but the house feels small tonight, and both of them will want you to agree with them later.`,
+        text: `You can hear ${momName} and ${dadName} arguing in the next room, about money, as usual, voices rising and falling. The door is closed, but the house feels small tonight, and both of them will want you to agree with them later.`,
         choices: [
           { label: 'Step in and calm them both down', effect: (st) => {
               st.skills.charisma = clamp(st.skills.charisma + 4);
@@ -2469,7 +2469,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dads_old_friend', category: 'family',
         title: `${dadName}'s Old Friend Visits`,
-        text: `${dadName}'s oldest friend — a man you have not seen in years — turns up at the house unannounced, full of stories about the two of them as young men. He looks at you and says, ${p.mom ? '"You have your father\'s face, but your mother\'s temper, I hope."' : '"You have your father\'s face, I will say that."'}`,
+        text: `${dadName}'s oldest friend, a man you have not seen in years. Turns up at the house unannounced, full of stories about the two of them as young men. He looks at you and says, ${p.mom ? '"You have your father\'s face, but your mother\'s temper, I hope."' : '"You have your father\'s face, I will say that."'}`,
         choices: [
           { label: 'Sit with them and listen to the old stories', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
@@ -2496,7 +2496,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_aunt_visits', category: 'family',
         title: 'Your Aunt Arrives From Abroad',
-        text: `Your aunt — ${momName}'s sister, who lives abroad — has arrived for a two-week visit, suitcases full of gifts and opinions. Within an hour she has commented on your weight, your hair, your career, and your plans for a family.`,
+        text: `Your aunt, ${momName}'s sister, who lives abroad, has arrived for a two-week visit, suitcases full of gifts and opinions. Within an hour she has commented on your weight, your hair, your career, and your plans for a family.`,
         choices: [
           { label: 'Take it in good humour and enjoy her visit', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
@@ -2525,14 +2525,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_photo_day', category: 'family',
         title: 'The Family Photograph',
-        text: `${momName} has decided the family needs a proper photograph — everyone in their best clothes, standing in front of the house, no excuses. She has been planning it for a week, and today is the day.`,
+        text: `${momName} has decided the family needs a proper photograph. Everyone in their best clothes, standing in front of the house, no excuses. She has been planning it for a week, and today is the day.`,
         choices: [
           { label: 'Dress up and smile properly', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               if (p.mom) rememberDeed(st, p.mom, 'proud_moment', 'Posed properly for the family photograph.', { affection: 6, trust: 4 });
               recordJournal(st, `Your mother organised a proper family photograph in front of the house, and you dressed up and smiled.`, 'family');
           } },
-          { label: 'Refuse — you hate photographs', effect: (st) => {
+          { label: 'Refuse, you hate photographs', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Refused to pose for the family photograph.', { affection: -5, trust: -3, resentment: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Your mother wanted a proper family photograph and you refused to pose for it.`, 'family');
@@ -2551,7 +2551,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dinner_money_row', category: 'family',
         title: 'A Row Over Money at Dinner',
-        text: `Dinner turns sour when ${dadName} starts on about money — who earns what, who spends what, who is not pulling their weight. The words get sharper, the plates go quiet, and everyone is looking at you.`,
+        text: `Dinner turns sour when ${dadName} starts on about money, who earns what, who spends what, who is not pulling their weight. The words get sharper, the plates go quiet, and everyone is looking at you.`,
         choices: [
           { label: 'Stay calm and change the subject', effect: (st) => {
               st.skills.charisma = clamp(st.skills.charisma + 4);
@@ -2559,7 +2559,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.dad) rememberDeed(st, p.dad, 'supported_crisis', 'Calmed a dinner row about money.', { affection: 4, trust: 3 });
               recordJournal(st, `Dinner turned into a row about money; you stayed calm and changed the subject.`, 'family');
           } },
-          { label: 'Answer back — you earn your share', effect: (st) => {
+          { label: 'Answer back, you earn your share', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'insulted', 'Answered back in a row about money.', { affection: -9, trust: -6, resentment: 9 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
@@ -2587,7 +2587,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `Your father took you to an empty road and taught you to drive for the first time.`, 'family');
           } },
-          { label: 'Show off a little — you have watched him for years', effect: (st) => {
+          { label: 'Show off a little, you have watched him for years', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health - 2);
               if (p.dad) rememberDeed(st, p.dad, 'insulted', 'Showed off in the first driving lesson.', { affection: -4, trust: -6 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -2607,7 +2607,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_recipe', category: 'family',
         title: `${momName} Teaches You the Family Recipe`,
-        text: `${momName} calls you into the kitchen and, for the first time, shows you how she makes the dish you grew up eating — no measurements, just handfuls and pinches and "you will know when it is ready". She watches your hands closely.`,
+        text: `${momName} calls you into the kitchen and, for the first time, shows you how she makes the dish you grew up eating. No measurements, just handfuls and pinches and "you will know when it is ready". She watches your hands closely.`,
         choices: [
           { label: 'Learn it properly and write it down', effect: (st) => {
               st.skills.creativity = clamp(st.skills.creativity + 6);
@@ -2636,7 +2636,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${momName} Asks You to Move Back Home`,
         text: `${momName} asks, over the phone, whether you would think about moving back home for a while. The house feels empty, she says, and your old room is still your room. She does not say she is lonely. She does not have to.`,
         choices: [
-          { label: 'Move back for a while — she needs you', effect: (st) => {
+          { label: 'Move back for a while, she needs you', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'supported_crisis', 'Moved back home when she asked.', { affection: 12, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
@@ -2671,7 +2671,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               recordJournal(st, `Your parents gave you ${formatMoney(gift, st.country)} toward a home of your own.`, 'family');
           } },
-          { label: 'Refuse — you want to do it yourself', effect: (st) => {
+          { label: 'Refuse, you want to do it yourself', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'proud_moment', 'Refused the gift, wanting to do it alone.', { affection: 5, trust: 6, respect: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
@@ -2692,7 +2692,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_car_breaks', category: 'family',
         title: `${dadName}'s Car Breaks Down`,
-        text: `${dadName}'s old car has broken down again, and the garage wants ${formatMoney(fix, S.country)} to fix it. He is too proud to ask for help, but ${p.mom ? 'your mother mentions it — twice — in one phone call' : 'it comes up — twice — in one phone call'}.`,
+        text: `${dadName}'s old car has broken down again, and the garage wants ${formatMoney(fix, S.country)} to fix it. He is too proud to ask for help, but ${p.mom ? 'your mother mentions it, twice. In one phone call' : 'it comes up, twice, in one phone call'}.`,
         choices: [
           { label: `Pay for the repair (${formatMoney(fix, S.country)})`, effect: (st) => {
               walletMove(st, -fix, `Repair for ${dadName}'s car`, 'money');
@@ -2779,7 +2779,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_birthday_gift', category: 'family',
         title: `A Gift for ${dadName}`,
-        text: `It is ${dadName}'s birthday, and you have no idea what to get the man who says he wants nothing. He already has everything he needs, he insists — which is what he says every year, right before he unwraps something with genuine delight.`,
+        text: `It is ${dadName}'s birthday, and you have no idea what to get the man who says he wants nothing. He already has everything he needs, he insists. Which is what he says every year, right before he unwraps something with genuine delight.`,
         choices: [
           { label: `Buy him something good (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Birthday gift for ${dadName}`, 'money');
@@ -2807,7 +2807,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_borrows_money', category: 'family',
         title: `${sibName} Borrows Money`,
-        text: `${sibName} needs ${formatMoney(loan, S.country)} to get through the month — a bill came early, a payment came late, it happens. They promise to pay it back by next month, and they sound like they mean it.`,
+        text: `${sibName} needs ${formatMoney(loan, S.country)} to get through the month, a bill came early, a payment came late, it happens. They promise to pay it back by next month, and they sound like they mean it.`,
         choices: [
           { label: `Lend it (${formatMoney(loan, S.country)})`, effect: (st) => {
               walletMove(st, -loan, `Loan to ${sibName}`, 'money');
@@ -2815,7 +2815,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You lent ${sibName} ${formatMoney(loan, st.country)} to get through the month.`, 'family');
           } },
-          { label: 'Say no — you have your own bills', effect: (st) => {
+          { label: 'Say no, you have your own bills', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Refused a short-term loan.', { affection: -8, trust: -7, resentment: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${sibName} asked to borrow money for the month and you said no.`, 'family');
@@ -2834,14 +2834,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_money_never_back', category: 'family',
         title: 'The Money Never Came Back',
-        text: `It has been a year since you lent ${sibName} money, and there has been no mention of paying it back — no message, no awkward joke, nothing. Every time you see them, the subject somehow never comes up.`,
+        text: `It has been a year since you lent ${sibName} money, and there has been no mention of paying it back. No message, no awkward joke, nothing. Every time you see them, the subject somehow never comes up.`,
         choices: [
           { label: 'Ask for it back, directly', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'broke_promise', 'Pressed them about the money they never repaid.', { affection: -7, trust: -5, resentment: 9 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `A year after lending ${sibName} money, you asked for it back directly. The conversation was ugly.`, 'family');
           } },
-          { label: 'Let it go — it is only money, they are family', effect: (st) => {
+          { label: 'Let it go, it is only money, they are family', effect: (st) => {
               settleLoan(st, 'ev_family_sib_borrows_money', 'forgiven'); if (p.sib) rememberDeed(st, p.sib, 'helped_money', 'Forgave the loan that was never repaid.', { affection: 6, trust: 4, resentment: -6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
@@ -2904,7 +2904,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `Your parents decided to sell the family home; you helped them find a smaller, comfortable place.`, 'family');
           } },
-          { label: 'Beg them not to sell it — it is your childhood', effect: (st) => {
+          { label: 'Beg them not to sell it. It is your childhood', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'insulted', 'Begged them not to sell the house.', { affection: -4, trust: -3, resentment: 4 });
               if (p.dad) rememberDeed(st, p.dad, 'insulted', 'Begged them not to sell the house.', { affection: -4, trust: -3, resentment: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
@@ -2926,9 +2926,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_parents_move_in', category: 'family',
         title: 'Your Parents Ask to Move In With You',
-        text: `${momName} and ${dadName} are finding it harder to manage on their own, and they ask — carefully, as if expecting a no — whether they could move in with you. There is a spare room, and they would not be any trouble, they promise.`,
+        text: `${momName} and ${dadName} are finding it harder to manage on their own, and they ask. Carefully, as if expecting a no. Whether they could move in with you. There is a spare room, and they would not be any trouble, they promise.`,
         choices: [
-          { label: 'Welcome them in — it is their right', effect: (st) => {
+          { label: 'Welcome them in, it is their right', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'supported_crisis', 'Welcomed them to move in.', { affection: 12, trust: 10 });
               if (p.dad) rememberDeed(st, p.dad, 'supported_crisis', 'Welcomed them to move in.', { affection: 12, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
@@ -2941,7 +2941,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `Your parents asked to move in; you helped them find a place nearby instead.`, 'family');
           } },
-          { label: 'Say the house is too small — they will have to manage', effect: (st) => {
+          { label: 'Say the house is too small. They will have to manage', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'refused_help', 'Refused to let them move in.', { affection: -10, trust: -8, resentment: 10 });
               if (p.dad) rememberDeed(st, p.dad, 'refused_help', 'Refused to let them move in.', { affection: -10, trust: -8, resentment: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 5);
@@ -2962,7 +2962,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_vs_spouse_cooking', category: 'family',
         title: 'Two Cooks, One Kitchen',
-        text: `${momName} is visiting, and she has taken over the kitchen — rearranging ${spName}'s cupboards, correcting their technique, tasting the sauce and adding "just a little more salt". ${spName} is smiling, but the smile is getting thinner by the minute.`,
+        text: `${momName} is visiting, and she has taken over the kitchen, rearranging ${spName}'s cupboards, correcting their technique, tasting the sauce and adding "just a little more salt". ${spName} is smiling, but the smile is getting thinner by the minute.`,
         choices: [
           { label: 'Step in gently and give your spouse the kitchen back', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Stood up for them in their own kitchen.', { affection: 8, trust: 7 });
@@ -2970,7 +2970,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `Your mother took over your spouse's kitchen; you stepped in gently and gave the kitchen back.`, 'family');
           } },
-          { label: 'Let your mother cook — her food is better anyway', effect: (st) => {
+          { label: 'Let your mother cook, her food is better anyway', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'proud_moment', 'Let her cook in your kitchen.', { affection: 6, trust: 4 });
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Let your mother take over their kitchen.', { affection: -6, trust: -5, resentment: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
@@ -2998,12 +2998,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `Your father said your job was not a real career; you defended your choice calmly and laid out your plan.`, 'family');
           } },
-          { label: 'Let it slide — he will come round eventually', effect: (st) => {
+          { label: 'Let it slide, he will come round eventually', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Your father dismissed your job as not a real career, and you let it slide.`, 'family');
           } },
-          { label: 'Shout back — he has no idea what your work is', effect: (st) => {
+          { label: 'Shout back, he has no idea what your work is', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'insulted', 'Shouted at him over their career.', { affection: -10, trust: -7, resentment: 10 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 5);
@@ -3023,14 +3023,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_proud_promotion', category: 'family',
         title: `${dadName} Brags About You`,
-        text: `You overhear ${dadName} on the phone with a relative, telling them about your promotion — exaggerating the title slightly, inflating the salary considerably, and sounding prouder than you have ever heard him. He does not know you are listening.`,
+        text: `You overhear ${dadName} on the phone with a relative, telling them about your promotion. Exaggerating the title slightly, inflating the salary considerably, and sounding prouder than you have ever heard him. He does not know you are listening.`,
         choices: [
-          { label: 'Let him brag — it clearly makes him happy', effect: (st) => {
+          { label: 'Let him brag, it clearly makes him happy', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'proud_moment', 'Let him brag about the promotion.', { affection: 8, trust: 5, respect: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `You overheard your father bragging about your promotion on the phone, and let him.`, 'family');
           } },
-          { label: 'Correct him gently — the title is not quite that grand', effect: (st) => {
+          { label: 'Correct him gently, the title is not quite that grand', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'insulted', 'Corrected his bragging about the promotion.', { affection: -3, trust: -2 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `You overheard your father bragging about your promotion and corrected him. He went quiet.`, 'family');
@@ -3049,7 +3049,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_weight_worry', category: 'family',
         title: `${momName} Worries About Your Health`,
-        text: `${momName} looks at you over lunch and says it plainly: you have put on weight, you look tired, and she is worried about you. She says it with love, but it still stings — and part of you knows she is not wrong.`,
+        text: `${momName} looks at you over lunch and says it plainly: you have put on weight, you look tired, and she is worried about you. She says it with love, but it still stings. And part of you knows she is not wrong.`,
         choices: [
           { label: 'Take it seriously and start eating better', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 4);
@@ -3057,7 +3057,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.mom) rememberDeed(st, p.mom, 'supported_crisis', 'Took her health worry seriously.', { affection: 6, trust: 5 });
               recordJournal(st, `Your mother worried aloud about your weight and your tiredness; you took it seriously and started eating better.`, 'family');
           } },
-          { label: 'Brush it off — mothers always worry', effect: (st) => {
+          { label: 'Brush it off, mothers always worry', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Brushed off her worry about their health.', { affection: -4, trust: -3, resentment: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `Your mother worried about your weight and your health; you brushed it off.`, 'family');
@@ -3091,7 +3091,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.mom) rememberDeed(st, p.mom, 'visited', 'Came for Eid, but only briefly.', { affection: 3, trust: 2, resentment: 2 });
               recordJournal(st, `You visited your parents briefly for Eid, then went home early.`, 'family');
           } },
-          { label: 'Skip it this year — you have too much on', effect: (st) => {
+          { label: 'Skip it this year, you have too much on', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Skipped Eid at the family home.', { affection: -8, trust: -5, resentment: 7 });
               if (p.dad) rememberDeed(st, p.dad, 'neglected', 'Skipped Eid at the family home.', { affection: -8, trust: -5, resentment: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
@@ -3128,7 +3128,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.mom) rememberDeed(st, p.mom, 'visited', 'Came for Christmas, but only briefly.', { affection: 3, trust: 2, resentment: 2 });
               recordJournal(st, `You visited your parents briefly for Christmas, then went home early.`, 'family');
           } },
-          { label: 'Skip it this year — you have too much on', effect: (st) => {
+          { label: 'Skip it this year, you have too much on', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Skipped Christmas at the family home.', { affection: -8, trust: -5, resentment: 7 });
               if (p.dad) rememberDeed(st, p.dad, 'neglected', 'Skipped Christmas at the family home.', { affection: -8, trust: -5, resentment: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
@@ -3148,7 +3148,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_will_discussion', category: 'family',
         title: `${dadName} Wants to Talk About the Will`,
-        text: `${dadName} asks you to sit down after dinner. He wants to talk about the will — who gets the house, who gets the land, ${p.mom ? 'what happens when he and your mother are gone' : 'what happens when he is gone'}. It is a conversation he has been putting off for years, and it is not easy for anyone at the table.`,
+        text: `${dadName} asks you to sit down after dinner. He wants to talk about the will. Who gets the house, who gets the land, ${p.mom ? 'what happens when he and your mother are gone' : 'what happens when he is gone'}. It is a conversation he has been putting off for years, and it is not easy for anyone at the table.`,
         choices: [
           { label: 'Listen carefully and write everything down', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'supported_crisis', 'Listened properly about the will.', { affection: 8, trust: 10, respect: 6 });
@@ -3176,7 +3176,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'A Cousin Asks for a Referral',
         text: `A cousin you barely see calls you out of the blue: they have applied for a job at a company like yours and want you to put in a good word. You have never worked with them, you do not know how good they are, and your name would be attached to it.`,
         choices: [
-          { label: 'Put in a good word — family helps family', effect: (st) => {
+          { label: 'Put in a good word, family helps family', effect: (st) => {
               st.reputation = clamp(st.reputation + 2);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 60) - 2);
@@ -3200,7 +3200,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_cousin_stay', category: 'family',
         title: 'A Cousin Needs a Place to Stay',
-        text: `A cousin from another city calls: they have a job interview in your city next week and nowhere to stay. Could they sleep on your sofa for a few nights? They promise to be no trouble — cousins always promise that.`,
+        text: `A cousin from another city calls: they have a job interview in your city next week and nowhere to stay. Could they sleep on your sofa for a few nights? They promise to be no trouble. Cousins always promise that.`,
         choices: [
           { label: 'Offer the sofa for the week', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
@@ -3237,9 +3237,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_uncle_investment', category: 'family',
         title: 'An Uncle With a Business Idea',
-        text: `Your uncle ${uncleName} has a business idea — a shop, in a good spot, guaranteed to make money, he says. He needs partners, and he is offering you a share for ${formatMoney(ask, S.country)}. He has had three ideas like this before. Two of them failed quietly.`,
+        text: `Your uncle ${uncleName} has a business idea, a shop, in a good spot, guaranteed to make money, he says. He needs partners, and he is offering you a share for ${formatMoney(ask, S.country)}. He has had three ideas like this before. Two of them failed quietly.`,
         choices: [
-          { label: `Invest ${formatMoney(ask, S.country)} — trust him`, effect: (st) => {
+          { label: `Invest ${formatMoney(ask, S.country)}, trust him`, effect: (st) => {
               walletMove(st, -ask, `Investment in uncle ${uncleName}'s shop`, 'money');
               st.extendedKin ??= {};
               st.extendedKin.shopUncle = { firstName: uncleName, investedYear: st.year, investedMonth: st.month };
@@ -3252,7 +3252,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `Your uncle ${uncleName} pitched a shop idea; you asked to see the numbers before putting money in.`, 'family');
           } },
-          { label: 'Say no — you have seen his last two ideas', effect: (st) => {
+          { label: 'Say no, you have seen his last two ideas', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `Your uncle ${uncleName} pitched another shop idea and you said no, remembering his last two.`, 'family');
           } },
@@ -3285,9 +3285,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
         return {
           key: 'ev_family_uncle_investment_l2', category: 'family',
           title: 'News From the Shop',
-          text: `${him} calls, barely able to sit still: the shop has found its footing. Customers keep coming, the books are black, and your share of ${formatMoney(amount, S.country)} has real profit on it now. He offers to buy you out at ${formatMoney(profit, S.country)} — or you can leave the stake in and see what another year brings.`,
+          text: `${him} calls, barely able to sit still: the shop has found its footing. Customers keep coming, the books are black, and your share of ${formatMoney(amount, S.country)} has real profit on it now. He offers to buy you out at ${formatMoney(profit, S.country)}, or you can leave the stake in and see what another year brings.`,
           choices: [
-            { label: `Take the buyout — ${formatMoney(profit, S.country)}`, effect: (st) => {
+            { label: `Take the buyout, ${formatMoney(profit, S.country)}`, effect: (st) => {
                 walletMove(st, profit, `Buyout of the stake in uncle ${uncleName || 'your uncle'}'s shop`, 'money');
                 settleLoan(st, 'ev_family_uncle_investment', 'repaid_with_profit');
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
@@ -3306,15 +3306,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_uncle_investment_l2', category: 'family',
         title: 'The Shop Is Struggling',
-        text: `${him} asks to meet, and he looks older than last year. The shop is bleeding money — the good spot turned out to be a street nobody crosses. He can scrape together ${formatMoney(recovery, S.country)} of your ${formatMoney(amount, S.country)} if you pull out now. Or you can stand by him and accept that the money is gone.`,
+        text: `${him} asks to meet, and he looks older than last year. The shop is bleeding money, the good spot turned out to be a street nobody crosses. He can scrape together ${formatMoney(recovery, S.country)} of your ${formatMoney(amount, S.country)} if you pull out now. Or you can stand by him and accept that the money is gone.`,
         choices: [
-          { label: `Pull out for what's left — ${formatMoney(recovery, S.country)}`, effect: (st) => {
+          { label: `Pull out for what's left, ${formatMoney(recovery, S.country)}`, effect: (st) => {
               walletMove(st, recovery, `Partial recovery from uncle ${uncleName || 'your uncle'}'s shop`, 'money');
               settleLoan(st, 'ev_family_uncle_investment', 'partial_recovery');
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${him}'s shop failed; you pulled out with ${formatMoney(recovery, st.country)} of your ${formatMoney(amount, st.country)} stake.`, 'family');
           } },
-          { label: 'Stand by him — the money is gone', effect: (st) => {
+          { label: 'Stand by him, the money is gone', effect: (st) => {
               settleLoan(st, 'ev_family_uncle_investment', 'written_off');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               st.values.familyDevotion = clamp(st.values.familyDevotion + 4);
@@ -3343,7 +3343,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           title: 'The Shop Takes Off',
           text: `The gamble paid. ${him}'s shop is now the kind of place people queue outside, and a competitor wants to buy it. Your original ${formatMoney(amount, S.country)} stake comes out at ${formatMoney(buyout, S.country)}. He insists you take every note of it.`,
           choices: [
-            { label: `Take the buyout — ${formatMoney(buyout, S.country)}`, effect: (st) => {
+            { label: `Take the buyout, ${formatMoney(buyout, S.country)}`, effect: (st) => {
                 walletMove(st, buyout, `Buyout of the stake in uncle ${uncleName || 'your uncle'}'s shop`, 'money');
                 settleLoan(st, 'ev_family_uncle_investment', 'repaid_big');
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
@@ -3358,7 +3358,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'The Shop Closes',
         text: `The second year undid the first. ${him} closes the shop with his head down, and there is nothing left to divide. Your ${formatMoney(amount, S.country)} went with it. He cannot look at you when he says sorry.`,
         choices: [
-          { label: 'Accept it — it was a gamble', effect: (st) => {
+          { label: 'Accept it, it was a gamble', effect: (st) => {
               settleLoan(st, 'ev_family_uncle_investment', 'lost');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -3378,7 +3378,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_aunt_gossip', category: 'family',
         title: 'Your Aunt Is Talking About You',
-        text: `Word gets back to you: your aunt has been telling the family that you have changed, that you think you are too good for them now, that you never visit. None of it is quite true — but she has said it to enough people that it is starting to stick.`,
+        text: `Word gets back to you: your aunt has been telling the family that you have changed, that you think you are too good for them now, that you never visit. None of it is quite true. But she has said it to enough people that it is starting to stick.`,
         choices: [
           { label: 'Confront her calmly and ask what she meant', effect: (st) => {
               st.skills.charisma = clamp(st.skills.charisma + 3);
@@ -3386,7 +3386,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.mom) rememberDeed(st, p.mom, 'supported_crisis', 'Handled the aunt\'s gossip calmly.', { affection: 4, trust: 3 });
               recordJournal(st, `Your aunt had been gossiping about you to the family; you confronted her calmly and asked what she meant.`, 'family');
           } },
-          { label: 'Ignore it — gossip dies on its own', effect: (st) => {
+          { label: 'Ignore it, gossip dies on its own', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               st.reputation = clamp(st.reputation - 2);
               recordJournal(st, `Your aunt gossiped about you to the family and you ignored it.`, 'family');
@@ -3462,15 +3462,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_breaks_thing', category: 'family',
         title: `${sibName} Broke Your Favourite Thing`,
-        text: `You come home to find your favourite possession — the one you saved up for, the one nobody was supposed to touch — in pieces on the floor. ${sibName} is standing over it, already starting to explain. Your parents are listening from the next room.`,
+        text: `You come home to find your favourite possession. The one you saved up for, the one nobody was supposed to touch. In pieces on the floor. ${sibName} is standing over it, already starting to explain. Your parents are listening from the next room.`,
         choices: [
-          { label: 'Shout — then demand they replace it', effect: (st) => {
+          { label: 'Shout, then demand they replace it', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'insulted', 'Shouted at them for breaking a favourite thing.', { affection: -8, trust: -5, resentment: 8 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
               recordJournal(st, `${sibName} broke your favourite possession and you shouted at them.`, 'family');
           } },
-          { label: 'Forgive them — it was an accident', effect: (st) => {
+          { label: 'Forgive them, it was an accident', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'kept_promise', 'Forgave them for breaking a favourite thing.', { affection: 8, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${sibName} broke your favourite possession by accident, and you forgave them.`, 'family');
@@ -3490,7 +3490,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_covers_you', category: 'family',
         title: `${sibName} Covers for You`,
-        text: `${momName} is asking where you were last night, and the truth would mean trouble. Before you can answer, ${sibName} jumps in with a smooth lie — you were at their friend's house, studying, all evening — and looks at you to play along.`,
+        text: `${momName} is asking where you were last night, and the truth would mean trouble. Before you can answer, ${sibName} jumps in with a smooth lie. You were at their friend's house, studying, all evening, and looks at you to play along.`,
         choices: [
           { label: 'Play along with the lie', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'supported_crisis', 'Covered for you with their mother.', { affection: 10, trust: 10 });
@@ -3498,7 +3498,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `${sibName} covered for you when your mother asked where you had been, and you played along.`, 'family');
           } },
-          { label: 'Tell the truth — do not drag them into it', effect: (st) => {
+          { label: 'Tell the truth, do not drag them into it', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'kept_promise', 'Told the truth instead of letting them lie.', { affection: 6, trust: 8, respect: 5 });
               st.values.integrity = clamp(st.values.integrity + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -3546,7 +3546,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_finds_diary', category: 'family',
         title: `${momName} Read Your Diary`,
-        text: `You come home to find your diary open on your bed — and ${momName} sitting beside it, her face a mix of worry and guilt. She has read things you never meant anyone to read, and now she wants to talk about them.`,
+        text: `You come home to find your diary open on your bed. And ${momName} sitting beside it, her face a mix of worry and guilt. She has read things you never meant anyone to read, and now she wants to talk about them.`,
         choices: [
           { label: 'Shout that it was private and storm out', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'insulted', 'Shouted at her for reading their diary.', { affection: -8, trust: -6, resentment: 8 });
@@ -3554,7 +3554,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
               recordJournal(st, `Your mother read your diary; you shouted that it was private and stormed out.`, 'family');
           } },
-          { label: 'Talk to her — she is worried, not spying', effect: (st) => {
+          { label: 'Talk to her, she is worried, not spying', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'supported_crisis', 'Talked honestly after she read the diary.', { affection: 7, trust: 9 });
               st.skills.charisma = clamp(st.skills.charisma + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
@@ -3574,7 +3574,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_grounded', category: 'family',
         title: 'Grounded for Two Weeks',
-        text: `${dadName} has grounded you for two weeks — no going out, no friends over, home straight after school. The reason, he says, is the state of your grades and your attitude. Your friends are going to the park tomorrow, and you already know you will miss it.`,
+        text: `${dadName} has grounded you for two weeks. No going out, no friends over, home straight after school. The reason, he says, is the state of your grades and your attitude. Your friends are going to the park tomorrow, and you already know you will miss it.`,
         choices: [
           { label: 'Accept it and use the time to study', effect: (st) => {
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + 4);
@@ -3582,7 +3582,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.dad) rememberDeed(st, p.dad, 'kept_promise', 'Accepted being grounded and studied.', { affection: 4, trust: 6, respect: 5 });
               recordJournal(st, `Your father grounded you for two weeks; you accepted it and used the time to study.`, 'family');
           } },
-          { label: 'Sneak out anyway — they will never know', effect: (st) => {
+          { label: 'Sneak out anyway, they will never know', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.values.integrity = clamp(st.values.integrity - 5);
               if (p.dad) rememberDeed(st, p.dad, 'broke_promise', 'Snuck out while grounded.', { affection: -5, trust: -8 });
@@ -3602,15 +3602,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_babysit_niece', category: 'family',
         title: `${sibName} Asks You to Babysit`,
-        text: `${sibName} calls with a favour: they have a wedding to go to, and they need someone to watch the kids for the evening. "You are their favourite," they say, which is almost certainly not true — but the kids do like you.`,
+        text: `${sibName} calls with a favour: they have a wedding to go to, and they need someone to watch the kids for the evening. "You are their favourite," they say, which is almost certainly not true. But the kids do like you.`,
         choices: [
-          { label: 'Say yes — an evening with the kids', effect: (st) => {
+          { label: 'Say yes, an evening with the kids', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'supported_crisis', 'Babysat the kids for an evening.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `You babysat ${sibName}'s kids for an evening so they could go to a wedding.`, 'family');
           } },
-          { label: 'Say no — that is your only free night this week', effect: (st) => {
+          { label: 'Say no, that is your only free night this week', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Would not babysit the kids.', { affection: -5, trust: -4, resentment: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${sibName} asked you to babysit the kids and you said no.`, 'family');
@@ -3629,15 +3629,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_abroad_call', category: 'family',
         title: `${momName} Calls From Home`,
-        text: `It is late where you are and early back home when ${momName} calls. She asks about the weather, the food, whether you are eating properly — then, quietly, when you are coming home. She does not say she misses you. The whole call says it.`,
+        text: `It is late where you are and early back home when ${momName} calls. She asks about the weather, the food, whether you are eating properly. Then, quietly, when you are coming home. She does not say she misses you. The whole call says it.`,
         choices: [
-          { label: 'Talk for an hour — tell her everything', effect: (st) => {
+          { label: 'Talk for an hour, tell her everything', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'visited', 'Talked for an hour from abroad.', { affection: 10, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
               recordJournal(st, `Your mother called from home while you live abroad; you talked for an hour and told her everything.`, 'family');
           } },
-          { label: 'Keep it short — you have an early start', effect: (st) => {
+          { label: 'Keep it short, you have an early start', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Kept the call from abroad short.', { affection: -5, trust: -3, resentment: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Your mother called from home and you kept it short; you had an early start.`, 'family');
@@ -3686,16 +3686,16 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_parents_visit_abroad', category: 'family',
         title: 'Your Parents Want to Visit You Abroad',
-        text: `${momName} and ${dadName} want to visit you — to see where you live, meet your friends, see your life with their own eyes. They have never flown before, and the idea of the airport terrifies your mother. The tickets and the paperwork would fall to you.`,
+        text: `${momName} and ${dadName} want to visit you, to see where you live, meet your friends, see your life with their own eyes. They have never flown before, and the idea of the airport terrifies your mother. The tickets and the paperwork would fall to you.`,
         choices: [
-          { label: `Arrange the visit — tickets and paperwork (${formatMoney(visitCost, S.country)})`, effect: (st) => {
-              walletMove(st, -visitCost, 'Parents\' visit — tickets and paperwork', 'money');
+          { label: `Arrange the visit, tickets and paperwork (${formatMoney(visitCost, S.country)})`, effect: (st) => {
+              walletMove(st, -visitCost, 'Parents\' visit, tickets and paperwork', 'money');
               if (p.mom) rememberDeed(st, p.mom, 'visited', 'Arranged their first visit abroad.', { affection: 12, trust: 8 });
               if (p.dad) rememberDeed(st, p.dad, 'visited', 'Arranged their first visit abroad.', { affection: 12, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
-              recordJournal(st, `You arranged for your parents to visit you abroad — their first time flying.`, 'family');
+              recordJournal(st, `You arranged for your parents to visit you abroad. Their first time flying.`, 'family');
           } },
-          { label: 'Put it off — the paperwork is too much right now', effect: (st) => {
+          { label: 'Put it off, the paperwork is too much right now', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Put off their visit abroad.', { affection: -6, trust: -4, resentment: 5 });
               if (p.dad) rememberDeed(st, p.dad, 'neglected', 'Put off their visit abroad.', { affection: -6, trust: -4, resentment: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
@@ -3720,7 +3720,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_new_phone', category: 'family',
         title: `${momName} Wants a New Phone`,
-        text: `${momName}'s phone is so old the battery dies by noon, and she can barely see the screen. She has been hinting for weeks — showing you her friends' phones, mentioning how cheap they are now — without ever quite asking you to buy her one. A ${phoneItem ? `${phoneItem.brand} ${phoneItem.name}` : 'good new phone'} from the shop costs ${formatMoney(phone, S.country)}.`,
+        text: `${momName}'s phone is so old the battery dies by noon, and she can barely see the screen. She has been hinting for weeks. Showing you her friends' phones, mentioning how cheap they are now. Without ever quite asking you to buy her one. A ${phoneItem ? `${phoneItem.brand} ${phoneItem.name}` : 'good new phone'} from the shop costs ${formatMoney(phone, S.country)}.`,
         choices: [
           { label: `Buy her a good new phone (${formatMoney(phone, S.country)})`, available: (st) => st.money.cash >= phone, effect: (st) => {
               const res = phoneItem
@@ -3753,7 +3753,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_debt_collector', category: 'family',
         title: 'A Man Asking About Your Father\'s Debt',
-        text: `A stern man comes to the family home asking for ${dadName} — about a debt, he says, from a loan taken months ago. Your father is not home, and the man is writing down the address and looking at the house like he is measuring it.`,
+        text: `A stern man comes to the family home asking for ${dadName}, about a debt, he says, from a loan taken months ago. Your father is not home, and the man is writing down the address and looking at the house like he is measuring it.`,
         choices: [
           { label: 'Tell him to come back when your father is home', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
@@ -3780,7 +3780,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_neighbour_dispute', category: 'family',
         title: 'Your Parents\' Neighbour Dispute',
-        text: `Your parents are in a bitter dispute with their neighbours over a shared wall and a tree that drops leaves into the wrong garden. It has gone on for months, and now they want you — the one with the calm head — to come and settle it.`,
+        text: `Your parents are in a bitter dispute with their neighbours over a shared wall and a tree that drops leaves into the wrong garden. It has gone on for months, and now they want you. The one with the calm head. To come and settle it.`,
         choices: [
           { label: 'Go and mediate properly', effect: (st) => {
               st.skills.charisma = clamp(st.skills.charisma + 5);
@@ -3789,7 +3789,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.mom) rememberDeed(st, p.mom, 'supported_crisis', 'Mediated the neighbour dispute.', { affection: 7, trust: 6 });
               recordJournal(st, `Your parents were feuding with their neighbours over a wall; you went and mediated it.`, 'family');
           } },
-          { label: 'Stay out of it — it is their dispute', effect: (st) => {
+          { label: 'Stay out of it, it is their dispute', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'neglected', 'Would not help with the neighbour dispute.', { affection: -4, trust: -3, resentment: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `Your parents were feuding with their neighbours and asked you to settle it; you stayed out of it.`, 'family');
@@ -3836,7 +3836,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_checkup', category: 'family',
         title: `${momName}'s Check-Up`,
-        text: `${momName} has been putting off a medical check-up for a year — she says she feels fine, and doctors only find trouble. You have booked her an appointment anyway, and now you have to convince her to actually go.`,
+        text: `${momName} has been putting off a medical check-up for a year. She says she feels fine, and doctors only find trouble. You have booked her an appointment anyway, and now you have to convince her to actually go.`,
         choices: [
           { label: `Pay for the check-up and take her yourself (${formatMoney(check, S.country)})`, effect: (st) => {
               walletMove(st, -check, `Medical check-up for ${momName}`, 'money');
@@ -3845,7 +3845,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You booked your mother a medical check-up, paid for it, and took her yourself.`, 'family');
           } },
-          { label: 'Let her put it off — she says she feels fine', effect: (st) => {
+          { label: 'Let her put it off, she says she feels fine', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Let her skip her check-up.', { affection: -3, trust: -3 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `Your mother kept putting off a medical check-up, and you let her.`, 'family');
@@ -3865,7 +3865,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_forgot_anniversary', category: 'marriage',
         title: 'You Forgot the Anniversary',
-        text: `You wake up to a silence that feels wrong. Then it hits you: today is your wedding anniversary, and you have bought nothing, planned nothing, and ${spName} is sitting at the kitchen table with a card in front of them — from you, last year.`,
+        text: `You wake up to a silence that feels wrong. Then it hits you: today is your wedding anniversary, and you have bought nothing, planned nothing, and ${spName} is sitting at the kitchen table with a card in front of them. From you, last year.`,
         choices: [
           { label: 'Apologise and make today count anyway', effect: (st) => {
               walletMove(st, -cost(st, 300), 'Last-minute anniversary dinner', 'money');
@@ -3873,7 +3873,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `You forgot your wedding anniversary; you apologised and took ${spName} out to make the day count anyway.`, 'marriage');
           } },
-          { label: 'Pretend you remembered all along — bluff it', effect: (st) => {
+          { label: 'Pretend you remembered all along, bluff it', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Forgot the anniversary and bluffed about it.', { affection: -9, trust: -8, resentment: 8 });
               st.values.integrity = clamp(st.values.integrity - 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
@@ -3895,7 +3895,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_anniversary_dinner', category: 'marriage',
         title: 'An Anniversary Worth Marking',
-        text: `Your wedding anniversary is coming up, and ${spName} has been dropping hints about the restaurant you went to on your first anniversary. A table there costs about ${formatMoney(dinner, S.country)} for two — and it books out fast.`,
+        text: `Your wedding anniversary is coming up, and ${spName} has been dropping hints about the restaurant you went to on your first anniversary. A table there costs about ${formatMoney(dinner, S.country)} for two, and it books out fast.`,
         choices: [
           { label: `Book the table (${formatMoney(dinner, S.country)})`, effect: (st) => {
               walletMove(st, -dinner, 'Anniversary dinner', 'money');
@@ -3925,7 +3925,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_birthday', category: 'marriage',
         title: `${spName}'s Birthday`,
-        text: `It is ${spName}'s birthday tomorrow. They have mentioned, three times now, a thing they saw in a shop window — and they have also said, twice, that they want nothing at all. Both statements were probably true.`,
+        text: `It is ${spName}'s birthday tomorrow. They have mentioned, three times now, a thing they saw in a shop window. And they have also said, twice, that they want nothing at all. Both statements were probably true.`,
         choices: [
           { label: `Buy the thing from the shop window (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Birthday gift for ${spName}`, 'money');
@@ -3952,15 +3952,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_baby_question', category: 'marriage',
         title: `${spName} Asks About a Baby`,
-        text: `One evening, out of nowhere, ${spName} says it: "I think I want a baby. Not someday — soon." They watch your face carefully. It is the biggest question in a marriage, asked in the smallest voice.`,
+        text: `One evening, out of nowhere, ${spName} says it: "I think I want a baby. Not someday, soon." They watch your face carefully. It is the biggest question in a marriage, asked in the smallest voice.`,
         choices: [
-          { label: 'Say yes — let us try', effect: (st) => {
+          { label: 'Say yes, let us try', effect: (st) => {
               st.marriage.tryingForBaby = true;
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to try for a baby.', { affection: 12, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
-              recordJournal(st, `${spName} asked about having a baby, and you said yes — let us try.`, 'marriage');
+              recordJournal(st, `${spName} asked about having a baby, and you said yes, let us try.`, 'marriage');
           } },
-          { label: 'Say not yet — the timing is wrong', effect: (st) => {
+          { label: 'Say not yet, the timing is wrong', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Said it is not yet time for a baby.', { affection: -6, trust: -4, resentment: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -3980,15 +3980,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_baby_question_followup', category: 'marriage',
         title: `${spName} Raises It Again`,
-        text: `A year has passed since ${spName} first asked about a baby, and they are asking again — more directly this time. "I meant it last year," they say. "I still mean it. I need to know where you stand."`,
+        text: `A year has passed since ${spName} first asked about a baby, and they are asking again. More directly this time. "I meant it last year," they say. "I still mean it. I need to know where you stand."`,
         choices: [
-          { label: 'Say yes this time — let us try', effect: (st) => {
+          { label: 'Say yes this time, let us try', effect: (st) => {
               st.marriage.tryingForBaby = true;
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to try for a baby, a year later.', { affection: 10, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `${spName} asked about a baby again, a year later, and this time you said yes.`, 'marriage');
           } },
-          { label: 'Say no, firmly — you are sure', effect: (st) => {
+          { label: 'Say no, firmly, you are sure', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Refused a baby a second time.', { affection: -10, trust: -8, resentment: 12 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
@@ -4008,15 +4008,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_bigger_home', category: 'marriage',
         title: `${spName} Wants a Bigger Home`,
-        text: `${spName} has started leaving property listings open on the kitchen table — bigger flats, a garden, a spare room. "We are outgrowing this place," they say, as if it is obvious. Moving would cost far more than either of you has saved.`,
+        text: `${spName} has started leaving property listings open on the kitchen table. Bigger flats, a garden, a spare room. "We are outgrowing this place," they say, as if it is obvious. Moving would cost far more than either of you has saved.`,
         choices: [
-          { label: 'Agree to start looking — slowly, properly', effect: (st) => {
+          { label: 'Agree to start looking, slowly, properly', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to start looking for a bigger home.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${spName} wants a bigger home; you agreed to start looking, slowly and properly.`, 'marriage');
           } },
-          { label: 'Say this home is fine — moving is a fantasy', effect: (st) => {
+          { label: 'Say this home is fine, moving is a fantasy', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Dismissed the idea of a bigger home.', { affection: -7, trust: -5, resentment: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `${spName} wants a bigger home and you said this one is fine. They stopped leaving listings on the table.`, 'marriage');
@@ -4036,14 +4036,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_big_purchase', category: 'marriage',
         title: `${spName} Bought Something Expensive`,
-        text: `You check the bank and there it is: ${formatMoney(spent, S.country)} gone, on something ${spName} bought without mentioning it. When you ask, they say they have wanted it for ages — and they thought you would say no, so they did not ask.`,
+        text: `You check the bank and there it is: ${formatMoney(spent, S.country)} gone, on something ${spName} bought without mentioning it. When you ask, they say they have wanted it for ages. And they thought you would say no, so they did not ask.`,
         choices: [
-          { label: 'Let it go — it is their money too', effect: (st) => {
+          { label: 'Let it go, it is their money too', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Let an expensive purchase go.', { affection: 6, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${spName} spent ${formatMoney(spent, st.country)} without telling you; you let it go.`, 'marriage');
           } },
-          { label: 'Confront them — big spending needs a conversation', effect: (st) => {
+          { label: 'Confront them, big spending needs a conversation', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'insulted', 'Confronted them over the big purchase.', { affection: -8, trust: -6, resentment: 8 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
@@ -4065,7 +4065,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_gift_for_spouse', category: 'marriage',
         title: 'A Gift for No Reason',
-        text: `You pass a shop in your city and see something that is so clearly ${spName} that you stop walking. It costs ${formatMoney(gift, S.country)}, and there is no occasion at all — which is exactly the point.`,
+        text: `You pass a shop in your city and see something that is so clearly ${spName} that you stop walking. It costs ${formatMoney(gift, S.country)}, and there is no occasion at all. Which is exactly the point.`,
         choices: [
           { label: `Buy it and surprise them tonight (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Surprise gift for ${spName}`, 'money');
@@ -4119,7 +4119,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_money_row', category: 'marriage',
         title: 'A Row About Money',
-        text: `It starts over a bill, as it always does. ${spName} says you spend without thinking; you say they worry about every note. Voices rise, old grievances come out, and suddenly you are not arguing about the bill any more — you are arguing about everything.`,
+        text: `It starts over a bill, as it always does. ${spName} says you spend without thinking; you say they worry about every note. Voices rise, old grievances come out, and suddenly you are not arguing about the bill any more. You are arguing about everything.`,
         choices: [
           { label: 'Stop, breathe, and talk about the numbers properly', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Calmed a row about money and talked numbers.', { affection: 5, trust: 7 });
@@ -4174,7 +4174,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_inlaws_visit', category: 'marriage',
         title: 'Your In-Laws Are Coming to Stay',
-        text: `${spName}'s parents are coming to stay for a week. They are kind people, truly — but they rearrange your kitchen, comment on your cooking, and ask, every morning, when the two of you are going to "sort out" the spare room.`,
+        text: `${spName}'s parents are coming to stay for a week. They are kind people, truly, but they rearrange your kitchen, comment on your cooking, and ask, every morning, when the two of you are going to "sort out" the spare room.`,
         choices: [
           { label: 'Welcome them warmly and make space', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Welcomed their parents warmly for a week.', { affection: 9, trust: 7 });
@@ -4203,7 +4203,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'A Kind Word From Your Mother-in-Law',
         text: `${spName}'s mother takes you aside while you are washing up together and says, quietly, that she is glad her child married you. She has never said anything like that before. She squeezes your hand and goes back to the dishes like nothing happened.`,
         choices: [
-          { label: 'Thank her — it means more than she knows', effect: (st) => {
+          { label: 'Thank her, it means more than she knows', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'proud_moment', 'Was kind to their mother, who praised you.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               recordJournal(st, `Your mother-in-law told you quietly that she is glad her child married you.`, 'marriage');
@@ -4227,7 +4227,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_family_abroad', category: 'marriage',
         title: `${spName} Misses Home`,
-        text: `${spName} has been quiet all evening, scrolling through photos of home — their family, their old street, food you cannot get here. "I miss them," they say finally. "I miss all of it. I know we chose this life, but some days it feels very far away."`,
+        text: `${spName} has been quiet all evening, scrolling through photos of home. Their family, their old street, food you cannot get here. "I miss them," they say finally. "I miss all of it. I know we chose this life, but some days it feels very far away."`,
         choices: [
           { label: 'Plan a trip home together, properly', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Planned a trip home when they were homesick.', { affection: 11, trust: 8 });
@@ -4261,7 +4261,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${spName} lost their job; you held them and said you would get through it together.`, 'marriage');
           } },
-          { label: 'Ask what happened — and what the plan is', effect: (st) => {
+          { label: 'Ask what happened, and what the plan is', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Asked about the plan after the job loss.', { affection: 3, trust: 4 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `${spName} lost their job and you asked what happened and what the plan is.`, 'marriage');
@@ -4294,7 +4294,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
               recordJournal(st, `${spName} got promoted; you celebrated like it was your own win.`, 'marriage');
           } },
-          { label: 'Congratulate them — and quietly compare it to your own career', effect: (st) => {
+          { label: 'Congratulate them, and quietly compare it to your own career', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'proud_moment', 'Congratulated them on the promotion.', { affection: 3, trust: 2, resentment: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${spName} got promoted; you congratulated them, then quietly compared it to your own career.`, 'marriage');
@@ -4313,7 +4313,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_wants_car', category: 'marriage',
         title: `${spName} Wants a Car`,
-        text: `${spName} has been taking the bus everywhere for a year, and today they say it plainly: they want a car of their own. Not a fancy one — just something reliable, something that means they are not waiting in the rain for a bus that never comes.`,
+        text: `${spName} has been taking the bus everywhere for a year, and today they say it plainly: they want a car of their own. Not a fancy one, just something reliable, something that means they are not waiting in the rain for a bus that never comes.`,
         choices: [
           { label: 'Start saving together for a modest car', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to start saving for a car together.', { affection: 9, trust: 7 });
@@ -4370,7 +4370,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_working_late', category: 'marriage',
         title: 'Home Late Again',
-        text: `It is past 10 p.m. when you get home, and ${spName} is sitting in the dark living room, dinner gone cold on the table. This is the third late night this week, and they are not angry — which is worse. They are just tired of eating alone.`,
+        text: `It is past 10 p.m. when you get home, and ${spName} is sitting in the dark living room, dinner gone cold on the table. This is the third late night this week, and they are not angry, which is worse. They are just tired of eating alone.`,
         choices: [
           { label: 'Apologise and promise to protect your evenings', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Apologised for the late nights and promised to protect evenings.', { affection: 7, trust: 7, resentment: -6 });
@@ -4399,16 +4399,16 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_date_night', category: 'marriage',
         title: 'A Night Out, Just the Two of You',
-        text: `It has been months since you and ${spName} went out alone — no family, no errands, no phones on the table. Tonight the table is free, the evening is open, and ${spName} is already dressed and waiting by the door.`,
+        text: `It has been months since you and ${spName} went out alone, no family, no errands, no phones on the table. Tonight the table is free, the evening is open, and ${spName} is already dressed and waiting by the door.`,
         choices: [
-          { label: `Go out — dinner and a walk (${formatMoney(night, S.country)})`, effect: (st) => {
+          { label: `Go out, dinner and a walk (${formatMoney(night, S.country)})`, effect: (st) => {
               walletMove(st, -night, 'Date night dinner', 'money');
               if (p.spouse) rememberDeed(st, p.spouse, 'gift', 'Went out for a proper date night.', { affection: 10, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
               recordJournal(st, `You and ${spName} went out for a proper date night, just the two of you, for the first time in months.`, 'marriage');
           } },
-          { label: 'Stay in — a quiet night at home is enough', effect: (st) => {
+          { label: 'Stay in, a quiet night at home is enough', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'gift', 'Spent a quiet night at home together.', { affection: 5, trust: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `You and ${spName} spent a quiet night at home together instead of going out.`, 'marriage');
@@ -4427,14 +4427,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_phone_jealousy', category: 'marriage',
         title: `${spName} Reads Your Messages`,
-        text: `You come back from the kitchen to find ${spName} holding your phone, scrolling through your messages. Their face is tight. "Who is this?" they ask, holding up a conversation with a colleague — friendly, frequent, and completely innocent, but it does not look that way at a glance.`,
+        text: `You come back from the kitchen to find ${spName} holding your phone, scrolling through your messages. Their face is tight. "Who is this?" they ask, holding up a conversation with a colleague. Friendly, frequent, and completely innocent, but it does not look that way at a glance.`,
         choices: [
-          { label: 'Explain calmly — it is only a colleague', effect: (st) => {
+          { label: 'Explain calmly, it is only a colleague', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Explained the messages calmly and honestly.', { affection: 4, trust: 6, resentment: -4 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${spName} read your messages and questioned a conversation with a colleague; you explained it calmly.`, 'marriage');
           } },
-          { label: 'Explode — your phone is private', effect: (st) => {
+          { label: 'Explode, your phone is private', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'insulted', 'Exploded when they read the messages.', { affection: -10, trust: -9, resentment: 10 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 5);
@@ -4454,7 +4454,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_old_flame', category: 'marriage',
         title: 'A Message From Someone You Used to Know',
-        text: `A message arrives from someone you were once close to — before ${spName}, before all of this. They are in town, they say, and it would be good to catch up over coffee. Just coffee. Just an old friend. You stare at the message for a long time.`,
+        text: `A message arrives from someone you were once close to. Before ${spName}, before all of this. They are in town, they say, and it would be good to catch up over coffee. Just coffee. Just an old friend. You stare at the message for a long time.`,
         choices: [
           { label: 'Tell your spouse and go together, openly', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Told them about the old flame\'s message, openly.', { affection: 6, trust: 10 });
@@ -4487,14 +4487,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_house_both_names', category: 'marriage',
         title: `${spName} Asks About the House Papers`,
-        text: `${spName} asks, carefully, whether the house should be in both your names. They have paid toward it for years, they say, and it would feel right. It is a practical question — and also a question about trust.`,
+        text: `${spName} asks, carefully, whether the house should be in both your names. They have paid toward it for years, they say, and it would feel right. It is a practical question, and also a question about trust.`,
         choices: [
-          { label: 'Agree — put both names on the papers', effect: (st) => {
+          { label: 'Agree, put both names on the papers', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Put both names on the house papers.', { affection: 11, trust: 12 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `${spName} asked for the house to be in both names; you agreed and started the paperwork.`, 'marriage');
           } },
-          { label: 'Say no — the house stays in your name', effect: (st) => {
+          { label: 'Say no, the house stays in your name', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Refused to put both names on the house.', { affection: -12, trust: -12, resentment: 14 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
@@ -4514,14 +4514,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_move_country', category: 'marriage',
         title: `${spName} Wants to Move Countries`,
-        text: `${spName} has been offered — or is dreaming of — a life in another country: better work, better schools, a fresh start. "Think about it," they say. "Really think about it." Moving would mean leaving everything you both know.`,
+        text: `${spName} has been offered, or is dreaming of. A life in another country: better work, better schools, a fresh start. "Think about it," they say. "Really think about it." Moving would mean leaving everything you both know.`,
         choices: [
           { label: 'Take it seriously and look into it together', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Took the idea of moving countries seriously.', { affection: 8, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${spName} raised the idea of moving to another country; you took it seriously and looked into it together.`, 'marriage');
           } },
-          { label: 'Dismiss it — home is home', effect: (st) => {
+          { label: 'Dismiss it, home is home', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Dismissed the idea of moving countries.', { affection: -8, trust: -6, resentment: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `${spName} raised moving to another country and you dismissed it. Home is home, you said.`, 'marriage');
@@ -4540,14 +4540,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_alone_time', category: 'marriage',
         title: `${spName} Needs Space`,
-        text: `${spName} says something honest tonight: they love you, but they need some time alone — an evening to themselves, a walk, a room of their own for a while. It is not about you, they insist. It is about breathing.`,
+        text: `${spName} says something honest tonight: they love you, but they need some time alone. An evening to themselves, a walk, a room of their own for a while. It is not about you, they insist. It is about breathing.`,
         choices: [
           { label: 'Give them the space, gladly', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Gave them space when they asked for it.', { affection: 8, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${spName} asked for some time alone; you gave them the space, gladly.`, 'marriage');
           } },
-          { label: 'Take it personally — what did you do wrong?', effect: (st) => {
+          { label: 'Take it personally, what did you do wrong?', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Took their need for space personally.', { affection: -6, trust: -5, resentment: 6 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
@@ -4569,11 +4569,11 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${spName} Is Unwell`,
         text: `${spName} is in bed with a fever, shivering under two blankets, too ill to get up. The house needs running, the food needs cooking, and somebody has to look after both of you today.`,
         choices: [
-          { label: 'Look after them properly — soup, medicine, rest', effect: (st) => {
+          { label: 'Look after them properly, soup, medicine, rest', effect: (st) => {
               walletMove(st, -cost(st, 80), 'Medicine and soup for an ill spouse', 'money');
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Nursed them through a fever.', { affection: 11, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              recordJournal(st, `${spName} was ill with a fever; you looked after them properly — soup, medicine, rest.`, 'marriage');
+              recordJournal(st, `${spName} was ill with a fever; you looked after them properly, soup, medicine, rest.`, 'marriage');
           } },
           { label: 'Leave medicine by the bed and carry on with your day', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Left medicine by the bed and carried on.', { affection: -7, trust: -6, resentment: 6 });
@@ -4594,7 +4594,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_you_ill_spouse_cares', category: 'marriage',
         title: 'Fever, and a Hand on Your Forehead',
-        text: `You wake up burning with fever, your whole body aching. ${spName} is already there — a cold cloth on your forehead, medicine and water on the bedside table, and no complaint at all about the plans they have cancelled.`,
+        text: `You wake up burning with fever, your whole body aching. ${spName} is already there, a cold cloth on your forehead, medicine and water on the bedside table, and no complaint at all about the plans they have cancelled.`,
         choices: [
           { label: 'Let them care for you and thank them properly', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 4);
@@ -4620,16 +4620,16 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const spName = nm(p.spouse, 'your spouse');
       return {
         key: 'ev_marriage_work_party', category: 'marriage',
-        title: 'The Work Party — Plus One',
+        title: 'The Work Party: Plus One',
         text: `Your workplace is holding a party, and you can bring a plus-one. ${spName} is trying on outfits and asking what your colleagues are like, whether they will like them, whether they should come at all. You can tell they want to be there.`,
         choices: [
-          { label: 'Take them — and introduce them proudly', effect: (st) => {
+          { label: 'Take them, and introduce them proudly', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'proud_moment', 'Took them to the work party and introduced them proudly.', { affection: 9, trust: 7 });
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 60) + 3);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `You took ${spName} to your work party and introduced them proudly to your colleagues.`, 'marriage');
           } },
-          { label: 'Go alone — work people and home people do not mix', effect: (st) => {
+          { label: 'Go alone, work people and home people do not mix', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Left them home from the work party.', { affection: -6, trust: -5, resentment: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `You went to your work party alone and left ${spName} at home.`, 'marriage');
@@ -4648,7 +4648,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_wedding_album', category: 'marriage',
         title: 'The Wedding Album',
-        text: `You find the wedding album at the back of a cupboard — the two of you impossibly young, your parents younger still, a day that feels both yesterday and a lifetime ago. ${spName} comes in and sits beside you, and you turn the pages together.`,
+        text: `You find the wedding album at the back of a cupboard. The two of you impossibly young, your parents younger still, a day that feels both yesterday and a lifetime ago. ${spName} comes in and sits beside you, and you turn the pages together.`,
         choices: [
           { label: 'Spend the evening remembering it all', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'proud_moment', 'Looked through the wedding album together.', { affection: 10, trust: 6 });
@@ -4656,7 +4656,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
               recordJournal(st, `You found the wedding album and spent the evening turning the pages with ${spName}.`, 'marriage');
           } },
-          { label: 'Close it — that was a long time ago', effect: (st) => {
+          { label: 'Close it, that was a long time ago', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Closed the wedding album without looking.', { affection: -4, trust: -3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `You found the wedding album and closed it without looking through it.`, 'marriage');
@@ -4676,9 +4676,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_first_meeting_memory', category: 'marriage',
         title: 'Do You Remember When We Met?',
-        text: `Out of nowhere, ${spName} says: "Do you remember the first time we met?" They remember the details — what you were wearing, what you said, the exact place. They are testing whether you remember it too.`,
+        text: `Out of nowhere, ${spName} says: "Do you remember the first time we met?" They remember the details, what you were wearing, what you said, the exact place. They are testing whether you remember it too.`,
         choices: [
-          { label: 'Remember it — every detail', effect: (st) => {
+          { label: 'Remember it, every detail', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'proud_moment', 'Remembered their first meeting in detail.', { affection: 9, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `${spName} asked if you remember the first time you met; you remembered every detail.`, 'marriage');
@@ -4703,9 +4703,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_renew_vows', category: 'marriage',
         title: `${spName} Suggests Renewing Your Vows`,
-        text: `${spName} brings it up over breakfast: after everything you have been through together, would you renew your vows? A small ceremony, family close by, no fuss — just the two of you saying it again, properly, knowing what you know now.`,
+        text: `${spName} brings it up over breakfast: after everything you have been through together, would you renew your vows? A small ceremony, family close by, no fuss. Just the two of you saying it again, properly, knowing what you know now.`,
         choices: [
-          { label: `Say yes — a small ceremony (${formatMoney(ceremonyCost, S.country)})`, effect: (st) => {
+          { label: `Say yes, a small ceremony (${formatMoney(ceremonyCost, S.country)})`, effect: (st) => {
               walletMove(st, -ceremonyCost, 'Vow renewal ceremony', 'money');
               if (p.spouse) rememberDeed(st, p.spouse, 'proud_moment', 'Renewed their vows together.', { affection: 14, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 9);
@@ -4730,14 +4730,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_separate_account', category: 'marriage',
         title: `${spName} Wants Their Own Account`,
-        text: `${spName} says they would like a bank account of their own — just a small one, for their own spending, without having to discuss every purchase. They say it is about independence, not secrecy. It still stings a little.`,
+        text: `${spName} says they would like a bank account of their own. Just a small one, for their own spending, without having to discuss every purchase. They say it is about independence, not secrecy. It still stings a little.`,
         choices: [
-          { label: 'Agree — everyone needs some independence', effect: (st) => {
+          { label: 'Agree, everyone needs some independence', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to a separate account of their own.', { affection: 7, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              recordJournal(st, `${spName} wanted a bank account of their own; you agreed — everyone needs some independence.`, 'marriage');
+              recordJournal(st, `${spName} wanted a bank account of their own; you agreed, everyone needs some independence.`, 'marriage');
           } },
-          { label: 'Refuse — married money is shared money', effect: (st) => {
+          { label: 'Refuse, married money is shared money', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Refused a separate account.', { affection: -8, trust: -9, resentment: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `${spName} wanted a bank account of their own and you refused; married money is shared money, you said.`, 'marriage');
@@ -4756,7 +4756,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_spending_habit', category: 'marriage',
         title: 'The Shopping Bags Keep Coming',
-        text: `There is another shopping bag by the door, and another parcel on the table. ${spName} has been shopping a lot lately — small things, mostly, but they add up, and the month is not over yet. You have noticed. They have noticed you noticing.`,
+        text: `There is another shopping bag by the door, and another parcel on the table. ${spName} has been shopping a lot lately. Small things, mostly, but they add up, and the month is not over yet. You have noticed. They have noticed you noticing.`,
         choices: [
           { label: 'Talk about a monthly budget together', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Sat down and agreed a monthly budget together.', { affection: 5, trust: 7 });
@@ -4784,9 +4784,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_quit_smoking', category: 'marriage',
         title: `${spName} Wants to Quit Smoking`,
-        text: `${spName} stubs out a cigarette and says it plainly: they want to quit. They have tried before and failed, and this time they want your help — not lectures, just help. They are already irritable at the thought of it.`,
+        text: `${spName} stubs out a cigarette and says it plainly: they want to quit. They have tried before and failed, and this time they want your help. Not lectures, just help. They are already irritable at the thought of it.`,
         choices: [
-          { label: 'Support them — patience, no lectures', effect: (st) => {
+          { label: 'Support them, patience, no lectures', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Supported them quitting smoking, patiently.', { affection: 9, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${spName} decided to quit smoking; you supported them with patience and no lectures.`, 'marriage');
@@ -4811,7 +4811,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_couples_therapy', category: 'marriage',
         title: `${spName} Suggests Talking to Someone`,
-        text: `${spName} says it carefully: maybe the two of you should talk to someone — a counsellor, a few sessions, just to learn how to hear each other again. They say it is not about blame. It is about not drifting further apart.`,
+        text: `${spName} says it carefully: maybe the two of you should talk to someone. A counsellor, a few sessions, just to learn how to hear each other again. They say it is not about blame. It is about not drifting further apart.`,
         choices: [
           { label: `Agree to try it (${formatMoney(session, S.country)} a session)`, effect: (st) => {
               walletMove(st, -session, 'Couples counselling session', 'money');
@@ -4820,7 +4820,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
               recordJournal(st, `${spName} suggested couples counselling; you agreed to try it.`, 'marriage');
           } },
-          { label: 'Refuse — strangers do not belong in a marriage', effect: (st) => {
+          { label: 'Refuse, strangers do not belong in a marriage', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Refused couples counselling.', { affection: -8, trust: -7, resentment: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `${spName} suggested couples counselling and you refused; strangers do not belong in a marriage, you said.`, 'marriage');
@@ -4840,7 +4840,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_chores_row', category: 'marriage',
         title: 'Who Does What Around the House',
-        text: `The row starts over a sink full of dishes and ends with a list of everything each of you has done — and not done — for the last month. ${spName} says they do everything; you say that is not fair; the dishes sit there, unwashed, as evidence.`,
+        text: `The row starts over a sink full of dishes and ends with a list of everything each of you has done. And not done. For the last month. ${spName} says they do everything; you say that is not fair; the dishes sit there, unwashed, as evidence.`,
         choices: [
           { label: 'Do the dishes now, then split the chores fairly', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Did the dishes and agreed a fair split of chores.', { affection: 7, trust: 6, resentment: -5 });
@@ -4868,7 +4868,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'Your Favourite Meal After a Bad Day',
         text: `You come home after a terrible day at work, and the smell hits you before you open the door: ${spName} has cooked your favourite meal, the one that takes hours. They heard about your day from your message this morning, and they did this without being asked.`,
         choices: [
-          { label: 'Thank them properly — it means everything', effect: (st) => {
+          { label: 'Thank them properly, it means everything', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'gift', 'Cooked your favourite meal after a bad day.', { affection: 11, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 5);
@@ -4921,12 +4921,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_forgot_birthday', category: 'marriage',
         title: `${spName} Forgot Your Birthday`,
-        text: `Your birthday has come and gone, and ${spName} did not mention it — not a card, not a cake, not even a "happy birthday" over coffee. They look genuinely horrified when they realise, which somehow makes it both better and worse.`,
+        text: `Your birthday has come and gone, and ${spName} did not mention it, not a card, not a cake, not even a "happy birthday" over coffee. They look genuinely horrified when they realise, which somehow makes it both better and worse.`,
         choices: [
-          { label: 'Forgive them — they clearly feel terrible', effect: (st) => {
+          { label: 'Forgive them, they clearly feel terrible', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Forgave them for forgetting the birthday.', { affection: 6, trust: 6, resentment: -4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `${spName} forgot your birthday; you forgave them — they clearly felt terrible.`, 'marriage');
+              recordJournal(st, `${spName} forgot your birthday; you forgave them, they clearly felt terrible.`, 'marriage');
           } },
           { label: 'Let them feel it for a while', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Let them feel it after forgetting the birthday.', { affection: -6, trust: -4, resentment: 6 });
@@ -4948,15 +4948,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_friends_over', category: 'marriage',
         title: `${spName} Wants Friends Over`,
-        text: `${spName} wants to invite friends over for dinner — a full table, music, the good plates. You love your friends, but the house needs cleaning, the shopping needs doing, and the week is already busy.`,
+        text: `${spName} wants to invite friends over for dinner. A full table, music, the good plates. You love your friends, but the house needs cleaning, the shopping needs doing, and the week is already busy.`,
         choices: [
-          { label: 'Say yes — a full house is a happy house', effect: (st) => {
+          { label: 'Say yes, a full house is a happy house', effect: (st) => {
               walletMove(st, -cost(st, 250), 'Dinner for friends at home', 'money');
               if (p.spouse) rememberDeed(st, p.spouse, 'gift', 'Said yes to friends over for dinner.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `${spName} wanted friends over for dinner; you said yes, and the house was full.`, 'marriage');
           } },
-          { label: 'Say not this week — it is too much', effect: (st) => {
+          { label: 'Say not this week, it is too much', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Said no to friends over for dinner.', { affection: -4, trust: -3, resentment: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${spName} wanted friends over for dinner and you said not this week.`, 'marriage');
@@ -4975,15 +4975,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_asks_ex', category: 'marriage',
         title: `${spName} Asks About Your Past`,
-        text: `Late at night, ${spName} asks about someone from before them — a name they heard from a friend, a story half-told. "Were you serious about them?" they ask. "Do you ever think about them?" The room is very quiet.`,
+        text: `Late at night, ${spName} asks about someone from before them. A name they heard from a friend, a story half-told. "Were you serious about them?" they ask. "Do you ever think about them?" The room is very quiet.`,
         choices: [
-          { label: 'Answer honestly — the past is the past', effect: (st) => {
+          { label: 'Answer honestly, the past is the past', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Answered honestly about their past.', { affection: 5, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.values.integrity = clamp(st.values.integrity + 3);
               recordJournal(st, `${spName} asked about someone from your past; you answered honestly.`, 'marriage');
           } },
-          { label: 'Dodge the question — it does not matter now', effect: (st) => {
+          { label: 'Dodge the question, it does not matter now', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Dodged questions about their past.', { affection: -4, trust: -7, resentment: 4 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${spName} asked about someone from your past and you dodged the question.`, 'marriage');
@@ -5002,9 +5002,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_ex_contacts', category: 'marriage',
         title: `${spName}'s Ex Gets in Touch`,
-        text: `${spName}'s former partner has sent a message out of nowhere — friendly, casual, asking how life is. ${spName} shows you the message themselves, phone held out, watching your face. "I have not replied," they say. "I wanted you to see it first."`,
+        text: `${spName}'s former partner has sent a message out of nowhere. Friendly, casual, asking how life is. ${spName} shows you the message themselves, phone held out, watching your face. "I have not replied," they say. "I wanted you to see it first."`,
         choices: [
-          { label: 'Thank them for showing you — and trust them', effect: (st) => {
+          { label: 'Thank them for showing you, and trust them', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Showed the ex\'s message openly.', { affection: 8, trust: 11 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `${spName}'s former partner got in touch; ${spName} showed you the message before replying. You thanked them and trusted them.`, 'marriage');
@@ -5028,17 +5028,17 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_honeymoon_memory', category: 'marriage',
         title: 'Remembering the Honeymoon',
-        text: `A photo from your honeymoon pops up on your phone — the two of you sunburnt and laughing, somewhere far from home, with no bills and no responsibilities. ${spName} looks at it over your shoulder and says, "We should go back. One day."`,
+        text: `A photo from your honeymoon pops up on your phone. The two of you sunburnt and laughing, somewhere far from home, with no bills and no responsibilities. ${spName} looks at it over your shoulder and says, "We should go back. One day."`,
         choices: [
           { label: 'Promise you will go back one day', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Promised to go back to the honeymoon place one day.', { affection: 7, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `A honeymoon photo popped up; you and ${spName} promised each other you would go back one day.`, 'marriage');
           } },
-          { label: 'Laugh — that life is long gone', effect: (st) => {
+          { label: 'Laugh, that life is long gone', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Laughed off the honeymoon memory.', { affection: -3, trust: -2 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `A honeymoon photo popped up and you laughed — that life is long gone, you said.`, 'marriage');
+              recordJournal(st, `A honeymoon photo popped up and you laughed. That life is long gone, you said.`, 'marriage');
           } },
         ],
       };
@@ -5054,7 +5054,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_adoption', category: 'marriage',
         title: `${spName} Raises Adoption`,
-        text: `${spName} has been reading about adoption — children waiting for a home, the long process, the checks, the waiting lists. "There are children who need a family," they say. "And we could be one." It is not a small idea, and they know it.`,
+        text: `${spName} has been reading about adoption, children waiting for a home, the long process, the checks, the waiting lists. "There are children who need a family," they say. "And we could be one." It is not a small idea, and they know it.`,
         choices: [
           { label: 'Take it seriously and learn about the process', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Took the adoption idea seriously.', { affection: 9, trust: 8 });
@@ -5082,7 +5082,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_parents_money', category: 'marriage',
         title: `${spName}'s Parents Need Money`,
-        text: `${spName}'s parents are short on money this month — a bill, a repair, something they did not plan for. ${spName} asks whether you could help with ${formatMoney(ask, S.country)}. It is your shared money, and it is also their family.`,
+        text: `${spName}'s parents are short on money this month. A bill, a repair, something they did not plan for. ${spName} asks whether you could help with ${formatMoney(ask, S.country)}. It is your shared money, and it is also their family.`,
         choices: [
           { label: `Help them (${formatMoney(ask, S.country)})`, effect: (st) => {
               walletMove(st, -ask, `Help for ${spName}'s parents`, 'money');
@@ -5109,15 +5109,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_study_again', category: 'marriage',
         title: `${spName} Wants to Study Again`,
-        text: `${spName} has found a course — a qualification that could change their career — but it means evening classes for two years, less money coming in, and a lot of late nights. They have the application open on the laptop, waiting for your answer.`,
+        text: `${spName} has found a course, a qualification that could change their career. But it means evening classes for two years, less money coming in, and a lot of late nights. They have the application open on the laptop, waiting for your answer.`,
         choices: [
-          { label: 'Support them — you will manage the money together', effect: (st) => {
+          { label: 'Support them, you will manage the money together', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Supported them going back to study.', { affection: 11, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${spName} wanted to study again for a new qualification; you supported them and said you would manage the money together.`, 'marriage');
           } },
-          { label: 'Say the timing is bad — maybe in a few years', effect: (st) => {
+          { label: 'Say the timing is bad, maybe in a few years', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Said the timing is bad for studying again.', { affection: -7, trust: -5, resentment: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${spName} wanted to study again and you said the timing is bad.`, 'marriage');
@@ -5136,7 +5136,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_driving', category: 'marriage',
         title: `${spName} Wants Driving Lessons`,
-        text: `${spName} has decided it is time to learn to drive. Lessons in your city are not cheap, and they are nervous — but they are tired of depending on buses and on you for every trip across town.`,
+        text: `${spName} has decided it is time to learn to drive. Lessons in your city are not cheap, and they are nervous. But they are tired of depending on buses and on you for every trip across town.`,
         choices: [
           { label: 'Pay for the lessons and encourage them', effect: (st) => {
               walletMove(st, -cost(st, 600), `Driving lessons for ${spName}`, 'money');
@@ -5165,7 +5165,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_flirt_friend', category: 'marriage',
         title: 'A Friend Flirts With Your Spouse',
-        text: `At a gathering, you watch ${frName} flirt openly with ${spName} — lingering compliments, a hand on their arm, a look that lasts too long. ${spName} laughs it off and moves away, but they noticed it too, and so did you.`,
+        text: `At a gathering, you watch ${frName} flirt openly with ${spName}, lingering compliments, a hand on their arm, a look that lasts too long. ${spName} laughs it off and moves away, but they noticed it too, and so did you.`,
         choices: [
           { label: 'Have a quiet word with your friend later', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Had a word with the friend who flirted.', { affection: 6, trust: 8 });
@@ -5173,7 +5173,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `A friend flirted openly with ${spName} at a gathering; you had a quiet word with them later.`, 'marriage');
           } },
-          { label: 'Ignore it — it was probably nothing', effect: (st) => {
+          { label: 'Ignore it, it was probably nothing', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Ignored a friend flirting with them.', { affection: -4, trust: -4, resentment: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `A friend flirted with ${spName} at a gathering and you ignored it.`, 'marriage');
@@ -5193,7 +5193,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_first_word', category: 'children',
         title: `${chName}'s First Word`,
-        text: `Your youngest, ${chName}, has been babbling for weeks — and then, clear as anything, out comes a real word. You freeze. ${p.spouse ? 'Your spouse freezes. ' : ''}Then everyone is talking at once, trying to get them to say it again.`,
+        text: `Your youngest, ${chName}, has been babbling for weeks. And then, clear as anything, out comes a real word. You freeze. ${p.spouse ? 'Your spouse freezes. ' : ''}Then everyone is talking at once, trying to get them to say it again.`,
         choices: [
           { label: 'Cheer, clap, and say it back a hundred times', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
@@ -5219,7 +5219,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_first_school_day', category: 'children',
         title: `${chName}'s First Day of School`,
-        text: `This morning ${chName} puts on a school uniform for the first time, backpack bigger than their back, lunchbox clutched tight. At the school gate in your city they look back at you once — brave, terrified, and very small.`,
+        text: `This morning ${chName} puts on a school uniform for the first time, backpack bigger than their back, lunchbox clutched tight. At the school gate in your city they look back at you once. Brave, terrified, and very small.`,
         choices: [
           { label: 'Walk them in and stay until they settle', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
@@ -5245,14 +5245,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_bad_grades', category: 'children',
         title: `${chName} Brings Home Bad Grades`,
-        text: `${chName} comes home with a report card that is hard to look at — low marks in almost everything, and a note from the teacher asking to meet you. They are waiting for the shouting to start.`,
+        text: `${chName} comes home with a report card that is hard to look at. Low marks in almost everything, and a note from the teacher asking to meet you. They are waiting for the shouting to start.`,
         choices: [
           { label: 'Sit down calmly and work out what is going wrong', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 7); p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.vitals.smarts = clamp(p.child.vitals.smarts + 3); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${chName} brought home bad grades; you sat down calmly and worked out what was going wrong.`, 'children');
           } },
-          { label: 'Shout — and take away their free time until marks improve', effect: (st) => {
+          { label: 'Shout, and take away their free time until marks improve', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 9); p.child.rel.trust = clamp(p.child.rel.trust - 6); p.child.rel.resentment = clamp(p.child.rel.resentment + 9); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 6); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `${chName} brought home bad grades and you shouted, taking away their free time until the marks improve.`, 'children');
@@ -5279,7 +5279,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${chName} Tops the Class`,
         text: `${chName} bursts through the door waving a report card: top marks in the class, and the teacher has written a note saying how proud they are. They are glowing, waiting for you to notice.`,
         choices: [
-          { label: 'Celebrate properly — dinner out, their choice', effect: (st) => {
+          { label: 'Celebrate properly, dinner out, their choice', effect: (st) => {
               walletMove(st, -cost(st, 200), 'Celebration dinner for top marks', 'money');
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 10); p.child.rel.respect = clamp(p.child.rel.respect + 6); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 8); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
@@ -5305,7 +5305,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_wants_bicycle', category: 'children',
         title: `${chName} Wants a Bicycle`,
-        text: `${chName} has been asking for a bicycle for months — every friend has one, they say, and they have even picked the colour. A decent one costs ${formatMoney(bike, S.country)}, and they have been saving their pocket money toward it for weeks.`,
+        text: `${chName} has been asking for a bicycle for months. Every friend has one, they say, and they have even picked the colour. A decent one costs ${formatMoney(bike, S.country)}, and they have been saving their pocket money toward it for weeks.`,
         choices: [
           { label: `Buy the bicycle (${formatMoney(bike, S.country)})`, effect: (st) => {
               walletMove(st, -bike, `Bicycle for ${chName}`, 'money');
@@ -5336,7 +5336,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_wants_phone', category: 'children',
         title: `${chName} Wants a Phone`,
-        text: `${chName} says everyone at school has a phone now, and they are the only one without one. They have a whole speech prepared about safety, homework, and how all their friends' parents said yes. A basic one — a ${phoneItem ? `${phoneItem.brand} ${phoneItem.name}` : 'basic mobile'} from the shop — costs ${formatMoney(phone, S.country)}.`,
+        text: `${chName} says everyone at school has a phone now, and they are the only one without one. They have a whole speech prepared about safety, homework, and how all their friends' parents said yes. A basic one, a ${phoneItem ? `${phoneItem.brand} ${phoneItem.name}` : 'basic mobile'} from the shop, costs ${formatMoney(phone, S.country)}.`,
         choices: [
           { label: `Buy a basic phone with strict rules (${formatMoney(phone, S.country)})`, available: (st) => st.money.cash >= phone, effect: (st) => {
               const res = phoneItem
@@ -5350,7 +5350,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
                 recordJournal(st, `You wanted to buy ${chName} a first phone but could not pay for it (${res.msg}).`, 'children');
               }
           } },
-          { label: 'Say no — they are too young for a phone', effect: (st) => {
+          { label: 'Say no, they are too young for a phone', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 6); p.child.rel.resentment = clamp(p.child.rel.resentment + 6); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 4); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${chName} wanted a phone like everyone at school; you said they are too young.`, 'children');
@@ -5376,7 +5376,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_wants_trainers', category: 'children',
         title: `${chName} Wants the Expensive Trainers`,
-        text: `${chName} has their heart set on a pair of trainers that cost ${formatMoney(shoes, S.country)} — the ones all their friends wear, the ones with the logo. Their current shoes are perfectly fine, which you have pointed out. Twice.`,
+        text: `${chName} has their heart set on a pair of trainers that cost ${formatMoney(shoes, S.country)}, the ones all their friends wear, the ones with the logo. Their current shoes are perfectly fine, which you have pointed out. Twice.`,
         choices: [
           { label: `Buy the trainers (${formatMoney(shoes, S.country)})`, available: (st) => st.money.cash >= shoes, effect: (st) => {
               const res = logoShoes
@@ -5385,7 +5385,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (res.ok) {
                 if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 7); }
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-                recordJournal(st, `You bought ${chName} the expensive trainers they had been begging for — ${logoShoes.brand} ${logoShoes.name} for ${formatMoney(res.priceLocal, st.country)}.`, 'children');
+                recordJournal(st, `You bought ${chName} the expensive trainers they had been begging for, ${logoShoes.brand} ${logoShoes.name} for ${formatMoney(res.priceLocal, st.country)}.`, 'children');
               } else {
                 recordJournal(st, `You wanted the expensive trainers for ${chName} but could not pay for them (${res.msg}).`, 'children');
               }
@@ -5474,15 +5474,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${chName} Refuses to Eat Vegetables`,
         text: `Dinner is on the table and ${chName} has pushed the vegetables to the very edge of the plate, as far from the rest of the food as physics allows. They are not eating them. They have announced this fact with great dignity.`,
         choices: [
-          { label: 'Make it a game — one bite, then a story', effect: (st) => {
+          { label: 'Make it a game, one bite, then a story', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 6); p.child.vitals.health = clamp(p.child.vitals.health + 2); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 3); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              recordJournal(st, `${chName} refused to eat their vegetables, so you turned it into a game — one bite, then a story.`, 'children');
+              recordJournal(st, `${chName} refused to eat their vegetables, so you turned it into a game. One bite, then a story.`, 'children');
           } },
-          { label: 'Insist — no pudding until the plate is clear', effect: (st) => {
+          { label: 'Insist, no pudding until the plate is clear', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 4); p.child.rel.resentment = clamp(p.child.rel.resentment + 5); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 3); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `${chName} refused their vegetables; you insisted — no pudding until the plate is clear.`, 'children');
+              recordJournal(st, `${chName} refused their vegetables; you insisted, no pudding until the plate is clear.`, 'children');
           } },
         ],
       };
@@ -5499,7 +5499,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_draws_wall', category: 'children',
         title: `${chName} Drew on the Wall`,
-        text: `You walk into the living room and stop: ${chName} has drawn a large, colourful mural across the freshly painted wall — a house, a sun, a dog with five legs — in crayon, in permanent marker, and in what appears to be jam. They look very proud of it.`,
+        text: `You walk into the living room and stop: ${chName} has drawn a large, colourful mural across the freshly painted wall. A house, a sun, a dog with five legs. In crayon, in permanent marker, and in what appears to be jam. They look very proud of it.`,
         choices: [
           { label: 'Laugh, photograph it, then repaint together', effect: (st) => {
               walletMove(st, -paint, 'Paint to cover a crayon mural', 'money');
@@ -5507,7 +5507,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `${chName} drew a mural across the living room wall; you photographed it, laughed, and repainted the wall together.`, 'children');
           } },
-          { label: 'Scold them — walls are not paper', effect: (st) => {
+          { label: 'Scold them, walls are not paper', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 7); p.child.rel.trust = clamp(p.child.rel.trust - 5); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 5); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${chName} drew all over the living room wall and you scolded them for it.`, 'children');
@@ -5526,14 +5526,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_where_babies', category: 'children',
         title: `${chName} Asks Where Babies Come From`,
-        text: `In the car, out of nowhere, ${chName} asks where babies come from. They are watching you in the mirror, waiting for a real answer — not a story about a stork, and not a change of subject.`,
+        text: `In the car, out of nowhere, ${chName} asks where babies come from. They are watching you in the mirror, waiting for a real answer. Not a story about a stork, and not a change of subject.`,
         choices: [
           { label: 'Answer honestly, simply, and calmly', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust + 9); p.child.rel.affection = clamp(p.child.rel.affection + 5); p.child.vitals.smarts = clamp(p.child.vitals.smarts + 2); }
               st.skills.charisma = clamp(st.skills.charisma + 3);
               recordJournal(st, `${chName} asked where babies come from, and you answered honestly, simply, and calmly.`, 'children');
           } },
-          { label: 'Dodge it — "Ask your mother/father"', effect: (st) => {
+          { label: 'Dodge it, "Ask your mother/father"', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust - 5); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${chName} asked where babies come from and you dodged the question.`, 'children');
@@ -5552,17 +5552,17 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_wants_pet', category: 'children',
         title: `${chName} Wants a Pet`,
-        text: `${chName} has been begging for a pet for weeks — a cat, a dog, anything with fur. They have drawn up a rota for feeding it, walking it, cleaning up after it, and they promise, absolutely promise, that they will do all of it themselves.`,
+        text: `${chName} has been begging for a pet for weeks. A cat, a dog, anything with fur. They have drawn up a rota for feeding it, walking it, cleaning up after it, and they promise, absolutely promise, that they will do all of it themselves.`,
         choices: [
-          { label: 'Say not yet — a pet is a big responsibility', effect: (st) => {
+          { label: 'Say not yet, a pet is a big responsibility', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 4); p.child.rel.resentment = clamp(p.child.rel.resentment + 4); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 3); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `${chName} begged for a pet; you said not yet — a pet is a big responsibility.`, 'children');
+              recordJournal(st, `${chName} begged for a pet; you said not yet, a pet is a big responsibility.`, 'children');
           } },
-          { label: 'Agree — but only if they keep their promises', effect: (st) => {
+          { label: 'Agree, but only if they keep their promises', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 9); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 8); p.child.rel.respect = clamp(p.child.rel.respect + 4); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              recordJournal(st, `${chName} begged for a pet and you agreed — but only if they keep every promise on their rota.`, 'children');
+              recordJournal(st, `${chName} begged for a pet and you agreed. But only if they keep every promise on their rota.`, 'children');
           } },
         ],
       };
@@ -5578,7 +5578,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_bullied', category: 'children',
         title: `${chName} Is Being Bullied`,
-        text: `${chName} comes home quiet, with a torn bag and a bruise they will not explain. After a long time they tell you: older children at school have been picking on them for weeks — mocking them, taking their things, waiting by the gate.`,
+        text: `${chName} comes home quiet, with a torn bag and a bruise they will not explain. After a long time they tell you: older children at school have been picking on them for weeks. Mocking them, taking their things, waiting by the gate.`,
         choices: [
           { label: 'Go to the school and demand action', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 10); p.child.rel.trust = clamp(p.child.rel.trust + 11); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 3); }
@@ -5590,7 +5590,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${chName} was being bullied at school; you taught them how to stand up for themselves.`, 'children');
           } },
-          { label: 'Tell them to ignore it — bullies get bored', effect: (st) => {
+          { label: 'Tell them to ignore it, bullies get bored', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 8); p.child.rel.trust = clamp(p.child.rel.trust - 9); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 7); p.child.rel.resentment = clamp(p.child.rel.resentment + 8); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${chName} was being bullied at school and you told them to ignore it.`, 'children');
@@ -5609,14 +5609,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_bullied_followup', category: 'children',
         title: 'How Is School Now?',
-        text: `Weeks after ${chName} told you about the bullying, you ask how school is going now. They hesitate — then say it has stopped. The older children leave them alone now. Whether it was the school, or something they did themselves, the gate is no longer a place to fear.`,
+        text: `Weeks after ${chName} told you about the bullying, you ask how school is going now. They hesitate, then say it has stopped. The older children leave them alone now. Whether it was the school, or something they did themselves, the gate is no longer a place to fear.`,
         choices: [
           { label: 'Tell them how proud you are of how they handled it', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 9); p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 6); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `The bullying at school has stopped; you told ${chName} how proud you are of how they handled it.`, 'children');
           } },
-          { label: 'Just nod — it is over, no need to dwell on it', effect: (st) => {
+          { label: 'Just nod, it is over, no need to dwell on it', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 2); p.child.rel.trust = clamp(p.child.rel.trust + 3); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `The bullying has stopped; you nodded and moved on without dwelling on it.`, 'children');
@@ -5635,18 +5635,18 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_bullies_other', category: 'children',
         title: 'The School Calls About Your Child',
-        text: `The school calls: ${chName} has been bullying another child — teasing them in front of the class, taking their things. The teacher is calm but firm. "We need to deal with this together," she says. Your child is waiting at home, dreading your arrival.`,
+        text: `The school calls: ${chName} has been bullying another child, teasing them in front of the class, taking their things. The teacher is calm but firm. "We need to deal with this together," she says. Your child is waiting at home, dreading your arrival.`,
         choices: [
-          { label: 'Talk to them seriously — and make them apologise', effect: (st) => {
+          { label: 'Talk to them seriously, and make them apologise', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust + 5); p.child.rel.respect = clamp(p.child.rel.respect + 6); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 2); }
               st.values.integrity = clamp(st.values.integrity + 4);
               recordJournal(st, `The school called: ${chName} had been bullying another child. You talked to them seriously and made them apologise.`, 'children');
           } },
-          { label: 'Dismiss it — children are children', effect: (st) => {
+          { label: 'Dismiss it, children are children', effect: (st) => {
               if (p.child) { p.child.rel.respect = clamp(p.child.rel.respect - 6); p.child.rel.trust = clamp(p.child.rel.trust - 3); }
               st.values.integrity = clamp(st.values.integrity - 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `The school called about ${chName} bullying another child, and you dismissed it — children are children, you said.`, 'children');
+              recordJournal(st, `The school called about ${chName} bullying another child, and you dismissed it. Children are children, you said.`, 'children');
           } },
         ],
       };
@@ -5662,7 +5662,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_wins_race', category: 'children',
         title: `${chName} Wins the School Race`,
-        text: `At the school sports day, ${chName} wins their race — arms pumping, face set, crossing the line first while the crowd cheers. They scan the stands for you immediately, medal already around their neck, beaming.`,
+        text: `At the school sports day, ${chName} wins their race, arms pumping, face set, crossing the line first while the crowd cheers. They scan the stands for you immediately, medal already around their neck, beaming.`,
         choices: [
           { label: 'Cheer louder than anyone and hug them after', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 10); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 9); }
@@ -5688,7 +5688,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_loses_race', category: 'children',
         title: `${chName} Comes Last`,
-        text: `At the school sports day, ${chName} comes last in their race — well behind, red-faced, fighting tears as the other children celebrate. They walk toward you slowly, staring at the ground, waiting for disappointment.`,
+        text: `At the school sports day, ${chName} comes last in their race, well behind, red-faced, fighting tears as the other children celebrate. They walk toward you slowly, staring at the ground, waiting for disappointment.`,
         choices: [
           { label: 'Hug them and praise the effort, not the result', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 9); p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 4); }
@@ -5713,10 +5713,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const chName = nm(p.child, 'your child');
       return {
         key: 'ev_child_teacher_praise', category: 'children',
-        title: 'A Call From the Teacher — Good News',
-        text: `${chName}'s teacher calls you — not to complain, but to say something rare: your child helped a struggling classmate all term, patiently, without being asked. "You should be proud," she says. "Most children would not bother."`,
+        title: 'A Call From the Teacher: Good News',
+        text: `${chName}'s teacher calls you, not to complain, but to say something rare: your child helped a struggling classmate all term, patiently, without being asked. "You should be proud," she says. "Most children would not bother."`,
         choices: [
-          { label: 'Tell your child you heard — and how proud you are', effect: (st) => {
+          { label: 'Tell your child you heard, and how proud you are', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 9); p.child.rel.respect = clamp(p.child.rel.respect + 7); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 6); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               recordJournal(st, `${chName}'s teacher called to say they had helped a struggling classmate all term; you told them how proud you are.`, 'children');
@@ -5739,8 +5739,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const chName = nm(p.child, 'your child');
       return {
         key: 'ev_child_teacher_trouble', category: 'children',
-        title: 'A Call From the Teacher — Trouble',
-        text: `${chName}'s teacher calls: your child has been disruptive in class for weeks — talking back, skipping homework, distracting others. She asks you to come in for a meeting. Your child is already in their room, door closed.`,
+        title: 'A Call From the Teacher: Trouble',
+        text: `${chName}'s teacher calls: your child has been disruptive in class for weeks. Talking back, skipping homework, distracting others. She asks you to come in for a meeting. Your child is already in their room, door closed.`,
         choices: [
           { label: 'Go to the meeting and face it together', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust + 6); p.child.rel.respect = clamp(p.child.rel.respect + 5); }
@@ -5767,17 +5767,17 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_pocket_money_rise', category: 'children',
         title: `${chName} Asks for More Pocket Money`,
-        text: `${chName} has come with a case: everything costs more now, their friends get more, and the current amount — they have worked it out to the note — is not enough. They have even written the numbers down. It is a surprisingly good argument.`,
+        text: `${chName} has come with a case: everything costs more now, their friends get more, and the current amount. They have worked it out to the note, is not enough. They have even written the numbers down. It is a surprisingly good argument.`,
         choices: [
           { label: `Agree to a small rise (${formatMoney(rise, S.country)} more)`, effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 7); p.child.rel.trust = clamp(p.child.rel.trust + 5); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 4); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${chName} made a case for more pocket money, and you agreed to a small rise.`, 'children');
           } },
-          { label: 'Say no — learn to manage what you have', effect: (st) => {
+          { label: 'Say no, learn to manage what you have', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 4); p.child.rel.resentment = clamp(p.child.rel.resentment + 4); }
               st.skills.financialIq = clamp(st.skills.financialIq + 1);
-              recordJournal(st, `${chName} asked for more pocket money and you said no — learn to manage what you have.`, 'children');
+              recordJournal(st, `${chName} asked for more pocket money and you said no. Learn to manage what you have.`, 'children');
           } },
         ],
       };
@@ -5793,12 +5793,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_spends_all_sweets', category: 'children',
         title: `${chName} Spends Everything on Sweets`,
-        text: `${chName} got their pocket money this morning and has already spent all of it — on sweets, in one shop, in one go. Now they are asking for more, because there is a toy they want, and the money is gone.`,
+        text: `${chName} got their pocket money this morning and has already spent all of it. On sweets, in one shop, in one go. Now they are asking for more, because there is a toy they want, and the money is gone.`,
         choices: [
-          { label: 'No more — the lesson is the point', effect: (st) => {
+          { label: 'No more, the lesson is the point', effect: (st) => {
               if (p.child) { p.child.rel.respect = clamp(p.child.rel.respect + 4); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 3); }
               st.skills.financialIq = clamp(st.skills.financialIq + 1);
-              recordJournal(st, `${chName} spent all their pocket money on sweets in one go and asked for more; you said no — the lesson is the point.`, 'children');
+              recordJournal(st, `${chName} spent all their pocket money on sweets in one go and asked for more; you said no, the lesson is the point.`, 'children');
           } },
           { label: 'Give them a little extra, just this once', effect: (st) => {
               walletMove(st, -cost(st, 30), 'Extra pocket money for child', 'money');
@@ -5819,7 +5819,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_saves_for_toy', category: 'children',
         title: `${chName} Saves for a Toy`,
-        text: `${chName} has been saving pocket money for weeks in a jar on their shelf — coins counted every night, nothing spent — and today they finally have enough for the toy they have wanted all year. They count it out on the table, proud as anything.`,
+        text: `${chName} has been saving pocket money for weeks in a jar on their shelf. Coins counted every night, nothing spent. And today they finally have enough for the toy they have wanted all year. They count it out on the table, proud as anything.`,
         choices: [
           { label: 'Take them to buy it today, and match their savings', effect: (st) => {
               walletMove(st, -cost(st, 100), 'Matched child\'s savings for a toy', 'money');
@@ -5846,17 +5846,17 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_party', category: 'children',
         title: `${chName} Wants to Go to a Party`,
-        text: `${chName} wants to go to a party at night — at a house you do not know, with friends you have only half-met, until late. They say everyone is going, and that you are the only parent who would say no.`,
+        text: `${chName} wants to go to a party at night. At a house you do not know, with friends you have only half-met, until late. They say everyone is going, and that you are the only parent who would say no.`,
         choices: [
-          { label: 'Say yes — with a time to be home and a phone call', effect: (st) => {
+          { label: 'Say yes, with a time to be home and a phone call', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 7); p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 5); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${chName} wanted to go to a party; you said yes, with a time to be home and a phone call.`, 'children');
           } },
-          { label: 'Say no — you do not know the house or the people', effect: (st) => {
+          { label: 'Say no, you do not know the house or the people', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 7); p.child.rel.resentment = clamp(p.child.rel.resentment + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 5); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `${chName} wanted to go to a party and you said no — you do not know the house or the people.`, 'children');
+              recordJournal(st, `${chName} wanted to go to a party and you said no. You do not know the house or the people.`, 'children');
           } },
         ],
       };
@@ -5872,7 +5872,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_party_followup', category: 'children',
         title: 'After the Party, Past Midnight',
-        text: `It is past midnight and ${chName} has just come home from the party — on time, as agreed, smelling of music and other people's perfume. They are buzzing, full of stories, and they actually tell you about the night instead of disappearing upstairs.`,
+        text: `It is past midnight and ${chName} has just come home from the party. On time, as agreed, smelling of music and other people's perfume. They are buzzing, full of stories, and they actually tell you about the night instead of disappearing upstairs.`,
         choices: [
           { label: 'Listen to the stories and thank them for keeping their word', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 8); p.child.rel.trust = clamp(p.child.rel.trust + 9); }
@@ -5880,7 +5880,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
               recordJournal(st, `${chName} came home from the party on time and told you all about the night.`, 'children');
           } },
-          { label: 'Send them straight to bed — it is late', effect: (st) => {
+          { label: 'Send them straight to bed, it is late', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 3); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${chName} came home from the party on time, buzzing with stories, and you sent them straight to bed.`, 'children');
@@ -5899,7 +5899,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_door_slam', category: 'children',
         title: `${chName} Slams the Door`,
-        text: `A row about nothing — a comment about their room, their phone, their attitude — ends with ${chName} storming upstairs and slamming their bedroom door so hard the pictures shake. The house goes silent. You can hear music start behind the door.`,
+        text: `A row about nothing, a comment about their room, their phone, their attitude. Ends with ${chName} storming upstairs and slamming their bedroom door so hard the pictures shake. The house goes silent. You can hear music start behind the door.`,
         choices: [
           { label: 'Give them an hour, then knock gently', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 5); p.child.rel.trust = clamp(p.child.rel.trust + 6); p.child.rel.resentment = clamp(p.child.rel.resentment - 5); }
@@ -5925,12 +5925,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_university', category: 'children',
         title: `${chName} Asks About University`,
-        text: `${chName} sits down with you, serious in a way you rarely see: they want to talk about university — what to study, where to go, whether the family can afford it. They have a list of courses and a list of fears, and they want your honest opinion.`,
+        text: `${chName} sits down with you, serious in a way you rarely see: they want to talk about university. What to study, where to go, whether the family can afford it. They have a list of courses and a list of fears, and they want your honest opinion.`,
         choices: [
-          { label: 'Talk it through properly — courses, costs, all of it', effect: (st) => {
+          { label: 'Talk it through properly, courses, costs, all of it', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 8); p.child.rel.trust = clamp(p.child.rel.trust + 9); p.child.vitals.smarts = clamp(p.child.vitals.smarts + 3); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              recordJournal(st, `${chName} wanted to talk about university; you talked it through properly — courses, costs, all of it.`, 'children');
+              recordJournal(st, `${chName} wanted to talk about university; you talked it through properly, courses, costs, all of it.`, 'children');
           } },
           { label: 'Tell them to study something safe and practical', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 4); p.child.rel.resentment = clamp(p.child.rel.resentment + 5); }
@@ -5951,9 +5951,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_first_job', category: 'children',
         title: `${chName}'s First Weekend Job`,
-        text: `${chName} has got their first job — weekends at a shop in your city, small pay, real hours. They come home from the first shift exhausted and proud, already talking about what they will buy with their first wages.`,
+        text: `${chName} has got their first job, weekends at a shop in your city, small pay, real hours. They come home from the first shift exhausted and proud, already talking about what they will buy with their first wages.`,
         choices: [
-          { label: 'Celebrate it — their first real pay', effect: (st) => {
+          { label: 'Celebrate it, their first real pay', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 7); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `${chName} got their first weekend job at a shop in ${st.city}; you celebrated their first real pay.`, 'children');
@@ -5979,7 +5979,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'Cigarettes in Their Jacket',
         text: `You are hanging up ${chName}'s jacket when a packet of cigarettes falls out of the pocket. They are standing in the doorway, caught, waiting to see what you will do. The packet is half empty.`,
         choices: [
-          { label: 'Talk calmly about health — and ask why they started', effect: (st) => {
+          { label: 'Talk calmly about health, and ask why they started', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.rel.affection = clamp(p.child.rel.affection + 4); p.child.vitals.health = clamp(p.child.vitals.health + 2); }
               st.skills.charisma = clamp(st.skills.charisma + 2);
               recordJournal(st, `You found cigarettes in ${chName}'s jacket; you talked calmly about health and asked why they started.`, 'children');
@@ -6004,7 +6004,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_driving_lessons', category: 'children',
         title: `${chName} Wants Driving Lessons`,
-        text: `${chName} has reached the age for driving lessons and is asking — carefully, because they know what it costs — whether you will pay. Lessons in your city run about ${formatMoney(lessons, S.country)} for a course, and all their friends are already learning.`,
+        text: `${chName} has reached the age for driving lessons and is asking. Carefully, because they know what it costs. Whether you will pay. Lessons in your city run about ${formatMoney(lessons, S.country)} for a course, and all their friends are already learning.`,
         choices: [
           { label: `Pay for the lessons (${formatMoney(lessons, S.country)})`, effect: (st) => {
               walletMove(st, -lessons, `Driving lessons for ${chName}`, 'money');
@@ -6012,7 +6012,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `You paid ${formatMoney(lessons, st.country)} for driving lessons for ${chName}.`, 'children');
           } },
-          { label: 'Split the cost — they pay half from their job', effect: (st) => {
+          { label: 'Split the cost, they pay half from their job', effect: (st) => {
               walletMove(st, -Math.round(lessons / 2), `Half of driving lessons for ${chName}`, 'money');
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 6); p.child.rel.respect = clamp(p.child.rel.respect + 5); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
@@ -6033,7 +6033,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_adult_deposit_help', category: 'children',
         title: `${chName} Asks for Help With a Deposit`,
-        text: `${chName} has found a place of their own and needs a deposit — ${formatMoney(help, S.country)} — to secure it. They have saved what they can, but it is not enough, and the landlord will not wait. They hate asking. They are asking anyway.`,
+        text: `${chName} has found a place of their own and needs a deposit, ${formatMoney(help, S.country)}, to secure it. They have saved what they can, but it is not enough, and the landlord will not wait. They hate asking. They are asking anyway.`,
         choices: [
           { label: `Help with the deposit (${formatMoney(help, S.country)})`, effect: (st) => {
               walletMove(st, -help, `Deposit help for ${chName}`, 'money');
@@ -6041,10 +6041,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `You helped ${chName} with ${formatMoney(help, st.country)} toward the deposit on their first place.`, 'children');
           } },
-          { label: 'Say you cannot — they will have to wait and save', effect: (st) => {
+          { label: 'Say you cannot, they will have to wait and save', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 8); p.child.rel.trust = clamp(p.child.rel.trust - 6); p.child.rel.resentment = clamp(p.child.rel.resentment + 8); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
-              recordJournal(st, `${chName} asked for help with a deposit and you said you cannot — they will have to wait and save.`, 'children');
+              recordJournal(st, `${chName} asked for help with a deposit and you said you cannot. They will have to wait and save.`, 'children');
           } },
         ],
       };
@@ -6070,7 +6070,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${chName} moved out into a place of their own; you helped carry the boxes and hugged them at the door.`, 'children');
           } },
-          { label: 'Let them go with a wave — do not make it a scene', effect: (st) => {
+          { label: 'Let them go with a wave. Do not make it a scene', effect: (st) => {
               if(child){child.leftHome=true;child.householdWith=child.id;}
               if (child) { child.rel.affection = clamp(child.rel.affection + 3); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
@@ -6093,17 +6093,17 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${chName} Asks to Move Back Home`,
         text: `${chName} is at the door with a suitcase: "Could I stay for a while?" They have brought a suitcase.`,
         choices: [
-          { label: 'Welcome them back — home is always home', effect: (st) => {
+          { label: 'Welcome them back, home is always home', effect: (st) => {
               if(child){child.leftHome=false;child.householdWith='player';child.residenceCountry=st.country;child.city=st.city;}
               if (child) { child.rel.affection = clamp(child.rel.affection + 11); child.rel.trust = clamp(child.rel.trust + 9); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${chName} moved back into your household.`, 'children');
           } },
-          { label: 'Say no — they need to stand on their own feet', effect: (st) => {
+          { label: 'Say no, they need to stand on their own feet', effect: (st) => {
               if (child) { child.rel.affection = clamp(child.rel.affection - 11); child.rel.trust = clamp(child.rel.trust - 9); child.rel.resentment = clamp(child.rel.resentment + 11); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
-              recordJournal(st, `${chName} asked to move back home and you said no — they need to stand on their own feet.`, 'children');
+              recordJournal(st, `${chName} asked to move back home and you said no. They need to stand on their own feet.`, 'children');
           } },
         ],
       };
@@ -6119,17 +6119,17 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_adult_engaged', category: 'children',
         title: `${chName} Is Getting Engaged`,
-        text: `${chName} arrives with news they can barely hold in: they are engaged. They show you the ring, tell you how it happened, and ask — with a look that is half excitement and half nerves — what you think of the person they have chosen.`,
+        text: `${chName} arrives with news they can barely hold in: they are engaged. They show you the ring, tell you how it happened, and ask. With a look that is half excitement and half nerves. What you think of the person they have chosen.`,
         choices: [
           { label: 'Embrace them and welcome their partner into the family', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 12); p.child.rel.trust = clamp(p.child.rel.trust + 9); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
               recordJournal(st, `${chName} announced their engagement; you embraced them and welcomed their partner into the family.`, 'children');
           } },
-          { label: 'Ask careful questions — are they sure?', effect: (st) => {
+          { label: 'Ask careful questions, are they sure?', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 4); p.child.rel.trust = clamp(p.child.rel.trust - 3); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `${chName} announced their engagement and you asked careful questions — are they sure?`, 'children');
+              recordJournal(st, `${chName} announced their engagement and you asked careful questions, are they sure?`, 'children');
           } },
         ],
       };
@@ -6145,12 +6145,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_asks_grandparents_far', category: 'children',
         title: `${chName} Asks Why Grandparents Live So Far`,
-        text: `${chName} asks, on a video call with their grandparents, why they live so far away — why the grandparents are on a screen and not in the next room, like their friends' grandparents are. The grandparents smile, but the question hangs in the air after the call ends.`,
+        text: `${chName} asks, on a video call with their grandparents, why they live so far away. Why the grandparents are on a screen and not in the next room, like their friends' grandparents are. The grandparents smile, but the question hangs in the air after the call ends.`,
         choices: [
-          { label: 'Explain honestly — work, life, the choices you made', effect: (st) => {
+          { label: 'Explain honestly, work, life, the choices you made', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.rel.affection = clamp(p.child.rel.affection + 5); p.child.vitals.smarts = clamp(p.child.vitals.smarts + 2); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `${chName} asked why their grandparents live so far away; you explained honestly — work, life, the choices you made.`, 'children');
+              recordJournal(st, `${chName} asked why their grandparents live so far away; you explained honestly, work, life, the choices you made.`, 'children');
           } },
           { label: 'Change the subject quickly', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust - 4); }
@@ -6178,10 +6178,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${chName} was losing your home language; you decided to speak only that language with them at home.`, 'children');
           } },
-          { label: 'Let it go — their future is here, in this language', effect: (st) => {
+          { label: 'Let it go, their future is here, in this language', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 2); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              recordJournal(st, `${chName} was losing your home language, and you let it go — their future is here.`, 'children');
+              recordJournal(st, `${chName} was losing your home language, and you let it go. Their future is here.`, 'children');
           } },
         ],
       };
@@ -6198,7 +6198,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_birthday_party', category: 'children',
         title: `${chName} Wants a Big Birthday Party`,
-        text: `${chName} wants a big birthday party this year — friends, cake, decorations, the works — like the parties their classmates have. It would cost about ${formatMoney(party, S.country)}, and they have already invited half the class in their head.`,
+        text: `${chName} wants a big birthday party this year. Friends, cake, decorations, the works. Like the parties their classmates have. It would cost about ${formatMoney(party, S.country)}, and they have already invited half the class in their head.`,
         choices: [
           { label: `Throw the big party (${formatMoney(party, S.country)})`, effect: (st) => {
               walletMove(st, -party, `Birthday party for ${chName}`, 'money');
@@ -6228,12 +6228,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${chName} Breaks the Vase`,
         text: `There is a crash from the living room: ${chName} has knocked over your favourite vase, and it is in pieces on the floor. They are standing frozen, waiting for the shouting, their eyes already filling with tears.`,
         choices: [
-          { label: 'Say it is only a thing — are you hurt?', effect: (st) => {
+          { label: 'Say it is only a thing, are you hurt?', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 9); p.child.rel.trust = clamp(p.child.rel.trust + 8); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${chName} broke your favourite vase; you said it is only a thing, and asked if they were hurt.`, 'children');
           } },
-          { label: 'Shout — that vase mattered to you', effect: (st) => {
+          { label: 'Shout, that vase mattered to you', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 8); p.child.rel.trust = clamp(p.child.rel.trust - 6); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 6); }
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${chName} broke your favourite vase and you shouted. They cried for an hour.`, 'children');
@@ -6252,7 +6252,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_hides_report', category: 'children',
         title: `${chName} Hid the Report Card`,
-        text: `You find the school report card hidden under ${chName}'s mattress — bad marks, a teacher's note, and a signature line that has been practised in your handwriting. They have been hiding it for a week, hoping you would never ask.`,
+        text: `You find the school report card hidden under ${chName}'s mattress, bad marks, a teacher's note, and a signature line that has been practised in your handwriting. They have been hiding it for a week, hoping you would never ask.`,
         choices: [
           { label: 'Talk about why they felt they had to hide it', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust + 9); p.child.rel.affection = clamp(p.child.rel.affection + 5); }
@@ -6278,14 +6278,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_wants_change_school', category: 'children',
         title: `${chName} Wants to Change Schools`,
-        text: `${chName} says they hate their school — the teachers, the children, all of it — and they want to move. They cannot quite say why, only that every morning feels heavy, and they dread the walk to the gate.`,
+        text: `${chName} says they hate their school, the teachers, the children, all of it. And they want to move. They cannot quite say why, only that every morning feels heavy, and they dread the walk to the gate.`,
         choices: [
           { label: 'Listen properly and visit other schools together', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 9); p.child.rel.trust = clamp(p.child.rel.trust + 9); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 4); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${chName} wanted to change schools; you listened properly and visited other schools together.`, 'children');
           } },
-          { label: 'Tell them to stick it out — every school is the same', effect: (st) => {
+          { label: 'Tell them to stick it out. Every school is the same', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 6); p.child.rel.trust = clamp(p.child.rel.trust - 6); p.child.vitals.happiness = clamp(p.child.vitals.happiness - 5); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${chName} wanted to change schools and you told them to stick it out.`, 'children');
@@ -6307,7 +6307,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${chName} Has a Nightmare`,
         text: `At 3 a.m. ${chName} appears at your bedroom door, small and shaking, holding their blanket: a bad dream, a monster, a dark hallway. They ask, in a whisper, if they can sleep in your bed tonight. Just tonight.`,
         choices: [
-          { label: 'Let them in — they will be small for such a short time', effect: (st) => {
+          { label: 'Let them in, they will be small for such a short time', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 8); p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 4); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.player.vitals.health = clamp(st.player.vitals.health - 1);
@@ -6332,7 +6332,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_friends_parents_divorce', category: 'children',
         title: `${chName} Asks About Divorce`,
-        text: `${chName}'s best friend's parents are getting divorced, and your child has come home with questions — worried, confused, and underneath it all, one question they are scared to ask: could it happen to us?`,
+        text: `${chName}'s best friend's parents are getting divorced, and your child has come home with questions. Worried, confused, and underneath it all, one question they are scared to ask: could it happen to us?`,
         choices: [
           { label: 'Answer honestly and reassure them', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust + 9); p.child.rel.affection = clamp(p.child.rel.affection + 6); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 3); }
@@ -6359,7 +6359,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_learn_instrument', category: 'children',
         title: `${chName} Wants to Learn an Instrument`,
-        text: `${chName} has fallen in love with an instrument — they heard it played at school, and now they practise on an imaginary keyboard at the dinner table. Lessons cost about ${formatMoney(lessons, S.country)} a term, and they would need to practise every day.`,
+        text: `${chName} has fallen in love with an instrument. They heard it played at school, and now they practise on an imaginary keyboard at the dinner table. Lessons cost about ${formatMoney(lessons, S.country)} a term, and they would need to practise every day.`,
         choices: [
           { label: `Sign them up for lessons (${formatMoney(lessons, S.country)} a term)`, effect: (st) => {
               walletMove(st, -lessons, `Music lessons for ${chName}`, 'money');
@@ -6386,12 +6386,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_caught_lying', category: 'children',
         title: `${chName} Lies to You`,
-        text: `You know for certain that ${chName} is lying to you — about where they were, about the homework, about the broken thing. They are looking you in the eye and saying it anyway, and you can see them deciding whether to hold the lie or let it go.`,
+        text: `You know for certain that ${chName} is lying to you, about where they were, about the homework, about the broken thing. They are looking you in the eye and saying it anyway, and you can see them deciding whether to hold the lie or let it go.`,
         choices: [
-          { label: 'Give them a way out — the truth, no shouting', effect: (st) => {
+          { label: 'Give them a way out, the truth, no shouting', effect: (st) => {
               if (p.child) { p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.rel.affection = clamp(p.child.rel.affection + 4); }
               st.values.integrity = clamp(st.values.integrity + 3);
-              recordJournal(st, `${chName} lied to you; you gave them a way out — the truth, no shouting — and they took it.`, 'children');
+              recordJournal(st, `${chName} lied to you; you gave them a way out. The truth, no shouting. And they took it.`, 'children');
           } },
           { label: 'Catch them in it and punish the lie', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 6); p.child.rel.trust = clamp(p.child.rel.trust - 7); p.child.rel.resentment = clamp(p.child.rel.resentment + 6); }
@@ -6442,7 +6442,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_loan_repaid', category: 'friends',
         title: `${frName} Pays You Back`,
-        text: `${frName} turns up with the money you lent them, in cash, counted twice — plus a small gift on top, "for the trouble". They look relieved, and a little proud, to be able to hand it over.`,
+        text: `${frName} turns up with the money you lent them, in cash, counted twice. Plus a small gift on top, "for the trouble". They look relieved, and a little proud, to be able to hand it over.`,
         choices: [
           { label: 'Take it back gladly', effect: (st) => {
               walletMove(st, back, `Loan repaid by ${frName}`, 'money'); settleLoan(st, 'ev_friend_asks_loan', 'repaid');
@@ -6450,7 +6450,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `${frName} paid back the money you had lent them, in full.`, 'friends');
           } },
-          { label: 'Refuse the gift on top — the money is enough', effect: (st) => {
+          { label: 'Refuse the gift on top, the money is enough', effect: (st) => {
               walletMove(st, back, `Loan repaid by ${frName}`, 'money'); settleLoan(st, 'ev_friend_asks_loan', 'repaid');
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Repaid the loan; you refused the extra gift.', { affection: 10, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
@@ -6472,7 +6472,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${frName} Asks You to Stand Beside Them`,
         text: `${frName} asks you the question with a nervous grin: will you be their ${S.player.gender==='f'?'maid of honour':'best man'} at their wedding? It means a speech, a suit or dress, and standing beside them on the biggest day of their life.`,
         choices: [
-          { label: 'Say yes — of course', effect: (st) => {
+          { label: 'Say yes, of course', effect: (st) => {
               if (p.friend) noteSocialContact(st, p.friend);
               if (p.friend) rememberDeed(st, p.friend, 'proud_moment', `Agreed to be ${st.player.gender==='f'?'maid of honour':'best man'}.`, { affection: 12, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
@@ -6500,7 +6500,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_wedding_invite', category: 'friends',
         title: `An Invitation to ${frName}'s Wedding`,
-        text: `An invitation arrives in the post: ${frName} is getting married, and you are invited. The venue is beautiful, the date is set, and there is a small card asking about dietary requirements — this is really happening.`,
+        text: `An invitation arrives in the post: ${frName} is getting married, and you are invited. The venue is beautiful, the date is set, and there is a small card asking about dietary requirements. This is really happening.`,
         choices: [
           { label: `Go, with a proper gift (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Wedding gift for ${frName}`, 'money');
@@ -6528,14 +6528,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_engaged_first', category: 'friends',
         title: `${frName} Tells You First`,
-        text: `${frName} calls you late at night, voice shaking with excitement: they are engaged. You are the first person they have told — before their parents, before anyone. They want you to know before the world does.`,
+        text: `${frName} calls you late at night, voice shaking with excitement: they are engaged. You are the first person they have told. Before their parents, before anyone. They want you to know before the world does.`,
         choices: [
           { label: 'Celebrate with them properly', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'proud_moment', 'Was the first to hear the engagement news.', { affection: 11, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               recordJournal(st, `${frName} called late at night: they are engaged, and you were the first person they told.`, 'friends');
           } },
-          { label: 'Ask if they are sure — it seems fast', effect: (st) => {
+          { label: 'Ask if they are sure, it seems fast', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'insulted', 'Questioned the engagement instead of celebrating.', { affection: -6, trust: -5, resentment: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${frName} told you first that they are engaged, and you asked if they are sure.`, 'friends');
@@ -6554,7 +6554,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_loses_job_depressed', category: 'friends',
         title: `${frName} Has Lost Their Job`,
-        text: `${frName} has lost their job and is taking it badly — not answering messages, not leaving the house, saying they feel like a failure. You have known them long enough to know when "I'm fine" means the opposite.`,
+        text: `${frName} has lost their job and is taking it badly. Not answering messages, not leaving the house, saying they feel like a failure. You have known them long enough to know when "I'm fine" means the opposite.`,
         choices: [
           { label: 'Go round, sit with them, and listen', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Came round and listened after the job loss.', { affection: 12, trust: 11 });
@@ -6567,7 +6567,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${frName} lost their job; you sent a message saying you are there if they need you.`, 'friends');
           } },
-          { label: 'Give them space — they will come round', effect: (st) => {
+          { label: 'Give them space, they will come round', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'neglected', 'Gave them space after the job loss.', { affection: -5, trust: -5, resentment: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} lost their job and you gave them space, assuming they would come round.`, 'friends');
@@ -6586,7 +6586,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_dream_job', category: 'friends',
         title: `${frName} Lands the Dream Job`,
-        text: `${frName} calls you, barely able to speak: they got it — the job they have wanted for years, the one they interviewed for three times, the one they were sure they had lost. They want to celebrate tonight, and you are the first call.`,
+        text: `${frName} calls you, barely able to speak: they got it, the job they have wanted for years, the one they interviewed for three times, the one they were sure they had lost. They want to celebrate tonight, and you are the first call.`,
         choices: [
           { label: 'Take them out to celebrate', effect: (st) => {
               walletMove(st, -cost(st, 250), 'Celebration for friend\'s dream job', 'money');
@@ -6613,7 +6613,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_moves_abroad', category: 'friends',
         title: `${frName} Is Moving Abroad`,
-        text: `${frName} tells you over coffee: they have accepted a job in another country and are leaving in a month. You are happy for them and gutted at the same time — the friendship will not end, but the easy coffees and the late-night calls will.`,
+        text: `${frName} tells you over coffee: they have accepted a job in another country and are leaving in a month. You are happy for them and gutted at the same time. The friendship will not end, but the easy coffees and the late-night calls will.`,
         choices: [
           { label: 'Throw them a proper farewell', effect: (st) => {
               walletMove(st, -cost(st, 200), 'Farewell for a friend moving abroad', 'money');
@@ -6622,10 +6622,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${frName} is moving abroad for work; you threw them a proper farewell.`, 'friends');
           } },
-          { label: 'Say you will keep in touch — and mean it', effect: (st) => {
+          { label: 'Say you will keep in touch, and mean it', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Promised to keep in touch after the move.', { affection: 7, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              recordJournal(st, `${frName} is moving abroad; you promised to keep in touch — and meant it.`, 'friends');
+              recordJournal(st, `${frName} is moving abroad; you promised to keep in touch, and meant it.`, 'friends');
           } },
         ],
       };
@@ -6643,12 +6643,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${frName} Is Moving Back Home`,
         text: `After years abroad, ${frName} is moving back. They call you from the airport, jet-lagged and laughing: they are home, they have missed everything, and they want to meet for coffee tomorrow like no time has passed at all.`,
         choices: [
-          { label: 'Meet them tomorrow — coffee, like old times', effect: (st) => {
+          { label: 'Meet them tomorrow, coffee, like old times', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'visited', 'Met them the day after they moved back.', { affection: 10, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
               recordJournal(st, `${frName} moved back after years abroad; you met for coffee the next day, like old times.`, 'friends');
           } },
-          { label: 'Say you will catch up soon — life is busy', effect: (st) => {
+          { label: 'Say you will catch up soon, life is busy', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'neglected', 'Put off meeting them after they moved back.', { affection: -4, trust: -3, resentment: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} moved back after years abroad and you said you would catch up soon.`, 'friends');
@@ -6667,9 +6667,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_job_referral', category: 'friends',
         title: `${frName} Asks for a Referral`,
-        text: `${frName} has applied for a job at your company and asks if you will refer them. You know their work well — they are good, and the team would like them — but a referral puts your name on the line.`,
+        text: `${frName} has applied for a job at your company and asks if you will refer them. You know their work well, they are good, and the team would like them. But a referral puts your name on the line.`,
         choices: [
-          { label: 'Refer them — you would vouch for their work', effect: (st) => {
+          { label: 'Refer them, you would vouch for their work', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Referred them for a job.', { affection: 10, trust: 10 });
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 60) + 3);
               st.reputation = clamp(st.reputation + 3);
@@ -6703,7 +6703,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         key: 'ev_friend_business_invest', category: 'friends',
         eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Starts a Business`,
-        text: `${frName} has quit their job to start a business — a real plan, real customers already waiting, and a gap in the funding of ${formatMoney(ask, S.country)}. They are offering you a share if you come in now. They believe in this completely. So do you, mostly.`,
+        text: `${frName} has quit their job to start a business. A real plan, real customers already waiting, and a gap in the funding of ${formatMoney(ask, S.country)}. They are offering you a share if you come in now. They believe in this completely. So do you, mostly.`,
         choices: [
           { label: `Invest ${formatMoney(ask, S.country)}`, effect: (st) => {
               walletMove(st, -ask, `Investment in ${frName}'s business`, 'money');
@@ -6740,9 +6740,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
         return {
           key: 'ev_friend_business_invest_l2', category: 'friends',
           title: `${frName}'s Business Is Working`,
-          text: `${frName} shows you the books over coffee: the business is working. The customers who were waiting stayed, and more came. Your ${formatMoney(amount, S.country)} share is worth ${formatMoney(buyout, S.country)} now, and ${frName} can buy you out — or you can stay in for the next year.`,
+          text: `${frName} shows you the books over coffee: the business is working. The customers who were waiting stayed, and more came. Your ${formatMoney(amount, S.country)} share is worth ${formatMoney(buyout, S.country)} now, and ${frName} can buy you out, or you can stay in for the next year.`,
           choices: [
-            { label: `Take the buyout — ${formatMoney(buyout, S.country)}`, effect: (st) => {
+            { label: `Take the buyout, ${formatMoney(buyout, S.country)}`, effect: (st) => {
                 walletMove(st, buyout, `Buyout of the stake in ${frName}'s business`, 'money');
                 settleLoan(st, 'ev_friend_business_invest', 'repaid_with_profit');
                 if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Cashed out of their business with a profit.', { affection: 4, trust: 4 });
@@ -6764,14 +6764,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${frName}'s Business Is Failing`,
         text: `${frName} asks to talk, and it takes them a minute to start. The customers who were waiting did not stay. The business is folding, and ${frName} can return ${formatMoney(recovery, S.country)} of your ${formatMoney(amount, S.country)} from what is left. They look like they have not slept.`,
         choices: [
-          { label: `Take what's left — ${formatMoney(recovery, S.country)}`, effect: (st) => {
+          { label: `Take what's left, ${formatMoney(recovery, S.country)}`, effect: (st) => {
               walletMove(st, recovery, `Partial recovery from ${frName}'s business`, 'money');
               settleLoan(st, 'ev_friend_business_invest', 'partial_recovery');
               if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Took partial recovery when their business folded.', { affection: -2, trust: 2 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${frName}'s business folded; you took back ${formatMoney(recovery, st.country)} of your ${formatMoney(amount, st.country)} stake.`, 'friends');
           } },
-          { label: 'Tell them to keep it — they need it more', effect: (st) => {
+          { label: 'Tell them to keep it, they need it more', effect: (st) => {
               settleLoan(st, 'ev_friend_business_invest', 'written_off');
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Wrote off the stake when their business folded.', { affection: 10, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
@@ -6800,7 +6800,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           title: `${frName} Sells the Business`,
           text: `The second year made the first look small. A bigger company wants ${frName}'s business, and your ${formatMoney(amount, S.country)} stake comes out at ${formatMoney(buyout, S.country)}. ${frName} rings you before the ink is dry, laughing.`,
           choices: [
-            { label: `Take the payout — ${formatMoney(buyout, S.country)}`, effect: (st) => {
+            { label: `Take the payout, ${formatMoney(buyout, S.country)}`, effect: (st) => {
                 walletMove(st, buyout, `Payout from the sale of ${frName}'s business`, 'money');
                 settleLoan(st, 'ev_friend_business_invest', 'repaid_big');
                 if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Rode their business to a sale.', { affection: 6, trust: 6 });
@@ -6813,7 +6813,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_business_invest_l3', category: 'friends',
         title: `${frName}'s Business Closes`,
-        text: `The second year took back the first. ${frName} closes the business, and there is nothing left to divide — your ${formatMoney(amount, S.country)} went with it. They apologise like it was theirs to give back.`,
+        text: `The second year took back the first. ${frName} closes the business, and there is nothing left to divide, your ${formatMoney(amount, S.country)} went with it. They apologise like it was theirs to give back.`,
         choices: [
           { label: 'Tell them it was worth the gamble', effect: (st) => {
               settleLoan(st, 'ev_friend_business_invest', 'lost');
@@ -6836,7 +6836,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_birthday_forgot', category: 'friends',
         title: `You Forgot ${frName}'s Birthday`,
-        text: `You see the photos online — ${frName}'s birthday, a cake, friends gathered — and you were not there, because you forgot. Completely. They have not said anything, which somehow makes it worse.`,
+        text: `You see the photos online, ${frName}'s birthday, a cake, friends gathered. And you were not there, because you forgot. Completely. They have not said anything, which somehow makes it worse.`,
         choices: [
           { label: 'Call now, apologise, and take them out', effect: (st) => {
               walletMove(st, -cost(st, 150), 'Belated birthday dinner for a friend', 'money');
@@ -6865,7 +6865,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_birthday_party', category: 'friends',
         title: `${frName}'s Birthday Party`,
-        text: `${frName} is having a birthday party — a proper one, at their place, with music and food and people you have not seen in years. The invitation says to bring nothing, but you know better than to arrive empty-handed.`,
+        text: `${frName} is having a birthday party, a proper one, at their place, with music and food and people you have not seen in years. The invitation says to bring nothing, but you know better than to arrive empty-handed.`,
         choices: [
           { label: `Go, with a good gift (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Birthday gift for ${frName}`, 'money');
@@ -6892,14 +6892,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_found_online', category: 'friends',
         title: 'An Old Friend Finds You Online',
-        text: `A message arrives from someone you have not spoken to in fifteen years — a school friend, now living in another city, who found you online. "Is this really you?" they write. "Do you remember the time we got in trouble for..." — and suddenly you do remember. All of it.`,
+        text: `A message arrives from someone you have not spoken to in fifteen years. A school friend, now living in another city, who found you online. "Is this really you?" they write. "Do you remember the time we got in trouble for...", and suddenly you do remember. All of it.`,
         choices: [
           { label: 'Reply properly and reconnect', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               st.skills.charisma = clamp(st.skills.charisma + 3);
               recordJournal(st, `An old school friend found you online after fifteen years; you replied properly and reconnected.`, 'friends');
           } },
-          { label: 'Leave it on read — some doors stay closed', effect: (st) => {
+          { label: 'Leave it on read, some doors stay closed', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `An old school friend found you online after fifteen years, and you left the message on read.`, 'friends');
           } },
@@ -6917,7 +6917,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_politics_row', category: 'friends',
         title: 'A Row About Politics',
-        text: `Over dinner, ${frName} says something about politics that you fundamentally disagree with — and instead of letting it go, you answer. The conversation heats up fast, voices rise, and the rest of the table goes quiet.`,
+        text: `Over dinner, ${frName} says something about politics that you fundamentally disagree with. And instead of letting it go, you answer. The conversation heats up fast, voices rise, and the rest of the table goes quiet.`,
         choices: [
           { label: 'Agree to disagree and change the subject', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Agreed to disagree over politics.', { affection: 3, trust: 4 });
@@ -6925,7 +6925,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `You and ${frName} had a row about politics over dinner; you agreed to disagree and changed the subject.`, 'friends');
           } },
-          { label: 'Push it — they need to hear why they are wrong', effect: (st) => {
+          { label: 'Push it, they need to hear why they are wrong', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'insulted', 'Pushed a political row too far.', { affection: -9, trust: -7, resentment: 9 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
@@ -6946,17 +6946,17 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_money_owed_row', category: 'friends',
         title: `${frName} Owes You Money`,
-        text: `${frName} borrowed ${formatMoney(owed, S.country)} from you months ago — for a bill, they said, just until payday. Payday came and went, twice, and they have not mentioned it. You saw them post photos from a night out last week.`,
+        text: `${frName} borrowed ${formatMoney(owed, S.country)} from you months ago, for a bill, they said, just until payday. Payday came and went, twice, and they have not mentioned it. You saw them post photos from a night out last week.`,
         choices: [
           { label: 'Ask for it back, plainly', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'broke_promise', 'Asked plainly for the money back.', { affection: -5, trust: -4, resentment: 6 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${frName} owed you ${formatMoney(owed, st.country)} for months; you asked for it back, plainly.`, 'friends');
           } },
-          { label: 'Let it go — the friendship is worth more', effect: (st) => {
+          { label: 'Let it go, the friendship is worth more', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Forgave a debt of money owed.', { affection: 6, trust: 5, resentment: -5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `${frName} owed you ${formatMoney(owed, st.country)} and you let it go — the friendship is worth more.`, 'friends');
+              recordJournal(st, `${frName} owed you ${formatMoney(owed, st.country)} and you let it go, the friendship is worth more.`, 'friends');
           } },
         ],
       };
@@ -6972,9 +6972,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_stay_over', category: 'friends',
         title: `${frName} Needs a Sofa for the Night`,
-        text: `${frName} calls late: they have missed the last bus, their phone is dying, and they are stranded across town. Could they crash on your sofa tonight? They promise to be gone before you wake up — a promise nobody ever keeps.`,
+        text: `${frName} calls late: they have missed the last bus, their phone is dying, and they are stranded across town. Could they crash on your sofa tonight? They promise to be gone before you wake up. A promise nobody ever keeps.`,
         choices: [
-          { label: 'Say yes — make up the sofa', effect: (st) => {
+          { label: 'Say yes, make up the sofa', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Gave them the sofa for the night.', { affection: 8, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${frName} missed the last bus and needed a sofa for the night; you made it up for them.`, 'friends');
@@ -7000,7 +7000,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         key: 'ev_friend_borrow_car', category: 'friends',
         eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Asks to Borrow Your Car`,
-        text: `${frName} needs to move a wardrobe across town this weekend and asks if they can borrow your car. They promise to bring it back with fuel and in one piece — and they have borrowed it twice before without incident.`,
+        text: `${frName} needs to move a wardrobe across town this weekend and asks if they can borrow your car. They promise to bring it back with fuel and in one piece. And they have borrowed it twice before without incident.`,
         choices: [
           { label: 'Lend them the car', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Lent them the car for the weekend.', { affection: 7, trust: 7 });
@@ -7031,12 +7031,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
         key: 'ev_friend_crashes_car', category: 'friends',
         eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Scratched Your Car`,
-        text: `${frName} brings your car back with a long scratch down the passenger door and a dent you cannot miss. They are already apologising before they have even turned the engine off — it was a narrow street, a parked van, a moment of bad luck.`,
+        text: `${frName} brings your car back with a long scratch down the passenger door and a dent you cannot miss. They are already apologising before they have even turned the engine off. It was a narrow street, a parked van, a moment of bad luck.`,
         choices: [
-          { label: 'Forgive them — accidents happen', effect: (st) => {
+          { label: 'Forgive them, accidents happen', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Forgave the scratch on the car.', { affection: 8, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              recordJournal(st, `${frName} brought your car back with a scratch down the door; you forgave them — accidents happen.`, 'friends');
+              recordJournal(st, `${frName} brought your car back with a scratch down the door; you forgave them, accidents happen.`, 'friends');
           } },
           { label: `Ask them to pay for the repair (${formatMoney(repair, S.country)})`, effect: (st) => {
               walletMove(st, repair, `Car repair paid by ${frName}`, 'money');
@@ -7086,9 +7086,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_holiday_invite', category: 'friends',
         title: `${frName} Invites You on Holiday`,
-        text: `${frName} has found a place by the sea — a few days, a group of friends, sun and long dinners — and they want you to come. Your share would be about ${formatMoney(share, S.country)}, and the dates are sooner than you expected.`,
+        text: `${frName} has found a place by the sea. A few days, a group of friends, sun and long dinners. And they want you to come. Your share would be about ${formatMoney(share, S.country)}, and the dates are sooner than you expected.`,
         choices: [
-          { label: `Say yes — book it (${formatMoney(share, S.country)})`, effect: (st) => {
+          { label: `Say yes, book it (${formatMoney(share, S.country)})`, effect: (st) => {
               walletMove(st, -share, 'Holiday with friends by the sea', 'money');
               if (p.friend) rememberDeed(st, p.friend, 'gift', 'Came on the holiday by the sea.', { affection: 10, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 9);
@@ -7116,7 +7116,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_football_match', category: 'friends',
         title: `${frName} Invites You to the Match`,
-        text: `${frName} has a spare ticket for the big match this weekend and offers it to you first. Your team is playing, the stadium will be full, and the ticket costs ${formatMoney(ticket, S.country)} — face value, no markup, friend's price.`,
+        text: `${frName} has a spare ticket for the big match this weekend and offers it to you first. Your team is playing, the stadium will be full, and the ticket costs ${formatMoney(ticket, S.country)}, face value, no markup, friend's price.`,
         choices: [
           { label: `Take the ticket (${formatMoney(ticket, S.country)})`, effect: (st) => {
               walletMove(st, -ticket, 'Football match ticket', 'money');
@@ -7125,7 +7125,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
               recordJournal(st, `${frName} offered you a spare ticket to the big match; you went together and sang with the crowd.`, 'friends');
           } },
-          { label: 'Pass — you have other plans', effect: (st) => {
+          { label: 'Pass, you have other plans', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'neglected', 'Turned down the match ticket.', { affection: -2, trust: -1 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} offered you a spare ticket to the big match and you passed.`, 'friends');
@@ -7145,24 +7145,24 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_bet_challenge', category: 'friends',
         title: `${frName} Challenges You to a Bet`,
-        text: `${frName} is convinced their team will win this weekend, and they want to bet on it — ${formatMoney(stake, S.country)}, winner takes all, loser cooks dinner. They are grinning like they have already won.`,
+        text: `${frName} is convinced their team will win this weekend, and they want to bet on it, ${formatMoney(stake, S.country)}, winner takes all, loser cooks dinner. They are grinning like they have already won.`,
         choices: [
           { label: `Take the bet (${formatMoney(stake, S.country)})`, effect: (st) => {
               if (chance(st, 0.5)) {
                 walletMove(st, stake, `Won a bet against ${frName}`, 'money');
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
-                recordJournal(st, `You took ${frName}'s bet on the match — and won ${formatMoney(stake, st.country)}.`, 'friends');
+                recordJournal(st, `You took ${frName}'s bet on the match, and won ${formatMoney(stake, st.country)}.`, 'friends');
               } else {
                 walletMove(st, -stake, `Lost a bet to ${frName}`, 'money');
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-                recordJournal(st, `You took ${frName}'s bet on the match — and lost ${formatMoney(stake, st.country)}.`, 'friends');
+                recordJournal(st, `You took ${frName}'s bet on the match, and lost ${formatMoney(stake, st.country)}.`, 'friends');
               }
               if (p.friend) rememberDeed(st, p.friend, 'gift', 'Took a friendly bet on the match.', { affection: 4, trust: 3 });
           } },
-          { label: 'Decline — you do not bet with friends', effect: (st) => {
+          { label: 'Decline, you do not bet with friends', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Declined a bet, keeping friendship clean of money.', { affection: 3, trust: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `${frName} challenged you to a bet on the match and you declined — you do not bet with friends.`, 'friends');
+              recordJournal(st, `${frName} challenged you to a bet on the match and you declined. You do not bet with friends.`, 'friends');
           } },
         ],
       };
@@ -7178,7 +7178,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_divorce_secret', category: 'friends',
         title: `${frName} Tells You a Secret`,
-        text: `${frName} asks you to meet somewhere quiet, then tells you something they have told no one: their marriage is over. The papers are being drawn up, the house will be sold, and they have not told their own family yet. They need you to know — and to say nothing.`,
+        text: `${frName} asks you to meet somewhere quiet, then tells you something they have told no one: their marriage is over. The papers are being drawn up, the house will be sold, and they have not told their own family yet. They need you to know, and to say nothing.`,
         choices: [
           { label: 'Keep the secret and be there for them', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Kept their divorce secret and stood by them.', { affection: 11, trust: 12 });
@@ -7205,15 +7205,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_keeps_secret', category: 'friends',
         title: `${frName} Asks You to Keep a Secret`,
-        text: `${frName} tells you something in confidence — something that would change how people see them if it got out — and makes you promise not to tell anyone. Not your spouse, not your family, no one. The secret is heavy, and now it is yours too.`,
+        text: `${frName} tells you something in confidence, something that would change how people see them if it got out. And makes you promise not to tell anyone. Not your spouse, not your family, no one. The secret is heavy, and now it is yours too.`,
         choices: [
-          { label: 'Keep it — a promise is a promise', effect: (st) => {
+          { label: 'Keep it, a promise is a promise', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Kept a heavy secret, as promised.', { affection: 9, trust: 12 });
               st.values.integrity = clamp(st.values.integrity + 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${frName} told you a secret in confidence; you kept it, as promised.`, 'friends');
           } },
-          { label: 'Tell your spouse — secrets in a marriage are worse', effect: (st) => {
+          { label: 'Tell your spouse, secrets in a marriage are worse', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'broke_promise', 'Told their secret to their spouse.', { affection: -10, trust: -12, resentment: 10 });
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Shared a friend\'s secret honestly.', { affection: 3, trust: 5 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -7233,7 +7233,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_stops_replying', category: 'friends',
         title: `${frName} Has Stopped Replying`,
-        text: `Your messages to ${frName} have gone unanswered for weeks — read, but not replied to. No row, no falling out, nothing you can point to. Just silence, and the growing feeling that you have done something wrong without knowing what.`,
+        text: `Your messages to ${frName} have gone unanswered for weeks, read, but not replied to. No row, no falling out, nothing you can point to. Just silence, and the growing feeling that you have done something wrong without knowing what.`,
         choices: [
           { label: 'Go and knock on their door', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Came to the door after weeks of silence.', { affection: 8, trust: 8 });
@@ -7246,7 +7246,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${frName} stopped replying; you asked them directly what is wrong.`, 'friends');
           } },
-          { label: 'Let it go — if they wanted to talk, they would', effect: (st) => {
+          { label: 'Let it go, if they wanted to talk, they would', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'neglected', 'Let the friendship go silent.', { affection: -8, trust: -7, resentment: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `${frName} stopped replying to your messages and you let it go.`, 'friends');
@@ -7267,11 +7267,11 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${frName} Apologises`,
         text: `${frName} turns up at your door with coffee and an apology: the row got out of hand, they said things they did not mean, and the friendship matters more than being right. They look embarrassed, and hopeful, all at once.`,
         choices: [
-          { label: 'Accept it — the friendship matters more', effect: (st) => {
+          { label: 'Accept it, the friendship matters more', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Accepted the apology after the row.', { affection: 10, trust: 9, resentment: -9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
-              recordJournal(st, `${frName} came to apologise after the row; you accepted it — the friendship matters more.`, 'friends');
+              recordJournal(st, `${frName} came to apologise after the row; you accepted it, the friendship matters more.`, 'friends');
           } },
           { label: 'Accept, but keep your distance for a while', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Accepted the apology, but kept distance.', { affection: 4, trust: 4, resentment: -3 });
@@ -7292,7 +7292,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_childhood_visit', category: 'friends',
         title: 'A Childhood Friend Turns Up',
-        text: `There is a knock at the door, and standing there is a friend from your childhood — someone you have not seen in years, in town for one night only, who looked up your address on a whim. They are older, greyer, and exactly the same when they grin.`,
+        text: `There is a knock at the door, and standing there is a friend from your childhood. Someone you have not seen in years, in town for one night only, who looked up your address on a whim. They are older, greyer, and exactly the same when they grin.`,
         choices: [
           { label: 'Spend the whole evening catching up', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'visited', 'Spent the whole evening catching up after years apart.', { affection: 11, trust: 8 });
@@ -7300,7 +7300,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
               recordJournal(st, `A childhood friend turned up at your door after years apart; you spent the whole evening catching up.`, 'friends');
           } },
-          { label: 'Chat briefly — you have an early start', effect: (st) => {
+          { label: 'Chat briefly, you have an early start', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'visited', 'Chatted briefly at the door.', { affection: 3, trust: 2 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `A childhood friend turned up after years apart; you chatted briefly at the door.`, 'friends');
@@ -7319,7 +7319,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_help_moving', category: 'friends',
         title: `${frName} Is Moving House`,
-        text: `${frName} is moving house this weekend and needs hands — boxes, a sofa down three flights of stairs, a van that is smaller than they thought. They ask if you will help. It is your only day off this week.`,
+        text: `${frName} is moving house this weekend and needs hands. Boxes, a sofa down three flights of stairs, a van that is smaller than they thought. They ask if you will help. It is your only day off this week.`,
         choices: [
           { label: 'Give up your day off and help', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Gave up a day off to help them move house.', { affection: 11, trust: 10 });
@@ -7328,7 +7328,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${frName} was moving house; you gave up your day off and helped carry everything.`, 'friends');
           } },
-          { label: 'Say you cannot — your weekend is already gone', effect: (st) => {
+          { label: 'Say you cannot, your weekend is already gone', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Would not help them move house.', { affection: -6, trust: -5, resentment: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} asked for help moving house and you said you cannot.`, 'friends');
@@ -7347,18 +7347,18 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_parent_dies', category: 'friends',
         title: `${frName} Loses a Parent`,
-        text: `${frName} calls you, voice hollow: their father has died. The funeral is in three days, and they are the one holding the family together — making calls, signing papers, being strong for their mother while falling apart inside.`,
+        text: `${frName} calls you, voice hollow: their father has died. The funeral is in three days, and they are the one holding the family together. Making calls, signing papers, being strong for their mother while falling apart inside.`,
         choices: [
           { label: 'Go to the funeral and stand beside them', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Came to the funeral and stood beside them.', { affection: 13, trust: 12 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${frName}'s father died; you went to the funeral and stood beside them.`, 'friends');
           } },
-          { label: 'Help with the practical things — food, calls, driving', effect: (st) => {
+          { label: 'Help with the practical things, food, calls, driving', effect: (st) => {
               walletMove(st, -cost(st, 200), 'Food and help for a grieving friend\'s family', 'money');
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Helped with the practical things after the death.', { affection: 12, trust: 11 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `${frName}'s father died; you helped with the practical things — food, calls, driving.`, 'friends');
+              recordJournal(st, `${frName}'s father died; you helped with the practical things, food, calls, driving.`, 'friends');
           } },
           { label: 'Send condolences and keep your distance', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'neglected', 'Sent condolences and kept distance after the death.', { affection: -7, trust: -6, resentment: 6 });
@@ -7407,15 +7407,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_godparent', category: 'friends',
         title: `${frName} Asks You to Be Godparent`,
-        text: `${frName} asks you, formally, over dinner: will you be godparent to their child? It is an honour, and a responsibility — someone the child can turn to, someone who will be there for the big moments and the ordinary ones.`,
+        text: `${frName} asks you, formally, over dinner: will you be godparent to their child? It is an honour, and a responsibility. Someone the child can turn to, someone who will be there for the big moments and the ordinary ones.`,
         choices: [
-          { label: 'Accept — it is an honour', effect: (st) => {
+          { label: 'Accept, it is an honour', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'proud_moment', 'Accepted being godparent to their child.', { affection: 12, trust: 11 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               st.values.familyDevotion = clamp(st.values.familyDevotion + 3);
               recordJournal(st, `${frName} asked you to be godparent to their child, and you accepted.`, 'friends');
           } },
-          { label: 'Decline gently — you are not ready for that role', effect: (st) => {
+          { label: 'Decline gently, you are not ready for that role', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Declined being godparent.', { affection: -7, trust: -6, resentment: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${frName} asked you to be godparent to their child and you declined, gently.`, 'friends');
@@ -7435,7 +7435,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_business_fails', category: 'friends',
         title: `${frName}'s Business Fails`,
-        text: `${frName}'s business has failed. The shop is closing, the debts are real, and they have lost not just money but the thing they built their days around for years. They are ashamed to tell people — but they told you.`,
+        text: `${frName}'s business has failed. The shop is closing, the debts are real, and they have lost not just money but the thing they built their days around for years. They are ashamed to tell people. But they told you.`,
         choices: [
           { label: `Help with ${formatMoney(help, S.country)} to cover the worst bills`, effect: (st) => {
               walletMove(st, -help, `Help for ${frName} after business failure`, 'money');
@@ -7474,7 +7474,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         key: 'ev_friend_borrows_disappears', category: 'friends',
         eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Needs to Borrow Money`,
-        text: `${frName} is at your door with an emergency and no one else to ask: ${formatMoney(loan, S.country)}, paid back in a month, they promise. You have known them long enough to want to say yes — and long enough to wonder.`,
+        text: `${frName} is at your door with an emergency and no one else to ask: ${formatMoney(loan, S.country)}, paid back in a month, they promise. You have known them long enough to want to say yes. And long enough to wonder.`,
         choices: [
           { label: `Lend the ${formatMoney(loan, S.country)}`, effect: (st) => {
               walletMove(st, -loan, `Loan to ${frName}`, 'money');
@@ -7482,7 +7482,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `You lent ${frName} ${formatMoney(loan, st.country)} for an emergency; they promised it back within a month.`, 'friends');
           } },
-          { label: 'Refuse — it is too much to risk', effect: (st) => {
+          { label: 'Refuse, it is too much to risk', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Refused them an emergency loan.', { affection: -5, trust: -4, resentment: 4 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${frName} asked to borrow ${formatMoney(loan, st.country)} for an emergency and you refused.`, 'friends');
@@ -7514,7 +7514,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `${frName} borrowed ${formatMoney(amount, st.country)} and vanished; you wrote off the money and the friendship.`, 'friends');
           } },
-          { label: 'Keep trying to reach them — something might be wrong', effect: (st) => {
+          { label: 'Keep trying to reach them, something might be wrong', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Kept trying to reach them after they vanished.', { affection: 3, trust: 4 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${frName} vanished owing you ${formatMoney(amount, st.country)}; you kept trying to reach them, worried something was wrong.`, 'friends');
@@ -7538,7 +7538,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         key: 'ev_friend_disappears_resurface', category: 'friends',
         eventParticipantIds: p.friend ? { friend: p.friend.id } : {},
         title: `${frName} Resurfaces`,
-        text: `Out of nowhere, ${frName} is standing at your door — thinner, older, and ashamed. They apologise for disappearing: things fell apart, they were too embarrassed to face you, and they have come to pay back the ${formatMoney(owed, S.country)} they owe you. Every note of it.`,
+        text: `Out of nowhere, ${frName} is standing at your door, thinner, older, and ashamed. They apologise for disappearing: things fell apart, they were too embarrassed to face you, and they have come to pay back the ${formatMoney(owed, S.country)} they owe you. Every note of it.`,
         choices: [
           { label: 'Take the money and forgive them', effect: (st) => {
               walletMove(st, owed, `Loan repaid by ${frName}`, 'money');
@@ -7547,13 +7547,13 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `${frName} resurfaced after a year away and paid back the ${formatMoney(owed, st.country)} they owed you. You forgave them.`, 'friends');
           } },
-          { label: 'Refuse the money — the friendship is what mattered', effect: (st) => {
+          { label: 'Refuse the money, the friendship is what mattered', effect: (st) => {
               settleLoan(st, 'ev_friend_borrows_disappears', 'forgiven');
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Came back to repay; you refused the money.', { affection: 13, trust: 12, resentment: -12 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
-              recordJournal(st, `${frName} resurfaced to repay what they owed; you refused the money — the friendship is what mattered.`, 'friends');
+              recordJournal(st, `${frName} resurfaced to repay what they owed; you refused the money, the friendship is what mattered.`, 'friends');
           } },
-          { label: 'Tell them it is too late — the friendship is over', effect: (st) => {
+          { label: 'Tell them it is too late. The friendship is over', effect: (st) => {
               walletMove(st, owed, `Loan repaid by ${frName}`, 'money');
               settleLoan(st, 'ev_friend_borrows_disappears', 'repaid_too_late');
               if (p.friend) rememberDeed(st, p.friend, 'broke_promise', 'Came back too late; the friendship is over.', { affection: -10, trust: -8, resentment: 8 });
@@ -7574,15 +7574,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_introduces_someone', category: 'friends',
         title: `${frName} Wants to Set You Up`,
-        text: `${frName} has someone in mind for you — a friend of theirs, kind, funny, single — and they want to arrange a dinner, just the four of you, "no pressure". They have been planning this for weeks, and they are very pleased with themselves.`,
+        text: `${frName} has someone in mind for you. A friend of theirs, kind, funny, single. And they want to arrange a dinner, just the four of you, "no pressure". They have been planning this for weeks, and they are very pleased with themselves.`,
         choices: [
-          { label: 'Say yes — what is the worst that could happen?', effect: (st) => {
+          { label: 'Say yes, what is the worst that could happen?', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Agreed to be set up on a date.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               st.skills.charisma = clamp(st.skills.charisma + 2);
               recordJournal(st, `${frName} wanted to set you up with a friend of theirs; you said yes to dinner.`, 'friends');
           } },
-          { label: 'Say no — you are not looking right now', effect: (st) => {
+          { label: 'Say no, you are not looking right now', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'neglected', 'Refused to be set up.', { affection: -2, trust: -1 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} wanted to set you up with someone and you said you are not looking right now.`, 'friends');
@@ -7603,9 +7603,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_new_restaurant', category: 'friends',
         title: `${frName} Found a New Restaurant`,
-        text: `${frName} is raving about a new restaurant in your city — small, crowded, no booking, and the best food they have had in years. They want to take you there this weekend, before everyone else discovers it.`,
+        text: `${frName} is raving about a new restaurant in your city. Small, crowded, no booking, and the best food they have had in years. They want to take you there this weekend, before everyone else discovers it.`,
         choices: [
-          { label: `Go — dinner on you this time (${formatMoney(meal, S.country)})`, effect: (st) => {
+          { label: `Go, dinner on you this time (${formatMoney(meal, S.country)})`, effect: (st) => {
               walletMove(st, -meal, 'Dinner at a new restaurant with a friend', 'money');
               if (p.friend) rememberDeed(st, p.friend, 'gift', 'Went to the new restaurant together.', { affection: 7, trust: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
@@ -7631,7 +7631,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_join_gym', category: 'friends',
         title: `${frName} Wants a Gym Partner`,
-        text: `${frName} has joined a gym and wants you to join too — a training partner, someone to keep them honest on the days they want to quit. The membership is ${formatMoney(month, S.country)} a month, and they have already told the gym you are coming.`,
+        text: `${frName} has joined a gym and wants you to join too. A training partner, someone to keep them honest on the days they want to quit. The membership is ${formatMoney(month, S.country)} a month, and they have already told the gym you are coming.`,
         choices: [
           { label: `Join with them (${formatMoney(month, S.country)}/month)`, effect: (st) => {
               walletMove(st, -month, 'Gym membership with a friend', 'money');
@@ -7640,7 +7640,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.skills.fitness = clamp(st.skills.fitness + 6);
               recordJournal(st, `You joined the gym with ${frName} as their training partner.`, 'friends');
           } },
-          { label: 'Decline — the gym is not for you', effect: (st) => {
+          { label: 'Decline, the gym is not for you', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'neglected', 'Declined to join the gym.', { affection: -3, trust: -2 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} wanted you to join the gym as their training partner and you declined.`, 'friends');
@@ -7659,9 +7659,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_embarrassing_photo', category: 'friends',
         title: `${frName} Posted an Embarrassing Photo of You`,
-        text: `${frName} has posted a photo of you online from last night — mid-laugh, eyes half closed, hair everywhere — and it already has dozens of likes and comments. ${S.career?.employed && S.career?.job ? 'Your colleagues have seen it. ' : ''}Your family has seen it. It is, objectively, a terrible photo.`,
+        text: `${frName} has posted a photo of you online from last night. Mid-laugh, eyes half closed, hair everywhere. And it already has dozens of likes and comments. ${S.career?.employed && S.career?.job ? 'Your colleagues have seen it. ' : ''}Your family has seen it. It is, objectively, a terrible photo.`,
         choices: [
-          { label: 'Laugh it off — it is actually funny', effect: (st) => {
+          { label: 'Laugh it off, it is actually funny', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'gift', 'Laughed off the embarrassing photo.', { affection: 6, trust: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.reputation = clamp(st.reputation - 1);
@@ -7688,7 +7688,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_airport_lift', category: 'friends',
         title: `${frName} Needs a Lift to the Airport`,
-        text: `${frName} has a flight at dawn and asks if you will drive them to the airport. It means getting up at 4 a.m., in the dark, in the cold — and they know it, which is why they are asking so sweetly.`,
+        text: `${frName} has a flight at dawn and asks if you will drive them to the airport. It means getting up at 4 a.m., in the dark, in the cold. And they know it, which is why they are asking so sweetly.`,
         choices: [
           { label: 'Set the alarm for 4 a.m. and do it', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Drove them to the airport at dawn.', { affection: 9, trust: 8 });
@@ -7696,7 +7696,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You got up at 4 a.m. to drive ${frName} to the airport for a dawn flight.`, 'friends');
           } },
-          { label: 'Tell them to take a taxi — 4 a.m. is too early', effect: (st) => {
+          { label: 'Tell them to take a taxi, 4 a.m. is too early', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Would not drive them to the airport.', { affection: -4, trust: -3, resentment: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} asked for a lift to the airport at dawn and you told them to take a taxi.`, 'friends');
@@ -7724,7 +7724,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_loan_repaid_l2', category: 'family',
         title: `${dadName} Wants You in the Shop`,
-        text: `The shop is doing better than it has in years, and ${dadName} has an idea: he wants to expand into the empty unit next door, and he wants you in on it — a share of the shop, your name over the door with his, the money you once lent him turned into something that lasts.`,
+        text: `The shop is doing better than it has in years, and ${dadName} has an idea: he wants to expand into the empty unit next door, and he wants you in on it. A share of the shop, your name over the door with his, the money you once lent him turned into something that lasts.`,
         choices: [
           { label: `Put in ${formatMoney(invest, S.country)} for a share of the shop`, effect: (st) => {
               walletMove(st, -invest, `Share in ${dadName}'s shop`, 'money');
@@ -7740,7 +7740,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: 'Say the shop is his, not yours', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'refused_help', 'Would not join the shop expansion.', { affection: -4, trust: -3, resentment: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `Your father asked you to buy into the shop expansion and you said no — the shop is his, not yours.`, 'family');
+              recordJournal(st, `Your father asked you to buy into the shop expansion and you said no. The shop is his, not yours.`, 'family');
           } },
         ],
       };
@@ -7756,7 +7756,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_loan_unpaid_l2', category: 'family',
         title: 'The Silence at Family Meals',
-        text: `${dadName} has stopped coming to family meals. He says the shop keeps him late, but your mother says he is embarrassed — the unpaid loan sits between you at every table, even when he is not there.`,
+        text: `${dadName} has stopped coming to family meals. He says the shop keeps him late, but your mother says he is embarrassed. The unpaid loan sits between you at every table, even when he is not there.`,
         choices: [
           { label: 'Go to the shop and clear the air with him', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'supported_crisis', 'Cleared the air about the unpaid loan.', { affection: 10, trust: 6, resentment: -10 });
@@ -7769,7 +7769,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.dad) rememberDeed(st, p.dad, 'supported_crisis', 'Let mother mediate about the loan.', { affection: 3, resentment: -4 });
               recordJournal(st, `You asked your mother to talk to your father about the unpaid loan.`, 'family');
           } },
-          { label: 'Leave it — he will come round on his own', effect: (st) => {
+          { label: 'Leave it, he will come round on his own', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'neglected', 'Left the silence about the loan to fester.', { affection: -6, trust: -4, resentment: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `Your father stopped coming to family meals over the unpaid loan, and you left it alone.`, 'family');
@@ -7789,7 +7789,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_health_followup_l2', category: 'family',
         title: 'A Year After the Warning',
-        text: `It has been a year since the doctors warned ${dadName} to change how he lives. Some of it stuck — he walks in the mornings now${p.mom ? ', and your mother watches his plate like a guard' : ''}. Some of it did not, and he still works too late and eats whatever is put in front of him.`,
+        text: `It has been a year since the doctors warned ${dadName} to change how he lives. Some of it stuck, he walks in the mornings now${p.mom ? ', and your mother watches his plate like a guard' : ''}. Some of it did not, and he still works too late and eats whatever is put in front of him.`,
         choices: [
           { label: `Pay for a full check-up to see where he stands (${formatMoney(checkup, S.country)})`, effect: (st) => {
               walletMove(st, -checkup, `Full check-up for ${dadName}`, 'money');
@@ -7802,10 +7802,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.health = clamp(st.player.vitals.health + 2);
               recordJournal(st, `You started walking with your father every week, a year after the doctors warned him.`, 'family');
           } },
-          { label: 'Leave him to it — he is a grown man', effect: (st) => {
+          { label: 'Leave him to it, he is a grown man', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'neglected', 'Left him to the health warning alone.', { affection: -4, trust: -3 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `A year after the doctors warned your father, you left him to it — he is a grown man, you said.`, 'family');
+              recordJournal(st, `A year after the doctors warned your father, you left him to it. He is a grown man, you said.`, 'family');
           } },
         ],
       };
@@ -7823,7 +7823,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_wedding_l2', category: 'family',
         title: `${sibName} Needs a Deposit`,
-        text: `A year into married life, ${sibName} calls with a plan: a small flat has come up near the family, and the deposit is just out of reach. They are asking the family to help — and they are asking you first.`,
+        text: `A year into married life, ${sibName} calls with a plan: a small flat has come up near the family, and the deposit is just out of reach. They are asking the family to help. And they are asking you first.`,
         choices: [
           { label: `Help with the full deposit (${formatMoney(deposit, S.country)})`, effect: (st) => {
               walletMove(st, -deposit, `Deposit help for ${sibName}'s flat`, 'money');
@@ -7836,7 +7836,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.sib) rememberDeed(st, p.sib, 'helped_money', 'Paid half the flat deposit.', { affection: 7, trust: 6 });
               recordJournal(st, `You paid half the deposit on ${sibName}'s first flat and asked them to save the rest.`, 'family');
           } },
-          { label: 'Say you cannot — the money is not there', effect: (st) => {
+          { label: 'Say you cannot, the money is not there', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Could not help with the flat deposit.', { affection: -6, trust: -5, resentment: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${sibName} asked for help with a flat deposit and you had to say you could not.`, 'family');
@@ -7856,7 +7856,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_recovery_l2', category: 'family',
         title: `${momName} Is Overdoing It Again`,
-        text: `${momName} is back on her feet — and back to doing everything: the cooking, the cleaning, the stairs taken two at a time. The doctor's list is still on the fridge, and she is ignoring most of it.`,
+        text: `${momName} is back on her feet, and back to doing everything: the cooking, the cleaning, the stairs taken two at a time. The doctor's list is still on the fridge, and she is ignoring most of it.`,
         choices: [
           { label: `Pay for help at home twice a week (${formatMoney(help, S.country)})`, effect: (st) => {
               walletMove(st, -help, `Home help for ${momName}`, 'money');
@@ -7891,9 +7891,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_money_never_back_l2', category: 'family',
         title: `${sibName} Asks Again`,
-        text: `${sibName} is asking to borrow money again — the same amount, the same easy smile, no mention of the last loan, which never came back. They say this time is different. They said that last time too.`,
+        text: `${sibName} is asking to borrow money again. The same amount, the same easy smile, no mention of the last loan, which never came back. They say this time is different. They said that last time too.`,
         choices: [
-          { label: 'Refuse plainly — the last loan is still unpaid', effect: (st) => {
+          { label: 'Refuse plainly, the last loan is still unpaid', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Refused a second loan while the first is unpaid.', { affection: -8, trust: -6, resentment: 10 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${sibName} asked to borrow money again while the last loan is still unpaid, and you refused plainly.`, 'family');
@@ -7923,9 +7923,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_baby_question_followup_l2', category: 'marriage',
         title: `${spName} Wants a Decision`,
-        text: `${spName} has stopped asking around the question. They want a decision — not someday, but now: are you trying for a baby, or are you waiting? They say they can live with either answer, but not with another year of not knowing.`,
+        text: `${spName} has stopped asking around the question. They want a decision, not someday, but now: are you trying for a baby, or are you waiting? They say they can live with either answer, but not with another year of not knowing.`,
         choices: [
-          { label: 'Agree — you will try for a baby', effect: (st) => {
+          { label: 'Agree, you will try for a baby', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to try for a baby.', { affection: 12, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -7934,7 +7934,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: 'Agree to wait one more year, and mean it', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to wait one more year, and meant it.', { affection: 6, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `You and ${spName} agreed to wait one more year before trying for a baby — and you meant it.`, 'marriage');
+              recordJournal(st, `You and ${spName} agreed to wait one more year before trying for a baby. And you meant it.`, 'marriage');
           } },
           { label: 'Say you are not ready and you do not know when you will be', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'broke_promise', 'Said they are not ready, with no date in sight.', { affection: -10, trust: -6, resentment: 8 });
@@ -7964,7 +7964,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `After the row about money, you and ${spName} sat down and made a joint budget you both agreed on.`, 'marriage');
           } },
-          { label: 'Agree a simple rule — no big spending without telling each other', effect: (st) => {
+          { label: 'Agree a simple rule, no big spending without telling each other', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed a rule: no big spending without telling each other.', { affection: 6, trust: 8 });
               recordJournal(st, `You and ${spName} agreed a simple money rule after the row: no big spending without telling each other.`, 'marriage');
           } },
@@ -7987,9 +7987,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_bullied_followup_l2', category: 'children',
         title: `${chName} Stands Up for Someone Else`,
-        text: `${chName} comes home with a story: another child was being picked on at school, and this time ${chName} was the one who stepped in. They are proud — and a little scared of what happens tomorrow.`,
+        text: `${chName} comes home with a story: another child was being picked on at school, and this time ${chName} was the one who stepped in. They are proud, and a little scared of what happens tomorrow.`,
         choices: [
-          { label: 'Tell them you are proud — that is what courage looks like', effect: (st) => {
+          { label: 'Tell them you are proud, that is what courage looks like', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 10); p.child.rel.trust = clamp(p.child.rel.trust + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 6); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `${chName} stood up for another child being picked on at school, and you told them how proud you are.`, 'children');
@@ -8031,9 +8031,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You let ${chName} go on the weekend trip with friends and paid for their share.`, 'children');
           } },
-          { label: 'Refuse both — not yet', effect: (st) => {
+          { label: 'Refuse both, not yet', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection - 8); p.child.rel.trust = clamp(p.child.rel.trust - 6); p.child.rel.resentment = clamp(p.child.rel.resentment + 6); }
-              recordJournal(st, `You refused ${chName} both the later curfew and the weekend trip — not yet, you said.`, 'children');
+              recordJournal(st, `You refused ${chName} both the later curfew and the weekend trip. Not yet, you said.`, 'children');
           } },
         ],
       };
@@ -8050,7 +8050,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_loan_repaid_l2', category: 'friends',
         title: `${frName} Asks You to Vouch for Them`,
-        text: `${frName} has found a flat they want, and the landlord wants a guarantor — someone with a steady income to sign that the rent will be paid. They are asking you, because you are the person they trust most.`,
+        text: `${frName} has found a flat they want, and the landlord wants a guarantor. Someone with a steady income to sign that the rent will be paid. They are asking you, because you are the person they trust most.`,
         choices: [
           { label: 'Sign as their guarantor', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Signed as their guarantor for a flat.', { affection: 10, trust: 12 });
@@ -8092,10 +8092,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Paid the full repair bill.', { affection: -2, trust: 2 });
               recordJournal(st, `${frName} paid the full repair bill for the car they scratched.`, 'friends');
           } },
-          { label: `Split it — friends share the bad luck (${formatMoney(half, S.country)} from them)`, effect: (st) => {
+          { label: `Split it, friends share the bad luck (${formatMoney(half, S.country)} from them)`, effect: (st) => {
               walletMove(st, half, `Half the car repair paid by ${frName}`, 'money');
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Split the repair bill.', { affection: 6, trust: 6 });
-              recordJournal(st, `You split the car repair bill with ${frName} — friends share the bad luck.`, 'friends');
+              recordJournal(st, `You split the car repair bill with ${frName}, friends share the bad luck.`, 'friends');
           } },
           { label: `Pay it yourself and let it go (${formatMoney(bill, S.country)})`, effect: (st) => {
               walletMove(st, -bill, 'Car repair after a friend scratched it', 'money');
@@ -8120,7 +8120,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${frName} Has a Plan`,
         text: `The friendship is mended, and ${frName} has a plan: a weekend trip, just the two of you, to the place you used to talk about when you were younger. They have already looked up the prices.`,
         choices: [
-          { label: `Go — book it and get out of the city (${formatMoney(trip, S.country)})`, effect: (st) => {
+          { label: `Go, book it and get out of the city (${formatMoney(trip, S.country)})`, effect: (st) => {
               walletMove(st, -trip, `Weekend trip with ${frName}`, 'money');
               if (p.friend) rememberDeed(st, p.friend, 'gift', 'Went on the weekend trip after the row.', { affection: 12, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
@@ -8152,7 +8152,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_disappears_resurface_l2', category: 'friends',
         title: `${frName} Needs Work`,
-        text: `${frName} is back for good — or so they say — and now they need work. They are asking if you know anyone hiring, anyone at all. They will take anything that pays.`,
+        text: `${frName} is back for good, or so they say. And now they need work. They are asking if you know anyone hiring, anyone at all. They will take anything that pays.`,
         choices: [
           { label: 'Ask around for them properly', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Asked around for work for them.', { affection: 10, trust: 8 });
@@ -8184,7 +8184,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_birthday_forgot_l1', category: 'family',
         title: `${momName} Has Gone Quiet`,
-        text: `Since her birthday passed without a call from you, ${momName} has gone quiet. Her answers are short. She does not call in the evenings any more. When you do speak, she is polite — and that is worse than anger.`,
+        text: `Since her birthday passed without a call from you, ${momName} has gone quiet. Her answers are short. She does not call in the evenings any more. When you do speak, she is polite. And that is worse than anger.`,
         choices: [
           { label: 'Call her and ask plainly what is wrong', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'supported_crisis', 'Called and asked plainly what was wrong.', { affection: 6, trust: 4 });
@@ -8197,7 +8197,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `Your mother had gone quiet since the forgotten birthday; you went to see her with a real gift.`, 'family');
           } },
-          { label: 'Carry on as normal — she will come round', effect: (st) => {
+          { label: 'Carry on as normal, she will come round', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Carried on as normal while she went quiet.', { affection: -8, trust: -6, resentment: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Your mother went quiet after you forgot her birthday, and you carried on as normal.`, 'family');
@@ -8217,12 +8217,12 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_mom_birthday_forgot_l2', category: 'family',
         title: 'Repair It, or Lose the Closeness',
-        text: `${momName} finally says it straight: forgetting her birthday hurt, and the quiet since then hurt more. She is not angry — she is waiting to see whether her child still comes back when it matters.`,
+        text: `${momName} finally says it straight: forgetting her birthday hurt, and the quiet since then hurt more. She is not angry, she is waiting to see whether her child still comes back when it matters.`,
         choices: [
-          { label: 'Apologise properly and promise a call every week — and keep it', effect: (st) => {
+          { label: 'Apologise properly and promise a call every week, and keep it', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'kept_promise', 'Apologised properly and promised a weekly call.', { affection: 14, trust: 10, resentment: -10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
-              recordJournal(st, `You apologised properly to your mother for the forgotten birthday and promised a call every week — and you meant it.`, 'family');
+              recordJournal(st, `You apologised properly to your mother for the forgotten birthday and promised a call every week. And you meant it.`, 'family');
           } },
           { label: `Take her out for the day, just the two of you (${formatMoney(dayOut, S.country)})`, effect: (st) => {
               walletMove(st, -dayOut, `A day out with ${momName}`, 'money');
@@ -8230,7 +8230,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `You took your mother out for the day, just the two of you, after the forgotten birthday.`, 'family');
           } },
-          { label: 'Let it drift — she will get over it', effect: (st) => {
+          { label: 'Let it drift, she will get over it', effect: (st) => {
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Let the hurt drift until the closeness went.', { affection: -14, trust: -10, resentment: 12 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 5);
               recordJournal(st, `You let it drift after forgetting your mother's birthday, and the closeness between you went with it.`, 'family');
@@ -8251,7 +8251,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_moves_abroad_l1', category: 'family',
         title: `${sibName} Is Homesick`,
-        text: `${sibName} calls from abroad, late at night their time. The job is fine, the flat is fine — but they miss home in a way they did not expect. They are asking whether they should come back, or stick it out.`,
+        text: `${sibName} calls from abroad, late at night their time. The job is fine, the flat is fine. But they miss home in a way they did not expect. They are asking whether they should come back, or stick it out.`,
         choices: [
           { label: `Pay for their flight home for a visit (${formatMoney(flight, S.country)})`, effect: (st) => {
               walletMove(st, -flight, `Flight home for ${sibName}`, 'money');
@@ -8259,9 +8259,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `${sibName} was homesick abroad; you paid for their flight home for a visit.`, 'family');
           } },
-          { label: 'Tell them to stick it out — the first year is the hardest', effect: (st) => {
+          { label: 'Tell them to stick it out. The first year is the hardest', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'supported_crisis', 'Told them to stick it out through the first year.', { affection: 5, trust: 6 });
-              recordJournal(st, `You told ${sibName} to stick it out abroad — the first year is the hardest.`, 'family');
+              recordJournal(st, `You told ${sibName} to stick it out abroad, the first year is the hardest.`, 'family');
           } },
           { label: `Go and visit them instead (${formatMoney(visit, S.country)})`, effect: (st) => {
               walletMove(st, -visit, `Visit to ${sibName} abroad`, 'money');
@@ -8285,7 +8285,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_baby_born_l1', category: 'family',
         title: 'Meeting the Baby Properly',
-        text: `The baby is a few months old now, and ${sibName} wants you to meet them properly — not a quick visit, but a real afternoon, holding the baby while ${sibName} finally gets some sleep.`,
+        text: `The baby is a few months old now, and ${sibName} wants you to meet them properly. Not a quick visit, but a real afternoon, holding the baby while ${sibName} finally gets some sleep.`,
         choices: [
           { label: `Go and bring a proper gift (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Gift for ${sibName}'s baby`, 'money');

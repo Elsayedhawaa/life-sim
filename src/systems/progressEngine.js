@@ -182,7 +182,7 @@ export function achievementDescFor(S, id) {
       const egp = id === 'first_million' ? 1_000_000 : 10_000_000;
       if (c === 'egy') return `Saved ${egp.toLocaleString('en-US')} EGP.`;
       const local = Math.round(wealthMilestoneThresholdLocal(S, egp));
-      return `Net worth passed ${formatMoney(local, c)} — the local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
+      return `Net worth passed ${formatMoney(local, c)}, the local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
     }
     if (id === 'helped_family' && c && c !== 'egy') {
       const local = Math.round(convertCurrency(500_000, 'egy', c, S?.year));
@@ -414,7 +414,7 @@ function grant(S, progress, id) {
   if (progress.achievements.some(a => a && a.id === id)) return false;
   progress.achievements.push({ id, year: S.year, month: S.month });
   try {
-    recordJournal(S, `Milestone — ${def.label}: ${achievementDescFor(S, id)}`, 'milestone');
+    recordJournal(S, `Milestone, ${def.label}: ${achievementDescFor(S, id)}`, 'milestone');
   } catch (_) {}
   return true;
 }
@@ -518,7 +518,7 @@ export function getProgress(S) {
    warning, miss 3 = repossession / foreclosure / business closure).
    ========================================================================== */
 
-const DEBT_CHAIN = 'Miss one payment and there is a late fee and your credit score drops. Miss twice and the bank warns you. Miss three times and the bank can repossess what the loan bought — or foreclose on a home.';
+const DEBT_CHAIN = 'Miss one payment and there is a late fee and your credit score drops. Miss twice and the bank warns you. Miss three times and the bank can repossess what the loan bought. Or foreclose on a home.';
 const BUSINESS_CLOSURE = 'A business that keeps missing payments is closed after 3 missed payments and sold off for half of what you put into it.';
 const BUSINESS_CLOSURE_LOSSES = 'A business that keeps losing money closes once its own capital is used up, and is sold off for half of the capital it had left. Your personal cash does not count unless you put it into the business.';
 
@@ -536,8 +536,8 @@ export function computeStakes(S) {
     const missed = Number(loan.missedMonths) || 0;
     stakes.push({
       section: 'Money',
-      title: `${loan.label || 'Loan'} — ${moneyFmt(balance)} still owed`,
-      detail: `Monthly payment ${moneyFmt(Number(loan.monthlyPayment) || 0)}${missed > 0 ? ` — already missed ${missed} payment${missed > 1 ? 's' : ''}` : ''}.`,
+      title: `${loan.label || 'Loan'}, ${moneyFmt(balance)} still owed`,
+      detail: `Monthly payment ${moneyFmt(Number(loan.monthlyPayment) || 0)}${missed > 0 ? `, already missed ${missed} payment${missed > 1 ? 's' : ''}` : ''}.`,
       consequence: DEBT_CHAIN
     });
   }
@@ -549,9 +549,9 @@ export function computeStakes(S) {
     const missed = Number(prop.missedMonths) || 0;
     stakes.push({
       section: 'Money',
-      title: `${prop.name || 'Your home'} — ${moneyFmt(left)} left to pay`,
-      detail: `Still paying it off in instalments${missed > 0 ? ` — already missed ${missed} payment${missed > 1 ? 's' : ''}` : ''}.`,
-      consequence: 'Miss one instalment and there is a late fee. Miss twice and you get a warning. Miss three times and the lender can foreclose — the home is sold and any shortfall becomes a loan you still owe.'
+      title: `${prop.name || 'Your home'}, ${moneyFmt(left)} left to pay`,
+      detail: `Still paying it off in instalments${missed > 0 ? `, already missed ${missed} payment${missed > 1 ? 's' : ''}` : ''}.`,
+      consequence: 'Miss one instalment and there is a late fee. Miss twice and you get a warning. Miss three times and the lender can foreclose. The home is sold and any shortfall becomes a loan you still owe.'
     });
   }
 
@@ -567,7 +567,7 @@ export function computeStakes(S) {
       section: 'Relationships',
       title: `Your marriage to ${spouse.firstName} is strained (affection ${aff}/100, trust ${trust}/100)`,
       detail: 'A marriage this strained is close to breaking.',
-      consequence: 'Left alone, a strained marriage can end in divorce — and divorce divides the house, the money and the children, and can mean child support and spousal support.'
+      consequence: 'Left alone, a strained marriage can end in divorce. And divorce divides the house, the money and the children, and can mean child support and spousal support.'
     });
   }
 
@@ -580,7 +580,7 @@ export function computeStakes(S) {
       section: 'Relationships',
       title: `${p.firstName} (${p.relationLabel || p.role}) is in poor health (${health}/100)`,
       detail: 'A parent whose health is this low needs attention now.',
-      consequence: 'Poor health can turn serious fast — they may need hospital care, someone to look after them, and someone to pay for it.'
+      consequence: 'Poor health can turn serious fast. They may need hospital care, someone to look after them, and someone to pay for it.'
     });
   }
 
@@ -593,7 +593,7 @@ export function computeStakes(S) {
       section: 'Relationships',
       title: `${ch.firstName} is in poor health (${health}/100)`,
       detail: 'One of your children needs care now.',
-      consequence: 'A small health problem left alone can become a big one — get them seen before it gets worse.'
+      consequence: 'A small health problem left alone can become a big one. Get them seen before it gets worse.'
     });
   }
 
@@ -604,7 +604,7 @@ export function computeStakes(S) {
       section: 'Health',
       title: `${cond.label || 'A health condition'} is untreated`,
       detail: `Severity: ${cond.severity || 'unknown'}${cond.sinceYear ? `, since ${cond.sinceYear}` : ''}.`,
-      consequence: 'Left untreated it keeps damaging your health every year and can shorten your life. Treatment costs money — without insurance, a serious illness can wipe out your savings.'
+      consequence: 'Left untreated it keeps damaging your health every year and can shorten your life. Treatment costs money, without insurance, a serious illness can wipe out your savings.'
     });
   }
 
@@ -622,7 +622,7 @@ export function computeStakes(S) {
           ? `No checkup since you turned 18 (${gap} years ago)`
           : `No checkup in ${gap} years (last one ${last})`,
         detail: 'Routine checkups are how illness gets found early.',
-        consequence: 'Illness found late is harder and more expensive to treat — a checkup is how it is found early.'
+        consequence: 'Illness found late is harder and more expensive to treat. A checkup is how it is found early.'
       });
     }
   }
@@ -639,7 +639,7 @@ export function computeStakes(S) {
       title: losing > 0
         ? `${biz.name} has lost money for ${losing} month${losing > 1 ? 's' : ''}${misses > 0 ? ` and missed ${misses} payment${misses > 1 ? 's' : ''}` : ''}`
         : `${biz.name} has missed ${misses} payment${misses > 1 ? 's' : ''}`,
-      detail: atRisk ? 'This business is at risk of closing.' : 'Losing money — watch it before the losses pile up.',
+      detail: atRisk ? 'This business is at risk of closing.' : 'Losing money, watch it before the losses pile up.',
       consequence: misses > 0 ? BUSINESS_CLOSURE : atRisk ? BUSINESS_CLOSURE_LOSSES : 'If the losses continue, the business capital runs down and the business closes when it is gone.'
     });
   }

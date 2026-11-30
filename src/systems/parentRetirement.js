@@ -49,7 +49,7 @@ export function retirementSupportQuote(S, parentId) {
   if ((S.player?.age ?? 0) < 18) return { ok: false, reason: 'You must be 18 to make this promise.' };
   const c = p.career || {};
   if (c.retirementSupport?.active) return { ok: false, reason: 'The pledge is already running.' };
-  if (c.title === 'Retired' || c.retiredYear) return { ok: false, reason: 'Already retired — the pledge had to come before.' };
+  if (c.title === 'Retired' || c.retiredYear) return { ok: false, reason: 'Already retired, the pledge had to come before.' };
   if ((p.age ?? 0) < 58) return { ok: false, reason: 'Retirement funding opens from age 58.' };
   if (!(c.monthlyIncomeLocal > 0)) return { ok: false, reason: 'No recorded income to top up.' };
   const R = p.residenceCountry || S.country;
@@ -90,5 +90,5 @@ export function returnToWorkPartTime(S, p, sup) {
   const base = Number(p.career.previousIncomeLocal) || 0;
   p.career.title = 'Part-time (out of retirement)';
   p.career.monthlyIncomeLocal = Math.round(base * RETURN_WORK_SHARE);
-  recordJournal(S, `Without the pledged support, your ${p.role} could not afford to stay retired — back to part-time work at about a third of the old salary.`, 'family');
+  recordJournal(S, `Without the pledged support, your ${p.role} could not afford to stay retired. Back to part-time work at about a third of the old salary.`, 'family');
 }

@@ -1503,7 +1503,7 @@ export function buildFamilyDismissalScene(S) {
     : `The family has talked it over: they want you to build your own path, not coast on the family name at ${co}.`;
   return {
     key: 'family_dismissal', category: 'family', title: 'A hard conversation',
-    text: `${parent.firstName} asks you to sit down after work. ${reason} Your post ends this month. The service shares you have already earned stay yours; no new ones accrue. ${parent.firstName} is clear that this is business, not family: nothing changes between you at home. You can accept it and leave with your head up, or ask for one more chance — but if the answer is no, the conversation is harder next time at the dinner table.`,
+    text: `${parent.firstName} asks you to sit down after work. ${reason} Your post ends this month. The service shares you have already earned stay yours; no new ones accrue. ${parent.firstName} is clear that this is business, not family: nothing changes between you at home. You can accept it and leave with your head up, or ask for one more chance. But if the answer is no, the conversation is harder next time at the dinner table.`,
     choices: [
       { label: 'Accept it and clear your desk', effect: st => resolveFamilyDismissal(st, false) },
       { label: 'Ask for one more chance', effect: st => resolveFamilyDismissal(st, true) }

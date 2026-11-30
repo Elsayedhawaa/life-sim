@@ -164,11 +164,11 @@ export function tradeSaleOffer(S, bizRef, opts = {}) {
     ? biz.history[biz.history.length - 1].net - biz.history[0].net : 0;
   let factor = 1;
   const reasons = [];
-  if (repeatRate >= 0.75) { factor += 0.08; reasons.push(`customers keep coming back (${Math.round(repeatRate * 100)}% repeat customers) — buyers pay up for a business customers return to`); }
-  else if (repeatRate < 0.5) { factor -= 0.10; reasons.push(`customers rarely come back (${Math.round(repeatRate * 100)}% repeat customers) — buyers discount a business customers do not return to`); }
+  if (repeatRate >= 0.75) { factor += 0.08; reasons.push(`customers keep coming back (${Math.round(repeatRate * 100)}% repeat customers), buyers pay up for a business customers return to`); }
+  else if (repeatRate < 0.5) { factor -= 0.10; reasons.push(`customers rarely come back (${Math.round(repeatRate * 100)}% repeat customers), buyers discount a business customers do not return to`); }
   else { reasons.push(`a middling repeat-customer rate (${Math.round(repeatRate * 100)}%)`); }
   if (profitable) { factor += 0.05; reasons.push('it is profitable right now'); }
-  else { factor -= 0.10; reasons.push('it is losing money right now — buyers pay less for a business that bleeds'); }
+  else { factor -= 0.10; reasons.push('it is losing money right now. Buyers pay less for a business that bleeds'); }
   if (trend > 0) { factor += 0.03; reasons.push('profits have been rising'); }
   else if (trend < 0) { factor -= 0.05; reasons.push('profits have been falling'); }
   const marketSwing = (rand(S) - 0.5) * 0.16;
@@ -183,7 +183,7 @@ export function tradeSaleOffer(S, bizRef, opts = {}) {
   const offerRec = {
     kind: 'trade', buyer, offer, valuation, factor: Number(factor.toFixed(3)),
     above, counter: null, negotiated: false,
-    reason: `${buyer} offers ${money(S, offer)} — ${above ? 'above' : 'below'} the ${money(S, valuation)} valuation, because ${reasons.join(', ')}.`
+    reason: `${buyer} offers ${money(S, offer)}, ${above ? 'above' : 'below'} the ${money(S, valuation)} valuation, because ${reasons.join(', ')}.`
   };
   biz.exitOffer = offerRec;
   return {
@@ -201,7 +201,7 @@ export function negotiateTradeSale(S, bizRef, opts = {}) {
   if (!biz.exitOffer || biz.exitOffer.kind !== 'trade') tradeSaleOffer(S, biz, opts);
   const offerRec = biz.exitOffer;
   if (offerRec.negotiated) {
-    return { ok: false, msg: `${offerRec.buyer} already countered once — that was the one round of negotiation. Take the counter, take the original offer, or walk away and keep ${biz.name}.`, ...offerRec };
+    return { ok: false, msg: `${offerRec.buyer} already countered once, that was the one round of negotiation. Take the counter, take the original offer, or walk away and keep ${biz.name}.`, ...offerRec };
   }
   let counter = Math.round(offerRec.offer * (1 + (rand(S) - 0.5) * 0.24));
   counter = clamp(counter, Math.round(offerRec.offer * 0.85), Math.round(offerRec.offer * 1.15));
@@ -211,7 +211,7 @@ export function negotiateTradeSale(S, bizRef, opts = {}) {
   const better = counter > offerRec.offer;
   return {
     ok: true, ...offerRec,
-    msg: `${offerRec.buyer} counters at ${money(S, counter)} — ${better ? 'higher' : 'lower'} than their ${money(S, offerRec.offer)} offer. Accept the counter, or walk away and keep ${biz.name}.`
+    msg: `${offerRec.buyer} counters at ${money(S, counter)}, ${better ? 'higher' : 'lower'} than their ${money(S, offerRec.offer)} offer. Accept the counter, or walk away and keep ${biz.name}.`
   };
 }
 
@@ -235,7 +235,7 @@ export function acceptTradeSale(S, bizRef, offerArg) {
     else if (stored?.offer) amount = stored.offer;
   }
   if (!amount || amount <= 0) {
-    return { ok: false, msg: `No offer on the table for ${biz.name} — get a trade-sale offer first, then accept it.` };
+    return { ok: false, msg: `No offer on the table for ${biz.name}, get a trade-sale offer first, then accept it.` };
   }
   if((biz.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before this exit.'};if((biz.familyCoOwners||[]).some(c=>c.equityPercent>0))return{ok:false,msg:'Resolve family stakes before this exit. Buy back their shares in Money.'};
   const staffCount = (biz.staff || []).length;
@@ -243,9 +243,9 @@ export function acceptTradeSale(S, bizRef, offerArg) {
   const valuation = businessValuation(biz);
   const exit = settleBusinessExitDebt(S, biz, amount);
   removeFromPortfolio(S, biz);
-  walletMove(S, exit.proceeds, `Trade sale — ${biz.name} sold to ${buyer}`, 'business');
+  walletMove(S, exit.proceeds, `Trade sale, ${biz.name} sold to ${buyer}`, 'business');
   recordExit(S, biz, 'trade_sale', { buyer, amount, valuation, boughtBy: { type: 'trade', name: buyer } });
-  recordJournal(S, `Sold ${biz.name} to ${buyer} for ${money(S, amount)} (valuation ${money(S, valuation)}). ${money(S, exit.debtPaid)} paid unpaid bills and ${money(S, exit.proceeds)} reached you. All ${staffCount} employee${staffCount === 1 ? '' : 's'} kept their jobs under the new owner — morale up 5, they were relieved not to be let go.`, 'milestone');
+  recordJournal(S, `Sold ${biz.name} to ${buyer} for ${money(S, amount)} (valuation ${money(S, valuation)}). ${money(S, exit.debtPaid)} paid unpaid bills and ${money(S, exit.proceeds)} reached you. All ${staffCount} employee${staffCount === 1 ? '' : 's'} kept their jobs under the new owner. Morale up 5, they were relieved not to be let go.`, 'milestone');
   return {
     ok: true, amount: exit.proceeds, grossAmount: amount, debtPaid: exit.debtPaid, shortfall: exit.shortfall, buyer, valuation, staffTransferred: staffCount,
     msg: `Sold ${biz.name} to ${buyer}: ${money(S, exit.proceeds)} after unpaid bills, ${money(S, exit.shortfall)} still owed. Your ${staffCount} employee${staffCount === 1 ? '' : 's'} keep their jobs under the new owner.`
@@ -280,7 +280,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
   if (!biz) return { ok: false, msg: 'No business found.' };
   const mgr = biz.manager;
   if (!mgr || !mgr.name) {
-    return { ok: false, msg: `${biz.name} has no manager — a management buyout needs a manager to buy it. Hire a manager first.` };
+    return { ok: false, msg: `${biz.name} has no manager, a management buyout needs a manager to buy it. Hire a manager first.` };
   }
   if((biz.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before this exit.'};if((biz.familyCoOwners||[]).some(c=>c.equityPercent>0))return{ok:false,msg:'Resolve family stakes before this exit. Buy back their shares in Money.'};
   const valuation = businessValuation(biz);
@@ -290,7 +290,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
     const shortfall = price - aff.affordable;
     return {
       ok: false, price, valuation, savings: aff.savings, maxLoan: aff.maxLoan, shortfall,
-      msg: `${mgr.name} cannot afford ${biz.name}: the buyout price is ${money(S, price)} (85% of the ${money(S, valuation)} valuation), but ${mgr.name} has only ${money(S, aff.savings)} saved after ${aff.yearsManaged.toFixed(1)} years managing it and the bank will lend at most ${money(S, aff.maxLoan)} — short by ${money(S, shortfall)}.`
+      msg: `${mgr.name} cannot afford ${biz.name}: the buyout price is ${money(S, price)} (85% of the ${money(S, valuation)} valuation), but ${mgr.name} has only ${money(S, aff.savings)} saved after ${aff.yearsManaged.toFixed(1)} years managing it and the bank will lend at most ${money(S, aff.maxLoan)}, short by ${money(S, shortfall)}.`
     };
   }
   let loan = null;
@@ -308,7 +308,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
   for (const m of (biz.staff || [])) m.morale = clamp((Number(m.morale) || 0) + 3, 0, 100);
   const exit = settleBusinessExitDebt(S, biz, price);
   removeFromPortfolio(S, biz);
-  walletMove(S, exit.proceeds, `Management buyout — ${mgr.name} bought ${biz.name}`, 'business');
+  walletMove(S, exit.proceeds, `Management buyout, ${mgr.name} bought ${biz.name}`, 'business');
   const boughtBy = { type: 'mbo', name: mgr.name, personId: mgr.personId || null, price, method, loan };
   recordExit(S, biz, 'management_buyout', { buyer: mgr.name, amount: price, valuation, boughtBy });
   /* The manager stays in the game as an owner: their Person record, if
@@ -322,7 +322,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
   const termsText = method === 'outright'
     ? `${mgr.name} paid ${money(S, price)} outright from ${money(S, aff.savings)} of savings`
     : `${mgr.name} paid ${money(S, price)} with ${money(S, aff.savings)} of savings plus a ${money(S, loan.amount)} bank loan at ${(MBO_LOAN_ANNUAL_RATE * 100).toFixed(0)}% over ${MBO_LOAN_MONTHS} months (${money(S, loan.monthlyPayment)}/month)`;
-  recordJournal(S, `${mgr.name} bought ${biz.name} from you for ${money(S, price)} — 85% of the ${money(S, valuation)} valuation. ${money(S, exit.proceeds)} reached you after unpaid bills. ${termsText}. ${mgr.name} now owns the business outright and stays in your world as its owner; the ${staffCount} employee${staffCount === 1 ? '' : 's'} keep their jobs under them.`, 'milestone');
+  recordJournal(S, `${mgr.name} bought ${biz.name} from you for ${money(S, price)}, 85% of the ${money(S, valuation)} valuation. ${money(S, exit.proceeds)} reached you after unpaid bills. ${termsText}. ${mgr.name} now owns the business outright and stays in your world as its owner; the ${staffCount} employee${staffCount === 1 ? '' : 's'} keep their jobs under them.`, 'milestone');
   return {
     ok: true, price, proceeds: exit.proceeds, debtPaid: exit.debtPaid, shortfall: exit.shortfall, valuation, method, loan, savingsUsed: Math.min(aff.savings, price),
     manager: mgr.name, personId: mgr.personId || null, staffTransferred: staffCount,
@@ -371,8 +371,8 @@ export function ipoBusiness(S, bizRef, opts = {}) {
   const th = ipoThreshold(S, biz);
   if (!th.ok) {
     const missing = [];
-    if (!th.revenueOk) missing.push(`annual revenue is ${money(S, th.annualRevenue)} — needs ${money(S, IPO_MIN_ANNUAL_REVENUE_LOCAL)}`);
-    if (!th.yearsOk) missing.push(`only ${th.years.toFixed(1)} years in business — needs ${IPO_MIN_YEARS}`);
+    if (!th.revenueOk) missing.push(`annual revenue is ${money(S, th.annualRevenue)}, needs ${money(S, IPO_MIN_ANNUAL_REVENUE_LOCAL)}`);
+    if (!th.yearsOk) missing.push(`only ${th.years.toFixed(1)} years in business, needs ${IPO_MIN_YEARS}`);
     return {
       ok: false, threshold: th,
       msg: `${biz.name} is too small to list: an IPO ${th.text}. Yours: ${missing.join('; ')}. Grow the business first.`
@@ -386,31 +386,31 @@ export function ipoBusiness(S, bizRef, opts = {}) {
     return { ok: false, threshold: th, msg: `An IPO costs ${money(S, totalCost)} in underwriting and legal fees (5% of the ${money(S, valuation)} valuation), starting with ${money(S, stage1)} at filing. Keep the full fee available before starting; you do not have the total in cash.` };
   }
   const chance = ipoSuccessChance(S, biz);
-  walletMove(S, -stage1, `IPO filing — ${biz.name} (legal fees, stage 1 of 2)`, 'business');
+  walletMove(S, -stage1, `IPO filing, ${biz.name} (legal fees, stage 1 of 2)`, 'business');
   let success;
   if (opts.force === 'success') success = true;
   else if (opts.force === 'fail') success = false;
   else success = rand(S) < chance;
   if (!success) {
     biz.ipo = { stage: 'failed', year: S.year, month: S.month, costsPaid: stage1, totalCost, chance: Number(chance.toFixed(2)) };
-    recordJournal(S, `The IPO of ${biz.name} FAILED — the listing was pulled after ${money(S, stage1)} in legal fees, and that money is gone. A failed listing makes the market doubt the business.`, 'money');
+    recordJournal(S, `The IPO of ${biz.name} FAILED, the listing was pulled after ${money(S, stage1)} in legal fees, and that money is gone. A failed listing makes the market doubt the business.`, 'money');
     return {
       ok: true, outcome: 'failed', success: false, chance: Number(chance.toFixed(2)),
       costsPaid: stage1, totalCost,
       msg: `The IPO of ${biz.name} failed (chance was ${Math.round(chance * 100)}%). The ${money(S, stage1)} spent on legal fees is gone.`
     };
   }
-  walletMove(S, -stage2, `IPO underwriting — ${biz.name} (stage 2 of 2)`, 'business');
+  walletMove(S, -stage2, `IPO underwriting, ${biz.name} (stage 2 of 2)`, 'business');
   const payout = Math.round(valuation * IPO_FLOAT_PCT / (biz.equityOwned ?? 100));
-  walletMove(S, payout, `IPO — sold ${IPO_FLOAT_PCT}% of ${biz.name} to the public`, 'business');
+  walletMove(S, payout, `IPO, sold ${IPO_FLOAT_PCT}% of ${biz.name} to the public`, 'business');
   biz.equityOwned = Math.max(0, (biz.equityOwned ?? 100) - IPO_FLOAT_PCT);
   biz.publicFloat = IPO_FLOAT_PCT;
   biz.ipo = { stage: 'listed', year: S.year, month: S.month, costsPaid: totalCost, totalCost, payout, chance: Number(chance.toFixed(2)) };
-  recordJournal(S, `${biz.name} listed on the stock market — ${IPO_FLOAT_PCT}% sold to the public for ${money(S, payout)} (costs ${money(S, totalCost)} in underwriting and legal fees). You still run the business, now with ${IPO_FLOAT_PCT}% of it owned by public shareholders.`, 'milestone');
+  recordJournal(S, `${biz.name} listed on the stock market, ${IPO_FLOAT_PCT}% sold to the public for ${money(S, payout)} (costs ${money(S, totalCost)} in underwriting and legal fees). You still run the business, now with ${IPO_FLOAT_PCT}% of it owned by public shareholders.`, 'milestone');
   return {
     ok: true, outcome: 'listed', success: true, chance: Number(chance.toFixed(2)),
     costsPaid: totalCost, totalCost, payout, publicFloat: IPO_FLOAT_PCT,
-    msg: `${biz.name} is now listed — you sold ${IPO_FLOAT_PCT}% for ${money(S, payout)} (fees ${money(S, totalCost)}). You still run the business.`
+    msg: `${biz.name} is now listed, you sold ${IPO_FLOAT_PCT}% for ${money(S, payout)} (fees ${money(S, totalCost)}). You still run the business.`
   };
 }
 
@@ -456,17 +456,17 @@ export function franchiseBusiness(S, bizRef, opts = {}) {
   const th = franchiseThreshold(S, biz);
   if (!th.ok) {
     const missing = [];
-    if (!th.levelOk) missing.push(`level ${th.level} — needs level ${FRANCHISE_MIN_LEVEL}`);
-    if (!th.monthsOk) missing.push(`only ${th.monthsInBusiness} months trading — needs ${FRANCHISE_MIN_MONTHS}`);
-    if (!th.profitableOk) missing.push(`only ${th.profitableMonths} profitable months in a row — needs ${FRANCHISE_MIN_PROFITABLE_MONTHS}`);
-    if (!th.repeatRateOk) missing.push(`only ${Math.round(th.repeatRate * 100)}% repeat customers — needs ${Math.round(FRANCHISE_MIN_REPEAT_RATE * 100)}%`);
+    if (!th.levelOk) missing.push(`level ${th.level}, needs level ${FRANCHISE_MIN_LEVEL}`);
+    if (!th.monthsOk) missing.push(`only ${th.monthsInBusiness} months trading, needs ${FRANCHISE_MIN_MONTHS}`);
+    if (!th.profitableOk) missing.push(`only ${th.profitableMonths} profitable months in a row, needs ${FRANCHISE_MIN_PROFITABLE_MONTHS}`);
+    if (!th.repeatRateOk) missing.push(`only ${Math.round(th.repeatRate * 100)}% repeat customers, needs ${Math.round(FRANCHISE_MIN_REPEAT_RATE * 100)}%`);
     return {
       ok: false, threshold: th,
       msg: `${biz.name} is not proven enough to franchise: franchising ${th.text}. Yours: ${missing.join('; ')}.`
     };
   }
   if (biz.franchisees.length >= FRANCHISE_MAX) {
-    return { ok: false, threshold: th, msg: `${biz.name} already has ${FRANCHISE_MAX} franchisees — the most the brand can support right now.` };
+    return { ok: false, threshold: th, msg: `${biz.name} already has ${FRANCHISE_MAX} franchisees, the most the brand can support right now.` };
   }
   const fee = Math.max(10000, Math.round((Number(biz.monthlyRev) || 0) * 3));
   const monthlyRoyalty = Math.max(100, Math.round((Number(biz.monthlyRev) || 0) * FRANCHISE_ROYALTY_RATE));
@@ -478,8 +478,8 @@ export function franchiseBusiness(S, bizRef, opts = {}) {
   };
   biz.franchisees.push(franchisee);
   biz.retainedCash = Math.round((biz.retainedCash || 0) + fee);
-  recordLedgerEntry(S, 0, `Franchise fee — ${name} paid ${money(S, fee)} to ${biz.name}, held in retained cash (not personal cash)`, 'business', 'business');
-  recordJournal(S, `${name} opened a franchise of ${biz.name} — ${money(S, fee)} franchise fee held in the business's retained cash, plus ${money(S, monthlyRoyalty)} a month in royalties (5% of monthly revenue, a real P&L line).`, 'money');
+  recordLedgerEntry(S, 0, `Franchise fee, ${name} paid ${money(S, fee)} to ${biz.name}, held in retained cash (not personal cash)`, 'business', 'business');
+  recordJournal(S, `${name} opened a franchise of ${biz.name}, ${money(S, fee)} franchise fee held in the business's retained cash, plus ${money(S, monthlyRoyalty)} a month in royalties (5% of monthly revenue, a real P&L line).`, 'money');
   return {
     ok: true, franchisee, fee, monthlyRoyalty, monthlyIncome: franchiseIncome(S, biz),
     retainedCash: biz.retainedCash,
@@ -497,14 +497,14 @@ export function franchiseeGoesBad(S, bizRef, franchiseeId) {
   if (!biz) return { ok: false, msg: 'No business found.' };
   const f = (biz.franchisees || []).find(x => x.id === (franchiseeId || (biz.franchisees[0] && biz.franchisees[0].id)));
   if (!f) return { ok: false, msg: `${biz.name} has no franchisee to go bad.` };
-  if (f.status === 'bad') return { ok: false, msg: `${f.name} is already damaging the brand — revoke the franchise to stop it.` };
+  if (f.status === 'bad') return { ok: false, msg: `${f.name} is already damaging the brand, revoke the franchise to stop it.` };
   const repeatBefore = Number(biz.repeatRate ?? 0.5);
   f.status = 'bad';
   biz.repeatRate = clamp(repeatBefore - FRANCHISE_BAD_REPEAT_COST, 0, 1);
-  recordJournal(S, `${f.name}'s franchise of ${biz.name} is damaging the brand — dirty premises, rude staff, customers complaining online. Repeat customers fell ${Math.round(repeatBefore * 100)}% → ${Math.round(biz.repeatRate * 100)}% (−${Math.round(FRANCHISE_BAD_REPEAT_COST * 100)}%). Revoke the franchise to stop the damage.`, 'money');
+  recordJournal(S, `${f.name}'s franchise of ${biz.name} is damaging the brand, dirty premises, rude staff, customers complaining online. Repeat customers fell ${Math.round(repeatBefore * 100)}% → ${Math.round(biz.repeatRate * 100)}% (−${Math.round(FRANCHISE_BAD_REPEAT_COST * 100)}%). Revoke the franchise to stop the damage.`, 'money');
   return {
     ok: true, franchisee: f, repeatRateBefore: repeatBefore, repeatRateAfter: biz.repeatRate,
-    msg: `${f.name} is damaging the ${biz.name} brand — repeat customers ${Math.round(repeatBefore * 100)}% → ${Math.round(biz.repeatRate * 100)}%. Revoke the franchise to stop it.`
+    msg: `${f.name} is damaging the ${biz.name} brand, repeat customers ${Math.round(repeatBefore * 100)}% → ${Math.round(biz.repeatRate * 100)}%. Revoke the franchise to stop it.`
   };
 }
 
@@ -520,13 +520,13 @@ export function revokeFranchise(S, bizRef, franchiseeId) {
   f.status = 'revoked';
   biz.franchisees.splice(idx, 1);
   biz.repeatRate = clamp(repeatBefore + FRANCHISE_REVOKE_REPEAT_RECOVERY, 0, 1);
-  biz.brandRecoveryNote = `Franchise revoked ${S.month}/${S.year} — repeat customers recovering over the following months.`;
+  biz.brandRecoveryNote = `Franchise revoked ${S.month}/${S.year}, repeat customers recovering over the following months.`;
   const incomeAfter = franchiseIncome(S, biz);
   recordJournal(S, `Revoked ${f.name}'s franchise of ${biz.name}. The ${money(S, f.monthlyRoyalty)} a month in royalties from them stops, and repeat customers recover ${Math.round(repeatBefore * 100)}% → ${Math.round(biz.repeatRate * 100)}% (+${Math.round(FRANCHISE_REVOKE_REPEAT_RECOVERY * 100)}%) at once, the rest over the following months.`, 'money');
   return {
     ok: true, franchisee: f, incomeBefore, incomeAfter,
     repeatRateBefore: repeatBefore, repeatRateAfter: biz.repeatRate,
-    msg: `Revoked ${f.name}'s franchise — their ${money(S, f.monthlyRoyalty)}/month in royalties stops, repeat customers ${Math.round(repeatBefore * 100)}% → ${Math.round(biz.repeatRate * 100)}% and recovering.`
+    msg: `Revoked ${f.name}'s franchise, their ${money(S, f.monthlyRoyalty)}/month in royalties stops, repeat customers ${Math.round(repeatBefore * 100)}% → ${Math.round(biz.repeatRate * 100)}% and recovering.`
   };
 }
 
@@ -539,9 +539,9 @@ export function withdrawBusinessCash(S, bizRef, amount) {
   if (!biz) return { ok: false, msg: 'No business found.' };
   const amt = Math.round(Number(amount) || 0);
   const retained = Math.round(biz.retainedCash || 0);
-  if (amt <= 0) return { ok: false, msg: `Withdraw how much? Retained cash in ${biz.name} is ${money(S, retained)} — this is retained cash, NOT the monthly P&L (which already landed in your household).` };
+  if (amt <= 0) return { ok: false, msg: `Withdraw how much? Retained cash in ${biz.name} is ${money(S, retained)}, this is retained cash, NOT the monthly P&L (which already landed in your household).` };
   if (amt > retained) {
-    return { ok: false, msg: `Cannot withdraw ${money(S, amt)} — ${biz.name} holds only ${money(S, retained)} in retained cash. This is retained cash, NOT the monthly P&L (which already landed in your household).` };
+    return { ok: false, msg: `Cannot withdraw ${money(S, amt)}, ${biz.name} holds only ${money(S, retained)} in retained cash. This is retained cash, NOT the monthly P&L (which already landed in your household).` };
   }
   if((biz.familyCoOwners||[]).length)return{ok:false,msg:'Retained cash belongs to all shareholders. Use a council distribution, not a personal withdrawal.'};
   const taxInfo = computeBusinessTax(S, amt);
@@ -549,12 +549,12 @@ export function withdrawBusinessCash(S, bizRef, amount) {
   const net = amt - tax;
   biz.retainedCash = retained - amt;
   walletMove(S, amt, `Withdrew ${money(S, amt)} retained cash from ${biz.name}`, 'business');
-  if (tax > 0) walletMove(S, -tax, `${taxInfo.label} — withdrawal from ${biz.name}`, 'business');
-  recordJournal(S, `Withdrew ${money(S, amt)} of retained cash from ${biz.name}: tax ${money(S, tax)} under ${getCountry(S.country).name} brackets, ${money(S, net)} landed in your cash. This was retained cash — NOT the monthly P&L, which already landed in your household. ${money(S, biz.retainedCash)} stays in the business.`, 'money');
+  if (tax > 0) walletMove(S, -tax, `${taxInfo.label}, withdrawal from ${biz.name}`, 'business');
+  recordJournal(S, `Withdrew ${money(S, amt)} of retained cash from ${biz.name}: tax ${money(S, tax)} under ${getCountry(S.country).name} brackets, ${money(S, net)} landed in your cash. This was retained cash: NOT the monthly P&L, which already landed in your household. ${money(S, biz.retainedCash)} stays in the business.`, 'money');
   return {
     ok: true, gross: amt, tax, net, retainedCashAfter: biz.retainedCash,
     taxLabel: taxInfo.label,
-    msg: `Withdrew ${money(S, amt)} retained cash from ${biz.name} — tax ${money(S, tax)} (${getCountry(S.country).name} brackets), ${money(S, net)} in your cash. This is retained cash, NOT the monthly P&L (which already landed).`
+    msg: `Withdrew ${money(S, amt)} retained cash from ${biz.name}, tax ${money(S, tax)} (${getCountry(S.country).name} brackets), ${money(S, net)} in your cash. This is retained cash, NOT the monthly P&L (which already landed).`
   };
 }
 
@@ -565,7 +565,7 @@ export function reinvestBusinessCash(S, bizRef, amount) {
   const amt = Math.round(Number(amount) || 0);
   if (amt <= 0) return { ok: false, msg: 'Reinvest how much? Name an amount of your own cash to put into the business.' };
   if ((Number(S.money.cash) || 0) < amt) {
-    return { ok: false, msg: `Cannot reinvest ${money(S, amt)} — you have ${money(S, S.money.cash)} in cash.` };
+    return { ok: false, msg: `Cannot reinvest ${money(S, amt)}, you have ${money(S, S.money.cash)} in cash.` };
   }
   const base = Math.max(1000, Number(biz.monthlyRev) || 0);
   const lift = Math.min(0.25, amt / (base * 4));
@@ -573,10 +573,10 @@ export function reinvestBusinessCash(S, bizRef, amount) {
   walletMove(S, -amt, `Reinvested ${money(S, amt)} of personal cash into ${biz.name} retained cash`, 'business');
   biz.retainedCash = Math.round((biz.retainedCash || 0) + amt);
   biz.reinvestBoost = boost;
-  recordJournal(S, `Reinvested ${money(S, amt)} of your own cash into ${biz.name} — retained cash is now ${money(S, biz.retainedCash)}, and next month's revenue grows ×${boost.toFixed(2)} (the boost is used once, next month only). This is retained cash, NOT the monthly P&L (which already landed in your household).`, 'money');
+  recordJournal(S, `Reinvested ${money(S, amt)} of your own cash into ${biz.name}, retained cash is now ${money(S, biz.retainedCash)}, and next month's revenue grows ×${boost.toFixed(2)} (the boost is used once, next month only). This is retained cash, NOT the monthly P&L (which already landed in your household).`, 'money');
   return {
     ok: true, amount: amt, retainedCash: biz.retainedCash, boost,
-    msg: `Reinvested ${money(S, amt)} into ${biz.name} — retained cash ${money(S, biz.retainedCash)}, next month's revenue ×${boost.toFixed(2)}. This is retained cash, NOT the monthly P&L (which already landed).`
+    msg: `Reinvested ${money(S, amt)} into ${biz.name}, retained cash ${money(S, biz.retainedCash)}, next month's revenue ×${boost.toFixed(2)}. This is retained cash, NOT the monthly P&L (which already landed).`
   };
 }
 
@@ -612,19 +612,19 @@ export function renderExitsHtml(S, biz) {
   const mgr = b.manager;
   const offer = b.exitOffer && b.exitOffer.kind === 'trade' ? b.exitOffer : null;
   const ipoLine = th.ok
-    ? `Big enough to list — an IPO ${th.text}. Yours: annual revenue ${money(S, th.annualRevenue)}, ${th.years.toFixed(1)} years in business. Listing costs 5% of valuation, with a 1,000 local-currency minimum (${money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE)))}), sells ${IPO_FLOAT_PCT}% of the business, and can fail.`
-    : `Too small to list — an IPO ${th.text}. Yours: ${money(S, th.annualRevenue)} a year, ${th.years.toFixed(1)} years.`;
+    ? `Big enough to list, an IPO ${th.text}. Yours: annual revenue ${money(S, th.annualRevenue)}, ${th.years.toFixed(1)} years in business. Listing costs 5% of valuation, with a 1,000 local-currency minimum (${money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE)))}), sells ${IPO_FLOAT_PCT}% of the business, and can fail.`
+    : `Too small to list, an IPO ${th.text}. Yours: ${money(S, th.annualRevenue)} a year, ${th.years.toFixed(1)} years.`;
   const franLine = fth.ok
-    ? `Proven enough to franchise — franchising ${fth.text}. Yours: level ${fth.level}, ${fth.monthsInBusiness} months trading, ${fth.profitableMonths} profitable months in a row, ${Math.round(fth.repeatRate * 100)}% repeat customers. Each franchisee pays ${money(S, Math.max(10000, Math.round(b.monthlyRev * 3)))} up front plus 5% of monthly revenue (${money(S, Math.round(b.monthlyRev * FRANCHISE_ROYALTY_RATE))}/month).`
-    : `Not proven enough to franchise — franchising ${fth.text}. Yours: level ${fth.level}, ${fth.monthsInBusiness} months trading, ${fth.profitableMonths} profitable months in a row, ${Math.round(fth.repeatRate * 100)}% repeat customers.`;
+    ? `Proven enough to franchise, franchising ${fth.text}. Yours: level ${fth.level}, ${fth.monthsInBusiness} months trading, ${fth.profitableMonths} profitable months in a row, ${Math.round(fth.repeatRate * 100)}% repeat customers. Each franchisee pays ${money(S, Math.max(10000, Math.round(b.monthlyRev * 3)))} up front plus 5% of monthly revenue (${money(S, Math.round(b.monthlyRev * FRANCHISE_ROYALTY_RATE))}/month).`
+    : `Not proven enough to franchise, franchising ${fth.text}. Yours: level ${fth.level}, ${fth.monthsInBusiness} months trading, ${fth.profitableMonths} profitable months in a row, ${Math.round(fth.repeatRate * 100)}% repeat customers.`;
   const franRows = (b.franchisees || []).map(f => `
       <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;">
-        <span>${esc(f.name)} — ${f.status === 'bad' ? '<strong>damaging the brand</strong>' : 'in good standing'} · ${money(S, f.monthlyRoyalty)}/mo royalties</span>
+        <span>${esc(f.name)}, ${f.status === 'bad' ? '<strong>damaging the brand</strong>' : 'in good standing'} · ${money(S, f.monthlyRoyalty)}/mo royalties</span>
         <span>${f.status === 'bad' ? `<button class="btn btn-sm" data-action="biz-revoke-franchise" data-biz="${esc(b.id)}" data-franchisee="${esc(f.id)}">Revoke franchise</button>` : ''}</span>
       </div>`).join('');
   return `
   <div class="biz-exits-section" style="margin-top:10px;">
-    <h4>Exits — sell the business, list it, or franchise it</h4>
+    <h4>Exits, sell the business, list it, or franchise it</h4>
     <div class="muted" style="margin-bottom:6px;">Valuation: <strong>${money(S, valuation)}</strong> (your ownership share of 0.7× capital + 2.8× annual net profit + retained cash; unpaid bills settle on exit).</div>
     <div style="margin-bottom:8px;">
       <strong>Trade sale.</strong> ${offer ? esc(offer.reason) + (offer.negotiated ? ` Counter: <strong>${money(S, offer.counter)}</strong>.` : '') : 'A named buyer will offer above or below the valuation, depending on the business\'s health and the market.'}
@@ -635,13 +635,13 @@ export function renderExitsHtml(S, biz) {
       </div>
     </div>
     <div style="margin-bottom:8px;">
-      <strong>Management buyout.</strong> ${mgr ? `${esc(mgr.name)} (your manager) can buy it for ${money(S, Math.round(valuation * MBO_DISCOUNT))} — 85% of valuation, cheaper than a trade sale — outright from savings or with a bank loan at ${(MBO_LOAN_ANNUAL_RATE * 100).toFixed(0)}% over ${MBO_LOAN_MONTHS} months. They stay in the game as the new owner.` : 'No manager — a buyout needs a manager to buy it. Hire one first.'}
+      <strong>Management buyout.</strong> ${mgr ? `${esc(mgr.name)} (your manager) can buy it for ${money(S, Math.round(valuation * MBO_DISCOUNT))}, 85% of valuation, cheaper than a trade sale. Outright from savings or with a bank loan at ${(MBO_LOAN_ANNUAL_RATE * 100).toFixed(0)}% over ${MBO_LOAN_MONTHS} months. They stay in the game as the new owner.` : 'No manager, a buyout needs a manager to buy it. Hire one first.'}
       ${mgr ? `<div style="margin-top:4px;"><button class="btn btn-sm" data-action="biz-mbo" data-biz="${esc(b.id)}">Sell to ${esc(mgr.name)}</button></div>` : ''}
     </div>
     <div style="margin-bottom:8px;">
       <strong>IPO.</strong> ${esc(ipoLine)}
       ${th.ok && !b.publicFloat ? `<div style="margin-top:4px;"><button class="btn btn-sm" data-action="biz-ipo" data-biz="${esc(b.id)}">List ${esc(b.name)} (fees ${money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE)))}; keep full fee available)</button></div>` : ''}
-      ${b.publicFloat ? `<div class="muted">Already listed — ${b.publicFloat}% owned by public shareholders.</div>` : ''}
+      ${b.publicFloat ? `<div class="muted">Already listed, ${b.publicFloat}% owned by public shareholders.</div>` : ''}
     </div>
     <div>
       <strong>Franchise.</strong> ${esc(franLine)}
@@ -660,9 +660,9 @@ export function renderCashHtml(S, biz) {
   const taxOnFull = retained > 0 ? computeBusinessTax(S, retained).tax : 0;
   return `
   <div class="biz-cash-section" style="margin-top:10px;">
-    <h4>Business cash — withdraw or reinvest</h4>
-    <div class="muted" style="margin-bottom:6px;">Retained cash in ${esc(b.name)}: <strong>${money(S, retained)}</strong>. This is retained cash — money you put in, or franchise fees held in the business. It is <strong>NOT</strong> the monthly profit &amp; loss, which already landed in your household ledger, net of tax. Withdrawing it is taxed again, under ${esc(getCountry(S.country).name)} brackets.</div>
-    <div class="muted" style="margin-bottom:6px;">${retained > 0 ? `Withdrawing all ${money(S, retained)} would cost ${money(S, taxOnFull)} in tax, leaving ${money(S, retained - taxOnFull)}.` : 'Nothing retained yet — reinvest some of your own cash, or take a franchise fee, to build retained cash.'} ${boost > 1 ? `Next month's revenue is boosted ×${boost.toFixed(2)} from your last reinvestment.` : ''}</div>
+    <h4>Business cash, withdraw or reinvest</h4>
+    <div class="muted" style="margin-bottom:6px;">Retained cash in ${esc(b.name)}: <strong>${money(S, retained)}</strong>. This is retained cash, money you put in, or franchise fees held in the business. It is <strong>NOT</strong> the monthly profit &amp; loss, which already landed in your household ledger, net of tax. Withdrawing it is taxed again, under ${esc(getCountry(S.country).name)} brackets.</div>
+    <div class="muted" style="margin-bottom:6px;">${retained > 0 ? `Withdrawing all ${money(S, retained)} would cost ${money(S, taxOnFull)} in tax, leaving ${money(S, retained - taxOnFull)}.` : 'Nothing retained yet, reinvest some of your own cash, or take a franchise fee, to build retained cash.'} ${boost > 1 ? `Next month's revenue is boosted ×${boost.toFixed(2)} from your last reinvestment.` : ''}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;">
       <label class="muted">Withdraw <input type="number" data-cash-amount="withdraw" value="${retained}" min="0" max="${retained}" style="width:130px"> (taxed)</label>
       <button class="btn btn-sm" data-action="biz-withdraw-cash" data-biz="${esc(b.id)}">Withdraw</button>

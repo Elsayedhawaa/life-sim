@@ -248,7 +248,7 @@ export function applyUnmanagedDecay(S, biz) {
     biz.atRisk = false;
     biz.unmanagedSince = null;
     if (wasAtRisk) {
-      recordJournal(S, `${biz.name} is being looked after again — it is managed now, and the slide stops here.`, 'career');
+      recordJournal(S, `${biz.name} is being looked after again, it is managed now, and the slide stops here.`, 'career');
     }
     return { revenueMult: 1, moraleDelta: 0, flagged: false };
   }
@@ -268,7 +268,7 @@ export function applyUnmanagedDecay(S, biz) {
     biz.atRisk = true;
     if (biz.unmanagedMonths === UNMANAGED_AT_RISK_MONTHS) {
       flagged = true;
-      recordJournal(S, `${biz.name} has been unmanaged for 3 months — nobody is running it. Revenue and staff morale are falling each month it stays like this. Hire a manager, take it over yourself, or sell it.`, 'money');
+      recordJournal(S, `${biz.name} has been unmanaged for 3 months. Nobody is running it. Revenue and staff morale are falling each month it stays like this. Hire a manager, take it over yourself, or sell it.`, 'money');
     }
   }
   return { revenueMult, moraleDelta, flagged };

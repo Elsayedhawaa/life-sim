@@ -58,7 +58,7 @@ export function tickHomeLandlord(S) {
         const old = S.housing.monthlyRent;
         const next = Math.max(old + 1, Math.round(old * (1 + pct / 100)));
         S.housing.monthlyRent = next;
-        recordJournal(S, `Your landlord ${e.name} raised the rent on ${S.housing.currentHomeName || 'your home'} from ${formatMoney(old, S.country)} to ${formatMoney(next, S.country)} a month — prices rose about ${pct.toFixed(0)}% this year.`, 'money');
+        recordJournal(S, `Your landlord ${e.name} raised the rent on ${S.housing.currentHomeName || 'your home'} from ${formatMoney(old, S.country)} to ${formatMoney(next, S.country)} a month, prices rose about ${pct.toFixed(0)}% this year.`, 'money');
       }
     }
   }
@@ -105,7 +105,7 @@ function buildHeirScene(S, dead, heir) {
     maxPerLife: 99,
     category: 'money',
     title: `Your landlord ${dead.name} has died`,
-    text: `${dead.name}, who owned ${S.housing.currentHomeName || 'your building'}, died this year at ${S.year - (dead.bornYear ?? S.year - 70)}. The building passes to ${heir.name}, ${dead.name.split(' ')[0]}'s ${relation} — and ${heir.gender === 'f' ? 'she' : 'he'} has written to say the rent becomes ${formatMoney(newRent, S.country)} a month from next month (it was ${formatMoney(rent, S.country)}).`,
+    text: `${dead.name}, who owned ${S.housing.currentHomeName || 'your building'}, died this year at ${S.year - (dead.bornYear ?? S.year - 70)}. The building passes to ${heir.name}, ${dead.name.split(' ')[0]}'s ${relation}, and ${heir.gender === 'f' ? 'she' : 'he'} has written to say the rent becomes ${formatMoney(newRent, S.country)} a month from next month (it was ${formatMoney(rent, S.country)}).`,
     choices: [
       {
         label: `Accept the new rent, ${formatMoney(newRent, S.country)} a month`,
@@ -118,7 +118,7 @@ function buildHeirScene(S, dead, heir) {
         label: `Ask ${heir.name} to keep the old rent`,
         effect: st => {
           if (rand(st) < 0.5) {
-            recordJournal(st, `${heir.name} listened. The rent stays ${formatMoney(rent, st.country)} for now — "my ${dead.gender === 'f' ? 'mother' : 'father'} spoke well of you."`, 'relationship');
+            recordJournal(st, `${heir.name} listened. The rent stays ${formatMoney(rent, st.country)} for now, "my ${dead.gender === 'f' ? 'mother' : 'father'} spoke well of you."`, 'relationship');
           } else {
             st.housing.monthlyRent = newRent;
             recordJournal(st, `${heir.name} was polite but firm: the rent becomes ${formatMoney(newRent, st.country)} a month.`, 'money');
@@ -126,7 +126,7 @@ function buildHeirScene(S, dead, heir) {
         },
       },
       {
-        label: 'Give notice — you will move within six months',
+        label: 'Give notice, you will move within six months',
         effect: st => {
           st.housing.movingOutByMonth = st.year * 12 + (st.month || 1) + 6;
           st.housing.movingOutReminded = false;

@@ -29,7 +29,7 @@ function marketHistorySvg(S, history) {
   const xFor = i => (padL + (pts.length === 1 ? plotW / 2 : (i / (pts.length - 1)) * plotW)).toFixed(1);
   const yFor = v => (padT + plotH - ((v - minV) / span) * plotH).toFixed(1);
   const points = pts.map((p, i) => `${xFor(i)},${yFor(p.rentIndex)}`).join(' ');
-  const dots = pts.map((p, i) => `<circle cx="${xFor(i)}" cy="${yFor(p.rentIndex)}" r="3" style="fill:var(--chart-navy)" data-point-label="${esc(`${MONTH_NAMES[(p.month - 1) % 12].slice(0, 3)} ${p.year} — ${p.state}`)}" data-point-value="${p.rentIndex}"/>`).join('');
+  const dots = pts.map((p, i) => `<circle cx="${xFor(i)}" cy="${yFor(p.rentIndex)}" r="3" style="fill:var(--chart-navy)" data-point-label="${esc(`${MONTH_NAMES[(p.month - 1) % 12].slice(0, 3)} ${p.year}, ${p.state}`)}" data-point-value="${p.rentIndex}"/>`).join('');
   const first = pts[0], last = pts[pts.length - 1];
   return `
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="160" role="img" aria-label="Property market rent index over time" style="background:var(--bg-chart);border:1px solid var(--line-soft);border-radius:8px;display:block">
@@ -52,19 +52,19 @@ function renderMarketCardHtml(S) {
     return `
       <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
         <strong>${esc(getCountry(cid).name)} property market: ${esc(stateWord)}</strong>
-        <span class="muted"> — ${esc(market.line || '')} Rent index ×${market.rentIndex} · Prices ×${market.priceIndex}${market.shockLabel ? ` · ${esc(market.shockLabel)}` : ''}</span>
+        <span class="muted">, ${esc(market.line || '')} Rent index ×${market.rentIndex} · Prices ×${market.priceIndex}${market.shockLabel ? ` · ${esc(market.shockLabel)}` : ''}</span>
         ${hist.length >= 2 ? `
           <div data-chart="property-market" data-country="${esc(cid)}" data-state="${esc(market.state)}" data-points="${hist.length}" style="margin-top:8px">
             ${marketHistorySvg(S, hist)}
-            <div class="muted" style="font-size:0.82rem;margin-top:6px">${hist.length} months of market history, recorded as the years passed — not made up.</div>
-          </div>` : `<p class="muted" style="margin:6px 0 0">The market history starts recording now — come back after a few months and the chart will draw itself from the real record.</p>`}
+            <div class="muted" style="font-size:0.82rem;margin-top:6px">${hist.length} months of market history, recorded as the years passed, not made up.</div>
+          </div>` : `<p class="muted" style="margin:6px 0 0">The market history starts recording now. Come back after a few months and the chart will draw itself from the real record.</p>`}
       </div>`;
   }).join('');
   return `
     <div class="card">
       <div class="section-head">
         <h3>Property Market</h3>
-        <span class="muted">Rising, stable or falling — by country, by era</span>
+        <span class="muted">Rising, stable or falling, by country, by era</span>
       </div>
       ${cards}
     </div>`;
@@ -83,21 +83,21 @@ function renderTenantCardHtml(S, prop) {
     const relWord = t.relationship >= 75 ? 'a good relationship' : t.relationship >= 50 ? 'an okay relationship' : t.relationship >= 30 ? 'a strained relationship' : 'a bad relationship';
     tenantLine = `
       <div style="margin:6px 0">
-        <strong>Tenant: ${esc(t.name)}</strong> — ${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="mono">${esc(formatMoney(t.monthlyIncomeLocal, S.country))}/mo</strong> · Reliability ${t.reliability}/100 · ${esc(relWord)} (${t.relationship}/100)
-        <br><span class="muted">There ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · Owes <strong class="mono">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${t.jobLost ? ' · <strong class="text-bad">Out of work</strong>' : ''}${t.eviction ? ` · <strong class="text-bad">Eviction running — ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
-        ${person ? `<br><span class="muted">A real person in your world — find them under People.</span>` : ''}
+        <strong>Tenant: ${esc(t.name)}</strong>, ${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="mono">${esc(formatMoney(t.monthlyIncomeLocal, S.country))}/mo</strong> · Reliability ${t.reliability}/100 · ${esc(relWord)} (${t.relationship}/100)
+        <br><span class="muted">There ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · Owes <strong class="mono">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${t.jobLost ? ' · <strong class="text-bad">Out of work</strong>' : ''}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
+        ${person ? `<br><span class="muted">A real person in your world. Find them under People.</span>` : ''}
       </div>`;
   } else {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>No tenant right now.</strong>
-        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'} — no rent coming in, and the empty flat still costs <strong class="mono">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills. A new tenant is found automatically most months.</span>
+        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty flat still costs <strong class="mono">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills. A new tenant is found automatically most months.</span>
       </div>`;
   }
 
   const depositLine = sum.deposit.held ? `
     <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong> <span class="muted">(${sum.deposit.months} months' rent ·)</span></div>`
-    : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left — damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
+    : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
   const leaseLine = t ? `
@@ -110,7 +110,7 @@ function renderTenantCardHtml(S, prop) {
         <div class="item-row" style="padding:6px 0">
           <div class="item-row-main">
             <strong>${esc(d.label)}</strong>
-            <span>${d.status === 'cheap-fixed' ? 'Cheap fix — may break again · ' : ''}Proper fix: <strong class="mono">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="mono">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused — comes out of the deposit at the end' : ''}</span>
+            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="mono">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="mono">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end' : ''}</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px">
             <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(prop.id)}" data-damage="${esc(d.id)}" data-mode="full">Fix properly (${esc(formatMoney(d.costLocal, S.country))})</button>
@@ -130,7 +130,7 @@ function renderTenantCardHtml(S, prop) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-evict" data-id="${esc(prop.id)}">Start eviction (${esc(formatMoney(Math.round(sum.rentLocal * law.costRentMonths), S.country))}, ${law.noticeMonths + law.courtMonths} months)</button>`);
   }
   if (t && sum.lease.monthsLeft <= 0) {
-    actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="same">Renew — same rent (${esc(formatMoney(sum.rentLocal, S.country))}/mo)</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="same">Renew, same rent (${esc(formatMoney(sum.rentLocal, S.country))}/mo)</button>`);
     actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="raise">Raise rent 5% (they may refuse)</button>`);
     actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="sell">Sell with tenant in place</button>`);
   }
@@ -138,7 +138,7 @@ function renderTenantCardHtml(S, prop) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End tenancy</button>`);
   }
   if ((prop.conditionPct ?? 100) < 98) {
-    actions.push(`<button class="btn btn-sm" data-action="landlord-maintain" data-id="${esc(prop.id)}">Maintain (${esc(formatMoney(maintainCost, S.country))} — condition +10)</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-maintain" data-id="${esc(prop.id)}">Maintain (${esc(formatMoney(maintainCost, S.country))}, condition +10)</button>`);
   }
   if (st && st.status === 'pending') {
     actions.push(`<button class="btn btn-sm" data-action="landlord-deposit" data-id="${esc(prop.id)}" data-choice="keep">Keep ${esc(formatMoney(st.totalLocal, S.country))} for damage</button>`);

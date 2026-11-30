@@ -16,7 +16,7 @@ S.year = 2011; S.player.age = 21;
 S.financeHistory = [ { year: 2010, age: 20, netWorth: 12000, currency: 'EGP' }, { year: 2011, age: 21, netWorth: 19500, currency: 'EGP' } ];
 
 const card = renderYearReviewHtml(S, 2010);
-assert.ok(card.includes('2010 — A Year of Your Life'), 'kicker names the ended year');
+assert.ok(card.includes('2010: A Year of Your Life'), 'kicker names the ended year');
 assert.ok(card.includes('Age 20'), 'age at the ended year');
 assert.ok(card.includes('Passed your secondary exams with 81%.'), 'milestone highlight first');
 assert.ok(card.includes('Started university in Cairo.'), 'second highlight');

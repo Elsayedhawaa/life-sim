@@ -204,7 +204,7 @@ export function marriageReadinessChecks(S, prof) {
     ok: steady.ok,
     detail: steady.ok
       ? steadyFrom
-      : `None yet — the family falls back on cash, and the bar is ${formatMoney(steady.bar, S.country)}`
+      : `None yet, the family falls back on cash, and the bar is ${formatMoney(steady.bar, S.country)}`
   });
 
   const military = marriageMilitaryStanding(S);
@@ -220,7 +220,7 @@ export function marriageReadinessChecks(S, prof) {
       id: 'military',
       label: 'Military service certificate',
       ok: military.ok,
-      detail: military.ok ? label : `${label} — the family asks for it settled first`
+      detail: military.ok ? label : `${label}, the family asks for it settled first`
     });
   }
 
@@ -269,7 +269,7 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     if (!integrityStanding.ok && wali.traits.traditionalism >= 60) {
       return {
         ok: false,
-        msg: `${wali.firstName} hesitated after asking around the neighborhood about your reputation — build community Integrity & Reputation first.`
+        msg: `${wali.firstName} hesitated after asking around the neighborhood about your reputation. Build community Integrity & Reputation first.`
       };
     }
     const steadyStanding = marriageSteadyStanding(S);
@@ -508,7 +508,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   if (['egy', 'sau', 'uae'].includes(S.country) && S.housing.mode === 'parents') {
     return {
       ok: false,
-      msg: `Independent marital housing is required before the wedding in ${cObj.name} — rent or buy an apartment on the Wealth & Home screen first!`
+      msg: `Independent marital housing is required before the wedding in ${cObj.name}, rent or buy an apartment on the Wealth & Home screen first!`
     };
   }
 
@@ -667,7 +667,7 @@ export function tickMarriageAndFamilyMonthly(S) {
         const baseFert = femAge < 32 ? 0.18 : femAge < 38 ? 0.11 : femAge < 42 ? 0.05 : 0.02;
         if (chance(S, baseFert * (S.medical.fertilityScore / 85))) {
           startPregnancy(S, S.player.gender === 'f' ? 'player' : coResSpouse.id);
-          recordJournal(S, `Wonderful news — you and ${coResSpouse.firstName} are expecting a baby in 9 months!`, 'milestone');
+          recordJournal(S, `Wonderful news, you and ${coResSpouse.firstName} are expecting a baby in 9 months!`, 'milestone');
         }
       }
     }
@@ -939,7 +939,7 @@ export function playWithChild(S, childId) {
   ch.rel.affection = clamp(ch.rel.affection + 3);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 3);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
-  recordJournal(S, `You spent a proper afternoon playing with ${ch.firstName} — running, laughing, no phone in hand.`, 'family');
+  recordJournal(S, `You spent a proper afternoon playing with ${ch.firstName}, running, laughing, no phone in hand.`, 'family');
   return { ok: true, msg: `Played with ${ch.firstName} (+6 Happiness)!` };
 }
 
@@ -949,7 +949,7 @@ export function teachChild(S, childId) {
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
   if (ch.age < 4) return { ok: false, msg: `${ch.firstName} is too young for lessons yet.` };
   if ((S.player.vitals.smarts || 0) < 50) {
-    return { ok: false, msg: `Your own Smarts are ${Math.round(S.player.vitals.smarts || 0)}% — teach needs 50%+. Study or read first, then teach.` };
+    return { ok: false, msg: `Your own Smarts are ${Math.round(S.player.vitals.smarts || 0)}%, teach needs 50%+. Study or read first, then teach.` };
   }
   if(ch.age>=18)return{ok:false,msg:'For adult children, spend time together or go out together.'};
   const used = childOncePerTurn(S, `child_teach_${ch.id}`, ch);
@@ -958,7 +958,7 @@ export function teachChild(S, childId) {
   ch.vitals.smarts = clamp(ch.vitals.smarts + 5);
   ch.rel.affection = clamp(ch.rel.affection + 3);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 2);
-  recordJournal(S, `You sat with ${ch.firstName} and taught properly — books, questions, patience (+5 Smarts).`, 'family');
+  recordJournal(S, `You sat with ${ch.firstName} and taught properly, books, questions, patience (+5 Smarts).`, 'family');
   return { ok: true, msg: `Taught ${ch.firstName} (+5 Smarts)!` };
 }
 
@@ -966,10 +966,10 @@ export function teachChild(S, childId) {
 export function takeChildOut(S, childId) {
   const ch = S.people[childId];
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
-  if (ch.age < 4) return { ok: false, msg: `${ch.firstName} is too young for outings — wait until age 4.` };
+  if (ch.age < 4) return { ok: false, msg: `${ch.firstName} is too young for outings, wait until age 4.` };
   if(ch.residenceCountry!==S.country)return{ok:false,msg:'Your child lives abroad. An in-person outing requires being in the same country.'};
   const cost = childOutingCostLocal(S);
-  if (S.money.cash < cost) return { ok: false, msg: `A day out with ${ch.firstName} costs ${formatMoney(cost, S.country)} — you hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `A day out with ${ch.firstName} costs ${formatMoney(cost, S.country)}, you hold ${formatMoney(S.money.cash, S.country)}.` };
   const used=childOncePerTurn(S,`child_outing_${ch.id}`,ch);if(used)return{ok:false,msg:used};
   walletMove(S, -cost, `Day out with ${ch.firstName}`, 'family');
   noteSocialContact(S,ch);
@@ -986,8 +986,8 @@ export function takeChildOut(S, childId) {
 export function helpChildWithHomework(S, childId) {
   const ch = S.people[childId];
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
-  if (ch.age < 6) return { ok: false, msg: `${ch.firstName} is not in school yet — homework help starts at 6.` };
-  if (ch.age >= 18) return { ok: false, msg: `${ch.firstName} has finished school — no homework left to help with.` };
+  if (ch.age < 6) return { ok: false, msg: `${ch.firstName} is not in school yet, homework help starts at 6.` };
+  if (ch.age >= 18) return { ok: false, msg: `${ch.firstName} has finished school, no homework left to help with.` };
   const used = childOncePerTurn(S, `child_hw_${ch.id}`, ch);
   if (used) return { ok: false, msg: used };
   noteSocialContact(S,ch);

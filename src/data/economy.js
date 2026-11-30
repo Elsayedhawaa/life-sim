@@ -836,20 +836,20 @@ export const OVERTIME_RULES = {
   egy: { mult: 1.35, source: 'law', note: 'Egypt Labour Law 12/2003: +35% day overtime (+70% at night)' },
   sau: { mult: 1.50, source: 'law', note: 'Saudi Labour Law: overtime at 150% of the hourly wage' },
   uae: { mult: 1.25, source: 'law', note: 'UAE Labour Law: +25% day overtime (+50% 9pm–4am)' },
-  gbr: { mult: 1.50, source: 'modelled', note: 'No statutory UK rate — 1.5× is the typical employer overtime rate' },
+  gbr: { mult: 1.50, source: 'modelled', note: 'No statutory UK rate, 1.5× is the typical employer overtime rate' },
   usa: { mult: 1.50, source: 'law', note: 'US FLSA: time-and-a-half over 40 hours a week' },
-  deu: { mult: 1.25, source: 'modelled', note: 'No statutory German rate — 1.25× is the typical tariff rate (often time off in lieu)' },
+  deu: { mult: 1.25, source: 'modelled', note: 'No statutory German rate, 1.25× is the typical tariff rate (often time off in lieu)' },
   can: { mult: 1.50, source: 'law', note: 'Canadian provinces: 1.5× after the weekly threshold (40–44h)' },
   aus: { mult: 1.50, source: 'law', note: 'Australian awards: 1.5× for the first overtime hours' },
-  nld: { mult: 1.25, source: 'modelled', note: 'No statutory Dutch rate — 1.25× is the typical collective-agreement rate' },
+  nld: { mult: 1.25, source: 'modelled', note: 'No statutory Dutch rate, 1.25× is the typical collective-agreement rate' },
   fra: { mult: 1.25, source: 'law', note: 'French Code du travail: +25% for the first 8 overtime hours (+50% beyond)' },
   jpn: { mult: 1.25, source: 'law', note: 'Japan Labour Standards Act: at least +25% for overtime' },
-  ita: { mult: 1.25, source: 'modelled', note: 'No single statutory Italian rate — 1.25× is the typical contract premium' },
+  ita: { mult: 1.25, source: 'modelled', note: 'No single statutory Italian rate, 1.25× is the typical contract premium' },
   sgp: { mult: 1.50, source: 'law', note: 'Singapore Employment Act: 1.5× the basic hourly rate' },
   bra: { mult: 1.50, source: 'law', note: 'Brazil CLT: overtime at least +50%' },
   ind: { mult: 2.00, source: 'law', note: 'India Factories Act: overtime at double the ordinary rate' },
   che: { mult: 1.25, source: 'law', note: 'Swiss Code of Obligations: +25% unless the contract says otherwise' },
-  swe: { mult: 1.50, source: 'modelled', note: 'No statutory Swedish rate — 1.5× is the typical collective-agreement rate' },
+  swe: { mult: 1.50, source: 'modelled', note: 'No statutory Swedish rate, 1.5× is the typical collective-agreement rate' },
   tur: { mult: 1.50, source: 'law', note: 'Turkish Labour Law 4857: overtime at +50%' }
 };
 
@@ -878,7 +878,7 @@ export const VACATION_RULES = {
   sau: { base: 21, steps: [[5, 30]], source: 'law', note: 'Saudi Labour Law: 21 days, 30 after 5 years' },
   uae: { base: 30, steps: [], source: 'law', note: 'UAE Labour Law: 30 days after one year' },
   gbr: { base: 28, steps: [], source: 'law', note: 'UK: 28 days including bank holidays (5.6 weeks)' },
-  usa: { base: 10, steps: [], source: 'modelled', note: 'No statutory US leave — 10 days is a typical employer grant' },
+  usa: { base: 10, steps: [], source: 'modelled', note: 'No statutory US leave, 10 days is a typical employer grant' },
   deu: { base: 20, steps: [], source: 'law', note: 'Germany: 20 days statutory minimum (employers typically give 25–30)' },
   can: { base: 10, steps: [], source: 'law', note: 'Canada: 2 weeks statutory minimum (provinces vary)' },
   aus: { base: 20, steps: [], source: 'law', note: 'Australia: 4 weeks paid annual leave' },
@@ -914,10 +914,10 @@ export function vacationEntitlementDays(countryId, yearsService = 0) {
    `source: 'modelled'` = a typical employer practice, labelled as such. */
 export const NOTICE_SEVERANCE_RULES = {
   egy: { noticeMonths: 2, severanceMonthsPerYear: 2, severanceCapMonths: 24, source: 'law', note: 'Egypt: 2 months notice; arbitrary dismissal compensation 2 months per year of service' },
-  sau: { noticeMonths: 2, severanceMonthsPerYear: 0.5, severanceCapMonths: 30, source: 'law', note: 'Saudi end-of-service: 15 days per year (first 5), 1 month per year after — averaged here' },
-  uae: { noticeMonths: 2, severanceMonthsPerYear: 0.7, severanceCapMonths: 30, source: 'law', note: 'UAE end-of-service: 21 days per year (first 5), 30 days per year after — averaged here' },
+  sau: { noticeMonths: 2, severanceMonthsPerYear: 0.5, severanceCapMonths: 30, source: 'law', note: 'Saudi end-of-service: 15 days per year (first 5), 1 month per year after, averaged here' },
+  uae: { noticeMonths: 2, severanceMonthsPerYear: 0.7, severanceCapMonths: 30, source: 'law', note: 'UAE end-of-service: 21 days per year (first 5), 30 days per year after, averaged here' },
   gbr: { noticeMonths: 1, severanceMonthsPerYear: 0.25, severanceCapMonths: 12, source: 'law', note: 'UK: 1 week notice per year (capped 12); statutory redundancy 0.5–1.5 weeks per year' },
-  usa: { noticeMonths: 0.5, severanceMonthsPerYear: 0.25, severanceCapMonths: 6, source: 'modelled', note: 'US at-will: no statutory notice or severance — 2 weeks notice and a small typical package' },
+  usa: { noticeMonths: 0.5, severanceMonthsPerYear: 0.25, severanceCapMonths: 6, source: 'modelled', note: 'US at-will: no statutory notice or severance, 2 weeks notice and a small typical package' },
   deu: { noticeMonths: 1, severanceMonthsPerYear: 0.5, severanceCapMonths: 12, source: 'modelled', note: 'Germany: notice 1–7 months by tenure; severance typically 0.5 month per year' },
   can: { noticeMonths: 1, severanceMonthsPerYear: 0.5, severanceCapMonths: 12, source: 'law', note: 'Canada: statutory notice + severance roughly 0.5 month per year' },
   aus: { noticeMonths: 1, severanceMonthsPerYear: 0.5, severanceCapMonths: 12, source: 'law', note: 'Australia: redundancy pay rises with tenure, about 0.5 month per year' },
@@ -948,7 +948,7 @@ export const UNEMPLOYMENT_BENEFIT = {
   egy: { shareOfNet: 0.60, cap2026: 6000, months: 6, note: 'Egypt Law 148/2019: benefit tapers 75/65/55/45% over 12 months; paid here: flat 60% for 6 months' },
   sau: { shareOfNet: 0.55, cap2026: 9000, months: 9, note: 'SANED: 60% of subscription wage for 3 months, then 50% for 9; paid here: 55% for 9' },
   uae: { shareOfNet: 0.60, cap2026: 10000, months: 3, note: 'UAE ILOE (2023): 60% of basic salary, max AED 10,000/mo in the common band, 3 months per claim' },
-  gbr: { flat2026: 392, months: 6, note: 'New Style JSA 2024/25: GBP 90.50/week (25+), up to 182 days — flat, not wage-linked' },
+  gbr: { flat2026: 392, months: 6, note: 'New Style JSA 2024/25: GBP 90.50/week (25+), up to 182 days, flat, not wage-linked' },
   usa: { shareOfNet: 0.50, cap2026: 2600, months: 6, note: 'US state UI: ~50% wage replacement for 26 weeks; state caps vary, USD 2,600/mo is a mid-state model' },
   deu: { shareOfNet: 0.60, cap2026: 2900, months: 12, note: 'ALG I: 60% of net (67% with children) up to the contribution ceiling; paid here: 12 months (under-50 rule)' },
   can: { shareOfNet: 0.55, cap2026: 3000, months: 6, note: 'EI: 55% of insurable earnings, 2025 max about CAD 695/week; paid here: 6 months (26-45 weeks by region)' },
@@ -1090,16 +1090,16 @@ export function incomeTaxNote(countryId) {
   const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
   const cur = countryId === 'egy' ? 'EGP' : (countryId === 'gbr' ? '£' : countryId === 'usa' ? '$' : '');
   if (isNoPersonalIncomeTaxCountry(countryId)) {
-    return `No personal income tax here — salaries are not taxed in ${countryId === 'uae' ? 'the UAE' : countryId === 'sau' ? 'Saudi Arabia' : 'this country'}.`;
+    return `No personal income tax here, salaries are not taxed in ${countryId === 'uae' ? 'the UAE' : countryId === 'sau' ? 'Saudi Arabia' : 'this country'}.`;
   }
   const first = prof.incomeTaxBrackets2026[0];
   const maxRate = Math.max(...prof.incomeTaxBrackets2026.map(([, r]) => r));
   const maxPct = Number((maxRate * 100).toFixed(1));
   if (first && first[1] === 0 && first[0] !== Infinity) {
     const threshold = first[0].toLocaleString('en-US');
-    return `0 — no income tax was due on this month's income. This country taxes income progressively: 0% on the first ${cur}${threshold} a year, then up to ${maxPct}%.`;
+    return `0, no income tax was due on this month's income. This country taxes income progressively: 0% on the first ${cur}${threshold} a year, then up to ${maxPct}%.`;
   }
-  return `0 — no income tax was due on this month's income. This country taxes income progressively, up to ${maxPct}%.`;
+  return `0, no income tax was due on this month's income. This country taxes income progressively, up to ${maxPct}%.`;
 }
 
 /* ============================================================================
@@ -1114,23 +1114,23 @@ export function incomeTaxNote(countryId) {
    ========================================================================== */
 export const CONTRACT_RULES = {
   egy: { probationMonths: 3, sickDaysPaid: 90, weeklyHours: 48, employerHealth: 'limited', source: 'law', note: 'Public insurance covers basic care; larger employers often add a private plan.' },
-  sau: { probationMonths: 3, sickDaysPaid: 120, weeklyHours: 48, employerHealth: 'mandatory', source: 'law', note: 'Your employer must insure you (and your dependents) — it is the law.' },
-  uae: { probationMonths: 6, sickDaysPaid: 90, weeklyHours: 48, employerHealth: 'mandatory', source: 'law', note: 'Your employer must provide health insurance — mandatory cover in Dubai and Abu Dhabi.' },
-  gbr: { probationMonths: 3, sickDaysPaid: 140, weeklyHours: 40, employerHealth: 'nhs', source: 'law', note: 'The NHS covers you — no employer policy is needed. Private cover is a perk, not a requirement.' },
-  usa: { probationMonths: 3, sickDaysPaid: 0, weeklyHours: 40, employerHealth: 'typical', source: 'law', note: 'No statutory sick pay or health cover — most full-time employers offer a plan, but it is not guaranteed.' },
-  deu: { probationMonths: 6, sickDaysPaid: 42, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Statutory health insurance comes out of your payroll deductions — you are covered.' },
+  sau: { probationMonths: 3, sickDaysPaid: 120, weeklyHours: 48, employerHealth: 'mandatory', source: 'law', note: 'Your employer must insure you (and your dependents). It is the law.' },
+  uae: { probationMonths: 6, sickDaysPaid: 90, weeklyHours: 48, employerHealth: 'mandatory', source: 'law', note: 'Your employer must provide health insurance. Mandatory cover in Dubai and Abu Dhabi.' },
+  gbr: { probationMonths: 3, sickDaysPaid: 140, weeklyHours: 40, employerHealth: 'nhs', source: 'law', note: 'The NHS covers you, no employer policy is needed. Private cover is a perk, not a requirement.' },
+  usa: { probationMonths: 3, sickDaysPaid: 0, weeklyHours: 40, employerHealth: 'typical', source: 'law', note: 'No statutory sick pay or health cover. Most full-time employers offer a plan, but it is not guaranteed.' },
+  deu: { probationMonths: 6, sickDaysPaid: 42, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Statutory health insurance comes out of your payroll deductions, you are covered.' },
   can: { probationMonths: 3, sickDaysPaid: 10, weeklyHours: 40, employerHealth: 'public', source: 'law', note: 'Provincial public cover, plus usually an employer top-up plan.' },
   aus: { probationMonths: 6, sickDaysPaid: 10, weeklyHours: 38, employerHealth: 'public', source: 'law', note: 'Medicare covers you; employers often add private extras.' },
   nld: { probationMonths: 2, sickDaysPaid: 520, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Basic health insurance is obligatory and comes out of your pay.' },
-  fra: { probationMonths: 3, sickDaysPaid: 90, weeklyHours: 35, employerHealth: 'mandatory', source: 'law', note: 'Sécurité sociale plus the employer mutuelle — you are covered.' },
-  jpn: { probationMonths: 3, sickDaysPaid: 0, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Shakai hoken (social insurance) covers your health — it is in your deductions.' },
+  fra: { probationMonths: 3, sickDaysPaid: 90, weeklyHours: 35, employerHealth: 'mandatory', source: 'law', note: 'Sécurité sociale plus the employer mutuelle, you are covered.' },
+  jpn: { probationMonths: 3, sickDaysPaid: 0, weeklyHours: 40, employerHealth: 'mandatory', source: 'law', note: 'Shakai hoken (social insurance) covers your health. It is in your deductions.' },
   ita: { probationMonths: 3, sickDaysPaid: 180, weeklyHours: 40, employerHealth: 'mandatory', source: 'modelled', note: 'The national health service (SSN) covers you.' },
   sgp: { probationMonths: 3, sickDaysPaid: 14, weeklyHours: 44, employerHealth: 'typical', source: 'law', note: 'Employers must insure work-permit holders; citizens use MediSave / MediShield.' },
   bra: { probationMonths: 3, sickDaysPaid: 15, weeklyHours: 44, employerHealth: 'typical', source: 'law', note: 'SUS public cover; many employers add a private plano de saúde.' },
   ind: { probationMonths: 6, sickDaysPaid: 12, weeklyHours: 48, employerHealth: 'limited', source: 'modelled', note: 'ESI covers lower-paid workers; otherwise cover depends on the employer.' },
-  che: { probationMonths: 3, sickDaysPaid: 21, weeklyHours: 42, employerHealth: 'mandatory', source: 'modelled', note: 'Basic health insurance is obligatory — you pay the premium yourself, it is not a payroll deduction.' },
-  swe: { probationMonths: 6, sickDaysPaid: 14, weeklyHours: 40, employerHealth: 'public', source: 'law', note: 'Public health cover — no employer policy is needed.' },
-  tur: { probationMonths: 2, sickDaysPaid: 90, weeklyHours: 45, employerHealth: 'mandatory', source: 'law', note: 'SGK social insurance covers your health — it is in your deductions.' }
+  che: { probationMonths: 3, sickDaysPaid: 21, weeklyHours: 42, employerHealth: 'mandatory', source: 'modelled', note: 'Basic health insurance is obligatory, you pay the premium yourself, it is not a payroll deduction.' },
+  swe: { probationMonths: 6, sickDaysPaid: 14, weeklyHours: 40, employerHealth: 'public', source: 'law', note: 'Public health cover, no employer policy is needed.' },
+  tur: { probationMonths: 2, sickDaysPaid: 90, weeklyHours: 45, employerHealth: 'mandatory', source: 'law', note: 'SGK social insurance covers your health. It is in your deductions.' }
 };
 
 export function contractRuleFor(countryId) {
@@ -1199,7 +1199,7 @@ export function computePayslip(monthlyGross, countryId, year = REFERENCE_YEAR, i
      ever reports it — it never changes a number on its own. */
   const payFrozen = !!opts.payFrozen;
   const payFreezeNote = payFrozen
-    ? (opts.payFreezeNote || 'Pay is frozen this year — your gross does not rise while the freeze lasts.')
+    ? (opts.payFreezeNote || 'Pay is frozen this year, your gross does not rise while the freeze lasts.')
     : '';
   /* Whole currency units: the ledger credits whole units (addIncome rounds
      every income line), so the payslip states whole units too — and the net
@@ -1228,7 +1228,7 @@ export function computePayslip(monthlyGross, countryId, year = REFERENCE_YEAR, i
     workMode,
     payFrozen,
     payFreezeNote,
-    additions: overtimePay > 0 ? [{ label: `Overtime pay — 20 extra hours at the overtime rate (${overtimeRuleFor(countryId).mult}×)`, amount: overtimePay }] : [],
+    additions: overtimePay > 0 ? [{ label: `Overtime pay, 20 extra hours at the overtime rate (${overtimeRuleFor(countryId).mult}×)`, amount: overtimePay }] : [],
     deductions: [
       { label: 'Income tax', amount: incomeTax },
       { label: 'Social insurance', amount: socialSecurity }

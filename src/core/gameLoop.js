@@ -189,7 +189,7 @@ function migrateV245FamilyBoss(S) {
   const owner = (dad?.alive && dad) || (mom?.alive && mom) || null;
   if (owner && S.career.job.bossId !== owner.id) {
     S.career.job.bossId = owner.id;
-    recordJournal(S, `At ${S.career.job.employer || 'the family company'}, ${owner.firstName} is the one you answer to — it is the family firm.`, 'family');
+    recordJournal(S, `At ${S.career.job.employer || 'the family company'}, ${owner.firstName} is the one you answer to. It is the family firm.`, 'family');
   }
 }
 
@@ -452,7 +452,7 @@ export function advanceSingleTurn(S) {
     if (crossedNewYear) {
       emitHistoricalHeadlineIfAny(S);
       tickAssetsAnnually(S);
-      tickFamilyFortuneYearly(S); /* v2.21 — the family's fortune revalues, its company has a year, trust is funded */
+      tickFamilyFortuneYearly(S); /* v2.21, the family's fortune revalues, its company has a year, trust is funded */
       tickNpcAutonomyYearly(S);
       tickEducationYearly(S); // Enforces strict 21+ Tansik age-out
       tickHealthAndMortalityYearly(S);

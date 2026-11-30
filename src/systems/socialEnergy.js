@@ -115,7 +115,7 @@ export function checkSocialEnergy(S, cost) {
   if (soc.energy <= 0) {
     return {
       ok: false,
-      msg: `You are out of social energy this month — you have spent the month's ${soc.max} energy on calls, visits and favours. It comes back at the start of next month.`
+      msg: `You are out of social energy this month. You have spent the month's ${soc.max} energy on calls, visits and favours. It comes back at the start of next month.`
     };
   }
   return {
@@ -289,10 +289,10 @@ function buildDriftNoticeScene(S, p) {
     category: 'relationship',
     speakerId: p.id,
     title: `It has been a while: ${p.firstName}`,
-    text: `You have not caught up with ${p.fullName} in ${shownSpan}. ${close ? `${p.firstName} was one of your closest friends — the kind of friend you do not replace. ` : ''}You have both been busy. The friendship is fading, but it will not end unless you choose to let it go.`,
+    text: `You have not caught up with ${p.fullName} in ${shownSpan}. ${close ? `${p.firstName} was one of your closest friends. The kind of friend you do not replace. ` : ''}You have both been busy. The friendship is fading, but it will not end unless you choose to let it go.`,
     choices: [
       {
-        label: `Reach out now — call ${p.firstName}`,
+        label: `Reach out now, call ${p.firstName}`,
         available: st => socialEnergy(st).energy >= DRIFT_REACH_OUT_COST,
         lockReason: 'Not enough social energy to call this month.',
         effect: (st) => { reachOutToDriftingFriend(st, p, shownSpan); }
@@ -305,7 +305,7 @@ function buildDriftNoticeScene(S, p) {
         }
       },
       {
-        label: 'Let it go — the friendship ends',
+        label: 'Let it go, the friendship ends',
         effect: (st) => { endFriendship(st, p); }
       }
     ]
@@ -321,14 +321,14 @@ export function reachOutToDriftingFriend(S, p, shownSpan) {
   const cost = DRIFT_REACH_OUT_COST;
   const span = shownSpan || quietSpan(driftGapMonths(S, p));
   if (socialEnergy(S).energy < cost) {
-    recordJournal(S, `You meant to call ${p.fullName} after ${span} of silence, but you had no social energy left this month. The friendship is still hanging — call them when next month's energy comes back.`, 'relationship');
+    recordJournal(S, `You meant to call ${p.fullName} after ${span} of silence, but you had no social energy left this month. The friendship is still hanging, call them when next month's energy comes back.`, 'relationship');
     return { ok: false, msg: `You have no social energy left this month to reach out to ${p.firstName}. It comes back at the start of next month.` };
   }
   spendSocialEnergy(S, cost);
   noteSocialContact(S, p);
-  rememberSocialDeed(S, p, 'visited', `You reached out after ${span} apart — the friendship is alive again.`, { affection: 12, trust: 6, resentment: -10 });
+  rememberSocialDeed(S, p, 'visited', `You reached out after ${span} apart, the friendship is alive again.`, { affection: 12, trust: 6, resentment: -10 });
   recordJournal(S, reconnectText(S, p, span), 'relationship');
-  return { ok: true, msg: `You reached out to ${p.firstName} — the friendship is alive again.` };
+  return { ok: true, msg: `You reached out to ${p.firstName}, the friendship is alive again.` };
 }
 
 /* Let it go: the friendship ends for real. The person leaves the circle,
@@ -347,7 +347,7 @@ export function endFriendship(S, p) {
   }
   rememberSocialDeed(S, p, 'neglected', `You let the friendship go in ${S.year}.`, { weight: 2 });
   recordJournal(S, wasClose
-    ? `You let your friendship with ${p.fullName} go. ${p.firstName} was one of your closest friends, and now they are a stranger. That is a real loss — you do not get close friends back by accident.`
+    ? `You let your friendship with ${p.fullName} go. ${p.firstName} was one of your closest friends, and now they are a stranger. That is a real loss, you do not get close friends back by accident.`
     : `You let the friendship with ${p.fullName} drift away. You stopped calling, they stopped calling, and now the thread is cut.`,
   'relationship');
   return { ok: true };
@@ -363,7 +363,7 @@ function variantIndex(S, p, n) {
 export function driftWarnText(S, p, months) {
   const span = quietSpan(months);
   return [
-    `You and ${p.fullName} are drifting apart — you have not spoken in ${span}. A call or a visit would stop the drift.`,
+    `You and ${p.fullName} are drifting apart, you have not spoken in ${span}. A call or a visit would stop the drift.`,
     `You and ${p.fullName} are drifting apart. It has been ${span} since you last talked, and a short call would change that.`,
     `${p.firstName} has gone quiet, and you are drifting apart: ${span} without a word. A message now would still feel natural.`
   ][variantIndex(S, p, 3)];

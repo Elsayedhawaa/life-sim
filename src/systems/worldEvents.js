@@ -130,7 +130,7 @@ export function crisisSalaryMultForTrack(baseMult, track) {
 export function crisisExposureNote(baseMult, track) {
   const f = TRACK_CRISIS_EXPOSURE[track] ?? 1;
   if (f === 1 || baseMult === 1) return '';
-  return f > 1 ? ' — your line of work feels it harder than most' : ' — your line of work is sheltered from the worst of it';
+  return f > 1 ? ', your line of work feels it harder than most' : ', your line of work is sheltered from the worst of it';
 }
 
 function monthIndex(year, month) {
@@ -263,7 +263,7 @@ export function buildWorldEventScene(S, ev, effect) {
     text: `${eventHeadline(ev, S.country)} ${eventMeaning(ev, S.country)} ${meansLine}`,
     choices: [
       {
-        label: 'Carry on — I will ride this out',
+        label: 'Carry on: I will ride this out',
         effect: (st) => {
           recordJournal(st, `You read the news about ${ev.name} and decided to ride it out without changing your plans.`, 'world');
         },
@@ -313,7 +313,7 @@ export function tickWorldEvents(S) {
       salary: effect.salary !== undefined ? effect.salary : 1,
       rateShift: effect.rate !== undefined ? effect.rate : 0,
     });
-    recordJournal(S, `${S.year} — ${ev.name}: ${eventHeadline(ev, S.country)}`, 'world');
+    recordJournal(S, `${S.year}, ${ev.name}: ${eventHeadline(ev, S.country)}`, 'world');
     if (S.player && S.player.age >= 14) {
       const scene = buildWorldEventScene(S, ev, effect);
       if (queueScene(S, scene)) firedNow.push(ev.id);
@@ -348,10 +348,10 @@ export function worldSummaryLine(S, countryId) {
   const cObj = getCountry(cid);
   const ratePct = (st.policyRate * 100).toFixed(1);
   if (!st.activeEvents.length) {
-    return `The world is quiet for ${cObj.name} right now — the property market is ${st.state}, and the central bank rate is ${ratePct}%.`;
+    return `The world is quiet for ${cObj.name} right now, the property market is ${st.state}, and the central bank rate is ${ratePct}%.`;
   }
   const names = st.activeEvents.map((e) => e.name).join(', ');
-  return `${names} — the property market in ${cObj.name} is ${st.state}, and the central bank rate is ${ratePct}%.`;
+  return `${names}, the property market in ${cObj.name} is ${st.state}, and the central bank rate is ${ratePct}%.`;
 }
 
 export function formatWorldRate(rate) {

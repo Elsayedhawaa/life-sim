@@ -426,30 +426,30 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
       S.medical.cancerHistory.push({ id: cond.id, label, stage: cond.stage, year: S.year, outcome: 'remission' });
       S.player.vitals.health = clamp(S.player.vitals.health + 10);
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
-      recordJournal(S, `${chemoWord} worked. After months of treatment your ${label.toLowerCase()}${stageTxt} is in remission — the scans are clear. You will need checkups for years, because it can come back.`, 'health');
-      return { ok: true, outcome: 'remission', msg: `${chemoWord} worked — ${label} is in remission.` };
+      recordJournal(S, `${chemoWord} worked. After months of treatment your ${label.toLowerCase()}${stageTxt} is in remission, the scans are clear. You will need checkups for years, because it can come back.`, 'health');
+      return { ok: true, outcome: 'remission', msg: `${chemoWord} worked, ${label} is in remission.` };
     }
     cond.treatmentStatus = 'treated';
     cond.managed = true;
     cond.yearsTreated = 0;
     S.player.vitals.health = clamp(S.player.vitals.health + 6);
     recordJournal(S, `${chemoWord} worked. Your ${label.toLowerCase()}${stageTxt} is now properly controlled with ongoing care.`, 'health');
-    return { ok: true, outcome: 'treated', msg: `${chemoWord} worked — ${label} is now controlled.` };
+    return { ok: true, outcome: 'treated', msg: `${chemoWord} worked, ${label} is now controlled.` };
   }
   /* Failed the success roll: partial response vs outright failure. */
   if (mortChance(S, 0.5)) {
     cond.treatmentStatus = 'partial';
     cond.managed = true;
     S.player.vitals.health = clamp(S.player.vitals.health + 2);
-    recordJournal(S, `${chemoWord} helped, but did not clear your ${label.toLowerCase()}${stageTxt}. It is held back for now — you will need another round later.`, 'health');
-    return { ok: true, outcome: 'partial', msg: `${chemoWord} helped only partly — ${label} is held back, not cleared.` };
+    recordJournal(S, `${chemoWord} helped, but did not clear your ${label.toLowerCase()}${stageTxt}. It is held back for now. You will need another round later.`, 'health');
+    return { ok: true, outcome: 'partial', msg: `${chemoWord} helped only partly, ${label} is held back, not cleared.` };
   }
   advanceStage(cond);
   cond.treatmentStatus = 'failed';
   cond.managed = false;
   S.player.vitals.health = clamp(S.player.vitals.health - 6);
-  recordJournal(S, `${chemoWord} did not work. Your ${label.toLowerCase()}${cond.stage ? ` has advanced to stage ${cond.stage}` : ' has worsened'} — the doctors want to try a different course if you can pay for it.`, 'health');
-  return { ok: true, outcome: 'failed', msg: `${chemoWord} did not work — ${label} has worsened.` };
+  recordJournal(S, `${chemoWord} did not work. Your ${label.toLowerCase()}${cond.stage ? ` has advanced to stage ${cond.stage}` : ' has worsened'}, the doctors want to try a different course if you can pay for it.`, 'health');
+  return { ok: true, outcome: 'failed', msg: `${chemoWord} did not work, ${label} has worsened.` };
 }
 
 /* --------------------------------------------------------------------------
@@ -540,7 +540,7 @@ export function maybeProgressHypertension(S) {
       chronic: false, sinceYear: S.year, managed: false, treatmentStatus: 'untreated',
       stage: 'stable', annualHealthHit: 8, annualHappinessHit: 5, deathRiskPerYear: 0.06
     });
-    recordJournal(S, `Years of untreated high blood pressure have worn down your heart — doctors now diagnose coronary heart disease.`, 'health');
+    recordJournal(S, `Years of untreated high blood pressure have worn down your heart. Doctors now diagnose coronary heart disease.`, 'health');
   }
 }
 
@@ -665,7 +665,7 @@ const AGING_SIGNS = [
       const f = S.skills?.fitness ?? 50;
       return base * (f >= 70 ? 0.5 : f < 40 ? 1.5 : 1.0);
     },
-    text: (S) => `Climbing the stairs to your flat leaves you winded in a way it never used to. You stop on the landing, hand on the rail, catching your breath — and realise your legs are not what they were.`,
+    text: (S) => `Climbing the stairs to your flat leaves you winded in a way it never used to. You stop on the landing, hand on the rail, catching your breath. And realise your legs are not what they were.`,
     choices: () => ([
       {
         label: 'Start taking the stairs every day and walk more (+fitness)',
@@ -683,11 +683,11 @@ const AGING_SIGNS = [
           if (!st.medical) st.medical = {};
           st.medical.lastCheckupYear = st.year;
           st.player.vitals.health = clamp(st.player.vitals.health + 3);
-          recordJournal(st, `A doctor checked your heart and lungs after the stairs left you winded — nothing urgent, but a warning to move more.`, 'health');
+          recordJournal(st, `A doctor checked your heart and lungs after the stairs left you winded. Nothing urgent, but a warning to move more.`, 'health');
         }
       },
       {
-        label: 'Ignore it — you are just having a tired week',
+        label: 'Ignore it, you are just having a tired week',
         effect: (st) => {
           st.player.vitals.health = clamp(st.player.vitals.health - 2);
           recordJournal(st, `You told yourself the heavy stairs were just a tired week. They were not.`, 'health');
@@ -714,7 +714,7 @@ const AGING_SIGNS = [
         }
       },
       {
-        label: 'Start with daily walks instead — free, and you will actually do it',
+        label: 'Start with daily walks instead, free, and you will actually do it',
         effect: (st) => {
           st.skills.fitness = clamp((st.skills?.fitness ?? 50) + 3);
           st.player.vitals.health = clamp(st.player.vitals.health + 1);
@@ -724,7 +724,7 @@ const AGING_SIGNS = [
         }
       },
       {
-        label: 'Put it off — the gym can wait another year',
+        label: 'Put it off, the gym can wait another year',
         effect: (st) => {
           st.skills.fitness = clamp((st.skills?.fitness ?? 50) - 2);
           st.player.vitals.health = clamp(st.player.vitals.health - 1);
@@ -745,7 +745,7 @@ const AGING_SIGNS = [
       const hasDem = (S.medical?.conditions || []).some(c => c.id === 'dementia');
       return hasDem
         ? `You walk into a room and stand there, blank, with no idea why you came in. It is happening more often now, and the names of people you have known for years sometimes slip away mid-sentence.`
-        : `You walk into a room and stand there, blank, with no idea why you came in. A neighbour's name — someone you have known for years — slips away mid-sentence. It frightens you more than you admit.`;
+        : `You walk into a room and stand there, blank, with no idea why you came in. A neighbour's name, someone you have known for years, slips away mid-sentence. It frightens you more than you admit.`;
     },
     choices: () => ([
       {
@@ -763,7 +763,7 @@ const AGING_SIGNS = [
             });
             recordJournal(st, `The memory clinic confirmed early Alzheimer's disease. There is no cure, but treatment and routine can slow it down.`, 'health');
           } else {
-            recordJournal(st, `A doctor ran memory tests — normal age-related lapses for now, but they told you to come back the moment it gets worse.`, 'health');
+            recordJournal(st, `A doctor ran memory tests, normal age-related lapses for now, but they told you to come back the moment it gets worse.`, 'health');
           }
         }
       },
@@ -776,7 +776,7 @@ const AGING_SIGNS = [
         }
       },
       {
-        label: 'Laugh it off — everyone forgets things at your age',
+        label: 'Laugh it off, everyone forgets things at your age',
         effect: (st) => {
           st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
           recordJournal(st, `You laughed the forgotten names off. Some nights, alone, you do not find it funny.`, 'health');
@@ -800,7 +800,7 @@ const AGING_SIGNS = [
         effect: (st) => {
           st.player.vitals.health = clamp(st.player.vitals.health + 3);
           st.skills.fitness = clamp((st.skills?.fitness ?? 50) + 2);
-          recordJournal(st, `Physiotherapy and gentle strength work loosened your knees up — mornings are easier now.`, 'health');
+          recordJournal(st, `Physiotherapy and gentle strength work loosened your knees up. Mornings are easier now.`, 'health');
         }
       },
       {
@@ -832,14 +832,14 @@ const AGING_SIGNS = [
         effect: (st) => {
           st.player.vitals.health = clamp(st.player.vitals.health + 2);
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-          recordJournal(st, `New glasses. The world came back into focus — you had forgotten how sharp it used to look.`, 'health');
+          recordJournal(st, `New glasses. The world came back into focus. You had forgotten how sharp it used to look.`, 'health');
         }
       },
       {
         label: 'Buy cheap reading glasses from the pharmacy',
         effect: (st) => {
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-          recordJournal(st, `Cheap reading glasses from the pharmacy — good enough for menus, not for night driving.`, 'health');
+          recordJournal(st, `Cheap reading glasses from the pharmacy. Good enough for menus, not for night driving.`, 'health');
         }
       },
       {
@@ -862,7 +862,7 @@ const AGING_SIGNS = [
         effect: (st) => {
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
           st.player.vitals.health = clamp(st.player.vitals.health + 1);
-          recordJournal(st, `A hearing test and a small hearing aid — suddenly the grandchildren do not mumble any more.`, 'health');
+          recordJournal(st, `A hearing test and a small hearing aid. Suddenly the grandchildren do not mumble any more.`, 'health');
         }
       },
       {

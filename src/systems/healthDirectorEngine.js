@@ -8,7 +8,7 @@ import{estateChargePlan,remapInheritedCompany}from './companyEstate.js';
 
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
-import { createNewLifeState, recordJournal, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
+import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
 import { MEDICAL_CONDITIONS, getHospitalsFor } from '../data/institutions.js';
@@ -81,7 +81,7 @@ export function visitHospitalCheckup(S, sector = 'public') {
   recordJournal(
     S,
     curedLabel
-      ? `Treated at ${hosp.name} — fully recovered from ${curedLabel}!`
+      ? `Treated at ${hosp.name}, fully recovered from ${curedLabel}!`
       : `Visited ${hosp.name} for a checkup and treatment plan (+${heal} health).`,
     'health'
   );
@@ -146,7 +146,7 @@ export function tickHealthAndMortalityYearly(S) {
       sinceYear: S.year, managed: false, treatmentStatus: 'untreated', stage: 'early',
       ageAtDiagnosis: age, annualHealthHit: 4, annualHappinessHit: 4, deathRiskPerYear: 0.10
     });
-    recordJournal(S, `Doctors confirm early Alzheimer's disease after months of worsening forgetfulness. There is no cure — care can only slow it down.`, 'health');
+    recordJournal(S, `Doctors confirm early Alzheimer's disease after months of worsening forgetfulness. There is no cure, care can only slow it down.`, 'health');
   }
 
   /* Chance of new age- and gender-appropriate medical condition (Strict clinical logic!) */
@@ -206,7 +206,7 @@ export function tickHealthAndMortalityYearly(S) {
       /* Invariant D11: Minors NEVER receive adult cash/card/loan billing cards! Parents handle childhood care! */
       if (age < 18) {
         entry.managed = true;
-        recordJournal(S, `Diagnosed with ${picked.label.toLowerCase()} — your parents took you to the clinic and are handling your care.`, 'health');
+        recordJournal(S, `Diagnosed with ${picked.label.toLowerCase()}, your parents took you to the clinic and are handling your care.`, 'health');
       } else {
         queueScene(S,buildDiagnosisScene(S,{conditionId:entry.id,sinceYear:entry.sinceYear,year:S.year,country:S.country}));
       }
@@ -315,7 +315,7 @@ export function legacyScoreReasons(S) {
     { text: `${completedGoals} of ${(S.goals || []).length} life goals finished`, points: completedGoals * 12, open: completedGoals < (S.goals || []).length },
     { text: `${closeBonds} close ${closeBonds === 1 ? 'bond' : 'bonds'} (people who trust you deeply)`, points: Math.min(25, closeBonds * 5), open: closeBonds < 5 },
     { text: `${S.player?.age || 0} years lived`, points: agePts, open: agePts < 20 },
-    { text: (S.education?.degrees || []).length ? 'A degree earned' : 'No degree yet — some schooling done', points: degreePts, open: !(S.education?.degrees || []).length },
+    { text: (S.education?.degrees || []).length ? 'A degree earned' : 'No degree yet, some schooling done', points: degreePts, open: !(S.education?.degrees || []).length },
     { text: charityPts ? 'Giving 10% or more to charity in your will' : 'No charitable gift in your will yet', points: charityPts, open: !charityPts }
   ];
   reasons.sort((a, b) => b.points - a.points);
@@ -566,7 +566,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               if (chance(st, 0.30)) {
                 st.education.academicSkill = clamp(st.education.academicSkill - 4);
                 rememberDeed(st, friend, 'supported_crisis', 'Took heat together in an exam.', { affection: 10, trust: 8 });
-                recordJournal(st, `The invigilator caught you signaling ${friend.firstName} and docked your paper — though ${friend.firstName} never forgot your loyalty.`, 'career');
+                recordJournal(st, `The invigilator caught you signaling ${friend.firstName} and docked your paper, though ${friend.firstName} never forgot your loyalty.`, 'career');
               } else {
                 rememberDeed(st, friend, 'supported_crisis', 'Saved them on a brutal math paper.', { affection: 12, trust: 10 });
                 recordJournal(st, `You quietly helped ${friend.firstName} scrape through question four without getting caught.`, 'relationship');
@@ -619,7 +619,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
           category: 'life',
           speakerId: dad.id,
           title: 'Crisp Notes on Holiday Morning',
-          text: `After family breakfast, ${dad.firstName} presses crisp ${holidayWord} banknotes (${formatMoney(giftPocket, S.country)}) into your palm with a grin: "Spend it wisely — or don’t come crying to me later!"`,
+          text: `After family breakfast, ${dad.firstName} presses crisp ${holidayWord} banknotes (${formatMoney(giftPocket, S.country)}) into your palm with a grin: "Spend it wisely, or don’t come crying to me later!"`,
           choices: [
             {
               label: `Tuck ${formatMoney(giftPocket, S.country)} away into your savings tin`,
@@ -769,7 +769,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
           category: 'career',
           speakerId: boss.id,
           title: `Your Work, ${boss.firstName}’s Name on the Slide`,
-          text: `In the quarterly review at ${S.career.job.employer}, ${boss.fullName} presents the turnaround plan you stayed late building — without mentioning your name once to senior leadership.`,
+          text: `In the quarterly review at ${S.career.job.employer}, ${boss.fullName} presents the turnaround plan you stayed late building. Without mentioning your name once to senior leadership.`,
           choices: [
             {
               label: 'Answer the director’s Q&A effortlessly with details only the author knows',
@@ -826,7 +826,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                   st.career.job = null;
                   st.legal.criminalRecord = true;
                   st.player.vitals.happiness = clamp(st.player.vitals.happiness - 20);
-                  recordJournal(st, `Internal audit uncovered the vendor kickback at ${emp} — terminated for cause with a compliance record!`, 'career');
+                  recordJournal(st, `Internal audit uncovered the vendor kickback at ${emp}, terminated for cause with a compliance record!`, 'career');
                 } else {
                   walletMove(st, envelope, 'Undisclosed vendor commission', 'money');
                   st.player.vitals.stress = clamp(st.player.vitals.stress + 10);
@@ -916,10 +916,10 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                  only lands it 72% of the time — 28% of the time the
                  landlord holds at +25%. The label now says it is an ask,
                  not a price. */
-              label: `Push back with neighborhood comps — ask for +8% (${formatMoney(midRent, S.country)}/mo), but the landlord may still hold at +25%`,
+              label: `Push back with neighborhood comps, ask for +8% (${formatMoney(midRent, S.country)}/mo), but the landlord may still hold at +25%`,
               effect: (st) => {
                 st.housing.monthlyRent = chance(st, 0.72) ? midRent : hiked;
-                recordJournal(st, `Negotiated firmly over your lease renewal — settled at ${formatMoney(st.housing.monthlyRent, st.country)}/month.`, 'money');
+                recordJournal(st, `Negotiated firmly over your lease renewal, settled at ${formatMoney(st.housing.monthlyRent, st.country)}/month.`, 'money');
               }
             },
             {
@@ -951,7 +951,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                 walletMove(st, -flightBack, `Holiday visit flight to ${getCountry(st.homeCountry).name}`, 'family');
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 14);
                 if (mom && mom.alive) rememberDeed(st, mom, 'visited', 'Surprised the family for the holidays.', { affection: 14 });
-                recordJournal(st, `You walked through the front door in ${getCountry(st.homeCountry).name} unannounced — your family erupted in cheers.`, 'relationship');
+                recordJournal(st, `You walked through the front door in ${getCountry(st.homeCountry).name} unannounced, your family erupted in cheers.`, 'relationship');
               }
             },
             {
@@ -979,7 +979,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
             label: `Draw a polite, united boundary alongside ${spouse.firstName}`,
             effect: (st) => {
               rememberDeed(st, spouse, 'supported_crisis', 'Presented a united front with relatives.', { affection: 10, trust: 12, respect: 8 });
-              recordJournal(st, `You and ${spouse.firstName} set a calm, respectful boundary — decisions inside your home belong to the two of you.`, 'relationship');
+              recordJournal(st, `You and ${spouse.firstName} set a calm, respectful boundary, decisions inside your home belong to the two of you.`, 'relationship');
             }
           },
           {
@@ -1002,7 +1002,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
           category: 'family',
           speakerId: child.id,
           title: `${child.firstName}’s Spark`,
-          text: `Your ${child.relationLabel.toLowerCase()} ${child.firstName} (age ${child.age}) shows real talent at school — teachers suggest enrolling them in an advanced science & sports club (${formatMoney(clubFee, S.country)}).`,
+          text: `Your ${child.relationLabel.toLowerCase()} ${child.firstName} (age ${child.age}) shows real talent at school. Teachers suggest enrolling them in an advanced science & sports club (${formatMoney(clubFee, S.country)}).`,
           choices: [
             {
               label: `Enroll ${child.firstName} and show up at every weekend match (${formatMoney(clubFee, S.country)})`,
@@ -1011,7 +1011,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                 walletMove(st, -clubFee, `Youth club & enrichment for ${child.firstName}`, 'family');
                 child.vitals.smarts = clamp(child.vitals.smarts + 8);
                 rememberDeed(st, child, 'supported_crisis', 'Cheered from the sidelines and backed their talent.', { affection: 14, respect: 10 });
-                recordJournal(st, `Backed ${child.firstName}’s talent and cheered from the stands — their confidence soared.`, 'family');
+                recordJournal(st, `Backed ${child.firstName}’s talent and cheered from the stands, their confidence soared.`, 'family');
               }
             },
             {
@@ -1053,12 +1053,12 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                 } else {
                   const salvage = Math.round(stake * 0.55);
                   walletMove(st, salvage, `Partial salvage from delayed shipment`, 'investment');
-                  recordJournal(st, `Customs delays ate into ${pitcher.firstName}’s shipment deal — you recovered ${formatMoney(salvage, st.country)} of your ${formatMoney(stake, st.country)}.`, 'money');
+                  recordJournal(st, `Customs delays ate into ${pitcher.firstName}’s shipment deal, you recovered ${formatMoney(salvage, st.country)} of your ${formatMoney(stake, st.country)}.`, 'money');
                 }
               }
             },
             {
-              label: 'Pass — never mix friendships/family with speculative deals',
+              label: 'Pass, never mix friendships/family with speculative deals',
               effect: (st) => {
                 recordJournal(st, `You passed politely on ${pitcher.firstName}’s wholesale deal, keeping your capital safe.`, 'money');
               }
@@ -1117,7 +1117,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
             }
           },
           {
-            label: 'Shrug it off — you only live once',
+            label: 'Shrug it off, you only live once',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
               recordJournal(st, `Ignored the stacked installment alerts and kept swiping.`, 'money');
@@ -1189,13 +1189,13 @@ export function restoreCuratedLifeScene(S,saved){
 export function buildBurnoutScene(S,{stageId,stageTitle,fee:originalFee,country:originalCountry}={}){
  if(!stageId||!stageTitle)return null;
  const fee=originalFee??Math.round(eraLocalCost(getCountry(S.country).healthcare.checkup2026*2,S.country,S.year)),country=originalCountry||S.country;
- return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counseling session. Mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));/* v385 ROTATION (design call, mine) */recordJournal(st,['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.'][Math.abs(st.year)%3],'health');}},{label:'Counseling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counseling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournal(st,'You paid for a counseling session. It helps, but it is not a cure.','health');}}]};
+ return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counseling session. Mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));recordJournalCapped(st,'work_pace_reset',['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.','You cut back your hours for a while and said yes to some help.','You stepped back from the pace you were keeping and took the support.'],'health',3);}},{label:'Counseling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counseling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournal(st,'You paid for a counseling session. It helps, but it is not a cure.','health');}}]};
 }
 export function restoreBurnoutScene(S,saved){return saved?.burnoutSnapshot?buildBurnoutScene(S,saved.burnoutSnapshot):null;}
 
 export function buildCriticalAdmissionScene(S,snapshot){
  const q=snapshot||{key:'critical_admission_'+S.year,year:S.year};
- return{key:q.key,baseId:q.key,maxPerLife:1,category:'health',title:'Emergency Aid ('+q.year+')',criticalAdmissionSnapshot:q,text:'Free emergency aid restores a minimum health level. No cash is charged, and existing conditions are not cured.',choices:[{label:'Accept emergency aid · free',effect:st=>{st.medical.emergencyAidHistory??=[];if(st.medical.emergencyAidHistory.some(r=>r.key===q.key))return;st.medical.emergencyAidHistory.push({key:q.key,year:st.year,month:st.month,cost:0});st.player.vitals.health=Math.max(42,st.player.vitals.health);st.player.vitals.stress=clamp(st.player.vitals.stress-15);/* v386 ROTATION (design call, mine): 3 wordings by how many times aid has been taken */recordJournal(st,['Received free emergency aid. Existing medical conditions and treatment plans remain.','Emergency aid got you back on your feet. Your conditions and treatment plans are unchanged.','You were treated under emergency aid at no cost. Nothing about your long-term care changed.'][(st.medical.emergencyAidHistory.length-1)%3],'health');}}]};
+ return{key:q.key,baseId:q.key,maxPerLife:1,category:'health',title:'Emergency Aid ('+q.year+')',criticalAdmissionSnapshot:q,text:'Free emergency aid restores a minimum health level. No cash is charged, and existing conditions are not cured.',choices:[{label:'Accept emergency aid · free',effect:st=>{st.medical.emergencyAidHistory??=[];if(st.medical.emergencyAidHistory.some(r=>r.key===q.key))return;st.medical.emergencyAidHistory.push({key:q.key,year:st.year,month:st.month,cost:0});st.player.vitals.health=Math.max(42,st.player.vitals.health);st.player.vitals.stress=clamp(st.player.vitals.stress-15);recordJournalCapped(st,'emergency_aid',['Received free emergency aid. Existing medical conditions and treatment plans remain.','Emergency aid got you back on your feet. Your conditions and treatment plans are unchanged.','You were treated under emergency aid at no cost. Nothing about your long-term care changed.','A clinic took you in and the aid covered it. Your ongoing conditions are as they were.','Emergency aid paid for your care. The longer-term problems still need their own treatment.'],'health',3);}}]};
 }
 export function restoreCriticalAdmissionScene(S,saved){return saved?.criticalAdmissionSnapshot?buildCriticalAdmissionScene(S,saved.criticalAdmissionSnapshot):null;}
 

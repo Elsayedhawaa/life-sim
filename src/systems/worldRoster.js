@@ -261,13 +261,13 @@ export function tickWorld(S) {
     const roll = hash01(linkedNeighbour.id + ':' + S.year);
     if (linkedNeighbour.livelihood === 'doing fine' && cpi > 15 && roll < 0.25) {
       linkedNeighbour.livelihood = 'struggling';
-      recordJournal(S, `Your neighbour ${linkedNeighbour.name}, the ${linkedNeighbour.trade}, is struggling — prices are up about ${cpi.toFixed(0)}% this year and the ${linkedNeighbour.trade === 'baker' ? 'bakery' : linkedNeighbour.trade + "'s trade"} feels it first.`, 'world');
+      recordJournal(S, `Your neighbour ${linkedNeighbour.name}, the ${linkedNeighbour.trade}, is struggling, prices are up about ${cpi.toFixed(0)}% this year and the ${linkedNeighbour.trade === 'baker' ? 'bakery' : linkedNeighbour.trade + "'s trade"} feels it first.`, 'world');
     } else if (linkedNeighbour.livelihood === 'struggling' && cpi < 8 && roll < 0.15) {
       linkedNeighbour.livelihood = 'doing fine';
       recordJournal(S, `Your neighbour ${linkedNeighbour.name}'s ${linkedNeighbour.trade === 'baker' ? 'bakery' : 'trade'} is back on its feet as prices settle.`, 'world');
     } else if (linkedNeighbour.livelihood === 'struggling' && cpi > 20 && roll > 0.9) {
       linkedNeighbour.livelihood = 'closed';
-      recordJournal(S, `Your neighbour ${linkedNeighbour.name} had to close the ${linkedNeighbour.trade === 'baker' ? 'bakery' : 'shop'} — prices never came down in time.`, 'world');
+      recordJournal(S, `Your neighbour ${linkedNeighbour.name} had to close the ${linkedNeighbour.trade === 'baker' ? 'bakery' : 'shop'}, prices never came down in time.`, 'world');
     }
   }
   return world;

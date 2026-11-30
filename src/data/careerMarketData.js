@@ -45,22 +45,22 @@ export const RIVAL_BEHIND_BONUS = 5;
 export const PENSION_SCHEMES = {
   egy: {
     scheme: 'Egyptian social insurance pension',
-    note: 'Part of your social insurance — the pension share of what is already deducted from your pay. The law gives you no opt-out.',
+    note: 'Part of your social insurance, the pension share of what is already deducted from your pay. The law gives you no opt-out.',
     canOptOut: false
   },
   sau: {
     scheme: 'Saudi GOSI pension',
-    note: 'The General Organization for Social Insurance pension, from the share of your pay already deducted. Saudis only — as an expat you pay nothing in.',
+    note: 'The General Organization for Social Insurance pension, from the share of your pay already deducted. Saudis only, as an expat you pay nothing in.',
     canOptOut: false
   },
   uae: {
     scheme: 'UAE pension (GPSSA for Emiratis)',
-    note: 'Emiratis pay into GPSSA. As an expat you pay no pension here — the end-of-service gratuity is the expat payout instead.',
+    note: 'Emiratis pay into GPSSA. As an expat you pay no pension here. The end-of-service gratuity is the expat payout instead.',
     canOptOut: false
   },
   gbr: {
     scheme: 'UK workplace pension (auto-enrolment)',
-    note: '5% of your pay from you, 3% on top from your employer — the legal minimum. You can opt out, but the employer 3% stops too.',
+    note: '5% of your pay from you, 3% on top from your employer, the legal minimum. You can opt out, but the employer 3% stops too.',
     canOptOut: true
   },
   usa: {

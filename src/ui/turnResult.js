@@ -80,13 +80,13 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
     const spanTxt = childhoodRun
       ? `${yearsPassed} year${yearsPassed === 1 ? '' : 's'}`
       : `${stepsRun} month${stepsRun === 1 ? '' : 's'}`;
-    title = `${spanTxt} later — ${monthLabel(S)}, age ${after.age}`;
+    title = `${spanTxt} later, ${monthLabel(S)}, age ${after.age}`;
     /* Say WHY a skip stopped early, or it reads as 'Skip ahead only does 1 month'. */
-    if (S.activeScene) title += ` — stopped at a decision that needs you: ${S.activeScene.title || 'open card'}`;
+    if (S.activeScene) title += `, stopped at a decision that needs you: ${S.activeScene.title || 'open card'}`;
   } else if (S.pacing === 'monthly') {
     title = `${monthLabel(S)} · Age ${after.age}`;
   } else {
-    title = `A year passes — age ${after.age}, ${S.year}`;
+    title = `A year passes, age ${after.age}, ${S.year}`;
   }
 
   /* Money: net change plus the movements, grouped by label. */
@@ -107,8 +107,8 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
     if (before.savings) fxLines.push(`Savings: ${formatMoney(before.savings, before.country)} became ${formatMoney(conv(before.savings), S.country)}`);
   }
   if (redenom) {
-    if (before.cash) fxLines.push(`Lira redenomination: cash ${formatMoney(before.cash, 'tur')} (old lira) is ${formatMoney(conv(before.cash), 'tur')} in new lira — the value is unchanged`);
-    if (before.savings) fxLines.push(`Lira redenomination: savings ${formatMoney(before.savings, 'tur')} (old lira) is ${formatMoney(conv(before.savings), 'tur')} in new lira — the value is unchanged`);
+    if (before.cash) fxLines.push(`Lira redenomination: cash ${formatMoney(before.cash, 'tur')} (old lira) is ${formatMoney(conv(before.cash), 'tur')} in new lira, the value is unchanged`);
+    if (before.savings) fxLines.push(`Lira redenomination: savings ${formatMoney(before.savings, 'tur')} (old lira) is ${formatMoney(conv(before.savings), 'tur')} in new lira, the value is unchanged`);
   }
   const moves = new Map();
   let wentWithout = 0;
@@ -222,7 +222,7 @@ export function renderTurnResultCardHtml(S, uiState) {
     const shown = r.moneyLines.slice(0, 6);
     const more = r.moneyLines.length - shown.length;
     marketsInner.push(`
-      ${(r.fxLines || []).length ? `<div class="muted">Currency desk — conversion, not a cost</div><ul class="trc-lines">${r.fxLines.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
+      ${(r.fxLines || []).length ? `<div class="muted">Currency desk: conversion, not a cost</div><ul class="trc-lines">${r.fxLines.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
       ${r.cashDelta !== 0 || r.moneyLines.length || !(r.fxLines || []).length ? `<div class="muted">Cash change</div>
       <div class="trc-net mono ${netCls}">${esc(netTxt)}</div>` : ''}
       ${shown.length ? `<ul class="trc-lines">
@@ -271,7 +271,7 @@ export function renderTurnResultCardHtml(S, uiState) {
         <div class="gz-rule" aria-hidden="true"></div>
       </header>
       <button type="button" class="trc-close gz-close" data-action="dismiss-turn-result" aria-label="Dismiss">×</button>
-      ${/* v366 — the dateline band. The skip line used to float under the
+      ${/* v366, the dateline band. The skip line used to float under the
             masthead rule like a stray caption (on a phone it read as a loading
             skeleton). It now sits in its own ruled band, centred in small caps,
             the way a paper prints "1 month later" under the masthead. The text
@@ -283,7 +283,7 @@ export function renderTurnResultCardHtml(S, uiState) {
       ${vitalsBit}
       ${extraBit}
       ${noteBits.join('')}
-      ${/* v364 — the foot of the paper. The card is tall on a phone and its
+      ${/* v364, the foot of the paper. The card is tall on a phone and its
             only dismissal used to be the x in the top corner, so reading to
             the bottom meant scrolling back up to close it. This button runs
             the same dismiss action as the x (no new state, no new route);

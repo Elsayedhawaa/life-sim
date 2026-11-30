@@ -13,7 +13,7 @@ const r = buildTurnResult(S, before, 'choice');
 assert.ok(Math.abs(r.cashDelta) < conv * 0.02, `no fake loss: ${r.cashDelta} vs balance ${conv}`);
 assert.ok(r.moneyLines.every(l => !/Currency conversion/.test(l.label)), 'conversion is not a spend line');
 assert.ok(r.fxLines.length >= 1 && /became/.test(r.fxLines[0]));
-const html = renderTurnResultCardHtml(S, { turnResult: r }); assert.match(html, /Currency desk — conversion, not a cost/); /* v342 Gazette: the conversion note keeps its meaning inside The Markets box */ assert.ok(!/−9\d\.\dM GBP/.test(html));
+const html = renderTurnResultCardHtml(S, { turnResult: r }); assert.match(html, /Currency desk: conversion, not a cost/); /* v342 Gazette: the conversion note keeps its meaning inside The Markets box */ assert.ok(!/−9\d\.\dM GBP/.test(html));
 { const b2 = snapshotTurn(S); walletMove(S, -1000, 'A real cost', 'lifestyle'); const r2 = buildTurnResult(S, b2, 'choice'); assert.equal(r2.cashDelta, -1000); assert.deepEqual(r2.fxLines, []); }
 { /* Finance tab: the income/expense chart totals and the Money In/Out filters leave pure conversion out; the audit row stays and shows no signed amount */
   const { renderFinanceTabHtml } = await import('../src/ui/views.js'); const T = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' }); ensureExtendedState(T); T.year = 2016; T.player.age = 30; T.money.cash = 97e6;

@@ -198,7 +198,7 @@ export function closeStaleThreads(S, index, isEligible) {
     const label = CHAIN_LABELS[chain.root] || chain.root.replace(/^ev_/, '').replace(/_/g, ' ');
     closed.push(resolveThread(S, chain.root, {
       how: 'timeout',
-      outcome: `Time moved on — ${label} was never settled, and the moment passed.`,
+      outcome: `Time moved on, ${label} was never settled, and the moment passed.`,
       lastEventId: lastMember,
       personId: null,
     }));

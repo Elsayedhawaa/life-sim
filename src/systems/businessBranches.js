@@ -80,19 +80,19 @@ export const BRANCH_TYPES = {
     id: 'kiosk', label: 'Kiosk',
     setupShare: 0.15, revShareHome: 0.25, revShareNew: 0.25,
     costShareHome: 0.25, costShareNew: 0.25, staff: 1, premisesUnitId: 'comm_stall',
-    desc: 'Cheap and small — a market-stall pitch, one person, a quarter of a shop\'s trade.'
+    desc: 'Cheap and small, a market-stall pitch, one person, a quarter of a shop\'s trade.'
   },
   franchise_outlet: {
     id: 'franchise_outlet', label: 'Franchise outlet',
     setupShare: 0.40, revShareHome: 0.50, revShareNew: 0.50,
     costShareHome: 0.50, costShareNew: 0.50, staff: 2, premisesUnitId: 'comm_shop',
-    desc: 'A franchisee funds the fit-out, pays you an upfront fee and 5% of the outlet\'s revenue every month. You pay no setup cost — only the first month\'s rent while it opens.'
+    desc: 'A franchisee funds the fit-out, pays you an upfront fee and 5% of the outlet\'s revenue every month. You pay no setup cost, only the first month\'s rent while it opens.'
   },
   warehouse: {
     id: 'warehouse', label: 'Warehouse',
     setupShare: 0.80, revShareHome: 0.20, revShareNew: 0.20,
     costShareHome: 0.30, costShareNew: 0.30, staff: 2, premisesUnitId: 'comm_workshop',
-    desc: 'Expensive and earns little itself (third-party storage income only) — its real value is the supply chain: each warehouse cuts what every branch pays for stock by another 5%.'
+    desc: 'Expensive and earns little itself (third-party storage income only). Its real value is the supply chain: each warehouse cuts what every branch pays for stock by another 5%.'
   }
 };
 
@@ -170,10 +170,10 @@ export function branchTypeSetupCost(S, biz, cityId, branchTypeRaw = 'shop') {
     isNewCity,
     fundedByFranchisee,
     reason: fundedByFranchisee
-      ? `A franchisee funds the ${formatMoney(setupCost, S.country)} fit-out and pays you an upfront fee plus 5% of the outlet's revenue every month — you pay no setup cost${isNewCity ? ` (a new city where you have no presence, so the outlet starts with few repeat customers — 30% come back)` : ''}.`
+      ? `A franchisee funds the ${formatMoney(setupCost, S.country)} fit-out and pays you an upfront fee plus 5% of the outlet's revenue every month, you pay no setup cost${isNewCity ? ` (a new city where you have no presence, so the outlet starts with few repeat customers, 30% come back)` : ''}.`
       : isNewCity
-        ? `No presence in ${cityId} — setting up there costs ${BRANCH_NEW_CITY_SETUP_MULT}x the base setup (${formatMoney(base, S.country)} → ${formatMoney(setupCost, S.country)}) and the branch starts with almost no repeat customers there (30% come back).`
-        : `You already trade in ${cityId} — base setup ${formatMoney(setupCost, S.country)}, and the branch starts with repeat customers close to the parent's rate.`
+        ? `No presence in ${cityId}, setting up there costs ${BRANCH_NEW_CITY_SETUP_MULT}x the base setup (${formatMoney(base, S.country)} → ${formatMoney(setupCost, S.country)}) and the branch starts with almost no repeat customers there (30% come back).`
+        : `You already trade in ${cityId}, base setup ${formatMoney(setupCost, S.country)}, and the branch starts with repeat customers close to the parent's rate.`
   };
 }
 
@@ -194,7 +194,7 @@ export function moveStaffToBranch(S, branchRef, staffId) {
   branch.staff = branch.staff || [];
   branch.staff.push(emp);
   branch.employees = branch.staff.length;
-  recordJournal(S, `${emp.name} (${emp.role}) moved from ${parent.name} to the ${branch.city} branch — they work there now, not at the parent shop.`, 'career');
+  recordJournal(S, `${emp.name} (${emp.role}) moved from ${parent.name} to the ${branch.city} branch, they work there now, not at the parent shop.`, 'career');
   return { ok: true, msg: `${emp.name} now works at the ${branch.city} branch.`, employee: emp, branch };
 }
 
@@ -210,22 +210,22 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   migrateBusinesses(S);
   const type = BRANCH_TYPES[branchTypeRaw] || null;
   if (!type) {
-    return { ok: false, msg: `No such branch type — choose one of: ${Object.values(BRANCH_TYPES).map(t => t.label).join(', ')}.` };
+    return { ok: false, msg: `No such branch type, choose one of: ${Object.values(BRANCH_TYPES).map(t => t.label).join(', ')}.` };
   }
   const parent = resolveBusiness(S, bizRef);
   if (!parent) return { ok: false, msg: 'No business to branch from.' };
   if (parent.isBranch) {
-    return { ok: false, msg: 'A branch cannot have its own branch — open a new branch from the parent business, not from a branch.' };
+    return { ok: false, msg: 'A branch cannot have its own branch. Open a new branch from the parent business, not from a branch.' };
   }
   const countryId = parent.country || S.country;
   const knownCities = getCountry(countryId).cities || [];
   if (!cityId || !knownCities.includes(cityId)) {
-    return { ok: false, msg: `Branches open in a city in ${getCountry(countryId).name || countryId} — choose one of: ${knownCities.join(', ')}.` };
+    return { ok: false, msg: `Branches open in a city in ${getCountry(countryId).name || countryId}, choose one of: ${knownCities.join(', ')}.` };
   }
   /* v2.20 I4 — one branch per city, per player: any branch in the
      city blocks every type there (see hasBranchInCity). */
   if (hasBranchInCity(S, cityId)) {
-    return { ok: false, msg: `You already have a branch in ${cityId} — one branch per city. Pick a city with no branch yet.` };
+    return { ok: false, msg: `You already have a branch in ${cityId}, one branch per city. Pick a city with no branch yet.` };
   }
   const costing = branchTypeSetupCost(S, parent, cityId, type.id);
   /* v2.20 I4 — units are resolved in the BRANCH's city, so the first
@@ -240,8 +240,8 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   const totalNeeded = costing.fundedByFranchisee ? firstRent : costing.setupCost + firstRent;
   if ((Number(S.money?.cash) || 0) < totalNeeded) {
     return { ok: false, msg: costing.fundedByFranchisee
-      ? `Opening a franchise outlet in ${cityId} costs ${formatMoney(firstRent, S.country)} — the first month's rent while it opens (the franchisee funds the ${formatMoney(costing.setupCost, S.country)} fit-out). You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}`
-      : `Opening a ${type.label.toLowerCase()} in ${cityId} costs ${formatMoney(costing.setupCost, S.country)} to set up plus the first month's rent (${formatMoney(firstRent, S.country)}) — ${formatMoney(totalNeeded, S.country)} in total. You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}` };
+      ? `Opening a franchise outlet in ${cityId} costs ${formatMoney(firstRent, S.country)}, the first month's rent while it opens (the franchisee funds the ${formatMoney(costing.setupCost, S.country)} fit-out). You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}`
+      : `Opening a ${type.label.toLowerCase()} in ${cityId} costs ${formatMoney(costing.setupCost, S.country)} to set up plus the first month's rent (${formatMoney(firstRent, S.country)}), ${formatMoney(totalNeeded, S.country)} in total. You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}` };
   }
   const isNewCity = costing.isNewCity;
   const revShare = isNewCity ? type.revShareNew : type.revShareHome;
@@ -262,7 +262,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   if (costing.fundedByFranchisee) {
     if (!Array.isArray(parent.franchisees)) parent.franchisees = [];
     if (parent.franchisees.filter(f => f.status !== 'revoked').length >= 3) {
-      return { ok: false, msg: `${parent.name} already has 3 franchisees — the most the brand can support right now.` };
+      return { ok: false, msg: `${parent.name} already has 3 franchisees, the most the brand can support right now.` };
     }
     franchiseFee = Math.max(10000, Math.round(outletMonthlyRev * 3));
     monthlyRoyalty = Math.max(100, Math.round(outletMonthlyRev * 0.05));
@@ -285,7 +285,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   const branch = normalizeBusiness(S, {
     id: nextId(S, 'biz'),
     typeId: parent.typeId,
-    name: `${parent.name} — ${type.label} ${cityId}`,
+    name: `${parent.name}, ${type.label} ${cityId}`,
     country: countryId,
     figuresCurrency: parent.figuresCurrency || parent.country || S.country,
     city: cityId,
@@ -335,7 +335,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     parent.franchisees.push(franchisee);
     franchisee.branchId = branch.id;
     parent.retainedCash = Math.round((parent.retainedCash || 0) + franchiseFee);
-    recordLedgerEntry(S, 0, `Franchise fee — ${franchisee.name} paid ${formatMoney(franchiseFee, S.country)} to ${parent.name} for the ${cityId} outlet, held in retained cash (not personal cash)`, 'business', 'business');
+    recordLedgerEntry(S, 0, `Franchise fee, ${franchisee.name} paid ${formatMoney(franchiseFee, S.country)} to ${parent.name} for the ${cityId} outlet, held in retained cash (not personal cash)`, 'business', 'business');
   }
   /* Premises through the premises system: the type's unit, first
      month's rent charged now, lease 12 months — the same rent the
@@ -346,7 +346,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
       /* Rent failed after setup was paid (should not happen — the
          cash was checked up front). Say so plainly; the branch
          stays run-from-home rather than vanishing. */
-      recordJournal(S, `The ${cityId} ${type.label.toLowerCase()} of ${parent.name} could not take a ${unit.label.toLowerCase()} (${rented.msg}) — it runs from home for now, at lower revenue.`, 'business');
+      recordJournal(S, `The ${cityId} ${type.label.toLowerCase()} of ${parent.name} could not take a ${unit.label.toLowerCase()} (${rented.msg}), it runs from home for now, at lower revenue.`, 'business');
     }
   }
   /* Staff moved from the parent, if asked: removed from the parent's
@@ -358,18 +358,18 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   }
   const hoursNote = branch.mode === 'full_time'
     ? 'You run the branch yourself full-time, about 40 hours a week.'
-    : 'You run the branch yourself part-time, 18 hours a week — or hire a manager for it (§2) and it runs without your hours.';
+    : 'You run the branch yourself part-time, 18 hours a week. Or hire a manager for it (§2) and it runs without your hours.';
   const typeNote = type.id === 'warehouse'
-    ? ' It earns little itself — its real value is the supply chain: it cuts what every branch pays for stock by another 5%.'
+    ? ' It earns little itself, its real value is the supply chain: it cuts what every branch pays for stock by another 5%.'
     : type.id === 'kiosk'
-      ? ' Cheap and small — one person, a market-stall pitch, a quarter of a shop\'s trade.'
+      ? ' Cheap and small, one person, a market-stall pitch, a quarter of a shop\'s trade.'
       : franchisee
         ? ` ${franchisee.name} funds it and pays ${formatMoney(monthlyRoyalty, S.country)} a month in royalties (5% of the outlet's revenue, a real P&L line).`
         : '';
-  recordJournal(S, `Opened a ${type.label.toLowerCase()} of ${parent.name} in ${cityId} for ${formatMoney(costing.setupCost, S.country)}${costing.fundedByFranchisee ? ' — paid by the franchisee, not by you' : ''}${isNewCity ? ' — a new city where you have no presence, so it costs more and starts with few repeat customers (30% come back)' : ` — repeat customers start at ${Math.round(repeatRate * 100)}%`}. It has its own premises (${branch.premises?.label || 'run from home'}), ${branch.staff.length} employee${branch.staff.length === 1 ? '' : 's'}${moved.length ? ` (including ${moved.join(', ')} moved from the parent)` : ''} and its own monthly P&L.${typeNote} ${hoursNote}`, 'milestone');
+  recordJournal(S, `Opened a ${type.label.toLowerCase()} of ${parent.name} in ${cityId} for ${formatMoney(costing.setupCost, S.country)}${costing.fundedByFranchisee ? ', paid by the franchisee, not by you' : ''}${isNewCity ? ', a new city where you have no presence, so it costs more and starts with few repeat customers (30% come back)' : `, repeat customers start at ${Math.round(repeatRate * 100)}%`}. It has its own premises (${branch.premises?.label || 'run from home'}), ${branch.staff.length} employee${branch.staff.length === 1 ? '' : 's'}${moved.length ? ` (including ${moved.join(', ')} moved from the parent)` : ''} and its own monthly P&L.${typeNote} ${hoursNote}`, 'milestone');
   return {
     ok: true,
-    msg: `${type.label} of ${parent.name} open in ${cityId} — ${costing.fundedByFranchisee ? `franchisee-funded (fee ${formatMoney(franchiseFee, S.country)}, royalty ${formatMoney(monthlyRoyalty, S.country)}/month)` : `${formatMoney(costing.setupCost, S.country)} setup`}${isNewCity ? ' (new city: 1.5x setup, repeat customers 30%)' : `, repeat customers ${Math.round(repeatRate * 100)}%`}. It settles its own P&L every month.`,
+    msg: `${type.label} of ${parent.name} open in ${cityId}, ${costing.fundedByFranchisee ? `franchisee-funded (fee ${formatMoney(franchiseFee, S.country)}, royalty ${formatMoney(monthlyRoyalty, S.country)}/month)` : `${formatMoney(costing.setupCost, S.country)} setup`}${isNewCity ? ' (new city: 1.5x setup, repeat customers 30%)' : `, repeat customers ${Math.round(repeatRate * 100)}%`}. It settles its own P&L every month.`,
     branch,
     branchType: type.id,
     setupCost: costing.setupCost,
@@ -436,12 +436,12 @@ export function renderBranchesHtml(S, biz) {
   const branches = listBranches(S, parent);
   const knownCities = (getCountry(parent.country || S.country).cities || []).filter(c => c !== parent.city);
   const rows = branches.length === 0
-    ? `<div class="muted">No branches yet — this business trades from one place (${escHtml(parent.city)}). Open a branch in another city below; a branch in a city where you have no presence costs 1.5x to set up and starts with few repeat customers (30% come back).</div>`
+    ? `<div class="muted">No branches yet, this business trades from one place (${escHtml(parent.city)}). Open a branch in another city below; a branch in a city where you have no presence costs 1.5x to set up and starts with few repeat customers (30% come back).</div>`
     : branches.map(b => {
       const pl = b.lastPL;
       const plText = pl
         ? `Last month: revenue ${formatMoney(pl.revenue, S.country)} − costs ${formatMoney(pl.costs, S.country)} − tax ${formatMoney(pl.tax, S.country)} = net ${formatMoney(pl.net, S.country)}`
-        : 'No month settled yet — its first P&L lands at the next monthly settlement.';
+        : 'No month settled yet, its first P&L lands at the next monthly settlement.';
       /* v2.20 merge — the branch row reads the ALLOCATED hours, not
          the intent (same rule as the card's manager line): a branch
          the owner means to run but has no hours left for says so in
@@ -451,15 +451,15 @@ export function renderBranchesHtml(S, biz) {
       const managerText = b.manager
         ? `Manager: ${escHtml(b.manager.name || 'named manager')} (skill ${b.manager.skill ?? '?'}, loyalty ${b.manager.loyalty ?? '?'})`
         : b.ownerManaged === false
-          ? 'No manager — nobody is running it. Hire a manager for it, or run it yourself.'
+          ? 'No manager, nobody is running it. Hire a manager for it, or run it yourself.'
           : branchAllocated >= branchNeed
-            ? `No manager — you run it yourself (${branchAllocated} hrs/week).`
-            : `No manager — you mean to run it yourself, but your week is full — no hours left for it (it needs ${branchNeed} hrs/week). Hire a manager for it.`;
+            ? `No manager, you run it yourself (${branchAllocated} hrs/week).`
+            : `No manager, you mean to run it yourself, but your week is full. No hours left for it (it needs ${branchNeed} hrs/week). Hire a manager for it.`;
       return `
       <div class="item-row" style="border-bottom:1px solid var(--hatch-widget-border, #ddd);padding:6px 0;">
         <div class="item-row-main">
           <strong>${escHtml(b.name)}</strong> · ${escHtml(branchTypeLabel(b.branchType))} · ${escHtml(b.city)}
-          <span class="muted"> — ${(b.staff || []).length} employee${(b.staff || []).length === 1 ? '' : 's'} · repeat customers ${Math.round((Number(b.repeatRate ?? 0.5)) * 100)}% · premises: ${escHtml(b.premises?.label || 'run from home')}${b.premises?.monthlyRentLocal ? ` (${formatMoney(b.premises.monthlyRentLocal, S.country)}/mo)` : ''}</span>
+          <span class="muted">, ${(b.staff || []).length} employee${(b.staff || []).length === 1 ? '' : 's'} · repeat customers ${Math.round((Number(b.repeatRate ?? 0.5)) * 100)}% · premises: ${escHtml(b.premises?.label || 'run from home')}${b.premises?.monthlyRentLocal ? ` (${formatMoney(b.premises.monthlyRentLocal, S.country)}/mo)` : ''}</span>
           <div class="muted" style="font-size:12px;">${plText}</div>
           <div class="muted" style="font-size:12px;">${managerText}</div>
           ${b.international?`<details data-panel="subsidiary_${escHtml(b.id)}"><summary>Manage subsidiary team &amp; products</summary>${renderStaffListHtml(S,b)}${renderPricingSectionHtml(S,b)}</details>`:''}
@@ -482,7 +482,7 @@ export function renderBranchesHtml(S, biz) {
      franchisee funds the fit-out. */
   const openBtns = knownCities.map(c => {
     if (hasBranchInCity(S, c)) {
-      return `<div class="muted" style="font-size:12px;margin-top:4px;">${escHtml(c)} — you already have a branch there (one branch per city).</div>`;
+      return `<div class="muted" style="font-size:12px;margin-top:4px;">${escHtml(c)}, you already have a branch there (one branch per city).</div>`;
     }
     const typeBtns = Object.values(BRANCH_TYPES).map(t => {
       const costing = branchTypeSetupCost(S, parent, c, t.id);
@@ -495,9 +495,9 @@ export function renderBranchesHtml(S, biz) {
   }).join('');
   return `
   <div class="biz-branches-section" style="margin-top:10px;">
-    <h4>Branches — ${escHtml(parent.name)} (${branches.length})</h4>
+    <h4>Branches, ${escHtml(parent.name)} (${branches.length})</h4>
     ${rows}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${openBtns}</div>
-    <div class="muted" style="font-size:12px;margin-top:4px;">Each branch is a real second location: its own premises and rent, its own staff, its own repeat customers and its own monthly P&amp;L. A kiosk is cheap and small; a warehouse earns little itself but cuts what every branch pays for stock by 5%; a franchise outlet is funded by its franchisee, who pays you 5% of its revenue every month. Sell or close a branch on its own — the parent keeps trading.</div>
+    <div class="muted" style="font-size:12px;margin-top:4px;">Each branch is a real second location: its own premises and rent, its own staff, its own repeat customers and its own monthly P&amp;L. A kiosk is cheap and small; a warehouse earns little itself but cuts what every branch pays for stock by 5%; a franchise outlet is funded by its franchisee, who pays you 5% of its revenue every month. Sell or close a branch on its own. The parent keeps trading.</div>
   </div>`;
 }
