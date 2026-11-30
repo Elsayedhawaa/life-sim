@@ -1585,108 +1585,118 @@ export function renderCar3dTurntableHtml(car, paintHex = '#1D3557', aeroMode = t
   `;
 }
 
+/* v406 - one honest silhouette per catalog body. The catalog body field has
+   exactly ten values (sedan 262, hatch 143, suv 267, pickup 52, coupe 144,
+   cross 178, minivan 19, van 17, wagon 14, cabrio 15); each gets its own
+   proportions: length, roof height, wheel size/stance, and a signature
+   feature (trunk lip, chopped tail, bed, roof rails, box van, no roof).
+   Front is RIGHT (yellow headlight), rear is LEFT (red tail light). */
+export const CAR_BODY_KEYS = ['sedan', 'hatch', 'suv', 'cross', 'pickup', 'coupe', 'minivan', 'van', 'wagon', 'cabrio'];
+export function carBodyKey(body) {
+  const b = String(body || '').toLowerCase();
+  if (b === 'hatchback') return 'hatch';
+  if (b === 'crossover') return 'cross';
+  if (b === 'truck') return 'pickup';
+  if (b === 'convertible' || b === 'roadster') return 'cabrio';
+  if (b === 'estate') return 'wagon';
+  return CAR_BODY_KEYS.includes(b) ? b : 'sedan';
+}
 export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
-  /* v400 - honest per-body silhouettes (review: one shared sedan shape for
-     every body was not acceptable). Front is RIGHT (headlight), rear is
-     LEFT (tail light). Each body gets its own outline; small hash nudges
-     keep two cars of one body from looking stamped out. Ink style kept. */
-  const body = String(car?.body || 'sedan').toLowerCase();
+  const key = carBodyKey(car?.body);
   const h = hashShapeSeed(car?.id || car?.model || car?.brandName || 0);
-  const n = (h % 3) - 1; /* -1/0/1 nudge for roof height */
+  const n = (h % 3) - 1; /* -1/0/1 roof nudge so two of one body are not stamped out */
   const ink = '#18181B';
-  const isSport = body === 'coupe' || car?.class === 'hyper' || car?.class === 'sport';
-  let bodyPath, glassPath, extra = '', rearX = 17; /* tail-light anchor: the body's actual rear edge */
-  if (body === 'suv') {
-    bodyPath = h % 2 === 0
-      ? `M18,62 L24,42 L48,${24 + n} L132,${24 + n} L152,43 L178,46 L182,64 L18,64 Z`
-      : `M16,62 L20,40 L44,${23 + n} L138,${23 + n} L156,42 L180,45 L184,64 L16,64 Z`;
-    glassPath = `M52,${28 + n} L128,${28 + n} L144,43 L42,43 Z`;
-  } else if (body === 'cross' || body === 'crossover') {
-    /* lower, sleeker SUV */
-    bodyPath = `M18,64 L22,43 L48,${27 + n} L130,${27 + n} L154,43 L180,46 L184,64 Z`;
-    glassPath = `M52,${31 + n} L126,${31 + n} L144,44 L42,44 Z`;
-    if (h % 2 === 1) extra = `<rect x="60" y="${23 + n}" width="58" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
-  } else if (body === 'pickup' || body === 'truck') {
-    bodyPath = `M16,64 L18,45 L58,45 L68,${25 + n} L118,${25 + n} L132,43 L182,46 L184,64 Z`;
-    glassPath = `M72,${29 + n} L114,${29 + n} L126,43 L66,43 Z`;
-    /* open-bed wall line so it never reads as a sedan */
-    extra = `<line x1="58" y1="45" x2="58" y2="64" stroke="${ink}" stroke-width="1.4"/>`
-      + (h % 2 === 0 ? `<line x1="20" y1="49" x2="56" y2="49" stroke="${ink}" stroke-width="1"/>` : '');
-  } else if (body === 'minivan') {
-    /* high long roof, short hood */
-    bodyPath = `M20,64 L22,40 L40,${26 + n} L150,${26 + n} L172,44 L182,47 L184,64 Z`;
-    rearX = 21;
-    glassPath = `M46,${30 + n} L146,${30 + n} L160,43 L36,43 Z`;
-    /* sliding-door seam */
-    extra = `<line x1="100" y1="${30 + n}" x2="100" y2="64" stroke="${ink}" stroke-width="1.1"/>`;
-  } else if (body === 'van') {
-    /* boxy cargo van, windowless rear panel */
-    bodyPath = `M18,64 L18,${27 + n} L148,${27 + n} L172,44 L180,47 L184,64 Z`;
-    glassPath = `M118,${31 + n} L146,${31 + n} L162,44 L110,44 Z`;
-    /* rear panel seam marks the unglazed load area */
-    extra = `<line x1="108" y1="${27 + n}" x2="108" y2="64" stroke="${ink}" stroke-width="1.1"/>`;
-  } else if (body === 'wagon' || body === 'estate') {
-    /* long roof carried to a near-vertical tail */
-    bodyPath = `M17,64 L17,42 L24,${29 + n} L126,${29 + n} L152,44 L182,47 L184,64 Z`;
-    glassPath = `M30,${33 + n} L122,${33 + n} L140,44 L22,44 Z`;
-    if (h % 2 === 0) extra = `<rect x="40" y="${25 + n}" width="66" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
-  } else if (body === 'hatch' || body === 'hatchback') {
-    /* short body, steep sloped rear, no trunk deck */
-    bodyPath = `M31,64 L33,46 L46,34 L66,${28 + n} L124,${28 + n} L152,44 L180,47 L184,64 Z`;
-    rearX = 32;
-    glassPath = `M52,37 L68,${32 + n} L122,${32 + n} L140,44 L48,42 Z`;
-  } else if (body === 'cabrio' || body === 'convertible' || body === 'roadster') {
-    /* no roof: low belt line, small windshield glass only */
-    bodyPath = `M16,64 L22,46 L52,40 L150,40 L176,47 L184,64 Z`;
-    glassPath = `M142,${34 + n} L150,${34 + n} L158,40 L146,40 Z`;
-  } else if (isSport) {
-    bodyPath = h % 2 === 0
-      ? `M16,64 L28,48 L66,${33 + n} L122,${33 + n} L174,47 L184,64 Z`
-      : `M14,64 L32,46 L72,${32 + n} L126,${34 + n} L176,46 L186,64 Z`;
-    glassPath = `M64,${37 + n} L118,${37 + n} L138,46 L52,46 Z`;
+  const isSport = key === 'coupe' || car?.class === 'hyper' || car?.class === 'sport';
+  let bodyPath, glassPath, extra = '', rearX = 17, w1 = 52, w2 = 148, wr = 12.5;
+  if (key === 'suv') {
+    /* tall box: high flat roof, high beltline, big wheels, roof rails */
+    bodyPath = `M20,62 L22,34 L44,${17 + n} L140,${17 + n} L160,34 L180,42 L184,62 Z`;
+    glassPath = `M48,${21 + n} L136,${21 + n} L152,34 L38,34 Z`;
+    extra = `<rect x="56" y="${13 + n}" width="66" height="2.6" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
+    rearX = 21; w1 = 50; w2 = 150; wr = 14;
+  } else if (key === 'cross') {
+    /* suv stance, lower and sleeker */
+    bodyPath = `M20,63 L24,40 L48,${22 + n} L134,${22 + n} L156,38 L180,44 L184,63 Z`;
+    glassPath = `M52,${26 + n} L130,${26 + n} L146,39 L42,39 Z`;
+    if (h % 2 === 1) extra = `<rect x="58" y="${18 + n}" width="56" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
+    rearX = 21; w1 = 50; w2 = 150; wr = 13.2;
+  } else if (key === 'pickup') {
+    /* cab at the front, long open bed at the rear */
+    bodyPath = `M12,63 L12,44 L84,44 L92,${25 + n} L136,${25 + n} L148,42 L182,45 L186,63 Z`;
+    glassPath = `M96,${29 + n} L132,${29 + n} L142,42 L90,42 Z`;
+    extra = `<line x1="84" y1="44" x2="84" y2="63" stroke="${ink}" stroke-width="1.6"/>`
+      + `<line x1="14" y1="48" x2="82" y2="48" stroke="${ink}" stroke-width="1"/>`;
+    rearX = 13; w1 = 46; w2 = 152; wr = 13.5;
+  } else if (key === 'coupe') {
+    /* low and sleek: long hood, cabin set back, short deck */
+    bodyPath = `M18,64 L26,50 L52,42 L86,${33 + n} L124,${34 + n} L162,45 L184,50 L186,64 Z`;
+    glassPath = `M88,${37 + n} L122,${38 + n} L140,46 L72,44 Z`;
+    if (h % 2 === 0) extra = `<polygon points="22,50 14,43 28,44 28,50" fill="${paintHex}" stroke="${ink}" stroke-width="1.3"/>`;
+    rearX = 19; w1 = 56; w2 = 150; wr = 12.8;
+  } else if (key === 'minivan') {
+    /* tall long egg: near-flat roof, short sloped nose */
+    bodyPath = `M22,63 L24,36 L42,${19 + n} L152,${19 + n} L172,40 L182,46 L184,63 Z`;
+    glassPath = `M48,${23 + n} L148,${23 + n} L162,38 L38,38 Z`;
+    extra = `<line x1="104" y1="${23 + n}" x2="104" y2="63" stroke="${ink}" stroke-width="1.1"/>`;
+    rearX = 23; w1 = 50; w2 = 150; wr = 12.5;
+  } else if (key === 'van') {
+    /* delivery box: vertical walls, windowless rear two-thirds */
+    bodyPath = `M18,63 L18,${18 + n} L146,${18 + n} L168,40 L178,44 L182,63 Z`;
+    glassPath = `M118,${23 + n} L144,${23 + n} L160,42 L112,42 Z`;
+    extra = `<line x1="110" y1="${18 + n}" x2="110" y2="63" stroke="${ink}" stroke-width="1.2"/>`;
+    rearX = 19; w1 = 48; w2 = 152; wr = 12.8;
+  } else if (key === 'wagon') {
+    /* sedan nose, roof carried flat to a vertical tail */
+    bodyPath = `M15,64 L15,38 L22,${27 + n} L124,${27 + n} L152,42 L182,46 L184,64 Z`;
+    glassPath = `M28,${31 + n} L120,${31 + n} L140,42 L20,42 Z`;
+    if (h % 2 === 0) extra = `<rect x="36" y="${23 + n}" width="64" height="2.4" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`;
+    rearX = 16; w1 = 52; w2 = 148; wr = 12.5;
+  } else if (key === 'cabrio') {
+    /* no roof: low tub, windshield sliver, open cabin */
+    bodyPath = `M16,64 L22,46 L44,40 L150,40 L174,47 L184,64 Z`;
+    glassPath = `M146,${32 + n} L153,${32 + n} L160,40 L148,40 Z`;
+    extra = `<line x1="60" y1="40" x2="60" y2="46" stroke="${ink}" stroke-width="1"/>`
+      + `<line x1="108" y1="40" x2="108" y2="46" stroke="${ink}" stroke-width="1"/>`;
+    rearX = 17; w1 = 52; w2 = 148; wr = 12.5;
+  } else if (key === 'hatch') {
+    /* short with a chopped tail: roof runs into a near-vertical rear */
+    bodyPath = `M34,64 L35,44 L44,34 L64,${27 + n} L122,${27 + n} L150,42 L180,46 L184,64 Z`;
+    glassPath = `M48,37 L66,${31 + n} L120,${31 + n} L140,42 L44,41 Z`;
+    rearX = 35; w1 = 62; w2 = 148; wr = 12.2;
   } else {
-    /* sedan default: rear deck (trunk lip) before the cabin */
+    /* sedan: three boxes, trunk lip at the rear */
     bodyPath = h % 2 === 0
       ? `M16,64 L17,51 L32,51 L44,44 L56,${28 + n} L124,${28 + n} L152,44 L182,47 L184,64 Z`
       : `M17,64 L18,50 L33,50 L46,43 L52,${27 + n} L128,${27 + n} L154,43 L181,46 L183,64 Z`;
     glassPath = `M59,${32 + n} L121,${32 + n} L145,44 L48,44 Z`;
+    rearX = 17; w1 = 52; w2 = 148; wr = 12.5;
   }
 
-  const roofAddon = (body === 'suv') && h % 2 === 1
-    ? `<rect x="58" y="${20 + n}" width="64" height="2.6" rx="1" fill="#334155" stroke="${ink}" stroke-width="1"/>`
-    : isSport && body !== 'cabrio' && h % 2 === 0
-    ? `<polygon points="18,46 12,39 24,40 24,46" fill="${paintHex}" stroke="${ink}" stroke-width="1.3"/>`
-    : '';
-  /* v402 - class-scaled length. The catalog carries no dimensions, so the
-     ONLY honest per-model proportion signal is the class field: an econ
-     hatch is drawn shorter than an exec sedan. Length scale around the
-     centre, ink strokes kept uniform. BY CLASS, not true per-model. */
+  /* v402 - class-scaled length, the only dimension-honest signal the catalog
+     carries. BY CLASS, not true per-model. */
   const CLASS_LEN = { econ: 0.92, compact: 0.96, mid: 1.0, exec: 1.06, full: 1.06, lux: 1.08, luxury: 1.08, premium: 1.08, sport: 1.0, hyper: 1.02, suv: 1.04, truck: 1.06, minivan: 1.05, van: 1.08 };
   const lenF = CLASS_LEN[String(car?.class || '').toLowerCase()] || 1.0;
   const spokeCount = isSport ? 5 : (h % 2 === 0 ? 6 : 8);
-  const renderWheel = cx => `
-    <circle cx="${cx}" cy="64" r="12.5" fill="#1F2937" stroke="${ink}" stroke-width="1.8"/>
-    <circle cx="${cx}" cy="64" r="6.8" fill="#CBD5E1" stroke="${ink}" stroke-width="1"/>
+  const renderWheel = (cx, r) => `
+    <circle cx="${cx}" cy="64" r="${r}" fill="#1F2937" stroke="${ink}" stroke-width="1.8"/>
+    <circle cx="${cx}" cy="64" r="${(r - 5.7).toFixed(1)}" fill="#CBD5E1" stroke="${ink}" stroke-width="1"/>
     ${Array.from({ length: spokeCount }, (_, si) => {
       const ang = (si / spokeCount) * Math.PI * 2;
-      return `<line x1="${cx}" y1="64" x2="${(cx + Math.cos(ang) * 6.5).toFixed(1)}" y2="${(64 + Math.sin(ang) * 6.5).toFixed(1)}" stroke="${ink}" stroke-width="1.1"/>`;
+      const ir = r - 6;
+      return `<line x1="${cx}" y1="64" x2="${(cx + Math.cos(ang) * ir).toFixed(1)}" y2="${(64 + Math.sin(ang) * ir).toFixed(1)}" stroke="${ink}" stroke-width="1.1"/>`;
     }).join('')}
   `;
 
   const inner = `
       <ellipse cx="100" cy="70" rx="84" ry="7" fill="rgba(0,0,0,0.12)"/>
-      ${roofAddon}
       ${extra}
       <path d="${bodyPath}" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
       <path d="${glassPath}" fill="#BAE6FD" stroke="${ink}" stroke-width="1.4"/>
       <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${ink}" stroke-width="1"/>
       <rect x="${rearX}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1"/>
-      ${renderWheel(52)}
-      ${renderWheel(148)}
+      ${renderWheel(w1, wr)}
+      ${renderWheel(w2, wr)}
   `.replaceAll('stroke="' + ink + '"', 'stroke="' + ink + '" vector-effect="non-scaling-stroke"');
-  /* ^ every stroked element (body, glass, lights, wheels, spokes, racks,
-     bed/door lines, spoiler) keeps one uniform ink weight under the class
-     scale - reviewer: wheels read ~0.6px against a 2px body at row size. */
   return `
     <svg viewBox="0 0 200 84" width="${width}" height="${Math.round(width * 0.42)}" role="img" aria-label="${escAttr((car?.brandName || '') + ' ' + (car?.model || 'Car'))}">
       ${lenF === 1 ? inner : `<g transform="matrix(${lenF},0,0,1,${(100 - 100 * lenF).toFixed(2)},0)">${inner}</g>`}
