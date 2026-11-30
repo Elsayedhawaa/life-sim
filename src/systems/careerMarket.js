@@ -445,7 +445,7 @@ export function getPerformanceDashboard(S) {
     ? 'You are coasting, quality falls 1.2% a month. Switch your pace to Normal or Overtime and it climbs again.'
     : job.workMode === 'overtime'
     ? 'Overtime is lifting your quality 1.5% a month, at +3 stress a month. A course (+3 performance) would lift it faster.'
-    : `Steady routine lifts quality 0.4% a month. A course (+3 performance) or overtime (+1.5% a month) would lift it faster. You have done ${training.length} course(s) so far.`;
+    : `Steady routine lifts quality 0.4% a month. A course (+3 performance) or overtime (+1.5% a month) would lift it faster. You have done ${training.length === 1 ? '1 course' : training.length + ' courses'} so far.`;
 
   return {
     overall: parts.overall,

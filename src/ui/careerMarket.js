@@ -43,29 +43,26 @@ function renderDashboardHtml(S) {
   const promoLine = promo
     ? `<div style="margin-top:6px">Promotion interview score: <strong class="mono">${promo.min}–${promo.max} / ${promo.threshold}</strong> <span class="muted">Your performance ${promo.performance} + your manager's respect ${promo.bossRespect} + stepping up ${promo.steppedUpBonus} + reference ${promo.refBonus}${promo.mentorBonus ? ` + mentor's word ${promo.mentorBonus}` : ''}${promo.rivalTerm ? ` + rival ${promo.rivalTerm > 0 ? '+' : ''}${promo.rivalTerm}` : ''} + the panel's mood (0–20). ${promo.min >= promo.threshold ? 'You clear the bar even on a bad day.' : promo.max >= promo.threshold ? 'You clear the bar on a good day. Lift one part and it stops being luck.' : 'You do not clear the bar yet. Lift the weakest part below.'}</span></div>`
     : '';
+  /* v395 STANDING AT WORK AS A CARD. DESIGN CALL (mine): three rows (manager, team, numbers) on the cream paper card with a thin meter for
+     each score. Empty states: no manager means no score and no meter, only "No manager on record"; no colleagues means no score for the
+     team, only "No colleagues on record yet". Nothing starts with a comma or shows a bare dash. All values are getPerformanceDashboard's. */
+  const ink = 'color:#141413', sub = 'color:#524C43';
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const meter = v => `<div aria-hidden="true" style="height:6px;border-radius:3px;background:rgba(20,20,19,0.12);margin:5px 0 4px;overflow:hidden"><div style="width:${Math.max(0, Math.min(100, Number(v) || 0))}%;height:100%;background:#2F6B4F"></div></div>`;
+  const row = (key, title, score, body, lever, first) => `<div data-standing="${key}" style="padding:9px 0;${first ? '' : 'border-top:1px solid rgba(20,20,19,0.14);'}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div style="${ink};font-weight:700;font-size:0.86rem">${title}</div>${score == null ? '' : `<div class="mono" style="${ink};font-weight:800">${score}%</div>`}</div>${score == null ? '' : meter(score)}<div style="${sub};font-size:0.8rem;line-height:1.35">${body}</div>${lever ? `<div style="${sub};font-size:0.78rem;margin-top:2px">What would move it: ${esc(lever)}</div>` : ''}</div>`;
+  const bv = dash.bossView, tv = dash.teamView, nv = dash.numbers;
+  const bossBody = bv.boss ? `${esc(bv.boss.name)}. Affection ${bv.boss.affection}, respect ${bv.boss.respect}, trust ${bv.boss.trust}.` : 'No manager on record.';
+  const teamHas = tv.value != null && tv.colleagueCount > 0;
+  const teamBody = tv.colleagueCount > 0 ? `${n(tv.colleagueCount, 'colleague', 'colleagues')} on record.` : 'No colleagues on record yet. Nobody at work knows you well enough to rate you.';
   return `
-    <div style="margin-top:12px">
-      <strong>Performance dashboard, what the numbers are made of</strong>
-      <span class="muted">No more guessing why a promotion did not come.</span>
-      <div style="margin-top:6px;font-size:0.86rem">
-        <div data-standing="boss" style="margin-top:8px">
-          <strong>What your manager thinks <span class="mono">${dash.bossView.value}%</span></strong>
-          ${dash.bossView.boss ? `<div class="muted">, ${esc(dash.bossView.boss.name)} (affection ${dash.bossView.boss.affection}, respect ${dash.bossView.boss.respect}, trust ${dash.bossView.boss.trust})</div>` : '<div class="muted">No manager on record</div>'}
-          ${dash.bossView.lever ? `<div class="muted">What would move it: ${esc(dash.bossView.lever)}</div>` : ''}
-        </div>
-        <div data-standing="team" style="margin-top:8px">
-          <strong>What the team thinks <span class="mono">${dash.teamView.value == null ? '—' : `${dash.teamView.value}%`}</span></strong>
-          <div class="muted">, ${dash.teamView.colleagueCount} colleague(s) on record</div>
-          <div class="muted">What would move it: ${esc(dash.teamView.lever)}</div>
-        </div>
-        <div data-standing="numbers" style="margin-top:8px">
-          <strong>What the numbers say <span class="mono">${dash.numbers.value}%</span></strong>
-          <div class="muted">Quality ${dash.numbers.quality}%, attendance ${dash.numbers.attendance}%</div>
-          <div class="muted">What would move it: ${esc(dash.numbers.lever)}</div>
-        </div>
-        <div class="muted" style="margin-top:4px">On your record: stepped up ${dash.record.steppedUp} time(s), ${dash.record.training} course(s), pace ${esc(dash.record.workMode)}.</div>
-        ${promoLine}
-      </div>
+    <div class="standing-card" style="margin-top:12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px 10px;box-sizing:border-box;max-width:100%;overflow:hidden">
+      <div style="font-weight:800;${ink}">How you are rated at work</div>
+      <div style="${sub};font-size:0.78rem;margin:2px 0 4px">What the numbers are made of, so a missed promotion is never a mystery.</div>
+      ${row('boss', 'Your manager', bv.boss ? bv.value : null, bossBody, bv.boss ? bv.lever : '', true)}
+      ${row('team', 'Your team', teamHas ? tv.value : null, teamBody, tv.colleagueCount > 0 ? tv.lever : '')}
+      ${row('numbers', 'Your numbers', nv.value, `Quality ${nv.quality}%, attendance ${nv.attendance}%.`, nv.lever)}
+      <div style="${sub};font-size:0.78rem;border-top:1px solid rgba(20,20,19,0.14);padding-top:8px">On your record: stepped up ${n(dash.record.steppedUp, 'time', 'times')}, ${n(dash.record.training, 'course', 'courses')}${dash.record.workMode ? `, pace ${esc(dash.record.workMode)}` : ''}.</div>
+      ${promoLine ? `<div style="${sub};font-size:0.8rem;line-height:1.4;padding-top:6px">${promoLine.replace(/class="muted"/g, `style="${sub};font-size:0.8rem"`).replace('margin-top:6px', 'margin:0')}</div>` : ''}
     </div>
   `;
 }
