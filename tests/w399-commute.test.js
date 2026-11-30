@@ -1,0 +1,22 @@
+// v393: one commute choice per job, stored on the record, small stress effect, car only with a car and licence.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { tickCommute, commuteModes, commuteMinutes, taxiMonthly } from '../src/systems/commute.js';
+const all = s => [s.activeScene, ...(s.sceneQueue || [])].filter(x => x && x.key === 'commute_choice');
+const mk = (settlement) => { const s = createNewLifeState({ country: 'gbr', seed: 3 }); ensureExtendedState(s); s.player.age = 30; s.housing.settlement = settlement; s.career.employed = true; s.career.job = { id: 'j1', employer: 'Acme', monthlyGross: 3000, performance: 70, bossId: null }; s.money.cash = 1e6; return s; };
+let s = mk('village');
+assert.deepEqual(commuteModes(s), ['bus', 'taxi'], 'village: no walking, no car without one');
+tickCommute(s);
+assert.equal(all(s).length, 1);
+tickCommute(s); tickCommute(s);
+assert.equal(all(s).length, 1, 'asked once, not every month');
+const sc = all(s)[0];
+sc.choices[0].effect(s);
+assert.equal(s.career.job.commute.mode, 'bus'); assert.equal(s.career.job.commute.minutesEach, commuteMinutes(s, 'bus'));
+const st0 = s.player.vitals.stress; tickCommute(s); assert.equal(s.player.vitals.stress, Math.min(100, st0 + 1), 'long days wear on you (110 minutes a day)');
+s = mk('small_town'); assert.ok(commuteModes(s).includes('walk'));
+tickCommute(s); all(s)[0].choices[0].effect(s);
+const st1 = s.player.vitals.stress; tickCommute(s); assert.ok(s.player.vitals.stress <= st1, 'a 20 minute day takes a little off');
+s = mk('suburb'); s.career.job.commute = { mode: 'taxi', minutesEach: 25, since: 1998 }; const c0 = s.money.cash; tickCommute(s); assert.equal(s.money.cash, c0 - taxiMonthly(s));
+s = mk('suburb'); s.career.job.commute = { mode: 'car', minutesEach: 25, since: 1998 }; tickCommute(s); assert.equal(s.career.job.commute, null, 'no car or licence: the choice is cleared');
+console.log('w399 ok');
