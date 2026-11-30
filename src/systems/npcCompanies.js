@@ -80,7 +80,7 @@ export function employerSeedMap(country, year) {
    seeds as a 15-person shop (the "Barclays, about 15 staff" nit). Signals,
    in order: the V1 pool entry's own culture/prestige/pay fields; the name
    appearing in 3+ career-track employer lists (a firm that hires across
-   tracks is not small). DESIGN CALL (game heuristic, not real headcounts):
+   tracks is not small). v395: the headcount is a hash roll, not data, so no player-facing text shows it any more. DESIGN CALL (game heuristic, not real headcounts):
    floored firms get large-class ranges; everyone else keeps the seeded roll. */
 function employerScaleHints(country, year) {
   const hints = {};
@@ -218,7 +218,7 @@ export function companyStatusLabel(health) {
    tab: every input that moved health this month, in plain words. */
 export function companyCauseRows(S, c) {
   const rows = [];
-  rows.push({ label: 'The firm itself', detail: `A ${c.sizeClass === 'small' ? 'small' : c.sizeClass === 'mid' ? 'mid-sized' : 'large'} ${c.sector} employer, about ${c.headcount.toLocaleString('en')} staff. On its own it would sit at ${c.baselineHealth}/100.` });
+  rows.push({ label: 'The firm itself', detail: `A ${c.sector} employer. On its own it would sit at ${c.baselineHealth}/100.` });
   const wEff = worldEventEffects(S, c.country);
   const active = (wEff.activeNames || []);
   if (active.length && Math.abs((wEff.businessRevenue || 1) - 1) > 0.001) {
@@ -280,7 +280,7 @@ export function tickCompaniesMonthly(S) {
           recordJournal(S, `${c.name} has folded. The doors are shut and everyone is let go, you included.`, 'career');
           makeRedundant(S, { force: true });
         } else if (country === S.country) {
-          recordJournal(S, `${c.name} has folded, ${c.headcount.toLocaleString('en')} jobs gone in ${getCountry(country)?.name || country}.`, 'world');
+          recordJournal(S, `${c.name} has folded in ${getCountry(country)?.name || country}.`, 'world');
         }
       }
     }
@@ -298,7 +298,7 @@ export function renderEmployerCompanyHtml(S) {
   const rows = companyCauseRows(S, c);
   return `<div class="item-row employer-company">
     <div class="item-row-main">
-      <span><strong>${esc(c.name)}</strong> · ${esc(c.sector)} · about ${c.headcount.toLocaleString('en')} staff · <strong>${esc(companyStatusLabel(c.health))}</strong> (${Math.round(c.health)}/100)</span>
+      <span><strong>${esc(c.name)}</strong> · ${esc(c.sector)} · <strong>${esc(companyStatusLabel(c.health))}</strong> (${Math.round(c.health)}/100)</span>
       <details class="company-cause"><summary>What is behind this</summary>
         ${rows.map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}
         <p class="muted">The firm's standing is an estimate: seeded per firm, moved by the same world events that move your pay and any business you own. Not a real company's finances.</p>
