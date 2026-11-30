@@ -2014,6 +2014,35 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 
 @media (max-width: 620px) {
   .nl-tier-grid { grid-template-columns: 1fr; }
+  /* v376 — the six tier cards stack into ONE column on a phone, and that stack
+     pushed Back/Continue below the sheet's own fold: measured 974px of sheet
+     content in a 758px box with Continue at y=955, and nothing said the list
+     scrolled. Capped here only (wide screens have two columns and room), with
+     the same "cut card means it scrolls" treatment step 1's country grid uses.
+     Same reasoning as v365: a wizard step should be one screen on a phone. */
+  .nl-tier-grid {
+    max-height: 288px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    background: var(--bg-card);
+  }
+  /* v376 — the step bar sticks to the bottom of the sheet on a phone. Step 3's
+     six fields still ran 76px past the sheet's fold, so "Start This Life" — the
+     button that begins the game — sat entirely below it. A sticky bar keeps the
+     forward button reachable on every step, including any future longer panel.
+     GAME DESIGN (mine, unsourced): a wizard step must never hide its own way
+     forward. */
+  .nl-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--bg-card);
+    border-top: 1px solid var(--line-soft);
+    padding: 8px 0 2px;
+  }
   .nl-hero img { height: 132px; }
   .chapter-one-art img { height: 92px; }
   .chapter-one-name { font-size: 1.4rem; }
@@ -3243,3 +3272,39 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .tkt-empty { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 12px 14px; }
 .tkt-empty-kicker { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); }
 .tkt-empty p { margin: 6px 0 0; font-size: 0.86rem; line-height: 1.45; color: var(--ink-secondary); }
+
+/* ---------- v376 — WEDDING VENUE CARDS (People > Marriage) ---------- */
+/* GAME DESIGN (mine, unsourced): the ceremony is one tap that spends money, so
+   each venue is a card carrying the exact total the tap takes, itemised under
+   it, with "Celebrate here" as the verb. Neutral borders rather than
+   btn-primary: no venue is the recommended one, the amount is the difference.
+   Colours are theme variables, so Dark needs no override here. */
+.wed-venues { display: flex; flex-direction: column; gap: 6px; }
+.wed-venue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  color: var(--ink-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wed-venue-name { font-weight: 700; }
+.wed-venue-total {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.wed-venue-parts { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; color: var(--ink-secondary); font-size: 0.78rem; }
+.wed-part { display: block; }
+.wed-venue-go { grid-column: 1 / -1; color: var(--brand-terracotta); font-size: 0.78rem; font-weight: 700; }
+.wed-venue:active { border-color: var(--brand-terracotta); }

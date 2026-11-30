@@ -138,7 +138,7 @@ import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGift
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
-import { additionalSpousePath, marriageReadinessChecks } from '../systems/marriageFamilyEngine.js';
+import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
@@ -1934,13 +1934,44 @@ function renderMarriageSubtabHtml(S) {
               ? '⚠ Rent or buy an independent home on the Real Estate tab before celebrating your wedding!'
               : `Choose your wedding ceremony venue (guests will also gift ${S.country === 'egy' ? 'Noqta / wedding cash envelopes' : 'wedding cash gifts'}!):`}
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px">
-            ${prof.venues2026.map(v => {
-              const vCost = eraLocalCost(v.cost, S.country, S.year) + (S.player.gender === 'm' ? (S.marriage.engagement.mahrPrompt || 0) : 0);
-              return `<button class="btn btn-primary btn-sm" data-action="celebrate-wedding" data-venue="${v.id}">${esc(v.label)} (~${esc(formatMoney(vCost, S.country))})</button>`;
-            }).join('')}
-            ${!prof.hasMahr ? `<button class="btn btn-sm" data-action="toggle-prenup">${S.marriage.engagement.prenupSigned ? '✓ Prenup Signed' : 'Draft Prenup Agreement'}</button>` : ''}
+          ${/* v376 — THE VENUE IS A DRAWN CHOICE WITH ITS REAL TOTAL ON IT (GAME
+               DESIGN CALLS, mine, unsourced):
+               - Three bare primary buttons used to say "Label (~64,865 EGP)",
+                 and that number was venue + prompt Mahr only: the Gehaz home
+                 setup the same tap charges was missing, so the button never
+                 showed the price it took. Each card now prints the TOTAL the
+                 tap charges, itemised on its own line, from
+                 weddingCostQuote() — the same function celebrateWedding()
+                 reads, so the screen and the wallet cannot drift apart.
+               - Every venue was btn-primary, so the styling claimed all three
+                 were equally the recommended one. The cards are neutral and
+                 the amount is what tells them apart.
+               - The card is still ONE tap that commits the wedding: there is
+                 no confirm step, so the card says "Celebrate here" in the same
+                 breath as the price instead of looking like a radio choice
+                 that waits for a Continue.
+               - Venue prestige is NOT shown: the field exists in the data but
+                 no engine code reads it, so printing it would promise an
+                 effect the game does not have. */ ''}
+          <div class="wed-venues">
+            ${weddingCostQuote(S).venues.map(v => {
+              /* Amounts keep their currency code on one line: the money is
+                 escaped first, then its space becomes a non-breaking space,
+                 so a narrow card can never split "43,795" from "EGP". */
+              const money = (x) => esc(formatMoney(x, S.country)).replace(/ /g, '&nbsp;');
+              return `
+              <button type="button" class="wed-venue" data-action="celebrate-wedding" data-venue="${v.id}">
+                <span class="wed-venue-name">${esc(v.label)}</span>
+                <span class="wed-venue-total">${money(v.totalDue)}</span>
+                <span class="wed-venue-parts">${[
+                  `venue ${money(v.venueCost)}`,
+                  v.totalDue - v.venueCost > 0 ? `plus Mahr and home setup ${money(v.totalDue - v.venueCost)}` : '',
+                  v.familyShare > 0 ? `your family covers ${money(v.familyShare)}, you need ${money(v.cashNeeded)} in cash` : ''
+                ].filter(Boolean).map(part => `<span class="wed-part">${part}</span>`).join('')}</span>
+                <span class="wed-venue-go">Celebrate here</span>
+              </button>`; }).join('')}
           </div>
+          ${!prof.hasMahr ? `<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn btn-sm" data-action="toggle-prenup">${S.marriage.engagement.prenupSigned ? '✓ Prenup Signed' : 'Draft Prenup Agreement'}</button></div>` : ''}
         </div>
       ` : ''}
 

@@ -452,6 +452,48 @@ function getActiveCoupleForPlayer(S) {
   ) || null;
 }
 
+/* v376 — WHAT THE CEREMONY ACTUALLY CHARGES, IN ONE PLACE.
+   The People tab used to print each venue's button as venue + prompt Mahr and
+   leave out the Gehaz home setup the same tap also charges, so the number on
+   the button was never the number taken. celebrateWedding() now reads its
+   parts from here and the venue cards render the same parts, so the screen and
+   the wallet cannot disagree. GAME DESIGN (mine, unsourced): show every part
+   of a price before the tap, and say which part the family covers, because
+   that is the only part you do not need in cash. */
+export function weddingCostQuote(S, venueId = null) {
+  const eng = S.marriage && S.marriage.engagement;
+  if (!eng) return null;
+  const partner = S.people[eng.partnerId];
+  if (!partner || !partner.alive) return null;
+
+  const prof = getMarriageProfile(S.country, S.year);
+  const cObj = getCountry(S.country);
+  const venue = prof.venues2026.find(v => v.id === venueId) || prof.venues2026[0];
+  const venueCost = eraLocalCost(venue.cost, S.country, S.year);
+  const mahrPromptDue = S.player.gender === 'm' ? (eng.mahrPrompt || 0) : 0;
+  const rawFurnishNeed = S.housing.mode !== 'parents'
+    ? Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2.5, S.country, S.year) * (1 - (prof.gehazBrideSharePct || 0.3)))
+    : 0;
+  /* Causal Gehaz Chain: rooms already furnished on your 3D Home Blueprint reduce remaining setup cost! */
+  const gehazCredit = Number(S.housing?.gehazInvestedLocal || 0);
+  const furnishCost = Math.max(0, rawFurnishNeed - gehazCredit);
+  const totalDue = venueCost + mahrPromptDue + furnishCost;
+  const familyShare = weddingHelpQuote(S, venueCost, partner.id); /* the family portion settles at payment, so you need only the rest in cash */
+
+  return {
+    venue, venueCost, mahrPromptDue, furnishCost, totalDue, familyShare,
+    cashNeeded: Math.max(0, totalDue - familyShare),
+    /* Per venue: the same three parts, totalled, and the cash you need after
+       the family's share of THAT venue — the cards show one tap, one total. */
+    venues: prof.venues2026.map(v => {
+      const vc = eraLocalCost(v.cost, S.country, S.year);
+      const t = vc + mahrPromptDue + furnishCost;
+      const share = weddingHelpQuote(S, vc, partner.id);
+      return { id: v.id, label: v.label, venueCost: vc, totalDue: t, familyShare: share, cashNeeded: Math.max(0, t - share) };
+    })
+  };
+}
+
 /* Complete Wedding Ceremony & Sign Marriage Contract! */
 export function celebrateWedding(S, venueId = null, opts = {}) {
   const eng = S.marriage.engagement;
@@ -470,18 +512,10 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
     };
   }
 
-  const venue = prof.venues2026.find(v => v.id === venueId) || prof.venues2026[0];
-  const venueCost = eraLocalCost(venue.cost, S.country, S.year);
-  const mahrPromptDue = S.player.gender === 'm' ? (eng.mahrPrompt || 0) : 0;
-  const rawFurnishNeed = S.housing.mode !== 'parents'
-    ? Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2.5, S.country, S.year) * (1 - (prof.gehazBrideSharePct || 0.3)))
-    : 0;
-  /* Causal Gehaz Chain: rooms already furnished on your 3D Home Blueprint reduce remaining setup cost! */
-  const gehazCredit = Number(S.housing?.gehazInvestedLocal || 0);
-  const furnishCost = Math.max(0, rawFurnishNeed - gehazCredit);
-
-  const totalDue = venueCost + mahrPromptDue + furnishCost;
-  const familyShare = weddingHelpQuote(S, venueCost, partner.id); /* the family portion settles at payment, so you need only the rest in cash */
+  /* v376: the parts come from weddingCostQuote so the venue cards on the
+     People tab show exactly what this call charges. */
+  const quote = weddingCostQuote(S, venueId);
+  const { venue, venueCost, mahrPromptDue, furnishCost, totalDue, familyShare } = quote;
   if (S.money.cash < totalDue - familyShare) {
     /* Itemise the total so the parts visibly add up to it — each part is
        already inside the total, not extra on top of it. Zero parts are
