@@ -6710,7 +6710,6 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
               ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}`,
               reqs: []
             })}
-            </div>
           `;
         }).join('')}
       </div>
@@ -6745,7 +6744,6 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
             ${S.country === gulfTarget ? lockReason('You already live here', 'Pick the other Gulf country above') : ''}`,
             reqs: []
           })}
-          </div>
         `;
       }).join('')}
     </div>

@@ -4385,7 +4385,6 @@ ${EU(e)}
                 ${u?"\u2713 Visa-Free Passport":d?`\u2713 Stamped (\u2192 ${d.expiresYear})`:"Submit Biometrics"}
               </button>
               ${!d&&!u&&e.money.cash<c?ge("Not enough cash for the embassy fee",`Need ${b(h(Math.round(c-e.money.cash),e.country))} more`):""}`,reqs:[]})}
-            </div>
           `}).join("")}
       </div>
     `:""}
@@ -4402,7 +4401,6 @@ ${EU(e)}
 
           ${Lt({title:o.label,facts:`\u2192 ${t==="sau"?"Riyadh / Jeddah":"Dubai / Abu Dhabi"}${o.scamRisk>0?` \xB7 \u26A0 ${Math.round(o.scamRisk*100)}% Scam Risk`:""}`,figs:[["UPFRONT",b(r)],["PAY MULT",o.salaryMult>0?`${o.salaryMult}\xD7`:"Freelance Hustle"]],chip:e.country===t?["#8A857A","YOU LIVE HERE"]:["#2F6B4F","OPEN"],btn:`<button class="btn btn-primary btn-sm" data-action="apply-gulf" data-dest="${t}" data-channel="${o.id}" ${e.country===t?"disabled":""}>Apply</button>
             ${e.country===t?ge("You already live here","Pick the other Gulf country above"):""}`,reqs:[]})}
-          </div>
         `}).join("")}
     </div>
 

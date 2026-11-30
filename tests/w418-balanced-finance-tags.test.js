@@ -3,7 +3,7 @@
 // tag stack: every open must close in order, and nothing may close without an open.
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
-import { renderFinanceTabHtml } from '../src/ui/views.js';
+import { renderFinanceTabHtml, renderWorldTabHtml } from '../src/ui/views.js';
 const VOID = new Set(['br', 'img', 'input', 'hr', 'meta', 'link', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'use', 'source']);
 function balance(html, label) {
   const stack = [];
@@ -39,4 +39,16 @@ ensureExtendedState(S2);
 S2.player.age = 16; S2.year = 2026;
 balance(renderFinanceTabHtml(S2, { finSub: 'banks' }), 'banks subtab (minor)');
 balance(renderFinanceTabHtml(S2, { finSub: 'cards' }), 'cards subtab (minor)');
+// v405 extension: the world subtabs (passports/consular visas, gulf kafala channels and
+// premium residency, global visas) keep the same balance guarantee; v405 had the same
+// stray-</div> pattern in its visa and gulf rows, caught by this check.
+for (const [c, y] of [['egy', 2020], ['usa', 2026], ['sau', 2026]]) {
+  const SW = createNewLifeState({ seed: 5150, country: c, birthYear: 1990, gender: 'm' });
+  ensureExtendedState(SW);
+  SW.player.age = 30; SW.year = y; SW.money.cash = 50000;
+  for (const sub of ['passports', 'gulf', 'global']) {
+    balance(renderWorldTabHtml(SW, { worldSub: sub }), `world ${c}/${sub}`);
+  }
+}
+balance(renderWorldTabHtml(S2, { worldSub: 'passports' }), 'world passports (minor)');
 console.log('w418 ok');
