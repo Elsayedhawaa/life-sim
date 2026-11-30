@@ -1993,7 +1993,49 @@ function renderMarriageSubtabHtml(S) {
 }
 
 function divorceSummaryHtml(S){
-  return (S.marriage.divorceOrders||[]).map(o=>{const kids=o.childIds.filter(id=>S.people[id]?.alive&&S.people[id].age<18).length;const money=x=>esc(formatMoney(convertCurrency(x||0,o.country,S.country,S.year),S.country));return `<div class="card"><strong>Family settlement</strong> <span title="Estimated game rules; local law varies." aria-label="Information">ⓘ</span><div class="muted">${esc(S.people[o.spouseId]?.fullName||'Former spouse')} · ${o.year}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0"><div>Support<br><strong>${money(o.monthlySupport*kids/Math.max(1,o.childIds.length))}/mo</strong></div><div>Arrears<br><strong>${money(o.arrears)}</strong></div><div>Custody<br><strong>${o.custody==='spouse'?'Other parent':o.custody==='player'?'With you':'Shared'} · ${kids} ${kids===1?'child':'children'}</strong></div><div>Paid by<br><strong>${o.payer==='player'?'You':'Other parent'}</strong></div></div><button class="btn btn-sm" data-action="support-review" data-id="${o.id}" ${o.reviewPending?'disabled':''}>${o.reviewPending?'Review pending':'Review support'}</button><details style="margin-top:10px"><summary>Settlement details</summary><p>Legal fees: ${money(o.legalFees)}<br>Asset award: ${money(o.spouseAward)}</p><div>Sold: ${(o.soldAssets||[]).map(p=>esc(p.name)).join(', ')||'None'}</div><div>Kept: ${(o.keptAssets||[]).map(p=>esc(p.name)).join(', ')||'None'}</div><div>Transfers: ${(o.financialTransfers||[]).map(a=>esc(a.kind)+' '+(a.percent!=null?a.percent+'%':money(a.value))).join(', ')||'None'}</div></details></div>`;}).join('');
+  /* v376 — THE SETTLEMENT IS A RULED RECORD, NOT A 2x2 OF BARE NUMBERS (GAME
+     DESIGN CALLS, mine, unsourced):
+     - Every number was a bare value under a bare label in an inline grid, with
+       the units ("/mo") glued into the value and one stat reading "Paid by"
+       over "You" with nothing saying what is paid. The same four facts are now
+       ruled label/value rows: "Support / 3,200 EGP a month", "Paid by / You".
+     - The card had no heading level at all (a <strong> with an unlabelled
+       information glyph). It now uses the game's section head, with the
+       divorce year as the pill, and the ⓘ becomes a plain sentence at the
+       bottom: "Simplified game rules; local law varies." A glyph nobody can
+       read is not a disclosure.
+     - Nothing is recalculated here. Support still prorates the order's monthly
+       support by the minor children, and every figure still comes from the
+       order the engine wrote. */
+  return (S.marriage.divorceOrders||[]).map(o=>{
+    const kids=o.childIds.filter(id=>S.people[id]?.alive&&S.people[id].age<18).length;
+    const money=x=>esc(formatMoney(convertCurrency(x||0,o.country,S.country,S.year),S.country));
+    const row=(label,value)=>`<div class="settle-row"><span>${esc(label)}</span><strong>${value}</strong></div>`;
+    const mainRows=[
+      row('Support', `${money(o.monthlySupport*kids/Math.max(1,o.childIds.length))} a month`),
+      row('Arrears', money(o.arrears)),
+      row('Custody', esc(`${o.custody==='spouse'?'Other parent':o.custody==='player'?'With you':'Shared'} · ${kids} ${kids===1?'child':'children'}`)),
+      row('Paid by', esc(o.payer==='player'?'You':'Other parent'))
+    ].join('');
+    const detailRows=[
+      row('Legal fees', money(o.legalFees)),
+      row('Asset award', money(o.spouseAward)),
+      row('Sold', esc((o.soldAssets||[]).map(p=>p.name).join(', ')||'None')),
+      row('Kept', esc((o.keptAssets||[]).map(p=>p.name).join(', ')||'None')),
+      row('Transfers', esc((o.financialTransfers||[]).map(a=>a.kind+' '+(a.percent!=null?a.percent+'%':money(a.value))).join(', ')||'None'))
+    ].join('');
+    return `<div class="card settle-card">
+      <div class="section-head">
+        <h2>Family settlement</h2>
+        <span class="hud-pill">Ended ${esc(String(o.year))}</span>
+      </div>
+      <p class="settle-who">${esc(S.people[o.spouseId]?.fullName||'Former spouse')}</p>
+      <div class="settle-list">${mainRows}</div>
+      <button class="btn btn-sm" data-action="support-review" data-id="${o.id}" ${o.reviewPending?'disabled':''}>${o.reviewPending?'Review pending':'Review support'}</button>
+      <details class="settle-details"><summary>Settlement details</summary><div class="settle-list">${detailRows}</div></details>
+      <p class="settle-note">Simplified game rules; local law varies.</p>
+    </div>`;
+  }).join('');
 }
 
 /* v373 — a childless household, told straight.
