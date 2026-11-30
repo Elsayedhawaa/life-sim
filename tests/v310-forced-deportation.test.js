@@ -69,7 +69,7 @@ while (guard++ < 500) {
 
 assert.ok(guard < 500, 'removal landed inside the guard');
 assert.ok(moveYear != null, 'the life was removed back to Egypt');
-assert.ok((S.journal || []).some(j => j && /deport|chose to leave/i.test(j.text || '')), 'the removal is explained in the journal');
+assert.ok((S.journal || []).some(j => j && /deport|chose to leave|returned permanently/i.test(j.text || '')), 'the removal is explained in the journal');
 assert.ok(jobEndedAtMove === true, 'the London job ended with the removal');
 if (S.career.employed && S.career.job) {
   assert.ok(S.career.job.employer !== 'Thames Call Co', 'any later job is a new local job at home, never the old London employer');

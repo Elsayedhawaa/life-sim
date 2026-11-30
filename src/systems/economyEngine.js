@@ -984,7 +984,7 @@ export function settleHouseholdMonth(S) {
       if (arch && rand(S) > arch.paysOnTimeChance) {
         paidThisMonth = false;
         S.player.vitals.stress = clamp(S.player.vitals.stress + 7);
-        recordJournal(S, `${job.employer} delayed monthly payroll again: HR promised "next week."`, 'money');
+        recordJournalCapped(S, 'payroll_delay_again', [`${job.employer} delayed monthly payroll again: HR promised "next week."`, `Payroll at ${job.employer} was late again. HR gave no new date.`, `Another late pay run at ${job.employer}. You waited.`], 'money', 3);
       }
     }
 

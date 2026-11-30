@@ -10,7 +10,7 @@ import {chargeFamilyEducation} from './educationFunding.js';
    ========================================================================== */
 
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
-import { recordJournal, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
+import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
 import { getUniversitiesFor, getEmployersFor, CAREER_TRACKS } from '../data/institutions.js';
@@ -1110,7 +1110,7 @@ export function tickVisaAndLegalMonthly(S) {
     walletMove(S, hustlePay, 'Undocumented informal cash work', 'money');
     if (!S.legal.deportationCase && chance(S, 0.09)) {
       S.legal.deportationCase = { year: S.year, month: S.month, country: S.country };
-      recordJournal(S, `Immigration inspection caught your expired permit in ${getCountry(S.country).name}, removal proceedings started.`, 'visa');
+      recordJournalCapped(S, 'inspect_expired_permit', [`Immigration inspection caught your expired permit in ${getCountry(S.country).name}, removal proceedings started.`, `An inspection found your permit had expired in ${getCountry(S.country).name}. Removal proceedings began.`, `Officers checked your papers in ${getCountry(S.country).name}. The permit had lapsed and removal proceedings began.`], 'visa', 3);
       const scene = buildDeportationScene(S);
       if (scene) queueScene(S, scene, true);
     }
