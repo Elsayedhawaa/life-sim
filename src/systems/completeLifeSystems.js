@@ -816,6 +816,7 @@ export function obtainOrRenewDrivingLicence(S) {
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for traffic department test & licence.` };
 
   walletMove(S, -fee, 'Driving licence exam & issuance', 'lifestyle');
+  S.drivingLicence.testsTaken = (S.drivingLicence.testsTaken || 0) + 1; /* v392: the licence card shows tests taken, counted from here on */
   if (!S.drivingLicence.valid && !chance(S, rule.passBase ?? 0.6)) {
     recordJournal(S, `Clipped a cone during parallel parking at the traffic test, retake next month.`, 'life');
     return { ok: false, msg: 'Failed road test parallel-parking check. Try again!' };

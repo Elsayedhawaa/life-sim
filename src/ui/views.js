@@ -109,7 +109,8 @@ import {
   CARS_MEGA_CATALOG, carSoldInCountry,
   SHOP_MEGA_CATALOG,
   BNPL_PROVIDERS,
-  CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence
+  CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence,
+  CAR_LICENCE_RULES,
 } from '../data/megaCarsAndShop.js';
 import {
   V1_BANKS,
@@ -5468,6 +5469,46 @@ export function renderTheDeskHtml(S) {
    the same recorded name both match the newest matching line (the line
    names the car, not the bay) — accepted and disclosed. No cars: the whole
    garage stays out (today's behaviour); an empty garage claims nothing. */
+/* v392 LICENCE CARD. DESIGN CALLS (mine, disclosed): a card in the passport's family (light paper, explicit ink in both themes).
+   Every printed fact is the record: holder name, country, class B (the only class the life tracks), issue and expiry year
+   (the 10 years is the life's existing rule, not a claim about each country's law), tests taken (counted from v392, so older
+   lives show only what is recorded), and the retake fee from the country's table. No points, endorsements or penalty numbers:
+   nothing in the record or a source backs them. No licence: the card says so and shows the fee and minimum age. */
+export function renderLicenceCardHtml(S) {
+  const L = S.drivingLicence || {};
+  const valid = !!(L.valid && L.expiresYear > S.year);
+  const expired = !!(L.valid && L.expiresYear <= S.year);
+  const rule = CAR_LICENCE_RULES[S.country];
+  const cn = getCountry(S.country).name;
+  const ageMin = rule?.ageMin?.B ?? 18;
+  const fee = rule?.costs?.B ? formatMoney(Math.round(eraLocalCost(rule.costs.B, S.country, S.year)), S.country) : null;
+  const ink = 'color:#141413';
+  const lab = 'display:block;font-size:0.6rem;font-weight:800;letter-spacing:0.06em;color:#6B6459';
+  const name = esc(S.player.fullName || `${S.player.firstName || ''} ${S.player.familyName || ''}`.trim());
+  const status = valid ? 'VALID' : expired ? 'EXPIRED' : 'NOT ISSUED';
+  const stamp = valid ? 'good' : expired ? 'bad' : 'warn';
+  const tests = L.testsTaken ? `${L.testsTaken}` : (L.valid ? 'not recorded' : 'none');
+  return `<div class="licence-card" style="border:1.5px solid rgba(20,20,19,0.34);border-radius:14px;overflow:hidden;margin-bottom:12px;background:#FCF9F2;${ink};box-shadow:0 8px 22px -10px rgba(20,20,19,0.2)">
+    <div style="background:#1D3557;color:#F4EFE3;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <strong style="font-size:0.72rem;letter-spacing:0.12em">DRIVING LICENCE</strong>
+      <span style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em">${esc(cn.toUpperCase())}</span>
+    </div>
+    <div style="padding:12px 14px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+      <div style="padding:3px;background:#FFF;border:1px solid rgba(20,20,19,0.22);border-radius:10px">${renderPortraitSvg(S.player, 64, {})}</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(110px,1fr));gap:8px 14px;flex:1;min-width:200px">
+        <div style="grid-column:1/-1"><span style="${lab}">HOLDER</span><strong style="font-size:0.9rem;${ink}">${name}</strong></div>
+        <div><span style="${lab}">CLASS</span><strong style="${ink}">B, car</strong></div>
+        <div><span style="${lab}">STATUS</span><strong class="doc-stamp doc-stamp-${stamp}" style="font-size:0.7rem">${status}</strong></div>
+        <div><span style="${lab}">ISSUED</span><strong class="mono" style="${ink}">${L.issuedYear || 'n/a'}</strong></div>
+        <div><span style="${lab}">EXPIRES</span><strong class="mono" style="${ink}">${L.expiresYear || 'n/a'}</strong></div>
+        <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${ink}">${esc(tests)}</strong></div>
+        <div><span style="${lab}">${valid ? 'RENEWAL FEE' : 'TEST FEE'}</span><strong class="mono" style="${ink}">${fee ? esc(fee) : 'n/a'}</strong></div>
+      </div>
+    </div>
+    ${valid ? '' : `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">${S.player.age < ageMin ? `You can sit the test from age ${ageMin}.` : expired ? 'The licence ran out. Renewing means sitting the test again.' : 'No licence yet. You can sit the test whenever you have the fee.'}</div>`}
+  </div>`;
+}
+
 export function renderGarageHtml(S) {
   const cars = S.cars || [];
   if (!cars.length) return '';
@@ -5591,7 +5632,7 @@ export function renderLifestyleTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const ageNow = S.player?.age ?? 0;
   const allSubs = [
-    { id: 'cars', label: `3D Cars (${CARS_MEGA_CATALOG.length})` },
+    { id: 'cars', label: `Cars (${CARS_MEGA_CATALOG.length})` },
     { id: 'appearance', label: 'Face & Tailor Studio' },
     { id: 'shop', label: `Shopping (${SHOP_MEGA_CATALOG.length})` },
     { id: 'pets', label: `Pets & Companions (${(S.pets || []).length})` },
@@ -5822,15 +5863,16 @@ function renderCarShowroomSubtabHtml(S, uiState) {
   const licValid = S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year;
 
   return `
-    ${renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'cars'), `${S.year} Automotive Gallery & 3D Showroom Turntable`)}
+    ${renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'cars'), `The cars on sale in ${S.year}`)}
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>${icon('car', 18)} 3D Showroom & Traffic Licensing (${eraCars.length} Models in ${S.year})</h2>
+        <h2>${icon('car', 18)} Cars and licence</h2>
         <button class="btn btn-sm ${licValid ? '' : 'btn-primary'}" data-action="get-licence">
           ${licValid ? `✓ Licence Valid (${S.drivingLicence.expiresYear})` : 'Pass Driving Test'}
         </button>
       </div>
 
+      ${renderLicenceCardHtml(S)}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
         ${renderCar3dTurntableHtml(previewCar, selColor.hex)}
         <div style="flex:1;min-width:210px">
