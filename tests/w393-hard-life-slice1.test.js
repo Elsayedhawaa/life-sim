@@ -10,7 +10,7 @@ let s = mk();
 assert.equal(s.prefs.hardLifeEvents, true);
 assert.equal(eventGatePasses(bur, s), true); assert.equal(eventGatePasses(mug, s), true);
 s.prefs.hardLifeEvents = false; assert.equal(eventGatePasses(bur, s), false); assert.equal(eventGatePasses(mug, s), false);
-s = mk(); s.housing.mode = 'family'; assert.equal(eventGatePasses(bur, s), false, 'no home of your own');
+s = mk(); s.housing.mode = 'hotel'; assert.equal(eventGatePasses(bur, s), false, 'no home');
 s = mk(); s.money.cash = 10; assert.equal(eventGatePasses(bur, s), false, 'nothing to take'); assert.equal(eventGatePasses(mug, s), false);
 s = mk(); s.cars = [{}]; assert.equal(eventGatePasses(mug, s), false, 'car owner');
 s = mk(); s.safety = { locksUpgradedAt: s.year }; assert.equal(eventGatePasses(bur, s), false, 'lock already upgraded');
@@ -32,9 +32,9 @@ assert.ok(!/\u2014/.test(src), 'no em dash'); assert.ok(!/\bgame\b/i.test(src.re
 assert.ok(!/(statute|act of|section \d|within \d+ (days|years))/i.test(src), 'no invented law');
 // exposure: a locked-down, cash-poor, car-owning life is below the line; the reason line is recorded
 s = mk(); s.money.cash = standardRentLocal(s) * 5; s.housing.monthlyRent = standardRentLocal(s) * 0.5;
-assert.ok(exposureFor(s, 'burglary').score >= EXPOSURE_MIN);
-s = mk(); s.housing.mode = 'owned'; s.money.cash = standardRentLocal(s) * 1.1; s.cars = [{}];
-assert.ok(exposureFor(s, 'burglary').score < EXPOSURE_MIN, 'owner, little cash: not eligible');
+assert.ok(exposureFor(s, 'burglary').score >= EXPOSURE_MIN.burglary);
+s = mk(); s.housing.mode = 'owned'; s.money.cash = standardRentLocal(s) * 0.31; s.cars = [{}];
+assert.ok(exposureFor(s, 'burglary').score < EXPOSURE_MIN.burglary, 'owner, little cash: not eligible');
 assert.equal(eventGatePasses(bur, s), false);
 s = mk(); s.housing.monthlyRent = standardRentLocal(s) * 0.5; bur.build(s, resolveEventCtx(s)).choices[0].effect(s);
 assert.ok(s.journal.slice(0, 2).some(j => /lock|cash|rent|scraping/i.test(j.text)), 'reason line recorded');

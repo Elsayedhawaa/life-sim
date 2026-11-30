@@ -1,5 +1,6 @@
 import {monthsSinceContact} from './socialEnergy.js';
 import {EVENTS_EMPLOYMENT_DISPUTE} from '../data/eventsEmploymentDispute.js';
+import {EVENTS_WORKPLACE_HARD} from '../data/eventsWorkplaceHard.js';
 import {EVENTS_HARD_LIFE,standardRentLocal,exposureFor,EXPOSURE_MIN} from '../data/eventsHardLife.js';
 /* ============================================================================
    World Life 2.0 — v2.5 Random Events Engine (eventEngine.js)
@@ -78,7 +79,7 @@ import { EVENTS_CONSEQUENCES, illRelative, illMonths } from '../data/eventsConse
 import { loanOutstanding } from '../systems/familyLoans.js';
 import { findPeopleWithMemory } from '../systems/npcMemory.js';
 
-export const ALL_RANDOM_LIFE_EVENTS = [...EVENTS_HARD_LIFE,...EVENTS_EMPLOYMENT_DISPUTE,...EVENTS_EVERYDAY_FAMILY, ...EVENTS_MONEY_HEALTH_CAREER, ...BUSINESS_EVENTS, ...EVENTS_MEMORY, ...EVENTS_LIVED_LIFE, ...EVENTS_MAJOR_FOLLOWUPS, ...EVENTS_CONSEQUENCES];
+export const ALL_RANDOM_LIFE_EVENTS = [...EVENTS_HARD_LIFE,...EVENTS_WORKPLACE_HARD,...EVENTS_EMPLOYMENT_DISPUTE,...EVENTS_EVERYDAY_FAMILY, ...EVENTS_MONEY_HEALTH_CAREER, ...BUSINESS_EVENTS, ...EVENTS_MEMORY, ...EVENTS_LIVED_LIFE, ...EVENTS_MAJOR_FOLLOWUPS, ...EVENTS_CONSEQUENCES];
 
 /* v2.15 W5 — the chain graph for the whole pool: event id -> root id,
    and root id -> { members, terminals }. A resolved chain refuses every
@@ -359,7 +360,8 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
      cash on hand measured in months of standard rent, and a lock upgrade already done. */
   if (g.hardLife && S.prefs?.hardLifeEvents === false) return false;
   if (g.cashRentMonths !== undefined && !((Number(S.money?.cash) || 0) >= g.cashRentMonths * standardRentLocal(S))) return false;
-  if (g.exposure && exposureFor(S, g.exposure).score < EXPOSURE_MIN) return false;
+  if (g.exposure && exposureFor(S, g.exposure).score < (EXPOSURE_MIN[g.exposure] ?? 0.3)) return false;
+  if (g.travelSafe && (Number(S.safety?.taxiUntil) || 0) > S.year * 12 + S.month) return false; /* taxis home: no street robbery while they last */
   if (g.locksUpgraded !== undefined && !!S.safety?.locksUpgradedAt !== !!g.locksUpgraded) return false;
   if (g.autoInsured !== undefined && !!S.insurance?.auto !== !!g.autoInsured) return false;
   if (g.affairStatus) { const sp = cast.spouse, st = sp?.relationshipProgress; if (!st || st.affair?.status !== g.affairStatus || st.stage === 'separated') return false; }

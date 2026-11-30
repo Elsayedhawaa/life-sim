@@ -69,6 +69,8 @@ import { getEmployersFor } from '../data/institutions.js';
 import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover } from './careerEducationEngine.js';
 import { runBusinessOp } from './businessEngine.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
+import { tickHardLife } from '../data/eventsHardLife.js';
+import { tickWorkplaceHard } from '../data/eventsWorkplaceHard.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
 import { settleDepositOnSale } from './propertyLandlord.js';
@@ -1815,6 +1817,7 @@ export function launchCivilLawsuit(S, suitId) {
   return fileCivilClaim(S,suit);
 }
 
+export const CRIME_NOUN = { shoplift: 'shoplifting', pickpocket: 'pickpocketing', bike: 'bike theft', burgle: 'burglary', car: 'car theft', deal: 'dealing', fraud: 'fraud', hack: 'hacking', assault: 'assault', smuggle: 'smuggling', robbery: 'armed robbery' };
 export function commitRiskyCrime(S, crimeId) {
   const cr = V1_CRIMES.find(c => c.id === crimeId);
   if(!cr)return {ok:false,msg:'Unknown action. Nothing happened.'};
@@ -1826,7 +1829,7 @@ export function commitRiskyCrime(S, crimeId) {
        lawyer there is a 35% chance the charge is dropped, otherwise the fine is halved; pleading guilty at once
        gives a 25% smaller fine; no lawyer means the full fine. No sentence length or court deadline is stated. */
     S.legal.cases ??= [];
-    const kase = { id: nextId(S, 'case'), charge: cr.label.toLowerCase(), year: S.year, month: S.month, country: S.country, status: 'charged', lawyer: false, outcome: null };
+    const kase = { id: nextId(S, 'case'), charge: CRIME_NOUN[cr.id] || 'a crime', year: S.year, month: S.month, country: S.country, status: 'charged', lawyer: false, outcome: null };
     S.legal.cases.push(kase);
     const baseFine = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 3, S.country, S.year);
     const lawyerFee = Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 1.5, S.country, S.year));
@@ -1843,9 +1846,11 @@ export function commitRiskyCrime(S, crimeId) {
       }
       recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file, your job is gone and your family is shaken.`, 'life');
     };
+    const kinAlive = [['mother', S.relations.motherId], ['father', S.relations.fatherId]].map(([w, id]) => [w, id && S.people[id]]).find(([, x]) => x && x.alive);
+    const parentLine = kinAlive ? `Your ${kinAlive[0]} is in the hallway and nobody is saying anything.` : 'The flat is very quiet afterwards.';
     queueScene(S, {
       key: `legal_charge_${kase.id}`, baseId: 'legal_charge', maxPerLife: 99, category: 'life', title: 'The Charge',
-      text: `You are charged with ${kase.charge}. Your mother is in the hallway and nobody is saying anything. You have to decide how to face it.`,
+      text: `You are charged with ${kase.charge}. ${parentLine} You have to decide how to face it.`,
       choices: [
         { label: `Pay for a lawyer (${formatMoney(lawyerFee, S.country)})`, available: () => S.money.cash >= lawyerFee, effect(st) {
           kase.lawyer = true; walletMove(st, -lawyerFee, `Lawyer: ${cr.label}`, 'legal');
@@ -1856,12 +1861,12 @@ export function commitRiskyCrime(S, crimeId) {
         { label: 'Face it without a lawyer', effect(st) { convict(st, 1, 'You went to court without a lawyer.'); } },
       ],
     }, true);
-    return { ok: false, msg: `Arrested and charged with ${cr.label.toLowerCase()}. Decide how to face it.` };
+    return { ok: false, msg: `Arrested and charged with ${CRIME_NOUN[cr.id] || 'a crime'}. Decide how to face it.` };
   } else {
     const haul = Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year) * Math.max(0.05, cr.payShare || 0.08));
     walletMove(S, haul, `Illicit proceeds (${cr.label})`, 'money');
     S.player.vitals.stress = clamp(S.player.vitals.stress + 9);
-    recordJournal(S, `Slipped away undetected with ${formatMoney(haul, S.country)} from ${cr.label.toLowerCase()}.`, 'money');
+    recordJournal(S, `Slipped away undetected with ${formatMoney(haul, S.country)} from ${CRIME_NOUN[cr.id] || 'a crime'}.`, 'money');
     return { ok: true, msg: `Got away with ${formatMoney(haul, S.country)}.` };
   }
 }
@@ -2858,6 +2863,8 @@ export function buyOutfit(S, styleId) {
    ========================================================================== */
 export function tickMegaSystemsMonthly(S) {
   tickCivilClaims(S);
+  tickHardLife(S);
+  tickWorkplaceHard(S);
   for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,'Property sale delayed: available cash cannot clear the outstanding debt.','housing');}}
 
   ensureExtendedState(S);

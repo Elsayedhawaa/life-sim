@@ -3120,7 +3120,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
       </div>
       <div class="muted">
         Paying <strong>${esc(formatMoney(ub.monthlyBenefit, S.country))}</strong> a month while you are out of work${ub.lastEmployer ? `, after the redundancy from ${esc(ub.lastEmployer)}` : ''} (since ${ub.startedYear}).
-        It stops if you take a job, retire, or move to another country. Per-country scheme, simplified for play.
+        It stops if you take a job, retire, or move to another country. The terms differ by country.
       </div>
     </div>
   ` : '';
@@ -5601,7 +5601,7 @@ export function renderLifestyleTabHtml(S, uiState = {}) {
     { id: 'legal', label: 'Courts & Crime' }
   ].filter(s => ageNow >= (LIFESTYLE_SUB_MIN_AGE[s.id] || 0));
   const sub = allSubs.some(s => s.id === uiState.lifeSub) ? uiState.lifeSub : allSubs[0].id;
-  const nav = renderSubtabs('lifestyle', allSubs, sub);
+  const nav = renderSubtabs('lifestyle', allSubs, sub) + `<div class="item-row hard-life-row"><div><strong>Hard life events</strong><br><span class="muted">Burglary, street robbery and trouble at work can happen to you. Turn off to play without them.</span></div><button class="btn btn-sm ${S.prefs?.hardLifeEvents === false ? '' : 'btn-navy'}" data-action="toggle-hard-life" aria-pressed="${S.prefs?.hardLifeEvents !== false}">${S.prefs?.hardLifeEvents === false ? 'Off' : 'On'}</button></div>`;
 
   if (sub === 'appearance') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'appearance'), 'Editorial Ink Portrait Plates, Character Anatomy & Bespoke Tailoring') + nav + renderAppearanceStudioSubtabHtml(S);
   if (sub === 'shop') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'shop'), 'Boutique Acquisitions, Horology & Appreciating Collectibles') + nav + renderShoppingMallSubtabHtml(S, uiState);
@@ -6282,11 +6282,7 @@ function renderCourtsAndCrimeSubtabHtml(S) {
         <h2>${icon('gavel', 18)} Civil & Labor Courts</h2>
         <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal Record on File' : 'Clean Record'}</span>
       </div>
-      ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Open'}</p>`).join('')}
-      <div class="item-row hard-life-row">
-        <div><strong>Hard life events</strong><br><span class="muted">Burglary and street robbery can happen to you. Turn off to play without them.</span></div>
-        <button class="btn btn-sm ${S.prefs?.hardLifeEvents === false ? '' : 'btn-navy'}" data-action="toggle-hard-life" aria-pressed="${S.prefs?.hardLifeEvents !== false}">${S.prefs?.hardLifeEvents === false ? 'Off' : 'On'}</button>
-      </div>
+      ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Charged, waiting on your decision'}</p>`).join('')}
       ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Hearing pending · '+Math.max(0,x.dueAt-S.year*12-S.month)+' mo':x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'Waived':'Reviewed · Collection unavailable'}</p>`).join('')}
       ${CIVIL_LAWSUITS.map(su => {
         const fee = Math.round(convertCurrency(su.lawyerFeeUsd, 'usa', S.country, S.year));
@@ -6307,16 +6303,16 @@ function renderCourtsAndCrimeSubtabHtml(S) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Illicit Schemes & Criminal Risk (${V1_CRIMES.length} Offenses)</h3>
-        <span class="muted text-bad">Conviction triggers firing, visa rejection & family shame!</span>
+        <h3>Crimes you could commit</h3>
+        <span class="muted">A conviction costs you your job, makes visas harder and shakes your family.</span>
       </div>
       ${(V1_CRIMES || []).map(cr => `
         <div class="item-row">
           <div class="item-row-main">
             <strong>${esc(cr.label)}</strong>
-            <span>Arrest Risk: <strong class="text-bad">${Math.round((cr.risk || 0.35) * 100)}%</strong></span>
+            <span>You would be caught about 1 time in ${Math.max(1, Math.round(1 / (cr.risk || 0.35)))}.</span>
           </div>
-          <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) ? '' : 'disabled'}>Attempt</button>
+          <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) ? '' : 'disabled'}>Do it</button>
           ${S.player.age < (cr.minAge || 16) ? lockReason(`This opens at ${cr.minAge || 16}`, `You are ${S.player.age}`) : ''}
         </div>
       `).join('')}

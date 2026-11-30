@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
-const LEDGER = /^(Annual pay review at|Rent is reviewed yearly|Your parents paid another year of tuition|You and .* are drifting apart|.{1,30} has gone quiet|You called .* after about|You rang .* after about|After about # years|It has been about)/;
+const LEDGER = /^(Annual pay review at|Rent is reviewed yearly|Your parents paid another year of tuition|You and .* are drifting apart|.{1,30} has gone quiet|You called .* after about|You rang .* after about|After about # years|It has been about|Your landlord .{1,40} raised the rent on)/;
 const C = ['egy', 'usa', 'gbr', 'deu', 'ind', 'bra', 'jpn', 'fra', 'can', 'aus', 'tur', 'uae'];
 let rs = 12345; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
 const bad = [];

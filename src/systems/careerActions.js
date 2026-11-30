@@ -1248,10 +1248,10 @@ export function buildCareerWarningScene(S,snapshot){
             const ast = ensureJobActionState(stt);
             if (ast && ast.warnings > 0) ast.warnings -= 1;
             rememberDeed(stt, b, 'warning_appealed', 'You appealed a warning and it was withdrawn.', { respect: 2 });
-            recordJournal(stt, `You appealed the warning. ${boss.firstName} checked the targets and withdrew it.`, 'career');
+            recordJournalCapped(stt, 'warning_appeal_won', [`You appealed the warning. ${boss.firstName} checked the targets and withdrew it.`, `The second warning went the same way. ${boss.firstName} looked again and withdrew it.`, `You appealed and ${boss.firstName} cancelled the warning.`], 'career', 3);
           } else {
             rememberDeed(stt, b, 'warning_appeal_failed', 'You appealed a warning and it was refused.', { respect: -3, resentment: 4 });
-            recordJournal(stt, `You appealed the warning and ${boss.firstName} refused. The warning stands.`, 'career');
+            recordJournalCapped(stt, 'warning_appeal_lost', [`You appealed the warning and ${boss.firstName} refused. The warning stands.`, `${boss.firstName} refused the appeal. The warning stands.`, `Your appeal was turned down and the warning stayed on file.`], 'career', 3);
           }
         }
       }

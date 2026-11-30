@@ -2299,7 +2299,7 @@ export function tickCareerMonthly(S) {
         : ['Your health is starting to tell at work. Performance takes a small monthly drag until you recover.', 'Tiredness and poor health are showing at work, with a small monthly drag on performance.', 'You are not at your best at work, and your health is part of it.'], 'career', 3);
     }
   } else if (prevDragTier !== 'none') {
-    recordJournal(S, 'Back to full strength at work. The health drag on your performance has lifted.', 'career');
+    recordJournalCapped(S, 'health_drag_lifted', ['Back to full strength at work. The health drag on your performance has lifted.', 'You are back to your usual pace at work.', 'Your health stopped holding your work back.'], 'career', 3);
   }
 
   /* Annual experience & promotion review every 12 months in role */

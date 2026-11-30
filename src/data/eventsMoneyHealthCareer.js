@@ -2596,7 +2596,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(S.money.loans.some(l=>l.narrativeKind==='payday'))return null;
       const A=eraUsdCost(5000, S.country, S.year),B=eraUsdCost(2000, S.country, S.year);
-      return{key:'ev_money_payday_loan_shop',category:'money',title:'The Loan Shop on the Corner',text:`A shopfront lender offers fast cash, simplified for play: borrow ${formatMoney(A,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',A).balance,S.country)} on the next monthly turn. 20% one-time markup. Missed-payment fees and collections apply.`,choices:[{label:`Borrow ${formatMoney(A,S.country)}`,effect:st=>bookNarrativeLoan(st,'payday',A)},{label:`Borrow ${formatMoney(B,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',B).balance,S.country)}`,effect:st=>bookNarrativeLoan(st,'payday',B)},{label:'Walk away',effect:st=>{}}]};
+      return{key:'ev_money_payday_loan_shop',category:'money',title:'The Loan Shop on the Corner',text:`A shopfront lender offers fast cash, on plain terms: borrow ${formatMoney(A,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',A).balance,S.country)} on the next monthly turn. 20% one-time markup. Missed-payment fees and collections apply.`,choices:[{label:`Borrow ${formatMoney(A,S.country)}`,effect:st=>bookNarrativeLoan(st,'payday',A)},{label:`Borrow ${formatMoney(B,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',B).balance,S.country)}`,effect:st=>bookNarrativeLoan(st,'payday',B)},{label:'Walk away',effect:st=>{}}]};
     },
   },
   {
@@ -12050,7 +12050,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(!(S.money.narrativeLoanHistory||[]).some(l=>l.narrativeKind==='payday'&&l.settled)||S.money.loans.some(l=>l.narrativeKind==='payday'))return null;
       const A=eraUsdCost(3000, S.country, S.year),B=eraUsdCost(1000, S.country, S.year);
-      return{key:'ev_back_loan_shop_returns_l2',category:'money',title:'Another Loan Shop Offer',text:`Your recorded prior loan is settled. New terms, simplified for play: 20% one-time markup, due next monthly turn. Borrow ${formatMoney(A,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',A).balance,S.country)}.`,choices:[{label:'Borrow the larger amount',effect:st=>bookNarrativeLoan(st,'payday',A)},{label:'Refuse',effect:st=>{}},{label:'Borrow the smaller amount',effect:st=>bookNarrativeLoan(st,'payday',B)}]};
+      return{key:'ev_back_loan_shop_returns_l2',category:'money',title:'Another Loan Shop Offer',text:`Your recorded prior loan is settled. New terms: 20% one-time markup, due next monthly turn. Borrow ${formatMoney(A,S.country)}, owe ${formatMoney(narrativeLoanQuote(S,'payday',A).balance,S.country)}.`,choices:[{label:'Borrow the larger amount',effect:st=>bookNarrativeLoan(st,'payday',A)},{label:'Refuse',effect:st=>{}},{label:'Borrow the smaller amount',effect:st=>bookNarrativeLoan(st,'payday',B)}]};
     },
   },
   {

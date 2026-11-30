@@ -1803,7 +1803,7 @@ export function settleHouseholdMonth(S) {
           S.housing.mode = 'parents';
           S.housing.currentHomeName = 'Family Home (After Eviction)';
           S.housing.monthlyRent = 0;
-          recordJournal(S, again ? `Three more months of unpaid rent, and you lost the lease at ${oldHome}. You went back to family again.` : `After 3 months of unpaid rent, your landlord terminated your lease at ${oldHome}. You packed up and moved back in with family.`, 'money');
+          recordJournalCapped(S, again ? 'evict_again_lease' : 'evict_first_lease', again ? [`Three more months of unpaid rent, and you lost the lease at ${oldHome}. You went back to family again.`, `Another lease gone for unpaid rent. Family took you back in.`, `The rent was missed again and the lease at ${oldHome} ended.`] : [`After 3 months of unpaid rent, your landlord terminated your lease at ${oldHome}. You packed up and moved back in with family.`], 'money', again ? 3 : 99);
         } else {
           const sharedRoom = eraLocalCost(cObj.monthlyBasket2026.rentModest * 0.55, S.country, S.year);
           S.housing.currentHomeName = 'Shared Bedspace / Room';
@@ -1813,7 +1813,7 @@ export function settleHouseholdMonth(S) {
           S.housing.lastEviction.quiet = !!(repeatSameRoom && S.housing.repeatEvictionNoteYear === S.year);
           if (!S.housing.lastEviction.quiet) {
             if (repeatSameRoom) S.housing.repeatEvictionNoteYear = S.year;
-            recordJournal(S, again ? `Evicted again, from ${oldHome}. The arrears piled up before the shared room was paid for, and you took another one at ${formatMoney(sharedRoom, S.country)}/month.` : `Evicted from ${oldHome} for rent arrears. You downgraded into a cramped shared room (${formatMoney(sharedRoom, S.country)}/mo).`, 'money');
+            recordJournalCapped(S, again ? 'evict_again_room' : 'evict_first_room', again ? [`Evicted again, from ${oldHome}. The arrears piled up before the shared room was paid for, and you took another one at ${formatMoney(sharedRoom, S.country)}/month.`, `Evicted again. Another shared room, ${formatMoney(sharedRoom, S.country)} a month.`, `The arrears caught up with you again at ${oldHome}. You took the cheapest room you could find.`] : [`Evicted from ${oldHome} for rent arrears. You downgraded into a cramped shared room (${formatMoney(sharedRoom, S.country)}/mo).`], 'money', again ? 3 : 99);
           }
         }
         S.player.vitals.happiness = clamp(S.player.vitals.happiness - 14);
