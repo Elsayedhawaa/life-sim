@@ -5710,6 +5710,7 @@ export function renderGarageHtml(S) {
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
               <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(c.valueLocal, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              ${c.ledger ? `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. Fuel, upkeep and repairs so far: ${esc(formatMoney(Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0)), S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.</span>` : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
               <span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
             </figcaption>

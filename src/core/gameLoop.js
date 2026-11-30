@@ -63,6 +63,7 @@ import { tickWorldEvents } from '../systems/worldEvents.js';
    game's main stream. */
 import { tickCareerMarketMonth } from '../systems/careerMarket.js';
 import { buildCommuteScene, buildSettleScene } from '../systems/commute.js';
+import { buildBreakdownScene } from '../systems/carBreakdowns.js';
 import { snapshotMajor, announceMajorChanges, tickCarCrashes, restoreMajorScene } from '../systems/majorLifeEvents.js';
 
 const PERSIST_KEY = 'world_life_2_save_v1';
@@ -219,6 +220,7 @@ export function loadGameFromStorage() {
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
         if(!scene.eventId&&scene.key==='formal_bankruptcy_filing')return parsed.money.cash<0&&parsed.year>parsed.money.bankruptUntilYear?buildInsolvencyScene(parsed):null;
+        if (!scene.eventId && scene.key === 'car_breakdown') return buildBreakdownScene(parsed, scene.carId);
         if (!scene.eventId && scene.key === 'settle_choice') return buildSettleScene(parsed);
         if (!scene.eventId && scene.key === 'commute_choice') return parsed.career?.job && !parsed.career.job.commute ? buildCommuteScene(parsed) : null; /* v393: a saved commute question is rebuilt from the life, like the other keyed scenes */
         if (!scene.eventId&&scene.key==='st_upstairs_pipe_leak')return buildWaterDamageScene(parsed);
