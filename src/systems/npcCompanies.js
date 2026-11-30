@@ -301,7 +301,7 @@ export function renderEmployerCompanyHtml(S) {
       <span><strong>${esc(c.name)}</strong> · ${esc(c.sector)} · about ${c.headcount.toLocaleString('en')} staff · <strong>${esc(companyStatusLabel(c.health))}</strong> (${Math.round(c.health)}/100)</span>
       <details class="company-cause"><summary>What is behind this</summary>
         ${rows.map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}
-        <p class="muted">The firm's standing is a game number: seeded per firm, moved by the same world events that move your pay and any business you own. Not a real company's finances.</p>
+        <p class="muted">The firm's standing is an estimate: seeded per firm, moved by the same world events that move your pay and any business you own. Not a real company's finances.</p>
       </details>
     </div>
   </div>`;

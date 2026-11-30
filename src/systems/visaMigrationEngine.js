@@ -572,8 +572,8 @@ export function applyOverseasScholarship(S,dest,level='bachelor'){
   const key=studyAwardKey(S,dest,level);S.education.studyAwards??={};
   if(S.education.studyAwards[key])return {ok:false,msg:'Already reviewed this country/level award this year.'};
   const awarded=chance(S,.35);S.education.studyAwards[key]={awarded,year:S.year,dest,level};
-  recordJournal(S,`Overseas game tuition award (${dest}, ${level}): ${awarded?'awarded':'not awarded'}. Living costs and travel are not covered.`,'education');
-  return {ok:awarded,msg:awarded?'Full game tuition award won for this destination and level this year. Travel and living costs remain yours.':'Not awarded. You can try again next game year or fund the course yourself.'};
+  recordJournal(S,`Overseas tuition award (${dest}, ${level}): ${awarded?'awarded':'not awarded'}. Living costs and travel are not covered.`,'education');
+  return {ok:awarded,msg:awarded?'Full tuition award won for this destination and level this year. Travel and living costs remain yours.':'Not awarded. You can try again next game year or fund the course yourself.'};
 }
 function finishStudyAbroad(S,q){
   // Keep pre-upgrade saved business-deferred undergraduate moves recoverable.
@@ -594,7 +594,7 @@ function finishStudyAbroad(S,q){
     S.postgrad??={active:null,completed:[]};
     S.postgrad.active={tier:q.level==='phd'?'fellowship_phd':'masters_mba',label:`${q.level==='phd'?'PhD':"Master's"} in ${q.majorLabel} · ${q.uniName}`,monthsLeft:q.years*12,totalMonths:q.years*12,feePaid:q.tuitionDest,country:q.dest,international:true,uniId:q.uniId,majorId:q.majorId};
   }
-  recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}. International game tuition funded via ${q.funding}; no living stipend. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
+  recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}. International tuition funded via ${q.funding}; no living stipend. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
 }
 export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   const q=studyAbroadQuote(S,destCountry,{...opts,majorId});
@@ -612,7 +612,7 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   const moved=executeCountryRelocation(S,destCountry,{kind:q.citizen?'citizen':'student_visa',permitName:q.citizen?'Citizenship · no student visa':q.visaName,sponsorName:q.uni.name,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after});
   if(moved?.deferred)return {ok:true,deferred:true,msg:'Student route accepted in the game. Resolve your business move before departure; tuition and relocation funds are reserved.'};
   finishStudyAbroad(S,after);
-  return {ok:true,msg:`Moved to ${getCountry(destCountry).name} for ${q.level} study. Tuition paid ${q.level==='bachelor'?'for12months':'for the full course'}; living costs continue monthly. This is a simplified game route, not a real visa decision.`};
+  return {ok:true,msg:`Moved to ${getCountry(destCountry).name} for ${q.level} study. Tuition paid ${q.level==='bachelor'?'for12months':'for the full course'}; living costs continue monthly. This is simplified, not a real visa decision.`};
 }
 
 /* ============================================================================
@@ -879,7 +879,7 @@ export function premiumResidencyQuote(S,destCountry=S.country,tier='permanent'){
  return{ok:true,fee,capital,eligible:S.money.cash>=fee&&S.money.cash+S.money.savings-fee>=capital,destCountry,tier};
 }
 export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent') {
-  const quote=premiumResidencyQuote(S,destCountry,tier);if(!quote.ok)return quote;if(!quote.eligible)return{ok:false,msg:'Insufficient fee/capital after fees under game rules.'};
+  const quote=premiumResidencyQuote(S,destCountry,tier);if(!quote.ok)return quote;if(!quote.eligible)return{ok:false,msg:'Insufficient fee/capital after fees under the rules used here.'};
   if (S.year < 2019) return { ok: false, msg: 'Gulf Golden & Premium Residency programs launched in 2019.' };
   if (S.country !== destCountry) {
     const border = checkCanCrossBorder(S);
@@ -1322,7 +1322,7 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
                 const renounced = st.legal.citizenships.filter(c => c !== 'deu');
                 st.legal.citizenships = ['deu'];
                 st.legal.passports = st.legal.passports.filter(p => p.country === 'deu');
-                if (renounced.length) recordJournal(st, `Renounced ${renounced.map(c => getCountry(c).adjective).join(', ')} citizenship under this historical game route.`, 'visa');
+                if (renounced.length) recordJournal(st, `Renounced ${renounced.map(c => getCountry(c).adjective).join(', ')} citizenship under this historical route.`, 'visa');
               } else if (!st.legal.citizenships.includes(st.country)) {
                 st.legal.citizenships.push(st.country);
               }

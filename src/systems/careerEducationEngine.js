@@ -1584,7 +1584,7 @@ export function getJobContract(S) {
   const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract — on probation' : 'Permanent contract';
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
-  const shift = isPartTime ? 'Part-time roster, about 20 hours a week (game model)' : industry === 'aviation'
+  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : industry === 'aviation'
     ? 'Rostered flying duties — variable days, nights and layovers (about 75–90 flying hours a month, modelled)'
     : (industry === 'medicine' || industry === 'nursing' || job.track === 'medicine' || job.track === 'nursing')
     ? 'Rotating shifts — days, nights and on-call weekends'
@@ -1694,7 +1694,7 @@ export function computeEndOfService(S) {
   const basicPay = job.monthlyGross * 0.65;
   const yrsFirst5 = Math.min(5, yrsServed);
   const yrsAfter5 = Math.max(0, yrsServed - 5);
-  return { eligible: true, amount: Math.round(basicPay * (yrsFirst5 * (21 / 30) + yrsAfter5 * 1.0)), yrsServed, model: 'shared game rule, not statutory entitlement', basicPayShare: .65 };
+  return { eligible: true, amount: Math.round(basicPay * (yrsFirst5 * (21 / 30) + yrsAfter5 * 1.0)), yrsServed, model: 'shared simplified rule, not statutory entitlement', basicPayShare: .65 };
 }
 
 /* ============================================================================
@@ -1729,7 +1729,7 @@ export function checkJobApplication(S, jobOffer) {
   if (!jobOffer.qualifiedByDegree) {
     return { ok: false, msg: `Requires a degree in ${(jobOffer.reqDegrees||[]).join(' or ').toUpperCase()}.` };
   }
-  /* A flying post needs a current medical certificate (the same rule dutyEligibility.js cites). Game rule: while one of the game's serious conditions is active, no airline will hire you to fly. Not a statement of aviation law. */
+  /* A flying post needs a current medical certificate (the same rule dutyEligibility.js cites). Simplified: while one of the serious conditions is active, no airline will hire you to fly. Not a statement of aviation law. */
   const flying = jobOffer.track === 'aviation' && /pilot|first officer|captain/i.test(jobOffer.title || '');
   const grounding = flying && (S.medical?.conditions || []).find(c => isSeriousCondition(c.id));
   if (grounding) {

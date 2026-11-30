@@ -9791,7 +9791,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(!S.education.university||S.money.loans.some(l=>l.narrativeKind==='student'))return null;
       const A=eraUsdCost(15000, S.country, S.year),B=eraUsdCost(7000, S.country, S.year);
-      return{key:'ev_uni_student_loan',category:'school',title:'The Student Loan Decision',text:`One game tuition-support disbursement, not an annual grant: ${formatMoney(A,S.country)} or ${formatMoney(B,S.country)}. 6% annual interest over 60 monthly payments. Payments and interest wait while enrolled, then start the first monthly turn after leaving university. Tuition remains a separate bill.`,choices:[{label:'Take the larger student loan',effect:st=>bookNarrativeLoan(st,'student',A)},{label:'Take the smaller student loan',effect:st=>bookNarrativeLoan(st,'student',B)},{label:'Refuse the loan',effect:st=>{}}]};
+      return{key:'ev_uni_student_loan',category:'school',title:'The Student Loan Decision',text:`One tuition-support disbursement, not an annual grant: ${formatMoney(A,S.country)} or ${formatMoney(B,S.country)}. 6% annual interest over 60 monthly payments. Payments and interest wait while enrolled, then start the first monthly turn after leaving university. Tuition remains a separate bill.`,choices:[{label:'Take the larger student loan',effect:st=>bookNarrativeLoan(st,'student',A)},{label:'Take the smaller student loan',effect:st=>bookNarrativeLoan(st,'student',B)},{label:'Refuse the loan',effect:st=>{}}]};
     },
   },
   {
@@ -10922,7 +10922,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       const job=S.career.job,eos=computeEndOfService(S);if(!S.career.employed||!job||!eos.eligible)return null;
       const id=job.id;
-      return{key:'ev_gulf_end_service',category:'life',title:'Leave This Job?',text:`${job.employer}: ${eos.yrsServed} completed years. Modeled end-of-service estimate: ${formatMoney(eos.amount,S.country)}. Leaving uses the Career resignation route, ends salary and can start visa grace. A strict sponsor may withhold the payment. This estimate is a game rule, not a country-specific legal entitlement.`,choices:[{label:'Resign using Career terms',effect:st=>{if(st.career.employed&&st.career.job?.id===id)resignCurrentJob(st);}},{label:'Keep this job',effect:st=>{}}]};
+      return{key:'ev_gulf_end_service',category:'life',title:'Leave This Job?',text:`${job.employer}: ${eos.yrsServed} completed years. Modeled end-of-service estimate: ${formatMoney(eos.amount,S.country)}. Leaving uses the Career resignation route, ends salary and can start visa grace. A strict sponsor may withhold the payment. This estimate is simplified, not a country-specific legal entitlement.`,choices:[{label:'Resign using Career terms',effect:st=>{if(st.career.employed&&st.career.job?.id===id)resignCurrentJob(st);}},{label:'Keep this job',effect:st=>{}}]};
     },
   },
   {

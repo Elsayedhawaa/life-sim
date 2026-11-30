@@ -33,14 +33,14 @@ export function studyAbroadQuote(S,dest,opts={}){
  else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already hold this postgraduate game credential.';
  else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already hold this undergraduate credential.';
  else if(!abroadLanguageReady(S))reason='These modelled routes use English. Obtain a recorded English qualification or fluent English first.';
- else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below this game admission index.';
+ else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below this admission index.';
  const years=level==='bachelor'?(degreeProgramFor(dest,majorId,uni,S.year)?.years||3):level==='masters'?2:3;
  const citizen=!!S.legal?.citizenships?.includes(dest);
  const annualDest=citizen&&uni?annualUniversityBudget({...S,country:dest},uni,majorId):uni?annualInternationalBudget(S,uni,majorId):0;
  const livingDest=Math.round(convertCurrency(eraLocalCost(livingUsd[dest]||12000,'usa',S.year),'usa',dest,S.year));
  const award=S.education.studyAwards?.[studyAwardKey(S,dest,level)];
  const scholarshipPct=funding==='scholarship'&&award?.awarded?1:0;
- if(!reason&&funding==='scholarship'&&!scholarshipPct)reason='Win the overseas game tuition award for this country and level first.';
+ if(!reason&&funding==='scholarship'&&!scholarshipPct)reason='Win the overseas tuition award for this country and level first.';
  const tuitionDest=Math.round(annualDest*(1-scholarshipPct)*(level==='bachelor'?1:years));
  // Maintenance is escrow only where this game models a blocked account.
  const blockedDest=!citizen&&pipe?.blockedAccountKind?livingDest:0;

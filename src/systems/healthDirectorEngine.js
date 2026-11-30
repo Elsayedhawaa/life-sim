@@ -35,7 +35,7 @@ import {
 export function visitHospitalCheckup(S, sector = 'public') {
   if(!['public','private'].includes(sector))return {ok:false,msg:'Care type unavailable.'};
   const period=S.year*12+S.month;
-  if(S.medical.lastCheckupPeriod===period)return {ok:false,msg:'You already had a checkup this game month.'};
+  if(S.medical.lastCheckupPeriod===period)return {ok:false,msg:'You already had a checkup this month.'};
   const cObj = getCountry(S.country);
   const hospitals = getHospitalsFor(S.country, S.year);
   const hosp = hospitals.find(h => h.sector === sector) || hospitals[0];
@@ -95,7 +95,7 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   const period=S.year*12+S.month;
   const history=S.medical.servicePeriods||{};
   const key=`${kind}_${id}`;
-  if(history[key]===period)return {ok:false,msg:'Already completed this game month.'};
+  if(history[key]===period)return {ok:false,msg:'Already completed this month.'};
   const matches=S.medical.conditions.filter(c=>(kind==='test'?item.detects:item.treats||[]).includes(c.id));
   if(kind==='med'&&!matches.length)return {ok:false,msg:'No matching active condition for this game prescription.'};
   const cost=S.player.age<18?0:Math.max(kind==='test'?8:5,Math.round(convertCurrency(((kind==='test'?item.costEGP:item.monthlyEGP)||450)/50,'usa',S.country,S.year)));

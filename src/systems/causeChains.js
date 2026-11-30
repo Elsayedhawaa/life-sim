@@ -66,7 +66,7 @@ export function vitalCauseRows(S, key) {
     }
     if (S.housing?.crowdingTier && S.housing.crowdingTier !== 'none') {
       const hit = S.housing.crowdingTier === 'heavy' ? 2 : 1;
-      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`} — the crowding costs ${hit} happiness and adds ${hit} stress every month (game rule). A bigger place lifts it.` });
+      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`} — the crowding costs ${hit} happiness and adds ${hit} stress every month (simplified). A bigger place lifts it.` });
     }
     for (const j of journalThisYear(S, ['family', 'relationship', 'life', 'milestone'])) rows.push({ label: 'Lately', detail: j.text });
     if (!rows.length) rows.push({ label: 'Right now', detail: 'Nothing big is pulling your mood either way — no illness, no strain, no recent joy or loss.' });
@@ -124,7 +124,7 @@ export function salaryCauseRows(S) {
     rows.push({ label: 'Your performance', detail: `Rated ${Math.round(job.performance)}/100 at work — reviews and raises follow it.` });
     if ((job.healthPerfDrag || 0) > 0) {
       const drag = Math.round(job.healthPerfDrag * 100) / 100;
-      rows.push({ label: 'Health drag', detail: `Poor health is dragging your performance by ${drag} a month (game rule): it falls every month until your health recovers, and each unmanaged serious condition adds a little more. Treatment and rest lift the drag.` });
+      rows.push({ label: 'Health drag', detail: `Poor health is dragging your performance by ${drag} a month (simplified): it falls every month until your health recovers, and each unmanaged serious condition adds a little more. Treatment and rest lift the drag.` });
     }
   }
   for (const j of (S.journal || []).filter(j => j && j.category === 'career' && j.text && /raise|promotion|re-index/i.test(j.text)).slice(-3)) {

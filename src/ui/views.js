@@ -1197,7 +1197,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card your-numbers">
       <div class="section-head"><h2>${icon('life', 18)} Your numbers</h2></div>
       ${vitals.map(([key, label, val]) => `
-        <details class="cause-block"><summary>${esc(label)}: <strong class="mono">${Math.round(Math.max(0, Math.min(100, val || 0)))}%</strong> — what moves it</summary>${vitalCauseRows(S, key).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">${label === 'Peace of Mind' ? 'Peace of Mind' : label} is a game number; the drivers listed are the ones the game itself applies.</p></details>`).join('')}
+        <details class="cause-block"><summary>${esc(label)}: <strong class="mono">${Math.round(Math.max(0, Math.min(100, val || 0)))}%</strong> — what moves it</summary>${vitalCauseRows(S, key).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">${label === 'Peace of Mind' ? 'Peace of Mind' : label} is an estimate; the drivers listed are the ones it is built from.</p></details>`).join('')}
     </div>`;
   })() : '';
 
@@ -1268,7 +1268,7 @@ function renderProgressPanelHtml(S) {
              score in its header and points up, instead of repeating
              the whole list. */''}
 
-      <div class="muted" style="font-size:0.76rem;margin-top:8px">Dates are when the game first noticed each milestone — milestones already earned before this panel existed are dated to then, not backdated.</div>
+      <div class="muted" style="font-size:0.76rem;margin-top:8px">Dates are when each milestone was first recorded — milestones already earned before this panel existed are dated to then, not backdated.</div>
     </div>
   `;
 }
@@ -1591,7 +1591,7 @@ function renderLegacyScreenHtml(S) {
       ` : ''}
       <div class="lp-colophon">
         <div class="lp-colophon-row">Final Estate: <strong class="mono">${esc(sum.netWorthFormatted)}</strong> · Passports: ${esc(sum.citizenships.join(', '))} · Legacy Score: <strong class="mono">${sum.score}/100</strong></div>
-        <p class="lp-fineprint">Game rule, simplified: gifts to charity (up to a third of the estate) come off first. Only the UK is charged estate tax here, at 40% of what is left above a fixed allowance of 325,000 pounds scaled to the era, with no spouse or home allowance. Other countries show no estate tax, though several really do tax inheritances. Who inherits and in what shares is the game&#39;s own rule, not any country&#39;s succession law. This is not real-world legal or tax guidance.</p>
+        <p class="lp-fineprint">Simplified: gifts to charity (up to a third of the estate) come off first. Only the UK is charged estate tax here, at 40% of what is left above a fixed allowance of 325,000 pounds scaled to the era, with no spouse or home allowance. Other countries show no estate tax, though several really do tax inheritances. Who inherits and in what shares is simplified here, not any country&#39;s succession law. This is not real-world legal or tax guidance.</p>
       </div>
       ${sum.livingChildren.length > 0 ? `
         <div class="lp-continues">
@@ -2033,7 +2033,7 @@ function divorceSummaryHtml(S){
       <div class="settle-list">${mainRows}</div>
       <button class="btn btn-sm" data-action="support-review" data-id="${o.id}" ${o.reviewPending?'disabled':''}>${o.reviewPending?'Review pending':'Review support'}</button>
       <details class="settle-details"><summary>Settlement details</summary><div class="settle-list">${detailRows}</div></details>
-      <p class="settle-note">Simplified game rules; local law varies.</p>
+      <p class="settle-note">Simplified; real rules vary by country.</p>
     </div>`;
   }).join('');
 }
@@ -2259,7 +2259,7 @@ function renderNpcCardHtml(S, p) {
         ${vitalBarHtml('Trust', p.rel.trust, '#1B734E')}
         ${vitalBarHtml('Resentment', p.rel.resentment, '#B42318')}
       </div>
-      ${/* v3 S5a — the bond answers what caused it: contact, drift, memories. */ `<details class="cause-block"><summary>Why the bond is where it is</summary>${relationshipCauseRows(S, p).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Bond numbers are game numbers; they move with what you do together and with time apart.</p></details>`}
+      ${/* v3 S5a — the bond answers what caused it: contact, drift, memories. */ `<details class="cause-block"><summary>Why the bond is where it is</summary>${relationshipCauseRows(S, p).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Bond numbers are estimates; they move with what you do together and with time apart.</p></details>`}
       ${/* v2.15 W3 — a drifting relationship warns here, before it breaks, and names what stops the drift. */ renderDriftWarningHtml(S, p)}
 
       <div class="npc-actions">
@@ -2434,7 +2434,7 @@ export function renderSchoolFileHtml(S) {
         <table class="sch-rows"><tbody>
           ${rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
         </tbody></table>
-        <p class="sch-note">Figures come from this life's own record. The game tracks a single academic skill, not per-subject grades.</p>
+        <p class="sch-note">Figures come from this life's own record. Your record tracks a single academic skill, not per-subject grades.</p>
       </div>
     </div>
   `;
@@ -2459,7 +2459,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
   const mySchool = schools.find(x => x.id === edu.schoolId);
   const mySystem = schoolSystemFor(mySchool, S.country);
   const mySystemLabel = (TRACK_SYSTEM_INFO[mySystem] || TRACK_SYSTEM_INFO.national).label;
-  const tansikFootnote = 'Admission scores, course availability, durations and tuition are simplified game rules. They are not official university requirements or a guide to applying in real life.';
+  const tansikFootnote = 'Admission scores, course availability, durations and tuition here are simplified. They are not official university requirements or a guide to applying in real life.';
   const banner = renderEditorialBannerHtml(pickDynamicBanner(S, 'education'), `${getCountry(S.country).name} Schools, Universities & Scholarships`);
 
   const tierLabel = t => t === 'state' ? 'State (free)' : t === 'private' ? 'Private' : 'International';
@@ -2485,7 +2485,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
                 <span>${fee > 0 ? `${esc(formatMoney(fee, S.country))}/yr` : 'Free'} · ${esc(sysLabel)}</span>
                 <span class="muted">Teaching quality ×${Number(sc.academicBoost) || 1} — about +${schoolYearlyBoost(S, sc)} a year to a pupil's studies${sc.city ? ` · ${esc(sc.city)}` : ''}</span>
                 ${fee>0?`<span class="muted">${esc(payerLine)}</span>`:''}
-                ${isCurrent && inSchool ? `<details class="school-cause"><summary>What this school does for you</summary>${schoolGrowthCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Yearly growth is a game number; quality multipliers are set per school for play, not measured from real schools.</p></details>` : ''}
+                ${isCurrent && inSchool ? `<details class="school-cause"><summary>What this school does for you</summary>${schoolGrowthCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Yearly growth is an estimate; school quality multipliers are approximate, not measured from real schools.</p></details>` : ''}
               </div>
               ${isCurrent
                 ? '<span class="hud-pill">Your school</span>'
@@ -2597,7 +2597,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       <article class="edu-university">
         <div class="item-row-main">
           <div class="edu-overline">${esc(universitySectorLabel(u))}</div><strong class="edu-university-name">${esc(u.name)}</strong>
-          <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No tuition in this game pathway'}</span>
+          <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No tuition on this pathway'}</span>
 
         </div>
         <details class="university-programmes"><summary>Explore programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Game budget, not a fee quote.")}</p></details></details>
@@ -2667,7 +2667,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     </div>
 
     ${S.postgrad?.active?`<div class="card"><h3>Current postgraduate study</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">Tuition paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))}`:''}. No stipend.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research credential, +9 smarts and a 42% game pay bonus':'master’s credential, +6 smarts and a 26% game pay bonus'}.</p></div>`:''}
-    ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money, your living parents' savings, or a game tuition award. Game rules, not real admissions or scholarship rules.</p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
+    ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money, your living parents' savings, or a tuition award. Simplified; not real admissions or scholarship rules.</p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
     ${edu.university?`<div class="card"><h3>Current degree</h3><p>${esc(edu.university.majorLabel)} at ${esc(edu.university.name)}</p><p>Year ${edu.university.yearInProgram} of ${edu.university.totalYears} · ${edu.university.elapsedMonths??((edu.university.yearInProgram-1)*12)} / ${edu.university.totalYears*12} months</p><details><summary>Leave this degree</summary><p>All progress is lost. Paid tuition is not refunded. Applying again starts from year one.</p><button class="btn" data-action="education-withdraw-confirm">Confirm withdrawal</button></details></div>`:''}
     ${edu.university||edu.degrees.length>0?`<details class="card edu-section"><summary>Education history</summary><p>${esc(edu.schoolName||'Secondary school')} · Secondary complete${edu.highSchoolScore!=null?` · Game score ${edu.highSchoolScore}/100`:``}</p>${edu.degrees.map(id=>`<p>${esc(degreeProgramFor(S.country,id)?.label||id)} · Completed</p>`).join('')}${(edu.history||[]).map(h=>`<p>${esc(h.majorLabel)} at ${esc(h.name)} · Left in ${h.year}</p>`).join('')}${(S.postgrad?.completed||[]).map(p=>`<p>${esc(p.label)} · ${p.year}</p>`).join('')}</details>`:hasResult ? `
     <div class="card">
@@ -2676,7 +2676,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
         <span class="muted">Game score ${score}/100</span>
       </div>
       <p class="muted">${canApplyNote(age, edu)}</p>
-<details class="edu-model-note"><summary>About these game pathways</summary><p>${esc(tansikFootnote)} Fees are game budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet modelled.</p></details>
+<details class="edu-model-note"><summary>About these pathways</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet modelled.</p></details>
       ${affordPaths.length ? `<details class="edu-model-note"><summary>Need funding?</summary><p>${esc(affordPaths.join(' '))}</p><button class="btn btn-sm" data-action="switch-tab" data-tab="finance">View bank loan options</button></details>` : ''}
       ${edu.university ? `<p class="muted">You are currently enrolled at ${esc(edu.university.name)} — ${esc(edu.university.majorLabel)}.</p>` : ''}
       ${uniRows}
@@ -2811,7 +2811,7 @@ function renderJobActionsHtml(S, job) {
       <button class="btn btn-sm" data-action="job-walkout">Walk Out Now (No Notice, Poor Reference)</button>
       ${S.player.age >= statutoryRetirementAge(S.country, S.player.gender) ? `<button class="btn btn-sm" data-action="retire" ${S.career.retired?'disabled':''}>${S.career.retired?'Already retired':'Retire with Pension'}</button>` : ''}
     </div>
-    ${['sau', 'uae', 'egy'].includes(S.country) && job.monthsInRole >= 24 ? `<div class="muted" style="margin-top:4px">Game end-service accrual settles when notice ends. A strict sponsor can withhold payment; any withheld amount is recorded as a dispute.</div>` : ''}
+    ${['sau', 'uae', 'egy'].includes(S.country) && job.monthsInRole >= 24 ? `<div class="muted" style="margin-top:4px">End-of-service accrual settles when notice ends. A strict sponsor can withhold payment; any withheld amount is recorded as a dispute.</div>` : ''}
   `;
 }
 
@@ -2855,7 +2855,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
   const freeBand = slip.taxBands.find(b => b.rate === 0);
   const taxedBands = slip.taxBands.filter(b => b.rate > 0 && b.taxMonthly > 0);
   const homeNote = S.country !== S.homeCountry
-    ? `<span>Back home (${esc(getCountry(S.homeCountry).name)}) that net is about <strong>${esc(formatMoney(Math.round(convertCurrency(slip.net, S.country, S.homeCountry, S.year)), S.homeCountry))}</strong>/mo at the game's exchange rate.</span>`
+    ? `<span>Back home (${esc(getCountry(S.homeCountry).name)}) that net is about <strong>${esc(formatMoney(Math.round(convertCurrency(slip.net, S.country, S.homeCountry, S.year)), S.homeCountry))}</strong>/mo at the exchange rate used here.</span>`
     : '';
   return `
     <div style="margin-top:10px" data-salary-net="${slip.net}" data-salary-gross="${slip.gross}">
@@ -2866,7 +2866,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
         ${slip.payFrozen ? `<div class="text-gold" style="margin-top:4px"><strong>Pay frozen.</strong> <span class="muted">${esc(slip.freezeNote)}</span></div>` : ''}
         ${!slip.withheld && slip.salaryMult !== 1 ? `<div class="muted" style="margin-top:4px">${/* v2.29 copy: grammar for one vs several world events */ (slip.salaryEventNames || []).length <= 1 ? `Pay is at ${Math.round(slip.salaryMult * 100)}% while ${esc((slip.salaryEventNames || []).join(', '))} lasts.` : `Pay is at ${Math.round(slip.salaryMult * 100)}% while these world events last: ${esc((slip.salaryEventNames || []).join(', '))}.`}</div>` : ''}
         <div>Base pay: <strong class="mono">${esc(formatMoney(slip.baseGross, S.country))}</strong>/mo</div>
-        ${/* v3 S5a — why the gross itself is what it is: hiring, re-indexes, performance, raises. */ `<details class="cause-block"><summary>Why this pay</summary>${salaryCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Pay is a game number anchored to each year's price level; the rung benchmark above is the game's own scale, not an official statistic.</p></details>`}
+        ${/* v3 S5a — why the gross itself is what it is: hiring, re-indexes, performance, raises. */ `<details class="cause-block"><summary>Why this pay</summary>${salaryCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Pay is an estimate anchored to each year's price level; the rung benchmark above is an approximate scale, not an official statistic.</p></details>`}
         ${slip.overtimePay > 0 ? `<div>Overtime pay: <strong class="mono">+${esc(formatMoney(slip.overtimePay, S.country))}</strong>/mo <span class="muted">(20 extra hours at the overtime rate)</span></div>` : ''}
         <div>Gross paid: <strong class="mono">${esc(formatMoney(slip.gross, S.country))}</strong>/mo</div>
         <div style="margin-top:4px">− Income tax: <strong class="mono">${esc(formatMoney(slip.incomeTax, S.country))}</strong>/mo
@@ -2877,7 +2877,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
         <div>− Social insurance: <strong class="mono">${esc(formatMoney(slip.socialSecurity, S.country))}</strong>/mo <span class="muted">(${(slip.socialPct * 100).toFixed(1)}% of gross ${S.country==='usa'?' · Social Security/Medicare, separate from 401(k)':' · pension '+esc(formatMoney(slip.pensionContribution,S.country))+'/mo'})</span></div>
         <div class="muted">Allowances included in gross</div>
         <div style="margin-top:4px">Net take-home: <strong class="mono text-good">${esc(formatMoney(slip.net, S.country))}</strong>/mo <span class="muted">(${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance${job.workMode === 'overtime' ? ' — overtime is on, so this net includes the overtime pay' : ''})</span></div>
-        <div class="muted" style="margin-top:4px">Game benchmark for a mid-career salary in ${esc(cObj.name)} that year: about ${esc(formatMoney(Math.round(midMonthly), S.country))}/mo (scaled back from the game's 2026 pay tiers, not an official statistic) — your gross is ${ratio.toFixed(2)}× that, ${esc(verdict)}.</div>
+        <div class="muted" style="margin-top:4px">Game benchmark for a mid-career salary in ${esc(cObj.name)} that year: about ${esc(formatMoney(Math.round(midMonthly), S.country))}/mo (scaled back from 2026 pay tiers, not an official statistic) — your gross is ${ratio.toFixed(2)}× that, ${esc(verdict)}.</div>
         ${homeNote}
         ${slip.employerPension > 0 ? `<div class="muted">Your employer also pays ${esc(formatMoney(slip.employerPension, S.country))}/mo into your pension on top of your gross — never deducted from you.</div>` : ''}
       </div>
@@ -2891,8 +2891,8 @@ function renderJobContractHtml(S, job, cObj) {
   const eos = computeEndOfService(S);
   const eosLine = ['sau','uae','egy'].includes(S.country)
     ? (eos.eligible
-      ? `Game end-service estimate: <strong>${esc(formatMoney(eos.amount,S.country))}</strong> · ${eos.yrsServed} completed years. May be withheld on exit.`
-      : `Game end-service estimate: no accrual before 2 completed years.`)+` <details><summary>Game rule</summary>Shared simplified rule, not local law:65% of gross as basic pay;21 days/year for years1-5,30 thereafter. Withheld amounts become recorded disputes, not guaranteed court recovery.</details>`
+      ? `End-of-service estimate: <strong>${esc(formatMoney(eos.amount,S.country))}</strong> · ${eos.yrsServed} completed years. May be withheld on exit.`
+      : `End-of-service estimate: no accrual before 2 completed years.`)+` <details><summary>How this is worked out</summary>Simplified; real rules vary by country: 65% of gross as basic pay;21 days/year for years1-5,30 thereafter. Withheld amounts become recorded disputes, not guaranteed court recovery.</details>`
     : `Game model: no end-service lump sum. Notice ${ct.notice.noticeMonths} month(s); severance estimate ${ct.notice.severanceMonths} month(s).`;
 
   return `
@@ -3243,7 +3243,7 @@ function renderEduAndLicensingHtml(S) {
           const attempted=S.credentials.examAttempts?.[`language_${ex.id}`]===S.year*12+S.month;
           /* v2.7 — same rule as scholarships: no live button that leads to a
              refusal; a fee the player cannot pay says so. */
-          const lock = held ? null : attempted?'Already sat this exam this game month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)} — you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
+          const lock = held ? null : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)} — you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
           return `
             <div class="item-row">
               <div class="item-row-main">
@@ -3270,7 +3270,7 @@ function renderEduAndLicensingHtml(S) {
           const lock = held ? null
             : lic.reqDegree && !S.education.degrees.includes(lic.reqDegree) ? `Needs a ${lic.reqDegree.toUpperCase()} degree`
             : lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))) ? `Needs current ${lic.reqLang}`
-            : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month?'Already sat this board this game month'
+            : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month?'Already sat this board this month'
             : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)} — you hold ${formatMoney(S.money.cash || 0, S.country)}`
             : null;
           return `
@@ -3466,7 +3466,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
       ${biz.lastPL?.safetyNotes?.length?`<div class="biz-alert">${biz.lastPL.safetyNotes.map(esc).join(' · ')}</div>`:''}
       <details class="biz-company-info"><summary>Company facts</summary>Founded ${MONTH_NAMES[(biz.foundedMonth||1)-1]} ${biz.foundedYear} · Capital ${esc(formatMoney(biz.capitalInvested,S.country))}${biz.registeredOwnerId?`<div class="muted">Registered owner on paper: <strong>${esc(S.people?.[biz.registeredOwnerId]?.fullName||'A family member')}</strong> (51%) — your status did not allow you to hold the registration at launch.${canLegallyEarnSalary(S)?'':' Fix your status to move it into your name.'}</div>${canLegallyEarnSalary(S)?`<button class="btn btn-sm" data-action="biz-regularise" data-biz="${biz.id}">Move the registration into my name</button>`:''}`:''}<div class="biz-mode-control"><button class="btn" data-action="biz-mode" data-biz="${biz.id}" data-mode="${biz.mode==='full_time'?'part_time':'full_time'}">Switch to ${biz.mode==='full_time'?'part-time':'full-time'}</button></div></details>
       `:''}
-      ${businessTab==='money'?`<section class="biz-statement"><h4>Last monthly statement</h4>${biz.enterprise?'<p class="muted">Cash-basis game statement: stock purchases and project inputs count when paid, not when sold. Net here is operating cash after game tax, not accrual accounting profit.</p>':''}${plHtml}${historyHtml}${debtHtml}</section>`:''}
+      ${businessTab==='money'?`<section class="biz-statement"><h4>Last monthly statement</h4>${biz.enterprise?'<p class="muted">Cash-basis game statement: stock purchases and project inputs count when paid, not when sold. Net here is operating cash after tax, not accrual accounting profit.</p>':''}${plHtml}${historyHtml}${debtHtml}</section>`:''}
       ${renderOperationsMenuHtml(S, biz, {
         area:businessTab,
         staffHtml: renderStaffListHtml(S, biz, uiState.bizEmployee),
@@ -4055,7 +4055,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
       </div>
       <p style="font-size:0.92rem;line-height:1.55;margin:6px 0">${whereLiveLine}</p>
       <p style="font-size:0.92rem;line-height:1.55;margin:6px 0">${whereOwnerLine} ${whereCostLine}</p>
-      ${/* v3 S5a — the rent answers what caused it: regime, reviews, landlord. */ (S.housing.mode === 'rent' && S.housing.monthlyRent > 0) ? `<details class="cause-block"><summary>What this rent is made of</summary>${rentCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rent is a game number inside the country's rent regime; a review is the landlord's choice each year, not automatic.</p></details>` : ''}
+      ${/* v3 S5a — the rent answers what caused it: regime, reviews, landlord. */ (S.housing.mode === 'rent' && S.housing.monthlyRent > 0) ? `<details class="cause-block"><summary>What this rent is made of</summary>${rentCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rent is an estimate inside the country's rent regime; a review is the landlord's choice each year, not automatic.</p></details>` : ''}
       <p class="muted" style="font-size:0.85rem;line-height:1.55">Family-owned · Furnishing unavailable</p>
       ${S.housing.properties.length ? `<p style="font-size:0.85rem;line-height:1.55">${S.housing.properties.length} properties owned</p>` : ''}
       `}
@@ -4073,7 +4073,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               ${renderHomeTypeArt(pr.shape || 'apartment', pr.country || S.country, 64, pr.styleId || pr.unitId || pr.id)}
               <div class="item-row-main">
                 <strong>${esc(pr.name)} (${esc(getCountry(pr.country).name)})</strong>
-                <span>Value: <strong class="mono">${esc(formatMoney(pr.valueLocal, S.country))}</strong> · Finish: ${esc((pr.finishing || 'standard').replace(/_/g, ' '))} · Condition: <strong class="${(pr.conditionPct ?? 100) < 70 ? 'text-bad' : 'text-good'}">${Math.round(pr.conditionPct ?? 100)}%</strong> ${pr.monthsLeft > 0 ? `· ${pr.monthsLeft}m ${instalmentsWord(pr.country || S.country)} left` : '· Deed Clear'} ${(() => { const _row = !pr.ruralCabin && pr.catalogId ? getHousingFor(pr.country || S.country, S.year).find(h => h.id === pr.catalogId) : null; const _svc2026 = Number(_row?.monthlyService2026) || 0; if (_svc2026 <= 0) return ''; const _svc = Math.round(convertCurrency(eraLocalCost(_svc2026, pr.country || S.country, S.year), pr.country || S.country, S.country, S.year)); return _svc > 0 ? `· Service charge <strong class="mono">${esc(formatMoney(_svc, S.country))}/mo</strong> (paid monthly, CPI-indexed — game rule)` : ''; })()} ${pr.lastMarketChange?`· ${esc(pr.lastMarketChange.label)} (${pr.lastMarketChange.realChange>=0?'+':''}${Math.round(pr.lastMarketChange.realChange*100)}% real, game scenario)`:''} ${pr.ruralCabin?`· Rural getaway · annual tax ${esc(formatMoney(pr.annualTaxNative||0,pr.country))}, insurance ${esc(formatMoney(pr.annualInsuranceNative||0,pr.country))}, maintenance 3% of value`:""} ${pr.rentedOut ? `· [${pr.tenantMode === 'short_term' ? 'Short-Term Holiday +36%' : 'Long-Term Tenant'}]` : ''}${/* v2.11 W3: premises link on the property card */ (() => { const _b = businessUsingProperty(S, pr.id); return _b ? ` · <strong>Used by ${esc(_b.name)}</strong>` : ''; })()}</span>
+                <span>Value: <strong class="mono">${esc(formatMoney(pr.valueLocal, S.country))}</strong> · Finish: ${esc((pr.finishing || 'standard').replace(/_/g, ' '))} · Condition: <strong class="${(pr.conditionPct ?? 100) < 70 ? 'text-bad' : 'text-good'}">${Math.round(pr.conditionPct ?? 100)}%</strong> ${pr.monthsLeft > 0 ? `· ${pr.monthsLeft}m ${instalmentsWord(pr.country || S.country)} left` : '· Deed Clear'} ${(() => { const _row = !pr.ruralCabin && pr.catalogId ? getHousingFor(pr.country || S.country, S.year).find(h => h.id === pr.catalogId) : null; const _svc2026 = Number(_row?.monthlyService2026) || 0; if (_svc2026 <= 0) return ''; const _svc = Math.round(convertCurrency(eraLocalCost(_svc2026, pr.country || S.country, S.year), pr.country || S.country, S.country, S.year)); return _svc > 0 ? `· Service charge <strong class="mono">${esc(formatMoney(_svc, S.country))}/mo</strong> (paid monthly, CPI-indexed)` : ''; })()} ${pr.lastMarketChange?`· ${esc(pr.lastMarketChange.label)} (${pr.lastMarketChange.realChange>=0?'+':''}${Math.round(pr.lastMarketChange.realChange*100)}% real, game scenario)`:''} ${pr.ruralCabin?`· Rural getaway · annual tax ${esc(formatMoney(pr.annualTaxNative||0,pr.country))}, insurance ${esc(formatMoney(pr.annualInsuranceNative||0,pr.country))}, maintenance 3% of value`:""} ${pr.rentedOut ? `· [${pr.tenantMode === 'short_term' ? 'Short-Term Holiday +36%' : 'Long-Term Tenant'}]` : ''}${/* v2.11 W3: premises link on the property card */ (() => { const _b = businessUsingProperty(S, pr.id); return _b ? ` · <strong>Used by ${esc(_b.name)}</strong>` : ''; })()}</span>
               </div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:5px">
@@ -5047,7 +5047,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
             <strong>Game estate rules, not legal advice:</strong> ${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim'
               ? 'Sharia Al-Fara\'id (2:1 male/female statutory shares + 1/8th spouse) with up to 1/3 (33%) charitable Wasiyyah / Sadaqah Jariyah.'
               : S.country === 'gbr'
-              ? 'Simplified UK estate: 40% game tax above an era-scaled 325,000 GBP band, surviving spouse reserves 1/8, remaining child shares equal. Company relief/dispute choices use fictional game rules, not local probate law.'
+              ? 'Simplified UK estate: 40% tax above an era-scaled 325,000 GBP band, surviving spouse reserves 1/8, remaining child shares equal. Company relief/dispute choices use simplified rules, not local probate law.'
               : 'Simplified estate: surviving spouse reserves 1/8, remaining child shares equal, after the chosen charity share. No detailed local succession model.'}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -5136,7 +5136,7 @@ function renderBanksSubtabHtml(S, cObj) {
       <div class="item-row">
         <div class="item-row-main">
           <strong>Savings Account (${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(1)}% APY at ${esc(S.money.bankName || 'your bank')})</strong>
-          <details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rates are game numbers anchored to each country's inflation era; the per-bank spread is set for play, not quoted from real banks.</p></details>
+          <details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rates are estimates anchored to each country's inflation era; the per-bank spread is approximate, not quoted from real banks.</p></details>
           <span>Balance: <strong class="mono">${esc(formatMoney(S.money.savings, S.country))}</strong> (auto-protects against overdrafts)</span>
           ${(() => {
             const dep = Number(S.money.savingsDepositsTotal) || 0;
@@ -6240,7 +6240,7 @@ function renderMedicalAndSurgeriesSubtabHtml(S) {
         ${[...(V1_MED_TESTS||[]).map(x=>({...x,kind:'test'})),...(V1_MED_MEDICATIONS||[]).filter(m=>(S.medical.conditions||[]).some(c=>(m.treats||[]).includes(c.id))).map(x=>({...x,kind:'med'}))].map(x=>{
           const fee=S.player.age<18?0:Math.max(x.kind==='test'?8:5,Math.round(convertCurrency(((x.kind==='test'?x.costEGP:x.monthlyEGP)||450)/50,'usa',S.country,S.year)));
           const used=S.medical.servicePeriods?.[`${x.kind}_${x.id}`]===S.year*12+S.month;
-          const reason=used?'Completed this game month':S.money.cash<fee?'Not enough cash':'';
+          const reason=used?'Completed this month':S.money.cash<fee?'Not enough cash':'';
           return `<div><button class="btn btn-sm" data-action="med-diag" data-kind="${x.kind}" data-id="${x.id}" ${reason?'disabled':''}>${x.kind==='med'?'Rx: ':''}${esc(x.label)} · ${fee?esc(formatMoney(fee,S.country)):'Covered'}</button>${reason?lockReason(reason):''}</div>`;
         }).join('')}
       </div></details>
@@ -6263,7 +6263,7 @@ function renderMedicalAndSurgeriesSubtabHtml(S) {
           <div class="item-row" style="flex-wrap:wrap">
             <div class="item-row-main" style="min-width:180px;flex:1">
               <strong>${esc(sg.label)}</strong>
-              <span>Est. Fee: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong>${sg.looksBoost ? ` · +${sg.looksBoost} Looks` : ''} · ${sg.recoveryMonths||0} game months recovery${sg.partial?" · Ongoing care, not a guaranteed cure":""}</span>
+              <span>Est. Fee: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong>${sg.looksBoost ? ` · +${sg.looksBoost} Looks` : ''} · ${sg.recoveryMonths||0} months recovery${sg.partial?" · Ongoing care, not a guaranteed cure":""}</span>
             </div>
             <button class="btn btn-sm" data-action="surgery-ivf" data-kind="surgery" data-id="${sg.id}" ${S.money.cash >= cost && eligibility.ok ? '' : 'disabled'}>Book</button>
             ${!eligibility.ok?lockReason(eligibility.reason):''}
@@ -6463,14 +6463,14 @@ function renderStudyAbroadHtml(S,uiState){
  ${field('University','studyUni',uniId,unis.map(u=>({id:u.id,label:u.name})))}
  ${field('Level','studyLevel',level,ABROAD_LEVELS)}
  ${field('Subject','studyMajor',majorId,MAJORS.filter(m=>ABROAD_SUBJECTS.includes(m.id)).map(m=>({id:m.id,label:m.label})))}
- ${field('Funding','studyFunding',funding,[{id:'self',label:'My cash + savings'},{id:'parents',label:'Living parents’ actual savings'},{id:'scholarship',label:'Awarded game tuition scholarship'}])}</div>
+ ${field('Funding','studyFunding',funding,[{id:'self',label:'My cash + savings'},{id:'parents',label:'Living parents’ actual savings'},{id:'scholarship',label:'Awarded tuition scholarship'}])}</div>
  <p><strong>${q.years} years</strong> · ${esc(formatMoney(q.annualDest,dest))}/year · ${esc(q.feeStatus)}</p><p class="muted">${q.visaRequired?'Student permit required.':'You hold destination citizenship: no student visa or maintenance escrow.'} </p>
  <p class="muted">${level==='bachelor'?'First year prepaid; later tuition billed monthly or renewed by parents.':'Full course tuition prepaid; no further monthly tuition.'} Living costs billed monthly · No stipend</p>
  <div style="background:#f7f3e7;padding:12px;border-radius:10px;font-size:.84rem;line-height:1.8">Tuition due now: ${esc(formatMoney(q.tuitionDest,dest))}<br>Maintenance escrow: ${esc(formatMoney(q.blockedDest,dest))}${q.blockedDest?' (released over12months)':''}<br>Modelled travel/permit budget: ${esc(formatMoney(q.costsDest,dest))}<br><strong>Debit now: ${esc(formatMoney(q.totalPlayer,S.country))}</strong><br>Required liquid funds incl. first-year living buffer: ${esc(formatMoney(Math.max(q.totalPlayer,q.proofPlayer),S.country))}<br>Selected source holds: ${esc(formatMoney(q.available,S.country))}</div>
 
  ${!q.ok?`<p class="text-bad">${esc(q.reason)}</p>`:''}
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="apply-study-abroad" data-dest="${dest}" data-uni="${uniId||''}" data-major="${majorId}" data-level="${level}" data-funding="${funding}" ${q.ok?'':'disabled'}>Fund & relocate to study</button>${q.ok?'':lockReason(q.reason)}
- <button class="btn btn-sm" data-action="apply-overseas-scholarship" data-dest="${dest}" data-level="${level}">Apply for game tuition award</button></div>
+ <button class="btn btn-sm" data-action="apply-overseas-scholarship" data-dest="${dest}" data-level="${level}">Apply for tuition award</button></div>
  <p>Tuition award · Score 85+ · Smarts 75+ · English</p></div>`;
 }
 

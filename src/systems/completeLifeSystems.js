@@ -1268,7 +1268,7 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
   if(S.player.age<17)return {ok:false,msg:'Exams open at age17in this game.'};
   const examPeriod=S.year*12+S.month;
   const examKey=`${kind}_${examId}`;
-  if(S.credentials.examAttempts?.[examKey]===examPeriod)return {ok:false,msg:'Already sat this exam this game month.'};
+  if(S.credentials.examAttempts?.[examKey]===examPeriod)return {ok:false,msg:'Already sat this exam this month.'};
   if (kind === 'language') {
     const ex = LANGUAGE_EXAMS.find(l => l.id === examId);
     if (!ex) return { ok: false, msg: 'Exam not found.' };
@@ -1419,8 +1419,8 @@ export function undergoSurgeryOrFertility(S, kind, id) {
     }
     if (surg.looksBoost||surg.cosmetic) S.player.vitals.looks = clamp(S.player.vitals.looks + (surg.looksBoost||5));
     S.player.vitals.health = clamp(S.player.vitals.health + (surg.healthBoost || 6));
-    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}) — ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${surg.recoveryMonths||0} game months.`, 'health');
-    return { ok: true, msg: `Completed ${surg.label}. ${surg.partial?'Condition remains under ongoing care. ':''}Recovery: ${surg.recoveryMonths||0} game months.` };
+    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}) — ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${surg.recoveryMonths||0} months.`, 'health');
+    return { ok: true, msg: `Completed ${surg.label}. ${surg.partial?'Condition remains under ongoing care. ':''}Recovery: ${surg.recoveryMonths||0} months.` };
   }
 
   if(kind!=='ivf')return {ok:false,msg:'Unknown medical treatment.'};
@@ -1430,7 +1430,7 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   if(!partner)return {ok:false,msg:'This fertility route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not modeled.'};
   if(!personMind(S,partner).wantsChildren)return{ok:false,msg:partner.firstName+' does not want children.'};
   const maternalAge=S.player.gender==='f'?S.player.age:partner.age;
-  if(maternalAge>=46)return {ok:false,msg:'This game models own-egg fertility cycles only below age46. Donor-egg routes are not modeled.'};
+  if(maternalAge>=46)return {ok:false,msg:'Own-egg fertility cycles are covered only below age 46. Donor-egg routes are not covered.'};
   if(S.medical.lastFertilityCycleYear===S.year&&S.medical.lastFertilityCycleMonth===S.month)return {ok:false,msg:'Wait until next month before another fertility cycle.'};
   if(id!=='ivf'&&!V1_FERTILITY_TREATMENTS.some(f=>f.id===id))return {ok:false,msg:'Unknown fertility treatment.'};
   /* IVF / ICSI Fertility Treatment */
@@ -2278,7 +2278,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     /* The loan is paid straight to the university: the money never touches the player's cash. */
     paidBy = 'a student loan';
   } else {
-    if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} upfront game tuition for ${label}.` };
+    if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} upfront tuition for ${label}.` };
     walletMove(S, -feeLocal, `Postgraduate enrollment: ${label}`, 'career');
   }
   S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, country:S.country, paidBy };

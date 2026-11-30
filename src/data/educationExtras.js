@@ -172,11 +172,11 @@ export const EGY_TANSIK_UNI_DELTA = {
 export const TRACK_SYSTEM_INFO = {
  national:{label:'National system',schoolNoun:'national school',benefit:'Local secondary-school pathway.',cost:'School fees are shown in Schools.',risk:'Your final game score affects available university choices.'},
  british:{label:'British curriculum',schoolNoun:'British-curriculum school',benefit:'GCSE/IGCSE and A-Level pathway.',cost:'School fees are shown in Schools.',risk:'Changing curriculum can reset your current track.'},
- american:{label:'American curriculum',schoolNoun:'American-curriculum school',benefit:'US-style secondary diploma pathway.',cost:'School fees are shown in Schools.',risk:'Test and qualification details are simplified.'},
+ american:{label:'American curriculum',schoolNoun:'American-curriculum school',benefit:'US-style secondary diploma pathway.',cost:'School fees are shown in Schools.',risk:'Simplified; real qualification details vary by country.'},
  french:{label:'French curriculum',schoolNoun:'French-language school',benefit:'French-language secondary pathway.',cost:'School fees are shown in Schools.',risk:'Changing curriculum can reset your current track.'},
  german:{label:'German curriculum',schoolNoun:'German school',benefit:'German-language secondary pathway.',cost:'School fees are shown in Schools.',risk:'School qualification details are simplified.'},
  ib:{label:'International Baccalaureate',schoolNoun:'IB school',benefit:'International secondary-diploma pathway.',cost:'School fees are shown in Schools.',risk:'Real subject and qualification requirements are not fully simulated.'},
- stem:{label:'STEM school',schoolNoun:'STEM school',benefit:'Science, technology, engineering and maths focus.',cost:'School fees are shown in Schools.',risk:'School entry requirements are simplified.'},
+ stem:{label:'STEM school',schoolNoun:'STEM school',benefit:'Science, technology, engineering and maths focus.',cost:'School fees are shown in Schools.',risk:'Simplified; real entry requirements vary by school.'},
  vocational:{label:'Vocational stream',schoolNoun:'technical school',benefit:'Applied and technical subjects.',cost:'School fees are shown in Schools.',risk:'Real trade qualifications are not fully simulated.'},
  international:{label:'International curriculum',schoolNoun:'international school',benefit:'International-school pathway.',cost:'School fees are shown in Schools.',risk:'Confirm your game track after changing schools.'}
 };

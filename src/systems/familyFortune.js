@@ -107,7 +107,7 @@ function takeFromEstate(f, amount, S) {
   if (rest > 0) f.otherLocal = Math.max(0, f.otherLocal - rest);
   sync(f); if (S) protectParentAssets(S); return amount;
 }
-/* The recorded home and cars of the parents are a subset of otherLocal. If the estate shrinks below them (gifts, trust, a sale), the shortfall is met by REAL sales, in this order (game rule, not instructed):
+/* The recorded home and cars of the parents are a subset of otherLocal. If the estate shrinks below them (gifts, trust, a sale), the shortfall is met by REAL sales, in this order (simplified, not instructed):
    a car is sold first (the smallest one that covers the shortfall, else the dearest, repeating); if that is still not enough the family home is downsized to the dearest smaller home they can keep, or sold outright if none fits (they rent).
    The sale price is the recorded value, so what is not needed to cover the shortfall stays in the estate as unallocated money: nothing is erased or created. Each sale is journalled. */
 export function protectParentAssets(S) {
@@ -519,7 +519,7 @@ export function settleSuccession(S) {
   const stakeValue = Math.round(companyValue(f) * stakeEach / 100);
   addGrant(f, S, 'inheritance', each + stakeValue, `split with ${sibs.length} sibling${sibs.length === 1 ? '' : 's'}`);
   f.lastSuccession = { before, after: { nw: f.netWorthLocal, company: f.companyLocal, own: ownSum(f) }, cashAssets, tax, payout: out, cashOut: out, toSiblings: per, n, stakeEach, remainder: payable - out };
-  recordJournal(S, `Your parents' estate was settled between ${n === 1 ? 'you' : n + ' of you'}. Properties and investments were sold. Your part: ${formatMoney(each, S.country)} in cash${f.company ? ` and ${Math.round(stakeEach * 10) / 10}% of ${f.company.name}, worth ${formatMoney(stakeValue, S.country)}` : ''}.${tax > 0 ? ` Estate tax of ${formatMoney(tax, S.country)} was paid first (a simplified game rule).` : ''}`, 'family');
+  recordJournal(S, `Your parents' estate was settled between ${n === 1 ? 'you' : n + ' of you'}. Properties and investments were sold. Your part: ${formatMoney(each, S.country)} in cash${f.company ? ` and ${Math.round(stakeEach * 10) / 10}% of ${f.company.name}, worth ${formatMoney(stakeValue, S.country)}` : ''}.${tax > 0 ? ` Estate tax of ${formatMoney(tax, S.country)} was paid first (simplified; real estate-tax rules vary).` : ''}`, 'family');
   if (f.company && sibs.length && !f.successionTalkDone) { f.successionTalk = { year: S.year }; redistributeDeadStakes(S, f); deliverSuccessionTalk(S, f); }
   return { share: each + stakeValue, cash: each, stakePct: stakeEach };
 }

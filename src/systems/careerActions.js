@@ -330,7 +330,7 @@ export function trainOptions(S) {
   opts.push({
     kind: 'course', id: null,
     label: 'Short professional course',
-    preview: `Costs ${formatMoney(courseFee, S.country)} and a month of evenings. One course per game month. +3 performance, +2 manager respect. Counts toward your next rung.`
+    preview: `Costs ${formatMoney(courseFee, S.country)} and a month of evenings. One course per month. +3 performance, +2 manager respect. Counts toward your next rung.`
   });
   const track = (getMergedCareerTracks(S.year)[job.track] || {});
   const cert = (PROFESSIONAL_LICENSES || []).find(l => (l.country===S.country||l.country==='local') && (track.reqDegrees || []).includes(l.reqDegree));
@@ -376,7 +376,7 @@ export function trainOptions(S) {
 
 export function trainingLock(S,kind,id=null){
  const st=ensureJobActionState(S);if(!st)return 'No job.';
- if(kind==='course'&&(st.training||[]).some(t=>t.kind==='course'&&t.year===S.year&&t.month===S.month))return 'One short course per game month.';
+ if(kind==='course'&&(st.training||[]).some(t=>t.kind==='course'&&t.year===S.year&&t.month===S.month))return 'One short course per month.';
  if(kind==='medical'&&st.licence.medicalDueYear>S.year)return 'Fitness check current until '+st.licence.medicalDueYear+'.';
  if(kind==='sim'&&st.licence.simDueYear>S.year)return 'Simulator check current until '+st.licence.simDueYear+'.';
  if(kind==='certification'&&id&&S.credentials.licenses.includes(id)&&licenceRenewals(S)[id]?.validUntilYear>S.year)return 'Licence current until '+licenceRenewals(S)[id].validUntilYear+'.';

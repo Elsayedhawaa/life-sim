@@ -1109,7 +1109,7 @@ export function settleBusinessExitDebt(S, biz, grossProceeds, fullGross=null) {
     S.money.loans.push({ id: nextId(S, 'loan'), label: `Business exit shortfall: ${biz.name}`, balance: shortfall,
       monthlyPayment: Math.max(1, Math.ceil(shortfall / 24)), annualRate: 0, remainingMonths: 24,
       country: S.country, missedMonths: 0, inCollections: true, purpose: 'business_exit' });
-    recordJournal(S, `${biz.name}: ${formatMoney(shortfall, S.country)} of unpaid bills remains in collections after the exit. No additional interest in this game model.`, 'money');
+    recordJournal(S, `${biz.name}: ${formatMoney(shortfall, S.country)} of unpaid bills remains in collections after the exit. No additional interest here.`, 'money');
   }
   return { proceeds: Math.round(convertCurrency(proceeds,book,S.country,S.year)), debtPaid:Math.round(convertCurrency(debtPaid,book,S.country,S.year)), shortfall };
 }

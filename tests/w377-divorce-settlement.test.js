@@ -56,7 +56,7 @@ assert.ok(!/grid-template-columns:1fr 1fr/.test(card), 'the old 2x2 inline grid 
 assert.ok(!/EGP\/mo/.test(card), 'no unit is glued onto the value with a slash');
 
 // 3. The disclaimer is a sentence, not a glyph nobody can read.
-assert.ok(/Simplified game rules; local law varies\./.test(card), 'the disclaimer is written out');
+assert.ok(/Simplified; real rules vary by country\./.test(card), 'the disclaimer is written out');
 assert.ok(!/aria-label="Information"/.test(card), 'the unlabelled information glyph is gone');
 
 // 4. The figures still come from the order, including the prorated support.

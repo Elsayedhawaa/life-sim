@@ -18,7 +18,7 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   S.marriage.divorceOrders??=[];
   const baseline=couple?.assetBaseline;
   const fee=eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest*(contested?3:1),S.country,S.year);
-  payCost(S,fee,'Divorce legal fees (simplified game model)');
+  payCost(S,fee,'Divorce legal fees');
   const sold=[];const kept=[];let assetProceeds=0;let buyoutEquity=0;const financialTransfers=[];
   if(!prenup){
     S.housing.properties=(S.housing.properties||[]).filter(p=>{
@@ -66,7 +66,7 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   S.marriage.divorceOrders.push(order);
   for(const ch of children){ch.custody={orderId:order.id,arrangement:result,otherParentId:spouse.id,playerNightsPer14:result==='shared'?7:result==='player'?11:3};ch.householdWith=result==='spouse'?spouse.id:'player';}
   spouse.householdWith=spouse.id;spouse.maritalStatus='divorced';spouse.spouseIds=(spouse.spouseIds||[]).filter(id=>id!=='player');spouse.role='ex_spouse';spouse.relationLabel='Ex-spouse';
-  recordJournal(S,`Simplified game divorce: ${sold.length} marital properties/cars sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Custody ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} Not local family law; no automatic fault penalty for infidelity.`,'family');
+  recordJournal(S,`Divorce settled: ${sold.length} marital properties/cars sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Custody ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} Not local family law; no automatic fault penalty for infidelity.`,'family');
   return order;
 }
 export function settleChildSupportMonth(S,available){
@@ -101,7 +101,7 @@ export function requestSupportReview(S,orderId){
  const o=(S.marriage.divorceOrders||[]).find(x=>x.id===orderId);
  if(!o||!o.childIds.some(id=>S.people[id]?.alive&&S.people[id].age<18))return{ok:false,msg:'No active minor-child support order.'};
  if(o.reviewPending)return{ok:false,msg:'A support review is already pending.'};
- const now=S.year*12+S.month;if(o.lastReviewAt!=null&&now-o.lastReviewAt<6)return{ok:false,msg:'The game allows another review after six months.'};
+ const now=S.year*12+S.month;if(o.lastReviewAt!=null&&now-o.lastReviewAt<6)return{ok:false,msg:'Another review is allowed after six months.'};
  o.reviewPending={filedAt:now,dueAt:now+1};recordJournal(S,'Requested support review. Existing monthly support and arrears remain due while current income and parenting arrangements are reviewed. Game review takes one month; this is not a local court timetable.','family');return{ok:true,msg:'Support review filed. Current order stays due pending review.'};
 }
 export function completeSupportReviews(S){
@@ -111,7 +111,7 @@ export function completeSupportReviews(S){
   const player=Math.max(0,S.career.retired?S.career.monthlyPension||0:S.career.job?.monthlyGross||0);
   const ex=S.people[o.spouseId];const exIncome=Math.max(0,convertCurrency(Number(ex?.career?.monthlyIncomeLocal)||0,ex?.residenceCountry||S.country,S.country,S.year));
   const payer=o.custody==='player'?'spouse':o.custody==='spouse'?'player':player>=exIncome?'player':'spouse';
-  if(payer!==o.payer&&o.arrears>0){o.reviewPending=null;o.lastReviewAt=now;recordJournal(S,'Support review requires a separate arrears settlement before changing payer in this game model. Existing arrears and order preserved.','family');continue;}
+  if(payer!==o.payer&&o.arrears>0){o.reviewPending=null;o.lastReviewAt=now;recordJournal(S,'Support review requires a separate arrears settlement before changing payer here. Existing arrears and order preserved.','family');continue;}
   const income=payer==='player'?player:exIncome;const rate=Math.min(.4,(o.custody==='shared'?.1:.2)+Math.max(0,count-1)*.05);
   const monthly=count?Math.round(convertCurrency(income*rate,S.country,o.country,S.year)):0;
   const old=o.monthlySupport;o.monthlySupport=monthly*(o.childIds.length/Math.max(1,count));o.payer=payer;o.lastReviewAt=now;o.reviewPending=null;

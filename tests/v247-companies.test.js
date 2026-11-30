@@ -116,7 +116,7 @@ function employ(S, employer = null) {
   assert.ok(html.includes('What is behind this'), 'tap-to-see-cause present');
   assert.ok(html.includes('The firm itself'), 'baseline row');
   assert.ok(html.includes('Direction of travel'), 'drift row');
-  assert.ok(html.includes('game number'), 'design disclosure present');
+  assert.ok(html.includes('estimate'), 'design disclosure present');
   assert.ok(!html.includes('Simulation'), 'stays in-world');
 }
 
