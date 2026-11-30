@@ -22,7 +22,26 @@ export const BANNER_PLACES = {
   'sweden_stockholm_archipelago_ink.jpg': ['swe'],
   'turkey_istanbul_bosphorus_ink.jpg': ['tur'],
   'north_america_skyline_ink.jpg': ['usa', 'can'],
-  'home_villa_compound.jpg': ['egy', 'sau', 'uae', 'qat', 'kwt', 'ita', 'fra', 'tur']
+  'home_villa_compound.jpg': ['egy', 'sau', 'uae', 'qat', 'kwt', 'ita', 'fra', 'tur'],
+  /* v374 — the country neighbourhood/flat scenes shipped with the per-country
+     interiors but were never tagged, so the rotation treated them as fitting
+     every country. Tagged here to the country they actually draw. */
+  'germany_berlin_neighborhood_ink.jpg': ['deu'],
+  'germany_flat_evening_ink.jpg': ['deu'],
+  'uk_terraced_neighborhood_ink.jpg': ['gbr'],
+  'uk_flat_evening_ink.jpg': ['gbr'],
+  'usa_chicago_neighborhood_ink.jpg': ['usa'],
+  'usa_apartment_evening_ink.jpg': ['usa'],
+  'canada_toronto_neighborhood_ink.jpg': ['can'],
+  'canada_home_evening_ink.jpg': ['can'],
+  'japan_neighborhood_ink.jpg': ['jpn'],
+  'tokyo_apartment_evening_ink.jpg': ['jpn'],
+  'riyadh_neighborhood_ink.jpg': ['sau'],
+  'saudi_family_home_ink.jpg': ['sau'],
+  'uae_city_neighborhood_ink.jpg': ['uae'],
+  'uae_apartment_home_ink.jpg': ['uae'],
+  'egypt_apartment_evening_ink.jpg': ['egy'],
+  'alexandria_neighborhood_ink.jpg': ['egy']
 };
 const NEUTRAL = { work: ['business_office_ink.jpg', 'career_enterprise_ink.jpg'], finance: ['finance_vault_ink.jpg'], realestate: ['architecture_studio_ink.jpg'], world: ['passport_world_ink.jpg', 'airport_departure_terminal_ink.jpg'], lifestyle: ['finance_vault_ink.jpg'], life: ['era_modern_city_ink.jpg'], people: ['era_modern_city_ink.jpg'] };
 export function bannerFitsCountry(file, country) {

@@ -721,7 +721,7 @@ export function chapterAccentCssVar(S) {
 export function renderStorybookHeroHtml(S) {
   const chapter = getCurrentChapter(S);
   const cObj = getCountry(S.country);
-  const img = NL_COUNTRY_BANNER[S.homeCountry] || NL_COUNTRY_BANNER[S.country] || 'life_stages_ink.jpg';
+  const img = NL_COUNTRY_BANNER[S.homeCountry] || NL_COUNTRY_BANNER[S.country] || NL_NEUTRAL_BANNER;
   const idx = LIFE_CHAPTERS.findIndex(c => c.id === chapter.id);
   const word = CHAPTER_WORDS[idx >= 0 ? idx : 0] || 'One';
   const dateStr = S.pacing === 'monthly'
@@ -6489,7 +6489,34 @@ export function renderBottomDockHtml(S, activeTab = 'life', uiState = null) {
    form (hidden panels stay in the DOM, so the draft-sync FormData read
    in main.js keeps working), and the family-tier radios carry the same
    name="familyTier" the old select used. */
-const NL_COUNTRY_BANNER = { egy: 'cairo_nile_felucca_ink.jpg', che: 'switzerland_alps_lake_ink.jpg', swe: 'sweden_stockholm_archipelago_ink.jpg', tur: 'turkey_istanbul_bosphorus_ink.jpg', sau: 'city_gulf_skyline.jpg', uae: 'city_gulf_skyline.jpg', qat: 'city_gulf_skyline.jpg', kwt: 'city_gulf_skyline.jpg', jpn: 'east_asia_skyline_ink.jpg', sgp: 'east_asia_skyline_ink.jpg' };
+/* v374 — the new-life hero, and the Chapter One card that follows it, pick the
+   birth country's OWN painted scene, and a NEUTRAL picture when the country has
+   none. The old map covered ten codes and fell back to city_europe_west.jpg,
+   which is the UK's Oxford-and-London scene (countryArt.js tags it ['gbr']), so
+   Germany and Brazil opened on a British city. Two of the ten keys (qat, kwt)
+   were not countries in the roster at all.
+   Countries with their own scene: egy, sau, uae, gbr, usa, deu, can, jpn, che,
+   swe, tur. Countries with none (aus, nld, fra, ita, sgp, bra, ind) share
+   new_life_beginnings_ink.jpg — a road to the horizon with no city in it, so no
+   country is shown another country's place. The caption names the country
+   either way. No new art was made for this. */
+export const NL_COUNTRY_BANNER = {
+  egy: 'cairo_nile_felucca_ink.jpg',
+  sau: 'riyadh_neighborhood_ink.jpg',
+  uae: 'uae_city_neighborhood_ink.jpg',
+  gbr: 'uk_terraced_neighborhood_ink.jpg',
+  usa: 'usa_chicago_neighborhood_ink.jpg',
+  deu: 'germany_berlin_neighborhood_ink.jpg',
+  can: 'canada_toronto_neighborhood_ink.jpg',
+  jpn: 'japan_neighborhood_ink.jpg',
+  che: 'switzerland_alps_lake_ink.jpg',
+  swe: 'sweden_stockholm_archipelago_ink.jpg',
+  tur: 'turkey_istanbul_bosphorus_ink.jpg'
+};
+export const NL_NEUTRAL_BANNER = 'new_life_beginnings_ink.jpg';
+function nlHeroBanner(country) {
+  return NL_COUNTRY_BANNER[String(country || '').toLowerCase()] || NL_NEUTRAL_BANNER;
+}
 
 /* Family-tier one-liners: plain statements of what each tier's recorded
    fields already mean (salaryMult / schoolPref / homeMode in FAMILY_TIERS,
@@ -6508,7 +6535,7 @@ export function renderNewLifePreviewInnerHtml(d = {}) {
   const country = COUNTRIES[d.country] ? d.country : 'egy';
   const year = Number(d.birthYear) || 1998;
   const tier = FAMILY_TIERS[d.familyTier] ? d.familyTier : 'middle';
-  const banner = NL_COUNTRY_BANNER[country] || 'city_europe_west.jpg';
+  const banner = nlHeroBanner(country);
   const old = year <= 1985;
   const cName = getCountry(country).name;
   const tile = (file, alt, cap) => `<figure class="nl-hero-tile"><img decoding="async" src="assets/banners/${file}"${bannerSrcsetAttr(file, '(max-width: 600px) 40vw, 160px')} alt="${esc(alt)}" loading="eager"><figcaption>${esc(cap)}</figcaption></figure>`;
@@ -6676,7 +6703,7 @@ export function renderNewLifeModalHtml(defaults = {}) {
 export function renderChapterOneHtml(S) {
   const cObj = getCountry(S.country);
   const chapter = getCurrentChapter(S);
-  const banner = NL_COUNTRY_BANNER[S.country] || 'city_europe_west.jpg';
+  const banner = nlHeroBanner(S.country);
   const eraArt = S.year <= 1985 ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg';
   const entries = S.journal || [];
   let birth = null;
