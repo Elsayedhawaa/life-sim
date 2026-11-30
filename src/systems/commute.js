@@ -29,7 +29,27 @@ export const COMMUTE_MIN = {
 };
 export const COMMUTE_LABEL = { walk: 'on foot', bus: 'by bus or train', car: 'in your own car', taxi: 'by taxi' };
 const settlementOf = S => S.housing?.settlement || 'suburb';
-export function commuteMinutes(S, mode) { return (COMMUTE_MIN[settlementOf(S)] || COMMUTE_MIN.suburb)[mode] ?? null; }
+/* v394 PER-LIFE SPREAD. DESIGN CALLS (mine, tuning numbers, not statistics about any country):
+   - The table above is the middle of a range. Each life and each job gets its own spread of -20% to +20% per mode, from a hash of
+     the life's seed, the job's id, the place type and the mode. It is a hash, so no draw is taken from the life's random stream
+     and no other outcome shifts. The same life and job always give the same minutes.
+   - Roads and buses slow with the decades: car and bus minutes grow 0.3% a year after 1960, capped at +20%. Walking and taxi
+     are not changed by it. */
+function spread(S, mode, job) {
+  const key = `${S.seed}|${job?.id || job?.employer || ''}|${settlementOf(S)}|${mode}`;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;
+  return 0.8 + (h % 1000) / 2500;
+}
+function eraTraffic(S, mode) {
+  if (mode !== 'car' && mode !== 'bus') return 1;
+  return 1 + Math.min(0.2, Math.max(0, (S.year - 1960) * 0.003));
+}
+export function commuteMinutes(S, mode, job = S.career?.job) {
+  const base = (COMMUTE_MIN[settlementOf(S)] || COMMUTE_MIN.suburb)[mode];
+  if (base == null) return null;
+  return Math.max(5, Math.round(base * spread(S, mode, job) * eraTraffic(S, mode)));
+}
 export function licenceOk(S) { return !!(S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year); }
 export function commuteModes(S) {
   const out = [];
