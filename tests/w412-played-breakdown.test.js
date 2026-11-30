@@ -1,4 +1,4 @@
-// v400 review fix: the breakdown feature is exercised through the REAL monthly
+// w412 - v400 review fix: the breakdown feature is exercised through the REAL monthly
 // tick (tickMegaSystemsMonthly -> tickCarBreakdowns), not only by calling the
 // functions directly (w403 covers that). A worn car is run month by month
 // until the tick itself queues the car_breakdown scene, then each of the
@@ -72,4 +72,4 @@ function stepMonth(S) { S.month += 1; if (S.month > 12) { S.month = 1; S.year +=
   assert.equal(S.player.vitals.stress, 12, 'stress +2');
   assert.equal(S.career.job.commute, null, 'car commute is cleared so the way to work is asked again');
 }
-console.log('w411 ok');
+console.log('w412 ok');
