@@ -138,7 +138,7 @@ import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGift
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
-import { additionalSpousePath } from '../systems/marriageFamilyEngine.js';
+import { additionalSpousePath, marriageReadinessChecks } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
@@ -1884,6 +1884,15 @@ function renderMarriageSubtabHtml(S) {
       `}
 
       ${activeContracts.map(c => renderMarriageContractHtml(S, c)).join('')}
+
+      ${/* v372 — GAME DESIGN (mine, unsourced): before the two "meet" doors, a
+           ruled readiness list of what the family checks (work, military
+           certificate, standing). Same conditions proposeEngagement refuses
+           on. Only for a single player; states facts, no scolding. */''}
+      ${(!partner && spouses.length === 0) ? (() => {
+        const rc = marriageReadinessChecks(S, prof);
+        return rc.length ? `<div class="ready-list"><div class="ready-kicker">What a family looks at first</div>${rc.map(c => `<div class="ready-row ${c.ok ? 'is-ok' : 'is-open'}"><span class="ready-mark" aria-hidden="true">${c.ok ? '✓' : '○'}</span><span class="ready-main"><strong>${esc(c.label)}</strong><span>${esc(c.detail)}</span></span></div>`).join('')}</div>` : '';
+      })() : ''}
 
       ${(!partner && (spouses.length === 0 || canPolygamy)) ? `
         <p class="muted" style="margin-bottom:10px">

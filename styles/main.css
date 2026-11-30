@@ -3218,3 +3218,15 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .money-empty-row:last-child { border-bottom: 1px solid var(--line-soft); }
 .money-empty-row > span:first-child { font-weight: 600; color: var(--ink-main); white-space: nowrap; }
 .money-empty-row > span:last-child { color: var(--ink-secondary); text-align: right; font-size: 0.82rem; }
+
+/* v372 — marriage readiness list: ruled index rows like the v369 money index.
+   Tokens only so Dark inherits. A tick is ink, an open circle is secondary
+   ink: no red, no accusation. */
+.ready-list { margin: 4px 0 14px; border: 1px dashed var(--line-strong); border-radius: 10px; padding: 12px 14px 4px; }
+.ready-kicker { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); margin-bottom: 6px; }
+.ready-row { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 0.86rem; }
+.ready-mark { flex: none; width: 1em; color: var(--ink-main); }
+.ready-row.is-open .ready-mark { color: var(--ink-secondary); }
+.ready-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ready-main strong { color: var(--ink-main); font-weight: 600; }
+.ready-main span { color: var(--ink-secondary); font-size: 0.82rem; }

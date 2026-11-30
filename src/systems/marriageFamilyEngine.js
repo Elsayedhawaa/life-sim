@@ -149,6 +149,92 @@ export function moveInTogetherCohabitation(S) {
   return { ok: true, msg: `Moved in with ${partner.firstName}!` };
 }
 
+/* v372 — the three conditions a wali actually weighs, in ONE place.
+   proposeEngagement() refuses on exactly these and the People tab's
+   readiness list renders them, so the list can never promise a proposal
+   that the father then turns down. GAME DESIGN (mine, unsourced): a gate
+   you can see is fairer than a gate you discover by failing it — the
+   record states the fact, nothing praises or scolds. */
+export const MARRIAGE_INTEGRITY_BAR = 28;
+
+export function marriageSteadyStanding(S) {
+  const ownsLocalHome = S.housing.properties.some(p => p.country === S.country);
+  const bar = eraLocalCost(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year);
+  const ok = !!(S.career.employed || S.career.business || ownsLocalHome || S.money.cash >= bar);
+  const from = (S.career.employed && S.career.job) ? 'job'
+    : S.career.business ? 'business'
+    : ownsLocalHome ? 'deed' : 'cash';
+  return { ok, bar, from, ownsLocalHome };
+}
+
+export function marriageMilitaryStanding(S) {
+  const mil = S.legal.military || {};
+  const relevant = S.country === 'egy' && !!mil.applicable;
+  return {
+    relevant,
+    ok: !['deferred_minor', 'active_duty'].includes(mil.status),
+    status: mil.status,
+    monthsRemaining: mil.monthsRemaining || 0
+  };
+}
+
+export function marriageIntegrityStanding(S) {
+  const value = Math.round(S.values?.integrity ?? 60);
+  return { ok: value >= MARRIAGE_INTEGRITY_BAR, value };
+}
+
+/* The readiness list the People tab shows a single player before the two
+   "meet" doors: the same standings, written out as what a family asks
+   first. Returns [] where the engine does not vet a wali (female players,
+   countries without a guardian-led proposal). */
+export function marriageReadinessChecks(S, prof) {
+  if (!['egy', 'sau', 'uae'].includes(S.country) || S.player.gender !== 'm') return [];
+  const checks = [];
+
+  const steady = marriageSteadyStanding(S);
+  const steadyFrom = {
+    job: `Your post as ${S.career.job?.title || 'an employee'}`,
+    business: 'Your own business',
+    deed: 'A home deed in your name',
+    cash: 'Savings above the bar'
+  }[steady.from];
+  checks.push({
+    id: 'steady',
+    label: 'Steady work, a business, or a home deed',
+    ok: steady.ok,
+    detail: steady.ok
+      ? steadyFrom
+      : `None yet — the family falls back on cash, and the bar is ${formatMoney(steady.bar, S.country)}`
+  });
+
+  const military = marriageMilitaryStanding(S);
+  if (military.relevant) {
+    const label = {
+      deferred_minor: 'Deferred as a minor',
+      deferred_student: 'Deferred as a student',
+      active_duty: `Serving now, ${military.monthsRemaining} month(s) left`,
+      completed: 'Service completed',
+      exempt: 'Exempt'
+    }[military.status] || military.status;
+    checks.push({
+      id: 'military',
+      label: 'Military service certificate',
+      ok: military.ok,
+      detail: military.ok ? label : `${label} — the family asks for it settled first`
+    });
+  }
+
+  const integrity = marriageIntegrityStanding(S);
+  checks.push({
+    id: 'integrity',
+    label: 'How the neighbourhood talks about you',
+    ok: integrity.ok,
+    detail: `Integrity ${integrity.value} of 100`
+  });
+
+  return checks;
+}
+
 /* Propose Formal Engagement — Enforces Country Customs, Wali Vetting, Medical Screening & Mixed-Marriage Permits! */
 export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) {
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
@@ -176,21 +262,26 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
 
   /* 2. Traditional Father / Wali Vetting in Egypt, Saudi & UAE (Wired with Reputation, Hajj, Property Deed & Integrity!) */
   if (['egy', 'sau', 'uae'].includes(S.country) && S.player.gender === 'm' && wali && wali.alive) {
-    if ((S.values?.integrity ?? 60) < 28 && wali.traits.traditionalism >= 60) {
+    /* v372 — these three refusals read the same standings the People tab's
+       readiness list shows (marriageIntegrityStanding / marriageSteadyStanding
+       / marriageMilitaryStanding). Change a rule there, both move together. */
+    const integrityStanding = marriageIntegrityStanding(S);
+    if (!integrityStanding.ok && wali.traits.traditionalism >= 60) {
       return {
         ok: false,
         msg: `${wali.firstName} hesitated after asking around the neighborhood about your reputation — build community Integrity & Reputation first.`
       };
     }
-    const ownsLocalHome = S.housing.properties.some(p => p.country === S.country);
-    const highStanding = (S.reputation || 55) >= 75 || !!S.credentials?.hajjCompleted || ownsLocalHome;
-    if (!S.career.employed && !S.career.business && !ownsLocalHome && S.money.cash < eraLocalCost(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year)) {
+    const steadyStanding = marriageSteadyStanding(S);
+    const highStanding = (S.reputation || 55) >= 75 || !!S.credentials?.hajjCompleted || steadyStanding.ownsLocalHome;
+    if (!steadyStanding.ok) {
       return {
         ok: false,
         msg: `${wali.firstName} (${partner.firstName}'s father) refused Al-Fatiha: "Stabilize your job, enterprise, or home deed before asking for my daughter’s hand."`
       };
     }
-    if (S.country === 'egy' && S.legal.military.applicable && ['deferred_minor', 'active_duty'].includes(S.legal.military.status)) {
+    const militaryStanding = marriageMilitaryStanding(S);
+    if (militaryStanding.relevant && !militaryStanding.ok) {
       return {
         ok: false,
         msg: `${wali.firstName} insisted you clarify or finish your military service certificate first.`
