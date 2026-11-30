@@ -3004,23 +3004,28 @@ function renderJobBenefitsHtml(S, job, slip, cObj) {
   const privHosp = hospitals.filter(h => h.sector === 'private').slice(0, 2).map(h => h.name).join(', ');
   const industry = (getMergedCareerTracks(S.year)[job.track] || {}).industry || 'general';
   const staffTerms = staffLoanTerms(S);
+  /* v395 BENEFITS AS A CARD. DESIGN CALL (mine): three icon rows on the same cream paper as the job card: medical cover (with a chip for
+     who pays), private care status, and the staff perk. Every fact is the engine's (employerHealthCover, S.insurance, staffLoanTerms);
+     the old "wired" wording in the perk lines is replaced with plain words. Pension stays in its own section. */
   const perk = industry === 'aviation'
-    ? 'Staff travel, you fly standby at 10% of the fare: every trip you book costs 90% less on the flight part (wired. Try a trip and watch the price).'
+    ? { head: 'Staff travel', body: 'You fly standby at 10% of the fare, so every trip you book costs 90% less on the flight part. Book a trip and watch the price.' }
     : job.track === 'teaching'
-    ? 'School holidays, your leave follows the school calendar. The holiday timing itself is not a separate system; your leave balance above is the real number.'
+    ? { head: 'School holidays', body: 'Your leave follows the school calendar. Your leave balance above is the real number.' }
     : (industry === 'finance' || industry === 'banking' || job.track === 'finance')
-    ? `Staff rates on loans, as bank staff you borrow at ${(staffTerms.staffRate * 100).toFixed(1)}% instead of the usual ${(staffTerms.standardRate * 100).toFixed(1)}%: take a Staff Loan under Finance → Banks, CDs & Loans, and the loan record carries that rate.`
+    ? { head: 'Staff rates on loans', body: `As bank staff you borrow at ${(staffTerms.staffRate * 100).toFixed(1)}% instead of the usual ${(staffTerms.standardRate * 100).toFixed(1)}%. Take a Staff Loan under Finance → Banks, CDs & Loans, and the loan record carries that rate.` }
     : (industry === 'medicine' || industry === 'nursing' || job.track === 'medicine' || job.track === 'nursing')
-    ? 'Staff treatment at your own hospital. As hospital staff, private specialist treatment for you costs about a quarter of the full bill. The Medical tab’s prices already include that, and that is what treatment charges.'
-    : 'No extra wired perk for this job.';
+    ? { head: 'Staff treatment', body: 'At your own hospital, private specialist treatment costs you about a quarter of the full bill. The Medical tab prices already include that.' }
+    : null;
+  const ink = 'color:#141413', sub = 'color:#524C43';
+  const ic = (d, c) => `<span aria-hidden="true" style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:${c}"><svg width="19" height="19" viewBox="0 0 24 24"><path d="${d}" fill="rgba(252,249,242,0.16)" stroke="#FCF9F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  const chip = (t, ok) => `<span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;border:1.2px solid ${ok ? '#2F6B4F' : '#8A8174'};color:${ok ? '#2F6B4F' : '#524C43'}">${esc(t)}</span>`;
+  const row = (icon, head, body, chips) => `<div style="display:flex;gap:10px;padding:9px 0;border-top:1px solid rgba(20,20,19,0.14)">${icon}<div style="min-width:0;flex:1"><div style="${ink};font-weight:700;font-size:0.86rem">${head}</div>${body ? `<div style="${sub};font-size:0.8rem;line-height:1.35">${body}</div>` : ''}${chips || ''}</div></div>`;
   return `
-    <div style="margin-top:12px">
-      <strong>Benefits, beyond the pay</strong>
-      <div style="margin-top:6px;font-size:0.86rem">
-        <div>Medical insurance: <strong>${esc(cover.label)}</strong> <span class="muted">, ${esc(cover.detail)}</span></div>
-        <div class="muted">Private care: ${cover.covered?'Employer cover active':'No employer cover'} · ${S.insurance?.health?'Insured':'Uninsured'}</div>
-        <div style="margin-top:4px">Perk: ${esc(perk)}</div>
-      </div>
+    <div class="benefits-card" style="margin-top:12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px 2px;box-sizing:border-box;max-width:100%;overflow:hidden">
+      <div style="font-weight:800;${ink};padding-bottom:8px">Benefits, beyond the pay</div>
+      ${row(ic('M12 20s-7-4.4-7-10a4 4 0 017-2.4A4 4 0 0119 10c0 5.6-7 10-7 10z', '#B03A2E'), `Medical insurance: ${esc(cover.label)}`, esc(cover.detail), chip(cover.covered ? 'Employer cover active' : 'No employer cover', !!cover.covered))}
+      ${row(ic('M12 3l7 3v5.5c0 4.2-3 7.7-7 9.5-4-1.8-7-5.3-7-9.5V6l7-3zM9 12l2.2 2.2L15.5 10', '#1F4E6B'), 'Private care', '', chip(S.insurance?.health ? 'Insured' : 'Uninsured', !!S.insurance?.health))}
+      ${perk ? row(ic('M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.2 7.2 18.9l1-5.4-4-3.8 5.4-.7L12 4z', '#A8741A'), esc(perk.head), esc(perk.body)) : row(ic('M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.2 7.2 18.9l1-5.4-4-3.8 5.4-.7L12 4z', '#8A8174'), 'Staff perk', 'No staff perk comes with this job.')}
     </div>
   `;
 }
