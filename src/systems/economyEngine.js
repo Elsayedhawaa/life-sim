@@ -393,6 +393,8 @@ export function finalizeCarPurchase(S, car, opts = {}) {
     trimLabel: car.trimLabel,
     mods: [],
     boughtYear: S.year,
+    /* v394 OWNERSHIP LEDGER: what the player paid, and what running the car has cost the player since (family-covered bills are not counted). */
+    ledger: { price: fullPrice, fuel: 0, upkeep: 0, months: 0 },
     valueLocal: Math.round(fullPrice * 0.88),
     monthlyUpkeep,
     condition: 100
@@ -1467,12 +1469,13 @@ export function settleHouseholdMonth(S) {
   }
 
   for (const car of S.cars) {
-    { const up = Math.round(car.monthlyUpkeep || 0); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) monthlyLiving += up; } /* family-covered upkeep comes out of the fund, never from nowhere */
+    if (car.ledger) car.ledger.months += 1;
+    { const up = Math.round(car.monthlyUpkeep || 0); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) { monthlyLiving += up; if (car.ledger) car.ledger.upkeep += up; } } /* family-covered upkeep comes out of the fund, never from nowhere */
     /* v326 — fuel from the car's own mpg (monthlyCarFuelCost). Billed
        through its own bucket (not monthlyLiving) so the recap shows it
        once, matching v324/v325. The family fund covers it under the same
        rule as maintenance upkeep. */
-    { const fuel = monthlyCarFuelCost(S, car); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, fuel))) { netDelta -= fuel; summary.carFuel += fuel; } }
+    { const fuel = monthlyCarFuelCost(S, car); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, fuel))) { netDelta -= fuel; summary.carFuel += fuel; if (car.ledger) car.ledger.fuel += fuel; } }
   }
 
   // The funding shown before enrollment is the funding used for billing.
@@ -2362,7 +2365,8 @@ export function sellVehicle(S, carId) {
   const [car] = S.cars.splice(idx, 1);
   const proceeds = Math.max(1, Math.round(car.valueLocal));
   walletMove(S, proceeds, `Sold ${car.name}`, 'lifestyle');
-  recordJournal(S, `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');
+  const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
+  recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, upkeep and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');
   return { ok: true, msg: `Sold ${car.name} for ${formatMoney(proceeds, S.country)}.` };
 }
 

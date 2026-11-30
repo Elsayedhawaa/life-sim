@@ -72,6 +72,7 @@ import { emitFact, rememberDeed } from './soulEngine.js';
 import { tickHardLife } from '../data/eventsHardLife.js';
 import { tickWorkplaceHard } from '../data/eventsWorkplaceHard.js';
 import { tickCommute } from './commute.js';
+import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
 import { settleDepositOnSale } from './propertyLandlord.js';
@@ -2868,6 +2869,7 @@ export function tickMegaSystemsMonthly(S) {
   tickHardLife(S);
   tickWorkplaceHard(S);
   tickCommute(S);
+  tickCarBreakdowns(S);
   for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,'Property sale delayed: available cash cannot clear the outstanding debt.','housing');}}
 
   ensureExtendedState(S);
