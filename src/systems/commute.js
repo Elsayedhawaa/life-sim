@@ -89,12 +89,13 @@ export function tickCommute(S) {
 export const CITY_INDUSTRIES = ['tech', 'software', 'finance', 'banking', 'law', 'consulting', 'media'];
 export function jobReach(S, job) {
   const where = settlementOf(S);
-  const far = where === 'village' || where === 'small_town';
+  /* design call (parent, v393): only villages are cut off from city work; small towns reach it by bus. */
+  const far = where === 'village';
   const cityWork = CITY_INDUSTRIES.includes(String(job?.industry || '').toLowerCase());
   const hasCar = (S.cars || []).length > 0 && licenceOk(S);
   if (!far || !cityWork) return { met: true, reason: far ? 'Work like this is found near where you live' : 'Within reach of where you live' };
   if (hasCar) return { met: true, reason: 'Work like this is in the city, and your car gets you there' };
-  return { met: false, reason: `Work like this is mostly in the city. From ${where === 'village' ? 'a village' : 'a small town'} you would need a car to reach it` };
+  return { met: false, reason: `Work like this is mostly in the city. From a village you would need a car to reach it` };
 }
 
 /* v393 MOVING HOME. DESIGN CALL (mine, disclosed): when the life moves to another country, the player picks the kind of place
