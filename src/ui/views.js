@@ -6706,6 +6706,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
           <h3>Consular Tourist &amp; Business Visa Desk (Biometric Vetting)</h3>
           <span class="muted">Evaluates bank solvency, employment/property ties &amp; clean record</span>
         </div>
+        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it on the Passport &amp; World screen first; every desk below is paused until then.</p>` : ''}
         ${CONSULAR_TOURIST_VISAS.map(vs => {
           const fee = Math.round(convertCurrency(vs.feeUsd, 'usa', S.country, S.year));
           const reqBank = Math.round(convertCurrency(vs.minBankUsd, 'usa', S.country, S.year));
@@ -6725,7 +6726,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
               btn: `<button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(activeFoil || exemptByPass || !passOk || S.money.cash < fee) ? 'disabled' : ''}>
                 ${exemptByPass ? '✓ Visa-Free Passport' : activeFoil ? `✓ Stamped (→ ${activeFoil.expiresYear})` : 'Submit Biometrics'}
               </button>
-              ${(!activeFoil && !exemptByPass && !passOk) ? lockReason('Your passport is expired', 'Renew it on the Passport & World screen first') : (!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}`,
+              ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}`,
               reqs: []
             })}
           `;
@@ -6749,6 +6750,7 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
           <button class="btn btn-sm ${gulfTarget === 'sau' ? 'btn-navy' : ''}" data-action="set-gulf-target" data-dest="sau">Saudi Arabia (SAR)</button>
         </div>
       </div>
+      ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it on the Passport &amp; World screen first; the channels below are paused until then.</p>` : ''}
       ${GULF_ENTRY_CHANNELS.map(ch => {
         const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) : 'No Fee';
         return `
@@ -6760,7 +6762,7 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
             figs: [['UPFRONT', esc(fee)], ['PAY MULT', ch.salaryMult > 0 ? `${ch.salaryMult}×` : 'Freelance Hustle']],
             chip: S.country === gulfTarget ? ['#8A857A', 'YOU LIVE HERE'] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : ['#2F6B4F', 'OPEN'],
             btn: `<button class="btn btn-primary btn-sm" data-action="apply-gulf" data-dest="${gulfTarget}" data-channel="${ch.id}" ${(S.country === gulfTarget || !passOk) ? 'disabled' : ''}>Apply</button>
-            ${S.country === gulfTarget ? lockReason('You already live here', 'Pick the other Gulf country above') : !passOk ? lockReason('Your passport is expired', 'Renew it on the Passport & World screen first') : ''}`,
+            ${S.country === gulfTarget ? lockReason('You already live here', 'Pick the other Gulf country above') : ''}`,
             reqs: []
           })}
         `;

@@ -14,12 +14,13 @@ const { renderWorldTabHtml } = await import('../src/ui/views.js');
 
 const visaExpired = renderWorldTabHtml(S, {});
 assert.ok(visaExpired.includes('PASSPORT EXPIRED'), 'visa cards hide the expired-passport block');
-assert.ok(visaExpired.includes('Your passport is expired'), 'renew pointer missing on visa cards');
+assert.equal(visaExpired.split('Your passport is expired').length - 1, 1, 'renew notice must appear once on the visa desk, not per card');
 assert.ok(!visaExpired.includes("'OPEN'"), 'a green OPEN chip renders with an expired passport (visa desk)');
 assert.ok(!/data-action="apply-tourist-visa"[^>]*(?<!disabled)>\s*Submit Biometrics/.test(visaExpired.replace(/disabled/g,'disabled')), 'sanity');
 
 const gulfExpired = renderWorldTabHtml(S, { worldSub: 'gulf' });
 assert.ok(gulfExpired.includes('PASSPORT EXPIRED'), 'gulf cards hide the expired-passport block');
+assert.equal(gulfExpired.split('Your passport is expired').length - 1, 1, 'renew notice must appear once on the gulf subtab, not per card');
 assert.ok(!gulfExpired.includes("'OPEN'"), 'a green OPEN chip renders with an expired passport (gulf)');
 
 // valid passport: chips return to the real states and nothing claims a block
