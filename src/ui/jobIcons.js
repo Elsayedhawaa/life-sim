@@ -52,13 +52,20 @@ export function sectorIconHtml(trackId, size = 36) {
 /* v397 GIG TILES. DESIGN CALL (mine): gigs have no track id, so the tile is picked from words in the gig's own label by the same sector
    art the jobs use. It is a visual hint only; words not matched fall to the briefcase. */
 const GIG_WORDS = [
-  [/tutor|teach|lesson|translat|coach|class/i, 'teaching'],
-  [/driver|rider|deliver|taxi|courier|uber|careem/i, 'transport'],
+  /* v398: order matters, the first match wins. "assistant" no longer decides the tile on its own (a library assistant is not a shop). DESIGN CALL (mine):
+     no new glyphs, each gig takes the closest existing sector tile. Office jobs take the bank tile (a building), farm the olive engineering tile,
+     pets the green care tile. Tile hints only. */
+  [/driving school|driving instructor/i, 'transport'],
+  [/library|tutor|teach|lesson|translat|coach|class|school/i, 'teaching'],
+  [/call cent|receptionist|data entry|office|clerk|admin|secretary/i, 'bank'],
+  [/driver|rider|deliver|taxi|cab|courier|uber|careem|car wash|moving|removal/i, 'transport'],
   [/security|guard|steward/i, 'government'],
-  [/barista|caf[eé]|waiter|waitress|restaurant|kitchen|cook|chef|hotel|bartend|catering/i, 'hospitality'],
-  [/retail|shop|cashier|sales|store|market|stall|vendor|assistant/i, 'retail'],
-  [/clean|repair|mechanic|construct|handy|paint|garden|plumb|electric|carpent|labou?r|warehouse/i, 'trades'],
-  [/web|code|software|design|data|online|freelanc|tech|computer|it /i, 'tech'],
+  [/barista|caf[eé]|waiter|waitress|restaurant|kitchen|cook|chef|hotel|bartend|catering|casino|dealer/i, 'hospitality'],
+  [/farm|harvest|orchard|agri|field/i, 'engineering'],
+  [/dog|pet|walker|sitter/i, 'pharmacy'],
+  [/sweatshop|garment|factory|machin|clean|repair|mechanic|construct|handy|paint|garden|plumb|electric|carpent|labou?r|warehouse|vendor|stall|street/i, 'trades'],
+  [/retail|shop|cashier|sales|store|market/i, 'retail'],
+  [/web|code|software|design|data|online|freelanc|tech|computer/i, 'tech'],
   [/video|photo|content|creator|music|film|stream|edit/i, 'media'],
   [/care|nurs|clinic|babysit|nanny|pharm|elder|patient/i, 'hospital'],
 ];

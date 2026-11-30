@@ -2859,6 +2859,16 @@ function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn }) {
     ${btn ? `<div style="padding-top:10px;text-align:right">${btn}</div>` : ''}
   </div>`;
 }
+/* v398 REGION NAMES. DESIGN CALL (mine, from common knowledge, no source fetched): the data names Talabat and Careem, which are Gulf and Egypt
+   apps. Outside that region the label uses the local equivalent: DoorDash (USA, Canada), Deliveroo (UK), a plain "food delivery app" elsewhere;
+   rides: Uber and Lyft in USA and Canada, Uber elsewhere. The engine's pay and rules are untouched, this is the shown name only. */
+function gigShownLabel(S, label) {
+  const l = String(label || '');
+  if (['egy', 'uae', 'sau', 'qat', 'kwt', 'bhr', 'omn', 'jor', 'lbn', 'mar', 'tun', 'irq'].includes(S.country)) return l;
+  if (/Talabat/.test(l)) return l.replace('Talabat', ['usa', 'can'].includes(S.country) ? 'DoorDash' : S.country === 'gbr' ? 'Deliveroo' : 'food delivery app');
+  if (/Uber \/ Careem/.test(l)) return l.replace('Uber / Careem', ['usa', 'can'].includes(S.country) ? 'Uber / Lyft' : 'Uber');
+  return l;
+}
 function jobBenefitIcon(kind) {
   const p = { leave: 'M5 6.5h14v12H5zM5 10.5h14M9 4.5v3M15 4.5v3', sick: 'M12 5v14M5 12h14', pension: 'M12 5a7 7 0 100 14 7 7 0 000-14zM12 8.5v7M9.8 10.2c0-1 1-1.5 2.2-1.5s2.2.6 2.2 1.5-1 1.3-2.2 1.6-2.2.6-2.2 1.6 1 1.5 2.2 1.5 2.2-.5 2.2-1.5', perk: 'M12 4.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2-3.8-3.6 5.2-.7z', health: 'M12 20s-7-4.4-7-9.7A4 4 0 0112 8a4 4 0 017 2.3C19 15.6 12 20 12 20z' }[kind] || '';
   return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="${p}" fill="none" stroke="#141413" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -3727,7 +3737,7 @@ function renderSideGigsSubtabHtml(S) {
     const map = new Map(); // risk line -> [gig labels carrying it]
     for (const ev of evs) for (const r of ev.risks) {
       if (!map.has(r)) map.set(r, []);
-      map.get(r).push(ev.label);
+      map.get(r).push(gigShownLabel(S, ev.label));
     }
     return map;
   };
@@ -3760,6 +3770,10 @@ function renderSideGigsSubtabHtml(S) {
        and when, three figures (pay a month, hours a week, about per hour), a status chip, requirement rows with icons and colour states
        (met green, unmet red), the gig's own risks as an amber row, then the button. Every number and sentence is the engine's. The age-lock
        dim rule (.gig-age-locked > .item-row-main) is kept. */
+    /* v398 REGION NAMES. DESIGN CALL (mine, from common knowledge, no source fetched): the data names Talabat and Careem, which are
+       Gulf and Egypt apps. Outside that region the label uses the local equivalent: DoorDash (USA, Canada), Deliveroo (UK), a plain "food delivery
+       app" elsewhere; rides: Uber and Lyft in USA and Canada, Uber elsewhere. The engine's pay and rules are untouched, this is the shown name only. */
+    const shownLabel = gigShownLabel(S, ev.label);
     const ink = 'color:#141413', sub = 'color:#524C43', lab = `font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${sub}`;
     const ageMatch = /^You are \d+: this gig needs (\d+)\+$/.exec(String(ev.lockReason || ''));
     const chipOf = (t, c) => `<span style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;border:1.4px solid ${c};color:${c};white-space:nowrap">${esc(t)}</span>`;
@@ -3770,12 +3784,13 @@ function renderSideGigsSubtabHtml(S) {
       <div class="item-row gig-card${ageLock ? ' gig-age-locked' : ''}" style="display:block;margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%">
         <div class="item-row-main" style="display:block">
           <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between">
-            <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${gigIconHtml(ev.label, 40)}<div style="min-width:0"><div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.2">${esc(ev.label)}</div><div style="${sub};font-size:0.78rem;line-height:1.35">${esc(ev.payer)} · ${esc(ev.when)}</div></div></div>
+            <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${gigIconHtml(shownLabel, 40)}<div style="min-width:0"><div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.2">${esc(shownLabel)}</div><div style="${sub};font-size:0.78rem;line-height:1.35">${esc(ev.payer)} · ${esc(ev.when)}</div></div></div>
             ${status}
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14);border-bottom:1px solid rgba(20,20,19,0.14)">
             ${fig(kind === 'cash' ? 'CASH / MO' : 'PAY / MO', esc(formatMoney(ev.pay, S.country)))}${fig('HOURS / WK', String(ev.hoursPerWeek))}${fig('ABOUT / HR', esc(formatMoney(hourly, S.country)))}
           </div>
+          ${!ev.available && ev.lockReason ? `<div style="${ink};font-size:0.8rem;font-weight:700;padding-top:8px">${esc(ev.lockReason)}</div>` : ''}
           ${kind === 'cash' ? `<div style="${sub};font-size:0.78rem;padding-top:6px">8 days at about ${esc(formatMoney(Math.round(ev.pay / 8), S.country))} a day, cash in hand.</div>` : ''}
           <details style="margin-top:8px"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${reqs}</details>
           ${ownRisks.length ? `<div class="gig-own-risk" style="margin-top:8px;display:flex;gap:9px;align-items:flex-start">${jobReqIcon('missing')}<div style="${sub}">${ownRisks.map(r => `<div>${esc(r)}</div>`).join('')}</div></div>` : ''}

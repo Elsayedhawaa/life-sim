@@ -2014,6 +2014,7 @@ function gigRiskLines(S, gig, kind, hoursPerWeek) {
     else if (rl <= 2) risks.push('Off the books: no contract, no sick pay, and if you are hurt nobody pays.');
     else if (rl <= 4) risks.push('High risk: undeclared work, no safety net, and the police do check.');
     else risks.push('Very high risk: raids, violence, and arrest are real possibilities here.');
+    if (rl >= 3 && S.player.age < 18) risks.push(`You are ${S.player.age}, under 18. Work like this is illegal for someone your age, and if it comes out, expect the police and your family to get involved.`);
     if (res === 'student_visa') risks.push('Cash work is NOT covered by your student visa. If you are caught you can be fined, and a second offence can cost you the visa itself.');
     else if (res === 'undocumented' || res === 'grace_period') risks.push('You have no valid status. An inspection can mean a fine and deportation back home.');
     else risks.push('If the authorities catch undeclared cash work, expect a fine.');
