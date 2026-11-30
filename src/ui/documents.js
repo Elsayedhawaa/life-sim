@@ -7,8 +7,9 @@
    - Supports Dual / Multiple Passports side-by-side!
    ========================================================================== */
 
-import { getCountry, formatMoney, instalmentsWord } from '../data/countries.js';
+import { getCountry, formatMoney, instalmentsWord, COUNTRIES } from '../data/countries.js';
 import { childPocketMoneyMonthly } from '../systems/economyEngine.js';
+import { ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { renderPortraitSvg } from './portraits.js';
 import { renderWorldMapHtml } from './worldMap.js';
 
@@ -169,6 +170,36 @@ export function renderPassportDocumentHtml(S) {
 
   /* Collect authentic passport stamps from residency, Hajj/Umrah, tourist visas & home border */
   const stamps = [];
+
+  /* v350 W129 — Passport Stamps: the stamp bar becomes the complete travel
+     record. Design calls, disclosed:
+     1) MIGRATIONS are read from the journal's player-voice move lines only
+        ("Moved to …", "Landed in …", "Arrived in …", "! Relocated to …",
+        "Returned permanently to …", a Chancenkarte approval). NPC lines
+        ("Your sister Mona moved to …") never match — they do not open with
+        those first-person verbs. A country earns a LIVED stamp only when a
+        matching line names it; if the 350-line journal cap evicted the
+        line, no stamp is printed rather than a fabricated one.
+     2) TAKEN TRIPS come from the durable S.tripPlans record (status
+        'taken'). A trip stamps only when its destination country differs
+        from the country the player lives in NOW — the plan record does not
+        store residence-at-booking, so this rule can never stamp a provably
+        domestic trip; the converse edge (a domestic trip taken before a
+        later migration) can over-stamp, and is accepted and disclosed here.
+        Pilgrimage plans are skipped — the Hajj/Umrah stamp records them.
+     3) YEAR HONESTY: the current-entry and pilgrimage stamps previously
+        printed the VIEWING year, a date the record cannot prove. Entry now
+        uses the latest matching move line's year and pilgrimage the taken
+        plan's takenYear; when the record is gone the stamp prints no year
+        instead of a wrong one. */
+  const W129_MOVE_LINE = /^(Moved to |Landed in |Arrived in |Returned permanently to |Approved for .+Chancenkarte)|! Relocated to /;
+  const w129MoveLineFor = (countryId) => {
+    const nm = getCountry(countryId).name;
+    return (S.journal || []).find(e => e && typeof e.text === 'string' && W129_MOVE_LINE.test(e.text) && e.text.includes(nm)) || null;
+  };
+  const W129_PILG_KIND = new Map(ALL_VACATIONS.filter(v => v.pilgrimage).map(v => [v.id, v.pilgrimage]));
+  const w129TakenPilgrimage = (kind) => (S.tripPlans || []).find(p => p && p.status === 'taken' && W129_PILG_KIND.get(p.destId) === kind) || null;
+
   stamps.push({
     port: AIRPORT_CODES[S.homeCountry] || 'BORDER CONTROL',
     kind: 'ORIGIN REGISTERED',
@@ -176,28 +207,44 @@ export function renderPassportDocumentHtml(S) {
     color: '#1D3557',
     rot: -3
   });
+  /* Past countries lived in, in catalog order, before the current entry. */
+  for (const cid of Object.keys(COUNTRIES)) {
+    if (cid === S.homeCountry || cid === S.country) continue;
+    const mv = w129MoveLineFor(cid);
+    if (!mv) continue;
+    stamps.push({
+      port: AIRPORT_CODES[cid] || `${getCountry(cid).flagCode} INTL`,
+      kind: 'LIVED',
+      year: mv.year || null,
+      color: '#9D174D',
+      rot: -2
+    });
+  }
   if (S.country !== S.homeCountry) {
+    const mv = w129MoveLineFor(S.country);
     stamps.push({
       port: AIRPORT_CODES[S.country] || `${hostCountry.flagCode} ENTRY`,
       kind: res.permitName ? res.permitName.slice(0, 22).toUpperCase() : 'ENTRY ADMITTED',
-      year: S.year,
+      year: mv ? (mv.year || null) : null,
       color: '#186A47',
       rot: 2
     });
   }
   if (S.credentials?.hajjCompleted) {
+    const hp = w129TakenPilgrimage('hajj');
     stamps.push({
       port: 'JED · KING ABDULAZIZ',
       kind: 'NUSUK HAJJ MABROOR',
-      year: S.year,
+      year: hp ? (hp.takenYear || null) : null,
       color: '#124529',
       rot: -2
     });
   } else if ((S.credentials?.umrahCount || 0) > 0) {
+    const up = w129TakenPilgrimage('umrah');
     stamps.push({
       port: 'MED · MADINAH INTL',
       kind: `UMRAH PILGRIM (×${S.credentials.umrahCount})`,
-      year: S.year,
+      year: up ? (up.takenYear || null) : null,
       color: '#124529',
       rot: 3
     });
@@ -211,6 +258,23 @@ export function renderPassportDocumentHtml(S) {
       rot: -2
     });
   }
+  /* Taken trips: one stamp per journey, oldest first, capped so the bar
+     stays a bar; the overflow chip counts what the record still holds. */
+  const w129Trips = (S.tripPlans || [])
+    .filter(p => p && p.status === 'taken' && p.country && p.country !== S.country && !W129_PILG_KIND.has(p.destId))
+    .sort((a, b) => ((a.takenYear || 0) * 12 + (a.takenMonth || 0)) - ((b.takenYear || 0) * 12 + (b.takenMonth || 0)));
+  const W129_TRIP_CAP = 10;
+  const w129ShownTrips = w129Trips.slice(-W129_TRIP_CAP);
+  w129ShownTrips.forEach((p, i) => {
+    stamps.push({
+      port: AIRPORT_CODES[p.country] || `${getCountry(p.country).flagCode} INTL`,
+      kind: `${String(p.name || 'TRIP').toUpperCase().slice(0, 20)} · ${p.days || '?'}D`,
+      year: p.takenYear || null,
+      color: '#155E75',
+      rot: i % 2 === 0 ? 2 : -3
+    });
+  });
+  const w129TripOverflow = w129Trips.length - w129ShownTrips.length;
 
   const spreads = passports.map((pp, pIdx) => {
     const passCountry = getCountry(pp.country);
@@ -287,10 +351,13 @@ export function renderPassportDocumentHtml(S) {
               <span class="mono" style="font-size:0.64rem;font-weight:800;color:#7D7569">VISAS &amp; STAMPS:</span>
               ${stamps.map(st => `
                 <span style="display:inline-flex;flex-direction:column;padding:2px 8px;border:1.4px solid ${st.color};border-radius:5px;color:${st.color};font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;transform:rotate(${st.rot}deg);background:rgba(255,255,255,0.65)">
-                  <span>${esc(st.port)} · ${st.year}</span>
+                  <span>${esc(st.port)}${st.year ? ` · ${st.year}` : ''}</span>
                   <span style="font-size:0.58rem;opacity:0.86">${esc(st.kind)}</span>
                 </span>
               `).join('')}
+              ${w129TripOverflow > 0 ? `
+                <span class="mono" style="font-size:0.61rem;font-weight:800;color:#7D7569;padding:2px 4px">+${w129TripOverflow} MORE STAMPED JOURNEYS</span>
+              ` : ''}
               ${milStatus ? `
                 <span style="padding:2px 7px;border:1.4px dashed ${S.legal.military.travelPermitted ? '#186A47' : '#B42318'};border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;color:${S.legal.military.travelPermitted ? '#186A47' : '#B42318'}">
                   ${milStatus}
