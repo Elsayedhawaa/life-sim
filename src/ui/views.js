@@ -1396,19 +1396,29 @@ function renderActiveSceneHtml(S) {
   /* v2.10 — the scene kicker names the chapter the player is in. */
   const chapter = getCurrentChapter(S);
 
+  /* W122 — the decision scene as an illuminated storybook spread.
+     GAME DESIGN CALLS (mine, unsourced):
+     - A full-bleed painted banner (the same recorded country/city art the
+       year review uses) replaces the small editorial sketch in the header;
+       one strong image per spread, not two competing ones.
+     - The speaker's portrait sits in an ink medallion overlapping the
+       banner's lower edge, the way an illuminated initial frames a figure.
+       No speaker, no medallion — never an empty frame.
+     - The scene text opens with a drop cap in the chapter accent colour;
+       the text itself is verbatim from the recorded scene, as always.
+     - Choices keep the W119 numbering but in roman numerals set in
+       Fraunces, like lettered chapter options.
+     All copy (kicker, title, speaker line, body, choices) is unchanged. */
+  const banner = pickDynamicBanner(S, 'life');
+
   return `
-    <section class="scene-card" aria-live="polite" tabindex="-1">
+    <section class="scene-card spread" aria-live="polite" tabindex="-1">
+      <div class="sp-banner"><img decoding="async" src="assets/banners/${banner}"${bannerSrcsetAttr(banner, '(max-width: 700px) 100vw, 850px')} alt="" loading="eager"></div>
+      ${speaker ? `<div class="sp-medallion">${renderPortraitSvg(speaker, 76)}</div>` : ''}
+      <div class="sp-inner">
       <div class="scene-kicker">${sc.major ? 'MAJOR LIFE EVENT' : sc.urgent ? 'URGENT CROSSROADS' : `CHAPTER: ${esc(chapter.name.toUpperCase())} — A DECISION`}</div>
-      <div class="scene-header" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:220px">
-          ${speaker ? renderPortraitSvg(speaker, 58) : ''}
-          <div>
-            <h2>${esc(sc.title)}</h2>
-            ${speaker ? `<div class="muted">${esc(speaker.fullName)} · ${esc(speaker.relationLabel)} (${esc(speaker.traitTags.join(', '))})</div>` : ''}
-          </div>
-        </div>
-        ${renderEditorialSketchSvg(sc.category || 'life', 124, 80, `${S.turn || 0}_${sc.id || sc.title || ''}_${S.seed || 1}`)}
-      </div>
+      <h2 class="sp-title">${esc(sc.title)}</h2>
+      ${speaker ? `<div class="muted sp-speaker">${esc(speaker.fullName)} · ${esc(speaker.relationLabel)} (${esc(speaker.traitTags.join(', '))})</div>` : ''}
       ${Array.isArray(sc.people) && sc.people.length ? `<div class="muted scene-people" style="font-size:0.85rem;margin:2px 0 6px">${sc.people.map(x => `${esc(x.label.charAt(0).toUpperCase() + x.label.slice(1))}, ${esc(x.name)}`).join(" · ")}</div>` : ""}
       <p class="scene-body">${esc(countryLevelNarrative(sc.text,S))}</p>
       ${sc.details?.text?`<details class="scene-details"><summary>${esc(sc.details.label||'Details')}</summary><p class="muted">${esc(sc.details.text)}</p></details>`:''}
@@ -1433,6 +1443,7 @@ function renderActiveSceneHtml(S) {
             (folded.length ? `<details class="scene-more-choices"><summary>All other options (${folded.length})</summary>${folded.map(i => choiceHtml(sc.choices[i], i)).join('')}</details>` : '') +
             idxExit.map(i => choiceHtml(sc.choices[i], i)).join('');
         })()}
+      </div>
       </div>
     </section>
   `;
