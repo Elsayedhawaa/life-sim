@@ -1154,7 +1154,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 25},
     build: (S, ctx) => {
       if(String(S.player?.religion||'').toLowerCase()!=='muslim')return null;const q=computeZakatDueLocal(S);if(!q.eligible||q.due<=0||S.credentials.zakatLastYearPaid===S.year)return null;
-      return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`The game's simplified Finance estimate is ${formatMoney(q.due,S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice.`,choices:[{label:`Pay the modeled ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}}]};
+      return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`Your Finance estimate is ${formatMoney(q.due,S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice.`,choices:[{label:`Pay the estimated ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}}]};
     },
   },
   {
@@ -11100,7 +11100,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const child=(S.relations.childIds||[]).map(id=>S.people[id]).find(p=>p?.alive&&p.age>=6&&p.age<18&&!(p.schoolEnrollment?.until>S.year*12+S.month));if(!child)return null;
       const local=childSchoolQuote(S,child.id),international=childSchoolQuote(S,child.id,'international');
-      return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a modeled private school in ${getCountry(local.country).name}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
+      return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a private school in ${getCountry(local.country).name}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
     },
   },
   {
@@ -11131,7 +11131,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { requiredPeople: ['mom'],"minAge": 24, "abroad": true, "wealth": ["poor", "middle"]},
     build: (S, ctx) => {
       const amount=eraUsdCost(3000, S.country, S.year),q=remittanceQuote(S,'swift_wire',amount);if(!q.ok)return null;
-      return{key:'ev_gulf_currency_remit',category:'money',title:'Send or Save',text:`Your ${formatMoney(q.amount,S.country)} can go to ${q.recipientName} or your own savings. Bank fee: ${formatMoney(q.fee,S.country)}; family receives ${formatMoney(q.received,q.recipientCountry)}. This is the modeled rate, not an exchange-rate windfall.`,choices:[{label:`Send ${formatMoney(q.amount,S.country)} home`,effect:st=>sendInternationalRemittance(st,'swift_wire',q.amount)},{label:`Move ${formatMoney(q.amount,S.country)} to savings`,effect:st=>depositToSavings(st,q.amount)},{label:'Keep the cash',effect:st=>{}}]};
+      return{key:'ev_gulf_currency_remit',category:'money',title:'Send or Save',text:`Your ${formatMoney(q.amount,S.country)} can go to ${q.recipientName} or your own savings. Bank fee: ${formatMoney(q.fee,S.country)}; family receives ${formatMoney(q.received,q.recipientCountry)}. This is the rate used here, not an exchange-rate windfall.`,choices:[{label:`Send ${formatMoney(q.amount,S.country)} home`,effect:st=>sendInternationalRemittance(st,'swift_wire',q.amount)},{label:`Move ${formatMoney(q.amount,S.country)} to savings`,effect:st=>depositToSavings(st,q.amount)},{label:'Keep the cash',effect:st=>{}}]};
     },
   },
   {
@@ -11162,7 +11162,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const dest=ALL_VACATIONS.find(v=>v.pilgrimage==='umrah');if(!dest)return null;
       const quote=tripExecutionQuote(S,dest),cost=tripCostLocal(S,dest);
-      return{key:'ev_gulf_umrah_trip',category:'life',title:'Plan Your Umrah Trip',text:`${dest.name}: ${dest.days_typical||5} calendar days. Package ${formatMoney(cost,S.country)}; total including modeled unpaid leave ${formatMoney(quote.total,S.country)}. ${quote.ok?'Calendar and cash available.':quote.reason} Passport, travel-ban and other trip checks still apply. This quote covers the player only, not unrecorded family tickets.`,choices:[{label:`Take the trip · ${formatMoney(quote.total,S.country)}`,effect:st=>takeVacationOrPilgrimage(st,dest.id)},{label:'Keep the trip for later',effect:st=>{}}]};
+      return{key:'ev_gulf_umrah_trip',category:'life',title:'Plan Your Umrah Trip',text:`${dest.name}: ${dest.days_typical||5} calendar days. Package ${formatMoney(cost,S.country)}; total including estimated unpaid leave ${formatMoney(quote.total,S.country)}. ${quote.ok?'Calendar and cash available.':quote.reason} Passport, travel-ban and other trip checks still apply. This quote covers the player only, not unrecorded family tickets.`,choices:[{label:`Take the trip · ${formatMoney(quote.total,S.country)}`,effect:st=>takeVacationOrPilgrimage(st,dest.id)},{label:'Keep the trip for later',effect:st=>{}}]};
     },
   },
   {

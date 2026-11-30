@@ -1265,7 +1265,7 @@ export function payAnnualZakat(S) {
 export function sitExamOrLicensingBoard(S, kind, examId) {
   ensureExtendedState(S);
   if(!['language','board'].includes(kind))return {ok:false,msg:'Exam type unavailable.'};
-  if(S.player.age<17)return {ok:false,msg:'Exams open at age17in this game.'};
+  if(S.player.age<17)return {ok:false,msg:'Exams open at age 17.'};
   const examPeriod=S.year*12+S.month;
   const examKey=`${kind}_${examId}`;
   if(S.credentials.examAttempts?.[examKey]===examPeriod)return {ok:false,msg:'Already sat this exam this month.'};
@@ -1393,7 +1393,7 @@ export function applyGermanChancenkarte(S) {
 export function surgeryEligibility(S,surg){
  if(surg.id==='ivf_icsi_cycle')return {ok:false,reason:'Use the fertility clinic for conception treatment.'};
  if(S.medical.surgeryRecoveryUntil>S.year*12+S.month)return {ok:false,reason:'Finish recovery from the previous surgery first.'};
- if((surg.cosmetic||!surg.cures?.length)&&S.player.age<18)return {ok:false,reason:'Elective appearance surgery is adult-only in this game.'};
+ if((surg.cosmetic||!surg.cures?.length)&&S.player.age<18)return {ok:false,reason:'Elective appearance surgery is adult-only.'};
  if(surg.cures?.length&&!S.medical.conditions.some(c=>surg.cures.includes(c.id)))return {ok:false,reason:'No matching active condition for this procedure.'};
  if(S.medical.surgeryYears?.[surg.id]===S.year)return {ok:false,reason:'This procedure was already performed this year.'};
  return {ok:true};
@@ -1427,7 +1427,7 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   if(S.player.age<18)return {ok:false,msg:'Fertility treatment is available to adults.'};
   if(S.marriage.pregnancy)return {ok:false,msg:'Already expecting. No further fertility cycle is needed.'};
   const partner=(S.relations.spouseIds||[]).map(pid=>S.people[pid]).find(p=>p?.alive&&p.residenceCountry===S.country&&p.gender!==S.player.gender);
-  if(!partner)return {ok:false,msg:'This fertility route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not modeled.'};
+  if(!partner)return {ok:false,msg:'This fertility route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not covered.'};
   if(!personMind(S,partner).wantsChildren)return{ok:false,msg:partner.firstName+' does not want children.'};
   const maternalAge=S.player.gender==='f'?S.player.age:partner.age;
   if(maternalAge>=46)return {ok:false,msg:'Own-egg fertility cycles are covered only below age 46. Donor-egg routes are not covered.'};
@@ -2063,7 +2063,7 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
     } else if (auth.partTimeOnly) {
       const otherHours=careerHours(S),ok = hoursPerWeek+otherHours <= STUDENT_VISA_MAX_HOURS_PER_WEEK;
       addReq(`Student visa: ${STUDENT_VISA_MAX_HOURS_PER_WEEK}h/week max`, ok, ok
-        ? `This gig plus existing employment is ${hoursPerWeek+otherHours}h/week, inside the modeled student cap`
+        ? `This gig plus existing employment is ${hoursPerWeek+otherHours}h/week, inside the student work cap`
         : `Modeled student cap ${STUDENT_VISA_MAX_HOURS_PER_WEEK}h/week: existing employment ${otherHours}h plus this gig ${hoursPerWeek}h exceeds it.`);
     } else {
       addReq('Work permit', true, 'You may work here');
@@ -2266,7 +2266,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   const feeLocal = Math.round(convertCurrency(usdFee, 'usa', S.country, S.year));
   let paidBy = 'you';
   if (funding === 'family') {
-    if (!postgradParentsCanPay(S, tier)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30 in this game.' : 'Your parents cannot cover this tuition from their funds.' };
+    if (!postgradParentsCanPay(S, tier)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this tuition from their funds.' };
     if (!chargeLivingParents(S, feeLocal)) return { ok: false, msg: 'Your parents cannot cover this tuition from their funds.' };
     paidBy = 'your parents';
   } else if (funding === 'loan') {

@@ -605,7 +605,7 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   }else{
     const pull=Math.max(0,q.totalPlayer-S.money.cash);
     if(pull){moveBalance(S,'savings',-pull,'Study abroad savings withdrawal','bank');walletMove(S,pull,'Study abroad savings withdrawal','bank');}
-    walletMove(S,-q.totalPlayer,'International tuition, maintenance escrow and modelled relocation budget','education');
+    walletMove(S,-q.totalPlayer,'International tuition, maintenance escrow and estimated relocation budget','education');
   }
   const after={kind:'study',...q,uniId:q.uni.id,uniName:q.uni.name};delete after.uni;
   const months=q.years*12+3,expiry=S.year*12+S.month-1+months;
@@ -1311,7 +1311,7 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
         key: `citizenship_offer_${q.year}`,
         category: 'visa',
         title: `Apply for ${cObj.adjective} Citizenship? (${q.year})`,
-        text: `After ${res.yearsInCountryLegally} years of legal residence you qualify for this game citizenship route. The application fee is ${formatMoney(citFee, S.country)}.${S.country === 'deu' ? (S.year>2024||(S.year===2024&&S.month>=7)?' This post-June2024game route retains held citizenships; other nationality rules are not fully modelled.':' This pre-July2024game route requires renunciation of previous citizenships, with legal exceptions not modelled.') : ''} Co-resident minor children would gain ${cObj.adjective} citizenship with you.`,
+        text: `After ${res.yearsInCountryLegally} years of legal residence you qualify for this citizenship route. The application fee is ${formatMoney(citFee, S.country)}.${S.country === 'deu' ? (S.year>2024||(S.year===2024&&S.month>=7)?' This post-June2024game route retains held citizenships; other nationality rules are not fully covered.':' This pre-July 2024 route requires renunciation of previous citizenships, with legal exceptions not covered.') : ''} Co-resident minor children would gain ${cObj.adjective} citizenship with you.`,
         choices: [
           {
             label: `Apply now (${formatMoney(citFee, S.country)})`,

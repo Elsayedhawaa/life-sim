@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-const BAD = /\bgame (number|numbers|tax|month|months|tuition|pathway|model|rule|rules|policy|budget|budgets|route|care|split)\b|game&#39;s|\bsimplified game\b|\bGame (rule|end-service)\b|\(modelled\)|first noticed/;
+const BAD = /GAME DESIGN|game anchor|\bGame (cash|limit|rule|end-service)\b|(?<![.'"])\bmodell?ed\b(?![:'"])|\bgame (number|numbers|tax|month|months|tuition|pathway|model|rule|rules|policy|budget|budgets|route|care|split)\b|game&#39;s|\bsimplified game\b|first noticed/;
 const root = new URL('../src', import.meta.url).pathname;
 const skip = new Set(['megaCareerEduMedical.js']);
 const hits = [];

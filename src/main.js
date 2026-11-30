@@ -461,7 +461,7 @@ function showToast(msg) {
 
 export /* v364 — the skip-ahead scroll. Kept as a small named helper so the one
    caller (a Skip ahead) is obvious and a normal advance can never drift the
-   page. GAME DESIGN CALL (mine, unsourced): the jump is instant, not smooth.
+   page. Design call (mine, unsourced): the jump is instant, not smooth.
    A smooth scroll animates over several hundred ms on a page this tall, and
    on iOS Safari a long smooth scroll while the fixed dock repaints is the
    kind of thing that stutters on older phones. An instant jump also lands

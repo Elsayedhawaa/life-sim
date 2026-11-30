@@ -286,8 +286,8 @@ export function makeRedundant(S, opts = {}) {
   S.career.employed = false;
   S.career.job = null;
   S.career.unemployedMonths = 0;
-  if (severance > 0) walletMove(S, severance, `Severance after redundancy — ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
-  if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu — ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
+  if (severance > 0) walletMove(S, severance, `Severance after redundancy — ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+  if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu — ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   /* v2.38 — unemployment insurance starts after an involuntary loss with
      >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
      Resignation and dismissal-for-cause never create this record. */

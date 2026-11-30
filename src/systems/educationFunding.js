@@ -127,7 +127,7 @@ export function enrollChildCourse(S,childId){
  const fund=convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||q.country,S.country,S.year);
  const bill=convertCurrency(q.monthly,q.country,S.country,S.year);
  if(fund+Math.max(0,S.money.cash)<bill)return{ok:false,msg:'The education fund and cash cannot cover the first month.'};
- ch.parentFundedCourse={monthsRemaining:48,monthlyTuition:q.monthly,country:q.country,paid:0,paused:false};return{ok:true,msg:'Enrolled in the modeled four-year course. Education fund pays first, then your cash; unpaid tuition pauses study.'};
+ ch.parentFundedCourse={monthsRemaining:48,monthlyTuition:q.monthly,country:q.country,paid:0,paused:false};return{ok:true,msg:'Enrolled in the four-year course. Education fund pays first, then your cash; unpaid tuition pauses study.'};
 }
 export function settleChildCourses(S){
  let cashCost=0;

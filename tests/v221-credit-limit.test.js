@@ -22,7 +22,7 @@ console.log('ok v221 credit limit floor');
 assert.ok(B.money.cash>=-B.money.creditCap-1&&B.money.cash>-80000&&B.money.creditCap>0,'during the relief block the overdraft is held to one month of costs: '+B.money.cash+' cap '+B.money.creditCap);
 assert.ok(B.journal.some(j=>/relief is still running, so no lender will give you credit until/.test(JSON.stringify(j))),'journal says why');
 const N=mk(true);N.money.cash=-5e6;N.turn+=1;settleHouseholdMonth(N);
-assert.ok(N.journal.some(j=>/Game cash relief, when it is offered/.test(JSON.stringify(j))),'normal limit line points at relief and work');
+assert.ok(N.journal.some(j=>/Cash relief, when it is offered/.test(JSON.stringify(j))),'normal limit line points at relief and work');
 assert.ok(N.money.cash<-1000,'without a block the 12-month limit still applies');}
 console.log('ok v221 credit block');
 /* The lock reads the relief block live, not only after the next monthly settlement. */

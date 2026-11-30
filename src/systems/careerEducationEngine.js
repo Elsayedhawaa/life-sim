@@ -535,7 +535,7 @@ export function hasCertifiedEnglish(S) {
 export function scholarshipLockReason(S, sch) {
   const edu = S.education;
   if (S.player.age < 17) return 'Apply from age 17';
-  if(sch.level==='postgrad')return 'Postgraduate award funding is not modelled yet';
+  if(sch.level==='postgrad')return 'Postgraduate award funding is not covered yet';
   if(sch.country!=='eu'&&sch.country!==S.country)return 'Study-country scholarship, not available in your current country';
   if (sch.level === 'postgrad' && edu.degrees.length === 0) return 'Needs a degree';
   if (sch.level === 'undergrad' && edu.degrees.length > 0) return 'For students before their first degree';
@@ -634,7 +634,7 @@ export function universityAffordability(S, uni,majorId=null) {
     paths.push(`A cheaper university: ${cheap.name} (public, ${formatMoney(annualUniversityBudget(S, cheap), S.country)}/yr).`);
   }
   paths.push('A full scholarship — see Named Scholarships below; winning one pays tuition in full.');
-  paths.push(S.player.age<21?'Personal bank loans open at21in this game; no student-loan product is modelled.':'Finance has ordinary personal loans, subject to credit checks and repayments. No special student loan is modelled.');
+  paths.push(S.player.age<21?'Personal bank loans open at 21; there is no student-loan product.':'Finance has ordinary personal loans, subject to credit checks and repayments. There is no special student loan.');
   paths.push('Work for a year first, save, then reapply.');
   if (cash >= annualTuition) {
     return {
@@ -1585,7 +1585,7 @@ export function getJobContract(S) {
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
   const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : industry === 'aviation'
-    ? 'Rostered flying duties — variable days, nights and layovers (about 75–90 flying hours a month, modelled)'
+    ? 'Rostered flying duties — variable days, nights and layovers (about 75–90 flying hours a month)'
     : (industry === 'medicine' || industry === 'nursing' || job.track === 'medicine' || job.track === 'nursing')
     ? 'Rotating shifts — days, nights and on-call weekends'
     : job.track === 'teaching'

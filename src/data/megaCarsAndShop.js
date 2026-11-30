@@ -1532,17 +1532,17 @@ export const CAR_INSURANCE_TIERS = {
 export const CAR_INSURANCE_LAW = {
   egy: { from: 2008, minTier: 'tp', fineUsd2026: 60, note: 'Law 72/2007 compulsory civil-liability motor insurance, in force 2008' },
   gbr: { from: 1931, minTier: 'tp', fineUsd2026: 400, note: 'Road Traffic Act 1930, compulsory third-party cover from 1931' },
-  usa: { from: 1927, minTier: 'tp', fineUsd2026: 250, note: 'Massachusetts 1927 first compulsory state; nearly all followed — GAME DESIGN: game treats every state as mandatory (real-world exception: New Hampshire)' },
+  usa: { from: 1927, minTier: 'tp', fineUsd2026: 250, note: 'Massachusetts 1927 first compulsory state; nearly all other states followed' },
   deu: { from: 1965, minTier: 'tp', fineUsd2026: 300, note: 'Pflichtversicherungsgesetz 1965' },
   fra: { from: 1958, minTier: 'tp', fineUsd2026: 300, note: "Loi du 27 fevrier 1958, obligation d'assurance automobile" },
   tur: { from: 1983, minTier: 'tp', fineUsd2026: 120, note: 'Karayollari Trafik Kanunu 2918 (13/10/1983), zorunlu trafik sigortasi' },
   uae: { from: 1996, minTier: 'tp', fineUsd2026: 200, note: 'Federal Law No. 21 of 1995 on Traffic, in force 1996' },
-  sau: { from: 1986, minTier: 'tp', fineUsd2026: 150, note: 'Compulsory domestic third-party motor cover c.1986 (1407H) — year approximate, game anchor' }
+  sau: { from: 1986, minTier: 'tp', fineUsd2026: 150, note: 'Compulsory domestic third-party motor cover c.1986 (1407H), year approximate' }
 };
 /* GAME DESIGN (v325): countries without an anchored row get compulsory
    third-party from 1970 — a mid-century midpoint between the early adopters
    (USA 1927, GBR 1931) and the late ones (UAE 1996). Disclosed game call. */
-export const CAR_INSURANCE_LAW_DEFAULT = { from: 1970, minTier: 'tp', fineUsd2026: 150, note: 'GAME DESIGN default: third-party compulsory from 1970 (no anchored statute for this country)' };
+export const CAR_INSURANCE_LAW_DEFAULT = { from: 1970, minTier: 'tp', fineUsd2026: 150, note: 'Third-party cover compulsory from about 1970' };
 
 /* The law in force for a country in a year: mandatory flag plus the row. */
 export function carInsuranceLaw(countryId, year) {

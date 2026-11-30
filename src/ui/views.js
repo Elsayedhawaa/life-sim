@@ -1885,7 +1885,7 @@ function renderMarriageSubtabHtml(S) {
 
       ${activeContracts.map(c => renderMarriageContractHtml(S, c)).join('')}
 
-      ${/* v372 — GAME DESIGN (mine, unsourced): before the two "meet" doors, a
+      ${/* v372 — Design call (mine, unsourced): before the two "meet" doors, a
            ruled readiness list of what the family checks (work, military
            certificate, standing). Same conditions proposeEngagement refuses
            on. Only for a single player; states facts, no scolding. */''}
@@ -2091,7 +2091,7 @@ function renderChildrenReadinessHtml(S) {
   rows.push({
     state: 'info',
     label: 'The mother\'s age sets the odds',
-    detail: 'Under 32 is the strongest band; the chance roughly halves by the late thirties and falls again after 42; own-egg conception is not modelled from 46'
+    detail: 'Under 32 is the strongest band; the chance roughly halves by the late thirties and falls again after 42; own-egg conception is not covered from 46'
   });
 
   rows.push({
@@ -2676,7 +2676,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
         <span class="muted">Game score ${score}/100</span>
       </div>
       <p class="muted">${canApplyNote(age, edu)}</p>
-<details class="edu-model-note"><summary>About these pathways</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet modelled.</p></details>
+<details class="edu-model-note"><summary>About these pathways</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet covered.</p></details>
       ${affordPaths.length ? `<details class="edu-model-note"><summary>Need funding?</summary><p>${esc(affordPaths.join(' '))}</p><button class="btn btn-sm" data-action="switch-tab" data-tab="finance">View bank loan options</button></details>` : ''}
       ${edu.university ? `<p class="muted">You are currently enrolled at ${esc(edu.university.name)} — ${esc(edu.university.majorLabel)}.</p>` : ''}
       ${uniRows}
@@ -2716,7 +2716,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
 
     ${!edu.degrees.length?`    <details class="card edu-section" ><summary>Scholarships</summary>
       <p class="muted">Tuition awards <span title="Eligibility and outcomes are game estimates." aria-label="Information">ⓘ</span></p>
-      ${scholarshipRows||'<p class="muted">No undergraduate scholarship route is modelled in this country yet. Postgraduate awards are not offered here yet.</p>'}
+      ${scholarshipRows||'<p class="muted">No undergraduate scholarship route is covered in this country yet. Postgraduate awards are not offered here yet.</p>'}
     </details>`:''}
 
     ${edu.university?`    <details class="card edu-section" ><summary>Internships</summary>
@@ -2805,7 +2805,7 @@ function renderJobActionsHtml(S, job) {
       </div>`).join('')}
     ${act.reference ? `<div class="muted" style="margin-top:4px">Reference on file: <strong>${esc(act.reference.fromName)}</strong> (strength ${act.reference.strength}%) — it helps your next promotion interview and job application.</div>` : '<div class="muted" style="margin-top:4px">No reference on file yet — ask someone who respects and trusts you (65% respect, 60% trust).</div>'}
 
-    <div style="margin-top:12px"><strong>Your standing</strong> <span class="muted">— warnings: ${sec.warnings} of 3${sec.performancePlan ? ' · you are on a performance plan' : ''}${sec.noticeServing ? ` · notice being served (${Math.max(0, sec.noticeServing.untilTurn - S.turn)} month(s) left)` : ''}. Dismissal only follows warnings, never out of nowhere. If you were dismissed today, severance would be ${esc(formatMoney(sec.severanceAmount, S.country))} (${sec.severanceMonths} months’ pay — ${sec.severanceSource === 'law' ? 'by law' : 'modelled practice'}).</span></div>
+    <div style="margin-top:12px"><strong>Your standing</strong> <span class="muted">— warnings: ${sec.warnings} of 3${sec.performancePlan ? ' · you are on a performance plan' : ''}${sec.noticeServing ? ` · notice being served (${Math.max(0, sec.noticeServing.untilTurn - S.turn)} month(s) left)` : ''}. Dismissal only follows warnings, never out of nowhere. If you were dismissed today, severance would be ${esc(formatMoney(sec.severanceAmount, S.country))} (${sec.severanceMonths} months’ pay — ${sec.severanceSource === 'law' ? 'by law' : 'usual practice'}).</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
       <button class="btn btn-sm" data-action="job-resign-notice">Resign (Serve ${sec.noticeMonths}-Month Notice)</button>
       <button class="btn btn-sm" data-action="job-walkout">Walk Out Now (No Notice, Poor Reference)</button>
@@ -5173,7 +5173,7 @@ function renderBanksSubtabHtml(S, cObj) {
     ${S.player.age >= 18 ? `
       <div class="card">
         <div class="section-head">
-          <h3>Personal Loan Facilities (3 modeled sizes)</h3>
+          <h3>Personal Loan Facilities (3 sizes)</h3>
           <span class="muted">${S.money.loans.length} active loan(s)</span>
         </div>
         ${S.money.loans.map(l => `

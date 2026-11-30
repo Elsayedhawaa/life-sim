@@ -157,7 +157,7 @@ export function workModePreview(S) {
   const ot = overtimePreview(S);
   const fmt = (m) => {
     const pay = m === 'overtime'
-      ? `Pay +${formatMoney(ot.otGross, S.country)}/mo gross (+${formatMoney(ot.netExtra, S.country)} net, ${ot.mult}× overtime${ot.source === 'modelled' ? ', modelled rate' : ''})`
+      ? `Pay +${formatMoney(ot.otGross, S.country)}/mo gross (+${formatMoney(ot.netExtra, S.country)} net, ${ot.mult}× overtime${ot.source === 'modelled' ? ', typical rate' : ''})`
       : m === 'hard'
       ? 'Pay unchanged (salaried — the extra hours are unpaid)'
       : 'Pay unchanged';
@@ -610,9 +610,9 @@ export function leavePreview(S) {
     balance: bal,
     vacation5: `Needs your manager’s approval. Approved: ${bal.left} → ${Math.max(0, bal.left - 5)} days left, stress −5, happiness +5. Refused: nothing spent, but your manager remembers you asked.`,
     vacation10: `Needs your manager’s approval and ${bal.left >= 10 ? 'you have the days' : 'you do NOT have 10 days left — it will be refused'}. Approved: stress −10, happiness +10.`,
-    sick: `Paid, 3 days, once per month in this game, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`,
-    parental: `30 days at half pay — about ${formatMoney(Math.round(net * 0.5), S.country)} less in your pocket. Once per 12 months in this game, only during pregnancy or with a baby under one. Performance −2, happiness +4.`,
-    unpaid: `One 5-day block per month in this game with no pay, about ${formatMoney(dailyNet * 5, S.country)} less. Performance −2, stress −3. Your manager can say no.`
+    sick: `Paid, 3 days, once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`,
+    parental: `30 days at half pay — about ${formatMoney(Math.round(net * 0.5), S.country)} less in your pocket. Once per 12 months, only during pregnancy or with a baby under one. Performance −2, happiness +4.`,
+    unpaid: `One 5-day block per month with no pay, about ${formatMoney(dailyNet * 5, S.country)} less. Performance −2, stress −3. Your manager can say no.`
   };
 }
 
@@ -623,7 +623,7 @@ export function requestLeave(S, kindKey) {
   const job = S.career.job;
   const st = ensureJobActionState(S);
   const period=S.year*12+S.month;
-  if(def.kind==='sick'&&st.sickLeavePeriod===period)return {ok:false,msg:'You already took the modeled sick-leave allowance this month.'};
+  if(def.kind==='sick'&&st.sickLeavePeriod===period)return {ok:false,msg:'You already took the sick-leave allowance this month.'};
   if(def.kind==='unpaid'&&st.unpaidLeavePeriod===period)return {ok:false,msg:'You already took this unpaid-leave block this month.'};
   if(def.kind==='parental'&&st.parentalLeavePeriod!=null&&period-st.parentalLeavePeriod<12)return {ok:false,msg:'You already took parental leave within the last 12 months.'};
   const { boss, bossRespect, score } = bossScore(S);
@@ -998,9 +998,9 @@ function dismissForCause(S) {
     walletMove(S, severance, `Severance after dismissal — ${employer}`, 'career');
   }
   if (noticePay > 0) {
-    walletMove(S, noticePay, `Notice pay in lieu after dismissal — ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'modelled practice'})`, 'career');
+    walletMove(S, noticePay, `Notice pay in lieu after dismissal — ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   }
-  recordJournal(S, `Dismissed from ${employer} after three formal warnings — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'modelled practice'}). Your reference will say you were dismissed.`, 'career');
+  recordJournal(S, `Dismissed from ${employer} after three formal warnings — ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */

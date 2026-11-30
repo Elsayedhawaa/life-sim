@@ -2963,7 +2963,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -2975,7 +2975,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -2987,7 +2987,7 @@ export const UNIVERSITIES = {
       "cutoff": 95,
       "prestige": 9,
       "founded": 1096,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -2999,7 +2999,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1413,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3011,7 +3011,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1965,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3023,7 +3023,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 10,
       "founded": 1582,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3035,7 +3035,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1824,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3047,7 +3047,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1829,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3059,7 +3059,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1909,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3071,7 +3071,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1832,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
     {
@@ -3083,7 +3083,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1451,
-      "feeBasis": "England home-fee cap reference for 2026/27, used as the budget here. Other UK nations, residency and years have different rules; not a university quote.",
+      "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     }
   ],
@@ -5195,7 +5195,7 @@ export const HOSPITALS = {
       "costMult": 1.35,
       "founded": 1950,
       "foundedModelled": true,
-      "foundedSrc": "Unverified — no hospital by the exact name 'Nile Care Hospital' found (closest real ones: Nile Hospital Hurghada, opened 2005; Nile Badrawi Hospital Cairo, established 1985); 1950 is a modelled year for the game's fictional hospital."
+      "foundedSrc": "Unverified — no hospital by the exact name 'Nile Care Hospital' found (closest real ones: Nile Hospital Hurghada, opened 2005; Nile Badrawi Hospital Cairo, established 1985); 1950 is an approximate year for this fictional hospital."
     }
   ],
   "sau": [

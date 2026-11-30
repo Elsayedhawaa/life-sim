@@ -32,7 +32,7 @@ export function studyAbroadQuote(S,dest,opts={}){
  else if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))reason="Complete a master's degree before PhD study.";
  else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already hold this postgraduate game credential.';
  else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already hold this undergraduate credential.';
- else if(!abroadLanguageReady(S))reason='These modelled routes use English. Obtain a recorded English qualification or fluent English first.';
+ else if(!abroadLanguageReady(S))reason='These routes use English. Obtain a recorded English qualification or fluent English first.';
  else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below this admission index.';
  const years=level==='bachelor'?(degreeProgramFor(dest,majorId,uni,S.year)?.years||3):level==='masters'?2:3;
  const citizen=!!S.legal?.citizenships?.includes(dest);

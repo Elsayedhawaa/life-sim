@@ -143,7 +143,7 @@ function renderTenantCardHtml(S, prop) {
   if (st && st.status === 'pending') {
     actions.push(`<button class="btn btn-sm" data-action="landlord-deposit" data-id="${esc(prop.id)}" data-choice="keep">Keep ${esc(formatMoney(st.totalLocal, S.country))} for damage</button>`);
     actions.push(`<button class="btn btn-sm" data-action="landlord-deposit" data-id="${esc(prop.id)}" data-choice="return">Return full deposit (${esc(formatMoney(st.depositLocal, S.country))})</button>`);
-    actions.push('<span class="muted" title="No evidence or collection process is modeled. No filing fee charged.">Court review unavailable ⓘ</span>');
+    actions.push('<span class="muted" title="No evidence or collection process is covered. No filing fee charged.">Court review unavailable ⓘ</span>');
   }
 
   return `

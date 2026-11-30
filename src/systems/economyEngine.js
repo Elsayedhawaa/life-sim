@@ -236,7 +236,7 @@ export function migrateTurLiraOldUnits(S) {
     || Object.values(S.people || {}).some(p => p && (p.residenceCountry || S.country) === 'tur');
   if (!touchesTur) return;
   scaleStoredTurkishLira(S, 1000000);
-  recordJournal(S, 'Turkish lira correction: money in Turkey before 2005 is now counted in the old lira of the time (the 2005 redenomination, 1 new lira = 1,000,000 old lira, is modeled). Your saved Turkish balances were re-expressed in old lira; nothing was gained or lost.', 'money');
+  recordJournal(S, 'Turkish lira correction: money in Turkey before 2005 is now counted in the old lira of the time (the 2005 redenomination, 1 new lira = 1,000,000 old lira, is applied). Your saved Turkish balances were re-expressed in old lira; nothing was gained or lost.', 'money');
 }
 
 /* Year-cross: a life that reaches 2005 redenominates every stored lira
@@ -1733,7 +1733,7 @@ export function settleHouseholdMonth(S) {
         if (creditBlocked) S.money.reliefLimitNoteSpell = S.money.bankruptUntilYear; /* GAME DESIGN: once per relief spell */
         recordJournal(S, creditBlocked
           ? `Your game relief is still running, so no lender will give you credit until ${S.money.bankruptUntilYear + 1}. Whatever you cannot pay, you go without: skipped meals, unpaid bills, no repairs. Only earning or selling something helps.`
-          : `You are ${formatMoney(cap, S.country)} in debt, the most lenders will allow. Past that you go without: skipped meals, unpaid bills, no repairs. It is wearing you down until you earn or sell something. Game cash relief, when it is offered, clears the debt but blocks new credit for seven years; work and sales are in the Career and Finance tabs. Game limit: 12 months of living costs.`, 'money');
+          : `You are ${formatMoney(cap, S.country)} in debt, the most lenders will allow. Past that you go without: skipped meals, unpaid bills, no repairs. It is wearing you down until you earn or sell something. Cash relief, when it is offered, clears the debt but blocks new credit for seven years; work and sales are in the Career and Finance tabs. The limit is 12 months of living costs.`, 'money');
       }
     }
   }
@@ -2499,4 +2499,4 @@ export function buyRuralCabin(S){
 export function buildInsolvencyScene(S){
  return{key:'formal_bankruptcy_filing',category:'money',title:'Cash Shortfall Relief',text:`Cash: ${formatMoney(S.money.cash,S.country)}. Game relief covers only this negative cash balance, with a seven-year new-credit block. Existing loans, cards, property installments, assets and legal restrictions remain. This is not local bankruptcy law.`,choices:[{label:'Use game relief · seven-year credit block',available:()=>S.money.cash<0&&S.year>S.money.bankruptUntilYear,effect:st=>applyCashShortfallRelief(st)},{label:'Keep debts and sell assets or earn cash',effect:st=>{st.cooldowns.formal_bankruptcy_filing=st.turn+12;recordJournal(st,'Declined game cash relief. Existing obligations remain.','money');}}]};
 }
-export function applyCashShortfallRelief(S){if(S.money.cash>=0||S.year<=S.money.bankruptUntilYear)return{ok:false};const amount=-S.money.cash;S.money.bankruptUntilYear=S.year+7;S.money.creditScore=Math.min(S.money.creditScore,410);walletMove(S,amount,'Game cash shortfall relief, seven-year new-credit block','bank');S.money.reliefHistory??=[];const receipt={id:nextId(S,'relief'),amount,country:S.country,year:S.year,creditBlockedUntilYear:S.money.bankruptUntilYear};S.money.reliefHistory.push(receipt);recordJournal(S,'Game relief covered the negative cash balance. All existing debts, assets and legal restrictions remain.','money');return{ok:true,receipt};}
+export function applyCashShortfallRelief(S){if(S.money.cash>=0||S.year<=S.money.bankruptUntilYear)return{ok:false};const amount=-S.money.cash;S.money.bankruptUntilYear=S.year+7;S.money.creditScore=Math.min(S.money.creditScore,410);walletMove(S,amount,'Cash shortfall relief, seven-year new-credit block','bank');S.money.reliefHistory??=[];const receipt={id:nextId(S,'relief'),amount,country:S.country,year:S.year,creditBlockedUntilYear:S.money.bankruptUntilYear};S.money.reliefHistory.push(receipt);recordJournal(S,'Game relief covered the negative cash balance. All existing debts, assets and legal restrictions remain.','money');return{ok:true,receipt};}

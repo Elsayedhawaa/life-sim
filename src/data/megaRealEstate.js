@@ -613,7 +613,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "landscaped_streets",
         "security"
       ],
-      "tag": "Early West Cairo residential development. 1994-era prices are modeled; plot servicing, utilities and delivery vary by phase."
+      "tag": "Early West Cairo residential development. 1994-era prices are estimated; plot servicing, utilities and delivery vary by phase."
     },
     {
       "id": "egy_virginia_beach",
@@ -632,7 +632,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "beach_access",
         "seasonal_services"
       ],
-      "tag": "Early North Coast holiday development in TMG\u2019s 1986\u20131994 expansion; seasonal services and exact phase pricing are modeled."
+      "tag": "Early North Coast holiday development in TMG\u2019s 1986\u20131994 expansion; seasonal services and exact phase pricing are estimated."
     },
     {
       "id": "egy_may_fair",
@@ -650,7 +650,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "low_density_residential",
         "local_services"
       ],
-      "tag": "Early east-Cairo suburban residential project; prices, utility connections and delivery timing are modeled."
+      "tag": "Early east-Cairo suburban residential project; prices, utility connections and delivery timing are estimated."
     },
     {
       "id": "egy_marassi",
@@ -775,7 +775,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "clubhouse"
       ],
-      "tag": "SODIC\u2019s first Beverly Hills development launched in 1997; early phases are modeled separately from later West Cairo infrastructure."
+      "tag": "SODIC\u2019s first Beverly Hills development launched in 1997; early phases are estimated separately from later West Cairo infrastructure."
     },
     {
       "id": "egy_villette",
@@ -1287,7 +1287,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "airport",
         "schools"
       ],
-      "tag": "Historical entry prices are a modeled 1994 estimate, not a verified price list. The development began in 1989; amenity availability is phased by the historical simulation."
+      "tag": "Historical entry prices are an approximate 1994 estimate, not a verified price list. The development began in 1989; amenity availability is phased by the historical simulation."
     },
     {
       "id": "egy_owest",
