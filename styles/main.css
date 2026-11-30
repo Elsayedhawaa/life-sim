@@ -235,11 +235,28 @@ body {
 }
 
 .vital-track {
-  height: 6px;
+  position: relative;
+  height: 7px;
   background: var(--bg-subtle);
   border-radius: 99px;
+  border: 1px solid var(--line-soft);
   overflow: hidden;
 }
+/* v366 — a hairline at the midpoint. Four bars floating with no shared
+   reference read as decoration; with a 50% tick a 55% bar plainly sits just
+   past halfway. It marks the middle of the scale, never a target: nothing in
+   the game says 50% is good. */
+.vital-track::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(20, 20, 19, 0.22);
+  pointer-events: none;
+}
+#app[data-theme="dark"] .vital-track::after { background: rgba(255, 255, 255, 0.22); }
 
 .vital-fill {
   height: 100%;
@@ -909,7 +926,7 @@ body {
   color: var(--ink-secondary);
 }
 .skip-receipt .sr-arrow { display: inline-flex; color: var(--brand-terracotta); }
-.skip-receipt .sr-span { font-weight: 800; color: var(--ink-primary); }
+.skip-receipt .sr-span { font-weight: 800; color: var(--ink-main); }
 .skip-receipt .sr-stop::before { content: "·"; margin-right: 6px; opacity: 0.55; }
 .skip-receipt .sr-pacing {
   margin-left: auto;
@@ -1028,40 +1045,56 @@ html.nl-open, html.nl-open body { overflow: hidden; }
 }
 
 /* ---------- SUB-TAB BAR & CATALOG FILTERS ---------- */
+/* v366 — the sub-tab row is a paper tab strip, not a panel of buttons.
+   It used to be a cream box holding six boxed pills that wrapped onto two
+   rows on a phone and read as flat buttons under the painted tiles. Now: no
+   panel, one hairline baseline, tabs that scroll sideways in a single row and
+   an underline for the one you are on. The era themes keep their accent on
+   that underline instead of filling the tab. */
 .subtab-bar {
+  position: relative; /* v366: so the active tab's offsetLeft is measured inside the strip */
   display: flex;
+  /* v366: wrap, not sideways scroll. Lifestyle has six long labels that cannot
+     fit one 390px row; scrolling hid the first two behind the active one and cut
+     a label mid-word at the edge. Two rows show every tab. */
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 0 2px;
   margin-bottom: 14px;
-  padding: 5px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
 }
+.subtab-bar::-webkit-scrollbar { display: none; }
 
 .subtab-pill {
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
+  padding: 8px 10px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   background: transparent;
   color: var(--ink-secondary);
   font-family: inherit;
   font-size: 0.79rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: color 0.12s ease, border-color 0.12s ease;
 }
 
 .subtab-pill:hover {
-  background: rgba(255, 254, 250, 0.65);
+  background: transparent;
   color: var(--ink-main);
 }
 
 .subtab-pill.active {
-  background: var(--bg-card);
-  border-color: var(--line-strong);
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--brand-terracotta, #C84B31);
   color: var(--ink-main);
-  box-shadow: var(--shadow-btn);
+  box-shadow: none;
 }
 
 .catalog-filter-bar {
@@ -1350,7 +1383,7 @@ html.nl-open, html.nl-open body { overflow: hidden; }
 #app.era-1960s .subtab-pill.active, #app.era-1970s .subtab-pill.active,
 #app.era-1980s .subtab-pill.active, #app.era-1990s .subtab-pill.active,
 #app.era-2000s .subtab-pill.active, #app.era-2010s .subtab-pill.active,
-#app.era-2020s .subtab-pill.active { background: var(--era-accent); border-color: var(--era-accent); color: #FFFFFF; }
+#app.era-2020s .subtab-pill.active { background: transparent; border-color: transparent; border-bottom-color: var(--era-accent); color: var(--ink-main); }
 
 /* Banner treatment: pre-1980 is sepia and muted, the 80s/90s are warm,
    the 2020s are crisp with no filter at all. */
@@ -1450,7 +1483,9 @@ html[data-theme="dark"],
 
 /* The active sub-tab pill sits on the era accent: in dark mode the pill
    text is dark ink, which reads 5.8–12.0:1 on every dark era accent. */
-#app[data-theme="dark"] .subtab-pill.active { color: #171512; }
+/* v366: the active tab is an underline now, not a filled era pill, so dark ink
+   on a dark strip made the label vanish. Dark keeps the light ink. */
+#app[data-theme="dark"] .subtab-pill.active { color: var(--ink-main); }
 
 /* --- Theme toggle: segmented Light / Dark control in the header. --- */
 .theme-toggle {
@@ -1603,7 +1638,8 @@ html[data-theme="dark"] .toast-banner { background: #0F0D0B; color: var(--ink-ma
 .gz-name { font-family: var(--font-display); font-weight: 900; font-size: 2rem; text-align: center; letter-spacing: 0.02em; line-height: 1.1; margin: 2px 0 4px; }
 .gz-rule { border-top: 1px solid var(--line-strong); border-bottom: 3px double var(--line-strong); height: 5px; margin-bottom: 8px; }
 .gz-close { position: absolute; top: 6px; right: 8px; }
-.gz-kicker { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-secondary); margin: 2px 0 4px; }
+.gz-kicker { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-secondary); margin: 0; text-align: center; }
+.gz-band { border-bottom: 1px solid var(--line-strong); padding: 3px 0 5px; margin: 0 0 8px; }
 .gz-headline { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.25; margin: 2px 0 6px; }
 .gz-briefs { columns: 2; column-gap: 24px; font-size: 0.88rem; }
 .gz-briefs .trc-story-line { break-inside: avoid; }
@@ -1897,7 +1933,7 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--bg-card);
-  color: var(--ink-primary);
+  color: var(--ink-main);
   font-size: 1.2rem; font-weight: 800; line-height: 1;
   cursor: pointer;
   min-height: 44px;

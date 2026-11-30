@@ -528,6 +528,21 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
   `;
 
   for(const panel of root.querySelectorAll('details[data-panel]'))if(openPanels.includes(panel.dataset.panel))panel.open=true;
+  /* v366: the sub-tab row scrolls sideways in one row, and the tab you are on
+     can sit off the right edge (Lifestyle's sixth tab did). Nudge the strip so
+     the active tab is in view; only when it is actually out of view, so it
+     never fights the player's own scroll. */
+  const nudgeSubtabs = () => {
+    for (const bar of root.querySelectorAll('.subtab-bar')) {
+      const act = bar.querySelector('.subtab-pill.active');
+      if (!act || !bar.clientWidth) continue; /* not laid out yet: the timeout below retries */
+      const l = act.offsetLeft, r = l + act.offsetWidth;
+      if (l < bar.scrollLeft || r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = l;
+    }
+  };
+  requestAnimationFrame(nudgeSubtabs);
+  setTimeout(nudgeSubtabs, 90); /* after fonts settle: the first pass can run before layout */
+
   if (preserveFilterKey) {
     const inp = root.querySelector(`[data-filter="${preserveFilterKey}"]`);
     if (inp && inp.tagName === 'INPUT') {

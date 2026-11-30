@@ -271,7 +271,12 @@ export function renderTurnResultCardHtml(S, uiState) {
         <div class="gz-rule" aria-hidden="true"></div>
       </header>
       <button type="button" class="trc-close gz-close" data-action="dismiss-turn-result" aria-label="Dismiss">×</button>
-      <div class="gz-kicker">${esc(r.title)}</div>
+      ${/* v366 — the dateline band. The skip line used to float under the
+            masthead rule like a stray caption (on a phone it read as a loading
+            skeleton). It now sits in its own ruled band, centred in small caps,
+            the way a paper prints "1 month later" under the masthead. The text
+            is unchanged and still comes from the record. */ ''}
+      <div class="gz-band"><div class="gz-kicker">${esc(r.title)}</div></div>
       ${headline ? `<h3 class="gz-headline">${esc(headline)}</h3>` : ''}
       ${briefs.length ? `<div class="gz-briefs">${briefs.map(t => `<div class="trc-story-line">${esc(countryLevelNarrative(t, S))}</div>`).join('')}</div>` : ''}
       ${marketsBit}
