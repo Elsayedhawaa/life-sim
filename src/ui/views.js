@@ -5493,7 +5493,7 @@ export function renderTheDeskHtml(S) {
   return `
     <div class="dsk-box">
       <div class="dsk-head">
-        <h3>${icon('work', 18)} The Desk</h3>
+        <h3>${icon('work', 18)} My Job</h3>
         ${promoLines.length ? `<span class="muted">${promoLines.length} promotion${promoLines.length > 1 ? 's' : ''} on record at ${esc(firm)}</span>` : ''}
       </div>
       <div class="dsk-scene">

@@ -23,7 +23,7 @@ const mk = (employer = 'Nile Trading Co.') => {
 {
   const s = mk();
   const html = renderTheDeskHtml(s);
-  assert.ok(html.includes('The Desk'), 'desk heading');
+  assert.ok(html.includes('My Job'), 'desk heading');
   assert.ok(html.includes('<h2 class="dsk-role">Senior Analyst</h2>'), 'nameplate role');
   assert.ok(html.includes('<span class="dsk-firm">Nile Trading Co.</span>'), 'nameplate firm');
   assert.ok(html.includes('dsk-scene'), 'drawn desk');
