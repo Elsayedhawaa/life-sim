@@ -2855,22 +2855,23 @@ function jobReqIcon(state) {
    figures for fee and validity, a Requirements list with green or red rows, and the button. Facts, fees and lock reasons are the engine's own. */
 /* v398: "a" or "an" by first letter of the degree name (an engineering degree, a law degree). */
 function withArticle(w) { const t = String(w || ''); return (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t; }
-function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn }) {
+function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn, icon, chip: chipOver, note, actions }) {
   const ink = 'color:#141413', sub = 'color:#524C43', lab = `font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${sub}`;
   const state = held ? 'met' : lock ? 'blocked' : 'missing';
-  const chip = held ? ['#2F6B4F', heldText] : lock ? ['#B03A2E', 'LOCKED'] : ['#2F6B4F', 'OPEN'];
+  const chip = chipOver || (held ? ['#2F6B4F', heldText] : lock ? ['#B03A2E', 'LOCKED'] : ['#2F6B4F', 'OPEN']);
   const reqRows = reqs.map(r => `<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12)">${jobReqIcon(r.met ? 'met' : 'blocked')}<div style="${ink};font-size:0.8rem;font-weight:600">${esc(r.text)}</div></div>`).join('');
   const fig = ([l, v]) => `<div><div style="${lab}">${l}</div><div class="mono" style="${ink};font-weight:800;font-size:0.88rem">${v}</div></div>`;
   return `<div class="item-row exam-card" style="display:block;margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%">
     <div class="item-row-main" style="display:block">
       <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between">
-        <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${jobReqIcon(state)}<div style="min-width:0"><div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.2">${esc(title)}</div><div style="${sub};font-size:0.78rem;line-height:1.35">${facts}</div></div></div>
+        <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${icon || jobReqIcon(state)}<div style="min-width:0"><div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.2">${esc(title)}</div><div style="${sub};font-size:0.78rem;line-height:1.35">${facts}</div></div></div>
         <span style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;border:1.4px solid ${chip[0]};color:${chip[0]};white-space:nowrap">${esc(chip[1])}</span>
       </div>
       ${figs.length ? `<div style="display:grid;grid-template-columns:repeat(${figs.length},1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14)">${figs.map(fig).join('')}</div>` : ''}
+      ${note ? `<div style="padding-top:8px;font-size:0.8rem;color:#524C43">${note}</div>` : ''}
       ${reqs.length ? `<details><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${reqRows}</details>` : ''}
     </div>
-    ${btn ? `<div style="padding-top:10px;text-align:right">${btn}</div>` : ''}
+    ${actions ? `<div style="padding-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">${actions}</div>` : btn ? `<div style="padding-top:10px;text-align:right">${btn}</div>` : ''}
   </div>`;
 }
 /* v398 REGION NAMES. DESIGN CALL (mine, from common knowledge, no source fetched): the data names Talabat and Careem, which are Gulf and Egypt
@@ -4254,16 +4255,17 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
           ${rentalUnits.map(h => {
             const quote = rentalMoveInQuote(S, h);
             const rCost = quote.monthlyRent;
-            return `
-              <div class="item-row">
-                <div class="item-row-main">
-                  <strong>Lease: ${esc(h.name)} (${h.rooms} rooms)</strong>
-                  <span>Rent: <strong class="mono">${esc(formatMoney(rCost, S.country))}/mo</strong>, billed from the next monthly turn.</span>
-                  <span>Move-in fee: ${esc(formatMoney(quote.moveInFee, S.country))}, non-refundable. Deposit: ${esc(formatMoney(quote.deposit,S.country))}, refundable on moving. Keep one month's rent in cash. Required: ${esc(formatMoney(quote.cashRequired, S.country))}.</span>
-                </div>
-                <button class="btn btn-sm" data-action="rent-home" data-id="${h.id}">Sign Lease</button>
-              </div>
-            `;
+            /* v403 LISTING CARD (rental). DESIGN CALL (mine): same cream card; rent, move-in fee and deposit as figures, the engine's own
+               sentence about what is refundable under them, and a chip for whether your cash covers the required amount. Sign Lease unchanged. */
+            const enough = S.money.cash >= quote.cashRequired;
+            return examCardHtml({
+              title: `Lease: ${h.name} (${h.rooms} rooms)`,
+              facts: 'Billed from the next monthly turn.',
+              figs: [['RENT / MO', `<span class="mono" style="color:#141413">${esc(formatMoney(rCost, S.country))}</span>`], ['MOVE-IN FEE', `<span class="mono" style="color:#141413">${esc(formatMoney(quote.moveInFee, S.country))}</span>`], ['DEPOSIT', `<span class="mono" style="color:#141413">${esc(formatMoney(quote.deposit, S.country))}</span>`]],
+              reqs: [], chip: enough ? ['#2F6B4F', 'CASH OK'] : ['#8A5E12', 'NEED CASH'],
+              note: `The move-in fee is non-refundable. The deposit is refundable on moving. Keep one month's rent in cash. Required: ${esc(formatMoney(quote.cashRequired, S.country))}.`,
+              btn: `<button class="btn btn-sm" data-action="rent-home" data-id="${h.id}">Sign Lease</button>`,
+            });
           }).join('')}
         </div>
       </div>
@@ -4631,26 +4633,23 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
         const compareKey = `land:${pl.id}`;
         const inCompare = compareKeys.includes(compareKey);
         const saving = (S.goals || []).some(g => g.kind === 'save_property' && g.saveKind === 'land' && g.saveRef === pl.id && !g.done);
-        return `
-          <div class="item-row">
-            <div style="display:flex;align-items:center;gap:10px">
-              ${renderBitlifePropertyShapeSvg('land', 38, '#C84B31', pl.id || pl.name)}
-              <div class="item-row-main">
-                <strong>${esc(pl.name)} (${area} m²)</strong>
-                <span>Zoning: ${esc(pl.zoning || 'residential')} · Deed Price: <strong class="mono">${esc(formatMoney(costPlayer, S.country, true))}</strong></span>
-                <span>Plot area includes the entire deed. Garden and building areas are assigned when you build.</span>
-                ${saving ? `<span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>` : ''}
-              </div>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:5px">
-              <button class="btn btn-sm ${S.money.cash >= costPlayer ? 'btn-primary' : ''}" data-action="buy-land" data-id="${pl.id}" ${(S.player.age >= 18 && S.money.cash >= costPlayer) ? '' : 'disabled'}>Buy Plot</button>
-              ${(S.player.age >= 18 && S.money.cash >= costPlayer) ? '' : lockReason(S.player.age < 18 ? `You must be 18 to buy (you are ${S.player.age})` : 'Not enough cash for the deed price', S.player.age < 18 ? '' : `Need ${formatMoney(costPlayer - S.money.cash, S.country)} more, deed price ${formatMoney(costPlayer, S.country)}`)}
+        /* v403 LISTING CARD (land). DESIGN CALL (mine): cream paper card like the job and gig cards: plot art, name and area, the zoning line,
+           a deed price figure, a chip (CAN BUY or NEED CASH or UNDER 18), the saving note, then the same five buttons and the same lock chip. Prices,
+           words, rules and buttons are the engine's, unchanged. */
+        const canBuyLand = S.player.age >= 18 && S.money.cash >= costPlayer;
+        return examCardHtml({
+          icon: renderBitlifePropertyShapeSvg('land', 40, '#C84B31', pl.id || pl.name),
+          title: `${pl.name} (${area} m²)`,
+          facts: `Zoning: ${esc(pl.zoning || 'residential')}`,
+          figs: [['DEED PRICE', `<span class="mono" style="color:#141413">${esc(formatMoney(costPlayer, S.country, true))}</span>`], ['YOU HOLD', `<span class="mono" style="color:#141413">${esc(formatMoney(S.money.cash, S.country, true))}</span>`]],
+          reqs: [], chip: canBuyLand ? ['#2F6B4F', 'CAN BUY'] : S.player.age < 18 ? ['#B03A2E', 'UNDER 18'] : ['#8A5E12', 'NEED CASH'],
+          note: `Plot area includes the entire deed. Garden and building areas are assigned when you build.${saving ? ' <span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>' : ''}`,
+          actions: `<button class="btn btn-sm ${S.money.cash >= costPlayer ? 'btn-primary' : ''}" data-action="buy-land" data-id="${pl.id}" ${canBuyLand ? '' : 'disabled'}>Buy Plot</button>
+              ${canBuyLand ? '' : lockReason(S.player.age < 18 ? `You must be 18 to buy (you are ${S.player.age})` : 'Not enough cash for the deed price', S.player.age < 18 ? '' : `Need ${formatMoney(costPlayer - S.money.cash, S.country)} more, deed price ${formatMoney(costPlayer, S.country)}`)}
               <button class="btn btn-sm" data-action="save-for-listing" data-kind="land" data-ref="${pl.id}" data-name="${esc(pl.name)}" data-full="${costPlayer}" data-down="${costPlayer}">Save for this</button>
               <button class="btn btn-sm" data-action="save-for-listing" data-kind="land" data-ref="${pl.id}" data-mode="deposit" data-name="${esc(pl.name)}" data-full="${costPlayer}" data-down="${costPlayer}">Set a goal</button>
-              <button class="btn btn-sm ${inCompare ? 'btn-navy' : ''}" data-action="compare-listing" data-kind="land" data-ref="${pl.id}">${inCompare ? '✓ Comparing' : 'Compare'}</button>
-            </div>
-          </div>
-        `;
+              <button class="btn btn-sm ${inCompare ? 'btn-navy' : ''}" data-action="compare-listing" data-kind="land" data-ref="${pl.id}">${inCompare ? '✓ Comparing' : 'Compare'}</button>`,
+        });
       }).join('')}
     </div>
   `;
