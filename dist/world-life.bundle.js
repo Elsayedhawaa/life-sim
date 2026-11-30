@@ -4322,15 +4322,21 @@ ${EU(e)}
       </div>
       ${(e.legal.cases||[]).map(a=>`<p class="muted">Case \xB7 ${b(a.charge)} \xB7 ${a.year} \xB7 ${a.outcome==="dropped"?"Dropped":a.outcome==="convicted"?"Convicted"+(a.lawyer?" (with a lawyer)":""):"Charged, waiting on your decision"}</p>`).join("")}
       ${(e.legal.civilLosses||[]).filter(a=>a.status!=="open").map(a=>`<p>Claim \xB7 ${a.status==="filed"?"Hearing pending \xB7 "+Math.max(0,a.dueAt-e.year*12-e.month)+" mo":a.status==="settled"?"Recovered "+b(h(a.paidLocal,a.paidCountry)):a.status==="waived"?"Waived":"Reviewed \xB7 Collection unavailable"}</p>`).join("")}
-      ${gm.map(a=>{let t=Math.round(C(a.lawyerFeeUsd,"usa",e.country,e.year)),o=rf(e,a.id);return`
+      ${gm.map(a=>{let t=Math.round(C(a.lawyerFeeUsd,"usa",e.country,e.year)),o=rf(e,a.id);return o.available?`
           <div class="item-row">
             <div class="item-row-main">
               <strong>${b(a.label)}</strong>
-              <span>Counsel Retainer: <strong class="mono">${b(h(t,e.country))}</strong> \xB7 ${o.available?"Review 3 mo \xB7 Loss "+b(h(o.amount,e.country)):"No dispute on file"}</span>${o.available?'<span style="display:block" class="text-bad">'+b(o.collectionNote)+(o.collectionAvailable?" \xB7 Frozen "+b(h(o.recoverableLocal,e.country)):"")+"</span>":""}
+              <span>Counsel Retainer: <strong class="mono">${b(h(t,e.country))}</strong> \xB7 Review 3 mo \xB7 Loss ${b(h(o.amount,e.country))}</span><span style="display:block" class="text-bad">${b(o.collectionNote)}${o.collectionAvailable?" \xB7 Frozen "+b(h(o.recoverableLocal,e.country)):""}</span>
             </div>
-            <button class="btn btn-primary btn-sm" data-action="file-lawsuit" data-id="${a.id}" ${e.money.cash>=t&&o.available?"":"disabled"}>${o.collectionAvailable?"File traced-funds claim":"Pay for review"}</button>
-            ${o.available?"":ge("Nothing to file","Your record shows no dispute of this kind.")}
-            ${o.available&&e.money.cash<t?ge("Not enough cash for the retainer",`Need ${b(h(Math.round(t-e.money.cash),e.country))} more`):""}
+            <button class="btn btn-primary btn-sm" data-action="file-lawsuit" data-id="${a.id}" ${e.money.cash>=t?"":"disabled"}>${o.collectionAvailable?"File traced-funds claim":"Pay for review"}</button>
+            ${e.money.cash<t?ge("Not enough cash for the retainer",`Need ${b(h(Math.round(t-e.money.cash),e.country))} more`):""}
+          </div>
+        `:`
+          <div class="item-row">
+            <div class="item-row-main">
+              <strong>${b(a.label)}</strong>
+              <span class="muted">No dispute on file</span>
+            </div>
           </div>
         `}).join("")}
     </div>

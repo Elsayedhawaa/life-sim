@@ -6607,15 +6607,27 @@ function renderCourtsAndCrimeSubtabHtml(S) {
       ${CIVIL_LAWSUITS.map(su => {
         const fee = Math.round(convertCurrency(su.lawyerFeeUsd, 'usa', S.country, S.year));
         const claim=civilClaimQuote(S,su.id);
+        /* v409: a clean record renders a quiet line, not a dead red button and a red
+           error box. The retainer figure goes with them: a price for a dispute that
+           does not exist is noise; it appears when a real recorded loss does. */
+        if (!claim.available) {
+          return `
+          <div class="item-row">
+            <div class="item-row-main">
+              <strong>${esc(su.label)}</strong>
+              <span class="muted">No dispute on file</span>
+            </div>
+          </div>
+        `;
+        }
         return `
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(su.label)}</strong>
-              <span>Counsel Retainer: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong> · ${claim.available?'Review 3 mo · Loss '+esc(formatMoney(claim.amount,S.country)):'No dispute on file'}</span>${claim.available?'<span style="display:block" class="text-bad">'+esc(claim.collectionNote)+(claim.collectionAvailable?' · Frozen '+esc(formatMoney(claim.recoverableLocal,S.country)):'')+'</span>':''}
+              <span>Counsel Retainer: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong> · Review 3 mo · Loss ${esc(formatMoney(claim.amount,S.country))}</span><span style="display:block" class="text-bad">${esc(claim.collectionNote)}${claim.collectionAvailable?' · Frozen '+esc(formatMoney(claim.recoverableLocal,S.country)):''}</span>
             </div>
-            <button class="btn btn-primary btn-sm" data-action="file-lawsuit" data-id="${su.id}" ${S.money.cash >= fee&&claim.available ? '' : 'disabled'}>${claim.collectionAvailable?'File traced-funds claim':'Pay for review'}</button>
-            ${!claim.available ? lockReason('Nothing to file', 'Your record shows no dispute of this kind.') : ''}
-            ${claim.available && S.money.cash < fee ? lockReason('Not enough cash for the retainer', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
+            <button class="btn btn-primary btn-sm" data-action="file-lawsuit" data-id="${su.id}" ${S.money.cash >= fee ? '' : 'disabled'}>${claim.collectionAvailable?'File traced-funds claim':'Pay for review'}</button>
+            ${S.money.cash < fee ? lockReason('Not enough cash for the retainer', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
           </div>
         `;
       }).join('')}
