@@ -2058,13 +2058,25 @@ export function personalLoanGates(S) {
   return null;
 }
 
+/* v381 - one payment formula for the quote and the booking, so the number the
+   Borrow card shows is the number the loan record is booked at. */
+export function loanMonthlyPayment(amt, annualRate, years) {
+  const months = years * 12;
+  const r = annualRate / 12;
+  return Math.max(1, Math.ceil(r === 0 ? amt / months : (amt * r) / (1 - Math.pow(1 + r, -months))));
+}
+/* v381 - the personal-loan rate for this year, moved by any world event active
+   now. takePersonalLoan prices at exactly this rate. */
+export function personalLoanRate(S) {
+  const rates = eraDepositRates(S.country, S.year);
+  return Number((rates.cd1Yr + 0.055 + worldEventEffects(S, S.country).rateShift).toFixed(4));
+}
 function bookLoanAtRate(S, amount, years, annualRate, label) {
   const amt = Math.round(Number(amount));
   if (!Number.isFinite(amt)||amt<=0||amt>Number.MAX_SAFE_INTEGER)return{ok:false,msg:'Invalid finite loan amount.'};
   if(!Number.isInteger(years)||years<1||years>30)return{ok:false,msg:'Choose a whole term from1to30years.'};
   const months = years * 12;
-  const r = annualRate / 12;
-  const monthlyPayment = Math.max(1,Math.ceil(r===0?amt/months:(amt*r)/(1-Math.pow(1+r,-months))));
+  const monthlyPayment = loanMonthlyPayment(amt, annualRate, years);
 
   S.money.loans.push({
     id: nextId(S, 'loan'),
@@ -2085,11 +2097,10 @@ function bookLoanAtRate(S, amount, years, annualRate, label) {
 export function takePersonalLoan(S, amount, years = 3) {
   const gate = personalLoanGates(S);
   if (gate) return { ok: false, msg: gate };
-  const rates = eraDepositRates(S.country, S.year);
   /* v2.15 W4 — a new loan is priced at the rate of its year, moved by
      any world event active now (cheap in 2009, dear in 1981). A loan
      already taken keeps the rate it was booked at. */
-  const annualRate = Number((rates.cd1Yr + 0.055 + worldEventEffects(S, S.country).rateShift).toFixed(4));
+  const annualRate = personalLoanRate(S);
   return bookLoanAtRate(S, amount, years, annualRate, `${S.money.bankName || 'Bank'} Personal Loan`);
 }
 

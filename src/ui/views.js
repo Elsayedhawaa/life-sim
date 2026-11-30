@@ -5,7 +5,7 @@ import { isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblin
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
-import{personalLoanGates,getAutoInsuranceTier,monthlyAutoInsurancePremium}from'../systems/economyEngine.js';
+import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium}from'../systems/economyEngine.js';
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
 import{renderCompliance}from'../systems/companyCompliance.js';
@@ -5187,6 +5187,7 @@ function renderBanksSubtabHtml(S, cObj) {
               <div class="item-row-main">
                 <strong>${esc(prodName)}</strong>
                 <span>Principal: <strong class="mono">${esc(formatMoney(amt, S.country))}</strong> · 36-Month Term</span>
+                <span style="display:block;margin-top:2px">${/* v381 - DESIGN CALL (mine, parent-approved): the quote shows the rate and monthly payment the loan will be booked at, from the same engine functions, so a money commitment names its cost before the tap. */''}About <strong class="mono">${esc(formatMoney(loanMonthlyPayment(amt, personalLoanRate(S), 3), S.country))}</strong>/month at ${(personalLoanRate(S) * 100).toFixed(1)}% a year</span>
               </div>
               <button class="btn btn-sm" data-action="take-loan" data-amt="${amt}" ${(!personalLoanGates(S)) ? '' : 'disabled'}>Borrow</button>
               ${personalLoanGates(S)?lockReason(personalLoanGates(S),''):''}
