@@ -1312,7 +1312,14 @@ function renderStakesDashboardHtml(S) {
 /* v2.9 (B3) — S.goals was written and never shown. The Timeline now renders
    every goal with live progress, plus the Legacy Score while still alive
    (the same score the death summary computes). */
-function goalProgressDetail(S, g) {
+export function goalProgressDetail(S, g) {
+  const r = goalProgressRaw(S, g);
+  /* v399 FIX. A goal that is not done never shows 100%: when the raw figure says 100 but a step is still open (three close bonds but no
+     marriage on the family goal), show the share of steps done instead. */
+  if (!g.done && r.pct >= 100) { const st = goalStageProgress(S, g); const open = st.filter(x => x.state !== 'done').length; if (open && st.length) return { ...r, pct: Math.round(((st.length - open) / st.length) * 100) }; }
+  return r;
+}
+function goalProgressRaw(S, g) {
   const cObj = getCountry(S.country);
   const netWorth = computeNetWorthLocal(S);
   const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
@@ -1335,6 +1342,8 @@ function goalProgressDetail(S, g) {
     if (S.education.highSchoolScore != null) return { pct: Math.round(S.education.highSchoolScore), text: S.education.university ? `Exam score ${S.education.highSchoolScore}%, passed, and you are studying at ${S.education.university.name}` : `Exam score ${S.education.highSchoolScore}%, secondary school is complete` };
     /* Progress is the share of the school years (6 to 18) actually lived: nothing before school starts, never an invented flat figure. */
     if (S.player.age < 6) return { pct: 0, text: 'Not in school yet. It starts at six' };
+    /* v399 FIX: an adult with no exam score no longer reads "Still in school (infancy), age 29 of 18". */
+    if (S.player.age >= 18) return { pct: 90, text: `Secondary exams not taken yet, age ${S.player.age}` };
     return { pct: Math.max(0, Math.min(90, Math.round(((S.player.age - 6) / 12) * 100))), text: `Still in school (${S.education.stage.replace('_', ' ')}), age ${S.player.age} of 18` };
   }
   if (g.id === 'g_income') {
