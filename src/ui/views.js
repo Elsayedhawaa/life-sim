@@ -2600,7 +2600,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
           <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr game budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No tuition in this game pathway'}</span>
 
         </div>
-        <details class="university-programmes"><summary>Explore programmes <span>${programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Game budget, not a fee quote.")}</p></details></details>
+        <details class="university-programmes"><summary>Explore programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Game budget, not a fee quote.")}</p></details></details>
       </article>
     `;
   }).join('');

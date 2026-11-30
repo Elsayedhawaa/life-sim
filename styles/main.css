@@ -3345,3 +3345,11 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .settle-details summary { font-size: 0.82rem; color: var(--ink-secondary); cursor: pointer; }
 .settle-details .settle-list { margin-top: 6px; }
 .settle-note { margin: 0; font-size: 0.74rem; color: var(--ink-muted); }
+
+/* v378 - DARK FIX (played QA, 390px): the university card keeps its light
+   stock (background #fff, hardcoded) in both themes, but its budget line
+   inherited the Dark theme's pale secondary ink and read at about 1.6:1 on
+   white. Same rule as the desk/passbook/ticket surfaces: a surface that stays
+   light gets explicit ink. Light theme values are unchanged. GAME DESIGN
+   (mine, unsourced). */
+.edu-university > .item-row-main > span { color: #524C43; }
