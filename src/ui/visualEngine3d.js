@@ -1595,7 +1595,7 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
   const n = (h % 3) - 1; /* -1/0/1 nudge for roof height */
   const ink = '#18181B';
   const isSport = body === 'coupe' || car?.class === 'hyper' || car?.class === 'sport';
-  let bodyPath, glassPath, extra = '';
+  let bodyPath, glassPath, extra = '', rearX = 17; /* tail-light anchor: the body's actual rear edge */
   if (body === 'suv') {
     bodyPath = h % 2 === 0
       ? `M18,62 L24,42 L48,${24 + n} L132,${24 + n} L152,43 L178,46 L182,64 L18,64 Z`
@@ -1615,6 +1615,7 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
   } else if (body === 'minivan') {
     /* high long roof, short hood */
     bodyPath = `M20,64 L22,40 L40,${26 + n} L150,${26 + n} L172,44 L182,47 L184,64 Z`;
+    rearX = 21;
     glassPath = `M46,${30 + n} L146,${30 + n} L160,43 L36,43 Z`;
     /* sliding-door seam */
     extra = `<line x1="100" y1="${30 + n}" x2="100" y2="64" stroke="${ink}" stroke-width="1.1"/>`;
@@ -1632,6 +1633,7 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
   } else if (body === 'hatch' || body === 'hatchback') {
     /* short body, steep sloped rear, no trunk deck */
     bodyPath = `M31,64 L33,46 L46,34 L66,${28 + n} L124,${28 + n} L152,44 L180,47 L184,64 Z`;
+    rearX = 32;
     glassPath = `M52,37 L68,${32 + n} L122,${32 + n} L140,44 L48,42 Z`;
   } else if (body === 'cabrio' || body === 'convertible' || body === 'roadster') {
     /* no roof: low belt line, small windshield glass only */
@@ -1673,7 +1675,7 @@ export function renderCarShowroomSvg(car, paintHex = '#1D3557', width = 200) {
       <path d="${bodyPath}" fill="${paintHex}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
       <path d="${glassPath}" fill="#BAE6FD" stroke="${ink}" stroke-width="1.4"/>
       <rect x="174" y="49" width="8" height="4.5" rx="1.5" fill="#FEF08A" stroke="${ink}" stroke-width="1"/>
-      <rect x="17" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1"/>
+      <rect x="${rearX}" y="48" width="6" height="4.5" rx="1" fill="#DC2626" stroke="${ink}" stroke-width="1"/>
       ${renderWheel(52)}
       ${renderWheel(148)}
     </svg>

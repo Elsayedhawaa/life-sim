@@ -17,6 +17,19 @@ function freshLife() {
 }
 function stepMonth(S) { S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } }
 
+// The tick hands the next car_breakdown scene to the player (queue or active).
+function playedBreakdownScene(S) {
+  for (let i = 0; i < 12 * 30; i++) {
+    S.sceneQueue = []; S.activeScene = null;
+    tickMegaSystemsMonthly(S);
+    const sc = (S.sceneQueue || []).find(x => x && x.key === 'car_breakdown')
+      || (S.activeScene?.key === 'car_breakdown' ? S.activeScene : null);
+    if (sc) { S.sceneQueue = []; S.activeScene = sc; return sc; }
+    stepMonth(S);
+  }
+  return null;
+}
+
 // 1. The real monthly loop queues the breakdown scene on its own.
 {
   const S = freshLife();
@@ -35,15 +48,7 @@ function stepMonth(S) { S.month += 1; if (S.month > 12) { S.month = 1; S.year +=
 {
   // Repair properly: pays, condition rises, ledger records it.
   const S = freshLife();
-  for (let i = 0; i < 12 * 30; i++) {
-    S.sceneQueue = []; S.activeScene = null;
-    tickMegaSystemsMonthly(S);
-    const sc = (S.sceneQueue || []).find(x => x && x.key === 'car_breakdown')
-      || (S.activeScene?.key === 'car_breakdown' ? S.activeScene : null);
-    if (sc) { S.sceneQueue = []; S.activeScene = sc; break; }
-    stepMonth(S);
-  }
-  assert.equal(S.activeScene?.key, 'car_breakdown', 'tick must hand a breakdown scene to the player');
+  assert.ok(playedBreakdownScene(S), 'tick must hand a breakdown scene to the player');
   const car = S.cars[0];
   const cash0 = S.money.cash, cond0 = car.condition;
   resolveActiveSceneChoice(S, 0);
@@ -53,19 +58,24 @@ function stepMonth(S) { S.month += 1; if (S.month > 12) { S.month = 1; S.year +=
   assert.equal(S.activeScene, null, 'scene is consumed');
 }
 {
+  // Patch cheaply: 40% of the repair, no condition rise, patched flag set for 6 months.
+  const S = freshLife();
+  assert.ok(playedBreakdownScene(S));
+  const car = S.cars[0];
+  const cash0 = S.money.cash, cond0 = car.condition;
+  resolveActiveSceneChoice(S, 1);
+  assert.ok(S.money.cash < cash0, 'the patch still costs money');
+  assert.ok(cash0 - S.money.cash < 300, 'the patch is cheaper than a proper repair');
+  assert.equal(car.condition, cond0, 'a cheap patch does not raise condition');
+  assert.ok(car.patchedUntil > S.year * 12 + S.month, 'patched flag carries the next 6 months');
+  assert.equal(S.activeScene, null);
+}
+{
   // Leave it in the drive: free, stress +2, car commute cleared.
   const S = freshLife();
   S.player.vitals.stress = 10;
   S.career.job = { title: 'Tester', commute: { mode: 'car' } };
-  for (let i = 0; i < 12 * 30; i++) {
-    S.sceneQueue = []; S.activeScene = null;
-    tickMegaSystemsMonthly(S);
-    const sc = (S.sceneQueue || []).find(x => x && x.key === 'car_breakdown')
-      || (S.activeScene?.key === 'car_breakdown' ? S.activeScene : null);
-    if (sc) { S.sceneQueue = []; S.activeScene = sc; break; }
-    stepMonth(S);
-  }
-  assert.equal(S.activeScene?.key, 'car_breakdown');
+  assert.ok(playedBreakdownScene(S));
   const cash0 = S.money.cash;
   resolveActiveSceneChoice(S, 2);
   assert.equal(S.money.cash, cash0, 'leaving the car costs nothing');

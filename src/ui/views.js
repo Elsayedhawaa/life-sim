@@ -111,7 +111,7 @@ import {
   CARS_MEGA_CATALOG, carSoldInCountry,
   SHOP_MEGA_CATALOG,
   BNPL_PROVIDERS,
-  CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence,
+  CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence, carInsuranceHistoryLine,
   CAR_LICENCE_RULES,
 } from '../data/megaCarsAndShop.js';
 import {
@@ -5707,6 +5707,7 @@ export function renderCarInsuranceHtml(S) {
     compreh: 'Others, and your own crash damage - you pay the first 15% of a repair.',
     compreh_pl: 'Others, and your own crash damage with extras - you pay the first 15% of a repair.'
   };
+  const historyLine = carInsuranceHistoryLine(S.country);
   const loadNote = factor > 1 && cars.length
     ? `<div style="font-size:0.78rem;${sub};margin-top:6px">Your premium is loaded x${factor.toFixed(2)} right now${S.player.age < 30 ? ' (young driver)' : ''}${(S.carCrashes || []).some(c => c.insured) ? ' (a recent insured crash)' : ''}. It comes down with age and a clean record.</div>`
     : '';
@@ -5716,6 +5717,7 @@ export function renderCarInsuranceHtml(S) {
       <div style="font-size:0.82rem;${sub}">${esc(CAR_INSURANCE_TIERS[tier]?.label || 'No insurance')}${cars.length && premium > 0 ? ` · <strong class="mono" style="${ink}">${cur(premium)}/mo</strong>` : ''}</div>
     </div>
     <div style="font-size:0.82rem;${sub};margin-top:4px">What it pays: ${esc(pays[tier] || pays.none)}</div>
+    ${historyLine ? `<div style="font-size:0.74rem;${sub};margin-top:3px">${esc(historyLine)}</div>` : ''}
     ${law.mandatory && tier === 'none' ? `<div style="font-size:0.8rem;color:#8C2F39;margin-top:4px">${esc(carInsuranceLawSentence(S.country))} Driving uninsured is illegal here.</div>` : ''}
     ${loadNote}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
