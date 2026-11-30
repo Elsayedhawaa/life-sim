@@ -2550,3 +2550,23 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
   /* the 44-char MRZ line shrinks to fit instead of scrolling out of frame */
   .passport-spread .ps-mrz { font-size: 0.6rem !important; letter-spacing: 0.04em !important; }
 }
+
+/* ==== W132: The Garage — owned cars as bays on a drawn floor ====
+   One bay per car the record holds; asphalt floor with a painted parking
+   line, a plate-style name tag, recorded facts only. Phone-first: bays
+   stack under 480px. */
+.grg-box { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.grg-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.grg-head h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; }
+.grg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.grg-bay { margin: 0; border: 1.5px solid rgba(20,20,19,0.28); border-radius: 12px; overflow: hidden; background: #F7F3EA; }
+.grg-floor { background: linear-gradient(180deg, #E7E2D6 0%, #D9D3C4 100%); border-bottom: 3px solid #B9B2A0; display: flex; justify-content: center; padding: 8px 6px 2px; position: relative; }
+.grg-floor::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 0; border-bottom: 2px dashed rgba(255,255,255,0.85); }
+.grg-bay figcaption { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.grg-plate { display: inline-block; align-self: flex-start; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; padding: 2px 8px; border: 1.4px solid #141413; border-radius: 4px; background: #FDFBF4; }
+.grg-facts { font-size: 0.78rem; color: #524C43; }
+.grg-line { font-size: 0.8rem; font-style: italic; color: #6B6459; border-top: 1px dashed rgba(20,20,19,0.18); padding-top: 5px; }
+.grg-actions { margin-top: 2px; }
+@media (max-width: 480px) {
+  .grg-grid { grid-template-columns: 1fr; }
+}

@@ -5007,6 +5007,52 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
   `;
 }
 
+/* ==== W132 — The Garage ====================================================
+   The showroom's owned-car list becomes a drawn garage: one bay per car the
+   record shows the player owns. Every fact on a bay is from the car record
+   (name, trim, colour, boughtYear, condition, resale value, upkeep); the
+   italic line is the verbatim journal entry from the purchase, printed only
+   while the 350-line journal still holds it — never invented. Two cars with
+   the same recorded name both match the newest matching line (the line
+   names the car, not the bay) — accepted and disclosed. No cars: the whole
+   garage stays out (today's behaviour); an empty garage claims nothing. */
+export function renderGarageHtml(S) {
+  const cars = S.cars || [];
+  if (!cars.length) return '';
+  const journalLineFor = (c) => {
+    const e = (S.journal || []).find(en => en && typeof en.text === 'string'
+      && (/^Drove out of the showroom/.test(en.text) || /^Picked up the keys/.test(en.text))
+      && en.text.includes(c.name));
+    return e ? e.text : null;
+  };
+  return `
+    <div class="grg-box">
+      <div class="grg-head">
+        <h3>${icon('car', 18)} The Garage</h3>
+        <span class="muted">${cars.length} car${cars.length > 1 ? 's' : ''}</span>
+      </div>
+      <div class="grg-grid">
+        ${cars.map(c => {
+          const line = journalLineFor(c);
+          const facts = [c.boughtYear, c.trimLabel, Number.isFinite(c.condition) ? `Condition ${c.condition}%` : null]
+            .filter(v => v !== null && v !== undefined && v !== '').join(' · ');
+          return `
+          <figure class="grg-bay">
+            <div class="grg-floor">${renderCarShowroomSvg(c, c.colorHex || '#1D3557', 150)}</div>
+            <figcaption>
+              <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
+              ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
+              <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(c.valueLocal, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
+              <span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
+            </figcaption>
+          </figure>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
 /* ============================================================================
    TAB 6: LIFESTYLE (3D Car Showroom 1,111 Models | Shop 1,293 Items | 102 Trips + Hajj/Umrah | Medical & IVF | Courts & Crime)
    ========================================================================== */
@@ -5298,23 +5344,7 @@ function renderCarShowroomSubtabHtml(S, uiState) {
         </div>
       </div>
 
-      ${S.cars.length > 0 ? `
-        <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
-          <strong style="font-size:0.84rem;color:var(--brand-emerald)">Your Garage (${S.cars.length}):</strong>
-          ${S.cars.map(c => `
-            <div class="item-row">
-              <div style="display:flex;align-items:center;gap:10px">
-                ${renderCarShowroomSvg(c, c.colorHex || '#1D3557', 96)}
-                <div class="item-row-main">
-                  <strong>${esc(c.colorName || '')} ${esc(c.name)}</strong>
-                  <span>Resale: <strong class="mono">${esc(formatMoney(c.valueLocal, S.country))}</strong> · Upkeep: ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
-                </div>
-              </div>
-              <button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
+      ${renderGarageHtml(S)}
 
       <div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search Toyota, Mercedes, BMW, Porsche, BYD, Ferrari, Nissan..." value="${esc(uiState.carQuery || '')}">
