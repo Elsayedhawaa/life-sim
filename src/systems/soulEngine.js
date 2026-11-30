@@ -660,16 +660,16 @@ function npcMove(S, person) {
     const dest = npcPick(S, dests);
     if (!dest) return;
     const dCountry = getCountry(dest);
-    const reason = spouseAbroad ? 'to join their spouse' : npcPick(S, ['a job offer', 'lower living costs', 'a fresh start', "their company's transfer"]);
+    const reason = spouseAbroad ? 'to join their spouse' : npcPick(S, ['a job offer', 'lower living costs', 'a fresh start', 'a company transfer']);
     npcRelocateMoney(S, person, fromCountry, dest);
     person.residenceCountry = dest;
     person.city = npcPick(S, dCountry.cities) || dCountry.cities[0];
-    recordJournal(S, `Your ${kin} ${person.firstName} moved to ${dCountry.name}, ${reason}, after their work visa came through.`, 'relationship');
+    recordJournal(S, spouseAbroad ? `Your ${kin} ${person.firstName} moved to ${dCountry.name} to join ${person.gender === 'f' ? 'her' : 'his'} spouse after a work visa came through.` : `Your ${kin} ${person.firstName} moved to ${dCountry.name} after a work visa came through. The reason was ${reason}.`, 'relationship');
   } else {
     const cities = getCountry(fromCountry).cities.filter(c => c !== fromCity);
     if (!cities.length) return;
     const toCity = npcPick(S, cities);
-    const reason = npcPick(S, ['a bigger place', 'to be closer to family', 'a shorter commute', 'a fresh start']);
+    const reason = npcPick(S, ['to find a bigger place', 'to be closer to family', 'to shorten the commute', 'for a fresh start']);
     person.city = toCity;
     recordJournal(S, `Your ${kin} ${person.firstName} moved to another city in ${getCountry(fromCountry).name}, ${reason}.`, 'relationship'); /* the journal keeps places at country level, so naming the two cities read "from Egypt to Egypt" */
   }

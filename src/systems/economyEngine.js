@@ -746,12 +746,14 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
      does not exempt the player here (the car is still uninsured — game
      call, keeps the rule readable). */
   const insLaw = carInsuranceLaw(S.country, S.year);
-  if (insLaw.mandatory && (S.cars || []).length > 0 && getAutoInsuranceTier(S) === 'none' && chance(S, 0.04)) {
+  /* v389a design call: at most one uninsured-driving checkpoint fine per calendar year (was a 4% monthly roll, 25+ per life). */
+  if (insLaw.mandatory && (S.cars || []).length > 0 && getAutoInsuranceTier(S) === 'none' && S.lastUninsuredFineYear !== S.year && chance(S, 0.04)) {
+    S.lastUninsuredFineYear = S.year;
     const fine = Math.max(1, Math.round(eraUsdCost(insLaw.fineUsd2026, S.country, S.year)));
     d -= fine;
     summary.autoIns += fine;
     S.autoInsFined = true;
-    recordJournal(S, `Traffic checkpoint: fined ${formatMoney(fine, S.country)} for driving uninsured. ${carInsuranceLawSentence(S.country)}`, 'money');
+    recordJournalCapped(S, 'uninsured_fine', [`Traffic checkpoint: fined ${formatMoney(fine, S.country)} for driving uninsured. ${carInsuranceLawSentence(S.country)}`, `Stopped at a checkpoint again, uninsured. Fined ${formatMoney(fine, S.country)}.`, `Another uninsured-driving fine: ${formatMoney(fine, S.country)}. The car is still not covered.`], 'money', 3);
   }
   if (S.pets && S.pets.length > 0) {
     const petCost = S.pets.reduce((sum, pt) => sum + Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), 0);
@@ -1202,7 +1204,7 @@ export function settleHouseholdMonth(S) {
       netDelta += addIncome(ub.monthlyBenefit, `Unemployment benefit (${ub.monthsLeft} month(s) left)`);
       ub.monthsLeft -= 1;
       if (ub.monthsLeft <= 0) {
-        recordJournal(S, `Your unemployment benefit has ended. There are no further monthly payments.`, 'money');
+        recordJournalCapped(S, 'benefit_ended', [`Your unemployment benefit has ended. There are no further monthly payments.`, `The benefit payments stopped. This spell of unemployment is no longer covered.`, `Your last benefit payment came in. After this, nothing.`], 'money', 3);
         S.career.unemployment = null;
       }
     }

@@ -22,7 +22,7 @@ import {recordCivilLoss} from '../systems/civilClaims.js';
    ========================================================================== */
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
-import { recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
+import { recordJournalCapped, recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraUsdCost, eraSalary, convertCurrency } from '../data/economy.js';
 /* Medical and dental care is a service, so it follows local wages, not the basket of goods. Event prices are written as US-dollar amounts at US prices; this scales one by how this country's market pays compared with the USA's (the USA is unchanged). GAME DESIGN, not a real-world price level. */
@@ -424,7 +424,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-5));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
-              recordJournal(st, `You could not pay the dentist, so you lived on painkillers and hoped the tooth would settle.`, 'money');
+              recordJournalCapped(st, 'painkillers', [`You could not pay the dentist, so you lived on painkillers and hoped the tooth would settle.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'money', 3);
             },
           },
         ],
@@ -2735,7 +2735,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              recordJournal(st, `You lived on painkillers for a week, hoping the toothache would pass. It did not.`, 'health');
+              recordJournalCapped(st, 'painkillers', [`You lived on painkillers for a week, hoping the toothache would pass. It did not.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
             },
           },
           {
@@ -3532,7 +3532,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Get a knee support and painkillers', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
-              recordJournal(st, `You bought a knee support and painkillers for ${formatMoney(A, S.country)} and carried on.`, 'health');
+              recordJournalCapped(st, 'painkillers', [`You bought a knee support and painkillers for ${formatMoney(A, S.country)} and carried on.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
             },
           },
           {
@@ -5022,7 +5022,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Take painkillers every morning', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
-              recordJournal(st, `You took painkillers every morning for ${formatMoney(A, S.country)} a month, and carried on.`, 'health');
+              recordJournalCapped(st, 'painkillers', [`You took painkillers every morning for ${formatMoney(A, S.country)} a month, and carried on.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
             },
           },
           {

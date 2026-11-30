@@ -15,7 +15,7 @@ import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from '../systems/
 
 import { chance, clamp, pick, rand, randInt } from '../core/rng.js';
 import { pickFirstName } from '../data/names.js';
-import { recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
+import { recordJournalCapped, recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
 import { rememberDeed } from '../systems/soulEngine.js';
@@ -1136,7 +1136,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               walletMove(st, -cost(st, 30), 'Painkillers for a toothache', 'money');
               st.player.vitals.health = clamp(st.player.vitals.health - 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
-              recordJournal(st, `You tried to wait out a bad toothache with painkillers. It did not settle.`, 'life');
+              recordJournalCapped(st, 'painkillers', [`You tried to wait out a bad toothache with painkillers. It did not settle.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'life', 3);
           } },
         ],
       };

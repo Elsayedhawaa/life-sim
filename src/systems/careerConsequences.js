@@ -49,7 +49,7 @@
    ========================================================================== */
 
 import { clamp, hashSeed } from '../core/rng.js';
-import { recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
+import { recordJournalCapped, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, noticeAndSeveranceFor, unemploymentBenefitFor, computeMonthlyNetPay, eraLocalCost } from '../data/economy.js';
 import { activeWorldEvents, worldEventEffects } from './worldEvents.js';
@@ -671,7 +671,7 @@ export function buildRedundancyScene(S,q){
         effect: (st) => {
           if(st.career.job)return;st.career.redundancyReplies??={};const key=employer+'_'+year+'_'+month;if(st.career.redundancyReplies[key])return;st.career.redundancyReplies[key]=true;
           ensureCareerConsequenceState(st).jobLoss.lookingEarly = true;
-          recordJournal(st, `Made redundant, you started looking for work the same day.`, 'career');
+          recordJournalCapped(st, 'redundant_looking', [`Made redundant, you started looking for work the same day.`, `You lost the job and began applying that afternoon.`, `The notice came and you opened the job boards the same day.`], 'career', 3);
         }
       },
       {

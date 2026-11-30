@@ -2,7 +2,7 @@
    No automatic job, cash reward or cure: choices change skills, relationships
    and the journal. All technology stories have era gates. */
 import { clamp } from '../core/rng.js';
-import { recordJournal } from '../core/schema.js';
+import { recordJournalCapped } from '../core/schema.js';
 import { rememberDeed } from '../systems/soulEngine.js';
 
 function change(st, field, amount) {
@@ -28,7 +28,7 @@ function story(id, title, gates, text, options, extra = {}) {
             if (bond && person && st.people[person.id]?.alive) {
               rememberDeed(st, st.people[person.id], 'visited', outcome, bond);
             }
-            recordJournal(st, outcome, extra.category || 'life');
+            recordJournalCapped(st, `story_${id}_${label}`, [outcome], extra.category || 'life', 3); /* v389a: a repeating story keeps at most 3 diary lines per choice */
           },
         })),
       };
