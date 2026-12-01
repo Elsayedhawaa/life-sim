@@ -4543,8 +4543,10 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
      a district row stands for ordinary streets, and compound projects have
      their own rows. rentPpm2026 is derived, not quoted: sale price x the
      gross yield the Aqarmap report publishes for that district (Maadi and
-     Alexandria 3.8%, Heliopolis 4.3%, New Cairo 5.2%, Nasr City 6.3%), and
-     where no district yield is published the city's low end is used (central
+     Alexandria 3.8%, Heliopolis 4.3%, New Cairo 5.2%, Nasr City 6.3%, and
+     since v462a Helwan 5.5% and Ain Shams 5.9%, both published for those two
+     districts and both used instead of the city fallback), and where no
+     district yield is published the city's low end is used (central
      Cairo 3.8%, popular Cairo 5.5%, Alexandria 3.8%). It is monthly rent per
      m2 and, as of v456, nothing reads it; it is kept truthful for the day
      something does. Tiers were left as they were; New Cairo (2000) and Sheikh
@@ -4629,7 +4631,11 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Ain Shams",
       "city": "Cairo",
       "ppm2026": 12764,
-      "rentPpm2026": 59,
+      /* v462a: 12,764 x the 5.9% gross yield the same report publishes for Ain
+         Shams / 12 = 62.75, rounded to 63. v461 had used the popular-Cairo 5.5%
+         fallback here, which was the rule for districts with no published yield,
+         and this one has one. */
+      "rentPpm2026": 63,
       "tier": "standard",
       "launchYear": 1950
     },
