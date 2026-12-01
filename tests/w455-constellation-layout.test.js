@@ -63,11 +63,11 @@ for (const [country, castSize] of [['usa', 9], ['egy', 14], ['deu', 9], ['jpn', 
   assert.ok(svg, `${country}: no constellation diagram`);
   const height = Number(svg[1]);
   const groups = [...svg[0].matchAll(/<g transform="translate\(([\d.]+), ([\d.]+)\)">\s*<circle cx="0" cy="0" r="17\.5"/g)].map(m => ({ x: Number(m[1]), y: Number(m[2]) }));
-  const tags = [...svg[0].matchAll(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="78" height="14"/g)].map(m => ({ x: Number(m[1]), y: Number(m[2]), w: 78, h: 14 }));
+  const tags = [...svg[0].matchAll(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(\d+)" height="14"/g)].map(m => ({ x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: 14 }));
   assert.ok(groups.length > 0, `${country}: no portraits placed`);
   assert.equal(tags.length, groups.length, `${country}: ${tags.length} tags for ${groups.length} portraits`);
   /* the tag rect is drawn in the portrait's own group, so its stored x/y are group-local */
-  const nodes = groups.map((g, i) => ({ x: g.x, y: g.y, tag: { x: g.x + tags[i].x, y: g.y + tags[i].y, w: 78, h: 14 } }));
+  const nodes = groups.map((g, i) => ({ x: g.x, y: g.y, tag: { x: g.x + tags[i].x, y: g.y + tags[i].y, w: tags[i].w, h: 14 } }));
   const cx = Number((svg[0].match(/<circle cx="(\d+)" cy="(\d+)" r="27"/) || [])[1]);
   const cy = Number((svg[0].match(/<circle cx="(\d+)" cy="(\d+)" r="27"/) || [])[2]);
   checkLayout({ width: 360, height, cx, cy, nodes }, `${country} rendered`);
@@ -87,4 +87,37 @@ for (const count of [9, 16, 24]) {
   const layout = solveConstellationLayout(synthetic, { cx: 180, cy: 176, width: 360, height, nodeR: NODE_R, tagW: TAG_W, tagH: TAG_H, top: TOP });
   checkLayout(layout, `cast of ${count}`);
 }
-console.log(`w455 constellation layout: ok (${realChecked} rendered portraits, casts of 9, 16 and 24)`);
+
+/* 3. v455 should-fix (reviewer, agreed): the tag used to be a fixed 78px, and Maximilian, Abdelrahman and
+   Chukwuemeka ran past its edge (the longest measured 89px in the browser). The tag width is now measured
+   from the label, so every rendered label must fit inside its own rect, and the full label must still be on
+   the node as its <title> whenever the drawing had to shorten it. */
+const LONG_NAMES = ['Maximilian', 'Abdelrahman', 'Chukwuemeka', 'Bartholomew', 'Konstantinos'];
+let fitChecked = 0;
+for (const country of ['deu', 'egy', 'usa']) {
+  const S = createNewLifeState({ country, seed: 33, birthYear: 1994, familyTier: 'middle', gender: 'm' });
+  ensureExtendedState(S);
+  S.player.age = 31; S.year = 2026;
+  withCast(S, 10);
+  const orbit = Object.values(S.people).filter(p => p && p.id !== 'player' && p.rel);
+  orbit.slice(0, LONG_NAMES.length).forEach((p, i) => { p.firstName = LONG_NAMES[i]; p.fullName = LONG_NAMES[i] + ' Test'; });
+  const html = renderPeopleTabHtml(S, {});
+  const svg = html.match(/<svg viewBox="0 0 360 (\d+)"[\s\S]*?<\/svg>/);
+  assert.ok(svg, country + ': no constellation diagram with long names');
+  const tags = [...svg[0].matchAll(/<g transform="translate\((-?[\d.]+), (-?[\d.]+)\)">[\s\S]*?<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(\d+)" height="14"[\s\S]*?font-size="9\.2"[^>]*>([^<]*)<\/text>\s*<title>([^<]*)<\/title>\s*<\/g>/g)]
+    .map(m => ({ nodeX: Number(m[1]), nodeY: Number(m[2]), x: Number(m[3]), y: Number(m[4]), w: Number(m[5]), text: m[6], full: m[7] }));
+  assert.ok(tags.length >= 5, country + ': only ' + tags.length + ' tags parsed with long names');
+  for (const tag of tags) {
+    fitChecked++;
+    const drawn = tag.text.length * 5.05;
+    assert.ok(drawn <= tag.w - 6, country + ': "' + tag.text + '" needs ' + drawn.toFixed(0) + 'px in a ' + tag.w + 'px tag');
+    assert.ok(tag.full.length > 0, country + ': a tag lost its full name');
+    /* A name that fits in the widest tag the layout allows must be drawn in full. Under a fixed 78px tag the
+       label was ellipsized instead, which is the regression this guards: Maximilian needs about 88px. */
+    if (tag.full.length * 5.05 <= 92) assert.equal(tag.text, tag.full, country + ': "' + tag.full + '" was shortened although the tag could hold it');
+    assert.ok(tag.full.endsWith(tag.text.slice(tag.text.indexOf(' \u00b7 '))), country + ': the drawn label and the full name disagree: ' + tag.text + ' vs ' + tag.full);
+  }
+  assert.ok(tags.some(tag => tag.text.includes('\u2026') || LONG_NAMES.some(n => tag.text.startsWith(n))), country + ': no long name reached the diagram');
+}
+assert.ok(fitChecked >= 15, 'only ' + fitChecked + ' long-name tags checked');
+console.log(`w455 constellation layout: ok (${realChecked} rendered portraits, casts of 9, 16 and 24, ${fitChecked} long-name tags)`);

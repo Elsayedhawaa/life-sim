@@ -31,7 +31,7 @@ const mk = () => {
   assert.ok(svg.includes('Deep Bond (70%+)') && svg.includes('Open Promise'), 'the bond legend keeps both lines');
   /* v455: the tag rect is drawn in the portrait's own group, so its x and y are group-local and the tag
      sits just under its portrait instead of at a fixed y="20". */
-  const tags = [...svg.matchAll(/<g transform="translate\((-?[\d.]+), (-?[\d.]+)\)">\s*<circle cx="0" cy="0" r="17\.5"[\s\S]*?<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="78" height="14"/g)]
+  const tags = [...svg.matchAll(/<g transform="translate\((-?[\d.]+), (-?[\d.]+)\)">\s*<circle cx="0" cy="0" r="17\.5"[\s\S]*?<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(\d+)" height="14"/g)]
     .map(m => ({ nodeX: Number(m[1]), nodeY: Number(m[2]), tagX: Number(m[3]), tagY: Number(m[4]) }));
   assert.ok(tags.length >= 2, 'every orbit node carries a name tag');
   const svgHeight = Number((svg.match(/viewBox="0 0 360 (\d+)"/) || [])[1]);

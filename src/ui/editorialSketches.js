@@ -355,7 +355,31 @@ export function solveConstellationLayout(nodes, opts) {
     nodes: pts.map(pt => ({ p: pt.p, x: pt.x, y: pt.y, tag: { x: pt.x - tagW / 2, y: pt.y + nodeR + 4, w: tagW, h: tagH } })),
   };
 }
-export function renderSocialConstellationSvg(S) {
+export function renderSocialConstellationSvg(S, opts = {}) {
+  /* v454 (design call, mine, disclosed): the diagram used to be light stock in both themes, so in Dark it
+     was the one bright cream panel left on the People tab. It now follows the theme: dark paper with light
+     ink in Dark, the same parchment and dark ink in Light. Only the colours change; the geometry, the
+     portraits, the ring names and every label stay exactly as they were. */
+  const dark = opts.dark === true;
+  const paper = dark ? '#1E1E27' : '#FAF7F0';
+  const ink = dark ? '#F2EDE3' : '#141413';
+  const inkSoft = dark ? '#C7BEAC' : '#524C43';
+  const tagFill = dark ? 'rgba(35,35,46,0.94)' : 'rgba(255,254,250,0.94)';
+  const nodeFill = dark ? '#23232E' : '#FFFEFA';
+  const centerFill = dark ? '#23232E' : '#FAF6EE';
+  const orbitStroke = dark ? 'rgba(255,255,255,0.16)' : 'rgba(20,20,19,0.10)';
+  const frameBorder = dark ? 'rgba(255,255,255,0.18)' : 'rgba(20,20,19,0.16)';
+  /* v454 should-fix (reviewer, agreed): on the dark paper the three semantic colours were too dim to read as
+     legend words, and the filaments carried them at 0.62 opacity on top of that. Each tone now has a Dark
+     variant, the legend keeps its colour in the dot and prints the words in ink, and the filaments run at
+     0.85 in Dark. Also from this pass: the Light ring-name fill moved #7D7569 to #524C43, so the ring names
+     clear 4.5:1 on the parchment instead of sitting at 3.9:1. */
+  const tone = {
+    bond: dark ? '#5FCF9B' : '#186A47',
+    wasta: dark ? '#E0AE5A' : '#A97115',
+    resent: dark ? '#F08A7C' : '#B42318',
+    neutral: dark ? '#C7BEAC' : '#524C43',
+  };
   /* v368 — phone-first geometry. The diagram used to be drawn on an 840x304
      canvas that the stylesheet squeezed into a 390px column: every node
      portrait came out around 7px wide and the name tags around 3px, so on
@@ -412,18 +436,36 @@ export function renderSocialConstellationSvg(S) {
      centre), kept inside the canvas, and each name tag is placed above or below its own portrait and then
      shifted until it touches nothing. The canvas grows with the cast so a bigger family gets more room
      instead of a thicker crowd. The art, portraits, rings and filaments are unchanged. */
-  const R_NODE = 17.5, TAG_W = 78, TAG_H = 14;
+  const R_NODE = 17.5, TAG_H = 14;
+  /* v455 should-fix (reviewer, agreed): a fixed 78px tag could not hold the longer names. Maximilian,
+     Abdelrahman and Chukwuemeka ran past the rect edge (the longest measured 89px). The tag width is now
+     measured from the label it has to hold, in DM Sans bold at 9.2px (5.05px per character is the width the
+     browser draws, measured on these names), and capped at 104px so a 24-person cast still fits the 360px
+     canvas in three columns. A name too long even at 104px is ellipsized, and the full label stays on the
+     node as its <title>, so nothing is lost, it is only shortened on the drawing. */
+  const textW = s => String(s).length * 5.05;
+  const labelFor = nd => `${nd.p.firstName} · ${Math.round(nd.p.rel?.affection ?? 60)}%`;
+  const TAG_W = Math.max(78, Math.min(104, Math.ceil(Math.max(...nodes.map(nd => textW(labelFor(nd)))) + 12)));
   const castN = nodes.length;
   const H = Math.min(560, 300 + Math.max(0, castN - 8) * 16);
   const layout = solveConstellationLayout(nodes, { cx, cy, width: 360, height: H, nodeR: R_NODE, tagW: TAG_W, tagH: TAG_H, top: 50 });
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  /* Shorten the label to the width the tag actually has, keeping the percent readable. */
+  const fitLabel = (label, w) => {
+    const room = w - 8;
+    if (textW(label) <= room) return label;
+    const pct = label.slice(label.lastIndexOf(' · '));
+    let name = label.slice(0, label.lastIndexOf(' · '));
+    while (name.length > 1 && textW(name + '\u2026' + pct) > room) name = name.slice(0, -1);
+    return name + '\u2026' + pct;
+  };
   const playerImg = resolveInkPortraitFile(S.player);
   /* Name tags are 78 wide; keep them inside the 360px canvas. */
   const placed = layout.nodes;
 
   return `
-    <svg viewBox="0 0 360 ${H}" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:#FAF7F0;border:1px solid rgba(20,20,19,0.16);border-radius:12px">
+    <svg viewBox="0 0 360 ${H}" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:${paper};border:1px solid ${frameBorder};border-radius:12px">
       <defs>
         <radialGradient id="constCoreGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="rgba(200,75,49,0.18)"/>
@@ -436,13 +478,13 @@ export function renderSocialConstellationSvg(S) {
       </defs>
 
       <!-- Ring names, as a legend line so they never sit under a node. -->
-      <text x="14" y="16" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="#7D7569" letter-spacing="0.5">${rings.map(rg => `⌾ ${esc(rg.label)}`).join('   ')}</text>
+      <text x="14" y="16" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="${inkSoft}" letter-spacing="0.5">${rings.map(rg => `⌾ ${esc(rg.label)}`).join('   ')}</text>
 
       <circle cx="${cx}" cy="${cy}" r="112" fill="url(#constCoreGlow)"/>
 
       <!-- Concentric Elliptical Kinship Orbits -->
       ${rings.map(rg => `
-        <ellipse cx="${cx}" cy="${cy}" rx="${(rg.r * RX).toFixed(1)}" ry="${(rg.r * RY).toFixed(1)}" fill="none" stroke="rgba(20,20,19,0.10)" stroke-width="0.9" stroke-dasharray="4 3"/>
+        <ellipse cx="${cx}" cy="${cy}" rx="${(rg.r * RX).toFixed(1)}" ry="${(rg.r * RY).toFixed(1)}" fill="none" stroke="${orbitStroke}" stroke-width="0.9" stroke-dasharray="4 3"/>
       `).join('')}
 
       <!-- Curved Bezier Relationship Filaments -->
@@ -451,17 +493,17 @@ export function renderSocialConstellationSvg(S) {
         const res = nd.p.rel?.resentment ?? 0;
         const hasOpenPromise = (nd.p.rel?.promises || []).some(pr => pr.status === 'open');
         const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeLocal || 0) > 0;
-        const stroke = res >= 40 ? '#B42318' : canWasta ? '#A97115' : aff >= 70 ? '#186A47' : '#524C43';
+        const stroke = res >= 40 ? tone.resent : canWasta ? tone.wasta : aff >= 70 ? tone.bond : tone.neutral;
         const sw = (1.0 + (aff / 100) * 1.8).toFixed(2);
         const mx = (cx + nd.x) / 2;
         const my = (cy + nd.y) / 2 - 14;
         return `
-          <path d="M${cx},${cy} Q${mx.toFixed(1)},${my.toFixed(1)} ${nd.x.toFixed(1)},${nd.y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="0.62" ${hasOpenPromise ? 'stroke-dasharray="4 2"' : ''}/>
+          <path d="M${cx},${cy} Q${mx.toFixed(1)},${my.toFixed(1)} ${nd.x.toFixed(1)},${nd.y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="${dark ? '0.85' : '0.62'}" ${hasOpenPromise ? 'stroke-dasharray="4 2"' : ''}/>
         `;
       }).join('')}
 
       <!-- Player Center Portrait Sun Node -->
-      <circle cx="${cx}" cy="${cy}" r="27" fill="#FAF6EE" stroke="#C84B31" stroke-width="2.4"/>
+      <circle cx="${cx}" cy="${cy}" r="27" fill="${centerFill}" stroke="#C84B31" stroke-width="2.4"/>
       <image href="assets/portraits/${playerImg}" x="${cx - 24}" y="${cy - 24}" width="48" height="48" clip-path="url(#constPlayerClip)" preserveAspectRatio="xMidYMid slice"/>
       <circle cx="${cx}" cy="${cy}" r="24.5" fill="none" stroke="#C84B31" stroke-width="1.8"/>
 
@@ -470,24 +512,25 @@ export function renderSocialConstellationSvg(S) {
         const aff = Math.round(nd.p.rel?.affection ?? 60);
         const res = nd.p.rel?.resentment ?? 0;
         const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeLocal || 0) > 0;
-        const ringCol = res >= 40 ? '#B42318' : canWasta ? '#A97115' : aff >= 70 ? '#186A47' : '#1D3557';
+        const ringCol = res >= 40 ? tone.resent : canWasta ? tone.wasta : aff >= 70 ? tone.bond : (dark ? '#8FA8D8' : '#1D3557');
         const pImg = resolveInkPortraitFile(nd.p);
         const tag = nd.tag;
         return `
           <g transform="translate(${nd.x.toFixed(1)}, ${nd.y.toFixed(1)})">
-            <circle cx="0" cy="0" r="17.5" fill="#FFFEFA" stroke="${ringCol}" stroke-width="2.1"/>
+            <circle cx="0" cy="0" r="17.5" fill="${nodeFill}" stroke="${ringCol}" stroke-width="2.1"/>
             <image href="assets/portraits/${pImg}" x="-16" y="-16" width="32" height="32" clip-path="url(#constNodeClip_${idx})" preserveAspectRatio="xMidYMid slice"/>
             <circle cx="0" cy="0" r="16.3" fill="none" stroke="${ringCol}" stroke-width="1.6"/>
-            <rect x="${(tag.x - nd.x).toFixed(1)}" y="${(tag.y - nd.y).toFixed(1)}" width="${tag.w}" height="${tag.h}" rx="4" fill="rgba(255,254,250,0.94)" stroke="rgba(20,20,19,0.14)" stroke-width="0.7"/>
-            <text x="${(tag.x + tag.w / 2 - nd.x).toFixed(1)}" y="${(tag.y + tag.h - 4 - nd.y).toFixed(1)}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.2" font-weight="700" fill="#141413">${esc(nd.p.firstName)} · ${aff}%</text>
+            <rect x="${(tag.x - nd.x).toFixed(1)}" y="${(tag.y - nd.y).toFixed(1)}" width="${tag.w}" height="${tag.h}" rx="4" fill="${tagFill}" stroke="${frameBorder}" stroke-width="0.7"/>
+            <text x="${(tag.x + tag.w / 2 - nd.x).toFixed(1)}" y="${(tag.y + tag.h - 4 - nd.y).toFixed(1)}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.2" font-weight="700" fill="${ink}">${esc(fitLabel(labelFor(nd), tag.w))}</text>
+            <title>${esc(labelFor(nd))}</title>
           </g>
         `;
       }).join('')}
 
       <!-- Legend -->
-      <g transform="translate(14, 32)" font-family="JetBrains Mono, monospace" font-size="8" fill="#524C43">
-        <text x="0" y="0">● <tspan fill="#186A47" font-weight="700">Deep Bond (70%+)</tspan>    ● <tspan fill="#A97115" font-weight="700">Wasta Vouch Ready</tspan></text>
-        <text x="0" y="13">● <tspan fill="#B42318" font-weight="700">High Resentment</tspan>    ╌╌ Open Promise</text>
+      <g transform="translate(14, 32)" font-family="JetBrains Mono, monospace" font-size="8" fill="${inkSoft}">
+        <text x="0" y="0"><tspan fill="${tone.bond}">●</tspan> <tspan fill="${ink}" font-weight="700">Deep Bond (70%+)</tspan>    <tspan fill="${tone.wasta}">●</tspan> <tspan fill="${ink}" font-weight="700">Wasta Vouch Ready</tspan></text>
+        <text x="0" y="13"><tspan fill="${tone.resent}">●</tspan> <tspan fill="${ink}" font-weight="700">High Resentment</tspan>    <tspan fill="${inkSoft}">╌╌ Open Promise</tspan></text>
       </g>
     </svg>
   `;

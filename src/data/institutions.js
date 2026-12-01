@@ -8266,12 +8266,18 @@ export const HOUSING_CATALOG = {
       "happinessBoost": 3
     }
   ],
+  /* v450c (design call, mine, checked against published listings, not an engine anchor): std_uae_0 sits in
+     Al Nahda, and Al Nahda straddles the Dubai/Sharjah border, so its city read "Sharjah/Dubai" - two places in
+     one value, which never matched any player's city for the quick-rental sort. It is the modest first rung of
+     the UAE catalogue at 8,267 AED per m2 (the lowest per-m2 row in the country) with rent of 54,000 AED a year,
+     inside the Sharjah-side Al Nahda 2BR band of 42,000-58,000 and just under the Dubai side's 55,000 floor
+     (Sharjah-side 2BR asking 570,000 AED for 128 m2, about 4,450 per m2, on Property Finder, December 2026). So: Sharjah. */
   "uae": [
     {
       "id": "std_uae_0",
       "name": "Al Nahda Flat",
       "country": "uae",
-      "city": "Sharjah/Dubai",
+      "city": "Sharjah",
       "kind": "apartment",
       "areaM2": 75,
       "rooms": 2,
