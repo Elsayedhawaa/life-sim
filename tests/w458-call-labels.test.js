@@ -8,6 +8,7 @@ const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const { renderPeopleTabHtml } = await import('../src/ui/views.js');
+const { COUNTRY_IDS } = await import('../src/data/countries.js');
 const { SOCIAL_ENERGY_COSTS } = await import('../src/systems/socialEnergy.js');
 
 function stateWith(country, personCountry) {
@@ -34,7 +35,11 @@ function callButtons(S, id) {
 }
 
 /* Every country: the pair splits on where the person lives, never on anything else. */
-const countries = ['egy', 'usa', 'gbr', 'deu', 'sau', 'are', 'tur', 'ind', 'pak', 'nga', 'ken', 'zaf', 'bra', 'mex', 'phl', 'idn', 'jpn', 'fra'];
+/* v459: this list used to carry codes that are not markets in COUNTRIES at
+   all ('are' is the UAE passport code, and pak, nga, ken, zaf, mex, phl and
+   idn are not in the roster), so those eight ran on Egypt's profile without
+   saying so. It now covers every real market exactly once. */
+const countries = COUNTRY_IDS;
 for (const c of countries) {
   const home = stateWith(c, c);
   const homeLabels = callButtons(home.S, home.id);
