@@ -585,7 +585,8 @@ export function eraUsdCost(amountUsd, countryId, year) {
    https://www.numbeo.com/cost-of-living/admin1Unit?country=Japan&unit=T%C5%8Dky%C5%8D ; Egypt check: Cairo specialty coffee from 35 EGP
    https://geteatnow.app/restaurant/specialty-coffee-house-929-2 , Steep Cairo lattes 80-90 EGP https://steepcafe.com/ ,
    Costa Maadi drinks around 120 EGP https://www.egmenus.com/restaurant/costa-coffee . */
-export const FOOD_DRINK_PRICE_FACTOR_OVERRIDES = { jpn: 2.4 };
+/* egy 3.8: the 1/sqrt default (3.23) put a Cairo latte at about 61 EGP, low next to Cairo specialty menus at 80-90 EGP (Steep, link above). 3.8 gives a latte of about 72 EGP and an espresso of about 49 EGP. */
+export const FOOD_DRINK_PRICE_FACTOR_OVERRIDES = { jpn: 2.4, egy: 3.8 };
 export function foodDrinkPriceFactor(countryId) {
   if (countryId === 'usa') return 1;
   if (FOOD_DRINK_PRICE_FACTOR_OVERRIDES[countryId]) return FOOD_DRINK_PRICE_FACTOR_OVERRIDES[countryId];
