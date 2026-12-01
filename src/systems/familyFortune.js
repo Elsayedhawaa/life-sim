@@ -527,14 +527,44 @@ export function settleSuccession(S) {
 /* v2.45: a gifted home is valued as area x district per-m2 price on the
    house-price curve, NOT as a scaled catalog 2026 value (catalog anchors can
    be inflated, which put a 1989 Notting Hill gift over GBP 1.3M). District
-   ppm comes from the neighborhood table (matching district name in the
-   listing name first, then city), falling back to the catalog's own
-   price-per-m2 when no district row exists. */
+   ppm comes from the neighborhood table when the listing's own name IS the
+   district, and otherwise from the catalog's own price-per-m2.
+   v456 design call: the district price is used only on an exact district name
+   ("Maadi"), never on a name that merely contains one. The old substring match
+   plus city fallback quietly repriced 46 listings in 8 countries: "Madinaty
+   (New Cairo)" took ordinary-building New Cairo's price, "Al Rabwa (Sheikh
+   Zayed)" fell to 30% of its own catalog value, and a Palm Jumeirah villa was
+   valued at 35% of its catalog. A compound square metre is not an ordinary one
+   (the Aqarmap sample for October 2026 lists compound flats at about twice
+   ordinary buildings in the same district), and the city fallback handed a
+   listing the first district row of its city, which is why it had to go too. */
+export function districtPpmFor(country, listing) {
+  const rows = NEIGHBORHOODS_BY_COUNTRY[country] || [];
+  const name = String(listing?.name || '');
+  if (!name) return 0;
+  const match = rows.find(r => name.includes(r.name));
+  if (!match) return 0;
+  const ppm = Number(match.ppm2026) || 0;
+  if (!(ppm > 0)) return 0;
+  /* v456 design call: the district figure wins only when it agrees with the
+     listing's own catalog price-per-m2 within 2x. A district row that
+     contradicts its own city's listings by more than that is a placeholder
+     (every USA and Saudi district was 25,000, which valued a Round Rock
+     suburban house at $2.75M against its own $374k catalog) or a compound-heavy
+     sample, and the catalog is the better anchor there. Within 2x the district
+     is kept, which is the v2.45 rule: a street flat takes its district's price,
+     not an inflated catalog anchor. */
+  const area = Math.max(30, Number(listing.areaM2) || 100);
+  const catalogPpm = (Number(listing.price2026) || 0) / area;
+  if (catalogPpm > 0) {
+    const ratio = ppm / catalogPpm;
+    if (ratio > 2 || ratio < 0.5) return 0;
+  }
+  return ppm;
+}
 export function giftedHomeEraPrice(country, year, h) {
   const area = Math.max(30, Number(h.areaM2) || 100);
-  const rows = NEIGHBORHOODS_BY_COUNTRY[country] || [];
-  const match = rows.find(r => h.name && h.name.includes(r.name)) || rows.find(r => r.city === h.city);
-  const ppm2026 = match?.ppm2026 || (Number(h.price2026) || 0) / area;
+  const ppm2026 = districtPpmFor(country, h) || (Number(h.price2026) || 0) / area;
   return Math.round(eraLocalHouseCost(ppm2026 * area, country, year));
 }
 

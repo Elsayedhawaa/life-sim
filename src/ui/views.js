@@ -1842,7 +1842,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
       ${/* v2.15 W3, the social-energy budget, stated on the screen. */ renderSocialEnergyHtml(S)}
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
       ${renderFamilyLedgerCardHtml(S)}
-      ${renderSocialConstellationSvg(S)}
+      ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
       <div class="npc-grid">
         ${livingPeople.map(p => renderNpcCardHtml(S, p)).join('')}
       </div>
