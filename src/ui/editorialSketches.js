@@ -267,7 +267,20 @@ export function renderEditorialSketchSvg(category = 'life', width = 128, height 
    4D ORBITAL FAMILY DYNASTY, PROMISES & WASTA SOCIAL CONSTELLATION DIAGRAM
    Now embeds live circular ink portraits for every orbiting person!
    ========================================================================== */
-export function renderSocialConstellationSvg(S) {
+export function renderSocialConstellationSvg(S, opts = {}) {
+  /* v454 (design call, mine, disclosed): the diagram used to be light stock in both themes, so in Dark it
+     was the one bright cream panel left on the People tab. It now follows the theme: dark paper with light
+     ink in Dark, the same parchment and dark ink in Light. Only the colours change; the geometry, the
+     portraits, the ring names and every label stay exactly as they were. */
+  const dark = opts.dark === true;
+  const paper = dark ? '#1E1E27' : '#FAF7F0';
+  const ink = dark ? '#F2EDE3' : '#141413';
+  const inkSoft = dark ? '#C7BEAC' : '#524C43';
+  const tagFill = dark ? 'rgba(35,35,46,0.94)' : 'rgba(255,254,250,0.94)';
+  const nodeFill = dark ? '#23232E' : '#FFFEFA';
+  const centerFill = dark ? '#23232E' : '#FAF6EE';
+  const orbitStroke = dark ? 'rgba(255,255,255,0.16)' : 'rgba(20,20,19,0.10)';
+  const frameBorder = dark ? 'rgba(255,255,255,0.18)' : 'rgba(20,20,19,0.16)';
   /* v368 — phone-first geometry. The diagram used to be drawn on an 840x304
      canvas that the stylesheet squeezed into a 390px column: every node
      portrait came out around 7px wide and the name tags around 3px, so on
@@ -324,7 +337,7 @@ export function renderSocialConstellationSvg(S) {
   const tagX = (x) => Math.max(41, Math.min(360 - 41, x)) - x;
 
   return `
-    <svg viewBox="0 0 360 300" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:#FAF7F0;border:1px solid rgba(20,20,19,0.16);border-radius:12px">
+    <svg viewBox="0 0 360 300" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:${paper};border:1px solid ${frameBorder};border-radius:12px">
       <defs>
         <radialGradient id="constCoreGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="rgba(200,75,49,0.18)"/>
@@ -337,13 +350,13 @@ export function renderSocialConstellationSvg(S) {
       </defs>
 
       <!-- Ring names, as a legend line so they never sit under a node. -->
-      <text x="14" y="16" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="#7D7569" letter-spacing="0.5">${rings.map(rg => `⌾ ${esc(rg.label)}`).join('   ')}</text>
+      <text x="14" y="16" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="${inkSoft}" letter-spacing="0.5">${rings.map(rg => `⌾ ${esc(rg.label)}`).join('   ')}</text>
 
       <circle cx="${cx}" cy="${cy}" r="112" fill="url(#constCoreGlow)"/>
 
       <!-- Concentric Elliptical Kinship Orbits -->
       ${rings.map(rg => `
-        <ellipse cx="${cx}" cy="${cy}" rx="${(rg.r * RX).toFixed(1)}" ry="${(rg.r * RY).toFixed(1)}" fill="none" stroke="rgba(20,20,19,0.10)" stroke-width="0.9" stroke-dasharray="4 3"/>
+        <ellipse cx="${cx}" cy="${cy}" rx="${(rg.r * RX).toFixed(1)}" ry="${(rg.r * RY).toFixed(1)}" fill="none" stroke="${orbitStroke}" stroke-width="0.9" stroke-dasharray="4 3"/>
       `).join('')}
 
       <!-- Curved Bezier Relationship Filaments -->
@@ -362,7 +375,7 @@ export function renderSocialConstellationSvg(S) {
       }).join('')}
 
       <!-- Player Center Portrait Sun Node -->
-      <circle cx="${cx}" cy="${cy}" r="27" fill="#FAF6EE" stroke="#C84B31" stroke-width="2.4"/>
+      <circle cx="${cx}" cy="${cy}" r="27" fill="${centerFill}" stroke="#C84B31" stroke-width="2.4"/>
       <image href="assets/portraits/${playerImg}" x="${cx - 24}" y="${cy - 24}" width="48" height="48" clip-path="url(#constPlayerClip)" preserveAspectRatio="xMidYMid slice"/>
       <circle cx="${cx}" cy="${cy}" r="24.5" fill="none" stroke="#C84B31" stroke-width="1.8"/>
 
@@ -376,17 +389,17 @@ export function renderSocialConstellationSvg(S) {
         const lx = tagX(nd.x).toFixed(1);
         return `
           <g transform="translate(${nd.x.toFixed(1)}, ${nd.y.toFixed(1)})">
-            <circle cx="0" cy="0" r="17.5" fill="#FFFEFA" stroke="${ringCol}" stroke-width="2.1"/>
+            <circle cx="0" cy="0" r="17.5" fill="${nodeFill}" stroke="${ringCol}" stroke-width="2.1"/>
             <image href="assets/portraits/${pImg}" x="-16" y="-16" width="32" height="32" clip-path="url(#constNodeClip_${idx})" preserveAspectRatio="xMidYMid slice"/>
             <circle cx="0" cy="0" r="16.3" fill="none" stroke="${ringCol}" stroke-width="1.6"/>
-            <rect x="${(Number(lx) - 39).toFixed(1)}" y="20" width="78" height="14" rx="4" fill="rgba(255,254,250,0.94)" stroke="rgba(20,20,19,0.14)" stroke-width="0.7"/>
-            <text x="${lx}" y="30" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.2" font-weight="700" fill="#141413">${esc(nd.p.firstName)} · ${aff}%</text>
+            <rect x="${(Number(lx) - 39).toFixed(1)}" y="20" width="78" height="14" rx="4" fill="${tagFill}" stroke="${frameBorder}" stroke-width="0.7"/>
+            <text x="${lx}" y="30" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.2" font-weight="700" fill="${ink}">${esc(nd.p.firstName)} · ${aff}%</text>
           </g>
         `;
       }).join('')}
 
       <!-- Legend -->
-      <g transform="translate(14, 32)" font-family="JetBrains Mono, monospace" font-size="8" fill="#524C43">
+      <g transform="translate(14, 32)" font-family="JetBrains Mono, monospace" font-size="8" fill="${inkSoft}">
         <text x="0" y="0">● <tspan fill="#186A47" font-weight="700">Deep Bond (70%+)</tspan>    ● <tspan fill="#A97115" font-weight="700">Wasta Vouch Ready</tspan></text>
         <text x="0" y="13">● <tspan fill="#B42318" font-weight="700">High Resentment</tspan>    ╌╌ Open Promise</text>
       </g>
