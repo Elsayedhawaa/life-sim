@@ -617,6 +617,16 @@ body {
 }
 
 /* ---------- PEOPLE / NPC CARDS ---------- */
+/* v452: the People rows stand on the page canvas instead of inside one big card, so each person
+   reads as their own card. Design call (mine), disclosed in the report. */
+.people-life {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.people-life > .section-head {
+  padding: 0 2px;
+}
 .npc-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));

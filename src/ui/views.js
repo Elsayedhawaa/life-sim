@@ -1830,10 +1830,14 @@ export function renderPeopleTabHtml(S, uiState = {}) {
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'circle'), `${getCountry(S.country).name} · People`)}
     ${nav}
     ${renderPortraitWallHtml(S, livingPeople)}
-    <div class="card card-elevated">
+    ${/* v452 PEOPLE ROWS CARDING (design call, mine, disclosed): the rows used to sit inside one big elevated
+         card, so every person card was a card inside a card with a near-identical fill, and the list read as
+         flat rows divided by hairlines rather than as separate people. The wrapper is now a plain section: the
+         heading sits on the page and each person card stands on the canvas, the same way the listing and
+         insurance cards do. No row's content, order, buttons or numbers changed, only what surrounds them. */ ''}
+    <section class="people-life">
       <div class="section-head">
         <h3>${icon('people', 18)} People in Your Life (${livingPeople.length})</h3>
-        <span class="muted"></span>
       </div>
       ${/* v2.15 W3, the social-energy budget, stated on the screen. */ renderSocialEnergyHtml(S)}
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
@@ -1842,7 +1846,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
       <div class="npc-grid">
         ${livingPeople.map(p => renderNpcCardHtml(S, p)).join('')}
       </div>
-    </div>
+    </section>
     ${renderMemorialGardenHtml(S, departedAll)}
   `;
 }
