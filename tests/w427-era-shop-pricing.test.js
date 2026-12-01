@@ -1,15 +1,17 @@
 // w427 - v413: era-aware shopping depth. ONE price function (eraPriceLocal in
 // economyEngine) feeds the card, the charge, compare/wishlist and the
-// wear-out repair/parts quotes; launch premium +15% only for launch-driven
-// electronics (TUNED); final-year clearance -20% (TUNED); discontinued
-// models repair at 1.25x (TUNED, scarce parts); lifecycle chips and the era
-// filter use only real yearFrom/yearTo data.
+// wear-out repair/parts quotes. The catalog anchor IS the item's real launch
+// price (iPhone 16 799 = real 2024 launch), so there is NO launch markup;
+// final-year clearance -20% (TUNED); discontinued models repair at 1.25x
+// (TUNED, scarce parts); lifecycle chips and the era filter use only real
+// yearFrom/yearTo data. Prices are asserted as literal dollars, not derived
+// from the same constants the code uses, so a reintroduced markup fails.
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { SHOP_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
 import { formatMoney } from '../src/data/countries.js';
 import { convertCurrency } from '../src/data/economy.js';
-import { eraPriceLocal, SHOP_CLEARANCE_PCT } from '../src/systems/economyEngine.js';
+import { eraPriceLocal } from '../src/systems/economyEngine.js';
 import { purchaseShopCatalogItem, shopItemPriceLocal } from '../src/systems/completeLifeSystems.js';
 import { repairCostLocal, repairScarcityFactor, SCARCE_PARTS_MULT } from '../src/systems/shopWearOut.js';
 import { renderLifestyleTabHtml } from '../src/ui/views.js';
@@ -34,23 +36,35 @@ assert.ok(launch && ending && mid, 'launch / final-year / mid-life fixtures exis
   assert.equal(eraPriceLocal(S, mid), base(S, mid), 'mid-life item: era price = plain CPI conversion');
 }
 
-/* 2. NO launch premium: the anchor IS the launch price (verified against
-   retail history - iPhone 16: 799 = real 2024 launch $799, MicroTAC: 2495 =
-   real 1989 $2,495). A launch-year markup double counts it (main's catch). */
+/* 2. NO launch markup: the anchor IS the launch price. Literal dollars, not
+   a constant-derived expectation - a reintroduced +15% must fail here.
+   iPhone 16: 799 is the real 2024 launch price; MicroTAC: 2495 the real
+   1989 price. */
 {
+  assert.equal(launch.name, 'iPhone 16', 'launch fixture is the iPhone 16');
+  assert.equal(launch.priceUsd2026, 799, 'catalog anchor is the real 2024 launch price');
   const S = fresh(2024);
-  assert.equal(launch.priceUsd2026, 799, 'the fixture is the iPhone 16 at its real launch price');
-  assert.equal(eraPriceLocal(S, launch), base(S, launch), 'launch-year phone shows exactly its real launch price - no premium');
-  assert.equal(eraPriceLocal(S, launch), 799, 'iPhone 16 in 2024 = $799, the real number');
+  assert.equal(eraPriceLocal(S, launch), 799, 'iPhone 16 in 2024 = 799 USD, the real number - no launch markup');
+  assert.equal(formatMoney(eraPriceLocal(S, launch), 'usa'), '799 USD', 'the money string the card prints is 799 USD');
   S.year = 2025;
-  assert.equal(eraPriceLocal(S, launch), base(S, launch), 'same phone next year: still the anchor');
+  assert.equal(eraPriceLocal(S, launch), 799, 'next year: still the anchor, still 799');
+  /* a non-electronics item in its own launch year pays a plain price */
+  const furn = SHOP_MEGA_CATALOG.find(i => i.category === 'furniture' && i.yearFrom === 1960);
+  assert.ok(furn, 'furniture fixture exists');
+  const S2 = fresh(furn.yearFrom);
+  assert.equal(eraPriceLocal(S2, furn), furn.priceUsd2026, `launch-year furniture (${furn.name}) pays its plain price, no markup`);
 }
 
-/* 3. final-year clearance, every category */
+/* 3. final-year clearance: literal 639 for the iPhone 13 (799 - 20%), the
+   real end-of-run direction (Apple sold it for $599 in 2024) */
 {
+  assert.equal(ending.name, 'iPhone 13', 'final-year fixture is the iPhone 13');
+  assert.equal(ending.priceUsd2026, 799, 'iPhone 13 anchor is its real 2021 launch price');
   const S = fresh(2024);
-  const expected = Math.max(5, Math.round(convertCurrency(ending.priceUsd2026 * (1 - SHOP_CLEARANCE_PCT / 100), 'usa', S.country, S.year)));
-  assert.equal(eraPriceLocal(S, ending), expected, 'final-year phone clears at -20%');
+  assert.equal(eraPriceLocal(S, ending), 639, 'iPhone 13 in its final year clears at 639 USD');
+  assert.equal(formatMoney(eraPriceLocal(S, ending), 'usa'), '639 USD', 'the card money string is 639 USD');
+  const S0 = fresh(2023);
+  assert.equal(eraPriceLocal(S0, ending), 799, 'the year before: full 799, no clearance');
 }
 
 /* 4. end to end, no drift: card price === charge === quote base */
