@@ -3499,3 +3499,6 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 #app[data-theme="dark"] .payslip-slip .text-good { color: #186A47 !important; }
 #app[data-theme="dark"] .payslip-slip .text-bad { color: #B03A2E !important; }
 #app[data-theme="dark"] .payslip-slip .text-gold { color: #8A5C0E !important; }
+/* v469: on the dark page the Education section note and the Universities count kept their Light greys (3.73 and 3.78:1). Pale greys for Dark, scoped to the page cards so the white university and programme cards keep their own ink. */
+#app[data-theme="dark"] .education-screen > .card > .edu-model-note, #app[data-theme="dark"] .education-screen > .card > .edu-fee-note { color: #B9BEB2; }
+#app[data-theme="dark"] .education-screen > .card .section-head .edu-count, #app[data-theme="dark"] .education-screen > .card h3 .edu-count { color: #A9B7AE; }
