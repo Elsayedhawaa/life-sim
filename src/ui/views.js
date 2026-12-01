@@ -4053,7 +4053,10 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
      "office" that furnishes all three at once. */
   const planRooms = curProp ? furnishablePlanRooms(curProp.shape || 'apartment', curProp.country || S.country, curProp.rooms, curProp.furnishedRooms) : [];
   const staffRoles = Object.entries(HOUSEHOLD_STAFF_CATALOG || {}).slice(0, 8);
-  const rentalUnits = getHousingFor(S.country, S.year).slice(0, 4);
+  /* v450 (design call, mine): the quick rental list used the first four catalogue entries of the whole country, so a New York save was offered
+     an Austin flat and a Los Angeles tower before anything in New York. Units in the player's own city now come first; the order inside each group
+     is unchanged (a stable sort), and the list is still four. */
+  const rentalUnits = getHousingFor(S.country, S.year).map((h, i) => ({ h, i, near: String(h.city || '') === String(S.city || '') ? 0 : 1 })).sort((a, b) => a.near - b.near || a.i - b.i).map(x => x.h).slice(0, 4);
 
   const activeShape = homeModel.shape || 'apartment';
   const stageModel = { ...homeModel, country: curProp?.country || S.country, shape: activeShape };

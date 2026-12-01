@@ -9204,7 +9204,7 @@ export const HOUSING_CATALOG = {
   "usa": [
     {
       "id": "std_usa_0",
-      "name": "Queens / Austin 1BR",
+      "name": "Austin 1BR Apartment",
       "country": "usa",
       "city": "Austin",
       "kind": "apartment",
@@ -9242,7 +9242,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "std_usa_2",
-      "name": "Brooklyn / Bay Area Condo",
+      "name": "Brooklyn Condo",
       "country": "usa",
       "city": "New York",
       "kind": "apartment",
