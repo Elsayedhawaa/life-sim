@@ -32,6 +32,52 @@ export const VENTURE_CATALOG = [
       { id: 'analytics_retainer', label: 'Analytics retainer', priceUsd2026: 1800,  unitCostUsd2026: 700,  baselineUnitsPerMonth: 0.8,  prepMinutes: 1200,  elasticity: -0.7, prepRole: 'developer' }
     ],
     fixedMonthlyUsd2026: 2528
+  },
+  {
+    ventureId: 'restaurant',
+    items: [
+      { id: 'lunch_entree', label: 'Lunch entree', priceUsd2026: 16, unitCostUsd2026: 4.5, baselineUnitsPerMonth: 220, prepMinutes: 12, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'dinner_entree', label: 'Dinner entree', priceUsd2026: 24, unitCostUsd2026: 6.7, baselineUnitsPerMonth: 150, prepMinutes: 15, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'starter', label: 'Starter', priceUsd2026: 9, unitCostUsd2026: 2.4, baselineUnitsPerMonth: 130, prepMinutes: 6, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'dessert', label: 'Dessert', priceUsd2026: 8, unitCostUsd2026: 1.9, baselineUnitsPerMonth: 60, prepMinutes: 4, elasticity: -0.9, prepRole: 'chef' },
+      { id: 'soft_drink', label: 'Soft drink', priceUsd2026: 4, unitCostUsd2026: 0.5, baselineUnitsPerMonth: 220, prepMinutes: 1, elasticity: -0.8, prepRole: 'waiter' },
+      { id: 'wine_glass', label: 'Glass of wine', priceUsd2026: 11, unitCostUsd2026: 3.0, baselineUnitsPerMonth: 30, prepMinutes: 1, elasticity: -0.9, prepRole: 'waiter' }
+    ],
+    fixedMonthlyUsd2026: 1379.0
+  },
+  {
+    ventureId: 'bakery',
+    items: [
+      { id: 'bread_loaf', label: 'Bread loaf', priceUsd2026: 5.5, unitCostUsd2026: 1.2, baselineUnitsPerMonth: 220, prepMinutes: 6, elasticity: -0.6, prepRole: 'baker' },
+      { id: 'croissant', label: 'Croissant', priceUsd2026: 3.5, unitCostUsd2026: 0.9, baselineUnitsPerMonth: 150, prepMinutes: 2, elasticity: -0.9, prepRole: 'baker' },
+      { id: 'danish_pastry', label: 'Danish pastry', priceUsd2026: 4.0, unitCostUsd2026: 1.1, baselineUnitsPerMonth: 110, prepMinutes: 2, elasticity: -0.9, prepRole: 'baker' },
+      { id: 'celebration_cake', label: 'Celebration cake', priceUsd2026: 38, unitCostUsd2026: 11, baselineUnitsPerMonth: 12, prepMinutes: 45, elasticity: -0.8, prepRole: 'baker' },
+      { id: 'cookie_box', label: 'Cookie box', priceUsd2026: 6, unitCostUsd2026: 1.5, baselineUnitsPerMonth: 60, prepMinutes: 3, elasticity: -1.0, prepRole: 'baker' },
+      { id: 'coffee', label: 'Coffee', priceUsd2026: 3.0, unitCostUsd2026: 0.5, baselineUnitsPerMonth: 120, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' }
+    ],
+    fixedMonthlyUsd2026: 918.0
+  },
+  {
+    ventureId: 'salon',
+    items: [
+      { id: 'womens_cut', label: 'Women\'s cut', priceUsd2026: 55, unitCostUsd2026: 5, baselineUnitsPerMonth: 24, prepMinutes: 60, elasticity: -0.9, prepRole: 'stylist' },
+      { id: 'mens_cut', label: 'Men\'s cut', priceUsd2026: 30, unitCostUsd2026: 2.5, baselineUnitsPerMonth: 30, prepMinutes: 30, elasticity: -1.0, prepRole: 'stylist' },
+      { id: 'colour', label: 'Colour', priceUsd2026: 110, unitCostUsd2026: 28, baselineUnitsPerMonth: 8, prepMinutes: 120, elasticity: -0.8, prepRole: 'stylist' },
+      { id: 'blow_dry', label: 'Blow dry', priceUsd2026: 40, unitCostUsd2026: 3, baselineUnitsPerMonth: 12, prepMinutes: 40, elasticity: -1.0, prepRole: 'stylist' },
+      { id: 'treatment', label: 'Conditioning treatment', priceUsd2026: 45, unitCostUsd2026: 12, baselineUnitsPerMonth: 5, prepMinutes: 30, elasticity: -1.0, prepRole: 'stylist' }
+    ],
+    fixedMonthlyUsd2026: 885.0
+  },
+  {
+    ventureId: 'gym',
+    items: [
+      { id: 'membership', label: 'Monthly membership', priceUsd2026: 45, unitCostUsd2026: 3, baselineUnitsPerMonth: 90, prepMinutes: 5, elasticity: -1.3, prepRole: 'receptionist' },
+      { id: 'personal_training', label: 'Personal training session', priceUsd2026: 60, unitCostUsd2026: 6, baselineUnitsPerMonth: 35, prepMinutes: 60, elasticity: -0.8, prepRole: 'trainer' },
+      { id: 'day_pass', label: 'Day pass', priceUsd2026: 12, unitCostUsd2026: 1, baselineUnitsPerMonth: 40, prepMinutes: 3, elasticity: -1.2, prepRole: 'receptionist' },
+      { id: 'drop_in_class', label: 'Drop-in class', priceUsd2026: 15, unitCostUsd2026: 2, baselineUnitsPerMonth: 40, prepMinutes: 60, elasticity: -1.1, prepRole: 'trainer' },
+      { id: 'smoothie', label: 'Smoothie', priceUsd2026: 5.5, unitCostUsd2026: 2, baselineUnitsPerMonth: 100, prepMinutes: 3, elasticity: -1.0, prepRole: 'receptionist' }
+    ],
+    fixedMonthlyUsd2026: 2200
   }
 ];
 
@@ -40,10 +86,10 @@ export const NO_CATALOG_VENTURE_IDS = [
   'retail', 'clinic', 'contracting', 'saas_ai_agency', 'diagnostic_lab', 'community_pharmacy', 'solar_epc',
   'prop_brokerage', 'exam_academy', 'law_chambers', 'car_rental_fleet', 'roastery_chain', 'agro_export',
   'dental_center', 'ev_service_hub', 'wedding_planner', 'audit_tax_firm', 'interior_arch',
-  'nursery_preschool', 'cold_logistics', 'fashion_atelier', 'restaurant', 'retail_shop', 'ecommerce',
-  'tutoring_center', 'salon', 'gym', 'pharmacy', 'dental_clinic', 'vet_clinic', 'physio_clinic', 'law_firm',
+  'nursery_preschool', 'cold_logistics', 'fashion_atelier', 'retail_shop', 'ecommerce',
+  'tutoring_center', 'pharmacy', 'dental_clinic', 'vet_clinic', 'physio_clinic', 'law_firm',
   'accounting_firm', 'architecture_studio', 'logistics', 'software_startup', 'realestate', 'consulting',
-  'bakery', 'bookstore', 'car_wash', 'pet_grooming', 'academy', 'gym_franchise', 'fruit_stall',
+  'bookstore', 'car_wash', 'pet_grooming', 'academy', 'gym_franchise', 'fruit_stall',
   'textile_workshop', 'print_shop', 'radio_repair', 'photo_studio', 'travel_agency', 'video_rental',
   'cyber_cafe', 'mobile_shop',
   'tech_founder', 'enterprise_food', 'enterprise_retail', 'enterprise_pharmacy', 'enterprise_construction', 'enterprise_manufacturing',
