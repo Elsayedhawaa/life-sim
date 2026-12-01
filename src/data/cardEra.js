@@ -4,12 +4,13 @@
    ANCHORED (known launch): usa chase_sapphire 2016, capital_venture_x 2021, citi_double 2014, discover_it 2013, gbr barclaycard_avios 2022,
    monzo_flex 2021, fab_cashback_infinite 2017 (First Abu Dhabi Bank formed 2017), bunq cards 2015, Hello bank 2013, Egypt first card 1992
    (Banque Misr, per the brief), Visa Infinite 2003, Mastercard World Elite 2006.
+   Chase Freedom Unlimited 2016 (the plain Chase Freedom of 2009 is a different card, so it is not shown before 2016). Europe first-card year 1970 is tuning: Eurocard dates to 1964 and Sweden had a card system from 1962.
    TUNING ("safe later year"): every other year below is a deliberately late estimate, never earlier than the product plausibly existed. */
-export const CARD_COUNTRY_FIRST = { usa: 1958, gbr: 1966, can: 1968, fra: 1967, jpn: 1961, aus: 1974, deu: 1990, ita: 1985, nld: 1985, sgp: 1980, bra: 1990, ind: 1995, che: 1985, swe: 1985, tur: 1990, egy: 1992, sau: 1995, uae: 1995 };
+export const CARD_COUNTRY_FIRST = { usa: 1958, gbr: 1966, can: 1968, fra: 1967, jpn: 1961, aus: 1974, deu: 1970, ita: 1970, nld: 1970, sgp: 1980, bra: 1990, ind: 1995, che: 1970, swe: 1970, tur: 1990, egy: 1992, sau: 1995, uae: 1995 };
 export const CARD_TIER_FIRST = { classic: 0, gold: 1985, platinum: 1990, infinite: 2003, islamic: 1995 };
 export const CARD_AVAILABLE_FROM = {
   cib_classic: 1995, cib_titanium: 2005, cib_wealth: 2008, nbe_classic: 1995, nbe_platinum: 2000, nbe_world_elite: 2008, bm_titanium: 2005, hsbc_premier: 2007, adib_covered_gold: 2008,
-  chase_freedom: 2009, chase_sapphire: 2016, amex_gold: 1966, capital_venture_x: 2021, citi_double: 2014, discover_it: 2013,
+  chase_freedom: 2016, chase_sapphire: 2016, amex_gold: 1966, capital_venture_x: 2021, citi_double: 2014, discover_it: 2013,
   snb_alfursan: 2008, rajhi_cashback_plus: 2010, riyad_infinite: 2008, enbd_skywards: 2008, fab_cashback_infinite: 2017, adcb_touchpoints: 2008,
   barclaycard_avios: 2022, hsbc_premier_uk: 2010, monzo_flex: 2021,
   deu_card_classic: 1990, deu_card_gold: 1995, deu_card_platinum: 2005,

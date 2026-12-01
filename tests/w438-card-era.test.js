@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { V1_CREDIT_CARDS } from '../src/data/megaFinanceAndMarkets.js';
 import { CARD_AVAILABLE_FROM, CARD_COUNTRY_FIRST, cardsOnOffer, cardFirstYear, cardTierHeader } from '../src/data/cardEra.js';
+import { renderFinanceTabHtml } from '../src/ui/views.js';
 import { openCreditCard, cardLimitBenefit } from '../src/systems/completeLifeSystems.js';
 import { applyPromotion, ensureJobActionState, restorePromotionInterviewScene } from '../src/systems/careerActions.js';
 /* guard: every catalog card has a year; a new card cannot skip the gate */
@@ -33,11 +34,21 @@ assert.ok(names('usa', 2016).includes('chase_sapphire') && !names('usa', 2015).i
 assert.ok(names('usa', 2021).includes('capital_venture_x') && !names('usa', 2020).includes('capital_venture_x'));
 assert.ok(names('egy', 1992).length > 0 && names('egy', 1991).length === 0);
 assert.ok(!names('egy', 2000).includes('nbe_world_elite') && names('egy', 2008).includes('nbe_world_elite'));
+assert.ok(names('usa', 2010).every(i => i !== 'chase_freedom') && names('usa', 2016).includes('chase_freedom') && !names('usa', 2015).includes('chase_freedom'), 'Freedom Unlimited from 2016');
+assert.ok(names('gbr', 2022).includes('barclaycard_avios') && !names('gbr', 2021).includes('barclaycard_avios'));
+assert.ok(names('gbr', 2021).includes('monzo_flex') && !names('gbr', 2020).includes('monzo_flex'));
+assert.ok(cardsOnOffer(mk('sau', 2008), V1_CREDIT_CARDS).some(c => c.tier === 'infinite') && !cardsOnOffer(mk('sau', 2007), V1_CREDIT_CARDS).some(c => c.id === 'snb_alfursan'));
+assert.ok(cardsOnOffer(mk('usa', 2016), V1_CREDIT_CARDS).some(c => c.tier === 'infinite') && !cardsOnOffer(mk('usa', 2015), V1_CREDIT_CARDS).some(c => c.tier === 'infinite'));
+assert.ok(names('deu', 1978).length > 0, 'Germany has a card in 1978');
+{ const html = renderFinanceTabHtml(mk('usa', 1978), { finSub: 'cards' }); assert.ok(!/Sapphire|Venture X|Freedom Unlimited/.test(html), 'cards screen 1978 shows no modern card'); assert.ok(/Classic Credit Card/.test(html)); }
+{ const html = renderFinanceTabHtml(mk('usa', 2026), { finSub: 'cards' }); assert.ok(/Sapphire/.test(html), 'cards screen 2026 shows the modern card'); }
 /* open is gated by the same list */
 { const S = mk('usa', 1978); S.money.creditScore = 800; assert.equal(openCreditCard(S, 'chase_sapphire').ok, false, 'Sapphire cannot be opened in 1978'); }
 /* an old save holding a card the era table now hides keeps it and its benefit still works */
 { const S = mk('usa', 1978); S.creditCards.push({ id: 'cc_old', catalogId: 'chase_sapphire', name: 'Chase Sapphire Reserve', tier: 'infinite', limit: 5000, balance: 0, cashbackRate: 0.02 });
-  const r = cardLimitBenefit(S, 'cc_old'); assert.equal(r.ok !== false, true, 'held hidden card still works'); assert.equal(S.creditCards.length, 1, 'held card kept'); }
+  const r = cardLimitBenefit(S, 'cc_old'); assert.equal(r.ok, true, 'held hidden card still works'); assert.ok(/Chase Sapphire Reserve/.test(r.msg) && /limit/.test(r.msg), 'result names the card and limit');
+  const sc = [S.activeScene, ...S.sceneQueue].find(q => q && /card_limit_cc_old/.test(q.key || '')); const perk = V1_CREDIT_CARDS.usa.find(c => c.id === 'chase_sapphire').perks[0];
+  assert.ok(sc && sc.text.includes(perk), 'benefit scene lists the catalog perk of the hidden card (spec still found)'); assert.equal(S.creditCards.length, 1, 'held card kept'); }
 /* promotion: applyPromotion stores the next rung level and restore compares it */
 {
   const mkP = () => { const S = mk('usa', 1978); S.career.employed = true; S.career.job = { track: 'data_science', level: 1, title: 'x', employer: 'X', monthsInRole: 12, performance: 95 }; S.career.trackExperience = { data_science: 20 }; return S; };
