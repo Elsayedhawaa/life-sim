@@ -13,10 +13,13 @@ const SOURCED = {
   Zamalek: 83333, 'Garden City': 77051, Maadi: 36900, Heliopolis: 38324, 'Nasr City': 30556,
   Mohandessin: 37500, Dokki: 40965, Shubra: 18750, 'New Cairo': 28205, 'Sheikh Zayed': 37804,
   Smouha: 38462, Gleem: 36667, 'Sidi Gaber': 32857, Miami: 25000, Agami: 8500, 'Sidi Bishr': 25455,
-  Mokattam: 45000
+  Mokattam: 45000,
+  /* v461: the two districts that were missing, so the Agami, Ain Shams and Helwan flats had no row of
+     their own to price from. Same Aqarmap ordinary-building sample as the rest (220 listings each). */
+  'Ain Shams': 12764, Helwan: 13500
 };
 const rows = NEIGHBORHOODS_BY_COUNTRY.egy || [];
-assert.equal(rows.length, 17, `expected 17 Egypt districts, got ${rows.length}`);
+assert.equal(rows.length, 19, `expected 19 Egypt districts, got ${rows.length}`);
 const byName = new Map(rows.map(r => [r.name, r]));
 for (const [name, ppm] of Object.entries(SOURCED)) {
   const row = byName.get(name);
@@ -28,7 +31,7 @@ for (const [name, ppm] of Object.entries(SOURCED)) {
 }
 /* The placeholder is gone: 25,000 used to be every district's price. */
 const distinct = new Set(rows.map(r => r.ppm2026));
-assert.ok(distinct.size >= 15, `only ${distinct.size} distinct district prices across 17 districts`);
+assert.ok(distinct.size >= 17, `only ${distinct.size} distinct district prices across 19 districts`);
 const prices = rows.map(r => r.ppm2026);
 assert.ok(Math.max(...prices) / Math.min(...prices) > 5, 'the spread between the dearest and cheapest district is not realistic');
 /* Ordering any resident would notice. */
@@ -36,6 +39,14 @@ assert.ok(byName.get('Zamalek').ppm2026 > byName.get('Shubra').ppm2026, 'Zamalek
 assert.ok(byName.get('Maadi').ppm2026 > byName.get('Agami').ppm2026, 'Maadi must be dearer than Agami');
 assert.ok(byName.get('Smouha').ppm2026 > byName.get('Miami').ppm2026, 'Smouha must be dearer than Miami');
 assert.ok(byName.get('Dokki').ppm2026 > byName.get('Mohandessin').ppm2026, 'Dokki must be dearer than Mohandessin');
+/* v461: the two newest rows sit where their own numbers put them. Ain Shams is the cheapest district in
+   the table and Helwan is dearer than Ain Shams but still cheaper than Shubra, which is what an
+   Egyptian buyer would say. */
+assert.ok(byName.get('Ain Shams').ppm2026 < byName.get('Shubra').ppm2026, 'Ain Shams must be cheaper than Shubra');
+assert.ok(byName.get('Helwan').ppm2026 > byName.get('Ain Shams').ppm2026, 'Helwan must be dearer than Ain Shams');
+assert.ok(byName.get('Helwan').ppm2026 < byName.get('Shubra').ppm2026, 'Helwan must be cheaper than Shubra');
+assert.equal(Math.min(...prices), byName.get('Agami').ppm2026, 'Agami is the cheapest district row');
+assert.equal(Math.min(...rows.filter(r => r.city === 'Cairo').map(r => r.ppm2026)), byName.get('Ain Shams').ppm2026, 'Ain Shams is the cheapest Cairo district row');
 /* Districts that did not exist in 1950 must not claim to. */
 assert.ok(byName.get('New Cairo').launchYear >= 1995, `New Cairo cannot launch in ${byName.get('New Cairo').launchYear}`);
 assert.ok(byName.get('Sheikh Zayed').launchYear >= 1990, `Sheikh Zayed cannot launch in ${byName.get('Sheikh Zayed').launchYear}`);

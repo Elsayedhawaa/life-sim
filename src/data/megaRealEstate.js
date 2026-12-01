@@ -4529,6 +4529,12 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
        Sidi Bishr 25,455     on-wan.com, 325 listings
        Agami 8,500           aqarvalu.com, 42 listings; the far-west end of the
                              Alexandria coast, a fifth of Miami's figure
+       Ain Shams 12,764      same Aqarmap sample, ordinary buildings (220)
+       Helwan 13,500         same sample, ordinary buildings (220). v461: both
+                             rows were missing, so a flat in either district fell
+                             to the Cairo fallback row, which is Zamalek's
+                             83,333, and the two listings below were pinned as
+                             stale against that fallback.
 
      Design calls, labelled: the sale figures are anchored, not tuned. Where
      two sources cover a district they agree within about 10% except New Cairo,
@@ -4615,6 +4621,24 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "city": "Cairo",
       "ppm2026": 18750,
       "rentPpm2026": 86,
+      "tier": "standard",
+      "launchYear": 1950
+    },
+    {
+      "id": "nbh_egy_ain_shams",
+      "name": "Ain Shams",
+      "city": "Cairo",
+      "ppm2026": 12764,
+      "rentPpm2026": 59,
+      "tier": "standard",
+      "launchYear": 1950
+    },
+    {
+      "id": "nbh_egy_helwan",
+      "name": "Helwan",
+      "city": "Cairo",
+      "ppm2026": 13500,
+      "rentPpm2026": 62,
       "tier": "standard",
       "launchYear": 1950
     },

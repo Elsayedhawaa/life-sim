@@ -7066,6 +7066,14 @@ export const HOUSING_CATALOG = {
       "prestige": 6,
       "happinessBoost": 3
     },
+    /* v461 (anchored, not tuned): the three Egypt flats whose catalogue prices w451
+       pinned as stale now sit on their own district's 2026 median per m2 from the
+       Aqarmap ordinary-building sample (Agami 8,500, Ain Shams 12,764, Helwan
+       13,500): price = median x area. Monthly rent follows the yield rule the
+       district table uses (Alexandria 3.8%, popular Cairo 5.5%, so 680,000 x 3.8%
+       / 12 = 2,153, rounded here to 2,150), and the monthly service charge is 5%
+       of the rent, the ratio the old figures already used. The same rule sets
+       lm_ain_shams and prop_11o-helwan below. */
     {
       "id": "lm_agami",
       "name": "Agami Apartment",
@@ -7075,9 +7083,9 @@ export const HOUSING_CATALOG = {
       "areaM2": 80,
       "rooms": 2,
       "tier": "modest",
-      "price2026": 2560000,
-      "monthlyRent2026": 7467,
-      "monthlyService2026": 373,
+      "price2026": 680000,
+      "monthlyRent2026": 2150,
+      "monthlyService2026": 108,
       "offPlanAvailable": false,
       "downPaymentPct": 0.2,
       "installmentYears": 20,
@@ -7275,6 +7283,7 @@ export const HOUSING_CATALOG = {
       "prestige": 6,
       "happinessBoost": 3
     },
+    /* v461: priced from the Ain Shams district median, see the note above lm_agami. */
     {
       "id": "lm_ain_shams",
       "name": "Ain Shams Apartment",
@@ -7284,9 +7293,9 @@ export const HOUSING_CATALOG = {
       "areaM2": 110,
       "rooms": 3,
       "tier": "standard",
-      "price2026": 2640000,
-      "monthlyRent2026": 7700,
-      "monthlyService2026": 385,
+      "price2026": 1400000,
+      "monthlyRent2026": 6417,
+      "monthlyService2026": 321,
       "offPlanAvailable": false,
       "downPaymentPct": 0.2,
       "installmentYears": 20,
@@ -7712,6 +7721,7 @@ export const HOUSING_CATALOG = {
       "prestige": 6,
       "happinessBoost": 3
     },
+    /* v461: priced from the Helwan district median, see the note above lm_agami. */
     {
       "id": "prop_11o-helwan",
       "name": "Cairo Helwan: Flat",
@@ -7721,9 +7731,9 @@ export const HOUSING_CATALOG = {
       "areaM2": 120,
       "rooms": 2,
       "tier": "standard",
-      "price2026": 3600000,
-      "monthlyRent2026": 10500,
-      "monthlyService2026": 525,
+      "price2026": 1620000,
+      "monthlyRent2026": 7425,
+      "monthlyService2026": 371,
       "offPlanAvailable": false,
       "downPaymentPct": 0.2,
       "installmentYears": 20,
