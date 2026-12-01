@@ -2311,13 +2311,17 @@ function renderNpcCardHtml(S, p) {
       ${/* v2.15 W3, a drifting relationship warns here, before it breaks, and names what stops the drift. */ renderDriftWarningHtml(S, p)}
 
       <div class="npc-actions">
-        <button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="talk_visit">
-          ${p.residenceCountry === S.country ? 'Visit & Talk' : 'International Call'}${/* v2.15 W3, every relationship button states its energy cost. */ socialEnergyCostLabel(S, p, 'interact:talk_visit')}
-        </button>
+        ${/* v453 ONE VERB PER KIND (design call, mine, disclosed): this row used to carry two button
+             systems at once, and three of the pairs were the same act twice. "Visit & Talk" (npc-interact
+             talk_visit, no trip fare) sat beside "Visit" (npc-visit, which charges the trip and gives more);
+             "Gift" (a fixed basket-priced present, taken straight out of cash) sat beside "Give a Gift" (the
+             scene where the player picks the present); "Ask for Financial Help" sat beside "Ask for Help",
+             whose scene calls the same interactWithPerson ask_for_help path. The engine still holds every
+             one of those paths; only the duplicate buttons are gone, so each kind of act has one button
+             that says what it costs. Friday Meal, Send Support, Wasta, Mentor and Apologize never had a
+             twin and are untouched. */ ''}
         ${p.residenceCountry === S.country ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="family_meal">Friday Meal${socialEnergyCostLabel(S, p, 'interact:family_meal')}</button>` : ''}
-        ${S.player.age >= 16 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="gift">${icon('gift', 13)} Gift${socialEnergyCostLabel(S, p, 'interact:gift')}</button>` : ''}
         ${S.player.age >= 18 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="financial_support">Send Support${socialEnergyCostLabel(S, p, 'interact:financial_support')}</button>` : ''}
-        ${(S.player.age >= 18 && p.age >= 22) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="ask_for_help">Ask for Financial Help${isFortuneParent(S, p) ? esc(askLabelSuffix(S, p)) : ''}${socialEnergyCostLabel(S, p, 'interact:ask_for_help')}</button>` : ''}
         ${(S.player.age >= 18 && p.age >= 24 && (p.career?.monthlyIncomeLocal || 0) > 0) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="wasta_referral">Ask Career / Wasta Referral${socialEnergyCostLabel(S, p, 'interact:wasta_referral')}</button>` : ''}
         ${(p.role === 'child' && p.age >= 5) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="mentor_child">Mentor Studies${socialEnergyCostLabel(S, p, 'interact:mentor_child')}</button>` : ''}
         ${p.rel.resentment > 10 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="reconcile">Apologize / Clear Air${socialEnergyCostLabel(S, p, 'interact:reconcile')}</button>` : ''}
