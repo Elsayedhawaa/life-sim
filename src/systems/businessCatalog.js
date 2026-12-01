@@ -120,7 +120,7 @@ export function catalogCardHtml(S, biz) {
     </div>`;
   }).join('');
   const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(x.line)}</div>`).join('') : '';
-  const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above.</p>` : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
+  const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>` : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
   return `<section class="prod-card"><h4>Products &amp; services</h4><p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more.</p>${lines}${rows}${total}</section>`;
 }
 

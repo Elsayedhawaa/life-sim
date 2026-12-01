@@ -67,3 +67,10 @@ const w2 = world('retail');
 assert.equal(catalogCardHtml(w2.S, w2.b), '');
 assert.ok(renderOperationsMenuHtml(w2.S, w2.b, { area: 'products' }).includes('biz-ops-price'));
 console.log('w474 ok');
+{
+  const { catalogCardHtml } = await import('../src/systems/businessCatalog.js');
+  const S3 = { country: 'usa', year: 2026, month: 3 };
+  const b3 = { typeId: 'cafe', staff: [], lastPL: { revenue: 1000, profit: -250, items: [], capacity: [] } };
+  assert.ok(/Profit before tax -250 USD after all costs/.test(catalogCardHtml(S3, b3)), 'card shows last month profit');
+  console.log('w474 profit line ok');
+}
