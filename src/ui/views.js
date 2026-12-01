@@ -6165,7 +6165,8 @@ function renderCarShowroomSubtabHtml(S, uiState) {
         <div class="car-stage">${carPhotoHtml(previewCar) || renderCarShowroomSvg(previewCar, selColor.hex, 300)}</div>
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
-          <div class="muted">Paint: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
+          <div class="muted">Paint for your car: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
+          ${carPhotoFor(previewCar) ? '<div class="muted" style="font-size:0.78rem;margin-top:4px">The photo shows one example car. Paint changes the car you buy, not this picture.</div>' : ''}
           <div class="color-swatch-row" role="group" aria-label="Paint Color">
             ${CAR_COLORS.slice(0, 14).map((col, idx) => `
               <button type="button" class="color-swatch-btn ${idx === colorIdx ? 'active' : ''}" style="background:${col.hex}" title="${esc(col.label)}" data-action="pick-car-color" data-idx="${idx}"></button>

@@ -1595,6 +1595,8 @@ html[data-theme="dark"],
 /* W359: disabled buttons keep readable ink in Dark too - a faint fill and
    the dashed edge carry "not pressable" instead of dimming the words. */
 #app[data-theme="dark"] .btn:disabled { background: rgba(242, 237, 227, 0.10); color: var(--ink-secondary); border-color: rgba(242, 237, 227, 0.30); }
+/* w430: the selected (disabled) navy choice, e.g. the active insurance tier, keeps its navy fill and white text in Dark; the generic disabled rule above made it near-invisible (pre-existing since v398). */
+#app[data-theme="dark"] .btn-navy:disabled { background: #33507E; color: #FFFFFF; border-color: #243D61; opacity: 1; }
 #app[data-theme="dark"] .choice-btn:disabled { background: rgba(242, 237, 227, 0.08); color: var(--ink-secondary); border-color: rgba(242, 237, 227, 0.26); }
 /* W359: physical cards (desk, garage, pet pen, medicine cabinet, deed book,
    certificate wall) keep a LIGHT paper surface in both themes on purpose.
