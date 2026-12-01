@@ -729,7 +729,8 @@ export function renderOperationsMenuHtml(S, biz, extras = {}) {
   if (!biz) return '';
   ensureOpsState(S, biz);
   const area=extras.area||'overview';
-  const flat=html=>String(html).replace(/^(\s*)<details\b[^>]*>/,'$1<section class="biz-flat-section">').replace(/<summary>([\s\S]*?)<\/summary>/,'<h4>$1</h4>').replace(/<\/details>\s*$/,'</section>');
+  /* v448 (reviewer find): the stylesheet hides the muted detail inside a flattened heading (.biz-flat-section>h4>.muted), so the comma that joined the title to that detail was left dangling ("Premises,", "Stock,", "Cash,"). The comma is dropped when the heading is flattened. */
+  const flat=html=>String(html).replace(/^(\s*)<details\b[^>]*>/,'$1<section class="biz-flat-section">').replace(/<summary>([\s\S]*?)<\/summary>/,(m,inner)=>'<h4>'+inner.replace(/<\/strong>,\s*(?=<span class="muted">)/,'</strong> ')+'</h4>').replace(/<\/details>\s*$/,'</section>');
   if(area==='overview')return '';
   let content='';
   if((biz.tech||biz.enterprise)&&['products','operations','growth'].includes(area))return '';
