@@ -479,6 +479,20 @@ function scrollTurnResultIntoView() {
   });
 }
 
+/* v442: the Timeline cast row gets its right-edge fade and padding only when its
+   chips really overflow. Measured with the class off, so the padding cannot make a
+   row that fits look scrollable. Re-run after layout and on resize or rotation. */
+function markScrollableRows() {
+  for (const row of document.querySelectorAll('.world-cast .cast-row')) {
+    row.classList.remove('is-scrollable');
+    if (row.clientWidth && row.scrollWidth > row.clientWidth + 1) row.classList.add('is-scrollable');
+  }
+}
+let scrollRowsTimer = null;
+const rescanScrollRows = () => { clearTimeout(scrollRowsTimer); scrollRowsTimer = setTimeout(markScrollableRows, 150); };
+window.addEventListener('resize', rescanScrollRows);
+window.addEventListener('orientationchange', rescanScrollRows);
+
 function renderApp(preserveFilterKey = null, caretPos = null) {
   if (typeof document === 'undefined') return;
   const root = document.getElementById('app');
@@ -535,15 +549,6 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
   `;
 
   for(const panel of root.querySelectorAll('details[data-panel]'))if(openPanels.includes(panel.dataset.panel))panel.open=true;
-  /* v442: the Timeline cast row gets its right-edge fade and padding only when its
-     chips really overflow. Measured with the class off, so the padding cannot make a
-     row that fits look scrollable. Retried after layout, like the sub-tab nudge. */
-  const markScrollableRows = () => {
-    for (const row of root.querySelectorAll('.world-cast .cast-row')) {
-      row.classList.remove('is-scrollable');
-      if (row.clientWidth && row.scrollWidth > row.clientWidth + 1) row.classList.add('is-scrollable');
-    }
-  };
   markScrollableRows();
   setTimeout(markScrollableRows, 120);
   /* v366: the sub-tab row scrolls sideways in one row, and the tab you are on
