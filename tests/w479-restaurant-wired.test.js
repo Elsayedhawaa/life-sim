@@ -35,4 +35,28 @@ assert.notEqual(p2, p0); assert.notEqual(ph, p0); assert.ok(c2 < c0 && ch > c0, 
   for (const id of ['lunch_entree', 'dinner_entree', 'starter', 'dessert', 'soft_drink', 'wine_glass']) assert.ok(html.includes('data-item="' + id + '"'), id);
   assert.ok(setItemPrice(S, biz, 'starter', 100).ok);
 }
+/* absolute pins: at one moved price per wired venture, revenue, total cost and profit must land on these exact
+   numbers, and the cost must move by a real magnitude. A direction-only check passes a 10x unit cost. */
+const PINS = {
+  cafe: ['latte', 187267, 224406, -37139, 186507, 222564, -36057, 188336, 227936, -39600],
+  software_studio: ['web_build', 119833, 122580, -2747, 121179, 120687, 492, 118115, 125877, -7762],
+  restaurant: ['dinner_entree', 174196, 208746, -34550, 174196, 204694, -30498, 174196, 216261, -42065],
+};
+function sixMonths(type, item, mult) {
+  const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
+  S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
+  S.education.degrees = ['cs', 'business'];
+  const cr = createBusiness(S, type, 'T'); assert.ok(cr.ok, type + ' launches: ' + cr.msg);
+  const biz = S.career.businesses[0]; if (mult) setItemPriceMult(biz, item, mult);
+  let r = 0, c = 0, p = 0;
+  for (let m = 0; m < 6; m++) { S.month = (S.month % 12) + 1; const pl = computeBusinessMonth(S, biz); r += pl.revenue; c += pl.costs; p += pl.profit; }
+  return [r, c, p];
+}
+for (const [type, [item, ...v]] of Object.entries(PINS)) {
+  assert.deepEqual(sixMonths(type, item, 0), v.slice(0, 3), type + ' default revenue/cost/profit');
+  assert.deepEqual(sixMonths(type, item, 1.3), v.slice(3, 6), type + ' dearer ' + item);
+  assert.deepEqual(sixMonths(type, item, 0.7), v.slice(6, 9), type + ' cheaper ' + item);
+  assert.ok(Math.abs(v[4] - v[1]) >= 500, type + ' goods cost moves by a real magnitude');
+  assert.ok(Math.abs(v[5] - v[2]) >= 500, type + ' profit moves by a real magnitude');
+}
 console.log('w479 ok');
