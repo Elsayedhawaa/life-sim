@@ -6479,7 +6479,7 @@ export const HOUSING_CATALOG = {
   "egy": [
     {
       "id": "std_egy_0",
-      "name": "Shubra / Ain Shams",
+      "name": "Shubra",
       "country": "egy",
       "city": "Cairo",
       "kind": "apartment",
@@ -6498,7 +6498,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "std_egy_1",
-      "name": "Nasr City / Dokki",
+      "name": "Nasr City",
       "country": "egy",
       "city": "Cairo",
       "kind": "apartment",
@@ -6517,7 +6517,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "std_egy_2",
-      "name": "Maadi / Heliopolis",
+      "name": "Maadi",
       "country": "egy",
       "city": "Cairo",
       "kind": "apartment",
@@ -6840,7 +6840,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "lm_downtown_talaat_harb",
-      "name": "Talaat Harb / Downtown Heritage",
+      "name": "Talaat Harb Flat",
       "country": "egy",
       "city": "Cairo",
       "kind": "apartment",
@@ -8269,7 +8269,7 @@ export const HOUSING_CATALOG = {
   "uae": [
     {
       "id": "std_uae_0",
-      "name": "Al Nahda Studio/1BR",
+      "name": "Al Nahda Flat",
       "country": "uae",
       "city": "Sharjah/Dubai",
       "kind": "apartment",
@@ -8765,7 +8765,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "std_gbr_2",
-      "name": "Kensington / Canary Wharf 2BR",
+      "name": "Kensington 2BR",
       "country": "gbr",
       "city": "London",
       "kind": "apartment",
@@ -9947,7 +9947,7 @@ export const HOUSING_CATALOG = {
   "deu": [
     {
       "id": "std_deu_0",
-      "name": "Wedding / Neuk\u00f6lln Altbau 1BR",
+      "name": "Wedding Altbau 1BR",
       "country": "deu",
       "city": "Berlin",
       "kind": "apartment",
@@ -9966,7 +9966,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "std_deu_1",
-      "name": "Charlottenburg / Munich 3-Zimmer",
+      "name": "Munich 3-Zimmer Apartment",
       "country": "deu",
       "city": "Munich",
       "kind": "apartment",
@@ -10177,7 +10177,7 @@ export const HOUSING_CATALOG = {
   "can": [
     {
       "id": "std_can_0",
-      "name": "Scarborough Basement/Studio",
+      "name": "Scarborough Basement Flat",
       "country": "can",
       "city": "Toronto",
       "kind": "apartment",
