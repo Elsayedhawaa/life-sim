@@ -7073,7 +7073,8 @@ export const HOUSING_CATALOG = {
        district table uses (Alexandria 3.8%, popular Cairo 5.5%, so 680,000 x 3.8%
        / 12 = 2,153, rounded here to 2,150), and the monthly service charge is 5%
        of the rent, the ratio the old figures already used. The same rule sets
-       lm_ain_shams and prop_11o-helwan below. */
+       lm_ain_shams and prop_11o-helwan below, except that v462a gives Ain Shams
+       its own published 5.9% yield instead of the Cairo fallback. */
     {
       "id": "lm_agami",
       "name": "Agami Apartment",
@@ -7294,8 +7295,11 @@ export const HOUSING_CATALOG = {
       "rooms": 3,
       "tier": "standard",
       "price2026": 1400000,
-      "monthlyRent2026": 6417,
-      "monthlyService2026": 321,
+      /* v462a: rent is the district's published 5.9% gross yield (1,400,000 x
+         5.9% / 12 = 6,883), not the popular-Cairo 5.5% used in v461, and the
+         service charge stays 5% of the rent (344). */
+      "monthlyRent2026": 6883,
+      "monthlyService2026": 344,
       "offPlanAvailable": false,
       "downPaymentPct": 0.2,
       "installmentYears": 20,

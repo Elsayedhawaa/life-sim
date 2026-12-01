@@ -13,11 +13,14 @@ import { readFileSync } from 'node:fs';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../src/data/megaRealEstate.js';
 import { districtPpmFor } from '../src/systems/familyFortune.js';
 
-/* The yield the table's comment names for each city: Alexandria 3.8%, popular
-   Cairo 5.5%. rentPpm2026 is derived from the sale figure, not quoted. */
+/* The yield each district's rent comes from: the report's published district
+   yield where it has one (Helwan 5.5%, Ain Shams 5.9%), otherwise the city rule
+   (Alexandria 3.8%). rentPpm2026 is derived from the sale figure, not quoted.
+   v462a moved Ain Shams from the popular-Cairo 5.5% fallback to its own 5.9%;
+   w462a guards that rule across every district with a published yield. */
 const SOURCED = {
   Agami: { ppm: 8500, yieldPct: 0.038 },
-  'Ain Shams': { ppm: 12764, yieldPct: 0.055 },
+  'Ain Shams': { ppm: 12764, yieldPct: 0.059 },
   Helwan: { ppm: 13500, yieldPct: 0.055 }
 };
 
