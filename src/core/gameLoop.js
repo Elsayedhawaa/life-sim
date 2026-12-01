@@ -149,13 +149,12 @@ function migrateV245PpmRebase(S) {
     const c = prop.country || S.country;
     const area = Math.max(30, Number(prop.areaM2) || 0);
     if (!area || !(Number(prop.nativeValue) > 0)) continue;
-    /* v456: exact district name only (see districtPpmFor); a compound or a
-       street keeps its own catalog price-per-m2. */
-    let ppm = districtPpmFor(c, prop);
-    if (!ppm && prop.catalogId) {
-      const cat = (getHousingFor(c, S.year) || []).find(h => h.id === prop.catalogId);
-      if (cat && cat.price2026 && cat.areaM2) ppm = cat.price2026 / Math.max(30, cat.areaM2);
-    }
+    /* v456: the district figure is passed with the catalog price so a district
+       row that contradicts this home's own catalog value by more than 2x is
+       refused (see districtPpmFor). No city fallback. */
+    const cat = prop.catalogId ? (getHousingFor(c, S.year) || []).find(h => h.id === prop.catalogId) : null;
+    let ppm = districtPpmFor(c, { name: prop.name, areaM2: area, price2026: cat && cat.price2026 });
+    if (!ppm && cat && cat.price2026 && cat.areaM2) ppm = cat.price2026 / Math.max(30, cat.areaM2);
     if (!ppm) continue;
     const rebased = Math.round(eraLocalHouseCost(ppm * area, c, S.year));
     if (rebased > 0 && Math.abs(rebased - prop.nativeValue) / prop.nativeValue > 0.03) {

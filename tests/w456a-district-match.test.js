@@ -10,20 +10,33 @@ const { NEIGHBORHOODS_BY_COUNTRY } = await import('../src/data/megaRealEstate.js
 const { districtPpmFor, giftedHomeEraPrice } = await import('../src/systems/familyFortune.js');
 const { eraLocalHouseCost } = await import('../src/data/economy.js');
 
-/* The rule itself. */
-/* The rule is what is tested here, not the number: whatever the Egypt table says Maadi is worth,
-   a listing named exactly Maadi must take it, and w456b pins those numbers to their sources. */
+/* The rule: a district figure is taken when the listing's name carries that district AND the
+   figure agrees with the listing's own catalog price within 2x. The Egypt numbers themselves are
+   pinned by w456b; this file pins the rule. */
 const maadi = (NEIGHBORHOODS_BY_COUNTRY.egy || []).find(r => r.name === 'Maadi');
 assert.ok(maadi, 'the Egypt table has no Maadi district row');
-assert.equal(districtPpmFor('egy', { name: 'Maadi' }), maadi.ppm2026, 'a listing named Maadi must take the Maadi district row');
-assert.equal(districtPpmFor('egy', { name: 'Madinaty (New Cairo)' }), 0, 'a compound must not borrow its district price');
-assert.equal(districtPpmFor('egy', { name: 'Zamalek Gezira St: Flat' }), 0, 'a street listing must not borrow its district price');
-assert.equal(districtPpmFor('egy', { name: 'Cairo Helwan: Flat' }), 0, 'the city fallback must be gone');
-assert.equal(districtPpmFor('egy', { name: '' }), 0, 'an unnamed listing must not match anything');
-assert.equal(districtPpmFor('zzz', { name: 'Maadi' }), 0, 'a country with no district table must not match');
+const maadiListing = { name: 'Maadi', areaM2: 130, price2026: 4200000 };
+assert.equal(districtPpmFor('egy', maadiListing), maadi.ppm2026, 'a listing named Maadi must take the Maadi district row');
+/* A street flat in a district still takes its district price (the v2.45 rule, pinned in v245). */
+const gbr = NEIGHBORHOODS_BY_COUNTRY.gbr || [];
+const nth = gbr.find(r => r.name === 'Notting Hill');
+assert.ok(nth, 'the UK table has no Notting Hill district row');
+assert.equal(districtPpmFor('gbr', { name: 'Notting Hill Garden Flat', areaM2: 140, price2026: 140 * 18000 }), nth.ppm2026,
+  'a street flat named for its district must keep the district price');
+/* A district row that contradicts the listing's own catalog by more than 2x is refused. */
+assert.equal(districtPpmFor('usa', { name: 'Round Rock Suburban', areaM2: 110, price2026: 110 * 3400 }), 0,
+  'a placeholder district row must not override the catalog');
+assert.equal(districtPpmFor('sau', { name: 'Al Malaz Apartment', areaM2: 100, price2026: 100 * 6400 }), 0,
+  'a placeholder Saudi district row must not override the catalog');
+assert.equal(districtPpmFor('uae', { name: 'Palm Jumeirah Frond Villas (Dubai)', areaM2: 130, price2026: 130 * 52000 }), 0,
+  'a compound must not be valued at its district ordinary-building price');
+/* The city fallback is gone: a listing in Cairo with no district in its name matches nothing. */
+assert.equal(districtPpmFor('egy', { name: 'Cairo Helwan: Flat', areaM2: 120, price2026: 120 * 30000 }), 0, 'the city fallback must be gone');
+assert.equal(districtPpmFor('egy', { name: '', areaM2: 100, price2026: 100 }), 0, 'an unnamed listing must not match anything');
+assert.equal(districtPpmFor('zzz', { name: 'Maadi', areaM2: 100, price2026: 100 }), 0, 'a country with no district table must not match');
 
-/* A compound or street keeps its own catalog price per m2, to the pound. */
-for (const [cc, id] of [['uae', 'comp_uae_palm_jumeirah_villas'], ['egy', 'comp_egy_fourteen_golf'], ['sau', 'std_sau_0'], ['usa', 'lm_seattle_capitol_hill'], ['deu', 'prop_11h-ehrenfeld']]) {
+/* A listing whose district figure is refused keeps its own catalog price per m2, to the pound. */
+for (const [cc, id] of [['uae', 'comp_uae_palm_jumeirah_villas'], ['sau', 'std_sau_0'], ['usa', 'lm_seattle_capitol_hill'], ['usa', 'std_usa_0'], ['egy', 'lm_ain_shams']]) {
   const h = (HOUSING_CATALOG[cc] || []).find(x => x.id === id);
   assert.ok(h, `${cc} ${id} missing from the catalog`);
   const area = Math.max(30, Number(h.areaM2) || 100);

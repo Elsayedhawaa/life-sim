@@ -541,8 +541,26 @@ export function settleSuccession(S) {
 export function districtPpmFor(country, listing) {
   const rows = NEIGHBORHOODS_BY_COUNTRY[country] || [];
   const name = String(listing?.name || '');
-  const exact = name ? rows.find(r => name === r.name) : null;
-  return exact ? (Number(exact.ppm2026) || 0) : 0;
+  if (!name) return 0;
+  const match = rows.find(r => name.includes(r.name));
+  if (!match) return 0;
+  const ppm = Number(match.ppm2026) || 0;
+  if (!(ppm > 0)) return 0;
+  /* v456 design call: the district figure wins only when it agrees with the
+     listing's own catalog price-per-m2 within 2x. A district row that
+     contradicts its own city's listings by more than that is a placeholder
+     (every USA and Saudi district was 25,000, which valued a Round Rock
+     suburban house at $2.75M against its own $374k catalog) or a compound-heavy
+     sample, and the catalog is the better anchor there. Within 2x the district
+     is kept, which is the v2.45 rule: a street flat takes its district's price,
+     not an inflated catalog anchor. */
+  const area = Math.max(30, Number(listing.areaM2) || 100);
+  const catalogPpm = (Number(listing.price2026) || 0) / area;
+  if (catalogPpm > 0) {
+    const ratio = ppm / catalogPpm;
+    if (ratio > 2 || ratio < 0.5) return 0;
+  }
+  return ppm;
 }
 export function giftedHomeEraPrice(country, year, h) {
   const area = Math.max(30, Number(h.areaM2) || 100);
