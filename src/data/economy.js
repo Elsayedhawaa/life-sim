@@ -577,6 +577,25 @@ export function eraUsdCost(amountUsd, countryId, year) {
   return eraLocalCost(local2026, countryId, year);
 }
 
+/* v477: consumer food and drink price level. A cafe cup is a market-priced good, so the basket-based costLevelVsUsa
+   (food, utilities, transport, phone and rent) under-prices it outside the US. This factor lifts food and drink prices ONLY;
+   rent, salaries and every other eraUsdCost caller are untouched. USA is exactly 1.
+   Default = 1 / sqrt(costLevelVsUsa): Egypt 3.2x (espresso about 42 EGP).
+   Sourced overrides: Japan about 2.4x, Tokyo cappuccino about 575 JPY (range 400-800), Numbeo
+   https://www.numbeo.com/cost-of-living/admin1Unit?country=Japan&unit=T%C5%8Dky%C5%8D ; Egypt check: Cairo specialty coffee from 35 EGP
+   https://geteatnow.app/restaurant/specialty-coffee-house-929-2 , Steep Cairo lattes 80-90 EGP https://steepcafe.com/ ,
+   Costa Maadi drinks around 120 EGP https://www.egmenus.com/restaurant/costa-coffee . */
+export const FOOD_DRINK_PRICE_FACTOR_OVERRIDES = { jpn: 2.4 };
+export function foodDrinkPriceFactor(countryId) {
+  if (countryId === 'usa') return 1;
+  if (FOOD_DRINK_PRICE_FACTOR_OVERRIDES[countryId]) return FOOD_DRINK_PRICE_FACTOR_OVERRIDES[countryId];
+  const lvl = costLevelVsUsa(countryId);
+  return lvl > 0 && lvl < 1 ? 1 / Math.sqrt(lvl) : 1;
+}
+export function eraUsdPrice(amountUsd, countryId, year) {
+  return eraUsdCost(amountUsd, countryId, year) * foodDrinkPriceFactor(countryId);
+}
+
 /* v2.45: era construction cost per m2 (extensions, renovations, builds).
    2026 anchor USD 1,900/m2 - typical US/UK extension build cost - converted
    the usual way (country cost level x CPI). DESIGN CALL, disclosed: build

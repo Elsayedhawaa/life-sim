@@ -35,7 +35,7 @@ import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost } from '../data/economy.js';
+import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
 import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedical.js';
 /* v2.11 W2 owns businessStaff.js. It is imported here so a closure
@@ -388,8 +388,8 @@ export function ventureEraFactor(year = 2026) {
   return Number.isFinite(f) && f > 0 ? Math.min(4, Math.max(0.1, f)) : 1;
 }
 /* Local price of a USD 2026 catalogue figure (US prices), the game's own conversion for such figures. */
-export function catalogLocalPrice(S, usd) {
-  return eraUsdCost(usd, S.country, S.year);
+export function catalogLocalPrice(S, usd, typeId) {
+  return typeId === 'cafe' ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year);
 }
 export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
@@ -1332,7 +1332,7 @@ export function computeBusinessMonth(S, biz) {
   let revenue = Math.max(0, Math.round(biz.monthlyRev * wave * revMult));
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);
-  const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd), ownerHoursForBusiness(S, biz));
+  const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz));
   if (cat) revenue = cat.revenue;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
   const other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));

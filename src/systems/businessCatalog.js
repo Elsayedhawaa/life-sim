@@ -13,7 +13,7 @@
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
 import { getVentureCatalog } from '../data/ventureCatalog.js';
 import { formatMoney } from '../data/countries.js';
-import { eraUsdCost } from '../data/economy.js';
+import { eraUsdCost, eraUsdPrice } from '../data/economy.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
@@ -85,7 +85,9 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
    Step 3: the Products & services card. Reads the catalogue, the player's price moves and the last settled month.
    ---------------------------------------------------------------- */
 const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const localPrice0 = (S, usd) => Math.max(0.01, Number(eraUsdCost(usd, S.country, S.year)) || 0);
+/* v477: a cafe sells food and drink, so its prices and unit costs use the consumer food and drink level; other catalogue ventures keep eraUsdCost. */
+export const usesFoodDrinkLevel = typeId => typeId === 'cafe';
+const localPrice0 = (S, usd, typeId) => Math.max(0.01, Number((usesFoodDrinkLevel(typeId) ? eraUsdPrice : eraUsdCost)(usd, S.country, S.year)) || 0);
 
 /* Set one item's price in local money. Stored as a multiple of the default price so it tracks the currency and the era. */
 export function setItemPrice(S, biz, itemId, priceLocal) {
@@ -94,7 +96,7 @@ export function setItemPrice(S, biz, itemId, priceLocal) {
   if (!item) return { ok: false, msg: 'No such product.' };
   const p = Number(priceLocal);
   if (!(p > 0)) return { ok: false, msg: 'Enter a price above zero.' };
-  const price0 = localPrice0(S, item.priceUsd2026);
+  const price0 = localPrice0(S, item.priceUsd2026, biz.typeId);
   const r = setItemPriceMult(biz, itemId, p / price0);
   if (!r.ok) return r;
   const clamped = Math.abs(r.mult - p / price0) > 1e-9;
@@ -108,7 +110,7 @@ export function catalogCardHtml(S, biz) {
   const money = v => esc(formatMoney(Math.round(v * 100) / 100, S.country));
   const rows = c.items.map(i => {
     const m = itemPriceMult(biz, i.id);
-    const price0 = localPrice0(S, i.priceUsd2026), price = price0 * m, cost = localPrice0(S, i.unitCostUsd2026);
+    const price0 = localPrice0(S, i.priceUsd2026, biz.typeId), price = price0 * m, cost = localPrice0(S, i.unitCostUsd2026, biz.typeId);
     const margin = price > 0 ? Math.round((price - cost) / price * 100) : 0;
     const sold = last ? last.items.find(x => x.id === i.id) : null;
     const best = last && last.bestSellerId === i.id;
