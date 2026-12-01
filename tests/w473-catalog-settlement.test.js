@@ -1,4 +1,5 @@
 // w473 (v473 step 2): cafe and software studio settle from the product catalogue; nothing else moves.
+// baselineUnitsPerMonth in the catalogue is a mix ratio, not an absolute count: the game's revenue sets the demand index that scales it.
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness, computeBusinessMonth, catalogLocalPrice } from '../src/systems/businessEngine.js';
@@ -49,7 +50,7 @@ const b = S.career.businesses[0];
 const expected = [26201, 36077, 38043, 27585, 23781, 35580, 25423, 27204, 24196, 27968, 24908, 28208, 24224, 35331];
 const got = [];
 for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, b); got.push(pl.revenue);
-  assert.equal(pl.items.length, 7); assert.ok(Math.abs(pl.items.reduce((s, i) => s + i.revenue, 0) - pl.revenue) <= 7); assert.ok(Array.isArray(pl.capacity)); }
+  assert.equal(pl.items.length, 7); if (m === 0) assert.deepEqual(pl.capacity, [], 'no capacity line in the opening month'); assert.ok(Math.abs(pl.items.reduce((s, i) => s + i.revenue, 0) - pl.revenue) <= 7); assert.ok(Array.isArray(pl.capacity)); }
 assert.deepEqual(got, expected, 'cafe revenue unchanged at default prices');
 /* 7. A retail business has no items on its P&L, and an old P&L without items is untouched */
 const S2 = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S2); S2.year = 2026; S2.month = 3; S2.player.age = 35; S2.money.cash = 1e9;

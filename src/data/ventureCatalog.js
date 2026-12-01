@@ -4,6 +4,9 @@
    so the gap is visible and the guard test fails if a new venture is added without a decision.
    Baselines are chosen so that the catalogue reproduces the venture's existing monthly revenue and cost:
    revenue = sum(units x price), cost = sum(units x unitCost) + fixedMonthlyUsd2026.
+   baselineUnitsPerMonth is a MIX RATIO, not an absolute count: it sets how the month's revenue splits across items
+   and how many units one price unit buys. The game's own revenue (scaled by level, size, morale, premises) sets the
+   demand index that multiplies it, so a busy cafe sells many times the baseline units.
    prepRole (step 2) is the staff role whose hours the item's prepMinutes draw on. */
 export const VENTURE_CATALOG = [
   {

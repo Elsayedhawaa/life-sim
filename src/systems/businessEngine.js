@@ -1345,7 +1345,8 @@ export function computeBusinessMonth(S, biz) {
     revenue, rent, wages, other, remote: remoteCost, manager: managerWage, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
-  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = cat.capacity; pl.demandIndex = cat.demandIndex; }
+  /* the capacity line starts from the second month: the opening month has no staffing history to judge */
+  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; }
   biz.lastPL = pl;
   biz.history.push(pl);
   if (biz.history.length > 24) biz.history = biz.history.slice(-24);
