@@ -23,7 +23,8 @@
     "title": "File:Fiat 127 2024-07 1720873849.jpg",
     "license": "CC BY 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "volkswagen-beetle": {
   "brand": "Volkswagen",
@@ -49,7 +50,8 @@
     "title": "File:Volkswagen New Beetle RSi Classic-Days 2022 DSC 0037.jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "toyota-corona": {
   "brand": "Toyota",
@@ -75,7 +77,8 @@
     "title": "File:1975 Toyota Corona (RT104) SE sedan (15523500010).jpg",
     "license": "CC BY 2.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "peugeot-404": {
   "brand": "Peugeot",
@@ -101,7 +104,8 @@
     "title": "File:Peugeot 404 L Familiale 1969 (14286202595).jpg",
     "license": "CC BY-SA 2.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "renault-12": {
   "brand": "Renault",
@@ -127,7 +131,8 @@
     "title": "File:Renault 12TL pic2.JPG",
     "license": "CC0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "peugeot-304": {
   "brand": "Peugeot",
@@ -153,7 +158,8 @@
     "title": "File:1972-79 Peugeot 304 SL saloon (10409222205) - Crop.jpg",
     "license": "CC BY 2.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "chevrolet-impala": {
   "brand": "Chevrolet",
@@ -184,7 +190,8 @@
    1958,
    1985
   ],
-  "generation": "1968 (third/fourth gen era); NOT the 2007-2020 Impala row"
+  "generation": "1968 (third/fourth gen era); NOT the 2007-2020 Impala row",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "lada-2101": {
   "brand": "Lada",
@@ -197,7 +204,8 @@
   "license": "CC BY-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
   "retrieved": "2026-12-01",
-  "alternatives": []
+  "alternatives": [],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "citroen-ds": {
   "brand": "Citroën",
@@ -223,7 +231,8 @@
     "title": "File:1969 Citroën DS (US-spec; front).jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "lada-2107": {
   "brand": "Lada",
@@ -249,7 +258,8 @@
     "title": "File:Lada VAZ-2107 Riva 2.jpg",
     "license": "CC BY 3.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "lada-samara": {
   "brand": "Lada",
@@ -275,7 +285,8 @@
     "title": "File:1998 Lada Samara Baltic light blue rear.jpg",
     "license": "CC BY 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "skoda-favorit-135": {
   "brand": "Škoda",
@@ -301,7 +312,8 @@
     "title": "File:Škoda Favorit 135 GLX in Brno, Czech Republic.jpg",
     "license": "CC0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "volkswagen-golf-mk2": {
   "brand": "Volkswagen",
@@ -327,7 +339,8 @@
     "title": "File:Volkswagen Golf Mk2 5-door 19E Grey (2).jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "fiat-palio": {
   "brand": "Fiat",
@@ -353,7 +366,8 @@
     "title": "File:Fiat Palio Weekend in China.jpg",
     "license": "CC BY 2.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "chevrolet-cavalier": {
   "brand": "Chevrolet",
@@ -379,7 +393,8 @@
     "title": "File:CHEVROLET CAVALIER China.jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "fiat-punto-sporting": {
   "brand": "Fiat",
@@ -410,7 +425,8 @@
    1994,
    2012
   ],
-  "generation": "Punto II era"
+  "generation": "Punto II era",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "hyundai-matrix": {
   "brand": "Hyundai",
@@ -436,7 +452,8 @@
     "title": "File:Hyundai Matrix Sanming 01 2022-08-12.jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "kia-spectra": {
   "brand": "Kia",
@@ -462,7 +479,8 @@
     "title": "File:Kia-Spectra-rear.jpg",
     "license": "Public domain"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "honda-element": {
   "brand": "Honda",
@@ -488,7 +506,8 @@
     "title": "File:Honda Element SC '07.jpg",
     "license": "Public domain"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "lada-granta": {
   "brand": "Lada",
@@ -519,7 +538,8 @@
    2018,
    9999
   ],
-  "generation": "Granta facelift (2018+), 2020 shown"
+  "generation": "Granta facelift (2018+), 2020 shown",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "renault-twingo": {
   "brand": "Renault",
@@ -550,7 +570,8 @@
    2007,
    2014
   ],
-  "generation": "second generation (2007-2014), facelift shown"
+  "generation": "second generation (2007-2014), facelift shown",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "suzuki-celerio": {
   "brand": "Suzuki",
@@ -576,7 +597,8 @@
     "title": "File:Suzuki Celerio Motorraum.JPG",
     "license": "CC BY 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "lada-niva": {
   "brand": "Lada",
@@ -602,7 +624,8 @@
     "title": "File:Lada Niva 2016 IMG 8387.jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "fiat-panda": {
   "brand": "Fiat",
@@ -633,7 +656,8 @@
    2003,
    2011
   ],
-  "generation": "second generation (2003-2011)"
+  "generation": "second generation (2003-2011)",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "toyota-aygo": {
   "brand": "Toyota",
@@ -664,7 +688,8 @@
    2014,
    2021
   ],
-  "generation": "second generation (2014-2021), 2018 facelift shown"
+  "generation": "second generation (2014-2021), 2018 facelift shown",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "mitsubishi-attrage": {
   "brand": "Mitsubishi",
@@ -682,7 +707,8 @@
     "title": "File:Mitsubishi Attrage (2024-06-13).jpg",
     "license": "CC BY 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "chevrolet-spark": {
   "brand": "Chevrolet",
@@ -713,7 +739,8 @@
    2016,
    2022
   ],
-  "generation": "M400 (2016-2022)"
+  "generation": "M400 (2016-2022)",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "citroen-c-elysee": {
   "brand": "Citroën",
@@ -748,7 +775,8 @@
   "years": [
    2016,
    9999
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "fiat-punto": {
   "brand": "Fiat",
@@ -779,7 +807,8 @@
    2009,
    2012
   ],
-  "generation": "Punto Evo (2009-2012)"
+  "generation": "Punto Evo (2009-2012)",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "kia-picanto": {
   "brand": "Kia",
@@ -810,7 +839,8 @@
    2017,
    9999
   ],
-  "generation": "third generation (2017+), 2021 facelift shown"
+  "generation": "third generation (2017+), 2021 facelift shown",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "chery-eq1": {
   "brand": "Chery",
@@ -836,7 +866,8 @@
     "title": "File:Chery eQ1 facelift Shishi 02 2022-10-19.jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "peugeot-504": {
   "brand": "Peugeot",
@@ -862,7 +893,8 @@
     "title": "File:Peugeot 504 GL.jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "volkswagen-golf-mk1": {
   "brand": "Volkswagen",
@@ -888,7 +920,8 @@
     "title": "File:Volkswagen Golf Mk1 (15606779639).jpg",
     "license": "CC BY 2.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "nissan-sunny-n16": {
   "brand": "Nissan",
@@ -914,7 +947,8 @@
     "title": "File:Nissan Sunny N16 facelift Shishi 02 2022-10-02.jpg",
     "license": "CC BY-SA 4.0"
    }
-  ]
+  ],
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  },
  "hyundai-i10": {
   "brand": "Hyundai",
@@ -945,6 +979,7 @@
    2019,
    9999
   ],
-  "generation": "third generation (2019+)"
+  "generation": "third generation (2019+)",
+  "treatment": "sepia duotone, generated from the source photo by scripts/sepia-cars.mjs"
  }
 }
