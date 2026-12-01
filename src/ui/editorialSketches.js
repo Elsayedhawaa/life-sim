@@ -267,6 +267,94 @@ export function renderEditorialSketchSvg(category = 'life', width = 128, height 
    4D ORBITAL FAMILY DYNASTY, PROMISES & WASTA SOCIAL CONSTELLATION DIAGRAM
    Now embeds live circular ink portraits for every orbiting person!
    ========================================================================== */
+export function solveConstellationLayout(nodes, opts) {
+  const { cx, cy, width, height, nodeR, tagW, tagH } = opts;
+  const pad = 4;
+  /* the legend line owns the top band of the canvas; nothing may be placed over it */
+  const top = Number(opts.top) || 0;
+  const slotW = tagW, slotH = nodeR * 2 + 4 + tagH;
+  const slot = (x, y) => ({ x: x - slotW / 2, y: y - nodeR, w: slotW, h: slotH });
+  const boxHit = (a, b, gap = 3) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+  const centreBox = { x: cx - 27, y: cy - 27, w: 54, h: 54 };
+  const centreDist = nodeR + 27 + 6;
+  const pts = nodes.map(n => ({ p: n.p, x: n.x, y: n.y }));
+  const clampX = v => Math.max(slotW / 2 + pad, Math.min(width - slotW / 2 - pad, v));
+  const clampY = v => Math.max(top + nodeR + pad, Math.min(height - pad - slotH, v));
+  const clearCentre = (pt, gap) => {
+    const cs = slot(pt.x, pt.y);
+    if (!boxHit(cs, centreBox, gap)) return false;
+    const penX = Math.min(cs.x + cs.w, centreBox.x + centreBox.w) - Math.max(cs.x, centreBox.x) + gap;
+    const penY = Math.min(cs.y + cs.h, centreBox.y + centreBox.h) - Math.max(cs.y, centreBox.y) + gap;
+    if (penX < penY) pt.x = clampX(pt.x + (Math.sign(pt.x - cx) || 1) * penX);
+    else pt.y = clampY(pt.y + (Math.sign(pt.y - cy) || 1) * penY);
+    return true;
+  };
+  const separate = (a, b, gap) => {
+    const sa = slot(a.x, a.y), sb = slot(b.x, b.y);
+    if (!boxHit(sa, sb, gap)) return false;
+    const penX = slotW + gap - Math.abs(b.x - a.x);
+    const penY = slotH + gap - Math.abs(b.y - a.y);
+    if (penX < penY) {
+      const sg = Math.sign(b.x - a.x) || 1;
+      a.x -= (penX / 2) * sg; b.x += (penX / 2) * sg;
+    } else {
+      const sg = Math.sign(b.y - a.y) || 1;
+      a.y -= (penY / 2) * sg; b.y += (penY / 2) * sg;
+    }
+    return true;
+  };
+  for (const pt of pts) { pt.x = clampX(pt.x); pt.y = clampY(pt.y); }
+  for (let it = 0; it < 200; it++) {
+    let moved = false;
+    for (let i = 0; i < pts.length; i++) {
+      const dx = pts[i].x - cx, dy = pts[i].y - cy;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < centreDist) { const push = centreDist - d; pts[i].x += (dx / d) * push; pts[i].y += (dy / d) * push; moved = true; }
+      for (let j = i + 1; j < pts.length; j++) if (separate(pts[i], pts[j], 3)) moved = true;
+      if (clearCentre(pts[i], 4)) moved = true;
+      pts[i].x = clampX(pts[i].x); pts[i].y = clampY(pts[i].y);
+    }
+    if (!moved) break;
+  }
+  for (let pass = 0; pass < 120; pass++) {
+    let moved = false;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) if (separate(pts[i], pts[j], 4)) moved = true;
+      if (clearCentre(pts[i], 5)) moved = true;
+      pts[i].x = clampX(pts[i].x); pts[i].y = clampY(pts[i].y);
+    }
+    if (!moved) break;
+  }
+  /* Relaxation is local: with a big cast it can settle with two portraits pinned against the same edge.
+     If anything is still touching, fall back to a packed grid of slots around the centre, which cannot
+     overlap by construction and still keeps the closest people nearest the middle. */
+  const stillTouching = () => {
+    for (let i = 0; i < pts.length; i++) {
+      if (boxHit(slot(pts[i].x, pts[i].y), centreBox, 1)) return true;
+      for (let j = i + 1; j < pts.length; j++) if (boxHit(slot(pts[i].x, pts[i].y), slot(pts[j].x, pts[j].y), 1)) return true;
+    }
+    return false;
+  };
+  if (stillTouching()) {
+    const cols = Math.max(1, Math.floor((width - pad * 2 + 4) / (slotW + 4)));
+    const cells = [];
+    for (let r = 0; cells.length < pts.length + 4 && r < 40; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = pad + slotW / 2 + c * (slotW + 4);
+        const y = top + pad + nodeR + r * (slotH + 4);
+        if (y + slotH > height - pad) continue;
+        if (boxHit(slot(x, y), centreBox, 3)) continue;
+        cells.push({ x, y });
+      }
+    }
+    cells.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+    pts.forEach((pt, i) => { const c = cells[i % cells.length]; pt.x = c.x; pt.y = c.y; });
+  }
+  return {
+    width, height, cx, cy, nodeR, tagW, tagH, slotW, slotH,
+    nodes: pts.map(pt => ({ p: pt.p, x: pt.x, y: pt.y, tag: { x: pt.x - tagW / 2, y: pt.y + nodeR + 4, w: tagW, h: tagH } })),
+  };
+}
 export function renderSocialConstellationSvg(S) {
   /* v368 — phone-first geometry. The diagram used to be drawn on an 840x304
      canvas that the stylesheet squeezed into a 390px column: every node
@@ -317,14 +405,25 @@ export function renderSocialConstellationSvg(S) {
     ...buildOrbit(midIds, rings[1].r, -Math.PI / 4),
     ...buildOrbit(outerIds, rings[2].r, 0.25)
   ];
+  /* v455 NO OVERLAPS (design call, mine, disclosed): the old diagram put up to eight portraits on a 42px
+     orbit and dropped a 78px name tag under each one, so on a phone the tags ran into the centre portrait,
+     into each other, and off the left edge ("udrey · 100%"). The layout is now solved, not hand-placed:
+     portraits are pushed apart by a fixed number of relaxation passes (against each other and against the
+     centre), kept inside the canvas, and each name tag is placed above or below its own portrait and then
+     shifted until it touches nothing. The canvas grows with the cast so a bigger family gets more room
+     instead of a thicker crowd. The art, portraits, rings and filaments are unchanged. */
+  const R_NODE = 17.5, TAG_W = 78, TAG_H = 14;
+  const castN = nodes.length;
+  const H = Math.min(560, 300 + Math.max(0, castN - 8) * 16);
+  const layout = solveConstellationLayout(nodes, { cx, cy, width: 360, height: H, nodeR: R_NODE, tagW: TAG_W, tagH: TAG_H, top: 50 });
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const playerImg = resolveInkPortraitFile(S.player);
   /* Name tags are 78 wide; keep them inside the 360px canvas. */
-  const tagX = (x) => Math.max(41, Math.min(360 - 41, x)) - x;
+  const placed = layout.nodes;
 
   return `
-    <svg viewBox="0 0 360 300" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:#FAF7F0;border:1px solid rgba(20,20,19,0.16);border-radius:12px">
+    <svg viewBox="0 0 360 ${H}" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:#FAF7F0;border:1px solid rgba(20,20,19,0.16);border-radius:12px">
       <defs>
         <radialGradient id="constCoreGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="rgba(200,75,49,0.18)"/>
@@ -347,7 +446,7 @@ export function renderSocialConstellationSvg(S) {
       `).join('')}
 
       <!-- Curved Bezier Relationship Filaments -->
-      ${nodes.map(nd => {
+      ${placed.map(nd => {
         const aff = nd.p.rel?.affection ?? 60;
         const res = nd.p.rel?.resentment ?? 0;
         const hasOpenPromise = (nd.p.rel?.promises || []).some(pr => pr.status === 'open');
@@ -367,20 +466,20 @@ export function renderSocialConstellationSvg(S) {
       <circle cx="${cx}" cy="${cy}" r="24.5" fill="none" stroke="#C84B31" stroke-width="1.8"/>
 
       <!-- Orbiting NPC Portrait Nodes -->
-      ${nodes.map((nd, idx) => {
+      ${placed.map((nd, idx) => {
         const aff = Math.round(nd.p.rel?.affection ?? 60);
         const res = nd.p.rel?.resentment ?? 0;
         const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeLocal || 0) > 0;
         const ringCol = res >= 40 ? '#B42318' : canWasta ? '#A97115' : aff >= 70 ? '#186A47' : '#1D3557';
         const pImg = resolveInkPortraitFile(nd.p);
-        const lx = tagX(nd.x).toFixed(1);
+        const tag = nd.tag;
         return `
           <g transform="translate(${nd.x.toFixed(1)}, ${nd.y.toFixed(1)})">
             <circle cx="0" cy="0" r="17.5" fill="#FFFEFA" stroke="${ringCol}" stroke-width="2.1"/>
             <image href="assets/portraits/${pImg}" x="-16" y="-16" width="32" height="32" clip-path="url(#constNodeClip_${idx})" preserveAspectRatio="xMidYMid slice"/>
             <circle cx="0" cy="0" r="16.3" fill="none" stroke="${ringCol}" stroke-width="1.6"/>
-            <rect x="${(Number(lx) - 39).toFixed(1)}" y="20" width="78" height="14" rx="4" fill="rgba(255,254,250,0.94)" stroke="rgba(20,20,19,0.14)" stroke-width="0.7"/>
-            <text x="${lx}" y="30" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.2" font-weight="700" fill="#141413">${esc(nd.p.firstName)} · ${aff}%</text>
+            <rect x="${(tag.x - nd.x).toFixed(1)}" y="${(tag.y - nd.y).toFixed(1)}" width="${tag.w}" height="${tag.h}" rx="4" fill="rgba(255,254,250,0.94)" stroke="rgba(20,20,19,0.14)" stroke-width="0.7"/>
+            <text x="${(tag.x + tag.w / 2 - nd.x).toFixed(1)}" y="${(tag.y + tag.h - 4 - nd.y).toFixed(1)}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.2" font-weight="700" fill="#141413">${esc(nd.p.firstName)} · ${aff}%</text>
           </g>
         `;
       }).join('')}

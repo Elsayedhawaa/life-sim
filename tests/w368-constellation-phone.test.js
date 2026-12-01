@@ -29,12 +29,17 @@ const mk = () => {
   assert.ok(svg.includes('SANCTUM') && svg.includes('BLOODLINE') && svg.includes('WASTA \&amp; WORLD'), 'all three ring names survive');
   assert.match(svg, /letter-spacing="0\.5"/, 'the ring names sit in the top legend line');
   assert.ok(svg.includes('Deep Bond (70%+)') && svg.includes('Open Promise'), 'the bond legend keeps both lines');
-  const tags = [...svg.matchAll(/<g transform="translate\((-?[\d.]+), (-?[\d.]+)\)">\s*<circle cx="0" cy="0" r="17\.5"[\s\S]*?<rect x="(-?[\d.]+)" y="20" width="78"/g)]
-    .map(m => ({ nodeX: Number(m[1]), tagX: Number(m[3]) }));
+  /* v455: the tag rect is drawn in the portrait's own group, so its x and y are group-local and the tag
+     sits just under its portrait instead of at a fixed y="20". */
+  const tags = [...svg.matchAll(/<g transform="translate\((-?[\d.]+), (-?[\d.]+)\)">\s*<circle cx="0" cy="0" r="17\.5"[\s\S]*?<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="78" height="14"/g)]
+    .map(m => ({ nodeX: Number(m[1]), nodeY: Number(m[2]), tagX: Number(m[3]), tagY: Number(m[4]) }));
   assert.ok(tags.length >= 2, 'every orbit node carries a name tag');
+  const svgHeight = Number((svg.match(/viewBox="0 0 360 (\d+)"/) || [])[1]);
   for (const t of tags) {
     const left = t.nodeX + t.tagX;
+    const top = t.nodeY + t.tagY;
     assert.ok(left >= 0 && left + 78 <= 360, `name tag stays inside the canvas (left=${left.toFixed(1)})`);
+    assert.ok(top >= 0 && top + 14 <= svgHeight, `name tag stays inside the canvas (top=${top.toFixed(1)})`);
   }
   const portraits = (svg.match(/assets\/portraits\//g) || []).length;
   assert.ok(portraits >= 3, 'the player and the orbiting people all keep their ink portraits');
