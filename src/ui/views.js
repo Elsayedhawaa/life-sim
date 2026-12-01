@@ -5040,7 +5040,7 @@ function renderLedgerHistoryHtml(S, uiState = {}) {
                 <span>${esc(when)} · ${esc(e.category || 'general')}${e.account && e.account !== 'cash' ? ` · ${esc(e.account)} account` : ''}</span>
               </div>
               <div style="text-align:right">
-                ${e.category === 'fx' ? `<div class="muted" style="font-weight:600">Currency conversion</div>` : `<div class="mono" style="color:${d >= 0 ? '#1B734E' : '#B42318'};font-weight:600">${d >= 0 ? '+' : '−'}${esc(formatMoney(Math.abs(d), e.currency || S.country))}</div>`}
+                ${e.category === 'fx' ? `<div class="muted" style="font-weight:600">Currency conversion</div>` : `<div class="mono ${d >= 0 ? 'tx-in' : 'tx-out'}" style="font-weight:600">${d >= 0 ? '+' : '−'}${esc(formatMoney(Math.abs(d), e.currency || S.country))}</div>`}
                 <div class="muted mono" style="font-size:0.75rem">Balance: ${esc(formatMoney(e.balanceAfter, e.currency || S.country))}</div>
               </div>
             </div>

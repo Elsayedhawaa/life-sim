@@ -3399,7 +3399,7 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
                 <span>${b(l)} \xB7 ${b(n.category||"general")}${n.account&&n.account!=="cash"?` \xB7 ${b(n.account)} account`:""}</span>
               </div>
               <div style="text-align:right">
-                ${n.category==="fx"?'<div class="muted" style="font-weight:600">Currency conversion</div>':`<div class="mono" style="color:${s>=0?"#1B734E":"#B42318"};font-weight:600">${s>=0?"+":"\u2212"}${b(h(Math.abs(s),n.currency||e.country))}</div>`}
+                ${n.category==="fx"?'<div class="muted" style="font-weight:600">Currency conversion</div>':`<div class="mono ${s>=0?"tx-in":"tx-out"}" style="font-weight:600">${s>=0?"+":"\u2212"}${b(h(Math.abs(s),n.currency||e.country))}</div>`}
                 <div class="muted mono" style="font-size:0.75rem">Balance: ${b(h(n.balanceAfter,n.currency||e.country))}</div>
               </div>
             </div>
