@@ -28,6 +28,16 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
   }
 }
 
+/* 1b. the generated module never drifts from its source of truth (credits.json) */
+{
+  for (const [slug, r] of Object.entries(credits)) {
+    assert.ok(CAR_PHOTOS[slug], slug + ': present in carPhotos.js');
+    assert.deepEqual(CAR_PHOTOS[slug].years, r.appliesToYears, slug + ': carPhotos.js years equal credits.json appliesToYears');
+    assert.equal(CAR_PHOTOS[slug].generation, r.generation, slug + ': generation text equal');
+    for (const [k, ck] of [['file', 'file'], ['author', 'author'], ['license', 'license'], ['pageUrl', 'pageUrl'], ['body', 'body']]) assert.equal(CAR_PHOTOS[slug][k], r[ck], slug + ': ' + k + ' equal');
+  }
+}
+
 /* 2. no orphan files, no orphan credit rows, data module in step with credits */
 {
   const credited = new Set(Object.values(credits).map(r => r.file));
