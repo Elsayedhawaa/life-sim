@@ -52,6 +52,7 @@ import {
 import {
   V1_CREDIT_CARDS,
   GLOBAL_MARKET_ASSETS,
+  marketAssetName,
   REMITTANCE_CHANNELS
 } from '../data/megaFinanceAndMarkets.js';
 import {
@@ -1173,7 +1174,8 @@ export function useCardPerk(S, ccId, itemId) {
 
 export function investInMarketAsset(S, assetId, amountLocal) {
   ensureExtendedState(S);
-  const asset = GLOBAL_MARKET_ASSETS.find(a => a.id === assetId);
+  const asset0 = GLOBAL_MARKET_ASSETS.find(a => a.id === assetId);
+  const asset = asset0 ? { ...asset0, name: marketAssetName(asset0, S.year) } : asset0;
   if (!asset) return { ok: false, msg: 'Market instrument not found.' };
   if (S.year < asset.availableFrom) return { ok: false, msg: `${asset.name} launched in ${asset.availableFrom}.` };
 
