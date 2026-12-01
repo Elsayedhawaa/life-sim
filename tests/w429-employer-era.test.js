@@ -1,25 +1,49 @@
-// v416: employers named in the static lists must not hire before they exist.
+// v416: employers named in the static lists and the V1 pool must not hire before they exist.
+// Table-driven over every row of EMPLOYER_FOUNDED, plus Egypt and GBR cases and per-era counts.
 import assert from 'node:assert/strict';
-import { employerCandidates } from '../src/systems/careerEducationEngine.js';
-import { employerFoundedYear } from '../src/data/employerFounded.js';
-
-assert.equal(employerFoundedYear('Google'), 1998);
-assert.equal(employerFoundedYear('Google Zurich'), 1998, 'prefix match follows the parent firm');
-assert.equal(employerFoundedYear('Googleplex Catering'), null, 'a different name is not matched');
-assert.equal(employerFoundedYear('Mayo Clinic'), null, 'unlisted firms are left alone');
-
-const tech = (year) => employerCandidates('usa', year, 'software', 'tech');
-const y1978 = tech(1978);
-for (const bad of ['Google', 'OpenAI', 'Stripe', 'Amazon', 'Netflix']) assert.ok(!y1978.includes(bad), `${bad} listed in 1978`);
-const y1995 = tech(1995);
-assert.ok(!y1995.includes('OpenAI') && !y1995.includes('Google'), 'OpenAI or Google listed in 1995');
-const y2026 = tech(2026);
-assert.ok(y2026.includes('Google') && y2026.includes('OpenAI'), 'modern firms must be there in 2026');
-// the filter must never empty the Career list: counts per era stay where they were before v416
+import { employerCandidates, getMergedCareerTracks, listAvailableJobs } from '../src/systems/careerEducationEngine.js';
+import { EMPLOYER_FOUNDED, employerFoundedYear, employerDisplayName } from '../src/data/employerFounded.js';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
-import { listAvailableJobs } from '../src/systems/careerEducationEngine.js';
+
+const COUNTRIES = ['usa', 'egy', 'gbr', 'deu', 'sau', 'uae', 'can', 'aus', 'nld', 'fra', 'jpn', 'ita', 'sgp', 'bra', 'ind', 'che', 'swe', 'tur'];
+function candidatesIn(year) {
+  const all = new Set();
+  for (const [id, t] of Object.entries(getMergedCareerTracks(year))) for (const c of COUNTRIES) for (const n of employerCandidates(c, year, id, t.industry)) all.add(n);
+  return all;
+}
+const modern = candidatesIn(2026);
+const bad = [];
+for (const [name, year] of EMPLOYER_FOUNDED) {
+  const shown = employerDisplayName(name, 2026);
+  assert.equal(employerFoundedYear(name), year, `${name} lookup`);
+  assert.ok(modern.has(shown), `${name} must be offered in 2026`);
+}
+// every probe year: nothing is offered before its row's year
+for (const y of [1960, 1978, 1990, 1999, 2005, 2012]) {
+  const set = candidatesIn(y);
+  for (const n of set) {
+    const f = employerFoundedYear(n === 'Facebook (Meta)' ? 'Meta' : n);
+    assert.ok(!f || f <= y, `${n} (founded ${f}) offered in ${y}`);
+  }
+}
+// independent anchors (literal real years, not read from the table): a mutated row goes red here
+const ANCHORS = { Google: 1998, OpenAI: 2015, Moderna: 2010, Stripe: 2010, Meta: 2004, Netflix: 1997, Amazon: 1994, 'Amazon Egypt': 2019, Uber: 2009, Tesla: 2003, 'Vodafone Egypt': 1998, Paymob: 2015, Deliveroo: 2013, Infosys: 1981, Verizon: 2000 };
+for (const [n, y] of Object.entries(ANCHORS)) assert.equal(employerFoundedYear(n), y, `anchor ${n}`);
+// exact match: a branch never inherits its parent's year
+assert.equal(employerFoundedYear('Amazon Egypt'), 2019);
+assert.equal(employerFoundedYear('Amazon'), 1994);
+assert.equal(employerFoundedYear('Googleplex Catering'), null);
+assert.equal(employerFoundedYear('Mayo Clinic'), null, 'unlisted firms are left alone');
+// Egypt and GBR cases from the reviewer
+const e1978 = candidatesIn(1978);
+for (const n of ['Vodafone Egypt', 'Orange Egypt', 'Paymob', 'Bosta', 'Thndr', 'B.TECH', 'Etisalat Misr', 'Raya Holding', 'Cisco Egypt', 'Dell Egypt', 'Amazon Egypt', 'ARM', 'Deliveroo', 'Wise', 'Lloyds Banking Group', 'Sky Customer Group', 'Infosys', 'HDFC Bank', 'Costco', 'Verizon']) assert.ok(!e1978.has(n), `${n} offered in 1978`);
+// Meta reads Facebook (Meta) until 2021
+assert.equal(employerDisplayName('Meta', 2015), 'Facebook (Meta)');
+assert.equal(employerDisplayName('Meta', 2022), 'Meta');
+assert.ok(!candidatesIn(2010).has('Meta'), 'plain Meta name offered in 2010');
+// the filter must never shrink the Career list: counts per era stay where they were before v416
 const jobsIn = (c, y) => { const S = createNewLifeState({ seed: 3, country: c, birthYear: 1960, gender: 'm' }); ensureExtendedState(S); S.year = y; S.player.age = y - 1960; return listAvailableJobs(S); };
-assert.ok(jobsIn('usa', 1978).length >= 55, 'US 1978 list shrank');
-assert.ok(jobsIn('usa', 2026).length >= 70, 'US 2026 list shrank');
-assert.ok(jobsIn('usa', 1978).every(j => !['Google', 'OpenAI', 'Netflix', 'Amazon'].includes(j.employer)), 'a 1978 job names a firm that did not exist');
+// 1978 floors are one lower for gbr, deu and ind: the BPO / call-centre track has no employer before outsourcing existed (disclosed design call).
+const floors = { usa: [60, 68, 72, 76], egy: [63, 70, 74, 78], gbr: [55, 62, 66, 70], deu: [46, 52, 56, 60], jpn: [29, 31, 35, 39], ind: [39, 43, 47, 51] };
+for (const [c, f] of Object.entries(floors)) [1978, 1995, 2010, 2026].forEach((y, i) => assert.ok(jobsIn(c, y).length >= f[i], `${c} ${y} list shrank below ${f[i]}`));
 console.log('w429 ok');

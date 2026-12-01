@@ -1,5 +1,5 @@
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
-import{employerFoundedYear}from'../data/employerFounded.js';
+import{employerFoundedYear,employerDisplayName}from'../data/employerFounded.js';
 import { worldEventEffects } from './worldEvents.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
@@ -1321,13 +1321,17 @@ export const JOB_EMPLOYER_SECTORS={
  surgery:'hospitals',pediatrics:'hospitals',cardiology:'hospitals',nursing:'hospitals',pharmacy:'hospitals',dentistry:'dental',psychology:'hospitals',veterinary:'veterinary',physiotherapy:'hospitals',prosecutor:'government',architect:'architecture',civil_eng:'engineering',
  petroleum_energy:'oil_gas',renewable_solar:'emerging_renewables',islamic_finance:'banking',sovereign_pe:'banking',urban_masterplan:'architecture',aviation_pilot:'aviation',radiology_imaging:'hospitals',cardiology_surg:'hospitals',biotech_genomics:'healthcare',fintech_product:'tech',supply_chain_ports:'logistics',hospitality_luxury:'hotels',semiconductor_vlsi:'tech',robotics_automation:'manufacturing',quant_risk:'banking',international_arb:'law',diplomacy_policy:'government',media_film:'media',telecom_5g:'telecom',agritech_food:'manufacturing',real_estate_dev:'engineering',edtech_curriculum:'schools',clinical_psych:'hospitals',automotive_ev:'emerging_ev',mining_minerals:'mining',ecommerce_growth:'emerging_ecommerce',aerospace_sat:'engineering',sports_medicine:'hospitals'
 };
+const ERA_NEUTRAL_EMPLOYER={accounting:'Local Accounting Practice',banking:'Regional Bank',law:'Local Law Practice',legal:'Local Law Practice',trades:'Local Trades Contractor',consulting:'Independent Consulting Practice',retail:'Regional Retail Chain',fmcg:'Regional Consumer Goods Firm',tech:'Regional Computing Firm'};
 export function employerCandidates(country,year,trackId,industry){
  const sector=JOB_EMPLOYER_SECTORS[trackId]||industry||trackId;
  const pool=V1_COMPANIES_BY_COUNTRY?.[country]?.[sector]||[];
  // Exact catalog track is usable only when its occupation is the same.
  const direct=Object.prototype.hasOwnProperty.call(CAREER_TRACKS,trackId)?getEmployersFor(country,trackId):[]; /* v2.33: hasOwnProperty.call form, absent-ES2022-safe for iOS Safari <15.4 */
  const extra=(EXTRA_REAL_COMPANIES||[]).filter(c=>c.country===country&&(c.industry===sector||c.industry===trackId)&&(!c.founded||c.founded<=year)).map(c=>c.name);
- let names=[...new Set([...direct,...pool.filter(c=>(!c.founded||c.founded<=year)&&(!c.availableFrom||c.availableFrom<=year)).map(c=>c.name),...extra])].filter(n=>n&&!SLOP_COMPANY_RE.test(n)&&!/^Frontier AI Lab/i.test(n)).filter(n=>{const f=employerFoundedYear(n);return !f||f<=year;}); /* v416: neither the static lists nor the V1 pool carry an era for these firms, so a firm is offered only from its real founding year */
+ let names0=[...new Set([...direct,...pool.filter(c=>(!c.founded||c.founded<=year)&&(!c.availableFrom||c.availableFrom<=year)).map(c=>c.name),...extra])].filter(n=>n&&!SLOP_COMPANY_RE.test(n)&&!/^Frontier AI Lab/i.test(n));
+ let names=names0.filter(n=>{const f=employerFoundedYear(n);return !f||f<=year;}); const names0pre=names0.length>0; /* v416: neither the static lists nor the V1 pool carry an era for these firms, so a firm is offered only from its real founding year */
+ if(!names.length&&names0pre&&ERA_NEUTRAL_EMPLOYER[sector])names=[ERA_NEUTRAL_EMPLOYER[sector]]; /* v416 DESIGN CALL: when every named firm for a track is too young for the year, offer one plain generic local employer instead of dropping the whole track (a generic label invents no real firm). BPO/call-centre sectors get none: they genuinely did not exist then. */
+ names=names.map(n=>employerDisplayName(n,year)); /* v416: Meta reads Facebook (Meta) before 2021 */
  if(['engineering','civil_eng','urban_masterplan','real_estate_dev'].includes(trackId))names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t/i.test(n));
  if(trackId==='prosecutor')names=names.filter(n=>/prosecut|justice|attorney|court/i.test(n));
  return names;

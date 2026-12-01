@@ -1,22 +1,309 @@
-// v416: founding years for employers named in the static EMPLOYERS lists, which carry no era data.
-// Anchored facts (real founding or launch years), not tuning. An employer is offered only from its
-// founding year on, so a 1978 job market no longer lists Google or OpenAI. Matching is by name
-// prefix, so "Google Zurich" and "Google Australia" follow "Google". Names not listed here are
-// left alone (unknown means no filter, same as before).
+// v416: founding or launch years for employers named in the static EMPLOYERS lists and the V1 pool,
+// which carry no era data. An employer is offered only from its year on, so a 1978 job market no
+// longer lists Google or OpenAI. Matching is EXACT by name (a branch such as "Amazon Egypt" never
+// inherits its parent's year; it has its own row). Each row's trailing note says where the year
+// comes from: "real" = the firm's real founding, launch or rename year; "reviewer list" = a year
+// the reviewer supplied; "safe later year" = the real year was not verified, so a later year is
+// used and the firm shows up a little late rather than early. Unlisted names are not filtered.
 export const EMPLOYER_FOUNDED = [
-  ['Google', 1998], ['DeepMind', 2010], ['OpenAI', 2015], ['Stripe', 2010], ['Moderna', 2010],
-  ['Meta', 2004], ['Netflix', 1997], ['Amazon', 1994], ['Shopify', 2006], ['Cohere', 2019],
-  ['OpenText', 1991], ['Spotify', 2006], ['Klarna', 2005], ['Grab', 2012], ['Sea Group', 2009],
-  ['Careem', 2012], ['Noon', 2017], ['G42', 2018], ['Revolut', 2015], ['Monzo', 2015],
-  ['BioNTech', 2008], ['Booking.com', 1996], ['Adyen', 2006], ['Atlassian', 2002], ['Canva', 2012],
-  ['Afterpay', 2014], ['Zalando', 2008], ['N26', 2013], ['Mistral AI', 2023], ['Dataiku', 2013],
-  ['Mercado Libre', 1999], ['Nubank', 2013], ['iFood', 2011], ['Flipkart', 2007],
-  ['Bending Spoons', 2013], ['Rakuten', 1997], ['Getir', 2015], ['Trendyol', 2010],
-  ['Instabug', 2012], ['Fawry', 2008], ['Bol.com', 1999], ['GE Vernova', 2024], ['Uber', 2009],
-  ['Tesla', 2003], ['Adobe', 1982], ['Salesforce', 1999], ['Airbnb', 2008], ['Microsoft', 1975], ['Apple', 1976],
+  ['Google', 1998], // real: Google incorporated 1998
+  ['Google Zurich', 2004], // real: Zurich office opened 2004
+  ['Google Australia', 2002], // real: Sydney office 2002
+  ['Google Singapore', 2007], // safe later year
+  ['Google Egypt', 2008], // safe later year
+  ['DeepMind', 2010], // real
+  ['DeepMind London', 2010], // real
+  ['OpenAI', 2015], // real
+  ['Stripe', 2010], // real
+  ['Moderna', 2010], // real
+  ['Meta', 2004], // real: Facebook 2004, shown as Facebook (Meta) before 2021
+  ['Netflix', 1997], // real
+  ['Amazon', 1994], // real
+  ['Amazon Egypt', 2019], // safe later year (local Amazon Egypt from Souq deal 2017, brand 2019)
+  ['Shopify', 2006], // real
+  ['Cohere Toronto', 2019], // real
+  ['OpenText', 1991], // real
+  ['Spotify', 2006], // real
+  ['Klarna', 2005], // real
+  ['Grab', 2012], // real
+  ['Sea Group', 2009], // real
+  ['Careem', 2012], // real
+  ['Noon', 2017], // real
+  ['Noon Tech', 2017], // real
+  ['Noon.com', 2017], // real
+  ['Talabat', 2004], // real
+  ['G42 Abu Dhabi', 2018], // real
+  ['Revolut', 2015], // real
+  ['Monzo', 2015], // real
+  ['Monzo Tech', 2015], // real
+  ['Deliveroo', 2013], // real (reviewer list)
+  ['Delivery Hero', 2011], // real (reviewer list)
+  ['Wise', 2011], // real (reviewer list)
+  ['BioNTech', 2008], // real
+  ['Booking.com', 1996], // real
+  ['Adyen', 2006], // real
+  ['Atlassian', 2002], // real
+  ['Canva', 2012], // real
+  ['Afterpay', 2014], // real
+  ['Zalando', 2008], // real
+  ['Zalando Tech Berlin', 2008], // real
+  ['N26', 2013], // real
+  ['N26 Engineering', 2013], // real
+  ['Mistral AI', 2023], // real
+  ['Dataiku', 2013], // real
+  ['Mercado Libre', 1999], // real
+  ['Nubank', 2013], // real
+  ['iFood', 2011], // real
+  ['Flipkart', 2007], // real
+  ['Bending Spoons', 2013], // real
+  ['Rakuten', 1997], // real
+  ['Getir', 2015], // real
+  ['Trendyol', 2010], // real
+  ['Instabug', 2012], // real
+  ['Fawry', 2008], // real
+  ['Bol.com', 1999], // real
+  ['Uber', 2009], // real
+  ['Tesla', 2003], // real
+  ['Airbnb', 2008], // real
+  ['Microsoft', 1975], // real
+  ['Apple', 1976], // real
+  ['Adobe', 1982], // real
+  ['Salesforce', 1999], // real
+  ['ARM', 1990], // real (reviewer list)
+  ['ARM Cambridge', 1990], // real
+  ['ARM Holdings', 1990], // real
+  ['Paymob', 2015], // real (reviewer list)
+  ['Bosta', 2016], // real (reviewer list)
+  ['Thndr', 2020], // real (reviewer list)
+  ['B.TECH', 2009], // reviewer list
+  ['Etisalat Misr', 2007], // reviewer list
+  ['Vodafone Egypt', 1998], // reviewer list
+  ['Orange Egypt', 1998], // reviewer list
+  ['Raya Holding', 1999], // reviewer list
+  ['Cisco Egypt', 2000], // safe later year
+  ['Dell Egypt', 2000], // safe later year
+  ['Oracle Egypt', 2000], // safe later year
+  ['Microsoft Egypt', 2000], // safe later year
+  ['IBM Egypt', 1990], // safe later year
+  ['VMware Egypt (Broadcom)', 2008], // safe later year
+  ['Luxoft Egypt', 2010], // safe later year
+  ['Si-Vision', 2000], // safe later year
+  ['Vodafone Intelligent Solutions (VOIS)', 2018], // safe later year
+  ['VOIS', 2018], // safe later year
+  ['Siemens Mobility Egypt', 2019], // real: Siemens Mobility named 2019
+  ['Emaar Misr', 2005], // safe later year
+  ['Dentons Egypt', 2013], // reviewer list
+  ['Carrefour Egypt', 2001], // reviewer list
+  ['HSBC Egypt', 2007], // real: renamed 2007
+  ['Emirates NBD Egypt', 2013], // safe later year
+  ['Mashreq Egypt', 2005], // safe later year
+  ['Ahli United Bank Egypt', 2007], // safe later year
+  ['ADIB Egypt', 2007], // safe later year
+  ['Credit Agricole Egypt', 2006], // real: renamed 2006
+  ['QNB Alahli', 2013], // real
+  ['Air Cairo', 2003], // real
+  ['Nile Air', 2008], // real
+  ['Air Arabia Egypt', 2010], // safe later year
+  ['MBC Masr', 2013], // safe later year
+  ['CNBC Arabia', 2003], // real
+  ['Youm7', 2008], // real
+  ['Mada Masr', 2013], // real
+  ['Al-Masry Al-Youm', 2004], // real
+  ['ON TV', 2008], // real
+  ['GUC (German University in Cairo)', 2003], // real
+  ['BUE (British University in Egypt)', 2005], // real
+  ['57357 Cancer Center', 2007], // real
+  ['Four Seasons Cairo at Nile Plaza', 2005], // safe later year
+  ['The Ritz-Carlton Cairo', 2000], // safe later year
+  ['Baker McKenzie Cairo', 2000], // safe later year
+  ['Accenture Egypt', 2001], // real: Accenture named 2001
+  ['Strategy& (PwC)', 2014], // real
+  ['PwC Egypt', 1998], // real: PwC formed 1998
+  ['PwC Cairo', 1998], // real
+  ['PwC US', 1998], // real
+  ['KPMG Egypt', 1987], // real: KPMG named 1987
+  ['KPMG US', 1987], // real
+  ['EY Egypt', 1989], // real: EY formed 1989
+  ['EY US', 1989], // real
+  ['EY-Parthenon', 2014], // safe later year
+  ['IBM Consulting', 2021], // real: brand 2021
+  ['Verizon', 2000], // reviewer list
+  ['T-Mobile', 1994], // reviewer list
+  ['Costco Wholesale', 1983], // reviewer list
+  ['Costco', 1983], // reviewer list
+  ['Concentrix US', 2020], // safe later year (brand)
+  ['Concentrix Cairo', 2020], // safe later year
+  ['Concentrix Australia', 2020], // safe later year
+  ['Concentrix Netherlands', 2020], // safe later year
+  ['Concentrix Singapore', 2020], // safe later year
+  ['Concentrix Brasil', 2020], // safe later year
+  ['Concentrix Sweden', 2020], // safe later year
+  ['Concentrix Turkey', 2020], // safe later year
+  ['Teleperformance Egypt', 1995], // safe later year
+  ['Teleperformance Netherlands', 1995], // safe later year
+  ['Teleperformance France', 1995], // safe later year
+  ['Teleperformance Singapore', 1995], // safe later year
+  ['Teleperformance Brasil', 1995], // safe later year
+  ['Teleperformance Sweden', 1995], // safe later year
+  ['Teleperformance Turkey', 1995], // safe later year
+  ['Teleperformance India', 1995], // safe later year
+  ['Sky Customer Group', 1989], // reviewer list
+  ['Capita', 1984], // real
+  ['Premier Inn (Whitbread)', 2004], // real
+  ['Oliver Wyman', 1984], // real
+  ['BAE Systems', 1999], // real
+  ['Diageo', 1997], // real
+  ['Reckitt', 1999], // real
+  ['HSBC', 1991], // real
+  ['HSBC UK', 1991], // real
+  ['HSBC Canary Wharf', 1991], // real
+  ['Lloyds Banking Group', 2009], // reviewer list
+  ['AstraZeneca Cambridge', 1999], // real
+  ['AstraZeneca Sweden', 1999], // real
+  ['GSK', 2000], // real
+  ['GSK Singapore', 2000], // real
+  ['Infineon', 1999], // reviewer list
+  ['Majorel Berlin', 2019], // real
+  ['Majorel France', 2019], // real
+  ['Telekom Service', 1995], // safe later year
+  ['DHL Deutsche Post', 2002], // safe later year
+  ['Webhelp', 2000], // real
+  ['Webhelp Dubai', 2000], // real
+  ['STC', 1998], // real
+  ['STC Solutions', 2008], // safe later year
+  ['CCC by STC', 2008], // safe later year
+  ['Elm Company', 2000], // safe later year
+  ['Elm', 2000], // safe later year
+  ['Saudi Aramco Digital', 2020], // safe later year
+  ['Lean Business Services', 2014], // safe later year
+  ['Emdad', 2010], // safe later year
+  ['Mobily', 2004], // real
+  ['Zain KSA', 2008], // real
+  ['Alinma Bank', 2006], // real
+  ['KAUST', 2009], // real
+  ['Flyadeal', 2017], // real
+  ['Al Arabiya', 2003], // real
+  ['MBC Group', 1991], // real
+  ['ROSHN Group', 2022], // real
+  ['Diriyah Company', 2017], // real
+  ['Dr. Sulaiman Al Habib Group', 1995], // safe later year
+  ['Saudi National Bank (SNB)', 2021], // real
+  ['SNB (Saudi National Bank)', 2021], // real
+  ['Microsoft KSA', 2000], // safe later year
+  ['Emirates Group IT', 1985], // real
+  ['Emirates Airline', 1985], // real
+  ['Etihad Airways', 2003], // real
+  ['Flydubai', 2009], // real
+  ['Air Arabia', 2003], // real
+  ['Atlantis The Palm', 2008], // real
+  ['Burj Al Arab', 1999], // real
+  ['Emirates Palace', 2005], // real
+  ['Emirates NBD', 2007], // real
+  ['First Abu Dhabi Bank (FAB)', 2017], // real
+  ['Abu Dhabi Commercial Bank (ADCB)', 1985], // real
+  ['Mediclinic City Hospital Dubai', 2007], // safe later year
+  ['Mediclinic Dubai', 2007], // safe later year
+  ['Aster DM Healthcare', 1987], // real
+  ['Cleveland Clinic Abu Dhabi', 2015], // real
+  ['AECOM Middle East', 1990], // safe later year
+  ['DIFC Partners', 2004], // real
+  ['Clifford Chance DIFC', 2004], // real
+  ['Al Tamimi & Co Dubai', 1989], // real
+  ['Al Tamimi & Co', 1989], // real
+  ['Al Tamimi & Co Riyadh', 1989], // safe later year
+  ['Al Tamimi & Co (KSA)', 1989], // safe later year
+  ['Dubai American Academy', 1991], // real
+  ['Repton School Dubai', 2007], // real
+  ['Jumeirah College', 2002], // real
+  ['GEMS World Academy', 2013], // safe later year
+  ['Majid Al Futtaim Retail', 1992], // real
+  ['Aramex Dubai', 1982], // real
+  ['Aramex Cairo', 1982], // real
+  ['ENOC', 1993], // real
+  ['Constellation Software', 1995], // real
+  ['Hootsuite', 2008], // real
+  ['TELUS Digital', 2016], // real
+  ['REA Group', 1995], // real
+  ['Woodside Energy', 2022], // real: renamed 2022
+  ['Fortescue Metals', 2003], // real
+  ['CIMIC Group', 2014], // real: renamed 2014
+  ['King & Wood Mallesons', 2012], // real
+  ['Herbert Smith Freehills', 2012], // real
+  ['ASML', 1984], // real
+  ['DSM-Firmenich', 2023], // real
+  ['ING Bank', 1991], // real
+  ['ABN AMRO', 1991], // real
+  ['Amsterdam UMC', 2018], // real
+  ['Erasmus MC', 2003], // real
+  ['UMC Utrecht', 2005], // real
+  ['Transcom', 1995], // real
+  ['Transcom Italy', 1995], // real
+  ['Dassault Systèmes', 1981], // real
+  ['BNP Paribas', 2000], // real
+  ['Vinci', 2000], // real
+  ['MUFG Bank', 2005], // real
+  ['SMBC', 2001], // real
+  ['Mizuho Bank', 2000], // real
+  ['Astellas', 2005], // real
+  ['Daiichi Sankyo', 2005], // real
+  ['Mori Hamada & Matsumoto', 2002], // reviewer list
+  ['Anderson Mori & Tomotsune', 2005], // safe later year
+  ['Bellsystem24', 1982], // safe later year
+  ['Aeon', 1989], // reviewer list
+  ['Seven & i Holdings', 2005], // reviewer list
+  ['Engineering Ingegneria Informatica', 1980], // real
+  ['Intesa Sanpaolo', 2007], // real
+  ['UniCredit', 1998], // real
+  ['Banco BPM', 2017], // real
+  ['BonelliErede', 2010], // real
+  ['Gianni & Origoni', 1988], // safe later year
+  ['Legance', 2007], // real
+  ['Comdata', 1990], // safe later year
+  ['Covisian', 2000], // safe later year
+  ['WongPartnership', 1992], // real
+  ['Novartis Singapore', 1996], // real
+  ['Novartis', 1996], // real
+  ['SMU', 2000], // real
+  ['NTU', 1981], // real
+  ['TDCX', 1995], // safe later year
+  ['Singtel', 1992], // real
+  ['Itaú Unibanco', 2008], // real
+  ['Atento Brasil', 1999], // real
+  ['Infosys', 1981], // reviewer list
+  ['Apollo Hospitals', 1983], // reviewer list
+  ['Fortis Healthcare', 1996], // reviewer list
+  ['HDFC Bank', 1994], // reviewer list
+  ['ICICI Bank', 1994], // reviewer list
+  ['Sun Pharma', 1983], // real
+  ["Dr. Reddy's", 1984], // real
+  ['Cyril Amarchand Mangaldas', 2015], // reviewer list
+  ['Shardul Amarchand Mangaldas', 2015], // real
+  ['AZB & Partners', 2004], // real
+  ['Genpact', 1997], // reviewer list
+  ['WNS Global Services', 1996], // real
+  ['Reliance Retail', 2006], // reviewer list
+  ['DMart', 2002], // reviewer list
+  ['Tata Motors', 2003], // real: renamed 2003
+  ['Avaloq', 1985], // real
+  ['Swisscom', 1997], // real
+  ['UBS', 1998], // real
+  ['Adecco Switzerland', 1996], // real
+  ['Swedbank', 1992], // real
+  ['Octapharma', 1983], // real
+  ['Turkcell', 1994], // real
+  ['Turkcell Global Bilgi', 2005], // safe later year
+  ['Koç University Hospital', 2014], // real
+  ['Acıbadem', 1991], // real
+  ['BİM', 1995], // real
+  ['Hergüner Bilgen Özeke', 1990], // safe later year
+  ['Gün + Partners', 1990], // safe later year
 ];
+const BY_NAME = new Map(EMPLOYER_FOUNDED);
 export function employerFoundedYear(name) {
-  const n = String(name || '');
-  for (const [k, y] of EMPLOYER_FOUNDED) if (n === k || n.startsWith(k + ' ')) return y;
-  return null;
+  const y = BY_NAME.get(String(name || ''));
+  return y == null ? null : y;
+}
+/* Meta was Facebook until 2021. */
+export function employerDisplayName(name, year) {
+  return name === 'Meta' && year < 2021 ? 'Facebook (Meta)' : name;
 }
