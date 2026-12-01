@@ -13,7 +13,7 @@
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
 import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
-export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery'];
+export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon'];
 const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice } from '../data/economy.js';
