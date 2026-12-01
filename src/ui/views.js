@@ -5099,7 +5099,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       ` : ''}
       ${S.player.age >= 18 ? `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-          <span class="muted" style="font-size:0.8rem">Lifestyle Standard:</span>
+          <span class="muted" style="font-size:0.8rem;flex:0 0 100%">Lifestyle Standard:</span>
           ${['frugal', 'comfortable', 'generous', 'lavish'].map(m => `
             <button class="btn btn-sm ${S.money.lifestyleMode === m ? 'btn-navy' : ''}" data-action="set-lifestyle" data-mode="${m}">${m.charAt(0).toUpperCase() + m.slice(1)}</button>
           `).join('')}
@@ -5108,7 +5108,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         ${(() => { const cc = childcareMonthlyCost(S); if (!(cc.total > 0)) return ''; return `<div class="muted" style="font-size:0.8rem;margin-top:2px">Nursery / childcare: <strong>${esc(formatMoney(cc.total, S.country))}/mo</strong> for ${cc.kids} child${cc.kids > 1 ? 'ren' : ''} under 6 (${esc(formatMoney(cc.per, S.country))} each, ${esc(cc.sourceNote)}). Charged because you work and there is no stay-at-home parent at home.</div>`; })()}
         ${/* v2.45.x, rich parents do not need a standing transfer from their child; his bug: the row showed on a wealthy life. It stays visible while a remittance is actually running so it can always be cancelled. */ (['wealthy', 'very_wealthy'].includes(S.familyTier) && !(S.money.remittanceMonthlyLocal > 0)) ? '' : `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
-          <span class="muted" style="font-size:0.8rem">Monthly support you send your parents:</span>
+          <span class="muted" style="font-size:0.8rem;flex:0 0 100%">Monthly support you send your parents (a fixed amount each month):</span>
           ${[0, 0.5, 1.2].map(mult => {
             const amt = mult === 0 ? 0 : eraLocalCost(cObj.monthlyBasket2026.foodAdult * mult, S.country, S.year);
             return `<button class="btn btn-sm ${Math.abs(S.money.remittanceMonthlyLocal - amt) < 5 ? 'btn-navy' : ''}" data-action="set-remit" data-amt="${amt}">${mult === 0 ? 'None' : `${formatMoney(amt, S.country)}/mo`}</button>`;

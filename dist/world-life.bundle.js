@@ -3444,7 +3444,7 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       `:""}
       ${e.player.age>=18?`
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-          <span class="muted" style="font-size:0.8rem">Lifestyle Standard:</span>
+          <span class="muted" style="font-size:0.8rem;flex:0 0 100%">Lifestyle Standard:</span>
           ${["frugal","comfortable","generous","lavish"].map(d=>`
             <button class="btn btn-sm ${e.money.lifestyleMode===d?"btn-navy":""}" data-action="set-lifestyle" data-mode="${d}">${d.charAt(0).toUpperCase()+d.slice(1)}</button>
           `).join("")}
@@ -3453,7 +3453,7 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         ${(()=>{let d=I2(e);return d.total>0?`<div class="muted" style="font-size:0.8rem;margin-top:2px">Nursery / childcare: <strong>${b(h(d.total,e.country))}/mo</strong> for ${d.kids} child${d.kids>1?"ren":""} under 6 (${b(h(d.per,e.country))} each, ${b(d.sourceNote)}). Charged because you work and there is no stay-at-home parent at home.</div>`:""})()}
         ${["wealthy","very_wealthy"].includes(e.familyTier)&&!(e.money.remittanceMonthlyLocal>0)?"":`
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
-          <span class="muted" style="font-size:0.8rem">Monthly support you send your parents:</span>
+          <span class="muted" style="font-size:0.8rem;flex:0 0 100%">Monthly support you send your parents (a fixed amount each month):</span>
           ${[0,.5,1.2].map(d=>{let i=d===0?0:K(r.monthlyBasket2026.foodAdult*d,e.country,e.year);return`<button class="btn btn-sm ${Math.abs(e.money.remittanceMonthlyLocal-i)<5?"btn-navy":""}" data-action="set-remit" data-amt="${i}">${d===0?"None":`${h(i,e.country)}/mo`}</button>`}).join("")}
         </div>`}
       `:""}
