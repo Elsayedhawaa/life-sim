@@ -5004,14 +5004,15 @@ export const GLOBAL_MARKET_ASSETS = [
   },
   {
     "id": "stk_alrajhi",
-    "name": "Al Rajhi Bank Shares (1120.SR)",
+    "name": "Al Rajhi Banking & Investment Corp Shares (1120.SR)",
     "kind": "equity",
     "country": "sau",
     "meanReturn": 0.105,
     "volatility": 0.165,
     "dividendPct": 0.034,
     "shariaCompliant": true,
-    "availableFrom": 2006
+    "availableFrom": 1988,
+    "eraNames": [[2006, "Al Rajhi Bank Shares (1120.SR)"]]
   },
   {
     "id": "idx_dfm_emaar",
@@ -5181,7 +5182,7 @@ export function marketAssetName(a, year) {
 }
 
 /* v424 (design call mine): who can buy what. Home-market assets are offered only in their own country (GCC sukuk and the Islamic ETF across the Gulf and Egypt);
-   widely held cross-border assets are offered everywhere. ANCHORED: Al Rajhi Bank listed on Tadawul in 2006. */
+   widely held cross-border assets are offered everywhere. ANCHORED: Al Rajhi shares listed 1 Dec 1988 (Saudi Exchange listing date); the bank was renamed Al Rajhi Bank in 2006. */
 export const MARKET_ASSET_EVERYWHERE = ['idx_sp500', 'idx_nasdaq100', 'idx_msci_world', 'reit_global', 'bond_ust10', 'cry_btc', 'cry_eth'];
 export const MARKET_ASSET_COUNTRIES = { sukuk_sovereign: ['sau', 'uae'], idx_islamic_world: ['sau', 'uae', 'egy'] };
 export function marketAssetOnOffer(a, S) {
