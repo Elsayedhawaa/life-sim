@@ -1975,26 +1975,26 @@ export function cheapestShopItem(S, predicate) {
 /* v413 — ERA-AWARE SHOP PRICING: every shop price flows through here (the
    product card, purchaseShopCatalogItem, compare/wishlist, event purchases
    and the wear-out repair/parts quotes), so card, charge and quote can never
-   drift apart. Base: the catalog's 2026 USD anchor CPI-converted to the
-   current year. On top, the item's life-cycle position (both TUNED, no
-   source; the pattern - launch pricing and end-of-run clearance - is real,
-   the percentages are our tuning):
-   - launch premium +15% in the item's first catalog year, ONLY for
-     launch-driven categories (consumer electronics): phones, laptops, audio
-     and TVs really do launch high and fall. Essentials, fashion, furniture,
-     watches and collectibles have no launch pricing, so they never pay it -
-     a novelty premium on dish soap would be fake.
-   - clearance -20% in the item's final catalog year, every category. */
-export const SHOP_LAUNCH_PREMIUM_PCT = 15; /* TUNED */
+   drift apart. Base: the catalog anchor CPI-converted to the current year.
+
+   ANCHOR TRUTH (verified against retail history): priceUsd2026 is each
+   item's LAUNCH price in nominal dollars - iPhone 16: 799 (real 2024
+   launch $799), iPhone 13: 799 (real 2021 launch $799), MicroTAC: 2495
+   (real 1989 launch $2,495), AirPods 3rd: 179 (real $179). So there is NO
+   launch premium here: an earlier draft added +15% in the launch year and
+   double-counted it (iPhone 16 showed 919 against its real 799). New items
+   already show their real launch price.
+   - clearance -20% in an item's final catalog year, every category (TUNED,
+     no source; the end-of-run discount pattern is real - Apple sold the
+     iPhone 13 for $599 in 2024, we clear at 639). */
 export const SHOP_CLEARANCE_PCT = 20;      /* TUNED */
-const LAUNCH_DRIVEN_CATEGORIES = new Set(['phone', 'audio', 'tablet', 'laptop', 'desktop', 'tv', 'electronics']);
 export function eraPriceLocal(S, item) {
   if (!item) return 0;
   let usd = Number(item.priceUsd2026 || 0);
-  if (S.year === item.yearFrom && LAUNCH_DRIVEN_CATEGORIES.has(item.category)) usd *= 1 + SHOP_LAUNCH_PREMIUM_PCT / 100;
   if (S.year === item.yearTo) usd *= 1 - SHOP_CLEARANCE_PCT / 100;
   return Math.max(5, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
 }
+
 
 export function shopItemPriceLocal(S, item, { secondHand = false } = {}) {
   if (!item) return 0;

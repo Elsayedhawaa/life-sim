@@ -9,7 +9,7 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { SHOP_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
 import { formatMoney } from '../src/data/countries.js';
 import { convertCurrency } from '../src/data/economy.js';
-import { eraPriceLocal, SHOP_LAUNCH_PREMIUM_PCT, SHOP_CLEARANCE_PCT } from '../src/systems/economyEngine.js';
+import { eraPriceLocal, SHOP_CLEARANCE_PCT } from '../src/systems/economyEngine.js';
 import { purchaseShopCatalogItem, shopItemPriceLocal } from '../src/systems/completeLifeSystems.js';
 import { repairCostLocal, repairScarcityFactor, SCARCE_PARTS_MULT } from '../src/systems/shopWearOut.js';
 import { renderLifestyleTabHtml } from '../src/ui/views.js';
@@ -34,18 +34,16 @@ assert.ok(launch && ending && mid, 'launch / final-year / mid-life fixtures exis
   assert.equal(eraPriceLocal(S, mid), base(S, mid), 'mid-life item: era price = plain CPI conversion');
 }
 
-/* 2. launch premium: electronics only, launch year only */
+/* 2. NO launch premium: the anchor IS the launch price (verified against
+   retail history - iPhone 16: 799 = real 2024 launch $799, MicroTAC: 2495 =
+   real 1989 $2,495). A launch-year markup double counts it (main's catch). */
 {
   const S = fresh(2024);
-  const expected = Math.max(5, Math.round(convertCurrency(launch.priceUsd2026 * (1 + SHOP_LAUNCH_PREMIUM_PCT / 100), 'usa', S.country, S.year)));
-  assert.equal(eraPriceLocal(S, launch), expected, 'launch-year phone pays the novelty premium');
+  assert.equal(launch.priceUsd2026, 799, 'the fixture is the iPhone 16 at its real launch price');
+  assert.equal(eraPriceLocal(S, launch), base(S, launch), 'launch-year phone shows exactly its real launch price - no premium');
+  assert.equal(eraPriceLocal(S, launch), 799, 'iPhone 16 in 2024 = $799, the real number');
   S.year = 2025;
-  assert.equal(eraPriceLocal(S, launch), base(S, launch), 'same phone next year: no premium');
-  /* an essentials item launching this year never pays a novelty premium */
-  const soap = SHOP_MEGA_CATALOG.find(i => i.category === 'essentials' && i.yearFrom <= 2024 && i.yearTo >= 2024);
-  soap && assert.equal(eraPriceLocal(S, soap), base(S, soap), 'essentials have no launch pricing');
-  const essLaunch = SHOP_MEGA_CATALOG.find(i => i.category === 'essentials' && i.yearFrom === 2024);
-  if (essLaunch) assert.equal(eraPriceLocal(fresh(2024), essLaunch), base(fresh(2024), essLaunch), 'even a brand-new essentials item: no premium');
+  assert.equal(eraPriceLocal(S, launch), base(S, launch), 'same phone next year: still the anchor');
 }
 
 /* 3. final-year clearance, every category */
@@ -111,4 +109,4 @@ assert.ok(launch && ending && mid, 'launch / final-year / mid-life fixtures exis
   assert.ok(html.includes(`${SHOP_MEGA_CATALOG.filter(i => i.yearFrom <= 2024 && i.yearTo >= 2024 && i.yearFrom === 2024).length} new`), 'the header counts this year\'s launches');
 }
 
-console.log('w427 ok - era pricing: one price function, launch premium (electronics only), clearance, scarce-parts repair, real-data chips and filters');
+console.log('w427 ok - era pricing: one price function, no launch premium (anchor IS the launch price), clearance, scarce-parts repair, real-data chips and filters');
