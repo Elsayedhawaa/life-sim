@@ -248,7 +248,7 @@ import {
   renderAllPropertyFloorsHtml,
   renderHome3dAndFloorplanHtml,
 } from './visualEngine3d.js';
-/* v399 - used-car lot, per-listing price note and household fit. v417: no drawn car art anywhere; a car without a photo is a name-and-specs row. */
+/* v399 - used-car lot, per-listing price note and household fit. v463: no car pictures anywhere (the user dropped car art and photos); every car is a name-and-specs row. */
 import { usedListings, usedPriceNote, householdRidingSize } from '../systems/usedCars.js';
 import {
   furnishablePlanRooms,
@@ -257,13 +257,6 @@ import {
   roomInfoMessage
 } from './planRoomLookup.js';
 
-import { carPhotoFor, carPhotoCreditText } from '../data/carPhotos.js';
-/* w430: real free-licensed photo (exact model + body + years) or '' (the row then shows no picture at all). Lazy, async, credited. */
-export function carPhotoHtml(car, year) {
-  const e = carPhotoFor(car, year);
-  if (!e) return '';
-  return `<figure class="car-photo"><img src="assets/cars/${esc(e.file)}" width="640" height="360" loading="lazy" decoding="async" alt="${esc(e.brand + ' ' + e.model + ', ' + e.body)}"><figcaption class="car-credit"><a href="${esc(e.pageUrl)}" target="_blank" rel="noopener">${esc(carPhotoCreditText(e))}</a></figcaption></figure>`;
-}
 export function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -5813,11 +5806,9 @@ export function renderUsedCarsHtml(S) {
     <div style="font-weight:800;${ink}">Used cars this month</div>
     <div style="font-size:0.78rem;${sub};margin:2px 0 10px">Cheaper than the showroom, with miles on the clock. Condition is what the breakdown odds read: a worn car fails more often. The lot changes month to month.</div>
     ${lot.map(li => {
-      const photo = carPhotoHtml(li.car, li.manufYear);
       const seats = Number(li.car.seats) || null;
       const afford = !li.sold && S.player.age >= 18 && S.money.cash >= li.priceLocal;
-      return `<div class="item-row${photo ? ' item-row-photo' : ''}" style="border-bottom:1px solid rgba(20,20,19,0.12)">
-        ${photo}
+      return `<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
         <div class="car-row-flex">
           <div class="item-row-main">
           <strong style="${ink}">${esc(li.manufYear + ' ' + li.label)} <span style="font-weight:600;font-size:0.78rem;${sub}">(${li.age} yr old · condition ${li.condition}/100)</span></strong>
@@ -6211,11 +6202,9 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       ${renderGettingAroundHtml(S)}
       ${renderCarInsuranceHtml(S)}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
-        ${(() => { const ph = carPhotoHtml(previewCar, S.year); return ph ? `<div class="car-stage">${ph}</div>` : ''; })()}
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
           <div class="muted">Paint for your car: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
-          ${carPhotoFor(previewCar, S.year) ? '<div class="muted" style="font-size:0.78rem;margin-top:4px">The photo shows one example car. Paint changes the car you buy, not this picture.</div>' : ''}
           <div class="color-swatch-row" role="group" aria-label="Paint Color">
             ${CAR_COLORS.slice(0, 14).map((col, idx) => `
               <button type="button" class="color-swatch-btn ${idx === colorIdx ? 'active' : ''}" style="background:${col.hex}" title="${esc(col.label)}" data-action="pick-car-color" data-idx="${idx}"></button>
@@ -6240,13 +6229,11 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       </div>
 
       ${filtered.slice(0, 26).map(car => {
-        const photo = carPhotoHtml(car, S.year);
         const dutyMult = (S.country === 'egy' && !car.ev && ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) ? 1.75 : 1.0;
         const pLocal = Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult * dutyMult, 'usa', S.country, S.year));
         const down25 = Math.round(pLocal * 0.25);
         return `
-          <div class="item-row${photo ? ' item-row-photo' : ''}">
-            ${photo}
+          <div class="item-row">
             <div class="car-row-flex">
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
