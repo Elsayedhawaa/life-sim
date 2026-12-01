@@ -1586,7 +1586,8 @@ html[data-theme="dark"],
 #app[data-theme="dark"] .scene-card { background: linear-gradient(180deg, #2E2820 0%, #26221D 100%); }
 #app[data-theme="dark"] .choice-btn { border-color: rgba(242, 237, 227, 0.28); }
 #app[data-theme="dark"] .choice-btn:hover:not(:disabled) { background: var(--bg-subtle); }
-#app[data-theme="dark"] .lock-reason { background: rgba(232, 103, 90, 0.14); border-color: rgba(232, 103, 90, 0.45); color: var(--ink-secondary); }
+/* v464 (design call, tuned by eye, not from a source): the Dark "not enough cash" chip was too loud (14% red fill, 45% red border, shouting on every listing). Calmer fill and border, plus a 2px red left accent so it still reads as a blocker. Text colour unchanged. */
+#app[data-theme="dark"] .lock-reason { background: rgba(232, 103, 90, 0.05); border-color: rgba(232, 103, 90, 0.22); border-left: 2px solid rgba(232, 103, 90, 0.75); color: var(--ink-secondary); }
 #app[data-theme="dark"] .arch-toolbar { background: var(--bg-subtle); }
 #app[data-theme="dark"] .journal-entry.cat-milestone { background: var(--bg-accent-warm); }
 #app[data-theme="dark"] .npc-quote { background: var(--bg-subtle); }
