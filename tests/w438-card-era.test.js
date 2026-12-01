@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { V1_CREDIT_CARDS } from '../src/data/megaFinanceAndMarkets.js';
 import { CARD_AVAILABLE_FROM, CARD_COUNTRY_FIRST, cardsOnOffer, cardFirstYear, cardTierHeader } from '../src/data/cardEra.js';
-import { openCreditCard } from '../src/systems/completeLifeSystems.js';
+import { openCreditCard, cardLimitBenefit } from '../src/systems/completeLifeSystems.js';
 import { applyPromotion, ensureJobActionState, restorePromotionInterviewScene } from '../src/systems/careerActions.js';
 /* guard: every catalog card has a year; a new card cannot skip the gate */
 for (const [cc, list] of Object.entries(V1_CREDIT_CARDS)) {
@@ -35,6 +35,9 @@ assert.ok(names('egy', 1992).length > 0 && names('egy', 1991).length === 0);
 assert.ok(!names('egy', 2000).includes('nbe_world_elite') && names('egy', 2008).includes('nbe_world_elite'));
 /* open is gated by the same list */
 { const S = mk('usa', 1978); S.money.creditScore = 800; assert.equal(openCreditCard(S, 'chase_sapphire').ok, false, 'Sapphire cannot be opened in 1978'); }
+/* an old save holding a card the era table now hides keeps it and its benefit still works */
+{ const S = mk('usa', 1978); S.creditCards.push({ id: 'cc_old', catalogId: 'chase_sapphire', name: 'Chase Sapphire Reserve', tier: 'infinite', limit: 5000, balance: 0, cashbackRate: 0.02 });
+  const r = cardLimitBenefit(S, 'cc_old'); assert.equal(r.ok !== false, true, 'held hidden card still works'); assert.equal(S.creditCards.length, 1, 'held card kept'); }
 /* promotion: applyPromotion stores the next rung level and restore compares it */
 {
   const mkP = () => { const S = mk('usa', 1978); S.career.employed = true; S.career.job = { track: 'data_science', level: 1, title: 'x', employer: 'X', monthsInRole: 12, performance: 95 }; S.career.trackExperience = { data_science: 20 }; return S; };
