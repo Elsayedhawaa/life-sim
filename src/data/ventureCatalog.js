@@ -3,29 +3,30 @@
    and formatMoney, never from hand-written local prices. A venture without a catalogue says so with noCatalog,
    so the gap is visible and the guard test fails if a new venture is added without a decision.
    Baselines are chosen so that the catalogue reproduces the venture's existing monthly revenue and cost:
-   revenue = sum(units x price), cost = sum(units x unitCost) + fixedMonthlyUsd2026. */
+   revenue = sum(units x price), cost = sum(units x unitCost) + fixedMonthlyUsd2026.
+   prepRole (step 2) is the staff role whose hours the item's prepMinutes draw on. */
 export const VENTURE_CATALOG = [
   {
     ventureId: 'cafe',
     items: [
-      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 2.40, unitCostUsd2026: 0.45, baselineUnitsPerMonth: 520, prepMinutes: 2,   elasticity: -1.2 },
-      { id: 'americano',  label: 'Americano',  priceUsd2026: 2.80, unitCostUsd2026: 0.55, baselineUnitsPerMonth: 260, prepMinutes: 2,   elasticity: -1.2 },
-      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 3.30, unitCostUsd2026: 0.80, baselineUnitsPerMonth: 300, prepMinutes: 3,   elasticity: -1.1 },
-      { id: 'latte',      label: 'Latte',      priceUsd2026: 3.60, unitCostUsd2026: 0.90, baselineUnitsPerMonth: 220, prepMinutes: 3,   elasticity: -1.1 },
-      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 3.90, unitCostUsd2026: 1.05, baselineUnitsPerMonth: 110, prepMinutes: 4,   elasticity: -1.0 },
-      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 2.90, unitCostUsd2026: 1.10, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9 },
-      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 4.20, unitCostUsd2026: 1.60, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9 }
+      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 2.40, unitCostUsd2026: 0.45, baselineUnitsPerMonth: 520, prepMinutes: 2,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'americano',  label: 'Americano',  priceUsd2026: 2.80, unitCostUsd2026: 0.55, baselineUnitsPerMonth: 260, prepMinutes: 2,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 3.30, unitCostUsd2026: 0.80, baselineUnitsPerMonth: 300, prepMinutes: 3,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'latte',      label: 'Latte',      priceUsd2026: 3.60, unitCostUsd2026: 0.90, baselineUnitsPerMonth: 220, prepMinutes: 3,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 3.90, unitCostUsd2026: 1.05, baselineUnitsPerMonth: 110, prepMinutes: 4,   elasticity: -1.0, prepRole: 'barista' },
+      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 2.90, unitCostUsd2026: 1.10, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
+      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 4.20, unitCostUsd2026: 1.60, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
     ],
     fixedMonthlyUsd2026: 2343.5
   },
   {
     ventureId: 'software_studio',
     items: [
-      { id: 'web_build',         label: 'Web build',           priceUsd2026: 6000,  unitCostUsd2026: 2400, baselineUnitsPerMonth: 0.33, prepMinutes: 7200,  elasticity: -0.8 },
-      { id: 'mobile_app_build',  label: 'Mobile app build',    priceUsd2026: 14000, unitCostUsd2026: 6000, baselineUnitsPerMonth: 0.17, prepMinutes: 15600, elasticity: -0.8 },
-      { id: 'support_retainer',  label: 'Support retainer',    priceUsd2026: 950,   unitCostUsd2026: 320,  baselineUnitsPerMonth: 2,    prepMinutes: 720,   elasticity: -0.7 },
-      { id: 'saas_seats',        label: 'SaaS seats',          priceUsd2026: 45,    unitCostUsd2026: 9,    baselineUnitsPerMonth: 40,   prepMinutes: 18,    elasticity: -1.3 },
-      { id: 'analytics_retainer', label: 'Analytics retainer', priceUsd2026: 1800,  unitCostUsd2026: 700,  baselineUnitsPerMonth: 0.8,  prepMinutes: 1200,  elasticity: -0.7 }
+      { id: 'web_build',         label: 'Web build',           priceUsd2026: 6000,  unitCostUsd2026: 2400, baselineUnitsPerMonth: 0.33, prepMinutes: 7200,  elasticity: -0.8, prepRole: 'developer' },
+      { id: 'mobile_app_build',  label: 'Mobile app build',    priceUsd2026: 14000, unitCostUsd2026: 6000, baselineUnitsPerMonth: 0.17, prepMinutes: 15600, elasticity: -0.8, prepRole: 'developer' },
+      { id: 'support_retainer',  label: 'Support retainer',    priceUsd2026: 950,   unitCostUsd2026: 320,  baselineUnitsPerMonth: 2,    prepMinutes: 720,   elasticity: -0.7, prepRole: 'developer' },
+      { id: 'saas_seats',        label: 'SaaS seats',          priceUsd2026: 45,    unitCostUsd2026: 9,    baselineUnitsPerMonth: 40,   prepMinutes: 18,    elasticity: -1.3, prepRole: 'developer' },
+      { id: 'analytics_retainer', label: 'Analytics retainer', priceUsd2026: 1800,  unitCostUsd2026: 700,  baselineUnitsPerMonth: 0.8,  prepMinutes: 1200,  elasticity: -0.7, prepRole: 'developer' }
     ],
     fixedMonthlyUsd2026: 2528
   }

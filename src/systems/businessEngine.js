@@ -35,7 +35,7 @@ import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { convertCurrency, computeMonthlyNetPay, eraSalary } from '../data/economy.js';
+import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
 import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedical.js';
 /* v2.11 W2 owns businessStaff.js. It is imported here so a closure
@@ -49,6 +49,8 @@ import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ens
    decay unmanaged businesses, and the P&L can charge the manager's
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
+import { catalogMonth } from './businessCatalog.js';
+import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
    (businessPremises.js): a home business caps at level 2, a rented or
@@ -384,6 +386,10 @@ export function ventureEraFactor(year = 2026) {
   const usd = (yy) => { const m = eraSalary(getCountry('egy').annualSalaryTiers2026.mid / 12, 'egy', yy); return convertCurrency(m, 'egy', 'usa', yy); };
   const f = usd(y) / usd(2025);
   return Number.isFinite(f) && f > 0 ? Math.min(4, Math.max(0.1, f)) : 1;
+}
+/* Local price of a USD 2026 catalogue figure (US prices), the game's own conversion for such figures. */
+export function catalogLocalPrice(S, usd) {
+  return eraUsdCost(usd, S.country, S.year);
 }
 export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
@@ -1323,7 +1329,10 @@ export function computeBusinessMonth(S, biz) {
   const staffQualityEffect = avgSkill === null ? 0 : (avgSkill - 50) * 0.002;
   const wave = clamp(1 + (rand(S) - 0.5) * 2 * (biz.volatility ?? 0.25) + repeatEffect + staffQualityEffect + iqEdge, 0.5, 1.6);
 
-  const revenue = Math.max(0, Math.round(biz.monthlyRev * wave * revMult));
+  let revenue = Math.max(0, Math.round(biz.monthlyRev * wave * revMult));
+  /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
+  const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd), ownerHoursForBusiness(S, biz));
+  if (cat) revenue = cat.revenue;
   const other = Math.max(0, Math.round(otherBase * costMult));
   const costs = rent + wages + other + remoteCost + managerWage;
   const profit = revenue - costs;
@@ -1336,6 +1345,7 @@ export function computeBusinessMonth(S, biz) {
     revenue, rent, wages, other, remote: remoteCost, manager: managerWage, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
+  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = cat.capacity; pl.demandIndex = cat.demandIndex; }
   biz.lastPL = pl;
   biz.history.push(pl);
   if (biz.history.length > 24) biz.history = biz.history.slice(-24);
