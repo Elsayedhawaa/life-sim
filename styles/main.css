@@ -1630,7 +1630,8 @@ html[data-theme="dark"],
 #app[data-theme="dark"] .grg-box .btn:disabled,
 #app[data-theme="dark"] .pcr-box .btn:disabled,
 #app[data-theme="dark"] .dj-book .btn:disabled,
-#app[data-theme="dark"] .cw-cert .btn:disabled {
+#app[data-theme="dark"] .cw-cert .btn:disabled,
+#app[data-theme="dark"] .used-lot .btn:disabled {
   background: #ECE5D7; color: #524C43; border-color: #B7AE9F;
 }
 /* W359: the same rule for the lock-reason chip. On the light paper of a
