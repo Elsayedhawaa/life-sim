@@ -5219,7 +5219,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         </div>
         <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
           <div class="muted" style="margin-bottom:6px">
-            <strong>:</strong> ${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim'
+            <strong>Estate:</strong> ${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim'
               ? 'Sharia Al-Fara\'id (2:1 male/female statutory shares + 1/8th spouse) with up to 1/3 (33%) charitable Wasiyyah / Sadaqah Jariyah.'
               : S.country === 'gbr'
               ? 'Simplified UK estate: 40% tax above an era-scaled 325,000 GBP band, surviving spouse reserves 1/8, remaining child shares equal. Company relief/dispute choices use simplified rules, not local probate law.'

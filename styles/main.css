@@ -528,6 +528,15 @@ body {
   background: #152842;
   color: #FFFFFF;
 }
+/* v447 (design call, mine): a navy button that is disabled is the option already chosen (current car cover, finished upgrade, built room), not a locked one.
+   Dark already drew it solid navy; Light drew it pale and dashed like a locked button, so the current insurance tier looked unavailable. Same look in both themes now. */
+.btn-navy:disabled {
+  background: var(--brand-navy);
+  border-color: #142640;
+  border-style: solid;
+  color: #FFFFFF;
+  cursor: default;
+}
 
 .btn-sm {
   padding: 5px 10px;
