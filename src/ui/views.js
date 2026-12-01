@@ -60,7 +60,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
 
 import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents } from '../core/schema.js';
-import { fitBannerToCountry } from './countryArt.js';
+import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord } from '../data/countries.js';
 import { entryDelta, entryCurrencyIsCurrent } from '../core/ledgerCurrency.js';
 import {
@@ -475,20 +475,32 @@ function pickDynamicBannerRaw(S, section = 'life', sub = '') {
   }
 
   if (section === 'education') {
-    /* v445 (design call, mine): Education had no pool and fell through to the regional skyline, which for most countries was swapped for the country street. */
-    return S?.education?.degrees?.length ? 'graduation_ceremony_ink.jpg' : 'uni_campus_courtyard_ink.jpg';
+    /* v445 (design call, mine): Education had no pool and fell through to the regional skyline, which for most countries was swapped for the country street.
+       v445 follow-up (design call, mine, from the reviewer's realism note): the only campus and graduation pictures are
+       Mediterranean and Gulf courtyards, so they now serve only the countries they fit. Every other country gets the study
+       shelf (books, a stethoscope, scales), which has no identifiable place. No campus art exists for the rest of the world. */
+    const degree = !!(S?.education?.degrees?.length);
+    if (MED_PLACES.includes(c)) return degree ? 'graduation_ceremony_ink.jpg' : 'uni_campus_courtyard_ink.jpg';
+    return 'career_enterprise_ink.jpg';
   }
 
   if (section === 'people') {
+    /* v445 follow-up (design call, mine, from the reviewer's realism note): the family courtyard (mashrabiya, floor
+       cushions) and the Tuscan villa are tagged to the countries they draw, so People picks a pool that fits the save.
+       Outside the Arab world and the Mediterranean the only region-neutral family picture is the newborn family interior;
+       it rotates with two untagged generic scenes (a garden table at dusk, a wedding courtyard) so the tab is not one photo. */
+    const mena = isMenaGulf, med = c === 'ita' || c === 'fra';
     if (sub === 'marriage') {
-      const mPool = ['wedding_courtship_ink.jpg', 'wedding_courtship_ink.jpg', isMenaGulf ? 'ramadan_lantern_courtyard_ink.jpg' : 'autumn_park_boulevard_ink.jpg'];
+      const mPool = mena ? ['wedding_courtship_ink.jpg', 'wedding_courtship_ink.jpg', 'ramadan_lantern_courtyard_ink.jpg'] : ['wedding_courtship_ink.jpg', 'wedding_courtship_ink.jpg', 'family_hearth_home_ink.jpg'];
       return mPool[rot % mPool.length];
     }
     if (sub === 'children') {
-      const chPool = ['life_stages_ink.jpg', 'family_kinship_ink.jpg', 'newborn_family_ink.jpg', 'uni_campus_courtyard_ink.jpg'];
+      const chPool = mena ? ['newborn_family_ink.jpg', 'family_kinship_ink.jpg', 'life_stages_ink.jpg'] : ['newborn_family_ink.jpg', 'newborn_family_ink.jpg', med ? 'life_stages_ink.jpg' : 'family_hearth_home_ink.jpg'];
       return chPool[rot % chPool.length];
     }
-    const pPool = ['family_kinship_ink.jpg', isMenaGulf ? 'ramadan_lantern_courtyard_ink.jpg' : 'autumn_park_boulevard_ink.jpg', 'life_stages_ink.jpg']; /* v445 (design call, mine): People no longer borrows the Cairo skyline pictures, which Finance rotates through, so the two tabs cannot show the same photo. */
+    const pPool = mena ? ['family_kinship_ink.jpg', 'ramadan_lantern_courtyard_ink.jpg', 'life_stages_ink.jpg']
+      : med ? ['life_stages_ink.jpg', 'wedding_courtship_ink.jpg', 'family_hearth_home_ink.jpg']
+      : ['newborn_family_ink.jpg', 'family_hearth_home_ink.jpg', 'wedding_courtship_ink.jpg']; /* v445 (design call, mine): People no longer borrows the Cairo skyline pictures, which Finance rotates through, so the two tabs cannot show the same photo. */
     return pPool[rot % pPool.length];
   }
 
