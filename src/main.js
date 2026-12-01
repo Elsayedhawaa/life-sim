@@ -1,5 +1,6 @@
 import{deadLifeBlocks,DEAD_LIFE_MESSAGE}from'./core/deadLifeGuard.js';
 import {courtshipAction,reconnectCourtship} from './systems/courtshipLife.js';
+import{toggleHardLifeEvents}from'./systems/hardLifePrefs.js';
 import{settleWaterDamage}from'./systems/homeWaterDamage.js';
 import{settlePersonalReceivable}from'./systems/personalReceivables.js';
 import {repairPlayerRentalDamage,payPlayerRentArrears} from './systems/playerTenancy.js';
@@ -1128,7 +1129,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'toggle-hard-life') {
-      S.prefs ??= {}; S.prefs.hardLifeEvents = S.prefs.hardLifeEvents === false;
+      toggleHardLifeEvents(S); /* v414: writes the save, so the choice survives a reload */
       renderApp();
       return;
     }
