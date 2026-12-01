@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { SHOP_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
 import { purchaseShopCatalogItem, resellInventoryItem, shopItemPriceLocal } from '../src/systems/completeLifeSystems.js';
-import { shopItemCondition, conditionWord, effectiveResaleLocal, repairShopItem, sellShopItemForParts, tickShopWearOut, ownedMonths, repairCostLocal } from '../src/systems/shopWearOut.js';
+import { shopItemCondition, conditionWord, effectiveResaleLocal, repairShopItem, sellShopItemForParts, tickShopWearOut, ownedMonths, repairCostLocal, repairScarcityFactor } from '../src/systems/shopWearOut.js';
 
 const S = createNewLifeState({ seed: 7, country: 'usa', birthYear: 1990, gender: 'm' }); ensureExtendedState(S);
 S.year = 2024; S.month = 6; S.player.age = 34; S.money.cash = 500000;
@@ -41,7 +41,7 @@ assert.equal(shopItemCondition(S, inv), 0, 'past its life it is worn out');
 assert.equal(conditionWord(0), 'Worn out');
 const cashBefore = S.money.cash;
 const cost = repairCostLocal(S, inv);
-assert.equal(cost, Math.max(5, Math.round(shopItemPriceLocal(S, phone) * 0.3)), 'repair quote = 30% of current price');
+assert.equal(cost, Math.max(5, Math.round(shopItemPriceLocal(S, phone) * 0.3 * repairScarcityFactor(S, phone))), 'repair quote = 30% of current era price, x1.25 when discontinued (v413)');
 const rep = repairShopItem(S, inv.id);
 assert.ok(rep.ok, rep.msg);
 assert.equal(S.money.cash, cashBefore - cost, 'repair charged 30%');
@@ -63,7 +63,7 @@ assert.equal(shopItemCondition(S, inv), 0);
 const partsBefore = S.money.cash;
 const parts = sellShopItemForParts(S, inv.id);
 assert.ok(parts.ok, parts.msg);
-const expectedParts = Math.max(5, Math.round(shopItemPriceLocal(S, phone) * 0.10));
+const expectedParts = Math.max(5, Math.round(shopItemPriceLocal(S, phone) * 0.10)); /* parts payout stays era-priced but scarcity-free (v413: scarcity is labor, not parts value) */
 assert.equal(S.money.cash, partsBefore + expectedParts, 'parts pay 10% of current price');
 assert.equal(S.inventory.length, 0, 'item left the inventory');
 

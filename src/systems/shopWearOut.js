@@ -82,16 +82,22 @@ export function effectiveResaleLocal(S, inv) {
   return Math.max(0, Math.round((inv.valueLocal || 0) * shopItemCondition(S, inv) / 100));
 }
 
+/* v413: a discontinued model (current year past its catalog yearTo) costs
+   1.25x to repair - parts are scarce (TUNED). Missing yearTo (old saves,
+   custom rows) means no scarcity, never a crash. */
+export const SCARCE_PARTS_MULT = 1.25; /* TUNED */
+export const repairScarcityFactor = (S, cat) => (cat && Number.isFinite(cat.yearTo) && S.year > cat.yearTo) ? SCARCE_PARTS_MULT : 1;
+
 /* The repair quote scales with the wear actually repaired (TUNED): a full
-   restore from 0% costs 30% of the current price; from the failing band it
-   is roughly a fifth. Repairing is priced against the item you keep, not
+   restore from 0% costs 30% of the current era price; from the failing band
+   it is roughly a fifth. Repairing is priced against the item you keep, not
    against what a broken item fetches for scrap. */
 export function repairCostLocal(S, inv) {
   const cat = catalogEntryFor(inv);
   if (!cat) return 0;
   const cond = shopItemCondition(S, inv);
   const restored = Math.max(0, REPAIR_TO_CONDITION - cond);
-  return Math.max(5, Math.round(shopItemPriceLocal(S, cat) * REPAIR_PRICE_PCT / 100 * restored / REPAIR_TO_CONDITION));
+  return Math.max(5, Math.round(shopItemPriceLocal(S, cat) * REPAIR_PRICE_PCT / 100 * restored / REPAIR_TO_CONDITION * repairScarcityFactor(S, cat)));
 }
 
 export function repairShopItem(S, invId) {
@@ -105,8 +111,9 @@ export function repairShopItem(S, invId) {
   if (!paid.ok) return paid;
   inv.repairedYear = S.year;
   inv.repairedMonth = S.month;
-  recordJournal(S, `Repaired your ${inv.name} for ${formatMoney(cost, S.country)}. It works again, back to about ${REPAIR_TO_CONDITION}%.`, 'lifestyle');
-  return { ok: true, msg: `Repaired ${inv.name} for ${formatMoney(cost, S.country)} - back to about ${REPAIR_TO_CONDITION}%, not brand new.` };
+  const scarce = repairScarcityFactor(S, catalogEntryFor(inv)) > 1;
+  recordJournal(S, `Repaired your ${inv.name} for ${formatMoney(cost, S.country)}${scarce ? ' (discontinued model - parts are scarce)' : ''}. It works again, back to about ${REPAIR_TO_CONDITION}%.`, 'lifestyle');
+  return { ok: true, msg: `Repaired ${inv.name} for ${formatMoney(cost, S.country)}${scarce ? ' - discontinued model, scarce parts' : ''} - back to about ${REPAIR_TO_CONDITION}%, not brand new.` };
 }
 
 export function partsPayoutLocal(S, inv) {

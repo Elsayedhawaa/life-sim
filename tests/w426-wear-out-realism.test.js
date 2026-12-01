@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { SHOP_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
 import { purchaseShopCatalogItem, shopItemPriceLocal, resellInventoryItem } from '../src/systems/completeLifeSystems.js';
-import { shopItemCondition, repairShopItem, repairCostLocal, tickShopWearOut, restoreShopWearScene, isConsumableItem, ownedMonths, effectiveResaleLocal } from '../src/systems/shopWearOut.js';
+import { shopItemCondition, repairShopItem, repairCostLocal, tickShopWearOut, restoreShopWearScene, isConsumableItem, ownedMonths, effectiveResaleLocal, repairScarcityFactor } from '../src/systems/shopWearOut.js';
 
 const fresh = (seed = 7) => {
   const S = createNewLifeState({ seed, country: 'usa', birthYear: 1990, gender: 'm' });
@@ -66,8 +66,8 @@ const advance = (S, months) => { for (let i = 0; i < months; i++) { S.month += 1
   const c = shopItemCondition(S, inv);
   assert.ok(c >= 1 && c <= 25, `in the failing band, got ${c}`);
   const price = shopItemPriceLocal(S, phone);
-  const expected = Math.max(5, Math.round(price * 0.3 * (70 - c) / 70));
-  assert.equal(repairCostLocal(S, inv), expected, 'quote = 30% scaled by points restored');
+  const expected = Math.max(5, Math.round(price * 0.3 * (70 - c) / 70 * repairScarcityFactor(S, phone))); /* v413: era price, x1.25 scarce parts when discontinued */
+  assert.equal(repairCostLocal(S, inv), expected, 'quote = 30% scaled by points restored, scarcity-adjusted');
   assert.ok(expected < Math.round(price * 0.3), 'a failing repair costs less than a full restore');
 }
 

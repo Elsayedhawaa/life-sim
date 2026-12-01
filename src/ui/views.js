@@ -114,7 +114,7 @@ import {
   CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence, carInsuranceHistoryLine,
   CAR_LICENCE_RULES,
 } from '../data/megaCarsAndShop.js';
-import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem } from '../systems/shopWearOut.js';
+import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor } from '../systems/shopWearOut.js';
 import {
   V1_BANKS,
   V1_CERTIFICATES,
@@ -202,7 +202,8 @@ import {
   postgradFee,
   postgradParentsCanPay,
   remittanceChannelsFor,
-  vacationFor
+  vacationFor,
+  shopItemPriceLocal
 } from '../systems/completeLifeSystems.js';
 import { icon } from './icons.js';
 /* v2.15 W4 — the world & markets panel on the Finance tab. */
@@ -6209,9 +6210,13 @@ function renderShoppingMallSubtabHtml(S, uiState) {
   const eraItems = SHOP_MEGA_CATALOG.filter(i => i.yearFrom <= S.year && i.yearTo >= S.year);
   const cats = ['all', ...new Set(eraItems.map(i => i.category))];
   const selCat = uiState.shopCat || 'all';
+  const eraSel = uiState.shopEra || 'all'; /* v413: lifecycle filter - new this year / ending this year */
+  const launchCount = eraItems.filter(i => i.yearFrom === S.year).length;
   const q = String(uiState.shopQuery || '').trim().toLowerCase();
   const filtered = eraItems.filter(i => {
     if (selCat !== 'all' && i.category !== selCat) return false;
+    if (eraSel === 'new' && i.yearFrom !== S.year) return false;
+    if (eraSel === 'ending' && i.yearTo !== S.year) return false;
     if (q && !(`${i.brand} ${i.name} ${i.category}`.toLowerCase().includes(q))) return false;
     return true;
   });
@@ -6221,7 +6226,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>Shop</h2>
-        <span class="hud-pill">${filtered.length} items · ${S.year}</span>
+        <span class="hud-pill">${filtered.length} items · ${S.year} · ${launchCount} new</span>
       </div>
 
       <div class="shop-balance">Cash <strong>${esc(formatMoney(S.money.cash,S.country))}</strong></div>
@@ -6239,7 +6244,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
             <div class="item-row">
               <div class="item-row-main">
                 <strong>${esc(inv.name)} ${inv.appreciates ? '· ★ Appreciating Asset' : ''}</strong>
-                <span>${consumable ? 'Consumable - used up over time' : `${wears ? `Condition: <strong>${esc(conditionWord(cond))} · ${cond}%</strong> · ` : ''}Resale: <strong class="mono">${esc(formatMoney(resale, S.country))}</strong>${cond === 0 && wears ? ' · worn out - repair it or sell it for parts' : ''}`}</span>
+                <span>${consumable ? 'Consumable - used up over time' : `${wears ? `Condition: <strong>${esc(conditionWord(cond))} · ${cond}%</strong> · ` : ''}Resale: <strong class="mono">${esc(formatMoney(resale, S.country))}</strong>${cond === 0 && wears ? ' · worn out - repair it or sell it for parts' : ''}${wears && repairScarcityFactor(S, SHOP_MEGA_CATALOG.find(i => i.id === inv.catalogId)) > 1 ? ' · discontinued - scarce parts' : ''}`}</span>
               </div>
               <div style="display:flex;gap:5px">
                 ${wears && cond <= 50 ? `<button class="btn btn-sm" data-action="repair-item" data-id="${inv.id}">Repair · ${esc(formatMoney(repairCostLocal(S, inv), S.country))}</button>` : ''}
@@ -6255,6 +6260,11 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item or brand" value="${esc(uiState.shopQuery || '')}">
         <select class="filter-select" data-filter="shopCat" aria-label="Shop Category">
           ${cats.map(ct => `<option value="${ct}" ${ct === selCat ? 'selected' : ''}>${ct.toUpperCase()}</option>`).join('')}
+        </select>
+        <select class="filter-select" data-filter="shopEra" aria-label="Era">
+          <option value="all" ${eraSel === 'all' ? 'selected' : ''}>ALL YEARS</option>
+          <option value="new" ${eraSel === 'new' ? 'selected' : ''}>NEW IN ${S.year}</option>
+          <option value="ending" ${eraSel === 'ending' ? 'selected' : ''}>ENDING ${S.year}</option>
         </select>
       </div>
 
@@ -6278,7 +6288,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       ` : ''}
 
       ${filtered.slice(0, 28).map((it, idx) => {
-        const pLocal = Math.max(5, Math.round(convertCurrency(it.priceUsd2026, 'usa', S.country, S.year)));
+        const pLocal = shopItemPriceLocal(S, it); /* v413: the ONE era-aware price - card, charge and quotes never drift */
         const affordCash = S.money.cash >= pLocal;
         const wished = (S.shopWishlist || []).some(w => w.catalogId === it.id);
         const ownedSameCat = (S.inventory || []).find(inv => inv.category === it.category);
@@ -6286,7 +6296,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         const withRef = ownedSameCat ? `inv:${ownedSameCat.id}` : (nextOther ? nextOther.id : '');
         return `
           <article class="shop-product" data-shop-item="${esc(it.id)}">
-            <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(it.category)}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}</div></div>
+            <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(it.category)}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${S.year===it.yearFrom?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
             <div class="shop-effects">+${it.hap} Mood${it.looks?` · +${it.looks} Looks`:''}</div>
             <div class="shop-primary-actions"><button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy · ${esc(formatMoney(pLocal,S.country))}</button><button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}

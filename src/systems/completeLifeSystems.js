@@ -78,7 +78,7 @@ import { tickCarBreakdowns } from './carBreakdowns.js';
 import { settleDepositOnSale } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal } from './economyEngine.js';
 import { effectiveResaleLocal, isConsumableItem } from './shopWearOut.js';
 import { startPregnancy } from './marriageFamilyEngine.js';
 
@@ -876,7 +876,8 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
   if(payMethod!=='cash'&&S.player.age<18)return {ok:false,msg:'Credit purchases require an adult.'};
 
-  const priceLocal = Math.max(5, Math.round(convertCurrency(item.priceUsd2026, 'usa', S.country, S.year)));
+  /* v413: one era-aware price for card, charge and quotes (economyEngine) */
+  const priceLocal = eraPriceLocal(S, item);
 
   if (payMethod === 'cash') {
     const paid = purchase(S, priceLocal, `Bought ${item.brand} ${item.name}`, 'cash', { category: 'lifestyle' });
@@ -979,7 +980,7 @@ export function resellInventoryItem(S, invId) {
    ========================================================================== */
 
 export function shopItemPriceLocal(S, item) {
-  return Math.max(5, Math.round(convertCurrency(item.priceUsd2026, 'usa', S.country, S.year)));
+  return eraPriceLocal(S, item); /* v413: era-aware single price (launch premium / final-year clearance) */
 }
 
 export function saveShopItemForLater(S, itemId) {

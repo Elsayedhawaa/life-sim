@@ -1972,10 +1972,34 @@ export function cheapestShopItem(S, predicate) {
   return matches[0];
 }
 
+/* v413 — ERA-AWARE SHOP PRICING: every shop price flows through here (the
+   product card, purchaseShopCatalogItem, compare/wishlist, event purchases
+   and the wear-out repair/parts quotes), so card, charge and quote can never
+   drift apart. Base: the catalog's 2026 USD anchor CPI-converted to the
+   current year. On top, the item's life-cycle position (both TUNED, no
+   source; the pattern - launch pricing and end-of-run clearance - is real,
+   the percentages are our tuning):
+   - launch premium +15% in the item's first catalog year, ONLY for
+     launch-driven categories (consumer electronics): phones, laptops, audio
+     and TVs really do launch high and fall. Essentials, fashion, furniture,
+     watches and collectibles have no launch pricing, so they never pay it -
+     a novelty premium on dish soap would be fake.
+   - clearance -20% in the item's final catalog year, every category. */
+export const SHOP_LAUNCH_PREMIUM_PCT = 15; /* TUNED */
+export const SHOP_CLEARANCE_PCT = 20;      /* TUNED */
+const LAUNCH_DRIVEN_CATEGORIES = new Set(['phone', 'audio', 'tablet', 'laptop', 'desktop', 'tv', 'electronics']);
+export function eraPriceLocal(S, item) {
+  if (!item) return 0;
+  let usd = Number(item.priceUsd2026 || 0);
+  if (S.year === item.yearFrom && LAUNCH_DRIVEN_CATEGORIES.has(item.category)) usd *= 1 + SHOP_LAUNCH_PREMIUM_PCT / 100;
+  if (S.year === item.yearTo) usd *= 1 - SHOP_CLEARANCE_PCT / 100;
+  return Math.max(5, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
+}
+
 export function shopItemPriceLocal(S, item, { secondHand = false } = {}) {
   if (!item) return 0;
-  const usd = Number(item.priceUsd2026 || 0) * (secondHand ? 0.5 : 1);
-  return Math.max(5, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
+  const era = eraPriceLocal(S, item);
+  return secondHand ? Math.max(5, Math.round(era * 0.5)) : era;
 }
 
 export function buyShopItemForEvent(S, item, { secondHand = false, label = null } = {}) {
