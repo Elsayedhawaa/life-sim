@@ -1865,9 +1865,11 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .life-story .story-why:hover { color: #4c463b; }
 
 /* v3 S3 — Your world (cast row) */
-.world-cast .cast-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; padding-right: 28px; scroll-snap-type: x proximity; scroll-padding-left: 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent 100%); }
-/* v442 (design call, mine, unsourced): the row is a sideways scroller by design; the
-   right-edge fade and snap stops make that visible instead of looking cut off. */
+.world-cast .cast-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+/* v442 (design call, mine, unsourced): the row is a sideways scroller by design. Only when
+   it really overflows (class set from main.js) it gets 28px end padding, snap stops and a
+   24px right-edge fade, so the last chip clears the fade at scroll end. Rows that fit get none. */
+.world-cast .cast-row.is-scrollable { padding-right: 28px; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%); }
 .world-cast .cast-chip { scroll-snap-align: start; }
 .world-cast .cast-chip { flex: 0 0 150px; background: #fffdf8; border: 1px solid #e5dcc8; border-radius: 12px; padding: 10px 12px; text-align: left; cursor: pointer; font: inherit; }
 .world-cast .cast-chip:hover { border-color: #c9bfa4; }
@@ -2776,7 +2778,7 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 /* v442 (design call, mine, unsourced): a lone secondary certificate used to sit in
    half a row with an empty half beside it, which read as a missing frame. Alone, it
    takes the full row. */
-.cw-grid:has(> .cw-cert:only-child) { grid-template-columns: 1fr; }
+.cw-grid:has(> .cw-cert:only-child) { grid-template-columns: 1fr; max-width: 480px; margin-inline: auto; }
 @media (max-width: 480px) {
   .cw-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
 }
