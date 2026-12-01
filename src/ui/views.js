@@ -5045,7 +5045,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
   const nav = renderSubtabs('finance', [
     { id: 'cashflow', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Cashflow & Zakat' : 'Cashflow' },
     { id: 'banks', label: 'Banks, CDs & Loans' },
-    { id: 'cards', label: `Credit Cards & BNPL (${S.creditCards.length})` },
+    { id: 'cards', label: `${bnplExists(S) ? 'Credit Cards & BNPL' : 'Credit Cards'} (${S.creditCards.length})` },
     /* v2.28 GAME DESIGN (mine, unsourced): Hawala wording only in Arab markets */
     { id: 'markets', label: isArabMarket(S.country) ? 'Gold Vault, Stocks & Hawala' : 'Gold Vault, Stocks & Remittances' }
   ], sub);
@@ -5362,6 +5362,11 @@ ${examCardHtml({
   `;
 }
 
+/* v421: buy-now-pay-later is named only once the player's country has it (the provider table's own availableFrom year; Egypt 2018, Saudi 2020, ...). Before that the tab is just Credit Cards. A save that already holds a split plan keeps the wording. */
+export function bnplExists(S) {
+  const b = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
+  return S.year >= Number(b.availableFrom || 0) || (S.bnplPlans || []).length > 0;
+}
 function renderCardsAndBnplSubtabHtml(S, cObj) {
   const catalogCards = V1_CREDIT_CARDS[S.country] || V1_CREDIT_CARDS.usa || [];
   const bnpl = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
@@ -5369,7 +5374,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
   return `
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>Wallet: Credit Cards & Regional BNPL (${esc(bnpl.name)})</h2>
+        <h2>${bnplExists(S) ? `Wallet: Credit Cards & Regional BNPL (${esc(bnpl.name)})` : 'Wallet: Credit Cards'}</h2>
         <span class="hud-pill mono">Score: ${S.money.creditScore}</span>
       </div>
       ${S.creditCards.length > 0 ? `
