@@ -49,7 +49,7 @@ import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ens
    decay unmanaged businesses, and the P&L can charge the manager's
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
-import { catalogMonth } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -1331,6 +1331,7 @@ export function computeBusinessMonth(S, biz) {
 
   let revenue = Math.max(0, Math.round(biz.monthlyRev * wave * revMult));
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
+  migrateLegacyPrices(biz);
   const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd), ownerHoursForBusiness(S, biz));
   if (cat) revenue = cat.revenue;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */

@@ -213,6 +213,7 @@ import {
   opsReinvestCash,
   opsPayDownDebt
 } from './systems/businessOperations.js';
+import { setItemPrice } from './systems/businessCatalog.js';
 import {
   findForSaleListing,
   buyBusinessDueDiligence,
@@ -1263,6 +1264,11 @@ if (typeof document !== 'undefined') {
     /* v2.17 W4 §5 — operating menu actions (businessOperations.js). */
     if (action === 'biz-ops-stock-order') {
       handleActionResult(orderStock(S, findBusiness(S, btn.dataset.biz), Number(btn.dataset.qty) || 0));
+      return;
+    }
+    if (action === 'biz-catalog-price') {
+      const field = btn.closest('.prod-row')?.querySelector('input[data-catalog-price]');
+      handleActionResult(setItemPrice(S, findBusiness(S, btn.dataset.biz), btn.dataset.item, field ? field.value : 0));
       return;
     }
     if (action === 'biz-ops-price') {

@@ -12,6 +12,8 @@
    Capacity: the prep minutes the month needs against the hours of the staff in each item's role plus the owner's own hours. A
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
 import { getVentureCatalog } from '../data/ventureCatalog.js';
+import { formatMoney } from '../data/countries.js';
+import { eraUsdCost } from '../data/economy.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
@@ -77,4 +79,80 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   for (const it of items) delete it.prepMinutes;
   const best = items.reduce((b, it) => (!b || it.revenue > b.revenue ? it : b), null);
   return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000, items, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages };
+}
+
+/* ---------------------------------------------------------------- *
+   Step 3: the Products & services card. Reads the catalogue, the player's price moves and the last settled month.
+   ---------------------------------------------------------------- */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const localPrice0 = (S, usd) => Math.max(0.01, Number(eraUsdCost(usd, S.country, S.year)) || 0);
+
+/* Set one item's price in local money. Stored as a multiple of the default price so it tracks the currency and the era. */
+export function setItemPrice(S, biz, itemId, priceLocal) {
+  const c = getVentureCatalog(biz?.typeId);
+  const item = c && c.items.find(i => i.id === itemId);
+  if (!item) return { ok: false, msg: 'No such product.' };
+  const p = Number(priceLocal);
+  if (!(p > 0)) return { ok: false, msg: 'Enter a price above zero.' };
+  const price0 = localPrice0(S, item.priceUsd2026);
+  const r = setItemPriceMult(biz, itemId, p / price0);
+  if (!r.ok) return r;
+  const clamped = Math.abs(r.mult - p / price0) > 1e-9;
+  return { ok: true, msg: clamped ? `${item.label} price limited to ${formatMoney(Math.round(price0 * r.mult * 100) / 100, S.country)} (half to double the usual price).` : `${item.label} now ${formatMoney(Math.round(price0 * r.mult * 100) / 100, S.country)}. Customers react from next month.` };
+}
+
+export function catalogCardHtml(S, biz) {
+  const c = getVentureCatalog(biz?.typeId);
+  if (!c) return '';
+  const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL : null;
+  const money = v => esc(formatMoney(Math.round(v * 100) / 100, S.country));
+  const rows = c.items.map(i => {
+    const m = itemPriceMult(biz, i.id);
+    const price0 = localPrice0(S, i.priceUsd2026), price = price0 * m, cost = localPrice0(S, i.unitCostUsd2026);
+    const margin = price > 0 ? Math.round((price - cost) / price * 100) : 0;
+    const sold = last ? last.items.find(x => x.id === i.id) : null;
+    const best = last && last.bestSellerId === i.id;
+    const priceStr = (Math.round(price * 100) / 100).toString();
+    return `<div class="prod-row${best ? ' prod-best' : ''}" data-item="${esc(i.id)}">
+      <div class="prod-name"><strong>${esc(i.label)}</strong>${best ? '<span class="prod-tag">Best seller</span>' : ''}</div>
+      <div class="prod-nums"><span>Cost <b>${money(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : 'none yet'}</b></span></div>
+      <div class="prod-price"><label>Price<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>
+    </div>`;
+  }).join('');
+  const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(x.line)}</div>`).join('') : '';
+  const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above.</p>` : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
+  return `<section class="prod-card"><h4>Products &amp; services</h4><p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more.</p>${lines}${rows}${total}</section>`;
+}
+
+/* ---------------------------------------------------------------- *
+   One price system. Cafe and software studio used to carry the older three-item price list (biz.prices, Coffee / Tea /
+   Sandwich and the product names), whose high and low prices multiplied revenue in the operations settlement. The
+   catalogue replaces it. A saved business that had moved an old price keeps the move: it becomes the multiplier on the
+   items it stood for (coffee and tea: the drinks, sandwich: the pastries; for software every old item stands for the
+   whole studio, taken as their geometric mean), then the old list is put back to standard and flagged done.
+   ---------------------------------------------------------------- */
+const DRINK_IDS = ['espresso', 'americano', 'cappuccino', 'latte', 'mocha'];
+const PASTRY_IDS = ['croissant', 'cake_slice'];
+export function migrateLegacyPrices(biz) {
+  if (!biz || !hasCatalog(biz.typeId) || biz.catalogMigrated) return false;
+  const ratios = {};
+  for (const [id, p] of Object.entries(biz.prices || {})) {
+    const std = Number(p && p.standard), price = Number(p && p.price);
+    if (std > 0 && price > 0 && Math.abs(price / std - 1) > 1e-9) ratios[id] = price / std;
+  }
+  const geo = list => list.length ? Math.exp(list.reduce((a, r) => a + Math.log(r), 0) / list.length) : 1;
+  const apply = (ids, m) => { if (Math.abs(m - 1) < 1e-9) return; for (const id of ids) if (!(biz.catalogPriceMult && biz.catalogPriceMult[id])) setItemPriceMult(biz, id, m); };
+  const moved = Object.entries(ratios);
+  if (moved.length) {
+    if (biz.typeId === 'cafe') {
+      apply(DRINK_IDS, geo([ratios.coffee, ratios.tea].filter(Boolean)));
+      apply(PASTRY_IDS, ratios.sandwich || 1);
+    } else {
+      const all = getVentureCatalog(biz.typeId).items.map(i => i.id);
+      apply(all, geo(moved.map(([, r]) => r)));
+    }
+  }
+  for (const p of Object.values(biz.prices || {})) if (p && Number(p.standard) > 0) p.price = p.standard;
+  biz.catalogMigrated = true;
+  return moved.length > 0;
 }

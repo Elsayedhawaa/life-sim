@@ -3,6 +3,7 @@ import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
 import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
 import{staffingRequirement}from './businessSafety.js';
 import{businessProfile}from './businessProfiles.js';
+import{hasCatalog,catalogCardHtml,migrateLegacyPrices}from './businessCatalog.js';
 import{benefitsCost}from './businessBenefits.js';
 import{fulfillEmployeeRequest}from './businessPeople.js';
 /* ============================================================================
@@ -349,6 +350,8 @@ export function orderStock(S, biz, qty, opts = {}) {
    ------------------------------------------------------------------ */
 export function pricingEffectFor(S, biz) {
   ensureOpsState(S, biz);
+  /* v474: cafe and software studio price on the product catalogue; the old list no longer drives revenue (a saved move is carried over once). */
+  if (hasCatalog(biz.typeId)) { migrateLegacyPrices(biz); return { revenueMult: 1, repeatRateDelta: 0, lines: [] }; }
   const cat = operationsCatalogue(biz);
   let revenueMult = 1, repeatRateDelta = 0;
   const lines = [];
@@ -734,7 +737,10 @@ export function renderOperationsMenuHtml(S, biz, extras = {}) {
   if(area==='overview')return '';
   let content='';
   if((biz.tech||biz.enterprise)&&['products','operations','growth'].includes(area))return '';
-  if(area==='products')content=flat(renderPricingSectionHtml(S,biz));
+  if(area==='products'){
+    /* v474: cafe and software studio price their products on the catalogue card; the old price list no longer applies to them. */
+    content = hasCatalog(biz.typeId) ? catalogCardHtml(S, biz) : flat(renderPricingSectionHtml(S, biz));
+  }
   if(area==='team')content=`<h4>People</h4>${extras.staffHtml||''}<details class="biz-manager-details"><summary>Manager &amp; work schedule</summary>${extras.managerHtml||''}${flat(renderStaffRotaSectionHtml(S,biz,{}))}</details>`;
   if(area==='operations')content=flat(renderStockSectionHtml(S,biz))+flat(renderSuppliersSectionHtml(S,biz,extras))+`<details><summary>Premises &amp; maintenance</summary>${flat(renderPremisesSectionHtml(S,biz,{premisesHtml:extras.premisesHtml}))}</details>`;
   if(area==='growth')content=`<h4>Invest &amp; expand</h4>    ${!biz.isBranch?`<details data-panel="international_${escHtml(biz.id)}"><summary>Growth path · ${escHtml(growthStage(S,biz))}</summary><div class="muted">Small → established → multi-site → regional → international → multinational. Stages follow actual levels, locations and countries, not a free bonus.</div><div class="muted">${internationalReadiness(S,biz).reasons.join(' ')||'Ready to open abroad.'}</div>${COUNTRY_IDS.filter(c=>c!==(biz.country||S.country)).map(c=>{const q=internationalQuote(S,biz,c);const exists=(S.career.businesses||[]).some(b=>b.parentBusinessId===biz.id&&b.country===c);return`<details style="margin:8px 0"><summary>${escHtml(getCountry(c).name)} · ${exists?'Operating':fmt(S,q.total)+' startup'}</summary><button class="btn btn-sm" data-action="biz-international" data-biz="${escHtml(biz.id)}" data-country="${c}" ${internationalReadiness(S,biz).ok&&!exists?'':'disabled'}>Open in ${escHtml(getCountry(c).name)} · ${fmt(S,q.total)}</button><div class="muted">Setup ${fmt(S,q.setup)} · first rent ${fmt(S,q.rent)} · director onboarding ${fmt(S,q.managerWage)}. Recurring: other costs ${fmt(S,q.other)}, rent ${fmt(S,q.rent)}, director ${fmt(S,q.managerWage)}/mo + local team payroll.</div></details>`}).join('')}</details>`:''}
