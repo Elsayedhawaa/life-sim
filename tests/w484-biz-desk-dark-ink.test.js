@@ -25,4 +25,18 @@ for (const [sel, light] of RULES) {
   const oldHex = old.length === 4 ? '#' + old.slice(1).split('').map(c => c + c).join('') : old;
   assert.ok(cr(oldHex, SURFACE) < 4.5, 'sanity: the old ink fails on Dark: ' + sel);
 }
+/* ink on fixed paper cards: measured against the paper colour, not the Dark surface */
+const PAPER = [
+  ['.biz-next h4', '#edf2ec'], ['.biz-next small', '#edf2ec'], ['.biz-next p', '#edf2ec'],
+  ['.biz-kpis .text-bad', '#fbfaf5'], ['.biz-kpis .text-good', '#fbfaf5'], ['.biz-roster small', '#e9f0e7'], ['.biz-staff-row', '#fbfaf5'], ['.biz-staff-row .muted', '#fbfaf5']
+];
+for (const [sel, paper] of PAPER) {
+  const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = css.match(new RegExp('#app\\[data-theme="dark"\\] ' + esc + '\\{color:(#[0-9a-f]{6})(?:!important)?\\}'));
+  assert.ok(m, 'Dark paper rule exists: ' + sel);
+  const r = cr(m[1], paper);
+  assert.ok(r >= 4.5, sel + ' ink ' + m[1] + ' on paper ' + paper + ' is ' + r.toFixed(2) + ':1, needs 4.5');
+}
+assert.ok(css.includes('.biz-next{background:#edf2ec;border:1px solid #d8e3d5;border-radius:10px;padding:15px;margin:12px 0 18px}'), 'paper colour is what the test assumes');
+assert.ok(css.includes('.biz-next small{font-size:9px;letter-spacing:.12em;color:#687460}') && css.includes('.biz-next p{font-size:12px;color:#697266;margin:6px 0 12px}'), 'Light rules unchanged');
 console.log('w484 ok');
