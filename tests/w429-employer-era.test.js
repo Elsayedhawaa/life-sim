@@ -50,7 +50,11 @@ for (const n of ['Vodafone Egypt', 'Orange Egypt', 'Paymob', 'Bosta', 'Thndr', '
     }
   }
 }
-// reviewer round 2 anchors
+// reviewer round 2 anchors, literal years (independent of the table): a mutated row goes red.
+// Real: Eva Pharma 1997, Cleopatra Hospital 1984, EFG Hermes 1984, Carrefour Egypt 2002, Swedbank 2006, Amazon (retail) 1994, Clifford Chance 1987.
+// Reviewer / safe later year (not verified, so the check is "no earlier than"): ADSERO 2013, Relia 2010, Delta Customer Care 2005, Alsson School 2008, Shahid Law Firm 2010, Valeo Egypt 2000.
+for (const [n, y] of Object.entries({ 'Eva Pharma': 1997, 'Cleopatra Hospital': 1984, 'EFG Hermes': 1984, 'Carrefour Egypt': 2002, Swedbank: 2006, 'Amazon (retail)': 1994, 'Clifford Chance': 1987 })) assert.equal(employerFoundedYear(n), y, `exact anchor ${n}`);
+for (const [n, y] of Object.entries({ ADSERO: 2013, Relia: 2010, 'Delta Customer Care': 2005, 'Alsson School': 2008, 'Shahid Law Firm': 2010, 'Valeo Egypt': 2000 })) assert.ok(employerFoundedYear(n) >= y, `no-earlier-than anchor ${n}`);
 for (const [n, y] of Object.entries({ 'Google UK': 2003, 'Amazon (retail)': 1994, 'Carrefour Egypt': 2002, Swedbank: 2006, 'EFG Hermes': 1984, 'Cleopatra Hospital': 1984, 'Eva Pharma': 1997 })) assert.ok(employerFoundedYear(n) >= y, `anchor ${n}`);
 // Meta reads Facebook (Meta) until 2021
 assert.equal(employerDisplayName('Meta', 2015), 'Facebook (Meta)');
