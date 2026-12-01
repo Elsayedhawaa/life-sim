@@ -46,13 +46,14 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
     ['toyota-aygo', row('Toyota', 'Aygo', 'hatch', 2007, 9999), [2014, 2021]],
     ['renault-twingo', row('Renault', 'Twingo', 'hatch', 2007, 9999), [2007, 2014]],
     ['fiat-panda', row('Fiat', 'Panda', 'hatch', 2007, 9999), [2003, 2011]],
-    ['renault-logan', row('Renault', 'Logan', 'sedan', 2007, 9999), [2020, 9999]],
     ['lada-granta', row('Lada', 'Granta', 'sedan', 2011, 9999), [2018, 9999]],
     ['chevrolet-spark', row('Chevrolet', 'Spark', 'hatch', 2013, 2022), [2016, 2022]],
     ['fiat-punto', row('Fiat', 'Punto', 'hatch', 2007, 2018), [2009, 2012]],
-    ['citroen-c-elysee', row('Citroën', 'C-Elysee', 'sedan', 2013, 9999), [2012, 9999]],
+    ['citroen-c-elysee', row('Citroën', 'C-Elysee', 'sedan', 2013, 9999), [2016, 9999]],
     ['chevrolet-impala', row('Chevrolet', 'Impala', 'sedan', 1958, 1985), [1958, 1985]]
   ];
+  /* Logan: photo dropped (generation unverified as Logan III), so it stays a silhouette in every year */
+  assert.ok(!CAR_PHOTOS['renault-logan'], 'no Logan photo');
   for (const [slug, car, span] of cases) {
     assert.deepEqual(CAR_PHOTOS[slug].years, span, slug + ': span recorded as the generation shown');
     const lo = Math.max(span[0], car.yearFrom), hi = Math.min(span[1], car.yearTo, 2100);

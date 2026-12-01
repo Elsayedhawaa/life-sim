@@ -604,37 +604,6 @@
    }
   ]
  },
- "renault-logan": {
-  "brand": "Renault",
-  "model": "Logan",
-  "body": "sedan",
-  "file": "renault-logan-w640.jpg",
-  "commonsTitle": "File:2020 Renault Logan Stepway rear.jpg",
-  "pageUrl": "https://commons.wikimedia.org/wiki/File:2020_Renault_Logan_Stepway_rear.jpg",
-  "author": "Throwawayacc222",
-  "license": "CC0",
-  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-  "retrieved": "2026-12-01",
-  "alternatives": [
-   {
-    "title": "File:2020 Renault Logan Stepway front.jpg",
-    "license": "CC0"
-   },
-   {
-    "title": "File:2021 Renault Logan Stepway white.jpg",
-    "license": "CC0"
-   },
-   {
-    "title": "File:2018 Renault Logan Stepway black front.jpg",
-    "license": "CC0"
-   }
-  ],
-  "appliesToYears": [
-   2020,
-   9999
-  ],
-  "generation": "2020+ Logan Stepway"
- },
  "fiat-panda": {
   "brand": "Fiat",
   "model": "Panda",
@@ -775,7 +744,11 @@
    2012,
    9999
   ],
-  "generation": "second-generation C-Elysee (2012+)"
+  "generation": "second-generation C-Elysee (2012+)",
+  "years": [
+   2016,
+   9999
+  ]
  },
  "fiat-punto": {
   "brand": "Fiat",
