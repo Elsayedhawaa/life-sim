@@ -741,7 +741,9 @@ export const COMPOUNDS_BY_COUNTRY = {
       "rawId": "katameya_heights",
       "name": "Katameya Heights Golf & Tennis Resort",
       "developer": "Katameya Heights Golf & Tennis Resort",
-      "city": "Katameya / Eastern Cairo",
+      /* v450c (design call, mine, disclosed): Katameya is a district of New Cairo, so "Katameya / Eastern
+         Cairo" named a district and a direction at once. The entry names the city the game already uses. */
+      "city": "New Cairo",
       "ppm2026": 278000,
       "rentalYieldPct": 0.055,
       "compoundFeePerM2": 35.0,
@@ -2918,7 +2920,10 @@ export const COMPOUNDS_BY_COUNTRY = {
       "rawId": "szhp_emirati_villa",
       "name": "Sheikh Zayed Housing National Villa",
       "developer": "SZHP Federal",
-      "city": "Abu Dhabi / Sharjah",
+      /* v450c (design call, mine, disclosed): the Sheikh Zayed Housing Programme is federal, so this entry's
+         city read "Abu Dhabi / Sharjah", two places in one value that never matched any player's city. The
+         programme is administered from Abu Dhabi, so the entry names that one city. Nothing else changed. */
+      "city": "Abu Dhabi",
       "ppm2026": 5500,
       "rentalYieldPct": 0.06,
       "compoundFeePerM2": 2.2,
@@ -4691,6 +4696,20 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "ppm2026": 25000,
       "rentPpm2026": 120.0,
       "tier": "standard",
+      "launchYear": 1950
+    },
+    {
+      /* v450c (design call, mine, checked against published listings): Al Nahda is its own district and
+         prices at about 8,000 AED per m2 for a small flat (a 75 m2 modest flat asks 620,000 AED, and a 128 m2
+         Sharjah-side 2BR asks 570,000). Without this row a listing named Al Nahda fell through to the city
+         fallback, Al Majaz at 25,000 ppm, which tripled its gifted-home price. rentPpm2026 keeps the same
+         rent-to-price ratio as its neighbours. */
+      "id": "nbh_uae_sharjah_al_nahda",
+      "name": "Al Nahda",
+      "city": "Sharjah",
+      "ppm2026": 8000,
+      "rentPpm2026": 38,
+      "tier": "modest",
       "launchYear": 1950
     },
     {
