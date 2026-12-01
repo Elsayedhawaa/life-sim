@@ -3495,3 +3495,7 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .tx-out { color: #B42318; }
 #app[data-theme="dark"] .tx-in { color: #4ADE80; }
 #app[data-theme="dark"] .tx-out { color: #F97066; }
+/* v468: the payslip table is fixed cream paper in both themes. The Dark theme text-good colour (pale green, 2.29:1) landed on it, so the net take-home figure was unreadable. Ink-on-paper colours for the three status classes inside it, Dark only. */
+#app[data-theme="dark"] .payslip-slip .text-good { color: #186A47 !important; }
+#app[data-theme="dark"] .payslip-slip .text-bad { color: #B03A2E !important; }
+#app[data-theme="dark"] .payslip-slip .text-gold { color: #8A5C0E !important; }
