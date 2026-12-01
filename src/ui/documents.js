@@ -445,6 +445,20 @@ export function renderMonthlyCashflowSlipHtml(S) {
     : (sum.income > 0
       ? `<div class="doc-slip-row"><span>Total income, see your ledger for the breakdown</span><strong class="mono text-good">+${formatMoney(sum.income, S.country)}</strong></div>`
       : '');
+  /* v422: nothing came in and nothing was charged (a young adult still at home with no pay): say so once instead of three zero lines beside a living-basket figure. Design call mine. */
+  const nothingSettled = !isMinor && !(incomeTotal > 0) && !(sum.housing > 0) && !(sum.living > 0) && !(sum.debt > 0) && !(sum.support > 0) && !(sum.businessTax > 0) && !(sum.payrollDeductions > 0);
+  if (nothingSettled) {
+    return `
+    <div class="doc-slip">
+      <div class="doc-slip-head">
+        <span>MONTHLY HOUSEHOLD STATEMENT</span>
+        <span class="mono">${S.month}/${S.year}</span>
+      </div>
+      <div style="font-weight:700">No income yet</div>
+      <div class="muted" style="margin-top:4px">Nothing was settled last month. Money in and money out will show here once you have pay, rent or bills of your own.</div>
+    </div>
+  `;
+  }
   return `
     <div class="doc-slip">
       <div class="doc-slip-head">
