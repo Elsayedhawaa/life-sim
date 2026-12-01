@@ -11,7 +11,10 @@
    the Products card, not charged a second time.
    Capacity: the prep minutes the month needs against the hours of the staff in each item's role plus the owner's own hours. A
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
-import { getVentureCatalog } from '../data/ventureCatalog.js';
+import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
+/* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
+export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio'];
+const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice } from '../data/economy.js';
 
