@@ -1209,8 +1209,12 @@ export const CAR_MODS = [
 ];
 export const CAR_LICENCE_RULES = {
   "egy": {
+    /* v466: class B (private car) first licence, 2026 EGP, covers the whole issuance bundle: form about 105, medical 285 to 480, tax and insurance about 615, file about 60, stamps. Reported totals run about 1,140 to 1,500; 1,250 is the middle (the old 2,800 was about 2.2x too high). A, C, D, taxi and intl are unverified and unchanged. */
+    "src": {
+      "B": ["https://www.dostor.org/5221057", "https://www.elbalad.news/6519556", "https://www.cairo24.com/2329361", "https://www.darelhilal.com/News/2883103.aspx"]
+    },
     "costs": {
-      "B": 2800,
+      "B": 1250,
       "A": 3200,
       "C": 6500,
       "D": 8000,

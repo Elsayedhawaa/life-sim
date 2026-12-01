@@ -5706,7 +5706,7 @@ export function renderLicenceCardHtml(S) {
         <div><span style="${lab}">ISSUED</span><strong class="mono" style="${ink}">${L.issuedYear || 'n/a'}</strong></div>
         <div><span style="${lab}">EXPIRES</span><strong class="mono" style="${ink}">${L.expiresYear || 'n/a'}</strong></div>
         <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${ink}">${esc(tests)}</strong></div>
-        <div><span style="${lab}">${valid ? 'RENEWAL FEE' : 'TEST FEE'}</span><strong class="mono" style="${ink}">${fee ? esc(fee) : 'n/a'}</strong></div>
+        <div><span style="${lab}">${valid ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong class="mono" style="${ink}">${fee ? esc(fee) : 'n/a'}</strong></div>
       </div>
     </div>
     ${valid ? '' : `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">${S.player.age < ageMin ? `You can sit the test from age ${ageMin}.` : expired ? 'The licence ran out. Renewing means sitting the test again.' : 'No licence yet. You can sit the test whenever you have the fee.'}</div>`}
