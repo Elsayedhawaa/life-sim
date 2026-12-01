@@ -75,13 +75,6 @@ assert.ok(compoundsChecked > 100, `only ${compoundsChecked} compounds checked`);
      2. a listed id that is back inside the 2x band is stale and must be pruned, so the list cannot rot.
    v456b repriced the Egypt districts from sourced 2026 medians. That moved nineteen pinned Egypt ids back
    inside the 2x band, so they are pruned here, and it pushed three more Egypt catalogue prices outside it:
-   . Those three are pinned at their current ratio, not approved: the Agami Apartment still
-   carries 32,000 EGP/m2 against a sourced Agami median of 8,500, and Ain Shams and Helwan still fall to the
-   Cairo fallback row, which is Zamalek's 83,333. The gift-price guard keeps those three off the wrong number
-   (a district figure more than 2x from the listing's own catalogue is rejected), so the pin records a stale
-   catalogue price, not a wrong price on screen. Each needs its own re-citing item.
-   v456b repriced the Egypt districts from sourced 2026 medians. That moved nineteen pinned Egypt ids back
-   inside the 2x band, so they are pruned here, and it pushed three more Egypt catalogue prices outside it:
    egy:lm_agami (0.27x), egy:lm_ain_shams (3.47x), egy:prop_11o-helwan (2.78x). Those three are pinned at their current ratio, not approved: the Agami Apartment still
    carries 32,000 EGP/m2 against a sourced Agami median of 8,500, and Ain Shams and Helwan still fall to the
    Cairo fallback row, which is Zamalek's 83,333. The gift-price guard keeps those three off the wrong number
