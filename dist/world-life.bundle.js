@@ -379,7 +379,7 @@ ${r(kE(e,a,t))}<details><summary>Branches &amp; locations</summary>${t.branchesH
     </div>`}).join("");return`
   <details class="biz-ops-stock" style="margin:6px 0;">
     <summary><strong>Stock</strong>, <span class="muted">${Math.round(Number(a.stockLevel)||0)} units on hand \xB7 usually sells ${t} a month \xB7 costs ${ce(e,o)} a unit to buy (sells for ~${ce(e,r)})</span></summary>
-    <div class="muted" style="margin:4px 0;">${t} units \xD7 ${ce(e,r)} selling price = ${ce(e,n)} takings capacity a month. Stock is paid for when it arrives, in next month's costs. Empty shelves lose sales; buying more than the month sells wastes money.${s?` <strong>On its way:</strong> ${we(s)}.`:""}</div>
+    <div class="muted" style="margin:4px 0;">${t} units \xD7 ${ce(e,r)} selling price = ${ce(e,n)} of potential takings a month. Stock is paid for when it arrives, in next month's costs. Empty shelves lose sales; buying more than the month sells wastes money.${s?` <strong>On its way:</strong> ${we(s)}.`:""}</div>
     ${l}
   </details>`}function F0(e,a){Ua(e,a);let t=Bd(a),o=t.items.map(r=>{let n=a.prices[r.id]||{price:0,standard:0},s=(Number(n.price)||0)/(Number(n.standard)||1),l=s>=B0?"High price":s<=U0?"Low price":"Usual price";return`<div style="padding:4px 0;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">

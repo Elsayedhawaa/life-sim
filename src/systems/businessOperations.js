@@ -773,7 +773,7 @@ export function renderStockSectionHtml(S, biz) {
   return `
   <details class="biz-ops-stock" style="margin:6px 0;">
     <summary><strong>Stock</strong>, <span class="muted">${Math.round(Number(biz.stockLevel) || 0)} units on hand · usually sells ${demand} a month · costs ${fmt(S, unitCost)} a unit to buy (sells for ~${fmt(S, ticket)})</span></summary>
-    <div class="muted" style="margin:4px 0;">${demand} units × ${fmt(S, ticket)} selling price = ${fmt(S, capacity)} takings capacity a month. Stock is paid for when it arrives, in next month's costs. Empty shelves lose sales; buying more than the month sells wastes money.${pending ? ` <strong>On its way:</strong> ${escHtml(pending)}.` : ''}</div>
+    <div class="muted" style="margin:4px 0;">${demand} units × ${fmt(S, ticket)} selling price = ${fmt(S, capacity)} of potential takings a month. Stock is paid for when it arrives, in next month's costs. Empty shelves lose sales; buying more than the month sells wastes money.${pending ? ` <strong>On its way:</strong> ${escHtml(pending)}.` : ''}</div>
     ${packs}
   </details>`;
 }
