@@ -2718,7 +2718,7 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       </div>
       ${e.career.lastApplication?`<p class="muted">Last application: <strong>${b(e.career.lastApplication.title)}</strong> at ${b(e.career.lastApplication.employer)}, ${e.career.lastApplication.hired?"\u2713 Hired. ":""}${b(e.career.lastApplication.reason)}</p>`:""}
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${o.length} tracks or employers" value="${b(a.jobQuery||"")}">
+        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${b(a.jobQuery||"")}">
         <button type="button" class="btn btn-sm ${f?"btn-navy":""}" data-action="toggle-job-qual">${f?"\u2713 Qualified Only":"Show Qualified Only"}</button>
       </div>
       ${(()=>{let _=vn(e.country),A=Lc(e.country),R=mr(e.country,0),T=(A.steps||[]).length?`, rising to ${A.steps[A.steps.length-1][1]} days after ${A.steps[A.steps.length-1][0]} years`:"";return`<p class="muted">Annual leave: ${R} days \xB7 Sick leave: ${_.sickDaysPaid} paid days \xB7 Medical insurance: ${b(_.note)}</p>`})()}

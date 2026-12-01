@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert';
 const src = fs.readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
-const LIMIT = { carQuery: 22, shopQuery: 16 }; // narrow inputs (141px and 122px of room at 390px, measured)
+const LIMIT = { carQuery: 22, shopQuery: 16, jobQuery: 18 }; // narrow inputs: car 141px, shop 122px, jobs 119px of text room when the Qualified Only button shares the row (min input width 160px)
 const re = /<input type="search" class="filter-input" data-filter="(\w+)" placeholder="([^"]*)"/g;
 let m, n = 0;
 while ((m = re.exec(src))) {

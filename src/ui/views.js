@@ -3275,7 +3275,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
       </div>
       ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)}, ${S.career.lastApplication.hired ? '✓ Hired. ' : ''}${esc(S.career.lastApplication.reason)}</p>` : ''}
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${allJobs.length} tracks or employers" value="${esc(uiState.jobQuery || '')}">
+        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
         <button type="button" class="btn btn-sm ${onlyQual ? 'btn-navy' : ''}" data-action="toggle-job-qual">${onlyQual ? '✓ Qualified Only' : 'Show Qualified Only'}</button>
       </div>
       ${(() => {
