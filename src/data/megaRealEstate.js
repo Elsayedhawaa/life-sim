@@ -741,9 +741,7 @@ export const COMPOUNDS_BY_COUNTRY = {
       "rawId": "katameya_heights",
       "name": "Katameya Heights Golf & Tennis Resort",
       "developer": "Katameya Heights Golf & Tennis Resort",
-      /* v450c (design call, mine, disclosed): Katameya is a district of New Cairo, so "Katameya / Eastern
-         Cairo" named a district and a direction at once. The entry names the city the game already uses. */
-      "city": "New Cairo",
+      "city": "Katameya / Eastern Cairo",
       "ppm2026": 278000,
       "rentalYieldPct": 0.055,
       "compoundFeePerM2": 35.0,
@@ -2920,10 +2918,7 @@ export const COMPOUNDS_BY_COUNTRY = {
       "rawId": "szhp_emirati_villa",
       "name": "Sheikh Zayed Housing National Villa",
       "developer": "SZHP Federal",
-      /* v450c (design call, mine, disclosed): the Sheikh Zayed Housing Programme is federal, so this entry's
-         city read "Abu Dhabi / Sharjah", two places in one value that never matched any player's city. The
-         programme is administered from Abu Dhabi, so the entry names that one city. Nothing else changed. */
-      "city": "Abu Dhabi",
+      "city": "Abu Dhabi / Sharjah",
       "ppm2026": 5500,
       "rentalYieldPct": 0.06,
       "compoundFeePerM2": 2.2,
@@ -4495,13 +4490,63 @@ export const COMPOUNDS_BY_COUNTRY = {
   ]
 };
 export const NEIGHBORHOODS_BY_COUNTRY = {
+    /* v456 Egypt district prices, sourced (EGP per m2, asking prices, 2026).
+     The 17 Cairo and Alexandria rows used to be one flat placeholder (25,000
+     for every district, 35,000 for Mokattam), so a Zamalek flat and a Shubra
+     flat were priced the same. Every figure below is now an observed median for
+     that district, in 2026 pounds:
+
+       Zamalek 83,333        on-wan.com, Oct 2026, 235 ready-apartment listings
+                             (aqarvalu gives the same 83,333 on 184)
+       Garden City 77,051    aqarvalu.com, 26 listings, wide spread 38.6k-238k
+       Mohandessin 37,500    aqarvalu.com, 321 listings (on-wan: 36,667)
+       Dokki 40,965          aqarvalu.com, 240 listings (on-wan: 41,667)
+       Maadi 36,900          menadatareport.com from 5,069 Aqarmap listings
+                             collected 30 Oct 2026, ordinary buildings only
+                             (72 listings). Compound flats in Maadi list at
+                             31,117, ordinary slightly above compounds.
+       Heliopolis 38,324     same Aqarmap sample, ordinary buildings (70);
+                             compounds there list at 72,727, about double.
+       Nasr City 30,556      same sample, ordinary buildings (187)
+       New Cairo 28,205      same sample, ordinary buildings (99); compounds
+                             list at 57,751, about double. Compound and
+                             developer projects keep their own catalog price.
+       Sheikh Zayed 37,804   same sample, ordinary buildings (36); compounds
+                             list at 70,625.
+       Shubra 18,750         aqarvalu.com, 8 listings only, so the weakest
+                             figure in the table; range 8,271-36,371.
+       Mokattam 45,000       qayem.ai index, Nov 2026, 35 listings. aqarvalu's
+                             97,772 is compound and villa heavy and was not used.
+       Smouha 38,462         aqarvalu.com, 906 listings (on-wan: 39,474)
+       Gleem 36,667          aqarvalu.com, 625 listings within 1 km
+       Sidi Gaber 32,857     aqarvalu.com, 83 listings (on-wan: 34,078)
+       Miami 25,000          aqarvalu.com, 301 listings (on-wan: 25,179)
+       Sidi Bishr 25,455     on-wan.com, 325 listings
+       Agami 8,500           aqarvalu.com, 42 listings; the far-west end of the
+                             Alexandria coast, a fifth of Miami's figure
+
+     Design calls, labelled: the sale figures are anchored, not tuned. Where
+     two sources cover a district they agree within about 10% except New Cairo,
+     where Aqarmap's ordinary-building median and qayem's compound-weighted
+     index differ by more than 2x; the ordinary-building median is used because
+     a district row stands for ordinary streets, and compound projects have
+     their own rows. rentPpm2026 is derived, not quoted: sale price x the
+     gross yield the Aqarmap report publishes for that district (Maadi and
+     Alexandria 3.8%, Heliopolis 4.3%, New Cairo 5.2%, Nasr City 6.3%), and
+     where no district yield is published the city's low end is used (central
+     Cairo 3.8%, popular Cairo 5.5%, Alexandria 3.8%). It is monthly rent per
+     m2 and, as of v456, nothing reads it; it is kept truthful for the day
+     something does. Tiers were left as they were; New Cairo (2000) and Sheikh
+     Zayed (1995) got their real launch years, which no code filters on today.
+     Gifted-home and owned-home valuations only take a district figure when the
+     listing's own name is the district (see districtPpmFor). */
   "egy": [
     {
       "id": "nbh_egy_zamalek",
       "name": "Zamalek",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 83333,
+      "rentPpm2026": 264,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4509,8 +4554,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_garden_city",
       "name": "Garden City",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 77051,
+      "rentPpm2026": 244,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4518,8 +4563,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_maadi",
       "name": "Maadi",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 36900,
+      "rentPpm2026": 117,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4527,8 +4572,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_heliopolis",
       "name": "Heliopolis",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 38324,
+      "rentPpm2026": 137,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4536,8 +4581,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_nasr_city",
       "name": "Nasr City",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 30556,
+      "rentPpm2026": 160,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4545,8 +4590,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_mohandessin",
       "name": "Mohandessin",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 37500,
+      "rentPpm2026": 119,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4554,8 +4599,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_dokki",
       "name": "Dokki",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 40965,
+      "rentPpm2026": 130,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4563,8 +4608,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_shubra",
       "name": "Shubra",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 18750,
+      "rentPpm2026": 86,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4572,26 +4617,26 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_new_cairo",
       "name": "New Cairo",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 28205,
+      "rentPpm2026": 122,
       "tier": "standard",
-      "launchYear": 1950
+      "launchYear": 2000
     },
     {
       "id": "nbh_egy_sheikh_zayed",
       "name": "Sheikh Zayed",
       "city": "Cairo",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 37804,
+      "rentPpm2026": 135,
       "tier": "standard",
-      "launchYear": 1950
+      "launchYear": 1995
     },
     {
       "id": "nbh_egy_smouha",
       "name": "Smouha",
       "city": "Alexandria",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 38462,
+      "rentPpm2026": 122,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4599,8 +4644,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_gleem",
       "name": "Gleem",
       "city": "Alexandria",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 36667,
+      "rentPpm2026": 116,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4608,8 +4653,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_sidi_gaber",
       "name": "Sidi Gaber",
       "city": "Alexandria",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 32857,
+      "rentPpm2026": 104,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4618,7 +4663,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Miami",
       "city": "Alexandria",
       "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "rentPpm2026": 79,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4626,8 +4671,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_agami",
       "name": "Agami",
       "city": "Alexandria",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 8500,
+      "rentPpm2026": 27,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4635,8 +4680,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_sidi_bishr",
       "name": "Sidi Bishr",
       "city": "Alexandria",
-      "ppm2026": 25000,
-      "rentPpm2026": 120.0,
+      "ppm2026": 25455,
+      "rentPpm2026": 81,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4644,8 +4689,8 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "id": "nbh_egy_mokattam",
       "name": "Mokattam",
       "city": "Cairo",
-      "ppm2026": 35000,
-      "rentPpm2026": 168,
+      "ppm2026": 45000,
+      "rentPpm2026": 206,
       "tier": "upscale",
       "launchYear": 1960
     }
@@ -4696,20 +4741,6 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "ppm2026": 25000,
       "rentPpm2026": 120.0,
       "tier": "standard",
-      "launchYear": 1950
-    },
-    {
-      /* v450c (design call, mine, checked against published listings): Al Nahda is its own district and
-         prices at about 8,000 AED per m2 for a small flat (a 75 m2 modest flat asks 620,000 AED, and a 128 m2
-         Sharjah-side 2BR asks 570,000). Without this row a listing named Al Nahda fell through to the city
-         fallback, Al Majaz at 25,000 ppm, which tripled its gifted-home price. rentPpm2026 keeps the same
-         rent-to-price ratio as its neighbours. */
-      "id": "nbh_uae_sharjah_al_nahda",
-      "name": "Al Nahda",
-      "city": "Sharjah",
-      "ppm2026": 8000,
-      "rentPpm2026": 38,
-      "tier": "modest",
       "launchYear": 1950
     },
     {
