@@ -3522,3 +3522,5 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .prod-card .biz-alert{color:#4a2c10;margin:8px 0}
 /* v475: .biz-alert is a fixed cream chip (#fff0de) that inherits the page ink, pale in Dark (1.04:1). Every use on the business desk keeps dark ink on its cream in Dark. Light is unchanged. */
 #app[data-theme="dark"] .biz-alert { color: #4a2c10; }
+/* v480: the retail Product prices per-unit line is dark green (#284c39) on paper in Light; on the Dark surface it was 1.74:1. Dark gets a light green. Light unchanged. */
+#app[data-theme="dark"] .biz-area-products .biz-flat-section>div>div:first-child .muted{color:#a9dcbd}
