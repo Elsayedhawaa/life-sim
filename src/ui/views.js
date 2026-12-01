@@ -4504,7 +4504,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         <select class="filter-select" data-filter="rePlanId" aria-label="Payment Plan">
           ${PAYMENT_PLANS.slice(0, 16).map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}${p.aprModel ? ` (${(eraMortgageApr(propMarket, S.year, p) * 100).toFixed(1)}%/yr est. ${S.year})` : ''}</option>`).join('')}
         </select>
-        <input type="search" class="filter-input" data-filter="reQuery" placeholder="${esc('Search ' + ((COMPOUNDS_BY_COUNTRY[propMarket] || []).slice(0, 2).map(c => c.name).join(', ') || 'developments, districts') + '...')}" value="${esc(uiState.reQuery || '')}">
+        <input type="search" class="filter-input" data-filter="reQuery" placeholder="Search developments, districts" value="${esc(uiState.reQuery || '')}">
       </div>
 
       <div style="padding:10px;background:var(--bg-accent-warm);border-radius:8px;margin-bottom:10px">
