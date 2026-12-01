@@ -2323,7 +2323,16 @@ export function tickCareerMonthly(S) {
   }
 
   const job = S.career.job;
+  /* v460 TENURE SPLIT (design call, mine, disclosed): monthsInRole is the
+     eligibility counter. It counts from hire on an automatic promotion and is
+     reset to 0 by a promotion the player applies for, so it cannot be printed
+     as "in the role": a player saw "8 years 10 months in the role" under a
+     2027 promotion. monthsAtFirm is the firm tenure and never resets inside
+     one job; a save that predates the field is backfilled from monthsInRole
+     here, before the increment, so the number starts from the record it has. */
+  if (job.monthsAtFirm == null) job.monthsAtFirm = Number(job.monthsInRole) || 0;
   job.monthsInRole += 1;
+  job.monthsAtFirm += 1;
 
   /* v2.8 — the contract (leave balance, performance parts) is kept current
      every month from the one getJobContract record: it resets the leave year
@@ -2434,6 +2443,10 @@ export function tickCareerMonthly(S) {
       const promotionFrom={title:job.title,monthlyGross:job.monthlyGross};
       job.level = nextRung.level;
       job.title = jobEmploymentFraction(job) < 1 ? `Part-Time ${nextRung.title}` : nextRung.title;
+      /* v460: the title changed, so record when it did. The badge prints this
+         as "as <title>", separately from the firm tenure above. */
+      job.titleSince = S.year * 12 + S.month;
+      job.titleSinceTitle = job.title;
       job.monthlyGross = Math.round(job.monthlyGross * ratio); job.payIndexYear=S.year;
       S.career.lastPromotion={at:S.year*12+S.month,year:S.year,month:S.month,employer:job.employer,track:job.track,level:job.level,title:job.title,previousTitle:promotionFrom.title,previousGross:promotionFrom.monthlyGross,monthlyGross:job.monthlyGross};
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);

@@ -662,17 +662,63 @@ function esc(str) {
    and the firm, so the badge deliberately carries neither. The badge is the
    card you carry (portrait, name, service time); the plate on the desk is
    where you work. Printing the title twice on one screen read as a bug. */
+/* v460 TENURE SPLIT (design call, mine, disclosed).
+   The badge used to say "<n> years in the role" from job.monthsInRole. That
+   counter is the eligibility clock: an automatic promotion leaves it running
+   from hire, and a promotion the player applies for resets it to 0. So the
+   badge told a player "8 years 10 months in the role" under a 2027 promotion,
+   about six years of it served under the old title.
+   The badge now prints two facts the record actually holds:
+     - the firm tenure, from job.monthsAtFirm, which never resets inside one
+       job: "8 years 10 months at the firm";
+     - when the current title started, from job.titleSince, but only when it
+       started after the hire and only when it belongs to the title on the
+       record: "6 years 1 month as Senior Architect".
+   A save from before this change has neither field. It is read, never guessed:
+   if career.lastPromotion names this employer and this title, its month is the
+   title start and the firm tenure is monthsInRole plus the months since; if it
+   does not, the badge prints the firm line alone and claims no title tenure.
+   The promotion-eligibility rules still read monthsInRole exactly as before. */
+export function tenureParts(S, job) {
+  const nowMonth = (Number(S?.year) || 0) * 12 + (Number(S?.month) || 0);
+  const inRole = Math.max(0, Number(job?.monthsInRole) || 0);
+  const promo = S?.career?.lastPromotion;
+  const titleNow = String(job?.title || '');
+  const promoAt = Number(promo?.at) > 0 ? Number(promo.at) : null;
+  const promoFits = promoAt != null
+    && String(promo?.employer || '') === String(job?.employer || '')
+    && String(promo?.title || '') === titleNow
+    && promoAt <= nowMonth;
+  const storedFirm = job?.monthsAtFirm == null ? null : Math.max(0, Number(job.monthsAtFirm) || 0);
+  /* An old save has one counter and two possible meanings: monthsInRole is the
+     firm tenure when the promotion was automatic, and time since the promotion
+     when the player applied for it and the counter was reset. The record cannot
+     say which, so the read is the larger of the two: it never overstates service,
+     and it never restarts a long career at a few months. */
+  const atFirm = storedFirm != null ? storedFirm : (promoFits ? Math.max(inRole, nowMonth - promoAt) : inRole);
+  const storedTitleSince = Number(job?.titleSince) > 0 ? Number(job.titleSince) : null;
+  const titleSinceFits = storedTitleSince != null && String(job?.titleSinceTitle || titleNow) === titleNow;
+  const titleSince = titleSinceFits ? storedTitleSince : (promoFits ? promoAt : null);
+  const inTitle = titleSince == null ? null : Math.max(0, nowMonth - titleSince);
+  return { atFirm, inTitle, titleSince };
+}
+
+function spanText(months) {
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  if (months <= 0) return 'less than a month';
+  if (years > 0) return `${years} year${years === 1 ? '' : 's'}${rest ? ` ${rest} month${rest === 1 ? '' : 's'}` : ''}`;
+  return `${months} month${months === 1 ? '' : 's'}`;
+}
+
 export function renderStaffBadgeHtml(S) {
   const job = S?.career?.job;
   if (!S?.career?.employed || !job) return '';
-  const months = Number(job.monthsInRole) || 0;
-  const years = Math.floor(months / 12);
-  const rest = months % 12;
-  const service = months <= 0
-    ? 'in the role less than a month'
-    : years > 0
-      ? `${years} year${years === 1 ? '' : 's'}${rest ? ` ${rest} month${rest === 1 ? '' : 's'}` : ''} in the role`
-      : `${months} month${months === 1 ? '' : 's'} in the role`;
+  const { atFirm, inTitle } = tenureParts(S, job);
+  const service = `${spanText(atFirm)} at the firm`;
+  const titleLine = inTitle != null && inTitle < atFirm && inTitle > 0
+    ? `${spanText(inTitle)} as ${String(job.title || '').trim()}`
+    : '';
   const since = Number(job.startYear) > 0 ? `Staff since ${job.startYear}` : 'Start year not recorded';
   return `
     <div class="stf-badge">
@@ -683,6 +729,7 @@ export function renderStaffBadgeHtml(S) {
           <span class="stf-band">Staff</span>
           <strong class="stf-name">${esc(S.player?.fullName || 'Employee')}</strong>
           <span class="stf-service">${esc(service)}</span>
+          ${titleLine ? `<span class="stf-title-tenure">${esc(titleLine)}</span>` : ''}
           <span class="stf-meta">${esc(since)}</span>
         </div>
         <span class="stf-bars" aria-hidden="true"></span>
