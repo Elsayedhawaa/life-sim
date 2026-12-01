@@ -47,14 +47,14 @@ const cafe = catalogBaseline('cafe'), sw = catalogBaseline('software_studio');
 assert.equal(Math.round(cafe.revenue), 5045); assert.equal(Math.round(cafe.cogs * 10) / 10, 1256.5); assert.equal(Math.round(cafe.cost), 3600);
 assert.equal(Math.round(sw.revenue), 9500); assert.equal(Math.round(sw.cogs), 3372); assert.equal(Math.round(sw.cost), 5900);
 console.log('w472 ok - cafe', Math.round(cafe.revenue), Math.round(cafe.cost), 'software', Math.round(sw.revenue), Math.round(sw.cost), 'ventures', ids.length);
-/* data-only ventures are not wired: restaurant keeps the old revenue chain, the old price list and no catalogue card */
+/* every catalogued venture is wired now; a venture with no catalogue keeps the old revenue chain and no card */
 {
   const { hasCatalog, WIRED_CATALOG_VENTURE_IDS } = await import('../src/systems/businessCatalog.js');
-  assert.deepEqual(WIRED_CATALOG_VENTURE_IDS, ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon']);
-  for (const id of ['gym']) assert.equal(hasCatalog(id), false, id + ' not wired yet');
-  for (const id of ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon']) assert.equal(hasCatalog(id), true);
+  assert.deepEqual(WIRED_CATALOG_VENTURE_IDS, ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym']);
+  assert.equal(WIRED_CATALOG_VENTURE_IDS.length, VENTURE_CATALOG.length, 'every catalogue is wired');
+  for (const id of ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym']) assert.equal(hasCatalog(id), true, id + ' wired');
   const { createBusiness, computeBusinessMonth } = await import('../src/systems/businessEngine.js');
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
-  createBusiness(S, 'gym', 'R'); const pl = computeBusinessMonth(S, S.career.businesses[0]); assert.equal(pl.items, undefined, 'gym settles on the old chain');
+  createBusiness(S, 'retail_shop', 'R'); const pl = computeBusinessMonth(S, S.career.businesses[0]); assert.equal(pl.items, undefined, 'an uncatalogued venture settles on the old chain');
 }
