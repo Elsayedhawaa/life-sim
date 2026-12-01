@@ -569,7 +569,8 @@ export function pickDynamicBanner(S, section = 'life', sub = '') {
      outside the Mediterranean and Gulf, and Work used to draw it too (135 of 180 US/DE samples). When they collide, Work takes
      the office picture, or the modern city picture on the next turn so Work is not one photo. Both are untagged, so they fit every country. */
   if (section === 'work' && fitted === pickDynamicBanner(S, 'education')) {
-    return (Number(S?.turn || 0) + Number(S?.month || 0)) % 2 === 0 ? 'business_office_ink.jpg' : 'era_modern_city_ink.jpg';
+    /* v446 follow-up (reviewer): the tie-break uses turn alone, because turn and month rise together and (turn+month) never flips in adult play. Up to 1985 the modern city would be an era mismatch, so the office picture is used alone. */
+    return (Number(S?.year || 2000) <= 1985 || Number(S?.turn || 0) % 2 === 0) ? 'business_office_ink.jpg' : 'era_modern_city_ink.jpg';
   }
   return fitted;
 }

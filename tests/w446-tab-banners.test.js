@@ -14,6 +14,38 @@ const exists = f => fs.existsSync(path.join(artDir, f));
    courtyard and a Tuscan villa. A save outside those countries must never be given one. */
 const CAMPUS = ['graduation_ceremony_ink.jpg', 'uni_campus_courtyard_ink.jpg'];
 const MENA_PEOPLE = ['family_kinship_ink.jpg', 'life_stages_ink.jpg'];
+/* v446 follow-up: era rule and tie-break flip. On a Work/Education collision, a year up to 1985 never gets the modern city,
+   and over consecutive turns of a modern save both Work pictures appear. */
+for (const c of COUNTRY_IDS) {
+  const seen = new Set();
+  for (let turn = 0; turn < 40; turn++) for (const year of [1950, 1985, 2010]) {
+    const S = { country: c, turn, month: 1 + turn % 12, year, seed: 5, player: { age: 40 }, education: { degrees: [], university: null }, career: {}, housing: {}, legal: {}, money: {} };
+    const edu = pickDynamicBanner(S, 'education');
+    for (const sub of ['', 'jobs', 'ventures', 'gigs', 'boards']) {
+      const w = pickDynamicBanner(S, 'work', sub);
+      if (year <= 1985) assert.notEqual(w, 'era_modern_city_ink.jpg', `${c} ${year} work/${sub} shows the modern city`);
+      if (year === 2010 && sub === '' && w !== edu) seen.add(w);
+    }
+  }
+}
+let flipSeen = 0;
+for (const c of COUNTRY_IDS) {
+  const picks = new Set();
+  for (let turn = 100; turn < 130; turn++) {
+    const S = { country: c, turn, month: 1 + (turn % 12), year: 2010, seed: 5, player: { age: 40 }, education: { degrees: [], university: null }, career: {}, housing: {}, legal: {}, money: {} };
+    if (pickDynamicBanner(S, 'work', 'jobs') === pickDynamicBanner(S, 'education')) continue;
+    picks.add(pickDynamicBanner(S, 'work', 'jobs'));
+  }
+  if (picks.size > 1) flipSeen++;
+}
+assert.ok(flipSeen >= 1, 'work picture never rotates across consecutive turns');
+/* The modern city can only come from the collision tie-break, which keys on turn alone: it must appear on odd turns only, and it must appear. */
+let modernSeen = 0;
+for (const c of COUNTRY_IDS) for (let turn = 0; turn < 120; turn++) for (const sub of ['', 'jobs', 'ventures', 'gigs', 'boards']) {
+  const S = { country: c, turn, month: 1 + (turn % 12), year: 2010, seed: 5, player: { age: 40 }, education: { degrees: [], university: null }, career: {}, housing: {}, legal: {}, money: {} };
+  if (pickDynamicBanner(S, 'work', sub) === 'era_modern_city_ink.jpg') { assert.equal(turn % 2, 1, `${c} turn ${turn} work/${sub}: modern city on an even turn, the tie-break is not keyed on turn`); modernSeen++; }
+}
+assert.ok(modernSeen > 20, `modern city never used by the tie-break (${modernSeen})`);
 let n = 0, pairs = 0, med = 0, other = 0, workCases = 0, workMissing = 0;
 for (const c of COUNTRY_IDS) for (let turn = 0; turn < 120; turn++) for (const age of [20, 40]) {
   const S = { country: c, turn, month: 1 + turn % 12, year: 2000 + (turn % 27), seed: 3 + turn, player: { age }, education: { degrees: turn % 2 ? ['x'] : [], university: turn % 3 ? 'u' : null }, career: {}, housing: {}, legal: {}, money: {} };
