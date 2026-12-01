@@ -126,7 +126,7 @@ export function catalogCardHtml(S, biz) {
   }).join('');
   const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(biz.mode === 'part_time' && Number(last.profit) < 0 ? String(x.line).replace(/, so hire an? [^.]*\.$/, ', but this month is already losing money, so fix the month before you hire.') : x.line)}</div>`).join('') : '';
   const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>` : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
-  return `<section class="prod-card"><h4>Products &amp; services</h4><p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more.</p>${lines}${rows}${total}</section>`;
+  return `<section class="prod-card"><h4>Products &amp; services</h4><p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.</p>${lines}${rows}${total}</section>`;
 }
 
 /* ---------------------------------------------------------------- *
