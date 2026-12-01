@@ -28,6 +28,9 @@ function checkLayout(layout, label) {
     assert.ok(!hit(circles[i], centre), `${label}: portrait ${i} overlaps the centre portrait`);
     assert.ok(!hit(n.tag, centre), `${label}: tag ${i} overlaps the centre portrait`);
     for (let j = i + 1; j < nodes.length; j++) {
+      /* v455b: two tags must never sit on each other. A reused grid cell put two people on one spot and drew
+         one name tag over another, which showed on screen as faint text behind a neighbour's tag. */
+      assert.ok(!hit(n.tag, nodes[j].tag, 1), `${label}: tag ${i} overlaps tag ${j}`);
       assert.ok(!hit(circles[i], circles[j]), `${label}: portraits ${i} and ${j} overlap`);
       assert.ok(!hit(n.tag, nodes[j].tag), `${label}: tags ${i} and ${j} overlap`);
       assert.ok(!hit(n.tag, circles[j]), `${label}: tag ${i} covers portrait ${j}`);
@@ -120,4 +123,45 @@ for (const country of ['deu', 'egy', 'usa']) {
   assert.ok(tags.some(tag => tag.text.includes('\u2026') || LONG_NAMES.some(n => tag.text.startsWith(n))), country + ': no long name reached the diagram');
 }
 assert.ok(fitChecked >= 15, 'only ' + fitChecked + ' long-name tags checked');
-console.log(`w455 constellation layout: ok (${realChecked} rendered portraits, casts of 9, 16 and 24, ${fitChecked} long-name tags)`);
+
+/* 4. v455b: a cast big enough that the grid has to seat every person. The grid used to wrap with
+   cells[i % cells.length], which put two people on one spot and drew one name tag over another; on screen
+   that read as faint text behind a neighbour's tag. Twenty-three people is the largest cast the three rings
+   can hold (eight each), so it is the worst case the screen can actually produce. */
+const BIG_NAMES = ['Guinevere', 'Venkatesh', 'Maximilian', 'Abdelrahman', 'Chukwuemeka', 'Bartholomew', 'Konstantinos', 'Anastasia', 'Wilhelmina', 'Oluwaseun', 'Srinivas', 'Gwendolyn', 'Theodore', 'Isabella', 'Rajaratnam', 'Fatimah', 'Kwabena', 'Santiago', 'Yelizaveta', 'Muhammad', 'Ozymandias', 'Priscilla', 'Tashi'];
+let bigTags = 0;
+for (const country of ['deu', 'egy']) for (const theme of ['light', 'dark']) {
+  localStorage.setItem('world_life_2_theme', theme);
+  const S = createNewLifeState({ country, seed: 21, birthYear: 1994, familyTier: 'middle', gender: 'm' });
+  ensureExtendedState(S);
+  S.player.age = 31; S.year = 2026;
+  const base = Object.values(S.people).find(p => p && p.rel) || Object.values(S.people)[0];
+  const mk = i => {
+    const id = 'big' + i;
+    const clone = JSON.parse(JSON.stringify(base));
+    clone.id = id; clone.firstName = BIG_NAMES[i % BIG_NAMES.length]; clone.fullName = clone.firstName + ' Test'; clone.alive = true;
+    S.people[id] = clone;
+    return id;
+  };
+  S.relations.childIds = Array.from({ length: 7 }, (_, i) => mk(i));
+  S.relations.siblingIds = Array.from({ length: 6 }, (_, i) => mk(10 + i));
+  S.relations.friendIds = Array.from({ length: 8 }, (_, i) => mk(20 + i));
+  const html = renderPeopleTabHtml(S, {});
+  const svg = html.match(/<svg viewBox="0 0 360 (\d+)"[\s\S]*?<\/svg>/);
+  assert.ok(svg, country + ' ' + theme + ': no diagram for the 23-person cast');
+  const height = Number(svg[1]);
+  const groups = [...svg[0].matchAll(/<g transform="translate\((-?[\d.]+), (-?[\d.]+)\)">\s*<circle cx="0" cy="0" r="17\.5"/g)].map(m => ({ x: Number(m[1]), y: Number(m[2]) }));
+  const rects = [...svg[0].matchAll(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(\d+)" height="14"/g)].map(m => ({ x: Number(m[1]), y: Number(m[2]), w: Number(m[3]) }));
+  assert.ok(groups.length >= 20, country + ' ' + theme + ': only ' + groups.length + ' portraits for a 23-person cast');
+  const tags = rects.map((r, i) => ({ x: groups[i].x + r.x, y: groups[i].y + r.y, w: r.w, h: 14 }));
+  for (let i = 0; i < tags.length; i++) {
+    assert.ok(tags[i].x >= 0 && tags[i].x + tags[i].w <= 360, country + ' ' + theme + ': tag ' + i + ' leaves the canvas');
+    assert.ok(tags[i].y >= TOP && tags[i].y + tags[i].h <= height, country + ' ' + theme + ': tag ' + i + ' leaves the canvas');
+    for (let j = i + 1; j < tags.length; j++) {
+      assert.ok(!hit(tags[i], tags[j], 1), country + ' ' + theme + ': tag ' + i + ' overlaps tag ' + j);
+    }
+  }
+  bigTags += tags.length;
+}
+assert.ok(bigTags >= 80, 'only ' + bigTags + ' tags checked on the biggest casts');
+console.log(`w455 constellation layout: ok (${realChecked} rendered portraits, casts of 9, 16 and 24, ${fitChecked} long-name tags, ${bigTags} tags on the 23-person casts)`);

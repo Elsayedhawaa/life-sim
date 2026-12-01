@@ -335,23 +335,34 @@ export function solveConstellationLayout(nodes, opts) {
     }
     return false;
   };
+  let gridHeight = height;
   if (stillTouching()) {
     const cols = Math.max(1, Math.floor((width - pad * 2 + 4) / (slotW + 4)));
-    const cells = [];
-    for (let r = 0; cells.length < pts.length + 4 && r < 40; r++) {
-      for (let c = 0; c < cols; c++) {
-        const x = pad + slotW / 2 + c * (slotW + 4);
-        const y = top + pad + nodeR + r * (slotH + 4);
-        if (y + slotH > height - pad) continue;
-        if (boxHit(slot(x, y), centreBox, 3)) continue;
-        cells.push({ x, y });
+    const buildCells = limitH => {
+      const cells = [];
+      for (let r = 0; r < 60; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = pad + slotW / 2 + c * (slotW + 4);
+          const y = top + pad + nodeR + r * (slotH + 4);
+          if (y + slotH > limitH - pad) continue;
+          if (boxHit(slot(x, y), centreBox, 3)) continue;
+          cells.push({ x, y });
+        }
       }
-    }
+      return cells;
+    };
+    let cells = buildCells(height);
+    /* v455b NO REUSED CELLS (reviewer found the symptom, design call mine): the grid used to wrap with
+       cells[i % cells.length], so a cast that needed more cells than the canvas held put two people on the
+       same spot and drew one name tag on top of another. That is the faint text that showed behind a
+       neighbour's tag. The canvas now grows a row at a time until every person has a cell of their own, and
+       the returned height carries the growth so the drawing and the tag rects stay inside it. */
+    while (cells.length < pts.length && gridHeight < 2400) { gridHeight += slotH + 4; cells = buildCells(gridHeight); }
     cells.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
-    pts.forEach((pt, i) => { const c = cells[i % cells.length]; pt.x = c.x; pt.y = c.y; });
+    pts.forEach((pt, i) => { const c = cells[i]; pt.x = c.x; pt.y = c.y; });
   }
   return {
-    width, height, cx, cy, nodeR, tagW, tagH, slotW, slotH,
+    width, height: gridHeight, cx, cy, nodeR, tagW, tagH, slotW, slotH,
     nodes: pts.map(pt => ({ p: pt.p, x: pt.x, y: pt.y, tag: { x: pt.x - tagW / 2, y: pt.y + nodeR + 4, w: tagW, h: tagH } })),
   };
 }
@@ -465,7 +476,7 @@ export function renderSocialConstellationSvg(S, opts = {}) {
   const placed = layout.nodes;
 
   return `
-    <svg viewBox="0 0 360 ${H}" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:${paper};border:1px solid ${frameBorder};border-radius:12px">
+    <svg viewBox="0 0 360 ${layout.height}" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:${paper};border:1px solid ${frameBorder};border-radius:12px">
       <defs>
         <radialGradient id="constCoreGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="rgba(200,75,49,0.18)"/>
