@@ -32,7 +32,7 @@
   "file": "volkswagen-beetle-w640.jpg",
   "commonsTitle": "File:Blue Volkswagen Beetle side view.jpg",
   "pageUrl": "https://commons.wikimedia.org/wiki/File:Blue_Volkswagen_Beetle_side_view.jpg",
-  "author": "Ren\u00e9e Kools",
+  "author": "Renée Kools",
   "license": "CC BY 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
   "retrieved": "2026-12-01",
@@ -200,11 +200,11 @@
   "alternatives": []
  },
  "citroen-ds": {
-  "brand": "Citro\u00ebn",
+  "brand": "Citroën",
   "model": "DS",
   "body": "sedan",
   "file": "citroen-ds-w640.jpg",
-  "commonsTitle": "File:Citro\u00ebn DS Juli 2024.jpg",
+  "commonsTitle": "File:Citroën DS Juli 2024.jpg",
   "pageUrl": "https://commons.wikimedia.org/wiki/File:Citro%C3%ABn_DS_Juli_2024.jpg",
   "author": "Pechristener",
   "license": "CC BY 4.0",
@@ -212,15 +212,15 @@
   "retrieved": "2026-12-01",
   "alternatives": [
    {
-    "title": "File:Citroen DS in Z\u00fcrich.jpg",
+    "title": "File:Citroen DS in Zürich.jpg",
     "license": "CC BY 4.0"
    },
    {
-    "title": "File:Citro\u00ebn DS 21 27 Quai Anatole France license plate blanked 2012-06-02 cropped.jpg",
+    "title": "File:Citroën DS 21 27 Quai Anatole France license plate blanked 2012-06-02 cropped.jpg",
     "license": "CC BY-SA 3.0"
    },
    {
-    "title": "File:1969 Citro\u00ebn DS (US-spec; front).jpg",
+    "title": "File:1969 Citroën DS (US-spec; front).jpg",
     "license": "CC BY-SA 4.0"
    }
   ]
@@ -278,7 +278,7 @@
   ]
  },
  "skoda-favorit-135": {
-  "brand": "\u0160koda",
+  "brand": "Škoda",
   "model": "Favorit 135",
   "body": "hatch",
   "file": "skoda-favorit-135-w640.jpg",
@@ -294,11 +294,11 @@
     "license": "Public domain"
    },
    {
-    "title": "File:\u0160KODA FAVORIT 135 L.JPG",
+    "title": "File:ŠKODA FAVORIT 135 L.JPG",
     "license": "Public domain"
    },
    {
-    "title": "File:\u0160koda Favorit 135 GLX in Brno, Czech Republic.jpg",
+    "title": "File:Škoda Favorit 135 GLX in Brno, Czech Republic.jpg",
     "license": "CC0"
    }
   ]
@@ -514,14 +514,19 @@
     "title": "File:2019 Lada Granta Cross 219470 red front.jpg",
     "license": "CC0"
    }
-  ]
+  ],
+  "appliesToYears": [
+   2018,
+   9999
+  ],
+  "generation": "Granta facelift (2018+), 2020 shown"
  },
  "renault-twingo": {
   "brand": "Renault",
   "model": "Twingo",
   "body": "hatch",
   "file": "renault-twingo-w640.jpg",
-  "commonsTitle": "File:Renault Twingo (II, Facelift) \u2013 Frontansicht, 21. Juli 2012, Heiligenhaus.jpg",
+  "commonsTitle": "File:Renault Twingo (II, Facelift) – Frontansicht, 21. Juli 2012, Heiligenhaus.jpg",
   "pageUrl": "https://commons.wikimedia.org/wiki/File:Renault_Twingo_(II,_Facelift)_%E2%80%93_Frontansicht,_21._Juli_2012,_Heiligenhaus.jpg",
   "author": "M 93",
   "license": "CC BY-SA 3.0 de",
@@ -543,9 +548,9 @@
   ],
   "appliesToYears": [
    2007,
-   9999
+   2014
   ],
-  "generation": "second generation facelift"
+  "generation": "second generation (2007-2014), facelift shown"
  },
  "suzuki-celerio": {
   "brand": "Suzuki",
@@ -580,7 +585,7 @@
   "file": "lada-niva-w640.jpg",
   "commonsTitle": "File:Lada Niva 4.jpg",
   "pageUrl": "https://commons.wikimedia.org/wiki/File:Lada_Niva_4.jpg",
-  "author": "Andrej Dankovi\u0107",
+  "author": "Andrej Danković",
   "license": "CC BY 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
   "retrieved": "2026-12-01",
@@ -623,7 +628,12 @@
     "title": "File:2018 Renault Logan Stepway black front.jpg",
     "license": "CC0"
    }
-  ]
+  ],
+  "appliesToYears": [
+   2020,
+   9999
+  ],
+  "generation": "2020+ Logan Stepway"
  },
  "fiat-panda": {
   "brand": "Fiat",
@@ -638,7 +648,7 @@
   "retrieved": "2026-12-01",
   "alternatives": [
    {
-    "title": "File:Fiat Panda 4x40\u00ba Auto Zuerich 2023 1X7A1298.jpg",
+    "title": "File:Fiat Panda 4x40º Auto Zuerich 2023 1X7A1298.jpg",
     "license": "CC BY-SA 4.0"
    },
    {
@@ -651,10 +661,10 @@
    }
   ],
   "appliesToYears": [
-   2007,
-   9999
+   2003,
+   2011
   ],
-  "generation": "second generation, 2003-2012"
+  "generation": "second generation (2003-2011)"
  },
  "toyota-aygo": {
   "brand": "Toyota",
@@ -682,10 +692,10 @@
    }
   ],
   "appliesToYears": [
-   2007,
-   9999
+   2014,
+   2021
   ],
-  "generation": "second generation, 2018 facelift"
+  "generation": "second generation (2014-2021), 2018 facelift shown"
  },
  "mitsubishi-attrage": {
   "brand": "Mitsubishi",
@@ -722,7 +732,7 @@
     "license": "CC BY 4.0"
    },
    {
-    "title": "File:Chevrolet Spark LS+ 1.2 \u2013 Frontansicht, 26. Juni 2011, Mettmann.jpg",
+    "title": "File:Chevrolet Spark LS+ 1.2 – Frontansicht, 26. Juni 2011, Mettmann.jpg",
     "license": "CC BY-SA 3.0 de"
    },
    {
@@ -731,17 +741,17 @@
    }
   ],
   "appliesToYears": [
-   2013,
+   2016,
    2022
   ],
-  "generation": "M400, 2016-2022"
+  "generation": "M400 (2016-2022)"
  },
  "citroen-c-elysee": {
-  "brand": "Citro\u00ebn",
+  "brand": "Citroën",
   "model": "C-Elysee",
   "body": "sedan",
   "file": "citroen-c-elysee-w640.jpg",
-  "commonsTitle": "File:Citro\u00ebn C-Elys\u00e9e II China 2016-04-11.jpg",
+  "commonsTitle": "File:Citroën C-Elysée II China 2016-04-11.jpg",
   "pageUrl": "https://commons.wikimedia.org/wiki/File:Citro%C3%ABn_C-Elys%C3%A9e_II_China_2016-04-11.jpg",
   "author": "Navigator84",
   "license": "CC BY-SA 4.0",
@@ -749,23 +759,23 @@
   "retrieved": "2026-12-01",
   "alternatives": [
    {
-    "title": "File:Citro\u00ebn C-Elys\u00e9e WTCC IAA 2013.jpg",
+    "title": "File:Citroën C-Elysée WTCC IAA 2013.jpg",
     "license": "CC BY-SA 4.0"
    },
    {
-    "title": "File:Citro\u00ebn C-Elys\u00e9e II Sanming 02 2022-07-08.jpg",
+    "title": "File:Citroën C-Elysée II Sanming 02 2022-07-08.jpg",
     "license": "CC BY-SA 4.0"
    },
    {
-    "title": "File:Citro\u00ebn C-Elys\u00e9e Rear.jpg",
+    "title": "File:Citroën C-Elysée Rear.jpg",
     "license": "CC BY-SA 4.0"
    }
   ],
   "appliesToYears": [
-   2013,
+   2012,
    9999
   ],
-  "generation": "second generation C-Elysee"
+  "generation": "second-generation C-Elysee (2012+)"
  },
  "fiat-punto": {
   "brand": "Fiat",
@@ -774,7 +784,7 @@
   "file": "fiat-punto-w640.jpg",
   "commonsTitle": "File:Fiat Punto Evo (6435317709).jpg",
   "pageUrl": "https://commons.wikimedia.org/wiki/File:Fiat_Punto_Evo_(6435317709).jpg",
-  "author": "Nacho from Oviedo, Espa\u00f1a",
+  "author": "Nacho from Oviedo, España",
   "license": "CC BY 2.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
   "retrieved": "2026-12-01",
@@ -793,10 +803,10 @@
    }
   ],
   "appliesToYears": [
-   2007,
-   2018
+   2009,
+   2012
   ],
-  "generation": "Punto Evo, 2009-2012"
+  "generation": "Punto Evo (2009-2012)"
  },
  "kia-picanto": {
   "brand": "Kia",
@@ -824,10 +834,10 @@
    }
   ],
   "appliesToYears": [
-   2007,
+   2017,
    9999
   ],
-  "generation": "2021 facelift of third generation"
+  "generation": "third generation (2017+), 2021 facelift shown"
  },
  "chery-eq1": {
   "brand": "Chery",
@@ -959,9 +969,9 @@
    }
   ],
   "appliesToYears": [
-   2007,
+   2019,
    9999
   ],
-  "generation": "2020 third generation"
+  "generation": "third generation (2019+)"
  }
 }

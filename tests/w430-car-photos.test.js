@@ -35,17 +35,37 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
   assert.deepEqual(Object.keys(CAR_PHOTOS).sort(), Object.keys(credits).sort(), 'carPhotos.js mirrors credits.json');
 }
 
-/* 3. carPhotoFor gates on body and on recorded generation years */
+/* 3. carPhotoFor gates on body, row overlap and the game year against the recorded generation span */
 {
-  const impala = CAR_PHOTOS['chevrolet-impala'];
-  assert.deepEqual(impala.years, [1958, 1985], 'Impala photo pinned to the classic row');
-  assert.ok(carPhotoFor({ brandName: 'Chevrolet', model: 'Impala', body: 'sedan', yearFrom: 1958, yearTo: 1985 }), 'classic Impala row gets the photo');
-  assert.equal(carPhotoFor({ brandName: 'Chevrolet', model: 'Impala', body: 'sedan', yearFrom: 2007, yearTo: 2020 }), null, 'modern Impala row never shows the 1968 photo');
-  const i10 = CAR_PHOTOS['hyundai-i10'];
-  assert.equal(carPhotoFor({ brandName: 'Hyundai', model: 'i10', body: 'hatch', yearFrom: 1991, yearTo: 2004 }), null, '90s i10-era row never shows the 2020 photo');
-  assert.ok(carPhotoFor({ brandName: 'Hyundai', model: 'i10', body: 'hatch', yearFrom: 2007, yearTo: 9999 }), 'current i10 row gets its photo');
-  const niva = CAR_PHOTOS['lada-niva'];
-  assert.equal(carPhotoFor({ brandName: 'Lada', model: 'Niva', body: 'sedan', yearFrom: 2007, yearTo: 9999 }), null, 'wrong body never shows a photo');
+  const row = (brandName, model, body, yearFrom, yearTo) => ({ brandName, model, body, yearFrom, yearTo });
+  const show = (slug, car, year) => carPhotoFor(car, year);
+  /* every multi-generation photo: [span] -> shown at the span edges, hidden one year outside */
+  const cases = [
+    ['hyundai-i10', row('Hyundai', 'i10', 'hatch', 2007, 9999), [2019, 9999]],
+    ['kia-picanto', row('Kia', 'Picanto', 'hatch', 2007, 9999), [2017, 9999]],
+    ['toyota-aygo', row('Toyota', 'Aygo', 'hatch', 2007, 9999), [2014, 2021]],
+    ['renault-twingo', row('Renault', 'Twingo', 'hatch', 2007, 9999), [2007, 2014]],
+    ['fiat-panda', row('Fiat', 'Panda', 'hatch', 2007, 9999), [2003, 2011]],
+    ['renault-logan', row('Renault', 'Logan', 'sedan', 2007, 9999), [2020, 9999]],
+    ['lada-granta', row('Lada', 'Granta', 'sedan', 2011, 9999), [2018, 9999]],
+    ['chevrolet-spark', row('Chevrolet', 'Spark', 'hatch', 2013, 2022), [2016, 2022]],
+    ['fiat-punto', row('Fiat', 'Punto', 'hatch', 2007, 2018), [2009, 2012]],
+    ['citroen-c-elysee', row('Citroën', 'C-Elysee', 'sedan', 2013, 9999), [2012, 9999]],
+    ['chevrolet-impala', row('Chevrolet', 'Impala', 'sedan', 1958, 1985), [1958, 1985]]
+  ];
+  for (const [slug, car, span] of cases) {
+    assert.deepEqual(CAR_PHOTOS[slug].years, span, slug + ': span recorded as the generation shown');
+    const lo = Math.max(span[0], car.yearFrom), hi = Math.min(span[1], car.yearTo, 2100);
+    assert.ok(show(slug, car, lo), slug + ': shown in its first year ' + lo);
+    assert.ok(show(slug, car, hi), slug + ': shown in its last year ' + hi);
+    if (span[0] > car.yearFrom) assert.equal(show(slug, car, span[0] - 1), null, slug + ': hidden one year before the generation (' + (span[0] - 1) + ')');
+    if (span[1] < car.yearTo) assert.equal(show(slug, car, span[1] + 1), null, slug + ': hidden one year after the generation (' + (span[1] + 1) + ')');
+  }
+  assert.equal(carPhotoFor(row('Chevrolet', 'Impala', 'sedan', 2007, 2020), 2015), null, 'modern Impala row never shows the 1968 photo');
+  assert.equal(carPhotoFor(row('Hyundai', 'i10', 'hatch', 1991, 2004), 2000), null, '90s i10-era row never shows the 2020 photo');
+  assert.equal(carPhotoFor(row('Hyundai', 'i10', 'hatch', 2007, 9999), 2012), null, 'i10 in 2012 is a first/second-generation car: no 2020 photo');
+  assert.ok(carPhotoFor(row('Hyundai', 'i10', 'hatch', 2007, 9999), 2024), 'i10 in 2024 gets its photo');
+  assert.equal(carPhotoFor(row('Lada', 'Niva', 'sedan', 2007, 9999), 2024), null, 'wrong body never shows a photo');
   assert.equal(carPhotoFor(null), null, 'no car, no photo');
 }
 
@@ -55,7 +75,7 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
     const serves = CARS_MEGA_CATALOG.some(c =>
       norm((c.brandName || c.brand) + ' ' + c.model) === slug &&
       c.body === e.body &&
-      (!e.years || (c.yearFrom >= e.years[0] && c.yearTo <= e.years[1])));
+      (!e.years || (c.yearFrom <= e.years[1] && c.yearTo >= e.years[0])));
     assert.ok(serves, slug + ': maps to a catalog row with matching body and years');
     const credit = carPhotoCreditText(e);
     assert.ok(credit.includes(e.license), slug + ': credit line carries the licence');

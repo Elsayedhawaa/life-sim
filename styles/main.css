@@ -3453,3 +3453,6 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .car-credit a { color: inherit; text-decoration: none; }
 .car-stage .car-photo { margin: 0; max-width: 340px; }
 #app[data-theme="dark"] .car-photo, #app[data-theme="dark"] .car-credit { background: #EFEADF; color: #141413; }
+
+/* w430: very dark paint swatches vanish on the Dark panel; a light ring keeps every swatch findable (pre-existing). */
+#app[data-theme="dark"] .color-swatch-btn:not(.active) { box-shadow: 0 0 0 1px rgba(242, 237, 227, 0.45); }

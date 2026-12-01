@@ -257,8 +257,8 @@ import {
 
 import { carPhotoFor, carPhotoCreditText } from '../data/carPhotos.js';
 /* w430: real free-licensed photo (exact model + body + years) or '' so the ink silhouette stays as the placeholder. Lazy, async, credited. */
-export function carPhotoHtml(car) {
-  const e = carPhotoFor(car);
+export function carPhotoHtml(car, year) {
+  const e = carPhotoFor(car, year);
   if (!e) return '';
   return `<figure class="car-photo"><img src="assets/cars/${esc(e.file)}" width="640" height="360" loading="lazy" decoding="async" alt="${esc(e.brand + ' ' + e.model + ', ' + e.body)}"><figcaption class="car-credit"><a href="${esc(e.pageUrl)}" target="_blank" rel="noopener">${esc(carPhotoCreditText(e))}</a></figcaption></figure>`;
 }
@@ -5762,7 +5762,7 @@ export function renderUsedCarsHtml(S) {
     <div style="font-weight:800;${ink}">Used cars this month</div>
     <div style="font-size:0.78rem;${sub};margin:2px 0 10px">Cheaper than the showroom, with miles on the clock. Condition is what the breakdown odds read: a worn car fails more often. The lot changes month to month.</div>
     ${lot.map(li => {
-      const photo = carPhotoHtml(li.car);
+      const photo = carPhotoHtml(li.car, li.manufYear);
       const seats = Number(li.car.seats) || null;
       const afford = !li.sold && S.player.age >= 18 && S.money.cash >= li.priceLocal;
       return `<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
@@ -6162,11 +6162,11 @@ function renderCarShowroomSubtabHtml(S, uiState) {
       ${renderGettingAroundHtml(S)}
       ${renderCarInsuranceHtml(S)}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
-        <div class="car-stage">${carPhotoHtml(previewCar) || renderCarShowroomSvg(previewCar, selColor.hex, 300)}</div>
+        <div class="car-stage">${carPhotoHtml(previewCar, S.year) || renderCarShowroomSvg(previewCar, selColor.hex, 300)}</div>
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
           <div class="muted">Paint for your car: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
-          ${carPhotoFor(previewCar) ? '<div class="muted" style="font-size:0.78rem;margin-top:4px">The photo shows one example car. Paint changes the car you buy, not this picture.</div>' : ''}
+          ${carPhotoFor(previewCar, S.year) ? '<div class="muted" style="font-size:0.78rem;margin-top:4px">The photo shows one example car. Paint changes the car you buy, not this picture.</div>' : ''}
           <div class="color-swatch-row" role="group" aria-label="Paint Color">
             ${CAR_COLORS.slice(0, 14).map((col, idx) => `
               <button type="button" class="color-swatch-btn ${idx === colorIdx ? 'active' : ''}" style="background:${col.hex}" title="${esc(col.label)}" data-action="pick-car-color" data-idx="${idx}"></button>
@@ -6191,7 +6191,7 @@ function renderCarShowroomSubtabHtml(S, uiState) {
       </div>
 
       ${filtered.slice(0, 26).map(car => {
-        const photo = carPhotoHtml(car);
+        const photo = carPhotoHtml(car, S.year);
         const dutyMult = (S.country === 'egy' && !car.ev && ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) ? 1.75 : 1.0;
         const pLocal = Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult * dutyMult, 'usa', S.country, S.year));
         const down25 = Math.round(pLocal * 0.25);
