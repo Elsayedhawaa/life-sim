@@ -1,0 +1,47 @@
+// w438 - v423: (1) card products are gated by year through one table, (2) applyPromotion stores the rung level and restore compares it.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { V1_CREDIT_CARDS } from '../src/data/megaFinanceAndMarkets.js';
+import { CARD_AVAILABLE_FROM, CARD_COUNTRY_FIRST, cardsOnOffer, cardFirstYear, cardTierHeader } from '../src/data/cardEra.js';
+import { openCreditCard } from '../src/systems/completeLifeSystems.js';
+import { applyPromotion, ensureJobActionState, restorePromotionInterviewScene } from '../src/systems/careerActions.js';
+/* guard: every catalog card has a year; a new card cannot skip the gate */
+for (const [cc, list] of Object.entries(V1_CREDIT_CARDS)) {
+  assert.ok(CARD_COUNTRY_FIRST[cc], cc + ': country first-card year');
+  for (const c of list) assert.ok(Number.isFinite(CARD_AVAILABLE_FROM[c.id]), c.id + ': has availableFrom year');
+}
+const mk = (cc, y) => { const S = createNewLifeState({ seed: 4, country: cc, birthYear: y - 30, gender: 'm' }); ensureExtendedState(S); S.year = y; S.player.age = 30; return S; };
+const counts = {};
+for (const cc of Object.keys(V1_CREDIT_CARDS)) {
+  for (const y of [1960, 1978, 1995, 2000, 2009, 2026]) {
+    const offer = cardsOnOffer(mk(cc, y), V1_CREDIT_CARDS);
+    (counts[cc] ||= {})[y] = offer.length;
+    for (const c of offer) { if (!c.generic) assert.ok(y >= cardFirstYear(c, cc), `${cc} ${y}: ${c.id} not before its year`); }
+    if (y >= CARD_COUNTRY_FIRST[cc]) assert.ok(offer.length > 0, `${cc} ${y}: never empty once cards exist`);
+    else assert.equal(offer.length, 0, `${cc} ${y}: no cards before the country first card`);
+    if (y < 2003) assert.ok(!offer.some(c => c.tier === 'infinite'), `${cc} ${y}: no Infinite tier before 2003`);
+    if (y < 2016) assert.ok(!offer.some(c => /Sapphire Reserve|Venture X|Avios Plus|Monzo Flex/.test(c.name)), `${cc} ${y}: modern products absent`);
+    const hdr = cardTierHeader(offer);
+    if (!offer.some(c => /sharia/i.test(c.name))) assert.ok(!/Islamic/.test(hdr), `${cc} ${y}: no Islamic header without a Sharia card`);
+  }
+}
+for (const c of cardsOnOffer(mk('usa', 1978), V1_CREDIT_CARDS)) assert.ok(!c.cashbackRate, 'generic early card has no cashback');
+/* named anchors */
+const names = (cc, y) => cardsOnOffer(mk(cc, y), V1_CREDIT_CARDS).map(c => c.id);
+assert.deepEqual(names('usa', 1978).filter(i => !i.startsWith('generic')), []);
+assert.ok(names('usa', 2016).includes('chase_sapphire') && !names('usa', 2015).includes('chase_sapphire'));
+assert.ok(names('usa', 2021).includes('capital_venture_x') && !names('usa', 2020).includes('capital_venture_x'));
+assert.ok(names('egy', 1992).length > 0 && names('egy', 1991).length === 0);
+assert.ok(!names('egy', 2000).includes('nbe_world_elite') && names('egy', 2008).includes('nbe_world_elite'));
+/* open is gated by the same list */
+{ const S = mk('usa', 1978); S.money.creditScore = 800; assert.equal(openCreditCard(S, 'chase_sapphire').ok, false, 'Sapphire cannot be opened in 1978'); }
+/* promotion: applyPromotion stores the next rung level and restore compares it */
+{
+  const mkP = () => { const S = mk('usa', 1978); S.career.employed = true; S.career.job = { track: 'data_science', level: 1, title: 'x', employer: 'X', monthsInRole: 12, performance: 95 }; S.career.trackExperience = { data_science: 20 }; return S; };
+  const S = mkP(); const r = applyPromotion(S); assert.equal(r.ok, true, r.msg);
+  const st = ensureJobActionState(S);
+  assert.equal(st.promotion.rungLevel, 2, 'stores job.level + 1');
+  assert.ok(restorePromotionInterviewScene(S, { key: 'promotion_interview' }), 'restore keeps a matching interview');
+  st.promotion.rungLevel = 1; assert.equal(restorePromotionInterviewScene(S, { key: 'promotion_interview' }), null, 'wrong level clears');
+}
+console.log('w438 ok', JSON.stringify(counts));

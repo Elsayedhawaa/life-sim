@@ -27,10 +27,10 @@ export const CARD_AVAILABLE_FROM = {
 export function cardFirstYear(spec, country) {
   return Math.max(CARD_COUNTRY_FIRST[country] || CARD_COUNTRY_FIRST.usa, CARD_TIER_FIRST[spec.tier] || 0, CARD_AVAILABLE_FROM[spec.id] ?? 9999);
 }
-/* generic era-true Classic / Gold rows stand in until a named product of that tier exists (design call: figures copy the country's own classic or gold spec) */
+/* generic era-true Classic / Gold rows stand in until a named product of that tier exists (design call: limits and APR copy the country's own classic or gold spec; no cashback, since rewards cards came later) */
 function generic(base, tier, country) {
   const label = tier === 'gold' ? 'Gold' : 'Classic';
-  return { ...base, id: `generic_${country}_${tier}`, bankId: 'generic', tier, name: `${label} Credit Card (your bank)`, perks: (base.perks || []).slice(0, 1), generic: true };
+  return { ...base, id: `generic_${country}_${tier}`, bankId: 'generic', tier, name: `${label} Credit Card (your bank)`, cashbackRate: 0, reqScore: Math.min(base.reqScore || 580, 620), perks: ['Revolving credit at your bank'], generic: true };
 }
 export function cardsOnOffer(S, catalogs) {
   const country = S.country;

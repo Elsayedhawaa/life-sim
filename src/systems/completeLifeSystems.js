@@ -1103,7 +1103,7 @@ export function openCreditCard(S, cardId) {
     limit: limitLocal,
     balance: 0,
     apr: spec.apr || 0.24,
-    cashbackRate: spec.cashbackRate || 0.01
+    cashbackRate: spec.cashbackRate ?? 0.01
   });
   recordJournal(S, `Approved for ${spec.name} (${spec.tier.toUpperCase()}) with a ${formatMoney(limitLocal, S.country)} limit.`, 'money');
   return { ok: true, msg: `Approved for ${spec.name}!` };

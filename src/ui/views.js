@@ -5397,7 +5397,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
                   <button class="btn btn-primary btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="1">Pay Full (${esc(formatMoney(cc.balance, S.country))})</button>
                   <button class="btn btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="0">Pay minimum (${esc(formatMoney(Math.min(cc.balance,Math.max(10,Math.round(cc.balance*.1))),S.country))})</button>
                 </div>
-              ` : `<span class="muted">✓ Zero Balance · ${(cc.cashbackRate * 100).toFixed(1)}% Cashback Active</span>`}
+              ` : `<span class="muted">✓ Zero Balance · ${cc.cashbackRate > 0 ? `${(cc.cashbackRate * 100).toFixed(1)}% Cashback Active` : 'No fee-free rewards on this card'}</span>`}
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
                 <button class="btn btn-sm" data-action="card-limit" data-id="${cc.id}">Check Limit &amp; Benefits</button>
                 <button class="btn btn-sm" data-action="card-pay" data-id="${cc.id}" ${target ? `data-item="${target.catalogId}"` : 'disabled'}>Pay With This Card${target ? `, ${esc(target.name)}` : ''}</button>
@@ -5433,7 +5433,7 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
           ${examCardHtml({
             title: spec.name,
             facts: `${esc((spec.tier || 'classic'))} tier`,
-            figs: [['REQ SCORE', `${spec.reqScore || 580}`], ['CASHBACK', `${((spec.cashbackRate || 0.01) * 100).toFixed(1)}%`], ['APR', `${Math.round((spec.apr || 0.24) * 100)}%`]],
+            figs: [['REQ SCORE', `${spec.reqScore || 580}`], ['CASHBACK', (spec.cashbackRate ?? 0.01) > 0 ? `${((spec.cashbackRate ?? 0.01) * 100).toFixed(1)}%` : 'None'], ['APR', `${Math.round((spec.apr || 0.24) * 100)}%`]],
             reqs: [
               { text: `Credit score ${spec.reqScore || 580} (yours ${S.money.creditScore})`, met: S.money.creditScore >= (spec.reqScore || 580) },
               { text: `Age 21+ to apply (you are ${S.player.age})`, met: S.player.age >= 21 }
