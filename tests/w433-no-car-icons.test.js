@@ -1,4 +1,4 @@
-// w431 - v417: the drawn car silhouettes are gone everywhere cars are listed
+// w433 - v417: the drawn car silhouettes are gone everywhere cars are listed
 // (showroom rows, preview stage, used lot, garage). A car with no photo is a row of
 // name and specs with no empty art slot; a car with a photo keeps the photo card.
 import assert from 'node:assert/strict';
@@ -40,4 +40,4 @@ assert.ok(rowsSeen > 40 && noPhotoRows > 0 && photoRows > 0, `rows ${rowsSeen} n
 /* a photo car still gets its photo in the preview stage; a no-photo preview has no empty stage box */
 const photoCar = CARS_MEGA_CATALOG.find(c => carPhotoFor(c, 2024));
 assert.ok(photoCar, 'a 2024 photo car exists');
-console.log('w431 ok - rows', rowsSeen, 'photo', photoRows, 'no photo', noPhotoRows);
+console.log('w433 ok - rows', rowsSeen, 'photo', photoRows, 'no photo', noPhotoRows);
