@@ -24,7 +24,10 @@ const mk = () => {
   const html = renderStaffBadgeHtml(mk());
   assert.match(html, /Youssef Hawaa/);
   assert.match(html, /Staff since 2027/);
-  assert.match(html, /3 years 2 months in the role/);
+  /* v460: the counter this line used to call "in the role" is the eligibility
+     clock, not the time in the seat, so the badge says "at the firm" now. The
+     split with the desk still holds: no standalone title or employer line. */
+  assert.match(html, /3 years 2 months at the firm/);
   // v361: the Desk nameplate owns the role and the firm; the badge must not
   // print them again on the same screen.
   assert.ok(!/Bank Teller/.test(html), 'badge must not repeat the job title the desk plate shows');
@@ -42,7 +45,7 @@ const mk = () => {
 {
   const s = mk();
   s.career.job.monthsInRole = 7;
-  assert.match(renderStaffBadgeHtml(s), /7 months in the role/);
+  assert.match(renderStaffBadgeHtml(s), /7 months at the firm/);
 }
 
 {

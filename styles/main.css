@@ -3179,6 +3179,9 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .stf-band { font-size: 0.58rem; letter-spacing: 0.22em; text-transform: uppercase; font-weight: 800; color: #9C3A22; }
 .stf-name { font-size: 1.02rem; line-height: 1.2; color: #241E17; }
 .stf-service { font-size: 0.86rem; font-weight: 600; color: #3B2F22; margin-top: 2px; }
+/* v460: the second tenure line (time under the current title) sits under the
+   firm line, quieter than it and above the start-year note. */
+.stf-title-tenure { font-size: 0.78rem; color: #5C4A32; margin-top: 1px; }
 .stf-title { font-size: 0.85rem; font-weight: 600; color: #3B2F22; }
 .stf-employer { font-size: 0.8rem; color: #5C4A32; }
 .stf-meta { font-size: 0.72rem; color: #6B5A44; margin-top: 3px; }

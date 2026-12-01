@@ -836,6 +836,15 @@ function decidePromotion(S, approach) {
     const ratio = payRatio(S.country, job.track, track.payMult, track.rungs[job.level]?.mult || 1, rung.mult);
     job.level = rung.level;
     job.title = jobEmploymentFraction(job) < 1 ? `Part-Time ${rung.title}` : rung.title;
+    /* v460 TENURE SPLIT (design call, mine, disclosed): this promotion resets
+       monthsInRole because the eligibility rules count months in the seat you
+       are applying out of, and that meaning has to stay. The firm tenure is
+       kept on monthsAtFirm instead, backfilled here first for a save that
+       predates the field, so the reset cannot erase it. The title start is
+       recorded for the badge's "as <title>" line. */
+    if (job.monthsAtFirm == null) job.monthsAtFirm = Number(job.monthsInRole) || 0;
+    job.titleSince = S.year * 12 + S.month;
+    job.titleSinceTitle = job.title;
     job.monthlyGross = Math.round(job.monthlyGross * ratio); job.payIndexYear = S.year;
     job.monthsInRole = 0;
     job.performance = clamp(job.performance + 3, 0, 100);
