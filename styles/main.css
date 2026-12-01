@@ -1644,8 +1644,10 @@ html[data-theme="dark"],
 #app[data-theme="dark"] .grg-box .lock-reason,
 #app[data-theme="dark"] .pcr-box .lock-reason,
 #app[data-theme="dark"] .dj-book .lock-reason,
-#app[data-theme="dark"] .cw-cert .lock-reason {
-  background: #FDF3F2; color: #6a2a22; border-color: #E8CFCB;
+#app[data-theme="dark"] .cw-cert .lock-reason,
+/* v464: the used-car lot card is cream in Dark too; its chip was pale ink on cream (1.66:1) */
+#app[data-theme="dark"] .used-lot .lock-reason {
+  background: #FDF3F2; color: #6a2a22; border: 1px solid #E8CFCB;
 }
 /* W363: muted copy sitting on the light stock of a ticket or the school file
    keeps its dark ink in Dark too - the theme's pale --ink-muted vanishes on
