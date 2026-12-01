@@ -564,7 +564,14 @@ export function pickDynamicBanner(S, section = 'life', sub = '') {
   const sc = COUNTRY_SCENES[c];
   const own = sc && Number(S?.year || 2000) >= sc.since ? sc.scene : null;
   const muslim = ['muslim', 'islam'].includes(String(S?.player?.religion || '').toLowerCase());
-  return fitBannerToCountry(raw, c, section, own, Number(S?.turn || 0) + Number(S?.month || 0), { muslim });
+  const fitted = fitBannerToCountry(raw, c, section, own, Number(S?.turn || 0) + Number(S?.month || 0), { muslim });
+  /* v446 (design call, mine, reviewer item 1): Work and Education must never wear the same picture. Education is the study shelf
+     outside the Mediterranean and Gulf, and Work used to draw it too (135 of 180 US/DE samples). When they collide, Work takes
+     the office picture, or the modern city picture on the next turn so Work is not one photo. Both are untagged, so they fit every country. */
+  if (section === 'work' && fitted === pickDynamicBanner(S, 'education')) {
+    return (Number(S?.turn || 0) + Number(S?.month || 0)) % 2 === 0 ? 'business_office_ink.jpg' : 'era_modern_city_ink.jpg';
+  }
+  return fitted;
 }
 
 /* Counts computed from the live data, never hand-typed: merged career tracks
@@ -2383,7 +2390,8 @@ function renderNpcCardHtml(S, p) {
    - Frames are decorative: no clicks, no actions, no new systems. */
 export function renderCredentialsWallHtml(S) {
   const edu = S.education || {};
-  const degrees = Array.isArray(edu.degrees) ? edu.degrees : [];
+  /* v446 (defensive, reviewer): a degree entry is normally a major id string; an object entry is read by its majorId or id and an empty one is skipped, so the wall can never print [object Object]. A free-text entry such as the heir's 'Undergraduate course' is shown as written. */
+  const degrees = (Array.isArray(edu.degrees) ? edu.degrees : []).map(d => typeof d === 'string' ? d : (d?.majorId || d?.id)).filter(Boolean);
   const hasHs = edu.highSchoolScore != null;
   if (!degrees.length && !hasHs) return '';
   const oldestFirst = Array.isArray(S.journal) ? S.journal.slice().reverse() : [];

@@ -14,7 +14,7 @@ const exists = f => fs.existsSync(path.join(artDir, f));
    courtyard and a Tuscan villa. A save outside those countries must never be given one. */
 const CAMPUS = ['graduation_ceremony_ink.jpg', 'uni_campus_courtyard_ink.jpg'];
 const MENA_PEOPLE = ['family_kinship_ink.jpg', 'life_stages_ink.jpg'];
-let n = 0, pairs = 0, med = 0, other = 0;
+let n = 0, pairs = 0, med = 0, other = 0, workCases = 0, workMissing = 0;
 for (const c of COUNTRY_IDS) for (let turn = 0; turn < 120; turn++) for (const age of [20, 40]) {
   const S = { country: c, turn, month: 1 + turn % 12, year: 2000 + (turn % 27), seed: 3 + turn, player: { age }, education: { degrees: turn % 2 ? ['x'] : [], university: turn % 3 ? 'u' : null }, career: {}, housing: {}, legal: {}, money: {} };
   const own = COUNTRY_SCENES[c] && COUNTRY_SCENES[c].scene;
@@ -37,10 +37,18 @@ for (const c of COUNTRY_IDS) for (let turn = 0; turn < 120; turn++) for (const a
     assert.ok(!MENA_PEOPLE.includes(peo), `${c} turn ${turn}: People shows ${peo}, a Middle Eastern or Tuscan picture`);
     other++;
   }
+  /* v446 (reviewer item 1): Work (every sub tab) never matches Education for the same country and moment. */
+  for (const sub of ['', 'jobs', 'ventures', 'gigs', 'boards']) {
+    const w = pickDynamicBanner(S, 'work', sub);
+    assert.notEqual(w, edu, `${c} turn ${turn} age ${age} work/${sub} shows the Education picture ${edu}`);
+    assert.ok(exists(w) && bannerFitsCountry(w, c), `${c} work/${sub} picture ${w} missing or mis-tagged`);
+    workCases++;
+  }
   // the three tabs must not be the same picture as each other on a country that has a street scene
   if (own) { assert.ok(!(edu === peo && peo === fin), `${c} turn ${turn}: all three tabs share ${edu}`); assert.notEqual(edu, peo, `${c} turn ${turn}: Education and People share ${edu}`); assert.notEqual(peo, fin, `${c} turn ${turn}: People and Finance share ${peo}`); assert.notEqual(edu, fin, `${c} turn ${turn}: Education and Finance share ${edu}`); pairs++; }
 }
 assert.ok(n > 1500 && pairs > 500, `exercised ${n} banners, ${pairs} country-scene cases`);
+assert.ok(workCases > 10000, `exercised ${workCases} work cases`);
 assert.ok(med > 200 && other > 800, `exercised ${med} Mediterranean campus cases and ${other} no-campus cases`);
 /* Tag honesty (reviewer item 2): the countries the reviewer named must refuse these pictures, or the tag rule is a lie. */
 for (const [f, refused] of [
