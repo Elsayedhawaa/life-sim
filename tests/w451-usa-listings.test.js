@@ -14,6 +14,9 @@ for (const [cc, list] of Object.entries(HOUSING_CATALOG || {})) for (const h of 
   const name = String(h.name || '').normalize('NFC');
   assert.ok(!name.includes('/'), `${cc} ${h.id}: "${h.name}" joins two names with a slash`);
   assert.ok(!/^\s|\s$/.test(name), `${cc} ${h.id}: "${h.name}" has a dangling space`);
+  /* the same rule for the city: one city per listing, never "Sharjah/Dubai". It is not printed on the lease card,
+     but the quick-rental sort compares it to the player's city, so a glued value silently never counts as local. */
+  assert.ok(!String(h.city || '').includes('/'), `${cc} ${h.id}: city "${h.city}" joins two places with a slash`);
 }
 assert.ok(checked > 100, `only ${checked} listings checked`);
 /* The names that used to join two places, now one place each, with the stored ids kept so an existing
@@ -26,7 +29,7 @@ const ONE_PLACE = [
   ['gbr', 'std_gbr_2', 'Kensington 2BR', 'London'],
   ['deu', 'std_deu_0', 'Wedding Altbau 1BR', 'Berlin'],
   ['deu', 'std_deu_1', 'Munich 3-Zimmer Apartment', 'Munich'],
-  ['uae', 'std_uae_0', 'Al Nahda Flat', 'Sharjah/Dubai'],
+  ['uae', 'std_uae_0', 'Al Nahda Flat', 'Sharjah'],
   ['can', 'std_can_0', 'Scarborough Basement Flat', 'Toronto'],
 ];
 for (const [cc, id, name, city] of ONE_PLACE) {
