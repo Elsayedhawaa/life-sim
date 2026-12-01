@@ -15,7 +15,12 @@ for (const [label, sum] of [['income', { ...zero, income: 900, net: 900 }], ['ho
   assert.ok(!/No income yet/.test(h), label + ': real figure keeps the normal statement');
   assert.ok(/Monthly Net Cashflow/.test(h), label + ': net row kept');
 }
+for (const [label, sum] of [['businessTax', { ...zero, businessTax: 70 }], ['payrollDeductions', { ...zero, payrollDeductions: 60 }], ['net only negative', { ...zero, net: -120 }], ['net only positive', { ...zero, net: 80 }], ['tax only', { ...zero, tax: 50 }]]) {
+  const h = renderMonthlyCashflowSlipHtml(mk(30, sum));
+  assert.ok(!/No income yet/.test(h), label + ': real figure keeps the normal statement');
+}
+assert.ok(/Nothing has been settled yet/.test(none) && !/last month/.test(none), 'wording');
 /* a minor is unchanged (their own statement path) */
-assert.ok(!/No income yet/.test(renderMonthlyCashflowSlipHtml(mk(12, zero))), 'minors keep their own statement');
+for (let a = 0; a < 18; a++) assert.ok(!/No income yet/.test(renderMonthlyCashflowSlipHtml(mk(a, zero))), 'minors keep their own statement at age ' + a);
 /* zero income but a real bill is a normal statement */
 console.log('w437 ok');

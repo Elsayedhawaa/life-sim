@@ -1002,7 +1002,16 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         ${o?"":`<div><span>Settlement</span><strong>${a.prenupSigned?"Prenup recorded":"Shared-asset agreement"}</strong></div>`}
       </div>
     </div>
-  `}function oC(e){let a=e.money.lastMonthSummary||{income:0,tax:0,housing:0,living:0,debt:0,support:0,net:0},t=Array.isArray(a.incomeParts)?a.incomeParts.slice():[],o=e.player.age<18,r=a.income;if(o){let l=Iu(e);l>0&&(t.unshift({label:`Pocket money from your parents (${h(l,e.country)}/month, paid once a year)`,amount:l}),r+=l)}let n=o?r:a.net,s=t.length>0?t.map(l=>`<div class="doc-slip-row"><span>${oa(l.label)}</span><strong class="mono text-good">+${h(l.amount,e.country)}</strong></div>`).join(""):a.income>0?`<div class="doc-slip-row"><span>Total income, see your ledger for the breakdown</span><strong class="mono text-good">+${h(a.income,e.country)}</strong></div>`:"";return`
+  `}function oC(e){let a=e.money.lastMonthSummary||{income:0,tax:0,housing:0,living:0,debt:0,support:0,net:0},t=Array.isArray(a.incomeParts)?a.incomeParts.slice():[],o=e.player.age<18,r=a.income;if(o){let d=Iu(e);d>0&&(t.unshift({label:`Pocket money from your parents (${h(d,e.country)}/month, paid once a year)`,amount:d}),r+=d)}let n=o?r:a.net,s=t.length>0?t.map(d=>`<div class="doc-slip-row"><span>${oa(d.label)}</span><strong class="mono text-good">+${h(d.amount,e.country)}</strong></div>`).join(""):a.income>0?`<div class="doc-slip-row"><span>Total income, see your ledger for the breakdown</span><strong class="mono text-good">+${h(a.income,e.country)}</strong></div>`:"";return!o&&!(r>0)&&!(a.housing>0)&&!(a.living>0)&&!(a.debt>0)&&!(a.support>0)&&!(a.businessTax>0)&&!(a.payrollDeductions>0)&&a.net===0&&!(a.tax>0)?`
+    <div class="doc-slip">
+      <div class="doc-slip-head">
+        <span>MONTHLY HOUSEHOLD STATEMENT</span>
+        <span class="mono">${e.month}/${e.year}</span>
+      </div>
+      <div style="font-weight:700">No income yet</div>
+      <div class="muted" style="margin-top:4px">Nothing has been settled yet. Money in and money out will show here once you have pay, rent or bills of your own.</div>
+    </div>
+  `:`
     <div class="doc-slip">
       <div class="doc-slip-head">
         <span>MONTHLY HOUSEHOLD STATEMENT</span>
