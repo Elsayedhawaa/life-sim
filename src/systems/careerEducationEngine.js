@@ -1102,6 +1102,29 @@ export function evaluateConscriptionCheck(S) {
    JOB MARKET (92+ TRACKS, 582+ COMPANIES), LICENSING BOARDS & 52+ VENTURES
    ========================================================================== */
 
+/* v420 DESIGN CALLS (tuning, not anchored salaries): the modern track titles did not exist as jobs in early eras.
+   Before the listed year a track keeps its pay and requirements but reads the job name people really had: "data
+   scientist" was coined in 2008, "UX" in 1993, "SOC analyst"/CISO came with the 1990s, "cloud" with AWS in 2006,
+   "product manager" grew out of brand management. The track is never removed: an early era keeps the same number of
+   Career tracks. Rungs map one to one (5 titles each), so saved careers keep their level. */
+const ERA_TRACK_TITLES = {
+  software: [{ before: 1990, label: 'Systems Programming', rungs: ['Trainee Systems Programmer', 'Systems Programmer', 'Senior Systems Programmer', 'Systems Software Manager', 'Director of Computing Services'] }, { before: 2006, label: 'Software Engineering' }],
+  tech: [{ before: 1990, label: 'Computer Programming', rungs: ['Junior Programmer', 'Programmer', 'Senior Programmer', 'Programming Manager', 'Director of Data Processing'] }],
+  analytics: [{ before: 1990, label: 'Statistics & Management Reporting', rungs: ['Statistical Clerk', 'Statistician', 'Senior Statistician', 'Reporting Manager', 'Director of Management Information'] }],
+  data_science: [{ before: 2010, label: 'Statistics & Applied Mathematics', rungs: ['Junior Statistician', 'Statistician', 'Senior Statistician', 'Principal Statistician', 'Chief Statistician'] }],
+  cybersecurity: [{ before: 2000, label: 'Computer Security', rungs: ['Computer Security Operator', 'Security Analyst', 'Systems Security Engineer', 'Security Architect', 'Information Security Manager'] }],
+  product_design: [{ before: 2000, label: 'Industrial & Product Design', rungs: ['Junior Industrial Designer', 'Industrial Designer', 'Senior Industrial Designer', 'Design Director', 'VP of Design'] }],
+  cybersecurity_analyst: [{ before: 2000, label: 'Information Security', rungs: ['Security Analyst', 'Information Security Engineer', 'Security Architect', 'Information Security Manager', 'Chief Information Security Officer'] }],
+  media_film: [{ before: 2008, label: 'Cinema & Broadcast Production' }],
+  hospitality_luxury: [{ before: 2017, label: '5-Star Resort & Luxury Hotel Management' }],
+  product: [{ before: 2000, label: 'Product & Brand Management', rungs: ['Assistant Brand Manager', 'Brand Manager', 'Senior Brand Manager', 'Product Group Director', 'VP of Product Marketing'] }]
+};
+/* v420 DESIGN CALL (tuning): first year a V1 emerging track exists as a job. cloud/DevOps follows AWS 2006 and the DevOps term 2009; mobile apps follow the iPhone App Store 2008; digital content creation follows YouTube 2005. Before that the era keeps its other tracks. */
+const ERA_TRACK_START = { cloud_devops_engineer: 2009, mobile_app_development: 2008, digital_content_creator: 2005 };
+export function eraTrackTitles(trackId, year) {
+  const v = (ERA_TRACK_TITLES[trackId] || []).find(e => year < e.before);
+  return v || null;
+}
 export function getMergedCareerTracks(year = 2026) {
   const map = {};
   /* 1. Core 10 normalized tracks */
@@ -1114,6 +1137,7 @@ export function getMergedCareerTracks(year = 2026) {
     const ind = String(vt.industry || '');
     if (vt.availableFrom && year < Number(vt.availableFrom)) continue;
     if (vt.availableUntil && year > Number(vt.availableUntil)) continue;
+    if (ERA_TRACK_START[vt.id] && year < ERA_TRACK_START[vt.id]) continue;
     if (ind.startsWith('legacy_') && year > 1998) continue;
     if (ind.startsWith('emerging_') && year < 1996) continue;
     if (ind === 'emerging_ai_automation' && year < 2016) continue;
@@ -1155,6 +1179,12 @@ export function getMergedCareerTracks(year = 2026) {
       visaDemand: et.visaDemand || 0.75,
       rungs: extraTrackTitles(et).map((title, level) => ({ level, title, minExp: [0, 2, 5, 9][level], mult: [1.0, 1.55, 2.25, 3.3][level] }))
     };
+  }
+  for (const id of Object.keys(ERA_TRACK_TITLES)) {
+    const tr = map[id], v = eraTrackTitles(id, year);
+    if (!tr || !v) continue;
+    const rungs = tr.rungs.map((r, k) => ({ ...r, title: (v.rungs && v.rungs[k]) || r.title }));
+    map[id] = { ...tr, label: v.label, rungs };
   }
   return map;
 }
