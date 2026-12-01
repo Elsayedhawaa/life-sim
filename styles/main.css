@@ -3505,3 +3505,20 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 /* v469: on the dark page the Education section note and the Universities count kept their Light greys (3.73 and 3.78:1). Pale greys for Dark, scoped to the page cards so the white university and programme cards keep their own ink. */
 #app[data-theme="dark"] .education-screen > .card > .edu-model-note, #app[data-theme="dark"] .education-screen > .card > .edu-fee-note { color: #B9BEB2; }
 #app[data-theme="dark"] .education-screen > .card .section-head .edu-count, #app[data-theme="dark"] .education-screen > .card h3 .edu-count { color: #A9B7AE; }
+/* v474: Products & services card (cafe, software studio). Rows stack at 390 wide: name, three figures, price field. Theme colours only, so Dark follows the page. */
+.prod-card{margin:12px 0}
+.prod-card h4{margin:0 0 4px}
+.prod-row{border-top:1px solid var(--line-strong);padding:10px 0;display:grid;gap:6px}
+.prod-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prod-tag{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:rgba(24,106,71,.16);color:var(--brand-emerald)}
+.prod-nums{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.84rem}
+.prod-nums span{white-space:nowrap}
+.prod-price{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.prod-price label{display:flex;align-items:center;gap:8px;font-size:.84rem;flex:1}
+.prod-price input{width:100%;max-width:140px;min-height:40px;box-sizing:border-box;padding:6px 10px;border:1px solid var(--line-strong);border-radius:10px;background:transparent;color:inherit;font:inherit}
+.prod-total{margin:8px 0 0}
+#app[data-theme="dark"] .prod-tag{background:rgba(111,207,160,.18);color:#9be0bd}
+/* v474: .biz-alert is a fixed cream chip that inherits the page ink, which is pale in Dark. Inside the products card it keeps dark ink on its cream. */
+.prod-card .biz-alert{color:#4a2c10;margin:8px 0}
+/* v475: .biz-alert is a fixed cream chip (#fff0de) that inherits the page ink, pale in Dark (1.04:1). Every use on the business desk keeps dark ink on its cream in Dark. Light is unchanged. */
+#app[data-theme="dark"] .biz-alert { color: #4a2c10; }
