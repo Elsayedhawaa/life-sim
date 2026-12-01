@@ -21,4 +21,10 @@ const esp = catalogLocalPrice(S2, 2.4, 'cafe'); assert.ok(esp > 35 && esp < 60, 
 assert.equal(catalogLocalPrice(S2, 2.4, 'software_studio'), eraUsdCost(2.4, 'egy', 2026), 'software unchanged');
 assert.equal(catalogLocalPrice(S2, 2.4), eraUsdCost(2.4, 'egy', 2026), 'no venture: unchanged');
 assert.ok(/data-item="espresso"/.test(catalogCardHtml(S2, { typeId: 'cafe', staff: [] })));
+/* margins: price and unit cost must scale together, so every item's margin in Egypt and Japan is within 1 point of the USA's */
+{
+  const margins = country => { const html = catalogCardHtml({ country, year: 2026 }, { typeId: 'cafe', staff: [] }); const out = [...html.matchAll(/data-item="([a-z_]+)"[\s\S]*?Margin <b>(\d+)%<\/b>/g)].map(m => [m[1], Number(m[2])]); assert.equal(out.length, 7, 'seven cafe items'); return Object.fromEntries(out); };
+  const us = margins('usa');
+  for (const c of ['egy', 'jpn']) { const m = margins(c); for (const id of Object.keys(us)) assert.ok(Math.abs(m[id] - us[id]) <= 1, c + ' ' + id + ' margin ' + m[id] + ' vs USA ' + us[id]); }
+}
 console.log('w477 ok espresso EGP', esp.toFixed(1));
