@@ -243,10 +243,8 @@ import {
   renderBitlifePropertyShapeSvg,
   renderAllPropertyFloorsHtml,
   renderHome3dAndFloorplanHtml,
-  renderCarShowroomSvg
 } from './visualEngine3d.js';
-/* v399 - used-car lot, per-listing price note and household fit (ink art
-   replaces the 3D turntable: the game's painted style, not a render). */
+/* v399 - used-car lot, per-listing price note and household fit. v417: no drawn car art anywhere; a car without a photo is a name-and-specs row. */
 import { usedListings, usedPriceNote, householdRidingSize } from '../systems/usedCars.js';
 import {
   furnishablePlanRooms,
@@ -256,7 +254,7 @@ import {
 } from './planRoomLookup.js';
 
 import { carPhotoFor, carPhotoCreditText } from '../data/carPhotos.js';
-/* w430: real free-licensed photo (exact model + body + years) or '' so the ink silhouette stays as the placeholder. Lazy, async, credited. */
+/* w430: real free-licensed photo (exact model + body + years) or '' (the row then shows no picture at all). Lazy, async, credited. */
 export function carPhotoHtml(car, year) {
   const e = carPhotoFor(car, year);
   if (!e) return '';
@@ -5768,7 +5766,6 @@ export function renderUsedCarsHtml(S) {
       return `<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
         ${photo}
         <div class="car-row-flex">
-          ${photo ? '' : `<div class="car-row-art">${renderCarShowroomSvg(li.car, '#5B6470', 84)}</div>`}
           <div class="item-row-main">
           <strong style="${ink}">${esc(li.manufYear + ' ' + li.label)} <span style="font-weight:600;font-size:0.78rem;${sub}">(${li.age} yr old · condition ${li.condition}/100)</span></strong>
           <span style="${sub}">${esc(formatMoney(li.priceLocal, S.country, true))} cash · upkeep about ${esc(formatMoney(li.upkeepLocal, S.country))}/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
@@ -5811,7 +5808,6 @@ export function renderGarageHtml(S) {
           const fitLine = seats ? (riders > seats ? `Seats ${seats}, your household is ${riders}: not everyone fits in this one.` : riders > 1 ? `Seats ${seats}, room for your ${riders}.` : `Seats ${seats}.`) : null;
           return `
           <figure class="grg-bay">
-            <div class="grg-floor">${renderCarShowroomSvg(c, c.colorHex || '#1D3557', 150)}</div>
             <figcaption>
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
@@ -6132,7 +6128,7 @@ ${renderPetCornerHtml(S)}
   `;
 }
 
-function renderCarShowroomSubtabHtml(S, uiState) {
+export function renderCarShowroomSubtabHtml(S, uiState) {
   const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year);
   const q = String(uiState.carQuery || '').trim().toLowerCase();
   const clsFilter = uiState.carClass || 'all';
@@ -6162,7 +6158,7 @@ function renderCarShowroomSubtabHtml(S, uiState) {
       ${renderGettingAroundHtml(S)}
       ${renderCarInsuranceHtml(S)}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
-        <div class="car-stage">${carPhotoHtml(previewCar, S.year) || renderCarShowroomSvg(previewCar, selColor.hex, 300)}</div>
+        ${(() => { const ph = carPhotoHtml(previewCar, S.year); return ph ? `<div class="car-stage">${ph}</div>` : ''; })()}
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
           <div class="muted">Paint for your car: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
@@ -6199,7 +6195,6 @@ function renderCarShowroomSubtabHtml(S, uiState) {
           <div class="item-row">
             ${photo}
             <div class="car-row-flex">
-              ${photo ? '' : `<div class="car-row-art">${renderCarShowroomSvg(car, selColor.hex, 84)}</div>`}
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
               <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${dutyMult > 1 ? ' · [Customs Tariff]' : ''}</span>
