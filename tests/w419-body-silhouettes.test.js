@@ -1,5 +1,5 @@
 // w419 (data half kept in v417): every catalog model has one of the ten known body
-// values (the photo gate in carPhotoFor matches on body), and the two data fixes the
+// values (body is shown in the row name and specs), and the two data fixes the
 // reviewer caught stay fixed. The drawn silhouettes themselves were removed in v417.
 import assert from 'node:assert/strict';
 import { CARS_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
