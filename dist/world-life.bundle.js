@@ -935,7 +935,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
               <div class="mono" style="font-size:0.68rem;font-weight:800;letter-spacing:0.08em;color:#524C43">
                 TYPE <strong>P</strong> \xB7 CODE <strong>${oa(_.flagCode)}</strong> \xB7 PASSPORT NO. <strong style="color:#141413">${oa(E)}</strong>
               </div>
-              <span class="doc-stamp doc-stamp-${R||o.kind==="undocumented"?"bad":o.kind==="grace_period"?"warn":"good"}">
+              <span class="doc-stamp doc-stamp-${R||o.kind==="undocumented"?"bad":o.kind==="grace_period"?"warn":"good"}"${R||o.kind==="undocumented"?' style="color:#B42318;background:#FDECEB"':""}>
                 ${R?"PASSPORT EXPIRED":oa((o.permitName||"CITIZEN").toUpperCase().slice(0,26))}
               </span>
             </div>
@@ -950,7 +950,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">GIVEN NAMES / \u0627\u0644\u0627\u0633\u0645</span><strong style="font-size:0.82rem">${oa((e.player.firstName||"").toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">NATIONALITY</span><strong style="font-size:0.82rem">${oa(_.adjective.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">YEAR &amp; PLACE OF BIRTH</span><strong class="mono" style="font-size:0.78rem">${e.player.birthYear} \xB7 ${oa(e.homeCity.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE OF ISSUE / EXPIRY</span><strong class="mono ${R?"text-bad":""}" style="font-size:0.78rem">${v.issuedYear} \u2192 ${v.expiresYear}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE OF ISSUE / EXPIRY</span><strong class="mono" style="font-size:0.78rem${R?";color:#B42318":""}">${v.issuedYear} \u2192 ${v.expiresYear}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${oa(A.authority)}</strong></div>
               </div>
             </div>

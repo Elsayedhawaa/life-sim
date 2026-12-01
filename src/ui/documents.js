@@ -161,7 +161,9 @@ export function renderPassportVisualHtml(S) {
 
 /* v412 (mine, disclosed): the spread pins a cream background but used to inherit the theme text
    color, so Dark turned the identity fields cream-on-cream. The container now pins the same ink
-   as the compact booklet above (wl-passport-visual), one declaration, no Dark-only branch. */
+   as the compact booklet above (wl-passport-visual), one declaration, no Dark-only branch.
+   Follow-up: the EXPIRED stamp and the expiry dates pin #B42318 on the cream page (Dark's salmon
+   text-bad was 2.3 and 3.1 contrast); #B42318 on #FDECEB / #FCF9F2 is about 6:1. */
 export function renderPassportDocumentHtml(S) {
   const passports = S.legal.passports?.length
     ? S.legal.passports
@@ -329,7 +331,7 @@ export function renderPassportDocumentHtml(S) {
               <div class="mono" style="font-size:0.68rem;font-weight:800;letter-spacing:0.08em;color:#524C43">
                 TYPE <strong>P</strong> · CODE <strong>${esc(passCountry.flagCode)}</strong> · PASSPORT NO. <strong style="color:#141413">${esc(docNo)}</strong>
               </div>
-              <span class="doc-stamp doc-stamp-${expired || res.kind === 'undocumented' ? 'bad' : res.kind === 'grace_period' ? 'warn' : 'good'}">
+              <span class="doc-stamp doc-stamp-${expired || res.kind === 'undocumented' ? 'bad' : res.kind === 'grace_period' ? 'warn' : 'good'}"${expired || res.kind === 'undocumented' ? ' style="color:#B42318;background:#FDECEB"' : ''}>
                 ${expired ? 'PASSPORT EXPIRED' : esc((res.permitName || 'CITIZEN').toUpperCase().slice(0, 26))}
               </span>
             </div>
@@ -344,7 +346,7 @@ export function renderPassportDocumentHtml(S) {
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">GIVEN NAMES / الاسم</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">YEAR &amp; PLACE OF BIRTH</span><strong class="mono" style="font-size:0.78rem">${S.player.birthYear} · ${esc(S.homeCity.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE OF ISSUE / EXPIRY</span><strong class="mono ${expired ? 'text-bad' : ''}" style="font-size:0.78rem">${pp.issuedYear} → ${pp.expiresYear}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE OF ISSUE / EXPIRY</span><strong class="mono" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear} → ${pp.expiresYear}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
               </div>
             </div>
