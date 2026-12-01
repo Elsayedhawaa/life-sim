@@ -30,7 +30,7 @@ import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHou
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
 import { restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
-import { restoreKeysScene, restoreHomeScene } from '../systems/familyFortune.js';
+import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/familyFortune.js';
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
 import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually, redenominateTurkishLiraAt2005, migrateTurLiraOldUnits } from '../systems/economyEngine.js';
@@ -149,9 +149,9 @@ function migrateV245PpmRebase(S) {
     const c = prop.country || S.country;
     const area = Math.max(30, Number(prop.areaM2) || 0);
     if (!area || !(Number(prop.nativeValue) > 0)) continue;
-    const rows = NEIGHBORHOODS_BY_COUNTRY[c] || [];
-    const dMatch = rows.find(r => prop.name && r.name && prop.name.includes(r.name));
-    let ppm = dMatch?.ppm2026 || 0;
+    /* v456: exact district name only (see districtPpmFor); a compound or a
+       street keeps its own catalog price-per-m2. */
+    let ppm = districtPpmFor(c, prop);
     if (!ppm && prop.catalogId) {
       const cat = (getHousingFor(c, S.year) || []).find(h => h.id === prop.catalogId);
       if (cat && cat.price2026 && cat.areaM2) ppm = cat.price2026 / Math.max(30, cat.areaM2);
