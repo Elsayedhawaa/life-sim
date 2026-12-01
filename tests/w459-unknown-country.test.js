@@ -14,7 +14,13 @@ import { V1_COMPANIES_BY_COUNTRY } from '../src/data/megaCareerEduMedical.js';
 
 const realError = console.error;
 try {
-  // 1. A wrong code fails loudly under the test runner.
+  // 0. Pin the strict path explicitly, so this file is strict however it is run:
+  //    plain `node tests/w459-unknown-country.test.js` included, not only under
+  //    `node --test`. The auto default is strict outside a browser as well, but a
+  //    test must not depend on that.
+  setUnknownCountryPolicy('throw');
+
+  // 1. A wrong code fails loudly.
   assert.throws(
     () => getCountry('zz'),
     err => {

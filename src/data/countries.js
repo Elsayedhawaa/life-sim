@@ -653,8 +653,11 @@ export const COUNTRY_IDS = Object.keys(COUNTRIES);
    against a property in another country, and no test could see it, because the
    fallback looked like an ordinary value.
    Two behaviours now, split by where the code is running:
-   - In a test run an unknown code throws, so a typo fails the suite instead of
-     turning into a plausible number. That is the loud part.
+   - In Node (the test suite, and any script that imports the game code) an
+     unknown code throws, so a typo fails the suite instead of turning into a
+     plausible number. That is the loud part. It is keyed on the runtime, not on
+     a test-runner flag: a test file run as plain `node tests/x.test.js` is just
+     as strict as one run under `node --test`.
    - In play a throw would end the player's session, which is worse than a wrong
      label, so the game keeps running on Egypt's numbers but never quietly: it
      names the bad code once on the console, and the profile it returns carries
@@ -671,14 +674,17 @@ export function setUnknownCountryPolicy(mode) {
   unknownCountryPolicy.mode = mode;
   warnedUnknownCountries.clear();
 }
-const runningUnderTestRunner = () => typeof process !== 'undefined' && !!process?.env?.NODE_TEST_CONTEXT;
+/* Strict wherever the game code is not in a browser: the suite, a probe script,
+   a build step. The browser is the only place a player is waiting on the screen,
+   and that is the one place a throw would cost more than a wrong label. */
+const outsideBrowser = () => typeof window === 'undefined';
 
 export function getCountry(countryId) {
   const key = countryId == null ? '' : String(countryId).toLowerCase();
   if (key && COUNTRIES[key]) return COUNTRIES[key];
   if (!key) return COUNTRIES.egy;
   const strict = unknownCountryPolicy.mode === 'throw'
-    || (unknownCountryPolicy.mode === 'auto' && runningUnderTestRunner());
+    || (unknownCountryPolicy.mode === 'auto' && outsideBrowser());
   if (strict) {
     throw new Error(`Unknown country code "${countryId}". Known codes: ${COUNTRY_IDS.join(', ')}. `
       + 'A country code must name a real market; falling back to Egypt would price the wrong currency and hide the mistake.');

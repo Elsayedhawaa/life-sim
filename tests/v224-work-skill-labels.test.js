@@ -6,7 +6,7 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const { assignCareerWork, renderCareerWorkHtml, ensureCareerWork } = await import('../src/systems/careerWork.js');
 
 function employedState(track, title) {
-  const S = createNewLifeState({ seed: 7, country: 'egypt', birthYear: 2000, gender: 'm' });
+  const S = createNewLifeState({ seed: 7, country: 'egy', birthYear: 2000, gender: 'm' });
   ensureExtendedState(S);
   S.year = 2025; S.month = 3;
   S.career.employed = true;
