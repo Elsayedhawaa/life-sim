@@ -1333,7 +1333,8 @@ export function computeBusinessMonth(S, biz) {
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd), ownerHoursForBusiness(S, biz));
   if (cat) revenue = cat.revenue;
-  const other = Math.max(0, Math.round(otherBase * costMult));
+  /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
+  const other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
   const costs = rent + wages + other + remoteCost + managerWage;
   const profit = revenue - costs;
   const taxInfo = computeBusinessTax(S, profit);

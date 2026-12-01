@@ -47,7 +47,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const baseRev = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * lp(i.priceUsd2026), 0);
   if (!(baseRev > 0)) return null;
   const demandIndex = baseRev > 0 ? Math.max(0, rawRevenueLocal) / baseRev : 0;
-  let revenueExact = 0;
+  let revenueExact = 0, cogsExact = 0, cogsDefault = 0;
   const items = c.items.map(i => {
     const m = itemPriceMult(biz, i.id);
     const price0 = lp(i.priceUsd2026);
@@ -55,6 +55,8 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     const unitsExact = i.baselineUnitsPerMonth * demandIndex * Math.pow(m, i.elasticity);
     const rev = unitsExact * price;
     revenueExact += rev;
+    cogsExact += unitsExact * lp(i.unitCostUsd2026);
+    cogsDefault += i.baselineUnitsPerMonth * demandIndex * lp(i.unitCostUsd2026);
     return { id: i.id, label: i.label, role: i.prepRole || null, price: Math.round(price * 100) / 100, unitCost: Math.round(lp(i.unitCostUsd2026) * 100) / 100,
       units: Math.round(unitsExact * 100) / 100, revenue: Math.round(rev), cogs: Math.round(unitsExact * lp(i.unitCostUsd2026)), prepMinutes: unitsExact * i.prepMinutes, priceMult: m };
   });
@@ -74,5 +76,5 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   }
   for (const it of items) delete it.prepMinutes;
   const best = items.reduce((b, it) => (!b || it.revenue > b.revenue ? it : b), null);
-  return { revenue: Math.max(0, Math.round(revenueExact)), demandIndex: Math.round(demandIndex * 1000) / 1000, items, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages };
+  return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000, items, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages };
 }
