@@ -3275,7 +3275,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
       </div>
       ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)}, ${S.career.lastApplication.hired ? '✓ Hired. ' : ''}${esc(S.career.lastApplication.reason)}</p>` : ''}
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${allJobs.length} tracks or their employers (e.g. AI, Medicine, CIB, Aramco)..." value="${esc(uiState.jobQuery || '')}">
+        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${allJobs.length} tracks or employers" value="${esc(uiState.jobQuery || '')}">
         <button type="button" class="btn btn-sm ${onlyQual ? 'btn-navy' : ''}" data-action="toggle-job-qual">${onlyQual ? '✓ Qualified Only' : 'Show Qualified Only'}</button>
       </div>
       ${(() => {
@@ -3731,7 +3731,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
       <div class="biz-sector-tabs">${[['all','All'],['food','Food'],['retail','Retail'],['tech','Tech'],['health','Health'],['services','Services']].map(([id,label])=>`<button class="btn btn-sm ${(uiState.bizSector||'all')===id?'btn-navy':''}" data-action="biz-sector" data-sector="${id}">${label}</button>`).join('')}</div>
       <p class="muted">Full-time ${BUSINESS_FULL_TIME_HOURS} h/wk · Part-time ${BUSINESS_PART_TIME_HOURS} h/wk <span title="Profit varies. Running full-time yourself requires leaving your job. Managers use no player hours." aria-label="Information">ⓘ</span></p>
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="bizQuery" placeholder="Search ${startVentures.length} ventures (e.g. Café, Pharmacy, SaaS, Clinic, Factory)..." value="${esc(uiState.bizQuery || '')}">
+        <input type="search" class="filter-input" data-filter="bizQuery" placeholder="Search ${startVentures.length} ventures, e.g. Café" value="${esc(uiState.bizQuery || '')}">
       </div>
       ${filtered.map(launchRow).join('') || '<p class="muted">No ventures match that search.</p>'}
     </div>`:''}
@@ -4504,7 +4504,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         <select class="filter-select" data-filter="rePlanId" aria-label="Payment Plan">
           ${PAYMENT_PLANS.slice(0, 16).map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}${p.aprModel ? ` (${(eraMortgageApr(propMarket, S.year, p) * 100).toFixed(1)}%/yr est. ${S.year})` : ''}</option>`).join('')}
         </select>
-        <input type="search" class="filter-input" data-filter="reQuery" placeholder="${esc('Search ' + ((COMPOUNDS_BY_COUNTRY[propMarket] || []).slice(0, 4).map(c => c.name).join(', ') || 'developments, districts') + '...')}" value="${esc(uiState.reQuery || '')}">
+        <input type="search" class="filter-input" data-filter="reQuery" placeholder="${esc('Search ' + ((COMPOUNDS_BY_COUNTRY[propMarket] || []).slice(0, 2).map(c => c.name).join(', ') || 'developments, districts') + '...')}" value="${esc(uiState.reQuery || '')}">
       </div>
 
       <div style="padding:10px;background:var(--bg-accent-warm);border-radius:8px;margin-bottom:10px">
@@ -6188,7 +6188,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       ${renderUsedCarsHtml(S)}
 
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search Toyota, Mercedes, BMW, Porsche, BYD, Ferrari, Nissan..." value="${esc(uiState.carQuery || '')}">
+        <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search car or brand" value="${esc(uiState.carQuery || '')}">
         <select class="filter-select" data-filter="carClass" aria-label="Vehicle Class">
           <option value="all" ${clsFilter === 'all' ? 'selected' : ''}>All Classes</option>
           ${['econ', 'compact', 'mid', 'suv', 'exec', 'lux', 'sport', 'hyper', 'ev', 'truck'].map(cl => `<option value="${cl}" ${clsFilter === cl ? 'selected' : ''}>${cl.toUpperCase()}</option>`).join('')}
@@ -6273,7 +6273,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       ` : ''}
 
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item or brand" value="${esc(uiState.shopQuery || '')}">
+        <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item" value="${esc(uiState.shopQuery || '')}">
         <select class="filter-select" data-filter="shopCat" aria-label="Shop Category">
           ${cats.map(ct => `<option value="${ct}" ${ct === selCat ? 'selected' : ''}>${ct.toUpperCase()}</option>`).join('')}
         </select>
@@ -6467,7 +6467,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
         <span class="muted">Calendar days spent traveling are limited each month</span>
       </div>
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo, Paris, North Coast, New York..." value="${esc(uiState.vacQuery || '')}">
+        <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo..." value="${esc(uiState.vacQuery || '')}">
       </div>
       ${leisure.slice(0, 28).map((v, idx) => {
         const cost = tripCostLocal(S,v);

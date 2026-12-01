@@ -2718,7 +2718,7 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       </div>
       ${e.career.lastApplication?`<p class="muted">Last application: <strong>${b(e.career.lastApplication.title)}</strong> at ${b(e.career.lastApplication.employer)}, ${e.career.lastApplication.hired?"\u2713 Hired. ":""}${b(e.career.lastApplication.reason)}</p>`:""}
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${o.length} tracks or their employers (e.g. AI, Medicine, CIB, Aramco)..." value="${b(a.jobQuery||"")}">
+        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Search ${o.length} tracks or employers" value="${b(a.jobQuery||"")}">
         <button type="button" class="btn btn-sm ${f?"btn-navy":""}" data-action="toggle-job-qual">${f?"\u2713 Qualified Only":"Show Qualified Only"}</button>
       </div>
       ${(()=>{let _=vn(e.country),A=Lc(e.country),R=mr(e.country,0),T=(A.steps||[]).length?`, rising to ${A.steps[A.steps.length-1][1]} days after ${A.steps[A.steps.length-1][0]} years`:"";return`<p class="muted">Annual leave: ${R} days \xB7 Sick leave: ${_.sickDaysPaid} paid days \xB7 Medical insurance: ${b(_.note)}</p>`})()}
@@ -2897,7 +2897,7 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       <div class="biz-sector-tabs">${[["all","All"],["food","Food"],["retail","Retail"],["tech","Tech"],["health","Health"],["services","Services"]].map(([M,E])=>`<button class="btn btn-sm ${(a.bizSector||"all")===M?"btn-navy":""}" data-action="biz-sector" data-sector="${M}">${E}</button>`).join("")}</div>
       <p class="muted">Full-time ${kr} h/wk \xB7 Part-time ${Br} h/wk <span title="Profit varies. Running full-time yourself requires leaving your job. Managers use no player hours." aria-label="Information">\u24D8</span></p>
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="bizQuery" placeholder="Search ${c.length} ventures (e.g. Caf\xE9, Pharmacy, SaaS, Clinic, Factory)..." value="${b(a.bizQuery||"")}">
+        <input type="search" class="filter-input" data-filter="bizQuery" placeholder="Search ${c.length} ventures, e.g. Caf\xE9" value="${b(a.bizQuery||"")}">
       </div>
       ${u.map(A).join("")||'<p class="muted">No ventures match that search.</p>'}
     </div>`:""}
@@ -3202,7 +3202,7 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
         <select class="filter-select" data-filter="rePlanId" aria-label="Payment Plan">
           ${Do.slice(0,16).map(T=>`<option value="${T.id}" ${T.id===i.id?"selected":""}>${b(T.label)}${T.aprModel?` (${(QC(t,e.year,T)*100).toFixed(1)}%/yr est. ${e.year})`:""}</option>`).join("")}
         </select>
-        <input type="search" class="filter-input" data-filter="reQuery" placeholder="${b("Search "+((Ni[t]||[]).slice(0,4).map(T=>T.name).join(", ")||"developments, districts")+"...")}" value="${b(a.reQuery||"")}">
+        <input type="search" class="filter-input" data-filter="reQuery" placeholder="${b("Search "+((Ni[t]||[]).slice(0,2).map(T=>T.name).join(", ")||"developments, districts")+"...")}" value="${b(a.reQuery||"")}">
       </div>
 
       <div style="padding:10px;background:var(--bg-accent-warm);border-radius:8px;margin-bottom:10px">
@@ -4054,7 +4054,7 @@ ${Cj(e)}
       ${$j(e)}
 
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search Toyota, Mercedes, BMW, Porsche, BYD, Ferrari, Nissan..." value="${b(a.carQuery||"")}">
+        <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search car or brand" value="${b(a.carQuery||"")}">
         <select class="filter-select" data-filter="carClass" aria-label="Vehicle Class">
           <option value="all" ${r==="all"?"selected":""}>All Classes</option>
           ${["econ","compact","mid","suv","exec","lux","sport","hyper","ev","truck"].map(u=>`<option value="${u}" ${r===u?"selected":""}>${u.toUpperCase()}</option>`).join("")}
@@ -4106,7 +4106,7 @@ ${Cj(e)}
       `:""}
 
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item or brand" value="${b(a.shopQuery||"")}">
+        <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item" value="${b(a.shopQuery||"")}">
         <select class="filter-select" data-filter="shopCat" aria-label="Shop Category">
           ${o.map(c=>`<option value="${c}" ${c===r?"selected":""}>${c.toUpperCase()}</option>`).join("")}
         </select>
@@ -4215,7 +4215,7 @@ ${Cj(e)}
         <span class="muted">Calendar days spent traveling are limited each month</span>
       </div>
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo, Paris, North Coast, New York..." value="${b(a.vacQuery||"")}">
+        <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo..." value="${b(a.vacQuery||"")}">
       </div>
       ${r.slice(0,28).map((i,c)=>{let u=is(e,i),y=ss(e,i),f=y.ok,g=(e.tripPlans||[]).some(k=>k.destId===i.id&&k.status==="planned"),v=r[(c+1)%r.length];return`
           <div class="item-row" style="flex-wrap:wrap">
