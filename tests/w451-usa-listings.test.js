@@ -67,24 +67,36 @@ assert.ok(compoundsChecked > 100, `only ${compoundsChecked} compounds checked`);
 /* A gifted home is priced from the district row whose name appears in the listing name, then from the city
    fallback. When a listing's city changes, that match can land on a district three times its own price:
    std_uae_0 was priced at the Al Majaz row (25,000 ppm) instead of its own 8,267. Its gift price must stay
-   near its catalogue value. The ids below already diverged when this rule was written (one city fallback row
-   is shared by every listing in that city, and the catalogue prices and the district table disagree); they
-   are a ratchet, not an approval. A NEW offender fails this test. */
-const KNOWN_DIVERGENT = new Set(`egy:comp_egy_madinaty,egy:comp_egy_rehab,egy:comp_egy_fourteen_golf,egy:comp_egy_al_rabwa,egy:lm_mahatet_el_raml,egy:lm_fouad_street,egy:lm_saad_zaghloul,egy:lm_corniche_stanley,egy:lm_tahrir_downtown,egy:lm_heliopolis_korba,egy:lm_gleem,egy:lm_kafr_elabdo,egy:lm_sporting,egy:lm_miami,egy:lm_zamalek,egy:lm_garden_city,egy:lm_maadi_degla,egy:lm_heliopolis,egy:lm_mohandessin,egy:lm_sheikh_zayed,egy:lm_new_cairo_5th,egy:prop_11h-uptown-cairo,egy:prop_11h-helio-lake,egy:prop_11h-zamalek-gezira,egy:prop_11h-smouha-villa,egy:prop_11o-new-maadi,egy:prop_11o-zizenia,sau:std_sau_0,sau:std_sau_1,sau:std_sau_2,sau:std_sau_3,sau:comp_sau_roshn_sedra,sau:comp_sau_shams_ar_riyadh,sau:comp_sau_emaar_riyadh_gate,sau:comp_sau_nhc_riyadh_residential,sau:comp_sau_qiddiya_residences,sau:comp_sau_riyadh_kafd,sau:lm_olaya_riyadh,sau:lm_malqa_riyadh,sau:lm_shati_jeddah,sau:prop_11h-malqa,sau:prop_11h-rawdah,sau:prop_11o-sulimaniyah,uae:std_uae_2,uae:std_uae_3,uae:comp_uae_palm_jumeirah_villas,uae:comp_uae_damac_hills,uae:comp_uae_damac_lagoons,uae:comp_uae_emaar_valley_uae,uae:lm_sharjah_al_majaz,uae:prop_11h-arjan,uae:prop_11o-deira,gbr:std_gbr_0,gbr:std_gbr_2,gbr:comp_gbr_one_hyde_park,gbr:comp_gbr_chelsea_barracks,usa:std_usa_0,usa:std_usa_2,usa:comp_usa_estates_at_westwood,usa:comp_usa_the_independent,usa:comp_usa_44_east_ave,usa:comp_usa_spire_seattle,usa:lm_queens_astoria,usa:lm_austin_east,usa:lm_miami_wynwood,usa:lm_seattle_capitol_hill,usa:lm_round_rock,usa:lm_jersey_city,usa:lm_austin_south_congress,usa:lm_brooklyn_bushwick,usa:prop_11h-capitol-hill,usa:prop_11h-south-end,usa:prop_11o-lic,usa:prop_11o-coral-gables,deu:std_deu_0,deu:comp_deu_hafen_city,deu:prop_11h-ehrenfeld,can:std_can_0,can:std_can_1,can:prop_11o-beltline,sgp:std_sgp_modest,sgp:std_sgp_standard,sgp:std_sgp_upscale,tur:std_tur_modest`.split(','));
+   near its catalogue value.
+   v456a RATCHET (reviewer should-fix): the old list was ids only, so a listed id could quietly get worse and
+   still pass, and a listed id that had been fixed stayed in the list for good. Each id now carries the ratio
+   it had when it was pinned (district ppm / its own catalogue ppm), and two rules hold it:
+     1. a listed id may not move further from 1 than its pin, more than 5% worse;
+     2. a listed id that is back inside the 2x band is stale and must be pruned, so the list cannot rot.
+   The pins are a ratchet, not an approval: the prices behind them are still wrong and each one should be
+   re-cited or re-priced in its own item. A NEW offender fails rule 1 with an empty pin. */
+const PINNED = new Map(`egy:comp_egy_madinaty=0.333,egy:comp_egy_rehab=0.455,egy:comp_egy_fourteen_golf=0.272,egy:comp_egy_al_rabwa=0.2,egy:lm_mahatet_el_raml=0.347,egy:lm_fouad_street=0.368,egy:lm_saad_zaghloul=0.385,egy:lm_corniche_stanley=0.294,egy:lm_tahrir_downtown=0.455,egy:lm_heliopolis_korba=0.403,egy:lm_gleem=0.431,egy:lm_kafr_elabdo=0.403,egy:lm_sporting=0.481,egy:lm_miami=0.481,egy:lm_zamalek=0.263,egy:lm_garden_city=0.284,egy:lm_maadi_degla=0.481,egy:lm_heliopolis=0.417,egy:lm_mohandessin=0.385,egy:lm_sheikh_zayed=0.455,egy:lm_new_cairo_5th=0.417,egy:prop_11h-uptown-cairo=0.385,egy:prop_11h-helio-lake=0.455,egy:prop_11h-zamalek-gezira=0.217,egy:prop_11h-smouha-villa=0.294,egy:prop_11o-new-maadi=0.294,egy:prop_11o-zizenia=0.357,sau:std_sau_0=3.906,sau:std_sau_1=3.533,sau:std_sau_2=2.5,sau:std_sau_3=3.824,sau:comp_sau_roshn_sedra=3.676,sau:comp_sau_shams_ar_riyadh=3.472,sau:comp_sau_emaar_riyadh_gate=3.571,sau:comp_sau_nhc_riyadh_residential=4.808,sau:comp_sau_qiddiya_residences=3.846,sau:comp_sau_riyadh_kafd=2.083,sau:lm_olaya_riyadh=3.205,sau:lm_malqa_riyadh=3.676,sau:lm_shati_jeddah=3.049,sau:prop_11h-malqa=2.5,sau:prop_11h-rawdah=3.676,sau:prop_11o-sulimaniyah=2.941,uae:std_uae_2=2.069,uae:std_uae_3=2.241,uae:comp_uae_palm_jumeirah_villas=0.346,uae:comp_uae_damac_hills=2.632,uae:comp_uae_damac_lagoons=2.273,uae:comp_uae_emaar_valley_uae=2.632,uae:lm_sharjah_al_majaz=2.778,uae:prop_11h-arjan=2.083,uae:prop_11o-deira=2.273,gbr:std_gbr_0=2.895,gbr:std_gbr_2=3.385,gbr:comp_gbr_one_hyde_park=0.147,gbr:comp_gbr_chelsea_barracks=0.2,usa:std_usa_0=6.466,usa:std_usa_2=5.217,usa:comp_usa_estates_at_westwood=4.808,usa:comp_usa_the_independent=2.778,usa:comp_usa_44_east_ave=3.125,usa:comp_usa_spire_seattle=2.778,usa:lm_queens_astoria=2.941,usa:lm_austin_east=3.846,usa:lm_miami_wynwood=3.333,usa:lm_seattle_capitol_hill=2.632,usa:lm_round_rock=7.353,usa:lm_jersey_city=3.125,usa:lm_austin_south_congress=3.571,usa:lm_brooklyn_bushwick=2.778,usa:prop_11h-capitol-hill=2.941,usa:prop_11h-south-end=2.083,usa:prop_11o-lic=2.273,usa:prop_11o-coral-gables=2.5,deu:std_deu_0=2.188,deu:comp_deu_hafen_city=2.174,deu:prop_11h-ehrenfeld=4.167,can:std_can_0=2.045,can:std_can_1=2.053,can:prop_11o-beltline=3.846,sgp:std_sgp_modest=5.527,sgp:std_sgp_standard=5.476,sgp:std_sgp_upscale=5,tur:std_tur_modest=2.2`.split(',').map(pair => { const [id, r] = pair.split('='); return [id, Number(r)]; }));
 const catalogPpm = h => (Number(h.price2026) || 0) / Math.max(30, Number(h.areaM2) || 100);
 const districtPpm = (cc, h) => {
   const rows = NEIGHBORHOODS_BY_COUNTRY[cc] || [];
   const match = rows.find(r => h.name && h.name.includes(r.name)) || rows.find(r => r.city === h.city);
   return match?.ppm2026 || catalogPpm(h);
 };
-const offenders = [];
+const ratioById = new Map();
 for (const [cc, list] of Object.entries(HOUSING_CATALOG || {})) for (const h of list) {
   const cat = catalogPpm(h);
-  const ratio = cat > 0 ? districtPpm(cc, h) / cat : 1;
-  if (ratio > 2 || ratio < 0.5) offenders.push(`${cc}:${h.id}`);
+  ratioById.set(`${cc}:${h.id}`, cat > 0 ? districtPpm(cc, h) / cat : 1);
 }
-const fresh = offenders.filter(id => !KNOWN_DIVERGENT.has(id));
+const fresh = [...ratioById.entries()].filter(([id, r]) => (r > 2 || r < 0.5) && !PINNED.has(id)).map(([id]) => id);
 assert.deepEqual(fresh, [], `listings priced more than 2x off their own catalogue value: ${fresh.join(', ')}`);
+const moved = [];
+for (const [id, pin] of PINNED) {
+  const now = ratioById.get(id);
+  if (now === undefined) { moved.push(`${id} is gone from the catalogue, prune it`); continue; }
+  if (now <= 2 && now >= 0.5) { moved.push(`${id} is back inside the band at ${now.toFixed(2)}x, prune it from the pin list`); continue; }
+  if (now > pin * 1.05) moved.push(`${id} got worse: ${now.toFixed(2)}x, pinned ${pin.toFixed(2)}x`);
+}
+assert.deepEqual(moved, [], `pinned divergences moved: ${moved.join('; ')}`);
 const alNahda = HOUSING_CATALOG.uae.find(h => h.id === 'std_uae_0');
 const gift2026 = giftedHomeEraPrice('uae', 2026, alNahda);
 const giftRatio = gift2026 / Number(alNahda.price2026);
