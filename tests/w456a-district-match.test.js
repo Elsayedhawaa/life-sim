@@ -11,7 +11,11 @@ const { districtPpmFor, giftedHomeEraPrice } = await import('../src/systems/fami
 const { eraLocalHouseCost } = await import('../src/data/economy.js');
 
 /* The rule itself. */
-assert.equal(districtPpmFor('egy', { name: 'Maadi' }), 25000, 'a listing named Maadi must take the Maadi district row');
+/* The rule is what is tested here, not the number: whatever the Egypt table says Maadi is worth,
+   a listing named exactly Maadi must take it, and w456b pins those numbers to their sources. */
+const maadi = (NEIGHBORHOODS_BY_COUNTRY.egy || []).find(r => r.name === 'Maadi');
+assert.ok(maadi, 'the Egypt table has no Maadi district row');
+assert.equal(districtPpmFor('egy', { name: 'Maadi' }), maadi.ppm2026, 'a listing named Maadi must take the Maadi district row');
 assert.equal(districtPpmFor('egy', { name: 'Madinaty (New Cairo)' }), 0, 'a compound must not borrow its district price');
 assert.equal(districtPpmFor('egy', { name: 'Zamalek Gezira St: Flat' }), 0, 'a street listing must not borrow its district price');
 assert.equal(districtPpmFor('egy', { name: 'Cairo Helwan: Flat' }), 0, 'the city fallback must be gone');
