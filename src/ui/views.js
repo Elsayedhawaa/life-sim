@@ -6633,6 +6633,10 @@ function renderCourtsAndCrimeSubtabHtml(S) {
       ${CIVIL_LAWSUITS.map(su => {
         const fee = Math.round(convertCurrency(su.lawyerFeeUsd, 'usa', S.country, S.year));
         const claim=civilClaimQuote(S,su.id);
+        /* v415: when the retainer beats the maximum possible recovery (frozen funds when any
+           were traced, else the recorded loss), the card says so in plain terms. The button
+           stays live - paying anyway is the player's call, as in life. (design call, disclosed) */
+        const maxRecovery = claim.collectionAvailable ? claim.recoverableLocal : claim.amount;
         /* v409: a clean record renders a quiet line, not a dead red button and a red
            error box. The retainer figure goes with them: a price for a dispute that
            does not exist is noise; it appears when a real recorded loss does. */
@@ -6651,6 +6655,7 @@ function renderCourtsAndCrimeSubtabHtml(S) {
             <div class="item-row-main">
               <strong>${esc(su.label)}</strong>
               <span>Counsel Retainer: <strong class="mono">${esc(formatMoney(fee, S.country))}</strong> · Review 3 mo · Loss ${esc(formatMoney(claim.amount,S.country))}</span><span style="display:block" class="text-bad">${esc(claim.collectionNote)}${claim.collectionAvailable?' · Frozen '+esc(formatMoney(claim.recoverableLocal,S.country)):''}</span>
+              ${fee > maxRecovery ? '<span style="display:block" class="text-bad">Counsel costs more than this claim could recover.</span>' : ''}
             </div>
             <button class="btn btn-primary btn-sm" data-action="file-lawsuit" data-id="${su.id}" ${S.money.cash >= fee ? '' : 'disabled'}>${claim.collectionAvailable?'File traced-funds claim':'Pay for review'}</button>
             ${S.money.cash < fee ? lockReason('Not enough cash for the retainer', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}

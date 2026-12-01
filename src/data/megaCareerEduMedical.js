@@ -20235,30 +20235,22 @@ export const CIVIL_LAWSUITS = [
   {
     "id": "sue_employer_wages",
     "label": "Labor Court Claim (Unpaid Wages / End-of-Service Gratuity)",
-    "lawyerFeeUsd": 850,
-    "winProb": 0.78,
-    "awardMonthsPay": 5
+    "lawyerFeeUsd": 850
   },
   {
     "id": "sue_wrongful_dismissal",
     "label": "Wrongful Termination Compensation Suit",
-    "lawyerFeeUsd": 1200,
-    "winProb": 0.62,
-    "awardMonthsPay": 4
+    "lawyerFeeUsd": 1200
   },
   {
     "id": "sue_landlord_deposit",
     "label": "Tenancy Deposit & Illegal Eviction Claim",
-    "lawyerFeeUsd": 450,
-    "winProb": 0.74,
-    "awardUsd": 3200
+    "lawyerFeeUsd": 450
   },
   {
     "id": "sue_scam_broker",
     "label": "Fraud & Visa-Broker Restitution Case",
-    "lawyerFeeUsd": 600,
-    "winProb": 0.52,
-    "awardUsd": 4500
+    "lawyerFeeUsd": 600
   }
 ];
 
