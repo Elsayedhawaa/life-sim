@@ -2340,7 +2340,14 @@ function renderNpcCardHtml(S, p) {
             return `
         ${p.age < 4
           ? `<span class="hud-pill">Too young to talk on the phone</span>`
-          : `<button class="btn btn-sm" data-action="npc-call" data-id="${p.id}">Call${/* v2.15 W3 */ socialEnergyCostLabel(S, p, 'call')}</button>`}
+          : `<button class="btn btn-sm" data-action="npc-call" data-id="${p.id}">${/* v458 CALL PAIR (design call, mine, disclosed): one verb, two labels. A call to someone
+               in another country reads "Long Call Abroad"; a call inside your own country reads "Call".
+               The label splits on where the person lives because that is the only thing that differs
+               here: the engine charges the same flat SOCIAL_ENERGY_COSTS.call either way (energyCostFor
+               'call' ignores the person), so the button claims no extra cost, and the cost chip beside
+               it still prints the real energy. The journal line already names the country for an
+               abroad call. I did not invent a phone bill to justify the second label; that would be a
+               price change, not a wording fix, and it belongs in its own item. */ ''}${p.residenceCountry === S.country ? 'Call' : 'Long Call Abroad'}${/* v2.15 W3 */ socialEnergyCostLabel(S, p, 'call')}</button>`}
         ${trip.cost > 0 && S.money.cash < trip.cost
           ? `<span class="hud-pill">Visit costs ${esc(formatMoney(trip.cost, S.country))} for the trip. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
           : `<button class="btn btn-sm" data-action="npc-visit" data-id="${p.id}">${trip.cost > 0 ? `Visit${socialEnergyCostLabel(S, p, 'visit')} · ${esc(formatMoney(trip.cost, S.country))} trip` : `Visit${socialEnergyCostLabel(S, p, 'visit')}`}</button>`}
