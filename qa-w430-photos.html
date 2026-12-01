@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QA w430 car photos</title>
+  <link rel="stylesheet" href="styles/main.css">
+<style>*,*::before,*::after{animation:none!important;transition:none!important}</style></head>
+<body>
+  <div id="toast-mount" aria-live="polite"></div>
+  <div id="app"></div>
+  <script>
+    if (typeof globalThis.structuredClone !== 'function') {
+      globalThis.structuredClone = function (v) { return v == null ? v : JSON.parse(JSON.stringify(v)); };
+    }
+    if (!Array.prototype.at) {
+      Array.prototype.at = function (i) { const n = this.length >>> 0; const k = i >= 0 && i < n ? this[i] : n + i; return this[n + i]; };
+    }
+    const PARAMS = new URLSearchParams(location.search);
+    const THEME = PARAMS.get('theme') || 'light';
+    localStorage.setItem('world_life_2_theme', THEME);
+  </script>
+  <script src="qa-inject-v399.js"></script><script src="dist/world-life.bundle.js"></script>
+  <script>
+    window.addEventListener("load", () => { setTimeout(() => {
+      const b = document.querySelector('[data-action="switch-tab"][data-tab="lifestyle"]');
+      if (b) b.click();
+      setTimeout(() => {
+        const q = PARAMS.get('q');
+        if (q) {
+          const inp = document.querySelector('[data-filter="carQuery"]');
+          if (inp) { inp.value = q; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+        }
+      }, 500);
+    }, 900); });
+  </script>
+</body>
+</html>

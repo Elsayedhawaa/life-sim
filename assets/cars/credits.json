@@ -1,0 +1,967 @@
+{
+ "fiat-127": {
+  "brand": "Fiat",
+  "model": "127",
+  "body": "hatch",
+  "file": "fiat-127-w640.jpg",
+  "commonsTitle": "File:Fiat 127 2024-07 1720873782.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Fiat_127_2024-07_1720873782.jpg",
+  "author": "Artyom Svetlov",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Fiat 127 2024-07 1720873826.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:Fiat 127 2024-07 1720873830.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:Fiat 127 2024-07 1720873849.jpg",
+    "license": "CC BY 4.0"
+   }
+  ]
+ },
+ "volkswagen-beetle": {
+  "brand": "Volkswagen",
+  "model": "Beetle",
+  "body": "sedan",
+  "file": "volkswagen-beetle-w640.jpg",
+  "commonsTitle": "File:Blue Volkswagen Beetle side view.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Blue_Volkswagen_Beetle_side_view.jpg",
+  "author": "Ren\u00e9e Kools",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Red Volkswagen Beetle side view.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:Red Volkswagen Beetle three-quarter front view.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:Volkswagen New Beetle RSi Classic-Days 2022 DSC 0037.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "toyota-corona": {
+  "brand": "Toyota",
+  "model": "Corona",
+  "body": "sedan",
+  "file": "toyota-corona-w640.jpg",
+  "commonsTitle": "File:1973 Toyota Corona (RT81) SE sedan (2015-08-09) 03.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:1973_Toyota_Corona_(RT81)_SE_sedan_(2015-08-09)_03.jpg",
+  "author": "OSX",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Toyota Corona (T190) 23.jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:Toyota Corona (T190) 28.jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:1975 Toyota Corona (RT104) SE sedan (15523500010).jpg",
+    "license": "CC BY 2.0"
+   }
+  ]
+ },
+ "peugeot-404": {
+  "brand": "Peugeot",
+  "model": "404",
+  "body": "sedan",
+  "file": "peugeot-404-w640.jpg",
+  "commonsTitle": "File:Peugeot 404 Injection.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Peugeot_404_Injection.jpg",
+  "author": "Pujanak",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:1974 Peugeot 404 Pick-Up (16539254035).jpg",
+    "license": "CC BY 2.0"
+   },
+   {
+    "title": "File:1974 Peugeot 404 Pick-Up (15916663314).jpg",
+    "license": "CC BY 2.0"
+   },
+   {
+    "title": "File:Peugeot 404 L Familiale 1969 (14286202595).jpg",
+    "license": "CC BY-SA 2.0"
+   }
+  ]
+ },
+ "renault-12": {
+  "brand": "Renault",
+  "model": "12",
+  "body": "sedan",
+  "file": "renault-12-w640.jpg",
+  "commonsTitle": "File:Renault 12 in green 1972.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Renault_12_in_green_1972.jpg",
+  "author": "Charles01",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:MHV Renault 12 01.jpg",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:Renault 12TL in supermarche pic1.JPG",
+    "license": "CC0"
+   },
+   {
+    "title": "File:Renault 12TL pic2.JPG",
+    "license": "CC0"
+   }
+  ]
+ },
+ "peugeot-304": {
+  "brand": "Peugeot",
+  "model": "304",
+  "body": "sedan",
+  "file": "peugeot-304-w640.jpg",
+  "commonsTitle": "File:1976 Peugeot 304 SL.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:1976_Peugeot_304_SL.jpg",
+  "author": "Stoelinga at Dutch Wikipedia",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Peugeot 304 1.jpg",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:Peugeot 304 2.jpg",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:1972-79 Peugeot 304 SL saloon (10409222205) - Crop.jpg",
+    "license": "CC BY 2.0"
+   }
+  ]
+ },
+ "chevrolet-impala": {
+  "brand": "Chevrolet",
+  "model": "Impala",
+  "body": "sedan",
+  "file": "chevrolet-impala-w640.jpg",
+  "commonsTitle": "File:1968 Chevrolet Impala Kulmbach 17RM0457.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:1968_Chevrolet_Impala_Kulmbach_17RM0457.jpg",
+  "author": "Ermell",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:.00 1505 1968 Chevrolet Impala.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Leimershof 7. US-Car-Treffen 1963 Chevrolet Impala-20230909-RM-152644.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Chevrolet Impala Kulmbach-20220626-RM-151856.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ],
+  "appliesToYears": [
+   1958,
+   1985
+  ],
+  "generation": "1968 (third/fourth gen era); NOT the 2007-2020 Impala row"
+ },
+ "lada-2101": {
+  "brand": "Lada",
+  "model": "2101",
+  "body": "sedan",
+  "file": "lada-2101-w640.jpg",
+  "commonsTitle": "File:Lada VAZ-2101.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Lada_VAZ-2101.jpg",
+  "author": "Fototrommer",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": []
+ },
+ "citroen-ds": {
+  "brand": "Citro\u00ebn",
+  "model": "DS",
+  "body": "sedan",
+  "file": "citroen-ds-w640.jpg",
+  "commonsTitle": "File:Citro\u00ebn DS Juli 2024.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Citro%C3%ABn_DS_Juli_2024.jpg",
+  "author": "Pechristener",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Citroen DS in Z\u00fcrich.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:Citro\u00ebn DS 21 27 Quai Anatole France license plate blanked 2012-06-02 cropped.jpg",
+    "license": "CC BY-SA 3.0"
+   },
+   {
+    "title": "File:1969 Citro\u00ebn DS (US-spec; front).jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "lada-2107": {
+  "brand": "Lada",
+  "model": "2107",
+  "body": "sedan",
+  "file": "lada-2107-w640.jpg",
+  "commonsTitle": "File:Lada 2107 (VAZ-2107) 165720.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Lada_2107_(VAZ-2107)_165720.jpg",
+  "author": "Trop86",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:LADA 2107.jpg",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:Lada VAZ-2107 Riva.jpg",
+    "license": "CC BY 3.0"
+   },
+   {
+    "title": "File:Lada VAZ-2107 Riva 2.jpg",
+    "license": "CC BY 3.0"
+   }
+  ]
+ },
+ "lada-samara": {
+  "brand": "Lada",
+  "model": "Samara",
+  "body": "hatch",
+  "file": "lada-samara-w640.jpg",
+  "commonsTitle": "File:1988 Lada Samara 1300 red rear.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:1988_Lada_Samara_1300_red_rear.jpg",
+  "author": "Danjer",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:1998 Lada Samara Baltic red front.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:1998 Lada Samara Baltic blue rear.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:1998 Lada Samara Baltic light blue rear.jpg",
+    "license": "CC BY 4.0"
+   }
+  ]
+ },
+ "skoda-favorit-135": {
+  "brand": "\u0160koda",
+  "model": "Favorit 135",
+  "body": "hatch",
+  "file": "skoda-favorit-135-w640.jpg",
+  "commonsTitle": "File:SKODA FAVORIT 135 LS.JPG",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:SKODA_FAVORIT_135_LS.JPG",
+  "author": "Kelovy",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:SKODA FAVORIT 135 L.JPG",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:\u0160KODA FAVORIT 135 L.JPG",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:\u0160koda Favorit 135 GLX in Brno, Czech Republic.jpg",
+    "license": "CC0"
+   }
+  ]
+ },
+ "volkswagen-golf-mk2": {
+  "brand": "Volkswagen",
+  "model": "Golf Mk2",
+  "body": "hatch",
+  "file": "volkswagen-golf-mk2-w640.jpg",
+  "commonsTitle": "File:Volkswagen Golf MK2 (4853454959).jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_MK2_(4853454959).jpg",
+  "author": "Michael Gil from Calgary, AB, Canada",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Volkswagen Golf Mk2 GTi (15173144043).jpg",
+    "license": "CC BY 2.0"
+   },
+   {
+    "title": "File:Volkswagen Golf Mk2 5-door 19E Grey (1).jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Volkswagen Golf Mk2 5-door 19E Grey (2).jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "fiat-palio": {
+  "brand": "Fiat",
+  "model": "Palio",
+  "body": "hatch",
+  "file": "fiat-palio-w640.jpg",
+  "commonsTitle": "File:Fiat Palio in Pendik 2026.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Fiat_Palio_in_Pendik_2026.jpg",
+  "author": "Kadir9311",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Fiat Palio 65 2000.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:Fiat Palio in China.jpg",
+    "license": "CC BY 2.0"
+   },
+   {
+    "title": "File:Fiat Palio Weekend in China.jpg",
+    "license": "CC BY 2.0"
+   }
+  ]
+ },
+ "chevrolet-cavalier": {
+  "brand": "Chevrolet",
+  "model": "Cavalier",
+  "body": "sedan",
+  "file": "chevrolet-cavalier-w640.jpg",
+  "commonsTitle": "File:3rd Chevrolet Cavalier.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:3rd_Chevrolet_Cavalier.jpg",
+  "author": "IFCAR",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:1988 Chevrolet Cavalier Photographed in the USA.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:Chevrolet Cavalier in China.jpg",
+    "license": "CC BY 2.0"
+   },
+   {
+    "title": "File:CHEVROLET CAVALIER China.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "fiat-punto-sporting": {
+  "brand": "Fiat",
+  "model": "Punto Sporting",
+  "body": "hatch",
+  "file": "fiat-punto-sporting-w640.jpg",
+  "commonsTitle": "File:Fiat Punto Sporting.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Fiat_Punto_Sporting.jpg",
+  "author": "crash71100",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Fiat Punto Sporting (49183704722).jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:Fiat Punto Sporting (32574680727).jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:Fiat Punto Sporting (49340896231).jpg",
+    "license": "CC0"
+   }
+  ],
+  "appliesToYears": [
+   1994,
+   2012
+  ],
+  "generation": "Punto II era"
+ },
+ "hyundai-matrix": {
+  "brand": "Hyundai",
+  "model": "Matrix",
+  "body": "hatch",
+  "file": "hyundai-matrix-w640.jpg",
+  "commonsTitle": "File:Hyundai Matrix CRDI.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Hyundai_Matrix_CRDI.jpg",
+  "author": "Corvettec6r",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Hyundai Matrix blue.JPG",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:Hyundai Matrix facelift rear China 2012-06-16.jpg",
+    "license": "CC BY-SA 3.0"
+   },
+   {
+    "title": "File:Hyundai Matrix Sanming 01 2022-08-12.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "kia-spectra": {
+  "brand": "Kia",
+  "model": "Spectra",
+  "body": "sedan",
+  "file": "kia-spectra-w640.jpg",
+  "commonsTitle": "File:2007-Kia-Spectra-Sedan.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:2007-Kia-Spectra-Sedan.jpg",
+  "author": "IFCAR",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:2007-Kia-Spectra-EX.jpg",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:Kia Spectra -- 07-09-2009.jpg",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:Kia-Spectra-rear.jpg",
+    "license": "Public domain"
+   }
+  ]
+ },
+ "honda-element": {
+  "brand": "Honda",
+  "model": "Element",
+  "body": "suv",
+  "file": "honda-element-w640.jpg",
+  "commonsTitle": "File:2007-Honda-Element-SC.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:2007-Honda-Element-SC.jpg",
+  "author": "IFCAR",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:2006 Honda Element EX-P.jpg",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:2003-2006 Honda Element -- 08-28-2011.jpg",
+    "license": "Public domain"
+   },
+   {
+    "title": "File:Honda Element SC '07.jpg",
+    "license": "Public domain"
+   }
+  ]
+ },
+ "lada-granta": {
+  "brand": "Lada",
+  "model": "Granta",
+  "body": "sedan",
+  "file": "lada-granta-w640.jpg",
+  "commonsTitle": "File:2020 Lada Granta Drive Active blue.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:2020_Lada_Granta_Drive_Active_blue.jpg",
+  "author": "Throwawayacc222",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:2021 Lada Granta Drive Active white rear.jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:2024 Lada Granta sedan blue rear.jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:2019 Lada Granta Cross 219470 red front.jpg",
+    "license": "CC0"
+   }
+  ]
+ },
+ "renault-twingo": {
+  "brand": "Renault",
+  "model": "Twingo",
+  "body": "hatch",
+  "file": "renault-twingo-w640.jpg",
+  "commonsTitle": "File:Renault Twingo (II, Facelift) \u2013 Frontansicht, 21. Juli 2012, Heiligenhaus.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Renault_Twingo_(II,_Facelift)_%E2%80%93_Frontansicht,_21._Juli_2012,_Heiligenhaus.jpg",
+  "author": "M 93",
+  "license": "CC BY-SA 3.0 de",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Renault Twingo Liberty, Generation 1 (2017-07-28 Sp).JPG",
+    "license": "CC BY-SA 2.0 de"
+   },
+   {
+    "title": "File:Renault Twingo, Generation 3 (2017-07-27 Sp).JPG",
+    "license": "CC BY-SA 2.0 de"
+   },
+   {
+    "title": "File:Renault Twingo Liberty, 1. Generation, li. vorn (2017-07-28 r).JPG",
+    "license": "CC BY-SA 2.0 de"
+   }
+  ],
+  "appliesToYears": [
+   2007,
+   9999
+  ],
+  "generation": "second generation facelift"
+ },
+ "suzuki-celerio": {
+  "brand": "Suzuki",
+  "model": "Celerio",
+  "body": "hatch",
+  "file": "suzuki-celerio-w640.jpg",
+  "commonsTitle": "File:Suzuki Celerio 120503.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Suzuki_Celerio_120503.jpg",
+  "author": "Trop86",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Suzuki Celerio 141255.jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:Suzuki Celerio 200446.jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:Suzuki Celerio Motorraum.JPG",
+    "license": "CC BY 4.0"
+   }
+  ]
+ },
+ "lada-niva": {
+  "brand": "Lada",
+  "model": "Niva",
+  "body": "suv",
+  "file": "lada-niva-w640.jpg",
+  "commonsTitle": "File:Lada Niva 4.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Lada_Niva_4.jpg",
+  "author": "Andrej Dankovi\u0107",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Lada Niva 5.jpg",
+    "license": "CC BY 3.0"
+   },
+   {
+    "title": "File:Lada Niva 2020.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Lada Niva 2016 IMG 8387.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "renault-logan": {
+  "brand": "Renault",
+  "model": "Logan",
+  "body": "sedan",
+  "file": "renault-logan-w640.jpg",
+  "commonsTitle": "File:2020 Renault Logan Stepway rear.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:2020_Renault_Logan_Stepway_rear.jpg",
+  "author": "Throwawayacc222",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:2020 Renault Logan Stepway front.jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:2021 Renault Logan Stepway white.jpg",
+    "license": "CC0"
+   },
+   {
+    "title": "File:2018 Renault Logan Stepway black front.jpg",
+    "license": "CC0"
+   }
+  ]
+ },
+ "fiat-panda": {
+  "brand": "Fiat",
+  "model": "Panda",
+  "body": "hatch",
+  "file": "fiat-panda-w640.jpg",
+  "commonsTitle": "File:2007 Fiat Panda Dynamic orange rear.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:2007_Fiat_Panda_Dynamic_orange_rear.jpg",
+  "author": "Throwawayacc222",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Fiat Panda 4x40\u00ba Auto Zuerich 2023 1X7A1298.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:2010 Fiat Panda Cross Multi-Jet 4x4.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:2025 Fiat Panda 2.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ],
+  "appliesToYears": [
+   2007,
+   9999
+  ],
+  "generation": "second generation, 2003-2012"
+ },
+ "toyota-aygo": {
+  "brand": "Toyota",
+  "model": "Aygo",
+  "body": "hatch",
+  "file": "toyota-aygo-w640.jpg",
+  "commonsTitle": "File:Toyota Aygo Genf 2018.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Toyota_Aygo_Genf_2018.jpg",
+  "author": "Alexander Migl",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:2018 Toyota Aygo x-play 1.0.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:2022 Toyota Aygo X Limited Edition 1.0 (Front).png",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Toyota Aygo X, Auto 2024, Zurich (PANA0839).jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ],
+  "appliesToYears": [
+   2007,
+   9999
+  ],
+  "generation": "second generation, 2018 facelift"
+ },
+ "mitsubishi-attrage": {
+  "brand": "Mitsubishi",
+  "model": "Attrage",
+  "body": "sedan",
+  "file": "mitsubishi-attrage-w640.jpg",
+  "commonsTitle": "File:Mitsubishi Attrage (rear).jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Mitsubishi_Attrage_(rear).jpg",
+  "author": "Guillaume Vachey from Chalon sur Saone, France",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Mitsubishi Attrage (2024-06-13).jpg",
+    "license": "CC BY 4.0"
+   }
+  ]
+ },
+ "chevrolet-spark": {
+  "brand": "Chevrolet",
+  "model": "Spark",
+  "body": "hatch",
+  "file": "chevrolet-spark-w640.jpg",
+  "commonsTitle": "File:Chevrolet Spark (M400) Washington DC Metro Area, USA.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Chevrolet_Spark_(M400)_Washington_DC_Metro_Area,_USA.jpg",
+  "author": "OWS Photography",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Chevrolet Spark (M400) Washington DC Metro Area, USA (1).jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:Chevrolet Spark LS+ 1.2 \u2013 Frontansicht, 26. Juni 2011, Mettmann.jpg",
+    "license": "CC BY-SA 3.0 de"
+   },
+   {
+    "title": "File:Chevrolet Spark M150 Shishi 01 2022-10-03.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ],
+  "appliesToYears": [
+   2013,
+   2022
+  ],
+  "generation": "M400, 2016-2022"
+ },
+ "citroen-c-elysee": {
+  "brand": "Citro\u00ebn",
+  "model": "C-Elysee",
+  "body": "sedan",
+  "file": "citroen-c-elysee-w640.jpg",
+  "commonsTitle": "File:Citro\u00ebn C-Elys\u00e9e II China 2016-04-11.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Citro%C3%ABn_C-Elys%C3%A9e_II_China_2016-04-11.jpg",
+  "author": "Navigator84",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Citro\u00ebn C-Elys\u00e9e WTCC IAA 2013.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Citro\u00ebn C-Elys\u00e9e II Sanming 02 2022-07-08.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Citro\u00ebn C-Elys\u00e9e Rear.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ],
+  "appliesToYears": [
+   2013,
+   9999
+  ],
+  "generation": "second generation C-Elysee"
+ },
+ "fiat-punto": {
+  "brand": "Fiat",
+  "model": "Punto",
+  "body": "hatch",
+  "file": "fiat-punto-w640.jpg",
+  "commonsTitle": "File:Fiat Punto Evo (6435317709).jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Fiat_Punto_Evo_(6435317709).jpg",
+  "author": "Nacho from Oviedo, Espa\u00f1a",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:DSC00876 Fiat Punto, Carabinieri Polizia Militare, Front Left.jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:\" 12 - ITALY - Fiat Punto 2012 08.JPG",
+    "license": "CC BY-SA 3.0 it"
+   },
+   {
+    "title": "File:1997 Fiat Punto ELX 16v Bertone 2.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ],
+  "appliesToYears": [
+   2007,
+   2018
+  ],
+  "generation": "Punto Evo, 2009-2012"
+ },
+ "kia-picanto": {
+  "brand": "Kia",
+  "model": "Picanto",
+  "body": "hatch",
+  "file": "kia-picanto-w640.jpg",
+  "commonsTitle": "File:2021 KIA Picanto X-Line S - 998cc 1.0 (65PS) Petrol - Lime Light Metallic - 10-2024, Rear.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:2021_KIA_Picanto_X-Line_S_-_998cc_1.0_(65PS)_Petrol_-_Lime_Light_Metallic_-_10-2024,_Rear.jpg",
+  "author": "Harvey Bold",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Kia Picanto (JA; 2017).jpg",
+    "license": "CC BY 4.0"
+   },
+   {
+    "title": "File:2017 Kia Picanto GT-Line S 1.2 Front.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:2017 Kia Picanto GT-Line S 1.2 Rear.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ],
+  "appliesToYears": [
+   2007,
+   9999
+  ],
+  "generation": "2021 facelift of third generation"
+ },
+ "chery-eq1": {
+  "brand": "Chery",
+  "model": "eQ1",
+  "body": "hatch",
+  "file": "chery-eq1-w640.jpg",
+  "commonsTitle": "File:Chery eQ1 facelift 003.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Chery_eQ1_facelift_003.jpg",
+  "author": "JustAnotherCarDesigner",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Chery eQ1 Shishi 01 2022-04-29.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Chery eQ1 Shishi 02 2022-04-29.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Chery eQ1 facelift Shishi 02 2022-10-19.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "peugeot-504": {
+  "brand": "Peugeot",
+  "model": "504",
+  "body": "sedan",
+  "file": "peugeot-504-w640.jpg",
+  "commonsTitle": "File:1978 Peugeot 504 Ti Automatic 2.0 Front.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:1978_Peugeot_504_Ti_Automatic_2.0_Front.jpg",
+  "author": "Vauxford",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:1978 Peugeot 504 Ti Automatic 2.0 Front.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:1986 Peugeot 504 Group B Evo.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Peugeot 504 GL.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "volkswagen-golf-mk1": {
+  "brand": "Volkswagen",
+  "model": "Golf Mk1",
+  "body": "hatch",
+  "file": "volkswagen-golf-mk1-w640.jpg",
+  "commonsTitle": "File:1977 Volkswagen Golf Mk1 GLS (18040964549).jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:1977_Volkswagen_Golf_Mk1_GLS_(18040964549).jpg",
+  "author": "Jeremy from Sydney, Australia",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:1977 Volkswagen Golf Mk1 GLS (18040964549).jpg",
+    "license": "CC BY 2.0"
+   },
+   {
+    "title": "File:1977 Volkswagen Golf Mk1 GLS (18041022069).jpg",
+    "license": "CC BY 2.0"
+   },
+   {
+    "title": "File:Volkswagen Golf Mk1 (15606779639).jpg",
+    "license": "CC BY 2.0"
+   }
+  ]
+ },
+ "nissan-sunny-n16": {
+  "brand": "Nissan",
+  "model": "Sunny N16",
+  "body": "sedan",
+  "file": "nissan-sunny-n16-w640.jpg",
+  "commonsTitle": "File:Nissan Sunny N16 02 China 2016-04-11.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:Nissan_Sunny_N16_02_China_2016-04-11.jpg",
+  "author": "Navigator84",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:Nissan Sunny N16 02 China 2016-04-11.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Nissan Sunny N16 facelift Shishi 01 2022-10-02.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Nissan Sunny N16 facelift Shishi 02 2022-10-02.jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ "hyundai-i10": {
+  "brand": "Hyundai",
+  "model": "i10",
+  "body": "hatch",
+  "file": "hyundai-i10-w640.jpg",
+  "commonsTitle": "File:2020 Hyundai i10 SE Connect 1.0.jpg",
+  "pageUrl": "https://commons.wikimedia.org/wiki/File:2020_Hyundai_i10_SE_Connect_1.0.jpg",
+  "author": "Vauxford",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "retrieved": "2026-12-01",
+  "alternatives": [
+   {
+    "title": "File:2020 Hyundai i10 SE Connect 1.0.jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:2020 Hyundai i10 Premium 1.0 (1).jpg",
+    "license": "CC BY-SA 4.0"
+   },
+   {
+    "title": "File:Hyundai i10 (AC3; 2019).jpg",
+    "license": "CC BY-SA 4.0"
+   }
+  ],
+  "appliesToYears": [
+   2007,
+   9999
+  ],
+  "generation": "2020 third generation"
+ }
+}

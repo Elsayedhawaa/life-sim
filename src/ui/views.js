@@ -255,6 +255,13 @@ import {
   roomInfoMessage
 } from './planRoomLookup.js';
 
+import { carPhotoFor, carPhotoCreditText } from '../data/carPhotos.js';
+/* w430: real free-licensed photo (exact model + body + years) or '' so the ink silhouette stays as the placeholder. Lazy, async, credited. */
+export function carPhotoHtml(car) {
+  const e = carPhotoFor(car);
+  if (!e) return '';
+  return `<figure class="car-photo"><img src="assets/cars/${esc(e.file)}" width="640" height="360" loading="lazy" decoding="async" alt="${esc(e.brand + ' ' + e.model + ', ' + e.body)}"><figcaption class="car-credit"><a href="${esc(e.pageUrl)}" target="_blank" rel="noopener">${esc(carPhotoCreditText(e))}</a></figcaption></figure>`;
+}
 export function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -5755,11 +5762,13 @@ export function renderUsedCarsHtml(S) {
     <div style="font-weight:800;${ink}">Used cars this month</div>
     <div style="font-size:0.78rem;${sub};margin:2px 0 10px">Cheaper than the showroom, with miles on the clock. Condition is what the breakdown odds read: a worn car fails more often. The lot changes month to month.</div>
     ${lot.map(li => {
+      const photo = carPhotoHtml(li.car);
       const seats = Number(li.car.seats) || null;
       const afford = !li.sold && S.player.age >= 18 && S.money.cash >= li.priceLocal;
       return `<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
+        ${photo}
         <div class="car-row-flex">
-          <div class="car-row-art">${renderCarShowroomSvg(li.car, '#5B6470', 84)}</div>
+          ${photo ? '' : `<div class="car-row-art">${renderCarShowroomSvg(li.car, '#5B6470', 84)}</div>`}
           <div class="item-row-main">
           <strong style="${ink}">${esc(li.manufYear + ' ' + li.label)} <span style="font-weight:600;font-size:0.78rem;${sub}">(${li.age} yr old · condition ${li.condition}/100)</span></strong>
           <span style="${sub}">${esc(formatMoney(li.priceLocal, S.country, true))} cash · upkeep about ${esc(formatMoney(li.upkeepLocal, S.country))}/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
@@ -6153,7 +6162,7 @@ function renderCarShowroomSubtabHtml(S, uiState) {
       ${renderGettingAroundHtml(S)}
       ${renderCarInsuranceHtml(S)}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
-        <div class="car-stage">${renderCarShowroomSvg(previewCar, selColor.hex, 300)}</div>
+        <div class="car-stage">${carPhotoHtml(previewCar) || renderCarShowroomSvg(previewCar, selColor.hex, 300)}</div>
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
           <div class="muted">Paint: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
@@ -6181,13 +6190,15 @@ function renderCarShowroomSubtabHtml(S, uiState) {
       </div>
 
       ${filtered.slice(0, 26).map(car => {
+        const photo = carPhotoHtml(car);
         const dutyMult = (S.country === 'egy' && !car.ev && ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) ? 1.75 : 1.0;
         const pLocal = Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult * dutyMult, 'usa', S.country, S.year));
         const down25 = Math.round(pLocal * 0.25);
         return `
           <div class="item-row">
+            ${photo}
             <div class="car-row-flex">
-              <div class="car-row-art">${renderCarShowroomSvg(car, selColor.hex, 84)}</div>
+              ${photo ? '' : `<div class="car-row-art">${renderCarShowroomSvg(car, selColor.hex, 84)}</div>`}
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
               <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${dutyMult > 1 ? ' · [Customs Tariff]' : ''}</span>
