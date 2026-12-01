@@ -16,6 +16,15 @@ const src = readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8')
 assert.ok(!/renderCarShowroomSvg|car-row-art|grg-floor/.test(src), 'views no longer references the car art');
 
 const ART = /viewBox="0 0 200 84"|car-row-art|grg-floor|vector-effect="non-scaling-stroke"/;
+/* preview of the first catalog car with no photo in that year: forced through the search box */
+function renderCarShowroomSvgFreePreview(S) {
+  const cars = CARS_MEGA_CATALOG.filter(c => c.yearFrom <= S.year && c.yearTo >= S.year && !carPhotoFor(c, S.year));
+  for (const c of cars) {
+    const h = renderCarShowroomSubtabHtml(S, { carQuery: c.model.toLowerCase() });
+    if (h.includes('Showroom Preview: ' + c.brandName + ' ' + c.model)) return h;
+  }
+  return '';
+}
 let rowsSeen = 0, noPhotoRows = 0, photoRows = 0;
 for (const [country, year] of [['usa', 2024], ['egy', 2024], ['gbr', 1995], ['usa', 1968], ['deu', 2010]]) {
   const S = createNewLifeState({ seed: 5, country, birthYear: year - 34, gender: 'm' }); ensureExtendedState(S);
@@ -26,6 +35,11 @@ for (const [country, year] of [['usa', 2024], ['egy', 2024], ['gbr', 1995], ['us
     assert.ok(!ART.test(html), `${country} ${year} ${label}: drawn car art present`);
     assert.equal((html.match(/<div/g) || []).length, (html.match(/<\/div>/g) || []).length, `${country} ${year} ${label}: balanced div`);
   }
+  /* preview: a stage box exists only when it holds a photo */
+  assert.ok(!show.includes('class="car-stage"') || /class="car-stage"><figure class="car-photo"/.test(show), `${country} ${year}: car-stage without a car-photo`);
+  const noPhotoShow = renderCarShowroomSvgFreePreview(S);
+  assert.ok(noPhotoShow.includes('Showroom Preview'), `${country} ${year}: found a no-photo preview to test`);
+  assert.ok(!noPhotoShow.includes('class="car-stage"'), `${country} ${year}: empty car-stage box on a no-photo preview`);
   assert.ok(garage.includes('Test Hatch') && !/class="grg-floor/.test(garage), 'garage bay keeps its caption and has no art floor');
   /* every showroom row names its car; photo rows keep their photo, others have no picture slot */
   const rows = show.split('<div class="item-row">').slice(1);
