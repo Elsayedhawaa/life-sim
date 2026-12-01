@@ -646,8 +646,51 @@ export const COUNTRIES = {
 
 export const COUNTRY_IDS = Object.keys(COUNTRIES);
 
+/* v459 UNKNOWN COUNTRY (design call, mine, disclosed).
+   The lookup used to be `COUNTRIES[id] || COUNTRIES.egy`, so any unknown code
+   priced, named and formatted as Egypt with nothing said. A typo in a listing's
+   country, a stale save or a half-renamed market then showed Egyptian pounds
+   against a property in another country, and no test could see it, because the
+   fallback looked like an ordinary value.
+   Two behaviours now, split by where the code is running:
+   - In a test run an unknown code throws, so a typo fails the suite instead of
+     turning into a plausible number. That is the loud part.
+   - In play a throw would end the player's session, which is worse than a wrong
+     label, so the game keeps running on Egypt's numbers but never quietly: it
+     names the bad code once on the console, and the profile it returns carries
+     unknownCountry so a screen or a log can point at it.
+   A missing code (undefined, null, '') is a different case from a wrong code, and
+   keeps the old Egypt default: the game reads it before the player picks a
+   country, so it is not evidence of a bad market.
+   `setUnknownCountryPolicy` lets a test pin either side: 'throw' forces the
+   strict path outside the test runner, 'warn' pins the play path. */
+const unknownCountryPolicy = { mode: 'auto' };
+const warnedUnknownCountries = new Set();
+export function setUnknownCountryPolicy(mode) {
+  if (!['auto', 'throw', 'warn'].includes(mode)) throw new Error('unknown country policy: ' + mode);
+  unknownCountryPolicy.mode = mode;
+  warnedUnknownCountries.clear();
+}
+const runningUnderTestRunner = () => typeof process !== 'undefined' && !!process?.env?.NODE_TEST_CONTEXT;
+
 export function getCountry(countryId) {
-  return COUNTRIES[countryId] || COUNTRIES.egy;
+  const key = countryId == null ? '' : String(countryId).toLowerCase();
+  if (key && COUNTRIES[key]) return COUNTRIES[key];
+  if (!key) return COUNTRIES.egy;
+  const strict = unknownCountryPolicy.mode === 'throw'
+    || (unknownCountryPolicy.mode === 'auto' && runningUnderTestRunner());
+  if (strict) {
+    throw new Error(`Unknown country code "${countryId}". Known codes: ${COUNTRY_IDS.join(', ')}. `
+      + 'A country code must name a real market; falling back to Egypt would price the wrong currency and hide the mistake.');
+  }
+  if (!warnedUnknownCountries.has(key)) {
+    warnedUnknownCountries.add(key);
+    if (typeof console !== 'undefined' && console.error) {
+      console.error(`[world-life] unknown country code "${countryId}": showing Egypt's numbers so play keeps running, `
+        + 'but this is a bug. Add the market to COUNTRIES or fix the code.');
+    }
+  }
+  return { ...COUNTRIES.egy, unknownCountry: key };
 }
 
 /* v2.26 — Arabic-market shared terms. The game was built Egypt-first, and a few
