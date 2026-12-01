@@ -2472,6 +2472,19 @@ h1, h2, h3,
 }
 
 /* ---------- Dark theme: keep the accent legible ---------- */
+/* v457: the Egypt apartment and villa artwork is a drawing on cream paper, and it used to sit on the
+   card with mix-blend-mode: multiply so the paper disappeared into the cream card in Light. On the dark
+   card multiply has nothing light to blend into, so the whole drawing collapsed to a near-black
+   silhouette. Design call: Light keeps the multiply blend exactly as it was, and Dark shows the drawing
+   on its own cream paper chip instead. Inverting the artwork was the other option and was rejected:
+   these drawings are coloured, not ink on transparent, so inverting turns the stone and sky wrong. */
+.home-art-egy { mix-blend-mode: multiply; }
+#app[data-theme="dark"] .home-art-egy {
+  mix-blend-mode: normal;
+  background: #F6EFDF;
+  box-shadow: 0 0 0 1px rgba(20, 20, 19, 0.55);
+}
+
 #app[data-theme="dark"] .sb-hero-kicker,
 #app[data-theme="dark"] .scene-kicker,
 #app[data-theme="dark"] .glance-kicker,
