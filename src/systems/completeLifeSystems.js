@@ -1,3 +1,4 @@
+import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { lenderCreditScore } from './familyName.js';
 import {closePlayerLease} from './playerTenancy.js';
 import{careerHours}from'./careerSchedule.js';
@@ -1084,9 +1085,10 @@ export function openCreditCard(S, cardId) {
   ensureExtendedState(S);
   if (S.player.age < 21) return { ok: false, msg: 'Minimum age 21 for credit cards.' };
   if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'New credit cards require a valid residence status. Regularise your visa first.' };
-  const cardsHere = V1_CREDIT_CARDS[S.country] || V1_CREDIT_CARDS.usa || [];
-  const spec = cardsHere.find(c => c.id === cardId) || cardsHere[0];
-  if (!spec) return { ok: false, msg: 'Card product unavailable.' };
+  /* v423: a card is only openable when it is on offer in this year (same list the screen shows) */
+  const cardsHere = cardsOnOffer(S, V1_CREDIT_CARDS);
+  const spec = cardsHere.find(c => c.id === cardId);
+  if (!spec) return { ok: false, msg: 'That card is not offered yet.' };
   if (S.creditCards.some(c => c.catalogId === spec.id)) return { ok: false, msg: 'You already hold this card.' };
   if (lenderCreditScore(S) < (spec.reqScore || 580)) {
     return { ok: false, msg: `Requires ${spec.reqScore} credit score (yours: ${S.money.creditScore}).` };
@@ -1134,8 +1136,7 @@ export function cardLimitBenefit(S, ccId) {
   ensureExtendedState(S);
   const cc = S.creditCards.find(c => c.id === ccId);
   if (!cc) return { ok: false, msg: 'Card not found in your wallet.' };
-  const catalog = V1_CREDIT_CARDS[S.country] || V1_CREDIT_CARDS.usa || [];
-  const spec = catalog.find(c => c.id === cc.catalogId);
+  const spec = cardSpecById(S, cc.catalogId, V1_CREDIT_CARDS);
   const perks = (spec && spec.perks && spec.perks.length ? spec.perks : [`${((cc.cashbackRate || 0.01) * 100).toFixed(1)}% cashback on purchases`]).join(' · ');
   const available = Math.max(0, cc.limit - cc.balance);
   queueScene(S, {

@@ -1,3 +1,4 @@
+import { cardsOnOffer, cardTierHeader } from '../data/cardEra.js';
 import { lenderCreditScore, familyNameCreditPoints, familyNameInterviewPoints } from '../systems/familyName.js';
 import { discretionaryLock } from '../core/discretionary.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
@@ -5368,7 +5369,7 @@ export function bnplExists(S) {
   return S.year >= Number(b.availableFrom || 0) || (S.bnplPlans || []).length > 0;
 }
 function renderCardsAndBnplSubtabHtml(S, cObj) {
-  const catalogCards = V1_CREDIT_CARDS[S.country] || V1_CREDIT_CARDS.usa || [];
+  const catalogCards = cardsOnOffer(S, V1_CREDIT_CARDS);
   const bnpl = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
 
   return `
@@ -5418,8 +5419,8 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Apply for Country Credit Cards (${catalogCards.length} Tiers)</h3>
-        <span class="muted">Classic · Gold · Platinum · Infinite · Islamic</span>
+        <h3>Credit cards you can apply for (${catalogCards.length})</h3>
+        <span class="muted">${catalogCards.length ? esc(cardTierHeader(catalogCards)) : 'No credit cards are issued in your country yet'}</span>
       </div>
       ${catalogCards.map(spec => {
         const held = S.creditCards.some(c => c.catalogId === spec.id);
