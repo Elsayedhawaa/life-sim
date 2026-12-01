@@ -777,7 +777,11 @@ export function restorePromotionInterviewScene(S, saved) {
   if (!pend || pend.stage !== 'interview' || !job) { if (pend && pend.stage === 'interview') st.promotion = null; return null; }
   const track = getMergedCareerTracks(S.year)[job.track];
   const nextRung = track?.rungs?.[job.level + 1];
-  if (!nextRung || nextRung.title !== pend.rungTitle) { st.promotion = null; return null; }
+  /* v420: compare by rung index, not title: an early era renames modern rungs (Data Scientist reads Statistician before 2010), so a saved interview must survive a title that differs by era. Saves from before this field fall back to the title in either era wording. */
+  const wantLevel = pend.rungLevel != null ? pend.rungLevel : null;
+  const sameRung = nextRung && (wantLevel != null ? wantLevel === job.level + 1
+    : (nextRung.title === pend.rungTitle || getMergedCareerTracks(2026)[job.track]?.rungs?.[job.level + 1]?.title === pend.rungTitle));
+  if (!sameRung) { st.promotion = null; return null; }
   return { ...buildPromotionInterviewScene(S, nextRung), key: saved.key };
 }
 
@@ -796,7 +800,7 @@ export function applyPromotion(S) {
   const bossName = boss ? boss.fullName : 'your manager';
   const track = getMergedCareerTracks(S.year)[job.track];
   const currentRung = track?.rungs?.[job.level];
-  st.promotion = { rungTitle: nextRung.title, stage: 'interview', appliedYear: S.year };
+  st.promotion = { rungTitle: nextRung.title, rungLevel: job.level + 1, stage: 'interview', appliedYear: S.year };
 
   const queued = queueScene(S, buildPromotionInterviewScene(S, nextRung));
   if (!queued) return { ok: false, msg: 'The interview could not be scheduled right now. Another scene is waiting.' };

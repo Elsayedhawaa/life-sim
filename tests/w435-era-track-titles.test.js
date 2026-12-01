@@ -15,7 +15,7 @@ const MODERN = [
   { re: /giga/i, before: 2017, why: 'giga-tourism' }
 ];
 const counts = {};
-for (const y of [1960, 1978, 1990, 1995, 1999, 2005, 2009, 2016, 2026]) {
+for (const y of [1960, 1978, 1989, 1990, 1995, 1999, 2005, 2007, 2008, 2009, 2016, 2026]) {
   const t = getMergedCareerTracks(y);
   counts[y] = Object.keys(t).length;
   for (const tr of Object.values(t)) {
@@ -42,4 +42,33 @@ for (const id of ['data_science', 'cybersecurity', 'product_design', 'product', 
 assert.equal(eraTrackTitles('data_science', 2010), null);
 assert.ok(eraTrackTitles('data_science', 2009));
 assert.ok(!getMergedCareerTracks(2007).cloud_devops_engineer && !getMergedCareerTracks(2007).mobile_app_development && getMergedCareerTracks(2009).cloud_devops_engineer, 'cloud and mobile tracks start in their year');
+/* sampled boundaries: every gate flips in exactly its year (mutation anchors) */
+const lab = (id, y) => getMergedCareerTracks(y)[id].label;
+assert.equal(lab('software', 1989), 'Systems Programming'); assert.equal(lab('software', 1990), 'Software Engineering');
+assert.equal(lab('software', 2007), 'Software Engineering'); assert.equal(lab('software', 2008), 'Software Engineering'); assert.equal(lab('software', 2009), 'Software & Cloud Engineering');
+assert.equal(lab('tech', 1989), 'Computer Programming'); assert.equal(lab('tech', 1990), 'Software / Tech');
+assert.equal(lab('analytics', 1989), 'Statistics & Management Reporting'); assert.equal(lab('analytics', 1990), 'Data Analytics / Business Intelligence');
+assert.equal(lab('data_science', 2009), 'Statistics & Applied Mathematics'); assert.equal(lab('data_science', 2010), 'Data Science / ML');
+assert.equal(lab('cybersecurity', 1999), 'Computer Security'); assert.equal(lab('cybersecurity', 2000), 'Cybersecurity');
+assert.equal(lab('product_design', 1999), 'Industrial & Product Design'); assert.equal(lab('product_design', 2000), 'Product Design (UX)');
+assert.equal(lab('product', 1999), 'Product & Brand Management'); assert.equal(lab('product', 2000), 'Product Management');
+assert.equal(lab('sovereign_pe', 1978), 'Merchant & Investment Banking'); assert.equal(lab('sovereign_pe', 1995), 'Merchant & Investment Banking'); assert.equal(lab('sovereign_pe', 2004), 'Merchant & Investment Banking'); assert.equal(lab('sovereign_pe', 2005), 'Sovereign Wealth & Private Equity');
+assert.ok(!/sovereign wealth/i.test(JSON.stringify(getMergedCareerTracks(1995).sovereign_pe)), 'no sovereign wealth wording in 1995');
+const firstYear = id => { for (let y = 1950; y <= 2026; y++) if (getMergedCareerTracks(y)[id]) return y; return null; };
+assert.equal(firstYear('cloud_devops_engineer'), 2009); assert.equal(firstYear('mobile_app_development'), 2008); assert.equal(firstYear('digital_content_creator'), 2005);
+/* a saved pending promotion interview survives an early era's renamed rung: compared by rung index */
+{
+  const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+  const { restorePromotionInterviewScene } = await import('../src/systems/careerActions.js');
+  const mkS = (pend) => { const S = createNewLifeState({ seed: 4, country: 'usa', birthYear: 1950, gender: 'm' }); ensureExtendedState(S); S.year = 1978; S.player.age = 28; S.career.employed = true; S.career.job = { track: 'data_science', level: 0, title: 'Junior Statistician', employer: 'X' }; S.career.jobActions = S.career.jobActions || {}; return [S, pend]; };
+  for (const pend of [{ rungTitle: 'Data Scientist', stage: 'interview', appliedYear: 1978 }, { rungTitle: 'Statistician', rungLevel: 1, stage: 'interview', appliedYear: 1978 }]) {
+    const [S] = mkS(pend); const { ensureJobActionState } = await import('../src/systems/careerActions.js');
+    const st = ensureJobActionState(S); st.promotion = { ...pend };
+    const scene = restorePromotionInterviewScene(S, { key: 'promotion_interview' });
+    assert.ok(scene, 'interview restored: ' + JSON.stringify(pend)); assert.ok(S.career.jobActions?.promotion || st.promotion, 'flag kept');
+  }
+  const [S2] = mkS(); const { ensureJobActionState: e2 } = await import('../src/systems/careerActions.js'); const st2 = e2(S2);
+  st2.promotion = { rungTitle: 'Statistician', rungLevel: 3, stage: 'interview', appliedYear: 1978 };
+  assert.equal(restorePromotionInterviewScene(S2, { key: 'promotion_interview' }), null, 'a different rung level still clears');
+}
 console.log('w435 ok - tracks per year', JSON.stringify(counts));
