@@ -10,8 +10,8 @@ const RULES = [
   ['.biz-workspace summary', '.biz-workspace summary{font-size:12px;font-weight:600;color:#3c5140}'],
   ['.biz-subtitle', '.biz-subtitle{font-size:12px;color:#6b6d65;margin:10px 0 16px}'],
   ['.biz-workspace .section-head .hud-pill', '.biz-workspace .section-head .hud-pill{background:none;border:0;padding:0;margin:3px 0;font-size:11px;color:#6f746c;display:block}'],
-  ['.biz-portfolio-line span', '.biz-portfolio-line span{color:#777;font-size:10px;margin-left:auto}'],
-  ['.biz-period', '.biz-period{font-size:9px;letter-spacing:.12em;color:#777c72}'],
+  ['.biz-portfolio-line span', '.biz-portfolio-line span{color:#6b6b6b;font-size:10px;margin-left:auto}'],
+  ['.biz-period', '.biz-period{font-size:9px;letter-spacing:.12em;color:#6a6f65}'],
   ['.biz-hire-quote', '.biz-hire-quote{font-size:10px;color:#70796a}']
 ];
 for (const [sel, light] of RULES) {
@@ -38,5 +38,5 @@ for (const [sel, paper] of PAPER) {
   assert.ok(r >= 4.5, sel + ' ink ' + m[1] + ' on paper ' + paper + ' is ' + r.toFixed(2) + ':1, needs 4.5');
 }
 assert.ok(css.includes('.biz-next{background:#edf2ec;border:1px solid #d8e3d5;border-radius:10px;padding:15px;margin:12px 0 18px}'), 'paper colour is what the test assumes');
-assert.ok(css.includes('.biz-next small{font-size:9px;letter-spacing:.12em;color:#687460}') && css.includes('.biz-next p{font-size:12px;color:#697266;margin:6px 0 12px}'), 'Light rules unchanged');
+assert.ok(css.includes('.biz-next small{font-size:9px;letter-spacing:.12em;color:#56624f}') && css.includes('.biz-next p{font-size:12px;color:#566052;margin:6px 0 12px}'), 'Light rules unchanged');
 console.log('w484 ok');
