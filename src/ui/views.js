@@ -122,7 +122,9 @@ import {
   V1_CREDIT_CARDS,
   V1_LOAN_PRODUCTS,
   GLOBAL_MARKET_ASSETS,
-  marketAssetName
+  marketAssetName,
+  marketAssetsFor,
+  marketPositionName
 } from '../data/megaFinanceAndMarkets.js';
 import {
   PROFESSIONAL_LICENSES,
@@ -5484,7 +5486,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Global & Regional Markets (${GLOBAL_MARKET_ASSETS.length} ETFs, Stocks, Sukuk & T-Bills)</h3>
+        <h3>Markets you can invest in (${marketAssetsFor(S).length})</h3>
         <span class="muted">Ticket: ${esc(formatMoney(investTicket, S.country, true))}</span>
       </div>
       ${S.investments.length > 0 ? `
@@ -5493,7 +5495,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
           ${S.investments.map(pos => `
             <div class="item-row">
               <div class="item-row-main">
-                <strong>${esc(pos.name)} ${pos.shariaCompliant ? '· [Sharia/Halal]' : ''}</strong>
+                <strong>${esc(marketPositionName(S, pos))} ${pos.shariaCompliant ? '· [Sharia/Halal]' : ''}</strong>
                 <span>Market Value: <strong class="mono">${esc(formatMoney(pos.valueLocal, S.country))}</strong> (Cost Basis: ${esc(formatMoney(pos.costBasisLocal, S.country))})</span>
               </div>
               <button class="btn btn-sm" data-action="sell-asset" data-id="${pos.assetId}">Sell Position</button>
@@ -5501,7 +5503,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
           `).join('')}
         </div>
       ` : ''}
-      ${GLOBAL_MARKET_ASSETS.filter(a => a.availableFrom <= S.year).map(a => `
+      ${marketAssetsFor(S).map(a => `
         <div class="item-row">
           <div class="item-row-main">
             <strong>${esc(marketAssetName(a, S.year))} ${a.shariaCompliant ? '· ✓ Sharia' : ''}</strong>

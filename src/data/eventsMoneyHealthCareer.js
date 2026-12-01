@@ -11,7 +11,7 @@ import{worldEventEffects}from'../systems/worldEvents.js';
 import{bookNarrativeLoan,narrativeLoanQuote,payNarrativeLoan}from'../systems/narrativeLoans.js';
 import {topUpPrivatePension} from '../systems/careerMarket.js';
 import {computeZakatDueLocal,payAnnualZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
-import {GLOBAL_MARKET_ASSETS} from './megaFinanceAndMarkets.js';
+import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
 import {depositToSavings,withdrawFromSavings,personalLoanGates,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
 import {recordCivilLoss} from '../systems/civilClaims.js';
 /* ============================================================================
@@ -1172,7 +1172,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
       const A = usdMonthlyPayToLocal(S.country, S.year, 5000);
       const B = usdMonthlyPayToLocal(S.country, S.year, 1000);
-      const asset=GLOBAL_MARKET_ASSETS.filter(x=>x.availableFrom<=S.year&&x.kind==='etf').sort((a,b)=>b.volatility-a.volatility)[0];
+      const asset0=marketAssetsFor(S).filter(x=>x.kind==='etf').sort((a,b)=>b.volatility-a.volatility)[0];
+      const asset=asset0?{...asset0,name:marketAssetName(asset0,S.year)}:asset0;
       return {
         key: 'ev_money_investment_tip',
         category: 'money',

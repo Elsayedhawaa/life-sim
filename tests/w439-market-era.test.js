@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { GLOBAL_MARKET_ASSETS, V1_WORLD_MARKETS, V1_CREDIT_CARDS, marketAssetName } from '../src/data/megaFinanceAndMarkets.js';
 import { CARD_TIER_FIRST, cardsOnOffer } from '../src/data/cardEra.js';
-import { investInMarketAsset } from '../src/systems/completeLifeSystems.js';
+import { renderFinanceTabHtml } from '../src/ui/views.js';
+import { marketAssetsFor, marketPositionName } from '../src/data/megaFinanceAndMarkets.js';
+import { investInMarketAsset, liquidateMarketAsset } from '../src/systems/completeLifeSystems.js';
 for (const a of GLOBAL_MARKET_ASSETS) {
   assert.ok(Number.isFinite(a.availableFrom), a.id + ': has availableFrom');
   const ys = (a.eraNames || []).map(e => e[0]); assert.deepEqual(ys, [...ys].sort((x, y) => x - y), a.id + ': eraNames sorted');
@@ -30,6 +32,22 @@ assert.ok(av('idx_islamic_world') >= 2007 && av('idx_dax40') >= 2000 && av('idx_
   S.year = 2015; const r2 = investInMarketAsset(S, 'idx_sp500', 1000); assert.ok(/VOO/.test(r2.msg), 'result uses the 2015 name: ' + r2.msg);
   S.year = 1980;
   assert.equal(investInMarketAsset(S, 'cry_btc', 1000).ok, false, 'Bitcoin not buyable in 1980'); }
+/* the real markets screen: name follows the year, holdings follow the year, assets follow the country */
+const scr = (cc, y) => { const S = createNewLifeState({ seed: 4, country: cc, birthYear: y - 30, gender: 'm' }); ensureExtendedState(S); S.year = y; S.player.age = 30; S.money.cash = 1e7; return S; };
+{ const h80 = renderFinanceTabHtml(scr('usa', 1980), { finSub: 'markets' }); assert.ok(/S&amp;P 500 US Index Fund|S&P 500 US Index Fund/.test(h80) && !/VOO|SPY/.test(h80), 'usa 1980 screen');
+  const h15 = renderFinanceTabHtml(scr('usa', 2015), { finSub: 'markets' }); assert.ok(/VOO/.test(h15), 'usa 2015 screen shows VOO');
+  const h26 = renderFinanceTabHtml(scr('usa', 2026), { finSub: 'markets' }); assert.ok(/VOO/.test(h26) && /Markets you can invest in/.test(h26)); }
+for (const cc of ['deu', 'usa']) { const h = renderFinanceTabHtml(scr(cc, 2026), { finSub: 'markets' }); assert.ok(!/Tadawul|Al Rajhi|Egyptian Treasury|Nikkei|Nifty/.test(h), cc + ' 2026 screen shows no foreign home-market asset'); }
+assert.equal(av('idx_sp500'), 1976); assert.equal(av('stk_alrajhi'), 2006);
+const ids = (cc, y) => marketAssetsFor(scr(cc, y)).map(a => a.id);
+for (const bad of ['idx_tasi', 'stk_alrajhi', 'tbill_egy', 'idx_nikkei225', 'idx_nifty50', 'idx_egx30', 'idx_dfm_emaar', 'sukuk_sovereign']) { assert.ok(!ids('deu', 2026).includes(bad), 'deu 2026 not offered ' + bad); assert.ok(!ids('usa', 2026).includes(bad), 'usa 2026 not offered ' + bad); }
+assert.ok(ids('sau', 2026).includes('idx_tasi') && ids('sau', 2026).includes('sukuk_sovereign') && ids('uae', 2026).includes('sukuk_sovereign') && ids('egy', 2026).includes('tbill_egy') && ids('deu', 2026).includes('idx_dax40'));
+for (const cc of ['usa', 'deu', 'fra', 'jpn', 'sau', 'egy', 'ind', 'gbr', 'bra']) assert.ok(ids(cc, 2026).length >= 5, cc + ' still has a market list');
+assert.equal(investInMarketAsset(scr('deu', 2026), 'idx_tasi', 1000).ok, false, 'a German player cannot buy TASI');
+{ const S = scr('usa', 1980); investInMarketAsset(S, 'idx_sp500', 1000); S.year = 2026;
+  assert.match(marketPositionName(S, S.investments[0]), /VOO/, 'holding follows the year name');
+  assert.match(renderFinanceTabHtml(S, { finSub: 'markets' }), /VOO[\s\S]*Market Value/, 'holdings row shows the era name');
+  const r = liquidateMarketAsset(S, 'idx_sp500'); assert.match(r.msg, /VOO/, 'sell message follows the year name'); }
 /* carried from w438: Infinite floor */
 assert.equal(CARD_TIER_FIRST.infinite, 2003);
 for (const cc of Object.keys(V1_CREDIT_CARDS)) for (const y of [2002]) { const S = createNewLifeState({ seed: 4, country: cc, birthYear: 1970, gender: 'm' }); ensureExtendedState(S); S.year = y; assert.ok(!cardsOnOffer(S, V1_CREDIT_CARDS).some(c => c.tier === 'infinite'), `${cc} ${y}: no Infinite`); }

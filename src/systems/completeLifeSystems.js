@@ -53,6 +53,8 @@ import {
   V1_CREDIT_CARDS,
   GLOBAL_MARKET_ASSETS,
   marketAssetName,
+  marketAssetOnOffer,
+  marketPositionName,
   REMITTANCE_CHANNELS
 } from '../data/megaFinanceAndMarkets.js';
 import {
@@ -1178,6 +1180,7 @@ export function investInMarketAsset(S, assetId, amountLocal) {
   const asset = asset0 ? { ...asset0, name: marketAssetName(asset0, S.year) } : asset0;
   if (!asset) return { ok: false, msg: 'Market instrument not found.' };
   if (S.year < asset.availableFrom) return { ok: false, msg: `${asset.name} launched in ${asset.availableFrom}.` };
+  if (!marketAssetOnOffer(asset0, S)) return { ok: false, msg: `${asset.name} is not offered where you live.` };
 
   const amt = Math.floor(Number(amountLocal) || 0);
   if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Insufficient cash.' };
@@ -1207,9 +1210,9 @@ export function liquidateMarketAsset(S, assetId) {
   if (idx < 0) return { ok: false, msg: 'Holding not found.' };
   const [pos] = S.investments.splice(idx, 1);
   const proceeds = Math.max(0, Math.round(pos.valueLocal));
-  walletMove(S, proceeds, `Sold position in ${pos.name}`, 'investment');
-  recordJournal(S, `Closed ${pos.name} position for ${formatMoney(proceeds, S.country)} (cost basis ${formatMoney(pos.costBasisLocal, S.country)}).`, 'money');
-  return { ok: true, msg: `Sold ${pos.name} for ${formatMoney(proceeds, S.country)}!` };
+  walletMove(S, proceeds, `Sold position in ${marketPositionName(S, pos)}`, 'investment');
+  recordJournal(S, `Closed ${marketPositionName(S, pos)} position for ${formatMoney(proceeds, S.country)} (cost basis ${formatMoney(pos.costBasisLocal, S.country)}).`, 'money');
+  return { ok: true, msg: `Sold ${marketPositionName(S, pos)} for ${formatMoney(proceeds, S.country)}!` };
 }
 
 /* v2.42 — international remittance makes sense only when a living parent
@@ -3047,7 +3050,7 @@ export function tickMegaSystemsMonthly(S) {
       const divCash = Math.round(pos.valueLocal * (spec.dividendPct || 0));
       pos.valueLocal = Math.max(10, Math.round(pos.valueLocal * (1 + totalRet - (spec.dividendPct || 0))));
       if (divCash > 0) {
-        walletMove(S, divCash, `Annual dividend/coupon: ${pos.name}`, 'investment');
+        walletMove(S, divCash, `Annual dividend/coupon: ${marketPositionName(S, pos)}`, 'investment');
       }
     }
 

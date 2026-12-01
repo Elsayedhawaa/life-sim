@@ -5011,7 +5011,7 @@ export const GLOBAL_MARKET_ASSETS = [
     "volatility": 0.165,
     "dividendPct": 0.034,
     "shariaCompliant": true,
-    "availableFrom": 1988
+    "availableFrom": 2006
   },
   {
     "id": "idx_dfm_emaar",
@@ -5178,4 +5178,19 @@ export function marketAssetName(a, year) {
   let n = a.name;
   for (const [y, nm] of (a.eraNames || [])) if (year >= y) n = nm;
   return n;
+}
+
+/* v424 (design call mine): who can buy what. Home-market assets are offered only in their own country (GCC sukuk and the Islamic ETF across the Gulf and Egypt);
+   widely held cross-border assets are offered everywhere. ANCHORED: Al Rajhi Bank listed on Tadawul in 2006. */
+export const MARKET_ASSET_EVERYWHERE = ['idx_sp500', 'idx_nasdaq100', 'idx_msci_world', 'reit_global', 'bond_ust10', 'cry_btc', 'cry_eth'];
+export const MARKET_ASSET_COUNTRIES = { sukuk_sovereign: ['sau', 'uae'], idx_islamic_world: ['sau', 'uae', 'egy'] };
+export function marketAssetOnOffer(a, S) {
+  if (S.year < a.availableFrom) return false;
+  if (MARKET_ASSET_EVERYWHERE.includes(a.id)) return true;
+  return (MARKET_ASSET_COUNTRIES[a.id] || [a.country]).includes(S.country);
+}
+export function marketAssetsFor(S) { return GLOBAL_MARKET_ASSETS.filter(a => marketAssetOnOffer(a, S)); }
+export function marketPositionName(S, pos) {
+  const a = GLOBAL_MARKET_ASSETS.find(x => x.id === pos.assetId);
+  return a ? marketAssetName(a, S.year) : pos.name;
 }
