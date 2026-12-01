@@ -94,7 +94,8 @@ for (const [id, pin] of PINNED) {
   const now = ratioById.get(id);
   if (now === undefined) { moved.push(`${id} is gone from the catalogue, prune it`); continue; }
   if (now <= 2 && now >= 0.5) { moved.push(`${id} is back inside the band at ${now.toFixed(2)}x, prune it from the pin list`); continue; }
-  if (now > pin * 1.05) moved.push(`${id} got worse: ${now.toFixed(2)}x, pinned ${pin.toFixed(2)}x`);
+  /* Worse means further from 1, in either direction: a ratio below 1 that climbs toward 1 is an improvement. */
+  if (Math.abs(now - 1) > Math.abs(pin - 1) * 1.05) moved.push(`${id} moved further from 1: ${now.toFixed(2)}x, pinned ${pin.toFixed(2)}x`);
 }
 assert.deepEqual(moved, [], `pinned divergences moved: ${moved.join('; ')}`);
 const alNahda = HOUSING_CATALOG.uae.find(h => h.id === 'std_uae_0');
