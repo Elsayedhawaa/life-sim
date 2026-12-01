@@ -43,7 +43,8 @@ export const BANNER_PLACES = {
   'egypt_apartment_evening_ink.jpg': ['egy'],
   'alexandria_neighborhood_ink.jpg': ['egy']
 };
-const NEUTRAL = { work: ['business_office_ink.jpg', 'career_enterprise_ink.jpg'], finance: ['finance_vault_ink.jpg'], realestate: ['architecture_studio_ink.jpg'], world: ['passport_world_ink.jpg', 'airport_departure_terminal_ink.jpg'], lifestyle: ['finance_vault_ink.jpg'], life: ['era_modern_city_ink.jpg'], people: ['era_modern_city_ink.jpg'] };
+const NEUTRAL = { work: ['business_office_ink.jpg', 'career_enterprise_ink.jpg'], finance: ['finance_vault_ink.jpg'], realestate: ['architecture_studio_ink.jpg'], world: ['passport_world_ink.jpg', 'airport_departure_terminal_ink.jpg'], lifestyle: ['finance_vault_ink.jpg'], life: ['era_modern_city_ink.jpg'], people: ['family_kinship_ink.jpg'], education: ['graduation_ceremony_ink.jpg', 'uni_campus_courtyard_ink.jpg'] };
+/* v445 (design call, mine): the country's own neighbourhood scene replaces a refused banner only on the Timeline. It used to replace it on every tab, which put the same street on Education, People and Finance. Each other tab now falls back to its own neutral picture. */
 export function bannerFitsCountry(file, country) {
   const places = BANNER_PLACES[file];
   return !places || places.includes(String(country || '').toLowerCase());
@@ -52,7 +53,7 @@ export function fitBannerToCountry(file, country, section, ownScene, rot = 0, op
   if (file === 'pilgrimage_travel.jpg' && !opts.muslim) return 'airport_departure_terminal_ink.jpg';
   if (bannerFitsCountry(file, country)) return file;
   if (file === 'era_vintage_street_ink.jpg') return opts.anyEraScene || 'career_enterprise_ink.jpg';
-  if (ownScene && bannerFitsCountry(ownScene, country)) return ownScene;
+  if (ownScene && section === 'life' && bannerFitsCountry(ownScene, country)) return ownScene;
   const pool = NEUTRAL[section] || NEUTRAL.life;
   return pool[Math.abs(rot) % pool.length];
 }

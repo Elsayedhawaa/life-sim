@@ -417,7 +417,7 @@ function pickDynamicBannerRaw(S, section = 'life', sub = '') {
     : (month >= 9 && month <= 11 ? 'autumn_park_boulevard_ink.jpg' : 'city_europe_west.jpg');
 
   const scenery=COUNTRY_SCENES[c];
-  if(scenery && ['life','people'].includes(section)) {
+  if(scenery && section==='life') {
     return Number(S.year||2000)<scenery.since?'era_vintage_street_ink.jpg':scenery.scene;
   }
   if(section==='realestate') {
@@ -474,6 +474,11 @@ function pickDynamicBannerRaw(S, section = 'life', sub = '') {
     return westPool[rot % westPool.length];
   }
 
+  if (section === 'education') {
+    /* v445 (design call, mine): Education had no pool and fell through to the regional skyline, which for most countries was swapped for the country street. */
+    return S?.education?.degrees?.length ? 'graduation_ceremony_ink.jpg' : 'uni_campus_courtyard_ink.jpg';
+  }
+
   if (section === 'people') {
     if (sub === 'marriage') {
       const mPool = ['wedding_courtship_ink.jpg', 'wedding_courtship_ink.jpg', isMenaGulf ? 'ramadan_lantern_courtyard_ink.jpg' : 'autumn_park_boulevard_ink.jpg'];
@@ -483,7 +488,7 @@ function pickDynamicBannerRaw(S, section = 'life', sub = '') {
       const chPool = ['life_stages_ink.jpg', 'family_kinship_ink.jpg', 'newborn_family_ink.jpg', 'uni_campus_courtyard_ink.jpg'];
       return chPool[rot % chPool.length];
     }
-    const pPool = ['family_kinship_ink.jpg', isMenaGulf ? 'ramadan_lantern_courtyard_ink.jpg' : 'autumn_park_boulevard_ink.jpg', c === 'egy' ? 'cairo_nile_felucca_ink.jpg' : 'life_stages_ink.jpg'];
+    const pPool = ['family_kinship_ink.jpg', isMenaGulf ? 'ramadan_lantern_courtyard_ink.jpg' : 'autumn_park_boulevard_ink.jpg', 'life_stages_ink.jpg']; /* v445 (design call, mine): People no longer borrows the Cairo skyline pictures, which Finance rotates through, so the two tabs cannot show the same photo. */
     return pPool[rot % pPool.length];
   }
 
