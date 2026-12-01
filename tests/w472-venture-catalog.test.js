@@ -50,11 +50,11 @@ console.log('w472 ok - cafe', Math.round(cafe.revenue), Math.round(cafe.cost), '
 /* data-only ventures are not wired: restaurant keeps the old revenue chain, the old price list and no catalogue card */
 {
   const { hasCatalog, WIRED_CATALOG_VENTURE_IDS } = await import('../src/systems/businessCatalog.js');
-  assert.deepEqual(WIRED_CATALOG_VENTURE_IDS, ['cafe', 'software_studio']);
-  for (const id of ['restaurant', 'bakery', 'salon', 'gym']) assert.equal(hasCatalog(id), false, id + ' not wired yet');
-  for (const id of ['cafe', 'software_studio']) assert.equal(hasCatalog(id), true);
+  assert.deepEqual(WIRED_CATALOG_VENTURE_IDS, ['cafe', 'software_studio', 'restaurant']);
+  for (const id of ['bakery', 'salon', 'gym']) assert.equal(hasCatalog(id), false, id + ' not wired yet');
+  for (const id of ['cafe', 'software_studio', 'restaurant']) assert.equal(hasCatalog(id), true);
   const { createBusiness, computeBusinessMonth } = await import('../src/systems/businessEngine.js');
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
-  createBusiness(S, 'restaurant', 'R'); const pl = computeBusinessMonth(S, S.career.businesses[0]); assert.equal(pl.items, undefined, 'restaurant settles on the old chain');
+  createBusiness(S, 'bakery', 'R'); const pl = computeBusinessMonth(S, S.career.businesses[0]); assert.equal(pl.items, undefined, 'bakery settles on the old chain');
 }

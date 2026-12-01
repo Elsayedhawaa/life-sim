@@ -389,7 +389,7 @@ export function ventureEraFactor(year = 2026) {
 }
 /* Local price of a USD 2026 catalogue figure (US prices), the game's own conversion for such figures. */
 export function catalogLocalPrice(S, usd, typeId) {
-  return typeId === 'cafe' ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year);
+  return (typeId === 'cafe' || typeId === 'restaurant') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year);
 }
 export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
