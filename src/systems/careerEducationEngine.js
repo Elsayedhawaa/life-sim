@@ -1,4 +1,5 @@
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
+import{employerFoundedYear}from'../data/employerFounded.js';
 import { worldEventEffects } from './worldEvents.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
@@ -1326,7 +1327,7 @@ export function employerCandidates(country,year,trackId,industry){
  // Exact catalog track is usable only when its occupation is the same.
  const direct=Object.prototype.hasOwnProperty.call(CAREER_TRACKS,trackId)?getEmployersFor(country,trackId):[]; /* v2.33: hasOwnProperty.call form, absent-ES2022-safe for iOS Safari <15.4 */
  const extra=(EXTRA_REAL_COMPANIES||[]).filter(c=>c.country===country&&(c.industry===sector||c.industry===trackId)&&(!c.founded||c.founded<=year)).map(c=>c.name);
- let names=[...new Set([...direct,...pool.filter(c=>(!c.founded||c.founded<=year)&&(!c.availableFrom||c.availableFrom<=year)).map(c=>c.name),...extra])].filter(n=>n&&!SLOP_COMPANY_RE.test(n)&&!/^Frontier AI Lab/i.test(n));
+ let names=[...new Set([...direct,...pool.filter(c=>(!c.founded||c.founded<=year)&&(!c.availableFrom||c.availableFrom<=year)).map(c=>c.name),...extra])].filter(n=>n&&!SLOP_COMPANY_RE.test(n)&&!/^Frontier AI Lab/i.test(n)).filter(n=>{const f=employerFoundedYear(n);return !f||f<=year;}); /* v416: neither the static lists nor the V1 pool carry an era for these firms, so a firm is offered only from its real founding year */
  if(['engineering','civil_eng','urban_masterplan','real_estate_dev'].includes(trackId))names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t/i.test(n));
  if(trackId==='prosecutor')names=names.filter(n=>/prosecut|justice|attorney|court/i.test(n));
  return names;
