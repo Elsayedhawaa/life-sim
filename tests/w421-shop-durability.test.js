@@ -43,11 +43,21 @@ const consumableNameKey = name => name.toLowerCase().split(',')[0]
   .replace(/\b(starter|pack|set|roll|bottle|box|sachet|\d+\s?(kg|g|l|ml|pcs|pack))\b/g, '')
   .replace(/\s+/g, ' ').trim();
 const lifeByProduct = {};
+const lifeByTwoWords = {};
 for (const i of SHOP_MEGA_CATALOG.filter(x => x.subcat === 'consumables' || x.consumable === true)) {
   const k = consumableNameKey(i.name);
   if (lifeByProduct[k] != null) {
     assert.equal(i.durabilityMonths, lifeByProduct[k].months,
       `"${i.name}" (${i.id}, ${i.durabilityMonths}mo) and "${lifeByProduct[k].name}" (${lifeByProduct[k].id}, ${lifeByProduct[k].months}mo) are the same product with two lifetimes`);
   } else lifeByProduct[k] = { id: i.id, name: i.name, months: i.durabilityMonths };
+  /* second, wider net: consumables sharing their first two words are the
+     same product family ("dish soap ...", "laundry detergent ...") and must
+     share one lifetime, so a differently-worded duplicate cannot slip past
+     the exact-name key above */
+  const two = i.name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
+  if (lifeByTwoWords[two] != null) {
+    assert.equal(i.durabilityMonths, lifeByTwoWords[two].months,
+      `"${i.name}" (${i.id}, ${i.durabilityMonths}mo) and "${lifeByTwoWords[two].name}" (${lifeByTwoWords[two].id}, ${lifeByTwoWords[two].months}mo) share the product family "${two}" but have two lifetimes`);
+  } else lifeByTwoWords[two] = { id: i.id, name: i.name, months: i.durabilityMonths };
 }
 console.log('w421 ok - durabilityMonths medians honest across', Object.keys(byCat).length, 'categories');
