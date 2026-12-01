@@ -1886,6 +1886,9 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .life-story .story-line:last-child { border-bottom: 0; }
 .life-story .story-why { background: none; border: 0; color: #7a6f5c; font-size: 0.85rem; cursor: pointer; padding: 0 2px; text-decoration: underline dotted; }
 .life-story .story-why:hover { color: #4c463b; }
+/* v470: the Why link kept its Light brown on the dark card (3.39:1, hover 1.79:1). Pale warm greys for Dark. */
+#app[data-theme="dark"] .life-story .story-why { color: #9e9179; }
+#app[data-theme="dark"] .life-story .story-why:hover { color: #c2b69e; }
 
 /* v3 S3 — Your world (cast row) */
 .world-cast .cast-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
