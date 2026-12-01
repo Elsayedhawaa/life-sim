@@ -4914,14 +4914,15 @@ export const V1_WORLD_MARKETS = {
 export const GLOBAL_MARKET_ASSETS = [
   {
     "id": "idx_sp500",
-    "name": "S&P 500 US Index ETF (VOO)",
+    "name": "S&P 500 US Index Fund",
     "kind": "etf",
     "country": "usa",
     "meanReturn": 0.102,
     "volatility": 0.155,
     "dividendPct": 0.015,
     "shariaCompliant": false,
-    "availableFrom": 1976
+    "availableFrom": 1976,
+    "eraNames": [[1993, "S&P 500 US Index ETF (SPY)"], [2010, "S&P 500 US Index ETF (VOO)"]]
   },
   {
     "id": "idx_nasdaq100",
@@ -4954,18 +4955,19 @@ export const GLOBAL_MARKET_ASSETS = [
     "volatility": 0.15,
     "dividendPct": 0.014,
     "shariaCompliant": true,
-    "availableFrom": 1999
+    "availableFrom": 2007
   },
   {
     "id": "idx_egx30",
-    "name": "EGX 30 Cairo Blue-Chip Fund (CIB/TMG/Fawry)",
+    "name": "CASE 30 Cairo Blue-Chip Fund (CIB/TMG)",
     "kind": "equity",
     "country": "egy",
     "meanReturn": 0.195,
     "volatility": 0.285,
     "dividendPct": 0.035,
     "shariaCompliant": false,
-    "availableFrom": 1998
+    "availableFrom": 2003,
+    "eraNames": [[2009, "EGX 30 Cairo Blue-Chip Fund (CIB/TMG)"], [2019, "EGX 30 Cairo Blue-Chip Fund (CIB/TMG/Fawry)"]]
   },
   {
     "id": "idx_egx33_sharia",
@@ -5013,14 +5015,15 @@ export const GLOBAL_MARKET_ASSETS = [
   },
   {
     "id": "idx_dfm_emaar",
-    "name": "DFM / ADX UAE Dividend Leaders (Emaar/ADNOC)",
+    "name": "DFM / ADX UAE Dividend Leaders (Emaar)",
     "kind": "equity",
     "country": "uae",
     "meanReturn": 0.098,
     "volatility": 0.18,
     "dividendPct": 0.048,
     "shariaCompliant": true,
-    "availableFrom": 2000
+    "availableFrom": 2000,
+    "eraNames": [[2017, "DFM / ADX UAE Dividend Leaders (Emaar/ADNOC)"]]
   },
   {
     "id": "sukuk_sovereign",
@@ -5064,7 +5067,7 @@ export const GLOBAL_MARKET_ASSETS = [
     "volatility": 0.135,
     "dividendPct": 0.046,
     "shariaCompliant": true,
-    "availableFrom": 1972
+    "availableFrom": 1995
   },
   {
     "id": "idx_ftse100",
@@ -5079,14 +5082,15 @@ export const GLOBAL_MARKET_ASSETS = [
   },
   {
     "id": "idx_dax40",
-    "name": "DAX 40 German Industrials ETF",
+    "name": "DAX 30 German Industrials ETF",
     "kind": "etf",
     "country": "deu",
     "meanReturn": 0.084,
     "volatility": 0.165,
     "dividendPct": 0.028,
     "shariaCompliant": false,
-    "availableFrom": 1988
+    "availableFrom": 2000,
+    "eraNames": [[2021, "DAX 40 German Industrials ETF"]]
   },
   {
     "id": "idx_nikkei225",
@@ -5097,7 +5101,7 @@ export const GLOBAL_MARKET_ASSETS = [
     "volatility": 0.18,
     "dividendPct": 0.018,
     "shariaCompliant": false,
-    "availableFrom": 1960
+    "availableFrom": 1985
   },
   {
     "id": "idx_nifty50",
@@ -5167,3 +5171,11 @@ export const REMITTANCE_CHANNELS = [
     "availableFrom": 1960
   }
 ];
+
+/* v424 (design calls mine, disclosed): the year a market asset is priced and named in. ANCHORED: SPY 1993, VOO 2010, DAX 40 rename 2021, QQQ 1999, EGX 30 name 2009, Fawry listing 2019, ADNOC listing 2017, BTC 2011, ETH 2016.
+   TUNING (safe later year): Islamic ETF 2007, DAX ETF 2000, Nikkei 225 name 1985, CASE 30 2003, global REIT 1995. eraNames lists [fromYear, name]; the base name applies before the first entry. */
+export function marketAssetName(a, year) {
+  let n = a.name;
+  for (const [y, nm] of (a.eraNames || [])) if (year >= y) n = nm;
+  return n;
+}

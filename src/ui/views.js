@@ -121,7 +121,8 @@ import {
   V1_CERTIFICATES,
   V1_CREDIT_CARDS,
   V1_LOAN_PRODUCTS,
-  GLOBAL_MARKET_ASSETS
+  GLOBAL_MARKET_ASSETS,
+  marketAssetName
 } from '../data/megaFinanceAndMarkets.js';
 import {
   PROFESSIONAL_LICENSES,
@@ -5503,7 +5504,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
       ${GLOBAL_MARKET_ASSETS.filter(a => a.availableFrom <= S.year).map(a => `
         <div class="item-row">
           <div class="item-row-main">
-            <strong>${esc(a.name)} ${a.shariaCompliant ? '· ✓ Sharia' : ''}</strong>
+            <strong>${esc(marketAssetName(a, S.year))} ${a.shariaCompliant ? '· ✓ Sharia' : ''}</strong>
             <span>Avg Return: ~${(a.meanReturn * 100).toFixed(1)}%/yr · Yield: ${((a.dividendPct || 0) * 100).toFixed(1)}% · Risk: ${a.volatility > 0.25 ? 'High' : a.volatility > 0.12 ? 'Moderate' : 'Low'}</span>
           </div>
           <button class="btn btn-sm btn-primary" data-action="buy-asset" data-id="${a.id}" data-amt="${investTicket}" ${(S.player.age >= 18 && S.money.cash >= investTicket) ? '' : 'disabled'}>
