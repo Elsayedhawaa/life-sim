@@ -5763,7 +5763,7 @@ export function renderUsedCarsHtml(S) {
       const photo = carPhotoHtml(li.car, li.manufYear);
       const seats = Number(li.car.seats) || null;
       const afford = !li.sold && S.player.age >= 18 && S.money.cash >= li.priceLocal;
-      return `<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
+      return `<div class="item-row${photo ? ' item-row-photo' : ''}" style="border-bottom:1px solid rgba(20,20,19,0.12)">
         ${photo}
         <div class="car-row-flex">
           <div class="item-row-main">
@@ -6192,7 +6192,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         const pLocal = Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult * dutyMult, 'usa', S.country, S.year));
         const down25 = Math.round(pLocal * 0.25);
         return `
-          <div class="item-row">
+          <div class="item-row${photo ? ' item-row-photo' : ''}">
             ${photo}
             <div class="car-row-flex">
               <div class="item-row-main">

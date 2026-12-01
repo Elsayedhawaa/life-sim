@@ -42,7 +42,7 @@ for (const [country, year] of [['usa', 2024], ['egy', 2024], ['gbr', 1995], ['us
   assert.ok(!noPhotoShow.includes('class="car-stage"'), `${country} ${year}: empty car-stage box on a no-photo preview`);
   assert.ok(garage.includes('Test Hatch') && !/class="grg-floor/.test(garage), 'garage bay keeps its caption and has no art floor');
   /* every showroom row names its car; photo rows keep their photo, others have no picture slot */
-  const rows = show.split('<div class="item-row">').slice(1);
+  const rows = show.split(/<div class="item-row(?: item-row-photo)?">/).slice(1);
   for (const r of rows) {
     rowsSeen++;
     assert.ok(/<strong>[^<]+ [^<]*\(/.test(r), `${country} ${year}: row has name and specs`);

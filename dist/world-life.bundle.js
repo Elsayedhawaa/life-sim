@@ -3781,7 +3781,7 @@ ${Lt({title:"Staff Loan",facts:`the staff rate is the bank's own 1-year deposit 
   </div>`}function rj(e){if(e.player.age<16)return"";let a=Cv(e);if(!a.length)return"";let t=Tv(e),o="color:#141413",r="color:#524C43";return`<div class="used-lot" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${o};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden">
     <div style="font-weight:800;${o}">Used cars this month</div>
     <div style="font-size:0.78rem;${r};margin:2px 0 10px">Cheaper than the showroom, with miles on the clock. Condition is what the breakdown odds read: a worn car fails more often. The lot changes month to month.</div>
-    ${a.map(n=>{let s=Iv(n.car,n.manufYear),l=Number(n.car.seats)||null,d=!n.sold&&e.player.age>=18&&e.money.cash>=n.priceLocal;return`<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
+    ${a.map(n=>{let s=Iv(n.car,n.manufYear),l=Number(n.car.seats)||null,d=!n.sold&&e.player.age>=18&&e.money.cash>=n.priceLocal;return`<div class="item-row${s?" item-row-photo":""}" style="border-bottom:1px solid rgba(20,20,19,0.12)">
         ${s}
         <div class="car-row-flex">
           <div class="item-row-main">
@@ -4053,7 +4053,7 @@ ${sj(e)}
       </div>
 
       ${n.slice(0,26).map(u=>{let y=Iv(u,e.year),f=e.country==="egy"&&!u.ev&&["lux","exec","sport","hyper"].includes(u.class)?1.75:1,g=Math.round(C(u.priceUsd2026*d.mult*f,"usa",e.country,e.year)),v=Math.round(g*.25);return`
-          <div class="item-row">
+          <div class="item-row${y?" item-row-photo":""}">
             ${y}
             <div class="car-row-flex">
               <div class="item-row-main">
