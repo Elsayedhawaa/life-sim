@@ -30,7 +30,7 @@ import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHou
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
 import { restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
-import { restoreKeysScene, restoreHomeScene } from '../systems/familyFortune.js';
+import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/familyFortune.js';
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
 import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually, redenominateTurkishLiraAt2005, migrateTurLiraOldUnits } from '../systems/economyEngine.js';
@@ -149,13 +149,12 @@ function migrateV245PpmRebase(S) {
     const c = prop.country || S.country;
     const area = Math.max(30, Number(prop.areaM2) || 0);
     if (!area || !(Number(prop.nativeValue) > 0)) continue;
-    const rows = NEIGHBORHOODS_BY_COUNTRY[c] || [];
-    const dMatch = rows.find(r => prop.name && r.name && prop.name.includes(r.name));
-    let ppm = dMatch?.ppm2026 || 0;
-    if (!ppm && prop.catalogId) {
-      const cat = (getHousingFor(c, S.year) || []).find(h => h.id === prop.catalogId);
-      if (cat && cat.price2026 && cat.areaM2) ppm = cat.price2026 / Math.max(30, cat.areaM2);
-    }
+    /* v456: the district figure is passed with the catalog price so a district
+       row that contradicts this home's own catalog value by more than 2x is
+       refused (see districtPpmFor). No city fallback. */
+    const cat = prop.catalogId ? (getHousingFor(c, S.year) || []).find(h => h.id === prop.catalogId) : null;
+    let ppm = districtPpmFor(c, { name: prop.name, areaM2: area, price2026: cat && cat.price2026 });
+    if (!ppm && cat && cat.price2026 && cat.areaM2) ppm = cat.price2026 / Math.max(30, cat.areaM2);
     if (!ppm) continue;
     const rebased = Math.round(eraLocalHouseCost(ppm * area, c, S.year));
     if (rebased > 0 && Math.abs(rebased - prop.nativeValue) / prop.nativeValue > 0.03) {
