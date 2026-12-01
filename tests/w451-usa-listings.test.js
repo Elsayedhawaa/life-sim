@@ -70,11 +70,16 @@ assert.ok(compoundsChecked > 100, `only ${compoundsChecked} compounds checked`);
    near its catalogue value. The ids below already diverged when this rule was written (one city fallback row
    is shared by every listing in that city, and the catalogue prices and the district table disagree); they
    are a ratchet, not an approval. A NEW offender fails this test. */
-const KNOWN_DIVERGENT = new Set(`egy:comp_egy_madinaty,egy:comp_egy_rehab,egy:comp_egy_fourteen_golf,egy:comp_egy_al_rabwa,egy:lm_mahatet_el_raml,egy:lm_fouad_street,egy:lm_saad_zaghloul,egy:lm_corniche_stanley,egy:lm_tahrir_downtown,egy:lm_heliopolis_korba,egy:lm_gleem,egy:lm_kafr_elabdo,egy:lm_sporting,egy:lm_miami,egy:lm_zamalek,egy:lm_garden_city,egy:lm_maadi_degla,egy:lm_heliopolis,egy:lm_mohandessin,egy:lm_sheikh_zayed,egy:lm_new_cairo_5th,egy:prop_11h-uptown-cairo,egy:prop_11h-helio-lake,egy:prop_11h-zamalek-gezira,egy:prop_11h-smouha-villa,egy:prop_11o-new-maadi,egy:prop_11o-zizenia,sau:std_sau_0,sau:std_sau_1,sau:std_sau_2,sau:std_sau_3,sau:comp_sau_roshn_sedra,sau:comp_sau_shams_ar_riyadh,sau:comp_sau_emaar_riyadh_gate,sau:comp_sau_nhc_riyadh_residential,sau:comp_sau_qiddiya_residences,sau:comp_sau_riyadh_kafd,sau:lm_olaya_riyadh,sau:lm_malqa_riyadh,sau:lm_shati_jeddah,sau:prop_11h-malqa,sau:prop_11h-rawdah,sau:prop_11o-sulimaniyah,uae:std_uae_2,uae:std_uae_3,uae:comp_uae_palm_jumeirah_villas,uae:comp_uae_damac_hills,uae:comp_uae_damac_lagoons,uae:comp_uae_emaar_valley_uae,uae:lm_sharjah_al_majaz,uae:prop_11h-arjan,uae:prop_11o-deira,gbr:std_gbr_0,gbr:std_gbr_2,gbr:comp_gbr_one_hyde_park,gbr:comp_gbr_chelsea_barracks,usa:std_usa_0,usa:std_usa_2,usa:comp_usa_estates_at_westwood,usa:comp_usa_the_independent,usa:comp_usa_44_east_ave,usa:comp_usa_spire_seattle,usa:lm_queens_astoria,usa:lm_austin_east,usa:lm_miami_wynwood,usa:lm_seattle_capitol_hill,usa:lm_round_rock,usa:lm_jersey_city,usa:lm_austin_south_congress,usa:lm_brooklyn_bushwick,usa:prop_11h-capitol-hill,usa:prop_11h-south-end,usa:prop_11o-lic,usa:prop_11o-coral-gables,deu:std_deu_0,deu:comp_deu_hafen_city,deu:prop_11h-ehrenfeld,can:std_can_0,can:std_can_1,can:prop_11o-beltline,sgp:std_sgp_modest,sgp:std_sgp_standard,sgp:std_sgp_upscale,tur:std_tur_modest`.split(','));
+const KNOWN_DIVERGENT = new Set(`egy:comp_egy_madinaty,egy:comp_egy_fourteen_golf,egy:comp_egy_al_rabwa,egy:lm_miami,egy:lm_agami,egy:lm_new_cairo_5th,egy:prop_11h-smouha-villa,egy:prop_11o-new-maadi,sau:std_sau_2,sau:lm_olaya_riyadh,sau:lm_malqa_riyadh,sau:lm_shati_jeddah,sau:prop_11h-malqa,uae:std_uae_2,uae:comp_uae_palm_jumeirah_villas,uae:lm_sharjah_al_majaz,usa:lm_seattle_capitol_hill,usa:prop_11h-capitol-hill,deu:prop_11h-ehrenfeld`.split(','));
+/* v456a changed the shipped rule: the district figure is used only when it agrees with the listing's
+   own catalogue within 2x, and the city fallback is gone (districtPpmFor). This audit therefore
+   measures the district row against the catalogue without any fallback: it lists the listings where
+   the two disagree by more than 2x, which is exactly where the shipped rule refuses the district
+   figure. The ratchet below is that list, so no new disagreement can appear unnoticed. */
 const catalogPpm = h => (Number(h.price2026) || 0) / Math.max(30, Number(h.areaM2) || 100);
 const districtPpm = (cc, h) => {
   const rows = NEIGHBORHOODS_BY_COUNTRY[cc] || [];
-  const match = rows.find(r => h.name && h.name.includes(r.name)) || rows.find(r => r.city === h.city);
+  const match = rows.find(r => h.name && h.name.includes(r.name));
   return match?.ppm2026 || catalogPpm(h);
 };
 const offenders = [];
