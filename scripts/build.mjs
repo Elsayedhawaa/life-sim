@@ -34,7 +34,7 @@
  * serve.py), but double-clicking index.html is now the primary way.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, existsSync, statSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, existsSync, statSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,3 +84,27 @@ writeFileSync(indexPath, index);
 const size = statSync(OUT_FILE).size;
 console.log(`Wrote ${OUT_FILE} (${(size / 1024).toFixed(1)} KB)`);
 console.log('Done. Open index.html (double-click) to play — no server needed.');
+
+// A merge or rebase that left conflict markers in a tracked file would ship
+// broken HTML or JS. Stop the build instead, so a marker can never reach a
+// screenshot, a push or a player.
+const markerLine = /^(<<<<<<<|=======|>>>>>>>)/m;
+const scanned = [];
+const walk = dir => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git') continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (/\.(html|js|mjs|css|json)$/.test(entry.name)) scanned.push(full);
+  }
+};
+for (const dir of ['src', 'tests', 'scripts', 'styles', 'dist']) {
+  try { walk(join(ROOT, dir)); } catch { }
+}
+scanned.push(indexPath);
+const marked = scanned.filter(f => markerLine.test(readFileSync(f, 'utf8')));
+if (marked.length) {
+  console.error('Conflict markers found in:');
+  for (const f of marked) console.error('  ' + f.replace(ROOT + '/', ''));
+  process.exit(1);
+}
