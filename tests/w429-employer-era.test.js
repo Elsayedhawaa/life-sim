@@ -12,6 +12,7 @@ function candidatesIn(year) {
   return all;
 }
 const modern = candidatesIn(2026);
+assert.equal(new Set(EMPLOYER_FOUNDED.map(r => r[0])).size, EMPLOYER_FOUNDED.length, 'no duplicate rows');
 const bad = [];
 for (const [name, year] of EMPLOYER_FOUNDED) {
   const shown = employerDisplayName(name, 2026);
@@ -37,6 +38,20 @@ assert.equal(employerFoundedYear('Mayo Clinic'), null, 'unlisted firms are left 
 // Egypt and GBR cases from the reviewer
 const e1978 = candidatesIn(1978);
 for (const n of ['Vodafone Egypt', 'Orange Egypt', 'Paymob', 'Bosta', 'Thndr', 'B.TECH', 'Etisalat Misr', 'Raya Holding', 'Cisco Egypt', 'Dell Egypt', 'Amazon Egypt', 'ARM', 'Deliveroo', 'Wise', 'Lloyds Banking Group', 'Sky Customer Group', 'Infosys', 'HDFC Bank', 'Costco', 'Verizon']) assert.ok(!e1978.has(n), `${n} offered in 1978`);
+// no variant of a mapped brand may inherit its parent: a 1978 or 1995 candidate that starts with a mapped name must have its own row
+{
+  const mappedNames = EMPLOYER_FOUNDED.map(([n]) => n);
+  for (const y of [1978, 1995]) {
+    for (const n of candidatesIn(y)) {
+      if (employerFoundedYear(n) != null) continue;
+      for (const m of mappedNames) {
+        if (employerFoundedYear(m) > y && (n.startsWith(m + ' ') || n.startsWith(m + ' ('))) assert.fail(`${n} offered in ${y} without its own row (starts with ${m}, ${employerFoundedYear(m)})`);
+      }
+    }
+  }
+}
+// reviewer round 2 anchors
+for (const [n, y] of Object.entries({ 'Google UK': 2003, 'Amazon (retail)': 1994, 'Carrefour Egypt': 2002, Swedbank: 2006, 'EFG Hermes': 1984, 'Cleopatra Hospital': 1984, 'Eva Pharma': 1997 })) assert.ok(employerFoundedYear(n) >= y, `anchor ${n}`);
 // Meta reads Facebook (Meta) until 2021
 assert.equal(employerDisplayName('Meta', 2015), 'Facebook (Meta)');
 assert.equal(employerDisplayName('Meta', 2022), 'Meta');

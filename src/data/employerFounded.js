@@ -93,7 +93,7 @@ export const EMPLOYER_FOUNDED = [
   ['Siemens Mobility Egypt', 2019], // real: Siemens Mobility named 2019
   ['Emaar Misr', 2005], // safe later year
   ['Dentons Egypt', 2013], // reviewer list
-  ['Carrefour Egypt', 2001], // reviewer list
+  ['Carrefour Egypt', 2002], // reviewer list
   ['HSBC Egypt', 2007], // real: renamed 2007
   ['Emirates NBD Egypt', 2013], // safe later year
   ['Mashreq Egypt', 2005], // safe later year
@@ -113,7 +113,6 @@ export const EMPLOYER_FOUNDED = [
   ['GUC (German University in Cairo)', 2003], // real
   ['BUE (British University in Egypt)', 2005], // real
   ['57357 Cancer Center', 2007], // real
-  ['Four Seasons Cairo at Nile Plaza', 2005], // safe later year
   ['The Ritz-Carlton Cairo', 2000], // safe later year
   ['Baker McKenzie Cairo', 2000], // safe later year
   ['Accenture Egypt', 2001], // real: Accenture named 2001
@@ -288,7 +287,7 @@ export const EMPLOYER_FOUNDED = [
   ['Swisscom', 1997], // real
   ['UBS', 1998], // real
   ['Adecco Switzerland', 1996], // real
-  ['Swedbank', 1992], // real
+  ['Swedbank', 2006], // real: renamed Swedbank in 2006
   ['Octapharma', 1983], // real
   ['Turkcell', 1994], // real
   ['Turkcell Global Bilgi', 2005], // safe later year
@@ -297,6 +296,31 @@ export const EMPLOYER_FOUNDED = [
   ['BİM', 1995], // real
   ['Hergüner Bilgen Özeke', 1990], // safe later year
   ['Gün + Partners', 1990], // safe later year
+  // v416 round 2: branch and variant names of a mapped brand each get their own row (no inheriting), plus reviewer-listed Egypt firms.
+  ['Google UK', 2003], // safe later year
+  ['Google KSA', 2012], // safe later year
+  ['Google UAE', 2008], // safe later year
+  ['Google Canada', 2004], // safe later year
+  ['Amazon (retail)', 1994], // real: Amazon 1994
+  ['Amazon KSA', 2019], // safe later year
+  ['Amazon Canada', 2002], // real: amazon.ca 2002
+  ['Nubank (tech)', 2013], // real: Nubank 2013
+  ['Clifford Chance', 1987], // real: merger of Coward Chance and Clifford-Turner 1987
+  ['Baker McKenzie KSA', 2010], // safe later year
+  ['Valeo Egypt', 2000], // safe later year
+  ['Valeo Cairo', 2000], // safe later year
+  ['GEMS Wellington International School', 2005], // safe later year
+  ['The English College Dubai', 2006], // safe later year
+  ['Saudi German Hospital Cairo', 2005], // safe later year
+  ['Four Seasons Riyadh', 2005], // safe later year
+  ['ADSERO', 2013], // reviewer list (about 2013)
+  ['Eva Pharma', 1997], // reviewer list
+  ['Cleopatra Hospital', 1984], // reviewer list
+  ['EFG Hermes', 1984], // reviewer list
+  ['Relia', 2010], // safe later year
+  ['Delta Customer Care', 2005], // safe later year
+  ['Alsson School', 2008], // safe later year
+  ['Shahid Law Firm', 2010], // safe later year
 ];
 const BY_NAME = new Map(EMPLOYER_FOUNDED);
 export function employerFoundedYear(name) {
