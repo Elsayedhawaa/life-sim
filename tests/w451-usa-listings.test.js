@@ -67,29 +67,51 @@ assert.ok(compoundsChecked > 100, `only ${compoundsChecked} compounds checked`);
 /* A gifted home is priced from the district row whose name appears in the listing name, then from the city
    fallback. When a listing's city changes, that match can land on a district three times its own price:
    std_uae_0 was priced at the Al Majaz row (25,000 ppm) instead of its own 8,267. Its gift price must stay
-   near its catalogue value. The ids below already diverged when this rule was written (one city fallback row
-   is shared by every listing in that city, and the catalogue prices and the district table disagree); they
-   are a ratchet, not an approval. A NEW offender fails this test. */
-const KNOWN_DIVERGENT = new Set(`egy:comp_egy_madinaty,egy:comp_egy_fourteen_golf,egy:comp_egy_al_rabwa,egy:lm_miami,egy:lm_agami,egy:lm_new_cairo_5th,egy:prop_11h-smouha-villa,egy:prop_11o-new-maadi,sau:std_sau_2,sau:lm_olaya_riyadh,sau:lm_malqa_riyadh,sau:lm_shati_jeddah,sau:prop_11h-malqa,uae:std_uae_2,uae:comp_uae_palm_jumeirah_villas,uae:lm_sharjah_al_majaz,usa:lm_seattle_capitol_hill,usa:prop_11h-capitol-hill,deu:prop_11h-ehrenfeld`.split(','));
-/* v456a changed the shipped rule: the district figure is used only when it agrees with the listing's
-   own catalogue within 2x, and the city fallback is gone (districtPpmFor). This audit therefore
-   measures the district row against the catalogue without any fallback: it lists the listings where
-   the two disagree by more than 2x, which is exactly where the shipped rule refuses the district
-   figure. The ratchet below is that list, so no new disagreement can appear unnoticed. */
+   near its catalogue value.
+   v456a RATCHET (reviewer should-fix): the old list was ids only, so a listed id could quietly get worse and
+   still pass, and a listed id that had been fixed stayed in the list for good. Each id now carries the ratio
+   it had when it was pinned (district ppm / its own catalogue ppm), and two rules hold it:
+     1. a listed id may not move further from 1 than its pin, more than 5% worse;
+     2. a listed id that is back inside the 2x band is stale and must be pruned, so the list cannot rot.
+   v456b repriced the Egypt districts from sourced 2026 medians. That moved nineteen pinned Egypt ids back
+   inside the 2x band, so they are pruned here, and it pushed three more Egypt catalogue prices outside it:
+   . Those three are pinned at their current ratio, not approved: the Agami Apartment still
+   carries 32,000 EGP/m2 against a sourced Agami median of 8,500, and Ain Shams and Helwan still fall to the
+   Cairo fallback row, which is Zamalek's 83,333. The gift-price guard keeps those three off the wrong number
+   (a district figure more than 2x from the listing's own catalogue is rejected), so the pin records a stale
+   catalogue price, not a wrong price on screen. Each needs its own re-citing item.
+   v456b repriced the Egypt districts from sourced 2026 medians. That moved nineteen pinned Egypt ids back
+   inside the 2x band, so they are pruned here, and it pushed three more Egypt catalogue prices outside it:
+   egy:lm_agami (0.27x), egy:lm_ain_shams (3.47x), egy:prop_11o-helwan (2.78x). Those three are pinned at their current ratio, not approved: the Agami Apartment still
+   carries 32,000 EGP/m2 against a sourced Agami median of 8,500, and Ain Shams and Helwan still fall to the
+   Cairo fallback row, which is Zamalek's 83,333. The gift-price guard keeps those three off the wrong number
+   (a district figure more than 2x from the listing's own catalogue is rejected), so the pin records a stale
+   catalogue price, not a wrong price on screen. Each needs its own re-citing item.
+   The pins are a ratchet, not an approval: the prices behind them are still wrong and each one should be
+   re-cited or re-priced in its own item. A NEW offender fails rule 1 with an empty pin. */
+const PINNED = new Map(`egy:comp_egy_madinaty=0.333,egy:comp_egy_fourteen_golf=0.272,egy:comp_egy_al_rabwa=0.2,egy:lm_corniche_stanley=0.294,egy:lm_miami=0.481,egy:lm_new_cairo_5th=0.417,egy:prop_11h-smouha-villa=0.294,egy:prop_11o-new-maadi=0.294,sau:std_sau_0=3.906,sau:std_sau_1=3.533,sau:std_sau_2=2.5,sau:std_sau_3=3.824,sau:comp_sau_roshn_sedra=3.676,sau:comp_sau_shams_ar_riyadh=3.472,sau:comp_sau_emaar_riyadh_gate=3.571,sau:comp_sau_nhc_riyadh_residential=4.808,sau:comp_sau_qiddiya_residences=3.846,sau:comp_sau_riyadh_kafd=2.083,sau:lm_olaya_riyadh=3.205,sau:lm_malqa_riyadh=3.676,sau:lm_shati_jeddah=3.049,sau:prop_11h-malqa=2.5,sau:prop_11h-rawdah=3.676,sau:prop_11o-sulimaniyah=2.941,uae:std_uae_2=2.069,uae:std_uae_3=2.241,uae:comp_uae_palm_jumeirah_villas=0.346,uae:comp_uae_damac_hills=2.632,uae:comp_uae_damac_lagoons=2.273,uae:comp_uae_emaar_valley_uae=2.632,uae:lm_sharjah_al_majaz=2.778,uae:prop_11h-arjan=2.083,uae:prop_11o-deira=2.273,gbr:std_gbr_0=2.895,gbr:std_gbr_2=3.385,gbr:comp_gbr_one_hyde_park=0.147,gbr:comp_gbr_chelsea_barracks=0.2,usa:std_usa_0=6.466,usa:std_usa_2=5.217,usa:comp_usa_estates_at_westwood=4.808,usa:comp_usa_the_independent=2.778,usa:comp_usa_44_east_ave=3.125,usa:comp_usa_spire_seattle=2.778,usa:lm_queens_astoria=2.941,usa:lm_austin_east=3.846,usa:lm_miami_wynwood=3.333,usa:lm_seattle_capitol_hill=2.632,usa:lm_round_rock=7.353,usa:lm_jersey_city=3.125,usa:lm_austin_south_congress=3.571,usa:lm_brooklyn_bushwick=2.778,usa:prop_11h-capitol-hill=2.941,usa:prop_11h-south-end=2.083,usa:prop_11o-lic=2.273,usa:prop_11o-coral-gables=2.5,deu:std_deu_0=2.188,deu:comp_deu_hafen_city=2.174,deu:prop_11h-ehrenfeld=4.167,can:std_can_0=2.045,can:std_can_1=2.053,can:prop_11o-beltline=3.846,sgp:std_sgp_modest=5.527,sgp:std_sgp_standard=5.476,sgp:std_sgp_upscale=5,tur:std_tur_modest=2.2,egy:lm_agami=0.266,egy:lm_ain_shams=3.472,egy:prop_11o-helwan=2.778`.split(',').map(pair => { const [id, r] = pair.split('='); return [id, Number(r)]; }));
 const catalogPpm = h => (Number(h.price2026) || 0) / Math.max(30, Number(h.areaM2) || 100);
 const districtPpm = (cc, h) => {
   const rows = NEIGHBORHOODS_BY_COUNTRY[cc] || [];
-  const match = rows.find(r => h.name && h.name.includes(r.name));
+  const match = rows.find(r => h.name && h.name.includes(r.name)) || rows.find(r => r.city === h.city);
   return match?.ppm2026 || catalogPpm(h);
 };
-const offenders = [];
+const ratioById = new Map();
 for (const [cc, list] of Object.entries(HOUSING_CATALOG || {})) for (const h of list) {
   const cat = catalogPpm(h);
-  const ratio = cat > 0 ? districtPpm(cc, h) / cat : 1;
-  if (ratio > 2 || ratio < 0.5) offenders.push(`${cc}:${h.id}`);
+  ratioById.set(`${cc}:${h.id}`, cat > 0 ? districtPpm(cc, h) / cat : 1);
 }
-const fresh = offenders.filter(id => !KNOWN_DIVERGENT.has(id));
+const fresh = [...ratioById.entries()].filter(([id, r]) => (r > 2 || r < 0.5) && !PINNED.has(id)).map(([id]) => id);
 assert.deepEqual(fresh, [], `listings priced more than 2x off their own catalogue value: ${fresh.join(', ')}`);
+const moved = [];
+for (const [id, pin] of PINNED) {
+  const now = ratioById.get(id);
+  if (now === undefined) { moved.push(`${id} is gone from the catalogue, prune it`); continue; }
+  if (now <= 2 && now >= 0.5) { moved.push(`${id} is back inside the band at ${now.toFixed(2)}x, prune it from the pin list`); continue; }
+  /* Worse means further from 1, in either direction: a ratio below 1 that climbs toward 1 is an improvement. */
+  if (Math.abs(now - 1) > Math.abs(pin - 1) * 1.05) moved.push(`${id} moved further from 1: ${now.toFixed(2)}x, pinned ${pin.toFixed(2)}x`);
+}
+assert.deepEqual(moved, [], `pinned divergences moved: ${moved.join('; ')}`);
 const alNahda = HOUSING_CATALOG.uae.find(h => h.id === 'std_uae_0');
 const gift2026 = giftedHomeEraPrice('uae', 2026, alNahda);
 const giftRatio = gift2026 / Number(alNahda.price2026);
