@@ -41,7 +41,9 @@ export const NO_CATALOG_VENTURE_IDS = [
   'accounting_firm', 'architecture_studio', 'logistics', 'software_startup', 'realestate', 'consulting',
   'bakery', 'bookstore', 'car_wash', 'pet_grooming', 'academy', 'gym_franchise', 'fruit_stall',
   'textile_workshop', 'print_shop', 'radio_repair', 'photo_studio', 'travel_agency', 'video_rental',
-  'cyber_cafe', 'mobile_shop'
+  'cyber_cafe', 'mobile_shop',
+  'tech_founder', 'enterprise_food', 'enterprise_retail', 'enterprise_pharmacy', 'enterprise_construction', 'enterprise_manufacturing',
+  'enterprise_farming', 'enterprise_logistics', 'enterprise_clinic', 'enterprise_hospitality', 'enterprise_facility', 'enterprise_education'
 ];
 
 export function getVentureCatalog(ventureId) {

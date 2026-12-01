@@ -1,9 +1,21 @@
 // w472 (v472 step 1): the product catalogue data. Nothing reads it yet; the guard keeps it consistent with the ventures it describes.
 import assert from 'node:assert/strict';
 import { VENTURE_CATALOG, NO_CATALOG_VENTURE_IDS, getVentureCatalog, hasNoCatalog, catalogBaseline } from '../src/data/ventureCatalog.js';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { listAllBusinessVentures } from '../src/systems/businessEngine.js';
 import { BUSINESS_TYPES } from '../src/data/institutions.js';
 import { EXTRA_BUSINESSES, V1_BUSINESS_TYPES } from '../src/data/megaCareerEduMedical.js';
-const ids = [...new Set([...BUSINESS_TYPES, ...EXTRA_BUSINESSES, ...V1_BUSINESS_TYPES].map(b => b.id))];
+/* The ids come from what the game actually lists (listAllBusinessVentures), across eras, so company sectors and the tech founder path are not invisible. */
+const listed = new Set();
+for (const year of [1960, 1985, 2000, 2026, 2060]) {
+  const S0 = createNewLifeState({ country: 'usa', seed: 1 }); ensureExtendedState(S0); S0.year = year; S0.player.age = 40;
+  for (const row of listAllBusinessVentures(S0)) listed.add(row.id);
+}
+const staticIds = [...new Set([...BUSINESS_TYPES, ...EXTRA_BUSINESSES, ...V1_BUSINESS_TYPES].map(b => b.id))];
+for (const id of staticIds) assert.ok(listed.has(id), 'static venture is listed: ' + id);
+const ids = [...listed];
+assert.equal(ids.length, 67, 'venture count changed: decide a catalogue or noCatalog line for the new ones, then update this count');
+for (const id of ['tech_founder', 'enterprise_food', 'enterprise_education']) assert.ok(listed.has(id), id + ' is covered by the guard');
 /* every venture has a catalogue or an explicit noCatalog entry, never both; cafe and software are catalogued */
 for (const id of ids) assert.ok(!!getVentureCatalog(id) !== hasNoCatalog(id), id + ' needs exactly one of catalogue / noCatalog');
 for (const id of ['cafe', 'software_studio']) { assert.ok(getVentureCatalog(id), id + ' catalogued'); assert.ok(!hasNoCatalog(id), id + ' not flagged'); }
