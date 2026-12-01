@@ -3524,3 +3524,10 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 #app[data-theme="dark"] .biz-alert { color: #4a2c10; }
 /* v480: the retail Product prices per-unit line is dark green (#284c39) on paper in Light; on the Dark surface it was 1.74:1. Dark gets a light green. Light unchanged. */
 #app[data-theme="dark"] .biz-area-products .biz-flat-section>div>div:first-child .muted{color:#a9dcbd}
+/* v484: Dark sweep of the business desk. These inks are fixed greys and greens chosen for the Light paper and were 1.9 to 3.9:1 on the Dark card surface (#1a1e25). One Dark rule per class; Light rules untouched. */
+#app[data-theme="dark"] .biz-workspace summary{color:#a9dcbd}
+#app[data-theme="dark"] .biz-subtitle{color:#a9afa3}
+#app[data-theme="dark"] .biz-workspace .section-head .hud-pill{color:#a9afa3}
+#app[data-theme="dark"] .biz-portfolio-line span{color:#a9afa3}
+#app[data-theme="dark"] .biz-period{color:#a9afa3}
+#app[data-theme="dark"] .biz-hire-quote{color:#a9afa3}
