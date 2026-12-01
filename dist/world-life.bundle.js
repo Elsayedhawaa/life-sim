@@ -2095,10 +2095,10 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
     ${rt(Ia(e,"people","circle"),`${I(e.country).name} \xB7 People`)}
     ${n}
     ${IU(e,d)}
-    <div class="card card-elevated">
+    
+    <section class="people-life">
       <div class="section-head">
         <h3>${Te("people",18)} People in Your Life (${d.length})</h3>
-        <span class="muted"></span>
       </div>
       ${nC(e)}
       ${d.filter(y=>y.role!=="spouse"&&y.mind?.pending).map(y=>`<div class="card"><strong>${b(y.firstName)}</strong>${WC(e,y)}</div>`).join("")}
@@ -2107,7 +2107,7 @@ ${d.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       <div class="npc-grid">
         ${d.map(y=>OU(e,y)).join("")}
       </div>
-    </div>
+    </section>
     ${DU(e,u)}
   `}function YU(e,a){let t=by(e,a);return t?t.cooldown?` (asked recently, ${t.monthsLeft} month${t.monthsLeft===1?"":"s"} to wait)`:t.high<=t.low?` (about ${h(t.high,e.country,!0)})`:` (about ${h(t.low,e.country,!0)} to ${h(t.high,e.country,!0)})`:""}function BU(e){let a=rN(e);if(!a)return"";let{f:t}=a,o=c=>b(h(Math.round(c),e.country,!0)),r=(c,u)=>`<tr><td>${c}</td><td class="mono">${o(u)}</td></tr>`,n=e.player.age,s=t.trust,l=s.released,d=[[18,"at18",.25],[21,"at21",.25],[25,"at25",.5]].map(([c,u,y])=>`${c}: ${l[u]?"paid":"due"}`).join(" \xB7 "),i=(t.grants||[]).slice(-5).reverse().map(c=>`<div class="muted" style="font-size:0.82rem">${c.year} \xB7 ${b(c.kind)} \xB7 ${o(c.amountLocal)}${c.note?" \xB7 "+b(c.note):""}</div>`).join("");return`<div class="card" id="family-ledger">
     <div class="section-head"><h3>Family fortune</h3><span class="muted mono">${b(Zt[t.tier]?.label||"")}</span></div>
