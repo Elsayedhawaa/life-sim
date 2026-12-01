@@ -38,6 +38,16 @@ for (const country of ['usa', 'egy', 'deu', 'jpn', 'gbr']) {
   const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
   assert.ok(contrast(dark.tagText, dark.bg) >= 4.5, `${country}: Dark name tags are ${contrast(dark.tagText, dark.bg).toFixed(2)}:1 against the paper`);
   assert.ok(contrast(light.tagText, light.bg) >= 4.5, `${country}: Light name tags are ${contrast(light.tagText, light.bg).toFixed(2)}:1 against the paper`);
+  /* v454 should-fix: the legend words used to be printed in the three bond colours, which were too dim on
+     the dark paper. The colour now lives in the dot and the words print in ink, so the words must clear 4.5:1
+     against the paper in both themes, and the dots must still be the three distinct tone colours. */
+  const legendWords = [...dark.svg.matchAll(/<tspan fill="(#[0-9A-Fa-f]{6})" font-weight="700">(Deep Bond|Wasta Vouch Ready|High Resentment)/g)].map(m => m[1].toUpperCase());
+  assert.equal(legendWords.length, 3, country + ': the legend lost a coloured word, got ' + JSON.stringify(legendWords));
+  for (const fill of legendWords) assert.ok(contrast(fill, dark.bg) >= 4.5, country + ': a Dark legend word is ' + contrast(fill, dark.bg).toFixed(2) + ':1 against the paper');
+  const lightWords = [...light.svg.matchAll(/<tspan fill="(#[0-9A-Fa-f]{6})" font-weight="700">(Deep Bond|Wasta Vouch Ready|High Resentment)/g)].map(m => m[1].toUpperCase());
+  for (const fill of lightWords) assert.ok(contrast(fill, light.bg) >= 4.5, country + ': a Light legend word is ' + contrast(fill, light.bg).toFixed(2) + ':1 against the paper');
+  const dots = [...dark.svg.matchAll(/<tspan fill="(#[0-9A-Fa-f]{6})">●<\/tspan>/g)].map(m => m[1].toUpperCase());
+  assert.equal(new Set(dots).size, 3, country + ': the three legend dots are no longer three distinct colours, got ' + JSON.stringify(dots));
   /* the geometry is untouched by the theme */
   const shape = s => (s.match(/<(circle|ellipse|path|rect|text)\b/g) || []).length;
   assert.equal(shape(dark.svg), shape(light.svg), `${country}: the theme changed the diagram's geometry`);

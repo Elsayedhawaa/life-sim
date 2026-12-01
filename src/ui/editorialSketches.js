@@ -281,6 +281,17 @@ export function renderSocialConstellationSvg(S, opts = {}) {
   const centerFill = dark ? '#23232E' : '#FAF6EE';
   const orbitStroke = dark ? 'rgba(255,255,255,0.16)' : 'rgba(20,20,19,0.10)';
   const frameBorder = dark ? 'rgba(255,255,255,0.18)' : 'rgba(20,20,19,0.16)';
+  /* v454 should-fix (reviewer, agreed): on the dark paper the three semantic colours were too dim to read as
+     legend words, and the filaments carried them at 0.62 opacity on top of that. Each tone now has a Dark
+     variant, the legend keeps its colour in the dot and prints the words in ink, and the filaments run at
+     0.85 in Dark. Also from this pass: the Light ring-name fill moved #7D7569 to #524C43, so the ring names
+     clear 4.5:1 on the parchment instead of sitting at 3.9:1. */
+  const tone = {
+    bond: dark ? '#5FCF9B' : '#186A47',
+    wasta: dark ? '#E0AE5A' : '#A97115',
+    resent: dark ? '#F08A7C' : '#B42318',
+    neutral: dark ? '#C7BEAC' : '#524C43',
+  };
   /* v368 — phone-first geometry. The diagram used to be drawn on an 840x304
      canvas that the stylesheet squeezed into a 390px column: every node
      portrait came out around 7px wide and the name tags around 3px, so on
@@ -365,12 +376,12 @@ export function renderSocialConstellationSvg(S, opts = {}) {
         const res = nd.p.rel?.resentment ?? 0;
         const hasOpenPromise = (nd.p.rel?.promises || []).some(pr => pr.status === 'open');
         const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeLocal || 0) > 0;
-        const stroke = res >= 40 ? '#B42318' : canWasta ? '#A97115' : aff >= 70 ? '#186A47' : '#524C43';
+        const stroke = res >= 40 ? tone.resent : canWasta ? tone.wasta : aff >= 70 ? tone.bond : tone.neutral;
         const sw = (1.0 + (aff / 100) * 1.8).toFixed(2);
         const mx = (cx + nd.x) / 2;
         const my = (cy + nd.y) / 2 - 14;
         return `
-          <path d="M${cx},${cy} Q${mx.toFixed(1)},${my.toFixed(1)} ${nd.x.toFixed(1)},${nd.y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="0.62" ${hasOpenPromise ? 'stroke-dasharray="4 2"' : ''}/>
+          <path d="M${cx},${cy} Q${mx.toFixed(1)},${my.toFixed(1)} ${nd.x.toFixed(1)},${nd.y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="${dark ? '0.85' : '0.62'}" ${hasOpenPromise ? 'stroke-dasharray="4 2"' : ''}/>
         `;
       }).join('')}
 
@@ -384,7 +395,7 @@ export function renderSocialConstellationSvg(S, opts = {}) {
         const aff = Math.round(nd.p.rel?.affection ?? 60);
         const res = nd.p.rel?.resentment ?? 0;
         const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeLocal || 0) > 0;
-        const ringCol = res >= 40 ? '#B42318' : canWasta ? '#A97115' : aff >= 70 ? '#186A47' : '#1D3557';
+        const ringCol = res >= 40 ? tone.resent : canWasta ? tone.wasta : aff >= 70 ? tone.bond : (dark ? '#8FA8D8' : '#1D3557');
         const pImg = resolveInkPortraitFile(nd.p);
         const lx = tagX(nd.x).toFixed(1);
         return `
@@ -400,8 +411,8 @@ export function renderSocialConstellationSvg(S, opts = {}) {
 
       <!-- Legend -->
       <g transform="translate(14, 32)" font-family="JetBrains Mono, monospace" font-size="8" fill="${inkSoft}">
-        <text x="0" y="0">● <tspan fill="#186A47" font-weight="700">Deep Bond (70%+)</tspan>    ● <tspan fill="#A97115" font-weight="700">Wasta Vouch Ready</tspan></text>
-        <text x="0" y="13">● <tspan fill="#B42318" font-weight="700">High Resentment</tspan>    ╌╌ Open Promise</text>
+        <text x="0" y="0"><tspan fill="${tone.bond}">●</tspan> <tspan fill="${ink}" font-weight="700">Deep Bond (70%+)</tspan>    <tspan fill="${tone.wasta}">●</tspan> <tspan fill="${ink}" font-weight="700">Wasta Vouch Ready</tspan></text>
+        <text x="0" y="13"><tspan fill="${tone.resent}">●</tspan> <tspan fill="${ink}" font-weight="700">High Resentment</tspan>    <tspan fill="${inkSoft}">╌╌ Open Promise</tspan></text>
       </g>
     </svg>
   `;
