@@ -3,7 +3,7 @@
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
-import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel } from '../systems/propertyDev.js';
+import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
@@ -108,8 +108,12 @@ export function renderDevelopSubtabHtml(S) {
   const size = Number(form.size) > 0 ? Number(form.size) : 600;
   const floors = Number(form.floors) > 0 ? Number(form.floors) : 5;
   const land = market ? plotPrice(market, size) : null;
-  const build = market ? buildCostTotal(market, size, floors) : null;
-  const construction = market ? constructionFor(market) : null;
+  /* one year for the whole card: the build is priced in the year being played, the same year the grade row below quotes */
+  const build = market ? buildCostTotal(market, size, floors, null, S.country || 'egy', S.year) : null;
+  /* v498 — the build is priced on the grade band, the same row the plot purchase and the project record charge, so this
+     card can no longer quote 15,000 a m² while the project is charged 9,850. */
+  const grade = market ? buildKindCost(null, 'apartments', S.country || 'egy', S.year) : null;
+  const construction = market ? (grade || constructionFor(market)) : null;
 
   /* Three ways this card can read: a price, a market that refuses in words, or no land figure at all. */
   let buy;
@@ -140,6 +144,15 @@ export function renderDevelopSubtabHtml(S) {
           <button class="btn btn-primary btn-sm" data-action="dev-buy-plot">Buy plot</button>
         </div>
         <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm${construction.range ? ` (band ${money(S, construction.range.low)} to ${money(S, construction.range.high)})` : ''}, paid 10% on start and the rest in monthly instalments.</p>
+        ${(() => {
+          /* v498 — one source: the margin printed here is the one this plot's land, this grade of build and this city's
+             sale price produce, worked on the framework's own soft-cost and finance assumptions. */
+          const sm = market ? siteMargin({ district: null, sizeSqm: size, floors, country: S.country || 'egy', era: S.year, cityId: city }, market, floors, 'apartments') : null;
+          if (!sm) return '';
+          return sm.marginPct == null
+            ? `<p class="muted">Margin: cannot be worked out here, because ${esc(sm.reason)} for ${esc(city)}. No figure is shown rather than one from another base.</p>`
+            : `<p class="muted">Margin on these figures: <strong>${sm.marginPct}%</strong>. Land ${esc(money(S, sm.landPerPlotSqm))} a plot m² over ${sm.floors} floors is ${esc(money(S, sm.landPerBuildable))} a buildable m², build ${esc(money(S, sm.buildPerSqm))} a m², sale ${esc(money(S, sm.salePerSqm))} a m² on the city new-build index; soft costs ${esc(money(S, sm.soft))} and finance ${esc(money(S, sm.finance))} a m² come off on top, on the framework's assumptions.</p>`;
+        })()}
       </div>`;
   } else {
     buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No sourced prices for ${esc(getCountry(S.country).name)} in ${esc(S.year)}, so a project cannot be priced here.</p></div>`;
