@@ -13,6 +13,10 @@ export const BACKUP_KEYS = ['world_life_2_save_backup_1', 'world_life_2_save_bac
 /* what the page can tell the player right now */
 const status = { load: 'none', reason: '', writeError: null, persisted: null, lastSavedAt: null, importedAt: null };
 export function getSaveStatus() { return status; }
+/* the page registers one listener so a change in the write state is shown the moment it happens */
+let listener = null;
+export function onSaveStatusChange(fn) { listener = fn; }
+function notify() { try { if (listener) listener(); } catch (_) {} }
 export function resetSaveStatus() { Object.assign(status, { load: 'none', reason: '', writeError: null, persisted: null, lastSavedAt: null, importedAt: null }); }
 
 export function describeError(e) {
@@ -68,13 +72,15 @@ export function writeSave(storage, S) {
     if (prior) {
       const m = /"seed"\s*:\s*(\d+)/.exec(prior.slice(0, 400));
       if (!m || Number(m[1]) !== Number(S && S.seed)) {
-        if (!backupCurrent(storage)) return false;
+        if (!backupCurrent(storage)) { notify(); return false; }
       }
     }
     storage.setItem(SAVE_KEY, JSON.stringify(S));
+    const hadError = !!status.writeError;
     status.writeError = null; status.lastSavedAt = Date.now();
+    if (hadError) notify();
     return true;
-  } catch (e) { status.writeError = describeError(e); return false; }
+  } catch (e) { status.writeError = describeError(e); notify(); return false; }
 }
 
 /* Ask the browser to keep this site's storage. Resolves to true, false or null (not supported). */

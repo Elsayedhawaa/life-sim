@@ -1,20 +1,21 @@
 /* v530 — the save notice and the Save & export panel. Drawn into #save-notice, outside the app root, so it shows on the
    new-life screen, over a dead life, and after any re-render. It listens for data-save="..." buttons only. */
-import { getSaveStatus, exportText, exportName, importText, requestPersistence, backupCurrent, UNREADABLE_KEY } from '../core/saveSafety.js';
+import { onSaveStatusChange, getSaveStatus, exportText, exportName, importText, requestPersistence, backupCurrent, UNREADABLE_KEY } from '../core/saveSafety.js';
 
 let panelOpen = false, note = '', noteBad = false, pasteBox = false, getState = () => null;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cap = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 const store = () => { try { return localStorage; } catch (_) { return null; } };
 
 export function saveNoticeHtml() {
   const st = getSaveStatus();
   let banner = '';
   if (st.load === 'unreadable') banner = `<div class="save-banner bad" role="alert"><strong>Your life could not be opened, it is still stored.</strong> Reason: ${esc(st.reason)}. Nothing was deleted and starting a new life will not erase it: the stored text is kept in this browser. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
-  else if (st.load === 'blocked') banner = `<div class="save-banner bad" role="alert"><strong>This browser will not let the game look for your life.</strong> ${esc(st.reason)}. It cannot keep a life here. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
-  else if (st.writeError) banner = `<div class="save-banner bad" role="alert"><strong>This browser is not keeping your game.</strong> ${esc(st.writeError)}. Export your life now so it is not lost. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
+  else if (st.load === 'blocked') banner = `<div class="save-banner bad" role="alert"><strong>This browser will not let this page look for your life.</strong> ${esc(st.reason)}. It cannot keep a life here. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
+  else if (st.writeError) banner = `<div class="save-banner bad" role="alert"><strong>This browser is not keeping your life.</strong> ${esc(cap(st.writeError))}. Export your life now so it is not lost. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
   let panel = '';
   if (panelOpen) {
-    const keep = st.persisted === true ? 'This browser has agreed to keep this game\'s storage.' : st.persisted === false ? 'This browser did not agree to keep this game\'s storage, so it may clear it. An exported file is the safe copy.' : 'This browser does not say whether it will keep this game\'s storage. An exported file is the safe copy.';
+    const keep = st.persisted === true ? 'This browser has agreed to keep this site\'s storage.' : st.persisted === false ? 'This browser did not agree to keep this site\'s storage, so it may clear it. An exported file is the safe copy.' : 'This browser does not say whether it will keep this site\'s storage. An exported file is the safe copy.';
     const saved = st.lastSavedAt ? 'Last saved ' + new Date(st.lastSavedAt).toLocaleTimeString() + '.' : 'Not saved yet in this visit.';
     panel = `<div class="save-panel" role="dialog" aria-label="Save and export"><div class="save-card">
       <h3>Save &amp; export</h3>
@@ -43,6 +44,7 @@ function afterImport(r) {
 
 export function initSaveUi(getS) {
   getState = getS || getState;
+  onSaveStatusChange(renderSaveNotice);
   renderSaveNotice();
   requestPersistence().then(() => { if (panelOpen) renderSaveNotice(); });
   document.addEventListener('click', e => {
