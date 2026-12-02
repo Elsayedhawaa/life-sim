@@ -599,26 +599,32 @@ function landCard(S, biz) {
     /* At 390 the widest label plus two figures and the Build button do not fit on one line, so the mixed kind gets
        its short name in this row only: "Shops + flats". The long name stays in the tap and everywhere else. */
     const rowLabel = k => (k.id === 'mixed' ? 'Shops + flats' : k.label);
+    const lines = [];
+    const blockedLines = [];
     const kinds = BUILD_KINDS.map(k => {
       const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year);
-      if (blocker) { blocked.push({ label: k.label, text: blocker }); return ''; }
+      if (blocker) { blockedLines.push({ label: rowLabel(k), text: blocker }); return ''; }
       const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
       const total = build + (Number(p.landCost) || 0);
       const short = total - held;
       const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
-      notes.push({ label: k.label, text: `${money(S, biz, p.landCost)} land + ${money(S, biz, build)} build${smaller ? ` · ${smaller.text}` : ''}` });
-      /* A supermarket is two sourced components, a shell and a fit-out, so both are printed with their own source and
-         date rather than one blended figure nobody can check. */
-      /* The margin this plot's own land, build and sale produce, from one source, so the figure the card shows is the
-         figure the project will be charged and the units will sell for. */
+      /* One line a kind in the tap: the kind, its margin and the total, which is the number a player acts on. The
+         land-plus-build split, the per-sqm arithmetic and the sources are one tap deeper, inside the line. */
       const sm = siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
-      notes.push({ label: k.label + ' margin', text: sm.marginPct == null
-        ? `Cannot be worked out here: ${sm.reason} for ${district || p.city || 'this city'}, so no margin is shown rather than one from another base.`
-        : `${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row: land ${sm.landPerPlotSqm.toLocaleString('en-US')} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, build ${sm.buildPerSqm.toLocaleString('en-US')} a m², sale ${sm.salePerSqm.toLocaleString('en-US')} a m²${sm.base === 'district' ? ', the district\'s own published street asks' : ', the city new-build index'}.` });
       const costRow = buildKindCost(district, k.id, S.country || 'egy', S.year);
-      if (costRow && costRow.components) {
-        notes.push({ label: k.label + ' cost', text: costRow.components.map(c => `${c.name}: ${c.low.toLocaleString('en-US')}-${c.high.toLocaleString('en-US')} EGP/m² (${c.source}, ${c.date})`).join(' · ') + `. Both scaled to ${S.year} money.` });
-      }
+      const marginCell = sm.marginPct == null ? `<span class="muted">no margin</span>` : `<strong>${sm.marginPct}%</strong>`;
+      const arithmetic = sm.marginPct == null
+        ? `<p class="muted">No margin is shown because ${esc(sm.reason)} for ${esc(district || p.city || 'this city')}. The figures here are this plot's own, and the missing piece is named rather than filled with a figure from another base.</p>`
+        : `<p class="muted">${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row. Land ${esc(money(S, biz, sm.landPerPlotSqm))} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, over ${sm.floors} floors that is ${esc(money(S, biz, sm.landPerBuildable))} a buildable m². Build ${esc(money(S, biz, sm.buildPerSqm))} a m². Sale ${esc(money(S, biz, sm.salePerSqm))} a m², ${sm.base === 'district' ? "the district's own published street asks" : 'the city new-build index'}. Soft costs ${esc(money(S, biz, sm.soft))} and finance ${esc(money(S, biz, sm.finance))} a m² come off on top, on the framework's assumptions: soft costs are 8% of revenue, finance is 22% a year over 30 months on land plus 60% of build.</p>`;
+      const components = costRow && costRow.components
+        ? `<p class="muted">${costRow.components.map(c => `${esc(c.name)}: ${c.low.toLocaleString('en-US')}-${c.high.toLocaleString('en-US')} EGP/m² (${esc(c.source)}, ${esc(c.date)})`).join(' · ')}. Both scaled to ${esc(String(S.year))} money.</p>`
+        : '';
+      lines.push(`<details class="why" style="border-bottom:1px solid #EDE7DA">
+        <summary style="padding:4px 0"><span style="display:flex;justify-content:space-between;gap:8px"><span>${esc(rowLabel(k))} · ${marginCell}</span><span class="mono">${esc(rowMoney(total))}${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span></span></summary>
+        <p class="muted">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build${smaller ? ` · ${esc(smaller.text)}` : ''}</p>
+        ${arithmetic}
+        ${components}
+      </details>`);
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
         <span style="font-size:11px;white-space:nowrap">${esc(rowLabel(k))} · <strong class="mono">${esc(rowMoney(total))}</strong>${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span>
         <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}" ${short > 0 ? 'disabled' : ''}>Build</button>
@@ -627,9 +633,10 @@ function landCard(S, biz) {
     const unbuildable = blocked.length ? `<p class="muted" style="font-size:11px">${blocked.length} kind${blocked.length === 1 ? '' : 's'} cannot be priced here · see why below</p>` : '';
     /* Only in the dead state: four rows that say "short" with a dead button need the next move on the face of the card. */
     const emptyNote = held <= 0 ? `<p class="muted" style="font-size:11px">The company holds 0. Move money in from your own cash, under the company card above, and the kinds it can pay for come alive.</p>` : '';
-    const kindReasons = `<details class="why"><summary>Land plus build, what cannot be priced, and what would fit</summary>
-      ${notes.map(n => `<p class="muted"><strong>${esc(n.label)}</strong>: ${esc(n.text)}</p>`).join('')}
-      ${blocked.map(b => `<p class="muted"><strong>${esc(b.label)}</strong>: ${esc(b.text)}</p>`).join('')}
+    const kindReasons = `<details class="why"><summary>What each kind makes here, and what cannot be priced</summary>
+      ${lines.join('')}
+      ${blockedLines.length ? `<p class="muted" style="margin-top:6px;font-size:11px;font-weight:800;letter-spacing:0.08em;color:#7D7569">WHAT CANNOT BE PRICED HERE</p>
+      ${blockedLines.map(b => `<p class="muted" style="margin:2px 0"><strong>${esc(b.label)}</strong>: ${esc(b.text)}</p>`).join('')}` : ''}
       ${held <= 0 ? `<p class="muted">The company account is empty, so nothing can be built from it. Move money in from your own cash under the company card above, then the kinds it can pay for come alive.</p>` : ''}
       ${held > 0 && held < (funds) ? `<p class="muted">The company holds ${esc(money(S, biz, held))} and you hold ${esc(money(S, biz, funds - held))} outside it. Moving money in makes the bigger kinds reachable.</p>` : ''}
     </details>`;
