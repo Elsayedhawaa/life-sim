@@ -1345,7 +1345,7 @@ function renderStakesDashboardHtml(S) {
             <div style="font-size:0.85rem;padding:4px 0;border-top:1px dashed var(--line-soft)">
               <div><strong>${esc(s.title)}</strong></div>
               <div>${esc(s.detail)}</div>
-              <div class="muted" style="font-size:0.82rem">If it goes wrong: ${esc(s.consequence)}</div>
+              ${s.consequence ? `<div class="muted" style="font-size:0.82rem">If it goes wrong: ${esc(s.consequence)}</div>` : ''}
             </div>
           `).join('')}
         </div>

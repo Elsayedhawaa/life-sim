@@ -519,6 +519,7 @@ export function getProgress(S) {
    ========================================================================== */
 
 const DEBT_CHAIN = 'Miss one payment and there is a late fee and your credit score drops. Miss twice and the bank warns you. Miss three times and the bank can repossess what the loan bought. Or foreclose on a home.';
+import { businessRunway } from './businessGrowth.js';
 const BUSINESS_CLOSURE = 'A business that keeps missing payments is closed after 3 missed payments and sold off for half of what you put into it.';
 const BUSINESS_CLOSURE_LOSSES = 'A business that keeps losing money closes once its own capital is used up, and is sold off for half of the capital it had left. Your personal cash does not count unless you put it into the business.';
 
@@ -634,13 +635,16 @@ export function computeStakes(S) {
     const misses = Number(biz.misses) || 0;
     if (losing <= 0 && misses <= 0) continue;
     const atRisk = losing >= 2 || misses > 0;
+    /* v532 — one line with this business's own numbers and its own deadline, never the same rule paragraph under every item:
+       the months come from businessRunway, the same function the business card and the closure notice read. */
+    const rw = businessRunway(S, biz);
     stakes.push({
       section: 'Business',
-      title: losing > 0
-        ? `${biz.name} has lost money for ${losing} month${losing > 1 ? 's' : ''}${misses > 0 ? ` and missed ${misses} payment${misses > 1 ? 's' : ''}` : ''}`
-        : `${biz.name} has missed ${misses} payment${misses > 1 ? 's' : ''}`,
-      detail: atRisk ? 'This business is at risk of closing.' : 'Losing money, watch it before the losses pile up.',
-      consequence: misses > 0 ? BUSINESS_CLOSURE : atRisk ? BUSINESS_CLOSURE_LOSSES : 'If the losses continue, the business capital runs down and the business closes when it is gone.'
+      title: `${biz.name} loses ${moneyFmt(rw.lossPerMonth || Math.abs(rw.lastNet || 0))} a month${misses > 0 ? ` and has missed ${misses} payment${misses > 1 ? 's' : ''}` : ''}`,
+      detail: rw.months === null
+        ? `No countdown: it made money last month.`
+        : `${rw.months} month${rw.months === 1 ? '' : 's'} of capital left at that loss.`,
+      consequence: ''
     });
   }
 
