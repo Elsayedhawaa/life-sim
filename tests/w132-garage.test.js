@@ -27,7 +27,7 @@ const carB = { id: 'car2', catalogId: 'x2', name: 'BMW 3 Series (Sport (1.35×))
   assert.ok(html.includes('2 cars'), 'count');
   assert.equal((html.match(/<figure class="grg-bay">/g) || []).length, 2, 'two bays');
   assert.ok(html.includes('White Toyota Corolla (Base (1×))'), 'first plate');
-  assert.ok(html.includes('2023 · Base (1×) · Condition 96%'), 'recorded facts on the first bay');
+  assert.ok(html.includes('2023 · standard trim · Condition 96%'), 'recorded facts on the first bay, trim said in plain words');
   assert.ok(html.includes('Drove out of the showroom in a White Toyota Corolla (Base (1×)) (28,240 EUR).'), 'verbatim first line');
   assert.ok(html.includes('Drove out of the showroom in a Midnight Blue BMW 3 Series (Sport (1.35×)) (46,800 EUR).'), 'verbatim second line');
   assert.ok((html.match(/data-action="sell-car"/g) || []).length === 2, 'sell button per bay');
