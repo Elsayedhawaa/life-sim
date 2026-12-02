@@ -137,7 +137,7 @@ function growBlock(S, u, biz) {
   const c = growCandidates(S, u);
   if (!c.length) return '';
   const pvs = c.slice(0, 3).map(n => ({ n, pv: growPreview(S, u, n) }));
-  const rows = pvs.map(({ n, pv }) => `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant, makes ${pv.area} m²</span><button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in</button></div>`).join('');
+  const rows = pvs.map(({ n, pv }) => `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant, makes <span style="white-space:nowrap">${pv.area} m²</span></span><button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in</button></div>`).join('');
   const figs = pvs.map(({ n, pv }) => `<p class="muted" style="margin:2px 0">Unit ${esc(String(n.number))}: rent given up +${bare(pv.rentAdded)}, gear ${bare(pv.gearCost)}, rota ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people (an estimate)</p>`).join('');
   return `<div style="margin:4px 0">${rows}
     <details class="why"><summary>How taking a unit in works</summary>
