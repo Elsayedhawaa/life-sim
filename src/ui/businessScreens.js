@@ -24,9 +24,11 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export function businessStatusWord(S, biz) {
   if (!biz) return '';
   if (biz.dead) return 'Closed';
-  if (!biz.lastPL) return 'New';
-  /* The word follows the figure beside it, so the row can never say profitable over a loss. */
-  return businessLastMonthNet(S, biz).net < 0 ? 'Losing' : 'Profitable';
+  /* The word comes from the same figure printed beside it: businessTotals, the whole business including every branch.
+     A profitable parent with a losing branch reads Losing, because the money on the row reads a loss. */
+  const t = businessTotals(S, biz);
+  if (!t.hasPL) return 'New';
+  return t.net < 0 ? 'Losing' : 'Profitable';
 }
 
 /* Months of money left, and only when it is short enough to act on. */
