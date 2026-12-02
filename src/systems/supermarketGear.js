@@ -49,7 +49,7 @@ export function gearQuote(S, biz, type, tierId, quantity) {
   const q = equipmentQuote(base, type, tierId, quantity);
   if (!q) return null;
   const sp = sourcedGearPrice(type, country);
-  if (!sp) return { ...q, sourced: false, note: UNSOURCED_GEAR[type] || 'No dated price found for this kind: this is the game\'s own estimate, not a quote.' };
+  if (!sp) return { ...q, sourced: false, note: UNSOURCED_GEAR[type] || 'No dated price found for this kind: this is an estimate, not a quote.' };
   const f = (wageFactor(country, Number(S?.year) || 2026) || 1) / (wageFactor(country, 2026) || 1);
   const tier = ASSET_TIERS[tierId] || ASSET_TIERS.standard;
   const unit = Math.round(sp.perUnit2026 * f * tier.price);
