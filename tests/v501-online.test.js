@@ -1,0 +1,17 @@
+import { onlineMonth, onlineShareFor, ONLINE_COURIER, ONLINE_BIKE, ONLINE_APP } from '../src/data/supermarketOnline.js';
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
+ok(onlineShareFor(2024) === null, 'no share before the source year');
+ok(Math.abs(onlineShareFor(2025) - 0.02) < 1e-9, '2025 share is the sourced 2%');
+ok(onlineShareFor(2060) === 0.12, 'share is capped at the UAE share');
+ok(ONLINE_COURIER.monthly === 8320 && ONLINE_COURIER.ordersPerMonth === 416, 'courier arithmetic');
+const sorted = [...ONLINE_BIKE.prices].sort((a, b) => a - b);
+ok(Math.round((sorted[3] + sorted[4]) / 2) === ONLINE_BIKE.value, 'bike value is the median of the listed prices');
+ok(ONLINE_APP.tiers.filter(t => t.fits).length === 1, 'one app package fits a supermarket');
+ok(onlineMonth({ turnoverMonthly: 1e6, marginPct: 0.2, year: 2024 }) === null, 'no online month before 2025');
+const m = onlineMonth({ turnoverMonthly: 8e6, marginPct: 0.2, year: 2026, couriersOwned: 0, monthsLive: 0 });
+ok(m.couriers === m.couriersNeeded && m.couriers >= 1, 'couriers follow orders');
+const c = onlineMonth({ turnoverMonthly: 8e6, marginPct: 0.2, year: 2026, couriersOwned: 0, bikesAffordable: 0 });
+ok(c.capped && c.orders === 0 && c.net <= 0, 'no bike, no orders served');
+ok(Math.abs(m.net - (m.gross + m.fees - m.courierCost - m.maintenance)) < 1e-6, 'net adds up');
+console.log(fails ? fails + ' failure(s)' : 'v501 online ok');
+process.exit(fails ? 1 : 0);

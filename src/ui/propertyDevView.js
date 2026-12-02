@@ -9,6 +9,8 @@ import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, sup
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
+import { onlineProjection, onlineMoneyFactor } from '../systems/supermarketBusiness.js';
+import { ONLINE_SHARE, ONLINE_ACCURACY, ONLINE_BASKET, ONLINE_APP, ONLINE_COURIER, ONLINE_BIKE, ONLINE_FEE, onlineShareFor } from '../data/supermarketOnline.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -32,6 +34,35 @@ export function devQuoteText(S, market, sizeSqm, floors) {
 /* v498 — a supermarket floor the player runs: the staffing in numbers, the wage bill beside the rent the floor gives
    up, who is on the payroll, and the hire button for each post still short. Every figure is counted from the floor's
    own staff records; the wage is the game's own role wage for the country. */
+
+/* v501 — the online channel: one line on the face, the sources and the modelled parts behind one tap. */
+function onlineBlock(S, u, biz) {
+  const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
+  if ((u.country || S.country) !== 'egy') return '';
+  const share = onlineShareFor(S.year);
+  if (share == null) return `<p class="muted" style="margin:4px 0">Online orders: no source puts a figure on online grocery before ${ONLINE_SHARE.baseYear}, so there is no ordering app in ${esc(String(S.year))}.</p>`;
+  const f = onlineMoneyFactor(S, u);
+  const proj = onlineProjection(S, u, biz);
+  const full = ONLINE_APP.tiers.find(t => t.fits);
+  const appCost = Math.round(full.cost * f);
+  const on = biz.online;
+  const face = on
+    ? `Online: ${on.last ? `${on.last.orders} orders, ${on.last.couriers} courier${on.last.couriers === 1 ? '' : 's'}, ${bare(on.last.net)} last month` : `live, first month not run yet`} <span class="muted">(modelled)</span>`
+    : `Online: ordering app ${bare(appCost)}, about ${bare(Math.round(proj.net))} a month once couriers are paid <span class="muted">(modelled)</span>`;
+  const detail = `<details class="why"><summary>Where the online figures come from</summary>
+      <p class="muted" style="margin:2px 0">Share: ${(share * 100).toFixed(1)}% of this floor's turnover is ordered online in ${esc(String(S.year))}. Egypt was about ${(ONLINE_SHARE.base * 100)}% in ${ONLINE_SHARE.baseYear} (${esc(ONLINE_SHARE.source)}). Modelled: the source's 28% yearly growth is a three-country figure, applied to Egypt and stopped at ${(ONLINE_SHARE.cap * 100)}%, the UAE share in the same report.</p>
+      <p class="muted" style="margin:2px 0">Orders arrive complete ${(ONLINE_ACCURACY.value * 100)}% of the time, the median of the supermarkets' own apps (${esc(ONLINE_ACCURACY.rows)}; ${esc(ONLINE_ACCURACY.source)}). Basket ${bare(Math.round(ONLINE_BASKET.value * f))}, the midpoint of ${ONLINE_BASKET.low}-${ONLINE_BASKET.high} (${esc(ONLINE_BASKET.source)}; modelled to this floor).</p>
+      <p class="muted" style="margin:2px 0">App: the full package, ${bare(appCost)}, for unlimited products with a year of upkeep, then ${bare(Math.round(ONLINE_APP.maintenanceMonthly * f))} a month (${esc(ONLINE_APP.source)}). The 120,000 and 180,000 packages list 10-20 and 50-100 products, which cannot carry a supermarket's range.</p>
+      <p class="muted" style="margin:2px 0">Couriers: ${bare(Math.round(ONLINE_COURIER.monthly * f))} a month each, ${ONLINE_COURIER.hourly} an hour for ${ONLINE_COURIER.hoursPerDay} hours, ${ONLINE_COURIER.daysPerMonth} days (${esc(ONLINE_COURIER.source)}). Modelled: two orders an hour, so ${ONLINE_COURIER.ordersPerMonth} orders a courier a month. A motorbike each, ${bare(Math.round(ONLINE_BIKE.value * f))}, the median of eight listed (${esc(ONLINE_BIKE.source)}). Fuel and upkeep have no dated figure and are not charged.</p>
+      <p class="muted" style="margin:2px 0">Customers pay ${bare(Math.round(ONLINE_FEE.value * f * 100) / 100)} a delivery, the midpoint of ${ONLINE_FEE.low}-${ONLINE_FEE.high} (${esc(ONLINE_FEE.source)}; modelled). The floor's own pre-rent margin applies to what is sold.</p>
+      <p class="muted" style="margin:2px 0">This month, projected: ${proj.orders} orders, ${proj.couriersNeeded} courier${proj.couriersNeeded === 1 ? '' : 's'}, margin ${bare(Math.round(proj.gross))} + delivery fees ${bare(Math.round(proj.fees))} - couriers ${bare(Math.round(proj.courierCost))}${proj.maintenance ? ` - app upkeep ${bare(Math.round(proj.maintenance))}` : ''} = ${bare(Math.round(proj.net))}.</p>
+    </details>`;
+  return `<div style="margin:4px 0">
+    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${on ? '' : `<button class="btn btn-sm" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app</button>`}</div>
+    ${detail}
+  </div>`;
+}
+
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
@@ -93,6 +124,7 @@ function supermarketRunBlock(S, u, biz) {
     ${next}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
+    ${onlineBlock(S, u, biz)}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
     <p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}

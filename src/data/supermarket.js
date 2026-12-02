@@ -27,7 +27,7 @@ export const SUPERMARKET_DEPARTMENTS = [
   { id: 'butchery', label: 'Butchery counter', fromLevel: 3, staff: 1, roles: ['butcher'] },
   { id: 'bakery', label: 'Bakery', fromLevel: 3, staff: 1, roles: ['baker'] },
   { id: 'deli', label: 'Deli counter', fromLevel: 4, staff: 1, roles: ['sales'] },
-  { id: 'online', label: 'Online orders and delivery', fromLevel: 5, staff: 1, roles: ['packager', 'driver'] }
+  { id: 'online', label: 'Online orders (couriers are costed from the delivery round)', fromLevel: 5, staff: 1, roles: ['packager'] }
 ];
 
 /* Design basis, printed wherever these figures reach the player. */

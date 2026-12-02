@@ -16,6 +16,9 @@ import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffAr
 import { seedSupermarketGear, tickSupermarketGear, gearWorking } from './supermarketGear.js';
 import { supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from './supermarketStaff.js';
 import { levelForArea, postsForLevel } from '../data/supermarket.js';
+import { onlineMonth, onlineShareFor, ONLINE_APP } from '../data/supermarketOnline.js';
+import { wageFactor } from '../data/economy.js';
+import { SUPERMARKET_TRADING } from '../data/supermarket.js';
 
 export function supermarketBusiness(unit) {
   return unit && unit.business && unit.businessId ? unit.business : null;
@@ -123,6 +126,71 @@ export function settleSupermarketMonth(S, unit, biz) {
     gearFactor: gear.factor
   };
   if (tradingMonthly !== 0) walletMove(S, tradingMonthly, `${biz.name}: what the floor made after wages and the rent you gave up`, 'business');
+  settleOnlineMonth(S, unit, biz, cov);
   recordJournal(S, `${biz.name} made ${tradingMonthly} this month after wages and the rent it gave up. ${biz.lastMonth.coverage}.`, 'career');
   return biz.lastMonth;
+}
+
+
+/* v501 THE ONLINE CHANNEL. The costs in the sourced file are 2026 money; a later year scales them by the game's own wage
+   index, the same series the staff wages on this floor use. */
+export function onlineMoneyFactor(S, unit) {
+  const country = unit?.country || S.country || 'egy';
+  const a = wageFactor(country, 2026), b = wageFactor(country, S.year);
+  return a > 0 && b > 0 ? b / a : 1;
+}
+
+/* What the channel would make this month on this floor, from the same inputs the settlement uses. */
+export function onlineProjection(S, unit, biz) {
+  const cov = supermarketCoverage(biz);
+  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: 0, tradingShare: cov.tradingShare });
+  const on = biz.online || null;
+  return onlineMonth({
+    turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare,
+    marginPct: SUPERMARKET_TRADING.preRentOperatingMargin,
+    year: S.year,
+    f: onlineMoneyFactor(S, unit),
+    couriersOwned: on ? on.couriers || 0 : 0,
+    monthsLive: on ? on.monthsLive || 0 : 0,
+    bikesAffordable: Infinity
+  });
+}
+
+export function launchOnline(S, unit) {
+  const biz = supermarketBusiness(unit);
+  if (!biz) return { ok: false, msg: 'You do not run this floor.' };
+  if (biz.online) return { ok: false, msg: 'The ordering app is already live.' };
+  if ((unit.country || S.country) !== 'egy') return { ok: false, msg: 'The online and delivery figures are Egyptian, so there is no ordering app for this country yet.' };
+  if (onlineShareFor(S.year) == null) return { ok: false, msg: 'No source puts a figure on online grocery before 2025, so there is no ordering app in ' + S.year + '.' };
+  const tier = ONLINE_APP.tiers.find(t => t.fits);
+  const cost = Math.round(tier.cost * onlineMoneyFactor(S, unit));
+  if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the ordering app: it costs ${cost.toLocaleString('en-US')} and you hold ${Math.round(Number(S.money.cash) || 0).toLocaleString('en-US')}.` };
+  walletMove(S, -cost, `${biz.name}: ordering app built`, 'business');
+  biz.online = { tierId: tier.id, year: S.year, month: S.month, couriers: 0, monthsLive: 0, paid: cost };
+  recordJournal(S, `${biz.name} put its ordering app live. The app cost ${cost}; couriers and bikes are bought as orders come in.`, 'career');
+  return { ok: true, msg: `The ordering app is live for ${biz.name}. It cost ${cost.toLocaleString('en-US')}. Couriers join as orders need them.`, cost };
+}
+
+export function settleOnlineMonth(S, unit, biz, cov) {
+  if (!biz.online) return null;
+  const f = onlineMoneyFactor(S, unit);
+  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: 0, tradingShare: cov.tradingShare });
+  const base = {
+    turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare,
+    marginPct: SUPERMARKET_TRADING.preRentOperatingMargin, year: S.year, f,
+    couriersOwned: biz.online.couriers || 0, monthsLive: biz.online.monthsLive || 0
+  };
+  const plan = onlineMonth({ ...base, bikesAffordable: Infinity });
+  if (!plan) return null;
+  /* a bike per new courier comes out of the player's cash first; with too little cash the orders are capped to the couriers owned */
+  const unitBike = plan.bikesToBuy > 0 ? plan.bikeCost / plan.bikesToBuy : 0;
+  const afford = unitBike > 0 ? Math.floor(Math.max(0, Number(S.money.cash) || 0) / unitBike) : Infinity;
+  const m = afford >= plan.bikesToBuy ? plan : onlineMonth({ ...base, bikesAffordable: afford });
+  if (m.bikesToBuy > 0) walletMove(S, -Math.round(m.bikeCost), `${biz.name}: ${m.bikesToBuy} motorbike${m.bikesToBuy === 1 ? '' : 's'} for new couriers`, 'business');
+  biz.online.couriers = m.couriers;
+  biz.online.monthsLive = (biz.online.monthsLive || 0) + 1;
+  const net = Math.round(m.net);
+  if (net !== 0) walletMove(S, net, `${biz.name}: online orders after couriers and the app`, 'business');
+  biz.online.last = { year: S.year, month: S.month, orders: m.orders, couriers: m.couriers, turnover: Math.round(m.turnover), net, capped: m.capped };
+  return biz.online.last;
 }
