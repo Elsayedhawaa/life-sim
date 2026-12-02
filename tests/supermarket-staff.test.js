@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { supermarketCoverage, supermarketCoverageLine } from '../src/systems/supermarketStaff.js';
+import { postsForLevel, departmentsForLevel, tierForLevel } from '../src/data/supermarket.js';
+
+test('a level 3 supermarket with no staff has every department shut and every till shut', () => {
+  const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff: [] });
+  assert.equal(cov.openDepartments, 0);
+  assert.equal(cov.tillsOpen, 0);
+  assert.equal(cov.tradingShare, 0);
+  assert.match(supermarketCoverageLine(cov), /tills 0 of \d+ open/);
+});
+
+test('filling every post opens every department and every till', () => {
+  const posts = postsForLevel(3, 800);
+  const staff = [];
+  for (const p of posts) for (let i = 0; i < p.count; i++) staff.push({ role: p.role });
+  const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff });
+  assert.equal(cov.closedDepartments, 0);
+  assert.equal(cov.tillsShut, 0);
+  assert.equal(cov.tradingShare, 1);
+  assert.equal(cov.shortByRole.length, 0);
+});
+
+test('short cashiers shut tills and the line names the number', () => {
+  const posts = postsForLevel(3, 800);
+  const staff = [];
+  for (const p of posts) {
+    const n = p.role === 'cashier' ? Math.max(0, p.count - 3) : p.count;
+    for (let i = 0; i < n; i++) staff.push({ role: p.role });
+  }
+  const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff });
+  assert.equal(cov.tillsShut, 3);
+  assert.match(supermarketCoverageLine(cov), /short 3 cashiers/);
+});
+
+test('the ladder grows departments and tills', () => {
+  assert.ok(departmentsForLevel(1).length < departmentsForLevel(5).length);
+  assert.ok(tierForLevel(6).floorSqm > tierForLevel(1).floorSqm);
+});
+
+
+import { supermarketEconomics } from '../src/systems/supermarketStaff.js';
+import { SUPERMARKET_TRADING } from '../src/data/supermarket.js';
+
+test('the two ratios come off the audited statement', () => {
+  assert.ok(Math.abs(SUPERMARKET_TRADING.occupancyRatio - 0.067) < 0.0005, `occupancy ${SUPERMARKET_TRADING.occupancyRatio}`);
+  assert.ok(Math.abs(SUPERMARKET_TRADING.preRentOperatingMargin - 0.2005) < 0.0005, `margin ${SUPERMARKET_TRADING.preRentOperatingMargin}`);
+});
+
+test('the Smouha floor lands on the figures the brief worked out', () => {
+  const e = supermarketEconomics({ rentMonthly: 363728, floorSqm: 600, wageBillMonthly: 90000, buildCost: 84000000 });
+  assert.ok(Math.abs(e.turnoverMonthly - 5428030) < 5000, `turnover ${Math.round(e.turnoverMonthly)}`);
+  assert.ok(Math.abs(e.preRentOperatingYear - 13059840) < 40000, `pre-rent ${Math.round(e.preRentOperatingYear)}`);
+  assert.ok(Math.abs(e.tradingYear - 8695104) < 40000, `trading ${Math.round(e.tradingYear)}`);
+  assert.ok(Math.abs(e.lettingYear - 4364736) < 1);
+  assert.ok(e.tradingYear > e.lettingYear, 'running it beats letting it on this rent');
+  assert.ok(Math.abs(e.tradingReturn - 0.104) < 0.005, `return ${e.tradingReturn}`);
+});
+
+test('wages are never subtracted twice', () => {
+  const withWages = supermarketEconomics({ rentMonthly: 300000, wageBillMonthly: 200000 });
+  const withoutWages = supermarketEconomics({ rentMonthly: 300000, wageBillMonthly: 0 });
+  assert.equal(withWages.tradingYear, withoutWages.tradingYear);
+});
