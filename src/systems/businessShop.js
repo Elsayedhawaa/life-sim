@@ -155,6 +155,22 @@ export function menuTotals(S, biz) {
   return { next, last, full: lines.some(l => l.full) };
 }
 
+/* The settled month against the menu: the menu lines add up to a figure, the takings line is another, and the
+   difference is named so nothing on the screen is unexplained. Staff effects, a hygiene penalty, a royalty and a
+   reinvest boost all move takings without moving a menu line, because a line is the base menu at its own price. */
+export function menuReconciliation(S, biz) {
+  const pl = biz && biz.lastPL;
+  if (!pl || !Array.isArray(pl.items) || !pl.items.length) return null;
+  const menuLast = pl.items.reduce((n, i) => n + (Number(i.revenue) || 0), 0);
+  const takings = Math.round(Number(pl.revenue) || 0);
+  const offMenu = takings - menuLast;
+  const causes = [];
+  if (Array.isArray(pl.monthEffectNotes) && pl.monthEffectNotes.length) causes.push('staff');
+  if (Array.isArray(pl.safetyNotes) && pl.safetyNotes.length) causes.push('hygiene');
+  if (Number(pl.franchise) > 0) causes.push('royalties');
+  return { menuLast, offMenu, takings, sub: causes.length ? causes.join(' and ') : 'the month' };
+}
+
 /* What an item that is not on the menu yet would cost and sell for, from the catalogue's own conversion. */
 export function shopItemPrice(S, biz, item) {
   return itemLocalPrices(S, biz, item) || { price: 0, cost: 0 };

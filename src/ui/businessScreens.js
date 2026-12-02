@@ -19,7 +19,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
 import { businessIsManaged } from '../systems/businessCapacity.js';
 import { managerWageForBusiness } from '../systems/businessManager.js';
-import { menuLines, menuExtrasAvailable, menuTotals, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, CAFE_LOOKS } from '../systems/businessShop.js';
+import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, CAFE_LOOKS } from '../systems/businessShop.js';
 import { hasCatalog } from '../systems/businessCatalog.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { convertCurrency } from '../data/economy.js';
@@ -183,9 +183,13 @@ function productsTab(S, biz) {
       <span class="biz-row-go" aria-hidden="true">›</span>
     </button>`).join('');
   const t = menuTotals(S, biz);
+  const rec = menuReconciliation(S, biz);
   const seat = shopSeatLine(S, biz);
   return `<div class="biz-list">${rows}
     ${t.next === null ? '' : flatRow('Takings, next month', money(S, t.next), '', '', `${biz.premises?.kind === 'home' ? 'the home room' : `the ${biz.city || 'main'} branch`}\nmenu sales only`)}
+    ${rec ? flatRow('Menu lines, last month', money(S, rec.menuLast)) : ''}
+    ${rec && rec.offMenu !== 0 ? flatRow('Beyond the menu, last month', signed(S, rec.offMenu), '', '', rec.sub) : ''}
+    ${rec ? flatRow('Takings, last month', money(S, rec.takings)) : ''}
     ${flatRow('Seats', `${seat.seats}`, 'biz-look', ` data-biz="${esc(biz.id)}"`)}
     ${flatRow('Room a day', '', '', '', `${seat.seats} seats serve ${seat.perDay} customers a day, the menu asks for ${seat.askPerDay}${seat.full ? (seat.askPerDay > seat.perDay ? ', more than the room serves' : ', as much as the room serves') : ''}`)}
   </div>`;
