@@ -10,7 +10,7 @@
 import { walletMove, recordJournal } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
-import { CAFE_LOOKS, CAFE_MENU_EXTRAS, EXTRAS_BY_ID, SEAT_FITOUT_USD_2026, MAX_SEATS, SHOP_TURNS_PER_DAY, SHOP_DAYS, SHOP_WEB_COST_USD_2026, SHOP_WEB_LEAD_MONTHS, shopWebLive } from '../data/cafeShop.js';
+import { CAFE_LOOKS, CAFE_MENU_EXTRAS, EXTRAS_BY_ID, SEAT_FITOUT_USD_2026, MAX_SEATS, SHOP_TURNS_PER_DAY, SHOP_DAYS, SHOP_WEB_COST_USD_2026, SHOP_WEB_LEAD_MONTHS, shopWebLive, customRoomLift, ROOM_CURVE } from '../data/cafeShop.js';
 import { shopLook, seatCapUnits, menuPreview, setItemPriceMult, itemPriceMult, itemLocalPrices } from './businessCatalog.js';
 import { staffRolesForType, roleWageLocal } from './businessStaff.js';
 
@@ -46,8 +46,35 @@ export function chooseShopLook(S, biz, lookId) {
   if (!paid.ok) return paid;
   if (!biz.shop) biz.shop = {};
   biz.shop.look = look.id;
+  /* A preset replaces a room he fitted himself: one room, one plan, and the lift that goes with it. */
+  biz.shop.customRoom = null;
   recordJournal(S, `${biz.name} was fitted out as ${look.label} for ${f(S, cost)}: ${look.seats} seats.`);
   return { ok: true, msg: `${look.label} fitted out for ${f(S, cost)}. ${shopLook(biz).seats} seats.` };
+}
+
+/* A room he fits himself: the seats he asks for, the money he puts in, and the lift that money buys on the same curve the
+   three presets sit on. The money is the fit-out, charged once and counted into what he has put into the business. */
+export function fitOwnRoom(S, biz, { seats, spend } = {}) {
+  if (biz.dead) return { ok: false, msg: 'This business is closed.' };
+  const n = Math.round(Number(seats) || 0);
+  const cost = Math.max(0, Math.round(Number(spend) || 0));
+  if (!(n > 0)) return { ok: false, msg: 'Give the room at least one seat.' };
+  if (n > MAX_SEATS) return { ok: false, msg: `${MAX_SEATS} seats is as many as a room takes.` };
+  /* A seat costs what the Add seats button charges for one, so the room can never be had for nothing. */
+  const seatPrice = seatUpgradeCost(S, biz, 1);
+  const floor = n * seatPrice;
+  if (cost < floor) return { ok: false, msg: `${n} seats cost ${f(S, floor)} at ${f(S, seatPrice)} a seat. Put at least that much into the room.` };
+  if ((Number(S.money && S.money.cash) || 0) < cost) return { ok: false, msg: `Fitting this room costs ${f(S, cost)}. You have ${f(S, S.money && S.money.cash || 0)}.` };
+  const lift = customRoomLift(n, cost, seatPrice);
+  if (cost > 0) walletMove(S, -cost, 'Fitting out the room', 'business');
+  biz.capitalInvested = Math.round((Number(biz.capitalInvested) || 0) + cost);
+  if (!biz.shop) biz.shop = {};
+  biz.shop.fitOut = Math.round((Number(biz.shop.fitOut) || 0) + cost);
+  biz.shop.customRoom = { seats: n, spendLocal: cost, priceMult: lift.priceMult, trafficMult: lift.trafficMult };
+  biz.shop.look = null;
+  biz.shop.extraSeats = 0;
+  recordJournal(S, `${biz.name} was fitted out to his own plan for ${f(S, cost)}: ${n} seats, ${Math.round((lift.priceMult - 1) * 100)}% on the price and ${Math.round((lift.trafficMult - 1) * 100)}% more custom.`);
+  return { ok: true, msg: `${n} seats fitted for ${f(S, cost)}: ${Math.round((lift.priceMult - 1) * 100)}% on the price, ${Math.round((lift.trafficMult - 1) * 100)}% more custom.` };
 }
 
 export function seatUpgradeCost(S, biz, seats = 1) {

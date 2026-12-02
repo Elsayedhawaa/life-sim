@@ -137,9 +137,15 @@ export function seatCapUnits(biz) {
 
 /* The look the place has now. A shop that never chose one has the plain room, which changes nothing. */
 export function shopLook(biz) {
-  const id = biz && biz.shop && biz.shop.look;
+  const shop = (biz && biz.shop) || {};
+  const extraSeats = Math.max(0, Math.round(Number(shop.extraSeats) || 0));
+  /* A room he fitted himself: its seats and its lift come from what he spent, on the curve the three presets sit on. */
+  const own = shop.customRoom;
+  if (own && Number(own.seats) > 0) {
+    return { id: 'custom', label: 'Your own fit-out', seats: Math.min(MAX_SEATS, Math.round(Number(own.seats)) + extraSeats), priceMult: Number(own.priceMult) || 1, trafficMult: Number(own.trafficMult) || 1, customRoom: true };
+  }
+  const id = shop.look;
   const found = CAFE_LOOKS.find(l => l.id === id) || CAFE_LOOKS[0];
-  const extraSeats = Math.max(0, Math.round(Number(biz && biz.shop && biz.shop.extraSeats) || 0));
   return { ...found, seats: Math.min(MAX_SEATS, found.seats + extraSeats) };
 }
 

@@ -19,7 +19,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
 import { businessIsManaged } from '../systems/businessCapacity.js';
 import { managerWageForBusiness, managerShortlist } from '../systems/businessManager.js';
-import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, shopWebState, shopWebPanel, managerBudget, staffWageBill, managerRosterState, CAFE_LOOKS } from '../systems/businessShop.js';
+import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, fitOwnRoom, shopItemPrice, shopWebState, shopWebPanel, managerBudget, staffWageBill, managerRosterState, CAFE_LOOKS } from '../systems/businessShop.js';
 import { hasCatalog } from '../systems/businessCatalog.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { convertCurrency } from '../data/economy.js';
@@ -540,11 +540,24 @@ function lookList(S, biz) {
       : flatRow(l.label, money(S, cost), 'biz-look-pick', ` data-biz="${esc(biz.id)}" data-look="${esc(l.id)}"`, effects);
   }).join('');
   const seat = shopSeatLine(S, biz);
+  const own = now.customRoom ? flatRow('Your own fit-out', `${seat.seats} seats`, '', '', `fitted for ${money(S, biz.shop && biz.shop.fitOut ? biz.shop.fitOut : 0)}`) : '';
   return `<div class="biz-list">${rows}
+    ${own}
     ${flatRow('Seats now', `${seat.seats}`)}
     ${flatRow('Add 4 seats', money(S, seatUpgradeCost(S, biz, 4)), 'biz-look-seats', ` data-biz="${esc(biz.id)}" data-seats="4"`)}
     ${flatRow('Room a day', '', '', '', `${seat.seats} seats serve ${seat.perDay} customers a day, the menu asks for ${seat.askPerDay}${seat.full ? (seat.askPerDay > seat.perDay ? ', more than the room serves' : ', as much as the room serves') : ''}`)}
-  </div>`;
+  </div>${ownRoomForm(S, biz)}`;
+}
+
+/* Fit the room his own way: the seats he wants and the money he puts in. The lift that money buys is on the same curve as
+   the three rooms above, so the form never promises more than the presets do for the same spend. */
+function ownRoomForm(S, biz) {
+  return `<div class="biz-newitem">
+      <div class="biz-newitem-title">Fit it your own way</div>
+      <input class="text-input" type="number" inputmode="numeric" min="1" max="80" data-room="seats" placeholder="Seats" aria-label="Seats">
+      <input class="text-input" type="number" inputmode="numeric" min="0" step="100" data-room="spend" placeholder="Money for the room, EGP" aria-label="Money for the room">
+      <button type="button" class="btn btn-primary" data-action="biz-look-own" data-biz="${esc(biz.id)}">Fit it</button>
+    </div>`;
 }
 
 const LIST_TITLES = { costs: 'Costs', loans: 'Loans', equipment: 'Equipment', exit: 'Sell this business', hire: 'Hire', stock: 'Stock', operations: 'Operations', item: 'Menu line', additem: 'Add to the menu', look: 'The look of the place', web: 'Website and online ordering', manager: 'Manager' };

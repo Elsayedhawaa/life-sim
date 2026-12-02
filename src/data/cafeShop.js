@@ -51,3 +51,34 @@ export const CAFE_MENU_EXTRAS = [
 ];
 
 export const EXTRAS_BY_ID = Object.fromEntries(CAFE_MENU_EXTRAS.map(i => [i.id, i]));
+
+/* A room he fits himself. Every seat costs what the Add seats button charges for one seat, so the room cannot be had for
+   free; the money he puts in above that is the fittings, and the fittings are what buy the price and the custom. The two
+   presets' own figures (+5%/+8% and +12%/+15%) are the anchors: one seat's money a seat is the plain end, two and a half
+   is the rich end. */
+export const ROOM_CURVE = {
+  priceLow: 0.05,
+  priceHigh: 0.12,
+  customLow: 0.08,
+  customHigh: 0.15,
+  richPerSeatMultiple: 2.5,
+  maxPrice: 0.25,
+  maxCustom: 0.30
+};
+
+/* seats, the money he put into the room in his own money, and where the two presets sit in that same money. */
+/* seats, the money he put into the room, and what one seat costs at the Add seats price. */
+export function customRoomLift(seats, spendLocal, seatPriceLocal) {
+  const n = Math.max(1, Number(seats) || 0);
+  const perSeat = Math.max(0, Number(spendLocal) || 0) / n;
+  const lowAt = Math.max(1, Number(seatPriceLocal) || 1);
+  const highAt = lowAt * ROOM_CURVE.richPerSeatMultiple;
+  const { priceLow, priceHigh, customLow, customHigh, maxPrice, maxCustom } = ROOM_CURVE;
+  const part = (atLow, atHigh) => {
+    if (perSeat <= lowAt) return atLow * (perSeat / lowAt);
+    return atLow + (atHigh - atLow) * Math.min(1, (perSeat - lowAt) / (highAt - lowAt));
+  };
+  const price = Math.min(maxPrice, Math.max(0, part(priceLow, priceHigh)));
+  const custom = Math.min(maxCustom, Math.max(0, part(customLow, customHigh)));
+  return { priceMult: 1 + price, trafficMult: 1 + custom, perSeat: Math.round(perSeat) };
+}
