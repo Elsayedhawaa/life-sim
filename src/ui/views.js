@@ -10,6 +10,7 @@ import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTie
 import{licenceNumberFor,renderVehicleRegistrationHtml,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
+import{isTrimRow,variantsForBase}from'../data/carVariants.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -6218,7 +6219,9 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
      is not offered there. Rows the check could not settle stay, and no other country's list is touched. */
   const egyListed = (c) => { const a = egyAvailabilityFor(c.brandName, c.model); return !a || a.status !== 'not_sold'; };
   const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year
-    && (S.country !== 'egy' || egyListed(c)));
+    && (S.country !== 'egy' || egyListed(c))
+    /* a trim is offered as a variant of its base model, not as a car of its own */
+    && !isTrimRow(c));
   const q = String(uiState.carQuery || '').trim().toLowerCase();
   const clsFilter = uiState.carClass || 'all';
   const filtered = eraCars.filter(c => {
@@ -6286,6 +6289,14 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
               <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${dutyMult > 1 ? ' · [Customs Tariff]' : ''}</span>
+              ${(() => {
+                const vs = variantsForBase(car.id);
+                if (!vs.length) return '';
+                return `<span class="muted">Also sold as: ${vs.map(v => {
+                  const vLocal = Math.round(convertCurrency(v.priceUsd2026 * dutyMult, 'usa', S.country, S.year));
+                  return `${esc(v.label)} <strong class="mono">${esc(formatMoney(vLocal, S.country, true))}</strong> <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= vLocal) ? '' : 'disabled'}>Buy</button>${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
+                }).join(' · ')}</span>`;
+              })()}
               </div>
             </div>
             <div style="display:flex;gap:5px">
