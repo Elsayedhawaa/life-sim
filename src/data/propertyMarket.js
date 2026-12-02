@@ -47,31 +47,36 @@ export const AMENITY_SETS = {
   compound: ['pool', 'park', 'security', 'waste_collection', 'clubhouse', 'playground', 'sports_court', 'ev_charging', 'backup_generator']
 };
 
-/* Sourced land prices per sqm where the reviewer has them. Alexandria is still being measured, so it keeps the
-   derived residual in src/systems/propertyDev.js until a figure lands. */
-export const LAND_PRICE_PER_SQM = {
-  cairo: { value: 25000, range: { low: 18500, high: 33500 }, source: 'reviewer: Cairo residential plots, working figure' }
-};
+/* Land and the new-build price live on the city, because both are submarket figures. A project's sale price is the
+   NEW-BUILD price in the same submarket as the land: the city resale average (Nasr City 26,667) would make land
+   plus construction unprofitable anywhere. A premium tier is carried where one is measured. */
 
 /* verifiedRent sits with the rent it describes: on the city entry where a city has its own, on the country block
    where the fallback carries the rent. */
 export const PROPERTY_MARKET = {
-  egypt_2026: {
+  egy_2026: {
     currency: 'EGP', era: 2026,
     cities: {
       alexandria: {
-        salePricePerSqm: 38462, grossYieldPct: 4.73, verifiedRent: true,
+        landPricePerSqm: 5000, landRange: { low: 3000, high: 12000 }, newBuildPricePerSqm: 30300,
+        premiumNewBuildPerSqm: 45200, premiumArea: 'smouha',
+        /* the measured rent is a resale-market rent: 22,750 on the 38,462 resale price is 4.73%, and the same rent
+           on the 30,300 new-build price is 6.01%. The block states the yield its own two numbers imply. */
+        resalePricePerSqm: 38462, resaleYieldPct: 4.73,
+        grossYieldPct: 6.01, verifiedRent: true,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 22750 },
-        source: 'reviewer: Alexandria Smouha listings, 150 sqm at E£19,000-26,500'
+        source: 'reviewer: 19 Alexandria plot listings, new-build 30,300/sqm standard, Smouha 45,200; rent measured at 22,750'
       },
       cairo: {
-        salePricePerSqm: 39491, grossYieldPct: 8.10, verifiedRent: false,
-        referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 },
-        source: 'nb_egy price, Cairo Nasr City yield 8.10%'
+        landPricePerSqm: 25000, landRange: { low: 18500, high: 33500 }, newBuildPricePerSqm: 67600,
+        grossYieldPct: 8.10, verifiedRent: false,
+        referenceUnit: { sizeSqm: 150, rentPerMonth: 68445 },
+        source: 'reviewer: New Cairo plots and new-build 67,600/sqm; rent derived from yield, unverified'
       }
     },
     country: {
-      constructionCostPerSqm: 6500, salePricePerSqm: 39491, grossYieldPct: 4.94,
+      constructionCostPerSqm: 15000, constructionRange: { low: 12000, high: 18000 }, officeCostPerSqm: 16200,
+      salePricePerSqm: 39491, grossYieldPct: 4.94,
       referenceUnit: { sizeSqm: 150, rentPerMonth: 24644 }, verifiedRent: false,
       hoaPerUnitMonth: { low: 800, high: 4000 }, source: 'egy_cc / nb_egy / hoa_egy'
     }
@@ -84,19 +89,26 @@ export const PROPERTY_MARKET = {
       hoaPerUnitMonth: { low: 300, high: 700 }, source: 'rsmeans / nb_usa / gpf_usa / hoa_usa'
     }
   },
-  japan_2026: {
-    currency: 'JPY', era: 2026, cities: {},
+  jpn_2026: {
+    currency: 'JPY', era: 2026,
+    cities: {
+      tokyo: {
+        landPricePerSqm: null, newBuildPricePerSqm: 1770817, grossYieldPct: 3.83, verifiedRent: false,
+        referenceUnit: { sizeSqm: 75.05, rentPerMonth: 423684 },
+        source: 'reviewer: measured Tokyo 3LDK pair, 75.05 sqm, rent implies 3.83%'
+      }
+    },
     country: {
       constructionCostPerSqm: 391434, salePricePerSqm: 881867, grossYieldPct: 3.83,
-      referenceUnit: { sizeSqm: 75.05, rentPerMonth: 234639 }, verifiedRent: false,
+      referenceUnit: { sizeSqm: 75.05, rentPerMonth: 211237 }, verifiedRent: false,
       hoaPerUnitMonth: { low: 27805, high: 27805 }, source: 'jpn_cc / nb_jpn / gpf_jpn / hoa_jpn'
     }
   },
-  india_2026: {
+  ind_2026: {
     currency: 'INR', era: 2026, cities: {},
     country: {
       constructionCostPerSqm: 24972, salePricePerSqm: 538211, grossYieldPct: 5.35,
-      referenceUnit: { sizeSqm: 85, rentPerMonth: 189903 }, verifiedRent: false,
+      referenceUnit: { sizeSqm: 85, rentPerMonth: 203958 }, verifiedRent: false,
       hoaPerUnitMonth: { low: 2500, high: 8000 }, source: 'ind_cc / nb_ind / gpf_ind / hoa_ind'
     }
   }

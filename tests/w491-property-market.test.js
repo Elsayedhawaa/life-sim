@@ -1,20 +1,23 @@
 // w491: the property market data. City before country, rent stored per unit and derived per sqm, sourced figures
 // only, and a null market for eras the sheet has no sourced figures for.
 import assert from 'node:assert/strict';
-import { PROPERTY_MARKET, UNIT_TYPES, PROJECT_TYPES, AMENITY_SETS, LAND_PRICE_PER_SQM, getMarket, unitRentPerMonth, unitSizeFor, rentPerSqm } from '../src/data/propertyMarket.js';
-const egy = getMarket('egypt', 2026, 'alexandria');
-assert.equal(egy.salePricePerSqm, 38462, 'Alexandria sale price per sqm');
+import { PROPERTY_MARKET, UNIT_TYPES, PROJECT_TYPES, AMENITY_SETS, getMarket, unitRentPerMonth, unitSizeFor, rentPerSqm } from '../src/data/propertyMarket.js';
+const egy = getMarket('egy', 2026, 'alexandria');
+assert.equal(egy.newBuildPricePerSqm, 30300, 'Alexandria new-build price per sqm');
+assert.equal(egy.landPricePerSqm, 5000, 'Alexandria land per sqm, median of the plot listings');
+assert.equal(egy.premiumNewBuildPerSqm, 45200, 'Smouha is carried as the premium tier');
 assert.equal(egy.referenceUnit.sizeSqm, 150);
 assert.equal(egy.referenceUnit.rentPerMonth, 22750, 'Alexandria reference unit rent, midpoint of the listings');
 assert.equal(Math.round(rentPerSqm(egy.referenceUnit.rentPerMonth, egy.referenceUnit.sizeSqm)), 152, 'E£152 per sqm a month');
-assert.ok(Math.abs(egy.grossYieldPct - 4.73) < 0.001);
+assert.ok(Math.abs(egy.grossYieldPct - 6.01) < 0.001, 'the city states the yield its own rent and new-build price imply');
+assert.ok(Math.abs(egy.resaleYieldPct - 4.73) < 0.001, 'the measured resale yield is kept alongside');
 assert.equal(egy.fromCity, true);
 assert.equal(egy.verifiedRent, true, 'Alexandria rent was checked against listings');
 /* one path that proves the country block and the city both carry what a build needs */
-assert.equal(egy.constructionCostPerSqm, 6500, 'city lookup still carries the construction cost');
+assert.equal(egy.constructionCostPerSqm, 15000, 'city lookup carries the measured construction cost');
 assert.ok(egy.referenceUnit && egy.referenceUnit.rentPerMonth > 0, 'city lookup carries a reference unit');
-const fallback = getMarket('egypt', 2026);
-assert.equal(fallback.constructionCostPerSqm, 6500);
+const fallback = getMarket('egy', 2026);
+assert.equal(fallback.constructionCostPerSqm, 15000);
 assert.ok(fallback.referenceUnit && fallback.referenceUnit.rentPerMonth > 0, 'country fallback can rent');
 assert.equal(fallback.fromCity, false);
 /* every country in the table carries construction cost, HOA and a reference unit */
@@ -23,13 +26,18 @@ for (const [key, m] of Object.entries(PROPERTY_MARKET)) {
   assert.ok(m.country.hoaPerUnitMonth && m.country.hoaPerUnitMonth.low > 0, key + ' HOA');
   assert.ok(m.country.referenceUnit && m.country.referenceUnit.rentPerMonth > 0, key + ' reference unit');
   assert.ok(m.country.source, key + ' source');
-  const derived = rentPerSqm(m.country.referenceUnit.rentPerMonth, m.country.referenceUnit.sizeSqm);
-  const implied = m.country.salePricePerSqm * m.country.grossYieldPct / 100 / 12;
-  /* rent is the softer figure: a warning band, not an equality, so a measured rent replacing a derived one passes */
-  assert.ok(derived > implied * 0.5 && derived < implied * 2, key + ' rent within a factor of two of price x yield');
+  /* every block must be self-consistent: rent per sqm x 12 / price within 10% of the yield it states */
+  const blocks = [['country', m.country], ...Object.entries(m.cities)];
+  for (const [name, b] of blocks) {
+    const price = b.newBuildPricePerSqm || b.salePricePerSqm;
+    if (!price || !b.referenceUnit) continue;
+    const implied = (b.referenceUnit.rentPerMonth / b.referenceUnit.sizeSqm) * 12 / price * 100;
+    assert.ok(Math.abs(implied - b.grossYieldPct) / b.grossYieldPct < 0.1,
+      key + ' ' + name + ' rent implies ' + implied.toFixed(2) + '% but states ' + b.grossYieldPct + '%');
+  }
 }
 assert.equal(getMarket('uk', 2010), null, 'no sourced UK 2010 figures, so it stays unwired');
-assert.equal(getMarket('japan', 1999), null, 'no sourced Japan 1999 figures, so it stays unwired');
+assert.equal(getMarket('jpn', 1999), null, 'no sourced Japan 1999 figures, so it stays unwired');
 for (const m of Object.values(PROPERTY_MARKET)) for (const c of Object.values(m.cities)) assert.ok(c.source, 'city carries its source');
 /* unit sizes are per city where measured, global default elsewhere */
 assert.equal(unitSizeFor('tokyo', 'apartment'), 75.05);
@@ -47,8 +55,8 @@ for (const p of PROJECT_TYPES) {
 }
 assert.ok(PROJECT_TYPES.find(p => p.id === 'office_building').units.includes('office'), 'an office building can hold offices');
 for (const set of Object.values(AMENITY_SETS)) assert.ok(!set.includes('retail_units'), 'retail units are a unit kind, not an amenity');
-assert.equal(LAND_PRICE_PER_SQM.cairo.value, 25000, 'Cairo land figure is the sourced working number');
+assert.equal(getMarket('egy', 2026, 'cairo').landPricePerSqm, 25000, 'New Cairo land is the sourced figure');
 assert.equal(unitRentPerMonth(egy, 'apartment', 'alexandria'), 22750, 'a 150 sqm flat rents at the reference figure');
 assert.ok(unitRentPerMonth(egy, 'villa', 'alexandria') > unitRentPerMonth(egy, 'apartment', 'alexandria'), 'a bigger unit rents higher');
 assert.equal(unitRentPerMonth(null, 'apartment'), null, 'a null market returns null rent rather than throwing');
-console.log('w491 ok - alexandria', egy.salePricePerSqm, 'per sqm, rent', egy.referenceUnit.rentPerMonth, 'per', egy.referenceUnit.sizeSqm, 'sqm');
+console.log('w491 ok - alexandria new build', egy.newBuildPricePerSqm, 'land', egy.landPricePerSqm, 'rent', egy.referenceUnit.rentPerMonth, 'per', egy.referenceUnit.sizeSqm, 'sqm');
