@@ -381,6 +381,30 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
   };
 }
 
+/* v528 — THE MARGIN, WORKED OUT IN FULL. Every line the card prints comes from here and the margin is taken from the
+   printed whole-number lines themselves, so anyone with the card can reproduce it to the digit. The sellable area is the
+   plot's own: plot m² times floors times the share that is sellable, in whole flats, the same for every district. */
+export function marginDerivation(m, sizeSqm, floors) {
+  if (!m || m.marginPct == null) return null;
+  const size = Number(sizeSqm) > 1 ? Number(sizeSqm) : STANDARD_PLOT.sizeSqm, n = Number(floors) || 0;
+  const gross = size * n;
+  let units = null, sellable, revenue, build, land, soft, finance;
+  if (m.whole) {
+    const v = m.whole;
+    units = v.units.length; sellable = Math.round(v.netArea); revenue = Math.round(v.saleValue); build = Math.round(v.build); land = Math.round(v.land); soft = Math.round(v.soft); finance = Math.round(v.finance);
+  } else {
+    sellable = Math.round(gross * MARGIN_ASSUMPTIONS.netToGross);
+    revenue = Math.round(m.salePerSqm * gross * MARGIN_ASSUMPTIONS.netToGross);
+    build = Math.round(m.buildPerSqm * gross); land = Math.round(m.landPerPlotSqm * size);
+    soft = Math.round(revenue * MARGIN_ASSUMPTIONS.softPctOfRevenue);
+    finance = Math.round((land + build * MARGIN_ASSUMPTIONS.financeShareOfBuild) * (MARGIN_ASSUMPTIONS.financeRatePct / 100) * (MARGIN_ASSUMPTIONS.months / 12));
+  }
+  const cost = build + land + soft + finance, profit = revenue - cost;
+  const marginPct = revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : null;
+  return { size, floors: n, gross, units, sellable, revenue, salePerSqm: Math.round(m.salePerSqm), build, buildPerSqm: Math.round(m.buildPerSqm), land, landPerPlotSqm: Math.round(m.landPerPlotSqm), soft, finance, cost, profit, marginPct,
+    softPct: Math.round(MARGIN_ASSUMPTIONS.softPctOfRevenue * 100), netPct: Math.round(MARGIN_ASSUMPTIONS.netToGross * 100), financeRatePct: MARGIN_ASSUMPTIONS.financeRatePct, financeMonths: MARGIN_ASSUMPTIONS.months, financeBuildPct: Math.round(MARGIN_ASSUMPTIONS.financeShareOfBuild * 100) };
+}
+
 /* v498 LAND BY DISTRICT. The publisher's sheet is the only land price: one row per district from 1,600 Ameriya to
    108,108 Asafra seafront, each carrying its own basis, source and date. A district that carries a premium row beside
    its ordinary one (Smouha's villa street at 87,719 against its ordinary 4,500-5,300) is two choices, never one price. */

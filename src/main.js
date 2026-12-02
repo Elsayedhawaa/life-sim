@@ -321,7 +321,7 @@ import {
   coverCompanyShortfall, cutWages, sellAllGear, sellGearLot, loanCoverShortfall, closeCompany,
   listCompanyForSale, sellCompany, takeLastResortLoan, setStaffingBrief, SITE_ROLES
 } from './systems/companyConstruction.js';
-import { devQuoteText, districtFactsHtml } from './ui/propertyDevView.js';
+import { devQuoteText, districtFactsHtml, devDerivationHtml } from './ui/propertyDevView.js';
 import { developDistrictQuote, resumeSuspendedBuilds } from './systems/propertyDev.js';
 import { getMarket } from './data/propertyMarket.js';
 import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
@@ -658,7 +658,9 @@ if (typeof document !== 'undefined') {
       const q = document.getElementById('dev-quote');
       if (q) q.textContent = devQuoteText(S, getMarket(S.country, S.year, S.city), size, floors, district);
       const df = document.getElementById('dev-district-facts');
-      if (df && district) df.innerHTML = districtFactsHtml(S, district, size, 'land');
+      { const dvq = district ? developDistrictQuote(S, district, size, floors) : null;
+        const dd = document.getElementById('dev-derivation'); if (dd) dd.innerHTML = devDerivationHtml(S, district, size, floors);
+        if (df && district) df.innerHTML = (dvq && dvq.blocker) ? '' : districtFactsHtml(S, district, size, 'land'); }
       const bb = document.getElementById('dev-buy-btn');
       if (bb && district) { const dqq = developDistrictQuote(S, district, size, floors); bb.disabled = !!(dqq && dqq.blocker); const bl = document.getElementById('dev-build-line'); if (bl) bl.style.display = (dqq && dqq.blocker) ? 'none' : ''; }
       return;

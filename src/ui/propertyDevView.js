@@ -10,7 +10,7 @@ const monthLabel = due => {
   return `${MONTH_NAMES[m - 1] || ''} ${y}`.trim();
 };
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { suspendedLine, handoverLine, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
+import { suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -235,6 +235,24 @@ function demandFaceHtml(S, econ) {
 }
 /* v527 — THE DISTRICT BEHIND A FLOOR, read by the land card and the shop card from one function (districtFacts), so the
    four lines are the same numbers on both. One short line on the face, the sources behind a closed tap. */
+/* v528 — the buy card's margin, worked out line by line behind a closed tap. Empty when the district refuses. */
+export function devDerivationHtml(S, district, size, floors) {
+  if (!district) return '';
+  const q = developDistrictQuote(S, district, size, floors);
+  if (!q || q.blocker || !q.margin) return '';
+  const x = marginDerivation(q.margin, size, floors);
+  if (!x) return '';
+  const n = v => Math.round(v).toLocaleString('en-US');
+  return `<details class="why" data-panel="dev-derivation"><summary class="muted">How the margin is worked out</summary>
+    <p class="muted" style="margin:2px 0"><strong>Sellable</strong> ${n(x.sellable)} m²${x.units ? ' in ' + x.units + ' whole flats' : ''}: ${n(x.size)} m² × ${x.floors} floor${x.floors === 1 ? '' : 's'} × ${x.netPct}% that can be sold. The same for every district.</p>
+    <p class="muted" style="margin:2px 0"><strong>Revenue</strong> ${esc(money(S, x.revenue))}: ${n(x.sellable)} m² at the district's price of ${esc(money(S, x.salePerSqm))} a m², each flat priced a little either side of it by its size.</p>
+    <p class="muted" style="margin:2px 0"><strong>Build</strong> ${esc(money(S, x.build))}: ${n(x.gross)} m² at ${esc(money(S, x.buildPerSqm))} a m².</p>
+    <p class="muted" style="margin:2px 0"><strong>Land</strong> ${esc(money(S, x.land))}: ${n(x.size)} m² at ${esc(money(S, x.landPerPlotSqm))} a plot m².</p>
+    <p class="muted" style="margin:2px 0"><strong>Soft costs</strong> ${esc(money(S, x.soft))}: ${x.softPct}% of revenue, an estimate.</p>
+    <p class="muted" style="margin:2px 0"><strong>Finance</strong> ${esc(money(S, x.finance))}: ${x.financeRatePct}% a year for ${x.financeMonths} months on the land and ${x.financeBuildPct}% of the build, an estimate.</p>
+    <p class="muted" style="margin:2px 0"><strong>Total cost</strong> ${esc(money(S, x.cost))}. <strong>Profit</strong> ${esc(money(S, x.profit))}. <strong>Margin</strong> ${x.marginPct}%: profit divided by revenue.</p>
+  </details>`;
+}
 export function districtFactsHtml(S, district, floorSqm, tag, ownRentPerSqm = null) {
   const f = districtFacts(S, district, floorSqm);
   if (!f.ok) return `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}">${esc(f.refusal)}</p>`;
@@ -449,7 +467,8 @@ export function renderDevelopSubtabHtml(S) {
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
         <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²' + (d.cityFallback ? ' (' + esc(String(d.cityName)) + ' median)' : '')}</option>`; }).join('')}</select></label>
         <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
-        <div id="dev-district-facts">${districtFactsHtml(S, pickD.district, size, 'land')}</div>
+        <div id="dev-derivation">${devDerivationHtml(S, pickD.district, size, floors)}</div>
+        <div id="dev-district-facts">${dq && dq.blocker ? '' : districtFactsHtml(S, pickD.district, size, 'land')}</div>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
