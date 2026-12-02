@@ -37,7 +37,7 @@ export function renderDevelopSubtabHtml(S) {
   if (market && market.buildRefused) {
     buy = `<div class="card"><h3>Build in ${esc(getCountry(S.country).name)}</h3><p class="muted">${esc(market.buildRefused)}</p></div>`;
   } else if (market && land == null) {
-    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">${esc(market.landNote || 'No sourced land price for this city in this year yet, so a project cannot be priced here.')}</p></div>`;
+    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No sourced land price for ${esc(city)} in ${esc(S.year)}, so a project cannot be priced here.${market.landNote ? ' ' + esc(market.landNote) : ''}</p></div>`;
   } else if (market && !construction) {
     buy = `<div class="card"><h3>Build in ${esc(city)}</h3><p class="muted">No construction cost for ${esc(city)} yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.</p></div>`;
   } else if (market) {
@@ -52,7 +52,7 @@ export function renderDevelopSubtabHtml(S) {
         <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm${construction.range ? ` (band ${money(S, construction.range.low)} to ${money(S, construction.range.high)})` : ''}, paid 10% on start and the rest in monthly instalments.</p>
       </div>`;
   } else {
-    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No land price for ${esc(getCountry(S.country).name)} in ${esc(S.year)} yet, so a project cannot be priced here.</p></div>`;
+    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No sourced prices for ${esc(getCountry(S.country).name)} in ${esc(S.year)}, so a project cannot be priced here.</p></div>`;
   }
 
   const plots = dev.plots.filter(p => !dev.projects.some(pr => pr.plotId === p.id));
