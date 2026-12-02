@@ -136,7 +136,9 @@ export function buildCostForKind(districtName, sizeSqm, floors, kindId, country 
 export function siteFigures(plot, market, kindId = 'apartments') {
   const district = plot?.district || null;
   const country = plot?.country || 'egy';
-  const era = plot?.era || (market && market.era) || 2026;
+  /* the build and the sale are priced in the year being played; only the land is the plot's own record, because that is
+     money already spent. A plot held three years must not build at three-year-old prices. */
+  const era = (market && market.era) || plot?.era || 2026;
   const land = district ? landFor(district, country, era) : null;
   const sale = district ? saleForDistrict(district, country, era) : null;
   const build = buildKindCost(district, kindId, country, era);
@@ -453,7 +455,9 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     const blocked = projectBlocker(S, company, plot);
     if (blocked) return { ok: false, msg: blocked.msg, blocker: blocked.code };
   }
-  const market = getMarket(plot.country, plot.era, plot.cityId || plot.city);
+  /* the build is priced in the year it starts, not the year the land was bought: the card quotes this year's figures,
+     and the charge has to be the figure on the card. */
+  const market = getMarket(plot.country, era, plot.cityId || plot.city);
   if (!market) return { ok: false, msg: 'No sourced property figures for this plot.' };
   if (market.buildRefused) return { ok: false, msg: market.buildRefused };
   if (!constructionFor(market)) return { ok: false, msg: 'No construction cost for this city, so the build cannot be priced.' };
@@ -465,7 +469,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   /* a supermarket trades one floor at a time, so its unit is the whole floor plate rather than a 90 m2 retail bay */
   const unitSizeSqm = (kindRow && kindRow.floorPlateUnits) ? Number(plot.sizeSqm) : unitSizeFor(plot.cityId || plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
-  const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || country, plot.era || era) ?? buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || country, plot.era || era)) : buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || country, plot.era || era);
+  const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || country, era) ?? buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || country, era)) : buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || country, era);
   const months = buildMonths(plot.floors);
   const upfront = Math.round(total * 0.1);
   if (S.money.cash < upfront) return { ok: false, msg: 'Not enough cash for the 10% on start.' };
