@@ -399,8 +399,11 @@ export function finalizeCarPurchase(S, car, opts = {}) {
     const paid = purchase(S, fullPrice, `Purchased ${car.name}`, 'cash', { category: 'lifestyle' });
     if (!paid.ok) return { ok: false, msg: `Need ${formatMoney(fullPrice, S.country)} cash.` };
   }
+  /* v493: the car's id is issued first so the plate can be filed from it. Every car therefore carries the plate its
+     own id issues, which is the same rule the backfill in ensureExtendedState uses for saves written before plates. */
+  const carId = nextId(S, 'car');
   const owned = {
-    id: nextId(S, 'car'),
+    id: carId,
     catalogId: car.catalogId,
     name: car.name,
     tier: car.tier,
@@ -421,7 +424,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
     /* v493: the plate is issued once, at first registration, and stored on the car. It travels with the car when it
        is sold on, so the same plate does not land on a second car. */
     country: car.country || S.country,
-    plate: opts.plate || plateFor(car.country || S.country, 'car-' + String(S.cars.length) + '-' + String(S.year) + '-' + String(car.catalogId || car.name)),
+    plate: opts.plate || plateFor(car.country || S.country, carId),
     condition: Number.isFinite(opts.usedCondition) ? clamp(opts.usedCondition, 20, 100) : 100
   };
   // Link a financed car to its loan so a 3rd missed payment repossesses

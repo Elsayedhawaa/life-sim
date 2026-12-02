@@ -7,6 +7,7 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
+import{licenceNumberFor,renderVehicleRegistrationHtml}from'./carDocuments.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -5692,26 +5693,40 @@ export function renderLicenceCardHtml(S) {
   const ageMin = rule?.ageMin?.B ?? 18;
   const fee = rule?.costs?.B ? formatMoney(Math.round(eraLocalCost(rule.costs.B, S.country, S.year)), S.country) : null;
   const ink = 'color:#141413';
-  const lab = 'display:block;font-size:0.6rem;font-weight:800;letter-spacing:0.06em;color:#6B6459';
+  const lab = 'display:block;font-size:0.58rem;font-weight:800;letter-spacing:0.07em;color:#6B6459';
+  const val = 'font-size:0.82rem;font-weight:800';
   const name = esc(S.player.fullName || `${S.player.firstName || ''} ${S.player.familyName || ''}`.trim());
   const status = valid ? 'VALID' : expired ? 'EXPIRED' : 'NOT ISSUED';
   const stamp = valid ? 'good' : expired ? 'bad' : 'warn';
   const tests = L.testsTaken ? `${L.testsTaken}` : (L.valid ? 'not recorded' : 'none');
+  /* v493: the licence number and the class list are printed from the record when it holds them, and otherwise
+     derived from the holder the way a traffic department files it (name, birth year, country). Class B is the only
+     class the life tracks; no class the record does not hold is ever printed. */
+  const number = L.number || licenceNumberFor(S);
+  const classes = (Array.isArray(L.classes) && L.classes.length ? L.classes : ['B']).join(', ');
   return `<div class="licence-card" style="border:1.5px solid rgba(20,20,19,0.34);border-radius:14px;overflow:hidden;margin-bottom:12px;background:#FCF9F2;${ink};box-shadow:0 8px 22px -10px rgba(20,20,19,0.2)">
     <div style="background:#1D3557;color:#F4EFE3;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px">
       <strong style="font-size:0.72rem;letter-spacing:0.12em">DRIVING LICENCE</strong>
       <span style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em">${esc(cn.toUpperCase())}</span>
     </div>
-    <div style="padding:12px 14px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
-      <div style="padding:3px;background:#FFF;border:1px solid rgba(20,20,19,0.22);border-radius:10px">${renderPortraitSvg(S.player, 64, {})}</div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(110px,1fr));gap:8px 14px;flex:1;min-width:200px">
-        <div style="grid-column:1/-1"><span style="${lab}">HOLDER</span><strong style="font-size:0.9rem;${ink}">${name}</strong></div>
-        <div><span style="${lab}">CLASS</span><strong style="${ink}">B, car</strong></div>
-        <div><span style="${lab}">STATUS</span><strong class="doc-stamp doc-stamp-${stamp}" style="font-size:0.7rem">${status}</strong></div>
-        <div><span style="${lab}">ISSUED</span><strong class="mono" style="${ink}">${L.issuedYear || 'n/a'}</strong></div>
-        <div><span style="${lab}">EXPIRES</span><strong class="mono" style="${ink}">${L.expiresYear || 'n/a'}</strong></div>
-        <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${ink}">${esc(tests)}</strong></div>
-        <div><span style="${lab}">${valid ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong class="mono" style="${ink}">${fee ? esc(fee) : 'n/a'}</strong></div>
+    <div style="padding:12px 14px">
+      <div style="display:flex;gap:12px;align-items:center">
+        <div style="padding:3px;background:#FFF;border:1px solid rgba(20,20,19,0.22);border-radius:10px;flex:0 0 auto">${renderPortraitSvg(S.player, 64, {})}</div>
+        <div style="flex:1;min-width:0">
+          <span style="${lab}">HOLDER</span>
+          <strong style="display:block;font-size:0.98rem;${ink}">${name}</strong>
+          <strong class="doc-stamp doc-stamp-${stamp}" style="font-size:0.64rem;margin-top:4px">${status}</strong>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:8px 12px;margin-top:10px">
+        <div><span style="${lab}">DATE OF BIRTH</span><strong class="mono" style="${val};${ink}">${S.player.birthYear ? esc(String(S.player.birthYear)) : 'n/a'}</strong></div>
+        <div><span style="${lab}">LICENCE NO.</span><strong class="mono" style="${val};${ink}">${esc(number)}</strong></div>
+        <div><span style="${lab}">CLASSES</span><strong style="${val};${ink}">${esc(classes)}</strong></div>
+        <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${val};${ink}">${esc(tests)}</strong></div>
+        <div><span style="${lab}">ISSUED</span><strong class="mono" style="${val};${ink}">${L.issuedYear || 'n/a'}</strong></div>
+        <div><span style="${lab}">EXPIRES</span><strong class="mono" style="${val};${ink}">${L.expiresYear || 'n/a'}</strong></div>
+        <div><span style="${lab}">${valid ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong class="mono" style="${val};${ink}">${fee ? esc(fee) : 'n/a'}</strong></div>
+        <div><span style="${lab}">ISSUING AUTHORITY</span><strong style="font-size:0.72rem;${ink}">${esc(cn)} traffic authority</strong></div>
       </div>
     </div>
     ${valid ? '' : `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">${S.player.age < ageMin ? `You can sit the test from age ${ageMin}.` : expired ? 'The licence ran out. Renewing means sitting the test again.' : 'No licence yet. You can sit the test whenever you have the fee.'}</div>`}
@@ -5864,6 +5879,7 @@ export function renderGarageHtml(S) {
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
               ${c.ledger ? `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. Fuel, upkeep and repairs so far: ${esc(formatMoney(Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0)), S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.</span>` : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
+              ${renderVehicleRegistrationHtml(S, c)}
               <span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
             </figcaption>
           </figure>`;

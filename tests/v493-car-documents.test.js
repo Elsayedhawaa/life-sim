@@ -1,0 +1,71 @@
+// v493: the plate is issued once and travels with the car; the licence and the registration print only what the
+// record holds. No plate is regenerated on render, no licence class or number is invented beyond class B.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { finalizeCarPurchase } from '../src/systems/economyEngine.js';
+import { plateFor, licenceNumberFor, renderVehicleRegistrationHtml, PLATE_SPECS } from '../src/ui/carDocuments.js';
+import { renderLicenceCardHtml, renderGarageHtml } from '../src/ui/views.js';
+
+// 1) the plate is a pure function of country and the car's own id: same car, same plate, every render
+assert.equal(plateFor('egy', 'car_1'), plateFor('egy', 'car_1'), 'same seed, same plate');
+assert.notEqual(plateFor('egy', 'car_1'), plateFor('egy', 'car_2'), 'different cars, different plates');
+// 2) the plate follows the country's shape
+for (const [c, spec] of Object.entries(PLATE_SPECS)) {
+  if (c === 'default') continue;
+  const p = plateFor(c, 'seed-' + c);
+  const parts = p.split(' ');
+  assert.equal(parts.length, 2, c + ': two groups');
+  assert.equal(parts[0].length, spec.order === 'digits-first' ? spec.digits : spec.letters, c + ': first group length');
+  assert.equal(parts[1].length, spec.order === 'digits-first' ? spec.letters : spec.digits, c + ': second group length');
+  if (spec.order === 'digits-first') assert.ok(/^\d+$/.test(parts[0]), c + ': digits first');
+  else assert.ok(/^\d+$/.test(parts[1]), c + ': digits second');
+}
+assert.equal(plateFor('egy', 'x').split(' ')[0].length, 3, 'Egypt: three letters');
+
+const mk = () => {
+  const S = createNewLifeState({ country: 'egy', seed: 42 });
+  ensureExtendedState(S);
+  S.year = 2026; S.month = 6; S.player.age = 30; S.money.cash = 6000000; S.city = 'Cairo';
+  S.drivingLicence = { valid: true, issuedYear: 2019, expiresYear: 2029, testsTaken: 2 };
+  S.insurance = Object.assign({}, S.insurance, { auto: true, autoTier: 'compreh' });
+  return S;
+};
+const car = (name, price) => ({ catalogId: 'c_' + name, name, tier: 'econ', class: 'compact', body: 'sedan', colorHex: '#F2F0EB', colorName: 'Pearl White', trimLabel: 'Base (1×)', fullPrice: price, monthlyUpkeep: 1800, happinessBoost: 4 });
+
+// 3) buying a car stores the plate and the country on the record
+const S = mk();
+assert.ok(finalizeCarPurchase(S, car('Toyota Corolla', 1280000)).ok, 'first car bought');
+assert.ok(S.cars[0].plate, 'plate stored on the car');
+assert.equal(S.cars[0].country, 'egy', 'country stored on the car');
+assert.equal(S.cars[0].plate, plateFor('egy', S.cars[0].id), 'the stored plate is the one the car id issues');
+
+// 4) the plate does not move to another car, and a second car gets its own
+assert.ok(finalizeCarPurchase(S, car('Nissan Sunny', 720000)).ok, 'second car bought');
+assert.notEqual(S.cars[0].plate, S.cars[1].plate, 'two cars, two plates');
+const firstPlate = S.cars[0].plate;
+// 5) the registration renders the stored plate, not a fresh one
+assert.ok(renderVehicleRegistrationHtml(S, S.cars[0]).includes(firstPlate), 'registration shows the stored plate');
+assert.ok(renderVehicleRegistrationHtml(S, S.cars[0]).includes('Toyota Corolla'), 'registration names the car');
+assert.ok(renderGarageHtml(S).includes(firstPlate), 'the garage shows the plate');
+assert.equal((renderGarageHtml(S).match(/VEHICLE REGISTRATION/g) || []).length, 2, 'one registration per bay');
+
+// 6) an old save with a car but no plate is filed once, and stays filed
+const old = mk();
+old.cars = [{ id: 'car_9', name: 'Fiat 128', body: 'sedan', colorName: 'White', boughtYear: 1998, valueLocal: 20000, monthlyUpkeep: 200, condition: 60 }];
+ensureExtendedState(old);
+const issued = old.cars[0].plate;
+assert.ok(issued && issued.length, 'plate filed for a save written before plates existed');
+ensureExtendedState(old);
+assert.equal(old.cars[0].plate, issued, 'the filed plate does not change on the next load');
+
+// 7) the licence prints the number, class B and a status stamp, and no penalty figures
+const lic = renderLicenceCardHtml(S);
+assert.ok(lic.includes(licenceNumberFor(S)), 'licence number printed');
+assert.ok(/CLASSES/.test(lic) && />B</.test(lic), 'class B printed');
+assert.ok(/doc-stamp-good/.test(lic) && /VALID/.test(lic), 'valid stamp');
+assert.ok(!/penalty points|endorsement|demerit/i.test(lic), 'no invented penalty figures');
+const none = mk();
+none.drivingLicence = { valid: false, issuedYear: null, expiresYear: null };
+assert.ok(/NOT ISSUED/.test(renderLicenceCardHtml(none)), 'no licence: the card says so');
+
+console.log('v493 car documents: all cases pass');
