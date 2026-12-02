@@ -522,7 +522,13 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
   // v2.13 W4 — era skin: one class on the app root, driven by S.year only.
   for (const c of ['era-1960s', 'era-1970s', 'era-1980s', 'era-1990s', 'era-2000s', 'era-2010s', 'era-2020s']) root.classList.remove(c);
   root.classList.add(eraClassForYear(S.year));
-  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || !!uiState.chapterOne || uiState.yearReview.length > 0);
+  /* v495: the scroll lock belongs to the overlays that really cover the page, not to a queued year review.
+     The year-review card is only drawn when no decision is open (see the render below), so locking on
+     `yearReview.length` alone left the page frozen behind an open decision card: the choices below the fold
+     could not be reached and the dock button stayed disabled. A decision card scrolls in the page itself, so
+     the lock is off whenever a scene is open. */
+  const reviewOverlay = uiState.yearReview.length > 0 && !S.activeScene;
+  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || !!uiState.chapterOne || reviewOverlay);
   recordFinanceHistorySnapshot(S); // v2.13 W4: one net-worth snapshot per year
 
   if (!tabVisibleForAge(uiState.activeTab, S.player?.age)) uiState.activeTab = 'life';
