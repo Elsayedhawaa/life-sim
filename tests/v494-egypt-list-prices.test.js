@@ -1,22 +1,33 @@
-// v494: in Egypt the distributor's own price is the price; the unsourced class-based customs multiplier is gone; a row with no
-// Egyptian price is shown as a converted figure and says so.
+// v494: Egyptian prices come from the Egyptian price file. An official price is charged as-is, an estimate at its midpoint and
+// labelled an estimate, and a row with no Egyptian figure is a converted number that says so.
 import assert from 'node:assert/strict';
-import { EGY_CAR_LIST_PRICES, egyListPriceFor, egyModelLabel, EGY_CAR_LIST_PRICE_SOURCE } from '../src/data/egyCarListPrices.js';
+import { EGY_PRICE_ROWS, EGY_PRICE_SOURCE, egyPriceFor, egyPriceEgp, egyPriceLabel } from '../src/data/egyCarListPrices.js';
 
-// 1) the four Audi rows carry the distributor's EGP figures from 16 April 2026
-assert.equal(egyListPriceFor('Audi', 'A6').egp, 4749000);
-assert.equal(egyListPriceFor('Audi', 'Q7').egp, 5750000);
-assert.equal(egyListPriceFor('Audi', 'A6 Executive').egp, 5249000);
-assert.equal(egyListPriceFor('Audi', 'Q7 S-Line').egp, 5750000);
-for (const row of Object.values(EGY_CAR_LIST_PRICES)) assert.equal(row.source, EGY_CAR_LIST_PRICE_SOURCE);
+const official = Object.values(EGY_PRICE_ROWS).filter(r => r.kind === 'official');
+const estimates = Object.values(EGY_PRICE_ROWS).filter(r => r.kind === 'estimate');
+assert.equal(official.length, 202, 'rows with an official Egyptian price');
+assert.equal(estimates.length, 13, 'rows with only a market estimate');
 
-// 2) the Egyptian trim label replaces the catalogue's non-Egyptian wording
-assert.equal(egyModelLabel('Audi', 'A6 Executive'), 'A6 S-Line Plus');
-assert.equal(egyModelLabel('Audi', 'Q7 S-Line'), 'Q7 S-Line 2.0L');
-assert.equal(egyModelLabel('Audi', 'A6'), 'A6');
+const sunny = egyPriceFor('car_68');
+assert.equal(sunny.kind, 'official');
+assert.equal(egyPriceEgp(sunny), 665000);
+assert.ok(sunny.trim && sunny.effective, 'the trim and the effective date travel with the price');
+assert.match(egyPriceLabel(sunny), /^Egyptian list price/);
 
-// 3) a model with no Egyptian price says so instead of inventing one
-assert.equal(egyListPriceFor('Toyota', 'Corolla'), null);
-assert.equal(egyModelLabel('Toyota', 'Corolla'), 'Corolla');
+const corsa = egyPriceFor('car_541');
+assert.equal(corsa.kind, 'estimate');
+assert.equal(egyPriceEgp(corsa), Math.round((corsa.low + corsa.high) / 2));
+assert.match(egyPriceLabel(corsa), /market estimate, not a list price/);
+
+assert.equal(egyPriceFor('car_does_not_exist'), null);
+assert.equal(egyPriceEgp(null), null);
+assert.match(egyPriceLabel(null), /converted price, not an Egyptian list price/);
+
+for (const [id, row] of Object.entries(EGY_PRICE_ROWS)) {
+  assert.ok(row.source, id + ' has a source');
+  assert.equal(typeof row.trimMatched, 'boolean');
+  assert.equal(typeof row.baseTrimPriced, 'boolean');
+}
+assert.equal(EGY_PRICE_SOURCE.length > 10, true);
 
 console.log('v494-egypt-list-prices ok');
