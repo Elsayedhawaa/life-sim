@@ -18,6 +18,7 @@ import { formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { getMarket, constructionFor } from '../data/propertyMarket.js';
 import { roleWageLocal, makeEmployee, severanceFor } from './businessStaff.js';
+import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { employeePerson } from './businessPeople.js';
 import { equipmentQuote, ASSET_TYPES, ASSET_TIERS } from './companyEquipment.js';
 import { operatingBase } from './companyOperatingContent.js';
@@ -648,6 +649,7 @@ export function bidTender(S, b, tenderId, discount = 0) {
     done: false
   };
   c.jobs.push(job);
+  tender.taken = true;
   crew.projectId = job.id;
   c.reputation = Math.min(100, (Number(c.reputation) || 0) + 2);
   logLine(S, b, `Won the ${tender.label.toLowerCase()}, ${tender.area} m² at ${formatMoney(price, companyBookCurrency(S, b))}. ${crew.name} went on it.`);
@@ -691,6 +693,7 @@ export function tickJobs(S, b) {
       t.balance = Math.round((Number(t.balance) || 0) - cost);
       c.reputation = Math.max(0, Math.min(100, (Number(c.reputation) || 0) + p.rep));
       job.monthsLeft += p.months;
+      if (p.months) job.delayMonths = (Number(job.delayMonths) || 0) + p.months;
       job.problems.push({ year: S.year, month: S.month, text: p.text, cost });
       logLine(S, b, `${job.label}: ${p.text}. It cost ${formatMoney(cost, book)}${p.months ? ' and put the job back a month' : ''}.`);
     }
@@ -788,4 +791,195 @@ export function tickCompanyMonth(S, b, pl) {
   const settled = settleCompanyAccountMonth(S, b, pl);
   rollTenders(S, b);
   return settled;
+}
+
+/* ---------------------------------------------------------------- how the company is doing, and what to do next */
+
+/* One word for the money, from the account against the bills it has to carry, never from a guess. */
+export function companyHealth(S, b) {
+  const c = ensureConstruction(S, b);
+  const t = c.treasury;
+  const book = companyBookCurrency(S, b);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  const h = (t.history || [])[0] || null;
+  const balance = Math.round(Number(t.balance) || 0);
+  const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
+  const losing = Number(b.monthsLosing) || 0;
+  if (Number(t.arrears) > 0) {
+    return { word: 'crisis', why: `the account could not cover ${money(t.arrears)} of wages and bills, and the team has felt it` };
+  }
+  if (bills > 0 && balance < bills) {
+    return { word: losing >= 2 ? 'crisis' : 'struggling', why: `${money(balance)} in the account against ${money(bills)} of wages and bills a month` };
+  }
+  const kept = h ? (Number(h.net) || 0) + (Number(h.contractIn) || 0) - (Number(h.materials) || 0) : 0;
+  if (bills > 0 && kept > 0 && balance >= bills * 2) {
+    return { word: 'growing', why: `last month kept ${money(kept)} and the account covers ${Math.floor(balance / bills)} months of bills` };
+  }
+  if (bills === 0) return { word: 'stable', why: 'no wages or bills are due yet' };
+  return { word: 'stable', why: `${money(balance)} in the account, ${money(bills)} of bills a month` };
+}
+
+/* What a job has actually made so far, against the materials and crew wages it has used. */
+export function jobHealth(S, b, job) {
+  const c = ensureConstruction(S, b);
+  const book = companyBookCurrency(S, b);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  const monthsRun = Math.max(0, (Number(job.months) || 1) - (Number(job.monthsLeft) || 0));
+  const crew = (c.crews || []).find(x => x.id === job.crewId);
+  const wages = crew ? crewMemberIds(crew).reduce((n, id) => n + (Number((b.staff || []).find(e => e.id === id)?.wageLocal) || 0), 0) * monthsRun : 0;
+  const problems = (job.problems || []).reduce((n, p) => n + (Number(p.cost) || 0), 0);
+  const cost = Math.round((Number(job.materialsPaid) || 0) + wages + problems);
+  const paid = Math.round(Number(job.paid) || 0);
+  const late = Number(job.delayMonths) || 0;
+  const word = paid >= cost * 1.15 ? 'on budget' : paid >= cost ? 'thin margin' : 'losing money';
+  const why = `${money(paid)} in, ${money(cost)} out on materials, wages and problems${late ? `, ${late} month${late === 1 ? '' : 's'} behind` : ''}`;
+  return { word, why, paid, cost, late };
+}
+
+/* The year ahead, as a labelled guess: the instalments still to come on work already won, this month's trading, and
+   the wages and bills being paid now. Nothing that has not happened yet is in it. */
+export function yearAhead(S, b) {
+  const c = ensureConstruction(S, b);
+  const book = companyBookCurrency(S, b);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  const h = (c.treasury.history || [])[0] || null;
+  const trading = h ? Math.round(Number(h.revenue) || 0) : 0;
+  let instalments = 0, materialsToCome = 0;
+  for (const job of c.jobs || []) {
+    if (job.done) continue;
+    instalments += Math.max(0, (Number(job.price) || 0) - (Number(job.paid) || 0));
+    materialsToCome += Math.max(0, Math.round((Number(job.materialsPerMonth) || 0) * (Number(job.monthsLeft) || 0)) - 0);
+  }
+  for (const p of (S.propertyDev?.projects || [])) {
+    if (p.companyId !== b.id || p.done) continue;
+    instalments += Math.max(0, (Number(p.companyContract) || 0) - (Number(p.companyPaid) || 0));
+    materialsToCome += Math.max(0, Math.round((Number(p.materialsPerMonth) || 0) * (Number(p.monthsLeft) || 0)));
+  }
+  const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
+  const income = instalments + trading * 12;
+  const costs = bills * 12 + materialsToCome;
+  const net = income - costs;
+  return {
+    income, costs, net, trading, instalments, bills, materialsToCome,
+    line: `A guess from the work on the books today: about ${money(income)} in, about ${money(costs)} out, so about ${money(net)} ${net >= 0 ? 'ahead' : 'short'} over the next twelve months. It counts the ${money(instalments)} still to come on jobs you have won, this month's trading of ${money(trading)} repeated, ${money(bills)} of wages and bills a month, and ${money(materialsToCome)} of materials those jobs still need. New work, a tender you have not won and anything you buy are not in it.`
+  };
+}
+
+/* The one thing to do next, worked out from the company's own state: the shortfall first, the fix in the button. */
+export function nextActions(S, b) {
+  const c = ensureConstruction(S, b);
+  const base = siteBase(b);
+  const book = companyBookCurrency(S, b);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  const out = [];
+  const t = c.treasury;
+  const h = (t.history || [])[0] || null;
+  const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
+  const balance = Math.round(Number(t.balance) || 0);
+  if (bills > 0 && balance < bills) {
+    out.push({ code: 'topup', text: `${b.name} has ${money(balance)} in its account and ${money(bills)} of wages and bills due this month. Put in ${money(bills - balance)} and the month clears.`, label: `Put in ${money(bills - balance)}`, action: 'cc-topup', amount: bills - balance });
+  }
+  const crews = c.crews || [];
+  const free = crews.filter(x => !x.projectId);
+  const gear = gearCoverage(b);
+  if (crews.length && gear.crews < crews.length) {
+    const missing = gear.tools <= gear.machines ? 'tools' : 'machine';
+    const q = siteGearQuote(S, b, missing, 'standard', false);
+    out.push({ code: 'gear', text: `${crews[gear.crews] ? crews[gear.crews].name : 'A crew'} has no working ${missing}: a crew with neither tools nor a machine cannot be put on a site. A set costs ${money(q.total ?? q.price ?? q.cost ?? 0)}.`, label: `Buy ${missing}`, action: 'cc-gear', type: missing });
+  }
+  const now = S.year * 12 + S.month;
+  const closing = (c.tenders || []).filter(x => !x.taken && now <= x.closes && x.closes - now <= 1).sort((a, b2) => a.closes - b2.closes)[0];
+  if (free.length && closing) {
+    const odds = bidOdds(S, b, closing, 0);
+    out.push({ code: 'closing', text: `${closing.label} closes this month: ${money(closing.price)} for ${closing.area} m². ${free[0].name} is free and the chance at asking price is ${Math.round(odds.chance * 100)}%.`, label: `Bid ${money(closing.price)}`, action: 'cc-bid', tender: closing.id, discount: 0 });
+  } else if (free.length) {
+    const open = (c.tenders || []).filter(x => !x.taken && now <= x.closes).sort((a, b2) => b2.price - a.price)[0];
+    if (open) {
+      const odds = bidOdds(S, b, open, 0);
+      out.push({ code: 'idle', text: `${free.length === 1 ? free[0].name : `${free.length} crews`} ${free.length === 1 ? 'is' : 'are'} free and earning nothing while wages run. ${open.label} is open at ${money(open.price)}, ${Math.round(odds.chance * 100)}% at asking price.`, label: `Bid ${money(open.price)}`, action: 'cc-bid', tender: open.id, discount: 0 });
+    } else if (base.crews === 0) {
+      out.push({ code: 'base', text: `${b.name} works from a home office, which cannot hold a crew. A trade workshop holds one and costs ${money(Math.round(companyBase(S, b) * 2))} to set up.`, label: 'Rent a trade workshop', action: 'company-action', kind: 'premises' });
+    }
+  }
+  const lateJob = (c.jobs || []).filter(j => !j.done && (Number(j.delayMonths) || 0) > 0).sort((a, b2) => b2.delayMonths - a.delayMonths)[0];
+  if (lateJob) {
+    out.push({ code: 'late', text: `${lateJob.label} is ${lateJob.delayMonths} month${lateJob.delayMonths === 1 ? '' : 's'} behind after ${(lateJob.problems || []).length} problem${(lateJob.problems || []).length === 1 ? '' : 's'}. It still pays ${money(Math.max(0, (lateJob.price || 0) - (lateJob.paid || 0)))} on completion.`, label: 'See the job', action: 'cc-jump', target: 'work' });
+  }
+  const shortMaterials = (c.jobs || []).filter(j => !j.done && (Number(j.materialsPerMonth) || 0) > balance).sort((a, b2) => b2.materialsPerMonth - a.materialsPerMonth)[0];
+  if (shortMaterials) {
+    const need = Math.round(shortMaterials.materialsPerMonth - balance);
+    out.push({ code: 'materials', text: `${shortMaterials.label} needs ${money(shortMaterials.materialsPerMonth)} of materials this month and the account holds ${money(balance)}. Put in ${money(need)} or the delivery is late.`, label: `Put in ${money(need)}`, action: 'cc-topup', amount: need });
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- who is looking for work */
+
+export const SITE_ROLE_DUTIES = {
+  architect: 'Covers 2 crews: checks the drawings, signs off each stage and answers the inspection.',
+  technician: 'Runs one crew: sets out the work, orders the day and answers for the quality.',
+  worker: 'Does the work on the site: three of them to a crew.'
+};
+
+function seededRng(seed) {
+  let h = Number(seed) || 1;
+  return () => { h = (h * 1103515245 + 12345) & 0x7fffffff; return h / 0x7fffffff; };
+}
+
+/* The people who applied this month. They are made once and kept on the save, so the count on the card is a count of
+   real applicant records, not a number worked out at render time. */
+export function rollApplicants(S, b) {
+  const c = ensureConstruction(S, b);
+  const now = S.year * 12 + S.month;
+  if (c.applicantMonth === now && c.applicants) return c.applicants;
+  c.applicantMonth = now;
+  const countryId = b.country || S.country;
+  const book = companyBookCurrency(S, b);
+  const out = {};
+  for (const role of SITE_ROLES) {
+    const seed = hashOf(String(b.id) + ':applicants:' + now + ':' + role);
+    const rng = seededRng(seed);
+    const count = Math.max(0, Math.min(4, Math.round(rng() * 4)));
+    out[role] = Array.from({ length: count }, (_, i) => {
+      const gender = rng() < 0.5 ? 'm' : 'f';
+      const first = pickFirstName(countryId, gender, rng);
+      const last = pickFamilyName(countryId, rng);
+      const skill = 38 + Math.floor(rng() * 44);
+      const morale = 45 + Math.floor(rng() * 40);
+      const wage = Math.round(convertCurrency(roleWageLocal(S, role, countryId), countryId, book, S.year));
+      return { id: 'app_' + now + '_' + role + '_' + i, name: `${first} ${last}`, role, skill, morale, wageLocal: wage, appliedYear: S.year, appliedMonth: S.month };
+    });
+  }
+  c.applicants = out;
+  return out;
+}
+
+/* Hiring an applicant: same money rules as hiring off the street, but the person is the one on the card. */
+export function hireApplicant(S, b, role, applicantId) {
+  const c = ensureConstruction(S, b);
+  if (!isConstructionCompany(b)) return { ok: false, msg: 'This company does not run a site.' };
+  if ((b.staff || []).length >= staffCap(b)) return { ok: false, msg: `${b.name} has ${(b.staff || []).length} staff, the most this base can hold. Rent a bigger base or let someone go.` };
+  rollApplicants(S, b);
+  const pool = (c.applicants && c.applicants[role]) || [];
+  const app = pool.find(x => x.id === applicantId) || pool[0];
+  if (!app) return { ok: false, msg: `Nobody applied for the ${(SITE_ROLE_LABELS[role] || role).toLowerCase()} job this month.` };
+  const book = companyBookCurrency(S, b);
+  if (accountBalance(b) < app.wageLocal) {
+    return { ok: false, msg: `The company account holds ${formatMoney(accountBalance(b), book)}. Onboarding one month's wage (${formatMoney(app.wageLocal, book)}) comes out of the company, so move money in first.` };
+  }
+  const emp = {
+    id: nextId(S, 'emp'), name: app.name, gender: 'f', role, wageLocal: app.wageLocal, morale: app.morale,
+    skill: app.skill, hiredYear: S.year, hiredMonth: S.month, hoursPerWeek: 40, fit: 'average', dishonest: false
+  };
+  b.staff = b.staff || [];
+  b.staff.push(emp);
+  b.employees = b.staff.length;
+  const t = c.treasury;
+  t.balance = Math.round((Number(t.balance) || 0) - app.wageLocal);
+  t.history = [{ year: S.year, month: S.month, revenue: 0, wages: app.wageLocal, rent: 0, other: 0, tax: 0, materials: 0, contractIn: 0, investor: 0, net: -app.wageLocal, balance: t.balance, arrears: 0, note: 'onboarding' }].concat(t.history || []).slice(0, 24);
+  emp.history = [{ year: S.year, month: S.month, text: `Applied in ${MONTH_LABEL(S.month)} and was hired as ${(SITE_ROLE_LABELS[role] || role).toLowerCase()}.` }];
+  c.applicants[role] = pool.filter(x => x.id !== app.id);
+  logLine(S, b, `${emp.name} joined as a ${(SITE_ROLE_LABELS[role] || role).toLowerCase()}, ${formatMoney(app.wageLocal, book)} a month.`);
+  recordJournal(S, `${b.name}: hired ${emp.name} as ${(SITE_ROLE_LABELS[role] || role).toLowerCase()}.`, 'career');
+  return { ok: true, msg: `${emp.name} starts as ${(SITE_ROLE_LABELS[role] || role).toLowerCase()} at ${formatMoney(app.wageLocal, book)} a month.`, employee: emp };
 }
