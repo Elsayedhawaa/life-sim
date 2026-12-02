@@ -14,7 +14,9 @@
    A failed or offline lot stops the part of the floor it serves: the trading share is multiplied by the working share of
    each kind, so a failed chiller lot shuts its departments in the money, not just on a label. */
 
-import { equipmentQuote, tickEquipment } from './companyEquipment.js';
+import { equipmentQuote, tickEquipment, ASSET_TIERS } from './companyEquipment.js';
+import { sourcedGearPrice, UNSOURCED_GEAR } from '../data/supermarketGearPrices.js';
+import { wageFactor } from '../data/economy.js';
 import { departmentsForLevel, tillsForLevel, levelForArea } from '../data/supermarket.js';
 
 export const GEAR_KINDS = {
@@ -37,9 +39,27 @@ export function gearNeeded(level, floorSqm) {
   };
 }
 
+/* v521 - ONE price for a piece of floor gear. Where Egypt has a dated posting for the kind (chillers, tills) the unit price is
+   that posting in 2026 money, moved to the year played on the wage index the rest of the game's stored money uses, and the
+   tier steps (refurbished, standard, durable) are the game's. Where it has none, the game's own estimate stays, priced
+   off the stored base, and the quote says so. The card, the order and the service bill all call this. */
+export function gearQuote(S, biz, type, tierId, quantity) {
+  const country = biz?.country || S?.country || 'egy';
+  const base = Number(biz?.gearBase) || 0;
+  const q = equipmentQuote(base, type, tierId, quantity);
+  if (!q) return null;
+  const sp = sourcedGearPrice(type, country);
+  if (!sp) return { ...q, sourced: false, note: UNSOURCED_GEAR[type] || 'No dated price found for this kind: this is the game\'s own estimate, not a quote.' };
+  const f = (wageFactor(country, Number(S?.year) || 2026) || 1) / (wageFactor(country, 2026) || 1);
+  const tier = ASSET_TIERS[tierId] || ASSET_TIERS.standard;
+  const unit = Math.round(sp.perUnit2026 * f * tier.price);
+  return { ...q, cost: unit * q.quantity, sourced: true, source: sp };
+}
+
 /* Seed the ledger when the player takes the floor to run. Prices come through equipmentQuote on the country's own mid
    wage, the base the rest of the equipment model uses, so the numbers are the game's, not a new table. */
 export function seedSupermarketGear(S, biz, base) {
+  if (!(Number(biz.gearBase) > 0)) biz.gearBase = base;
   const level = Number(biz.level) || levelForArea(biz.floorSqm);
   const need = gearNeeded(level, biz.floorSqm);
   const now = S.year * 12 + S.month;
@@ -52,7 +72,7 @@ export function seedSupermarketGear(S, biz, base) {
     const split = type === 'machine' || type === 'computer' ? quantity : 1;
     const perLot = split > 0 ? Math.max(1, Math.round(quantity / split)) : quantity;
     for (let i = 0; i < split; i++) {
-      const q = equipmentQuote(base, type, 'standard', perLot);
+      const q = gearQuote(S, biz, type, 'standard', perLot);
       if (!q) continue;
       lots.push({ ...q, id: 'gear_' + (++serial), type, bookValue: q.cost, age: 0, bought: now - 1, condition: 100 });
     }
@@ -96,7 +116,7 @@ export function replaceGearLot(S, biz, lotId, tierId, pay) {
   const lot = (biz?.equipment?.lots || []).find(l => l.id === lotId);
   if (!lot) return { ok: false, msg: 'That gear is not on this floor.' };
   if (lot.replacement) return { ok: false, msg: 'A replacement for this lot is already on order.' };
-  const q = equipmentQuote(Number(biz.gearBase) || 0, lot.type, tierId, lot.quantity);
+  const q = gearQuote(S, biz, lot.type, tierId, lot.quantity);
   if (!q) return { ok: false, msg: 'Choose a listed tier: refurbished, standard or durable.' };
   const res = pay(q.cost, `New ${(GEAR_KINDS[lot.type] || {}).label || lot.type} at ${biz.name}`);
   if (!res.ok) return res;
@@ -105,20 +125,25 @@ export function replaceGearLot(S, biz, lotId, tierId, pay) {
 }
 
 /* What each tier would cost to replace one lot, for the card. */
-export function replaceQuotes(biz, lot) {
+export function replaceQuotes(biz, lot, S) {
   return ['used', 'standard', 'premium'].map(tierId => {
-    const q = equipmentQuote(Number(biz.gearBase) || 0, lot.type, tierId, lot.quantity);
-    return q ? { tierId, name: tierId === 'used' ? 'Refurbished' : tierId === 'premium' ? 'Durable' : 'Standard', cost: q.cost } : null;
+    const q = gearQuote(S, biz, lot.type, tierId, lot.quantity);
+    return q ? { tierId, name: tierId === 'used' ? 'Refurbished' : tierId === 'premium' ? 'Durable' : 'Standard', cost: q.cost, sourced: q.sourced, source: q.source || null, note: q.note || '' } : null;
   }).filter(Boolean);
 }
 
+export const SERVICE_SHARE = 0.15;
+/* the bill for servicing a lot: the card prints it and repairGearLot charges it */
+export function serviceCost(S, biz, lot) {
+  const q = gearQuote(S, biz, lot.type, 'standard', lot.quantity);
+  return Math.max(1, Math.round((q ? q.cost : 0) * SERVICE_SHARE));
+}
 /* Repair one lot at 15% of what a new one costs, the same rate the equipment model charges everywhere else. */
 export function repairGearLot(S, biz, lotId, pay) {
   const lot = (biz?.equipment?.lots || []).find(l => l.id === lotId);
   if (!lot) return { ok: false, msg: 'That gear is not on this floor.' };
   if (!lot.failed && !lot.repairDue && (Number(lot.condition) || 0) >= 85) return { ok: false, msg: `The ${(GEAR_KINDS[lot.type] || {}).short || lot.type} are at ${Math.round(lot.condition)}% and do not need service. Service is for gear under 85% or a lot that has failed.` };
-  const q = equipmentQuote(Number(biz.gearBase) || 0, lot.type, 'standard', lot.quantity);
-  const cost = Math.max(1, Math.round((q ? q.cost : 0) * 0.15));
+  const cost = serviceCost(S, biz, lot);
   const res = pay(cost, `Service, ${(GEAR_KINDS[lot.type] || {}).label || lot.type} at ${biz.name}`);
   if (!res.ok) return res;
   lot.failed = true;

@@ -10,9 +10,10 @@ import { SUPERMARKET_TRADING } from '../data/supermarket.js';
 import { HIECS, GROWTH, POOL, COMPETING, CAPACITY } from '../data/supermarketDemand.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { sourcedWage, refusedWage } from '../data/supermarketWages.js';
-import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
+import { gearWorking, gearLine, replaceQuotes, serviceCost, SERVICE_SHARE } from '../systems/supermarketGear.js';
+import { GEAR_PRICES, UNSOURCED_GEAR } from '../data/supermarketGearPrices.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
-import { onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { gearLoss, onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
 import { SCO_LANE, SCO_ATTENDANT, SCO_LOSS, SCO_FROM_LEVEL } from '../data/supermarketSco.js';
 import { SPOILAGE_BENCH } from '../data/supermarketSpoilage.js';
 import { AD_LEVELS, AD_NORM, AD_CPM, AD_ELASTICITY } from '../data/supermarketAds.js';
@@ -230,18 +231,18 @@ function supermarketRunBlock(S, u, biz) {
     /* The lot the buttons act on: the one that has failed, else the weakest, so a tap always has a target. */
     const serviceable = r.lots.filter(l => l.failed || l.repairDue || (Number(l.condition) || 0) < 85);
     const target = serviceable[0] || [...r.lots].sort((a, b) => (Number(a.condition) || 0) - (Number(b.condition) || 0))[0];
-    const quotes = target ? replaceQuotes(biz, target) : [];
+    const quotes = target ? replaceQuotes(biz, target, S) : [];
     const replaceRow = serviceable.length && target && !target.replacement
       ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px">
-          ${quotes.map(q => `<button class="btn btn-sm" data-action="dev-replace-gear" data-id="${esc(u.id)}" data-lot="${esc(target.id)}" data-tier="${esc(q.tierId)}">Replace · ${esc(q.name)} ${money(S, q.cost)}</button>`).join('')}
+          ${quotes.map(q => `<button class="btn btn-sm" data-action="dev-replace-gear" data-id="${esc(u.id)}" data-lot="${esc(target.id)}" data-tier="${esc(q.tierId)}">Replace · ${esc(q.name)} ${money(S, q.cost)}${q.sourced ? '' : ' (an estimate, no source)'}</button>`).join('')}
         </div>`
       : target && target.replacement
         ? `<p class="muted" style="margin:2px 0 4px">New lot ordered, arrives in ${Math.max(0, target.replacement.due - (S.year * 12 + S.month))} month${Math.max(0, target.replacement.due - (S.year * 12 + S.month)) === 1 ? '' : 's'}.</p>`
         : '';
     return `<div style="padding:2px 0">
       <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
-        <span>${esc(r.label)} · ${r.working} of ${r.needed} working · ${r.condition}% condition</span>
-        ${serviceable.length ? `<button class="btn btn-sm" data-action="dev-repair-gear" data-id="${esc(u.id)}" data-lot="${esc(serviceable[0].id)}">Service</button>` : ''}
+        <span>${esc(r.label)} · ${r.working} of ${r.needed} working · ${r.condition}% condition${r.working < r.needed ? ' · <strong class="text-bad">short</strong>' : ''}</span>
+        ${serviceable.length ? `<button class="btn btn-sm" data-action="dev-repair-gear" data-id="${esc(u.id)}" data-lot="${esc(serviceable[0].id)}">Service · ${money(S, serviceCost(S, biz, serviceable[0]))}</button>` : ''}
       </div>
       ${replaceRow}
     </div>`;
@@ -284,8 +285,21 @@ function supermarketRunBlock(S, u, biz) {
     ${spoilageBlock(S, u, biz)}
     ${growBlock(S, u, biz)}
     ${ceilingBlock(S, u, biz)}
+    ${(() => {
+      const gl = gearLoss(S, u, biz);
+      const worn = gear.rows.filter(r => r.working >= r.needed && r.condition < 85);
+      if (gl.factor < 1) {
+        const r = gl.shut[0];
+        const pct = Math.round((1 - gl.factor) * 100);
+        const fix = r && r.lots.some(l => l.repairDue) ? 'It is in for service and comes back next month.' : r && r.lots.some(l => l.replacement) ? 'A new one is on order.' : 'Service it (back next month) or replace it, below.';
+        return `<p class="text-bad" style="margin:4px 0"><strong>${esc(r ? r.label : 'Gear')}: ${r ? r.working + ' of ' + r.needed : ''} working.</strong> The floor can only trade ${100 - pct}% of what it would, because ${esc(r ? r.short : 'gear')} that are down shut the counters and tills that need them. ${gl.lost > 0 ? `That is costing about ${esc(money(S, gl.lost))} a month (an estimate from this floor's own monthly figures).` : ''} ${esc(fix)}</p>`;
+      }
+      return worn.length ? `<p class="muted" style="margin:4px 0">${esc(worn.map(r => r.label).join(' and '))} ${worn.length === 1 ? 'is' : 'are'} worn (${worn[0].condition}%). Nothing is shut yet, but a worn lot can fail in any month, and a failure shuts what it serves until it is serviced or replaced.</p>` : '';
+    })()}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
-    <details class="why"><summary>How gear wears</summary><p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p></details>
+    <details class="why"><summary>How gear wears and what it costs</summary><p class="muted" style="margin:2px 0">A lot wears with its life, fails on its own draw, and a failed lot shuts the part of the floor it serves. Service costs ${Math.round(SERVICE_SHARE * 100)}% of a new one and takes the lot offline for a month. That ${Math.round(SERVICE_SHARE * 100)}% is the game's rate, not a repair quote: no dated repair price for shop equipment was found, so service is an estimate priced on the new price below.</p>
+      ${Object.entries(GEAR_PRICES).map(([t, g]) => `<p class="muted" style="margin:2px 0"><strong>${esc(g.kind)}</strong> ${esc(g.unit)}: <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.source)}, ${esc(g.date)}</a>. Moved from 2026 money to the year played on the wage index. The refurbished and durable steps are the game's, not postings.</p>`).join('')}
+      ${Object.values(UNSOURCED_GEAR).map(t => `<p class="muted" style="margin:2px 0">${esc(t)} The price shown is the game's own estimate, with no source.</p>`).join('')}</details>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
     <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
   </div>`;

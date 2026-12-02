@@ -14,7 +14,7 @@
 import { refusedWage } from '../data/supermarketWages.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary } from './businessStaff.js';
-import { seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
+import { gearQuote, seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
 import { equipmentQuote } from './companyEquipment.js';
 import { ensurePropertyDev, unitRentNow, unitDistrict, unitHeldBy } from './propertyDev.js';
 import { supermarketDemand } from './supermarketDemand.js';
@@ -110,6 +110,19 @@ export function stopRunningSupermarket(S, unit) {
   unit.businessId = null;
   recordJournal(S, `You stopped running ${biz.name} and let the floor go. Severance ${severance} came out of your own cash.`, 'career');
   return { ok: true, msg: `You stopped running ${biz.name}. Severance ${severance} paid from your own cash. The floor is vacant again.`, severance };
+}
+
+/* v521 - what a worn or failed piece of gear is costing this month: the same monthly run with the working gear and with all
+   of it, so the figure on the card is the difference the settlement actually applies. */
+export function gearLoss(S, unit, biz) {
+  const cov = supermarketCoverage(biz);
+  const gear = gearWorking(biz);
+  if (!(gear.factor < 1)) return { factor: 1, lost: 0, shut: [] };
+  const args = { rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unitDistrict(S, unit), year: S.year, country: unit.country || S.country, wageBillMonthly: totalStaffWages(biz) };
+  const full = supermarketRunMonthly({ ...args, tradingShare: cov.tradingShare });
+  const part = supermarketRunMonthly({ ...args, tradingShare: cov.tradingShare * gear.factor });
+  const shut = gear.rows.filter(r => r.needed && r.working < r.needed);
+  return { factor: gear.factor, lost: Math.max(0, Math.round(full.afterWages - part.afterWages)), shut };
 }
 
 /* One month of a floor the player runs: what it makes after wages and after the rent he gave up, credited as one line.
@@ -326,7 +339,7 @@ function gearForGrowth(S, biz, newLevel, newArea) {
     const split = type === 'machine' || type === 'computer' ? add : 1;
     const perLot = Math.max(1, Math.round(add / split));
     for (let i = 0; i < split; i++) {
-      const quote = equipmentQuote(biz.gearBase || Math.round(monthlyMidSalary(S, biz.country) || 0), type, 'standard', perLot);
+      const quote = gearQuote(S, biz.gearBase ? biz : { ...biz, gearBase: Math.round(monthlyMidSalary(S, biz.country) || 0) }, type, 'standard', perLot);
       if (!quote) continue;
       lots.push({ ...quote, id: 'gear_' + (++serial), type, bookValue: quote.cost, age: 0, bought: now - 1, condition: 100 });
       cost += quote.cost;
