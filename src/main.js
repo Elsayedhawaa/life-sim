@@ -310,7 +310,8 @@ import {
 import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject } from './systems/propertyDev.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
-  setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant
+  setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
+  coverCompanyShortfall
 } from './systems/companyConstruction.js';
 import { devQuoteText } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
@@ -2140,10 +2141,11 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'cc-topup') {
-      /* the button does the thing it names: the shortfall moves from the player's cash into the company account */
+      /* the button does the thing it names: it works the shortfall out again when pressed and pays the arrears down,
+         so pressing twice cannot pay the same debt twice */
       const biz = companyById(S, btn.dataset.biz);
       if (!biz) { showToast('That company is not yours.'); return; }
-      handleActionResult(moveIntoCompany(S, biz, Math.round(Number(btn.dataset.amount) || 0)));
+      handleActionResult(coverCompanyShortfall(S, biz));
       return;
     }
     if (action === 'cc-jump') {
