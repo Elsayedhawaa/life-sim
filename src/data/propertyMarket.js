@@ -352,13 +352,16 @@ const CITY_SHOP = {
   alexandria: { salePerSqm: 90000, rentPerSqmMonth: 459, source: 'asking prices, no institutional report', date: '2026-11' }
 };
 
-export function shopRentFor(districtName) {
+export function shopRentFor(districtName, country = 'egy', era = 2026) {
+  /* v498 — ONE YEAR'S MONEY. The retail rows are 2026 asking figures. Read unscaled, a 1986 floor was let and run at
+     2026 rents while the wages beside it were 1986 wages, which is how a card came out with wages at 0.02% of sales. */
+  const f = eraFactor(country, era);
   const row = retailRentFor(districtName);
-  if (row) return { perSqmMonth: row.perSqmMonth, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false };
+  if (row) return { perSqmMonth: Math.round(row.perSqmMonth * f), anchorPerSqmMonth: row.perSqmMonth, indexRatio: f, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false };
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key];
   if (!city) return null;
-  return { perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
+  return { perSqmMonth: Math.round(city.rentPerSqmMonth * f), anchorPerSqmMonth: city.rentPerSqmMonth, indexRatio: f, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
     note: 'no retail row for this district, so the city pair is used and the card says so' };
 }
 
@@ -374,10 +377,11 @@ export function cityPairFor(districtName) {
   return null;
 }
 
-export function shopSaleFor(districtName) {
+export function shopSaleFor(districtName, country = 'egy', era = 2026) {
+  const f = eraFactor(country, era);
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key] || null;
-  if (city) return { perSqm: city.salePerSqm, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true };
+  if (city) return { perSqm: Math.round(city.salePerSqm * f), anchorPerSqm: city.salePerSqm, indexRatio: f, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true };
   return null;
 }
 

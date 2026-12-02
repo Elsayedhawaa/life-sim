@@ -5,6 +5,7 @@
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, cityForDistrict, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow } from '../data/egyptDevelopmentCosts.js';
+import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
@@ -265,6 +266,32 @@ export function landOffers(S, market) {
   }));
 }
 
+/* v498 — A UNIT'S MONEY IN THE YEAR BEING PLAYED. Rents and sale prices are sourced as 2026 figures; a unit minted before
+   this fix carries those 2026 figures on a 1986 save, so the card, the letting, the sale and the supermarket business all
+   read the unit's money through these two functions, computed for the life's own year. The stored figure is only a
+   fallback for a unit whose basis cannot be re-derived. */
+export function unitRentNow(S, u) {
+  return scaleUnitMoney(u.monthlyRent, u, S.year);
+}
+export function unitSaleNow(S, u) {
+  return scaleUnitMoney(u.salePrice, u, S.year);
+}
+/* A unit's rent and sale price are minted in one year's money and stored. Every reader scales that stored figure from
+   the year it was minted (moneyYear, 2026 for units that predate this field, which is the year the sheet's figures are
+   in) to the year being played, so the card, the letting, the sale and the supermarket business all speak one year. */
+function scaleUnitMoney(value, u, year) {
+  const base = Number(value);
+  if (!(base > 0)) return 0;
+  const country = u.country || 'egy';
+  const from = Number(u.moneyYear) || 2026;
+  const to = Number(year) || from;
+  if (from === to) return Math.round(base);
+  /* v498 — the same index the wages on the card use, so rent, turnover and wages are one year's money and the wage bill
+     is the same share of turnover in every year. The price index and the wage index are different series in this game;
+     reading rent off one and wages off the other is what produced a card where wages were 0.02% of sales. */
+  const f = wageFactor(country, to) / wageFactor(country, from);
+  return Math.round(base * f);
+}
 export function buyPlot(S, { country, era, city, sizeSqm, floors, district = null, perPlotSqm = null }) {
   ensurePropertyDev(S);
   /* the slice keeps building in the player's own country: a cross-border buy would need an exchange rate and a
@@ -428,15 +455,15 @@ export function planUnits(project, market) {
       monthlyRent: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeRentPerSqm : market.shopRentPerSqm) * sizeSqm * floorFactor(x.floor))
         : (x.commercial ? (() => {
-            const shop = shopRentFor(project.district || project.city || '');
+            const shop = shopRentFor(project.district || project.city || '', project.country || country, project.era || era);
             return shop ? Math.round(shop.perSqmMonth * sizeSqm * floorFactor(x.floor)) : null;
           })() : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor))),
-      shopRentFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '') || {}).fallback : false,
-      shopSaleFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '') || {}).fallback : false,
+      shopRentFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
+      shopSaleFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
       salePrice: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeSalePerSqm : market.shopSalePerSqm) * sizeSqm * floorFactor(x.floor))
         : (x.commercial ? (() => {
-            const shop = shopSaleFor(project.district || project.city || '');
+            const shop = shopSaleFor(project.district || project.city || '', project.country || country, project.era || era);
             return shop ? Math.round(shop.perSqm * sizeSqm * floorFactor(x.floor)) : null;
           })() : Math.round(((siteFigures(project, market).salePerSqm) ?? market.newBuildPricePerSqm) * sizeSqm * floorFactor(x.floor)))
     };
@@ -590,8 +617,8 @@ export function advancePropertyDevelopment(S) {
           projectName: p.name, number: u.number, floor: u.floor, beds: u.beds, kind: u.kind, corner: u.corner,
           commercial: u.commercial, sizeSqm: u.sizeSqm,
           shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
-          monthlyRent: u.monthlyRent, salePrice: u.salePrice,
-          rented: false, sold: false
+          monthlyRent: unitRentNow(S, u), salePrice: unitSaleNow(S, u),
+          rented: false, sold: false, moneyYear: project.era || era || 2026
         });
       }
       finished.push(p);
@@ -599,7 +626,7 @@ export function advancePropertyDevelopment(S) {
   }
   for (const u of dev.units) {
     /* A floor the player runs himself is not let, so it never pays rent: letting it and running it are alternatives. */
-    if (u.rented && !u.sold && !u.businessId) walletMove(S, u.monthlyRent, `Rent from ${u.sizeSqm} m² unit`, 'housing');
+    if (u.rented && !u.sold && !u.businessId) walletMove(S, unitRentNow(S, u), `Rent from ${u.sizeSqm} m² unit`, 'housing');
     if (u.businessId && u.business) settleSupermarketMonth(S, u, u.business);
   }
   return { finished };
@@ -612,9 +639,10 @@ export function rentUnit(S, unitId) {
   if (u.sold) return { ok: false, msg: 'That unit is sold.' };
   if (u.businessId) return { ok: false, msg: 'You run this floor yourself. Running it and letting it are alternatives: stop running it first.' };
   if (u.rented) return { ok: false, msg: 'Already rented.' };
-  if (!(u.monthlyRent > 0)) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'unit') + ' here, so it is not let.' };
+  const rentNow = unitRentNow(S, u);
+  if (!(rentNow > 0)) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'unit') + ' here, so it is not let.' };
   u.rented = true;
-  return { ok: true, msg: `Rented for ${u.monthlyRent} a month.` };
+  return { ok: true, msg: `Rented for ${rentNow} a month.` };
 }
 
 export function sellUnit(S, unitId) {
@@ -623,22 +651,23 @@ export function sellUnit(S, unitId) {
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'Already sold.' };
   if (u.businessId) return { ok: false, msg: 'You run this floor yourself, so it is not sold from under the staff. Stop running it first.' };
-  if (!(u.salePrice > 0)) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'unit') + ' here, so it is not sold.' };
+  const saleNow = unitSaleNow(S, u);
+  if (!(saleNow > 0)) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'unit') + ' here, so it is not sold.' };
   u.sold = true; u.rented = false;
-  walletMove(S, u.salePrice, `Sold a ${u.sizeSqm} m² unit`, 'housing');
-  return { ok: true, msg: `Sold for ${u.salePrice}.` };
+  walletMove(S, saleNow, `Sold a ${u.sizeSqm} m² unit`, 'housing');
+  return { ok: true, msg: `Sold for ${saleNow}.` };
 }
 
 /* Every vacant unit in one building, let or sold in one go. The card shows the count and the money before either runs,
    so these return what they would do when called with dry: true. */
 export function vacantUnitsIn(S, projectName) {
   const dev = ensurePropertyDev(S);
-  return dev.units.filter(u => !u.sold && !u.rented && !u.businessId && (u.projectName || '') === (projectName || '') && u.monthlyRent > 0 && u.salePrice > 0);
+  return dev.units.filter(u => !u.sold && !u.rented && !u.businessId && (u.projectName || '') === (projectName || '') && unitRentNow(S, u) > 0 && unitSaleNow(S, u) > 0);
 }
 
 export function rentVacantIn(S, projectName, dry = false) {
   const list = vacantUnitsIn(S, projectName);
-  const monthly = list.reduce((n, u) => n + u.monthlyRent, 0);
+  const monthly = list.reduce((n, u) => n + unitRentNow(S, u), 0);
   if (!list.length) return { ok: false, msg: 'No vacant unit with a sourced rent in that building.' };
   if (dry) return { ok: true, count: list.length, monthlyRent: monthly };
   for (const u of list) u.rented = true;
@@ -662,6 +691,6 @@ export function propertyDevSummary(S) {
     building: dev.projects.filter(p => !p.done).length,
     units: owned.length,
     rented: owned.filter(u => u.rented).length,
-    monthlyRent: owned.filter(u => u.rented).reduce((n, u) => n + u.monthlyRent, 0)
+    monthlyRent: owned.filter(u => u.rented).reduce((n, u) => n + unitRentNow(S, u), 0)
   };
 }
