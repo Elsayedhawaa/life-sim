@@ -39,7 +39,8 @@ import {
   HOME_UPGRADES,
   ROOM_FURNITURE_CATALOG,
   HOUSEHOLD_STAFF_CATALOG,
-  PROPERTY_DEV_SPECS
+  PROPERTY_DEV_SPECS,
+  landNativeValueNow
 } from '../data/megaRealEstate.js';
 import {
   CAR_TRIMS,
@@ -3013,7 +3014,7 @@ export function tickMegaSystemsMonthly(S) {
         const qual = sp ? (CONTRACTORS.find(c => c.id === sp.contractorId) || { quality: 1 }).quality : 1;
         const fin = FINISHING_TIERS.find(f => f.id === bp.finishId) || { rentMult: 1, canLive: true };
         const footprintBuilt = sp ? Math.round(land.areaM2 * sp.coverage / 100) : Math.round(land.areaM2 * .65);
-        const finishedNativeVal = Math.round((land.nativeValue + bp.totalInvestedNative) * (1 + 0.28 * qual));
+        const finishedNativeVal = Math.round((landNativeValueNow(S, land) + bp.totalInvestedNative) * (1 + 0.28 * qual));
         const newProp = {
           id: nextId(S, 'prop'),
           catalogId: land.catalogId,
@@ -3045,7 +3046,7 @@ export function tickMegaSystemsMonthly(S) {
         land.buildProject = null;
         S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
         checkRealEstateResidencyUnlocks(S, newProp);
-        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueLocal, S.country)} (+28% development equity)!`, 'milestone');
+        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueLocal, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)!`, 'milestone');
       }
     }
   }

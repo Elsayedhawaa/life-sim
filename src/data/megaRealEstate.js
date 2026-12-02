@@ -1,4 +1,5 @@
 import {LOCAL_PROPERTY_STYLES} from './localPropertyStyles.js';
+import { eraLocalHouseCost, convertCurrency } from './economy.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
    Includes 230+ Compounds, 40 Unit Types, 111 Land Plots, 38 Payment Plans,
@@ -7007,6 +7008,29 @@ export const LAND_PLOTS = [
       "launchYear": 1965
     }
 ];
+
+/* v531 — WHAT A PLOT IS WORTH IN THE YEAR THE PLAYER IS IN. A deed stored its price once, on the day it was bought, and
+   nothing re-priced it, so a card could show a decade-old figure while the build and the spec priced in the current year.
+   One function prices the plot for the current year off the catalog per-m2, using the same eraLocalHouseCost the purchase
+   used, and every reader (the card, net worth, the finished value) calls it. */
+export function landNativeValueNow(S, land) {
+  if (!land) return 0;
+  const plot = LAND_PLOTS.find(l => l.id === land.catalogId);
+  const area = Number(land.areaM2) || Number(plot && plot.minArea) || 0;
+  const country = (plot && plot.country) || land.country || (S && S.country) || 'usa';
+  if (plot && plot.ppm2026 && area) {
+    const v = eraLocalHouseCost(plot.ppm2026 * area, country, (S && S.year) || 2026);
+    if (v > 0) return v;
+  }
+  return Math.max(0, Math.round(Number(land.nativeValue) || Number(land.valueLocal) || 0));
+}
+export function landValueNow(S, land) {
+  const native = landNativeValueNow(S, land);
+  const from = (land && land.country) || (S && S.country) || 'usa';
+  const to = (S && S.country) || from;
+  return Math.round(convertCurrency(native, from, to, (S && S.year) || 2026));
+}
+
 export const PAYMENT_PLANS = [
   {
     "id": "cash",

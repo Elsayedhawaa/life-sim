@@ -833,7 +833,9 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   }
   /* the build is priced in the year it starts, not the year the land was bought: the card quotes this year's figures,
      and the charge has to be the figure on the card. */
-  const era = Number(plot.era) || Number(S.year) || 2026;
+  /* v531 — the plot's stored era is the year the land sheet was anchored (2026), not the year being played: reading it
+     first priced a 1996 build at 2026 money and charged 17.7M for a build the card quoted at 1.5M. */
+  const era = Number(S.year) || Number(plot.era) || 2026;
   const market = getMarket(plot.country, era, plot.cityId || plot.city);
   if (!market) return { ok: false, msg: 'No sourced property figures for this plot.' };
   if (market.buildRefused) return { ok: false, msg: market.buildRefused };

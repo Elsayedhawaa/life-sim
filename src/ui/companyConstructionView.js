@@ -19,12 +19,11 @@ import {
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
 import { gearBookNow } from '../systems/companyEquipment.js';
-import { suspendedLine, BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, cityLabel, siteMargin, supermarketValuation, mixSeedFor, suspensionCost } from '../systems/propertyDev.js';
+import { suspendedLine, BUILD_KINDS, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, cityLabel, siteMargin, suspensionCost } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { moraleWord, skillWord } from '../systems/businessRoles.js';
 import { getMarket, saleForDistrict, shopRentFor } from '../data/propertyMarket.js';
 import { convertCurrency } from '../data/economy.js';
-import { districtFactsHtml } from './propertyDevView.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -573,9 +572,9 @@ function logCard(S, biz) {
   </div>`;
 }
 
-/* v498 LAND AND BUILDS. He opened his construction company and found only bidding, so the direct path lives here now:
-   land on offer at the market's own price, a kind of building to choose, and a build that runs on his crews. Tenders
-   stay as the second path, not the only one. One line per figure; the reasoning is behind the tap. */
+/* v531 — THE LAND CARD HE ACTS ON. A district, its price and a Buy; his own plot with what he paid; each kind of building
+   with its price and a Build. A kind the sheet has no cost for is not offered at all, and when the money does not reach
+   any of them the card says so in one line. The sourcing, the basis and the margin arithmetic stay in the code. */
 function landCard(S, biz) {
   const dev = ensurePropertyDev(S);
   /* v527 — a plot bought here is paid from the company account, and the Buy button is dead when the account is short. */
@@ -583,113 +582,59 @@ function landCard(S, biz) {
   const offers = districtLandOffers(S.country || 'egy', S.year);
   const myPlots = (dev.plots || []).filter(p => !(dev.projects || []).some(x => x.plotId === p.id && !x.done));
   const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done);
-
-  /* One line per district: the name and the plot price, then its basis, its source, its date and the Buy button on the
-     second line, so nothing is clipped at 390px and the price is readable in one glance. */
-  const offerRowList = offers.map(o => `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-        <span>${esc(o.short || o.place)}${o.cityName && o.cityName !== o.short ? ` <span class="muted">· ${esc(o.cityName)}</span>` : ''}${o.premium ? ' <span class="muted">· one listing, not a district price</span>' : ''}</span>
-        <span class="mono" style="white-space:nowrap"><strong>${esc(money(S, biz, o.price))}</strong></span>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(o.listings ? String(o.listings) + ' listing' + (Number(o.listings) === 1 ? '' : 's') : 'no published count of listings')} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}${saleForDistrict(o.district, S.country || 'egy', S.year) ? '' : ' · <strong>no flat sale price found for this district</strong>'} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
+  /* The row has to fit one line at 390 with the button beside it, so a figure of a million or more is compact there
+     ("44.55M EGP"); the full number stays in the tap. */
+  const rowMoney = v => {
+    const n = Math.round(Number(v) || 0);
+    if (Math.abs(n) < 1_000_000) return money(S, biz, n);
+    const code = String(money(S, biz, n)).split(' ').pop();
+    const m = Math.abs(n) / 1e6;
+    const s2 = (Math.round(m * 100) / 100).toFixed(2).replace(/0$/, '').replace(/\.$/, '');
+    return `${n < 0 ? '−' : ''}${s2}M ${code}`;
+  };
+  const offerRow = o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #EDE7DA">
+      <span style="font-size:12px">${esc(o.cityFallback ? o.cityName : (o.short || o.place))}</span>
+      <span style="display:flex;align-items:center;gap:8px">
+        <strong class="mono" style="font-size:12px;white-space:nowrap">${esc(money(S, biz, o.price))}</strong>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}"${plotShort(o) ? ' disabled' : ''}>Buy</button>
-      </div>
-    </div>`);
+      </span>
+    </div>`;
 
   const plotRows = myPlots.map(p => {
     const district = p.district || null;
-    /* v498 ONE LINE A KIND, AND A DEAD BUTTON WHEN IT CANNOT BE PAID FOR. The row is the kind, the total and the
-       shortfall; the Build button is disabled when the company cannot pay, so it never takes a click and then refuses.
-       The land-plus-build split, the kinds that cannot be priced and the smaller plot that fits all live in one tap. */
-    const held = accountBalance(biz);
-    const funds = held + Math.round(Number(S.money.cash) || 0);
     /* v527 — whose money builds this plot: the account that owns the plot pays for the build. A plot the company bought is
        built from the company account alone; a plot you bought as a developer is built from your own cash, paid to the
        company as its contractor. The Build buttons judge the money that will actually leave. */
     const ownPlot = p.ownerCompanyId === biz.id;
+    const held = accountBalance(biz);
     const payerMoney = ownPlot ? held : Math.round(Number(S.money.cash) || 0);
-    const notes = [];
-    const blocked = [];
-    /* The row has to fit one line at 390 with the Build button beside it, so the figure is compact there ("44.55M EGP")
-       and the full number stays in the tap. Every kind uses the same shape, including the widest label. */
-    const rowMoney = v => {
-      const n = Math.round(Number(v) || 0);
-      if (Math.abs(n) < 1_000_000) return money(S, biz, n);
-      const code = String(money(S, biz, n)).split(' ').pop();
-      const m = Math.abs(n) / 1e6;
-      const s2 = (Math.round(m * 100) / 100).toFixed(2).replace(/0$/, '').replace(/\.$/, '');
-      return `${n < 0 ? '−' : ''}${s2}M ${code}`;
-    };
-    /* At 390 the widest label plus two figures and the Build button do not fit on one line, so the mixed kind gets
-       its short name in this row only: "Shops + flats". The long name stays in the tap and everywhere else. */
-    const rowLabel = k => (k.id === 'mixed' ? 'Shops + flats' : k.label);
-    const lines = [];
-    const blockedLines = [];
-    const kinds = BUILD_KINDS.map(k => {
-      const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year, p.landPerSqm, p.city || p.cityId || S.city);
-      if (blocker) { blockedLines.push({ label: rowLabel(k), text: blocker }); return ''; }
+    /* Every kind the sheet can cost, with what the build still takes: the build, the soft costs and the finance. A kind
+       with no sourced construction figure is left out of the list rather than printed as a refusal. */
+    const priced = BUILD_KINDS.map(k => {
       const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
-      const dcSm = (k.id === 'supermarket' || k.id === 'mall') ? null : siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
-      const devSoft = dcSm && dcSm.marginPct != null ? (dcSm.softTotal || 0) : 0;
-      const devFin = dcSm && dcSm.marginPct != null ? (dcSm.financeTotal || 0) : 0;
-      const allIn = build + (Number(p.landCost) || 0) + devSoft + devFin;
-      /* the plot is already bought, so what the build still takes is the build, the soft costs and the finance */
-      const total = build + devSoft + devFin;
-      const short = total - payerMoney;
-      const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
-      /* One line a kind in the tap: the kind, its margin and the total, which is the number a player acts on. The
-         land-plus-build split, the per-sqm arithmetic and the sources are one tap deeper, inside the line. */
-      const sm = siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
-      const costRow = buildKindCost(district, k.id, S.country || 'egy', S.year);
-      /* v498 — a supermarket is a rent asset, and its foot reads the yield the finished building will actually earn:
-         the same plan, the same units, the same rents and the same sale prices the hand-over will carry. */
-      const superVal = k.id === 'supermarket'
-        ? supermarketValuation({ district: p.district || null, city: p.city || p.cityId || S.city, sizeSqm: p.sizeSqm, floors: p.floors, country: S.country || 'egy', era: 2026, year: S.year, landCost: Number(p.landCost) || null, mixSeed: mixSeedFor(S, p.id, (dev.projects || []).length) })
-        : null;
-      const supermarketYield = superVal ? superVal.yieldPct : null;
-      const marginCell = k.id === 'supermarket'
-        ? (supermarketYield == null ? `<span class="muted">no yield</span>` : `<strong>${supermarketYield}% yield</strong> <span class="muted">on ${esc(String(S.year))} rent</span>`)
-        : (sm.marginPct == null ? `<span class="muted">no margin</span>` : `<strong>${sm.marginPct}%</strong>`);
-      const bandNote = sm.marginPct != null && sm.marginPct > 40
-        ? ` Above the framework's own ordinary-street cases (14.4% on a cheap build and 15.7% on a mid build in New Cairo), because the land here is an asking price with a thin listing count: read it as an upper bound, not a target.`
-        : '';
-      const arithmetic = k.id === 'supermarket' && superVal && supermarketYield != null
-        ? `<p class="muted">Yield ${supermarketYield}%: the building earns ${esc(money(S, biz, superVal.annualRent))} a year (${esc(money(S, biz, superVal.rentMonthly))} a month) with the ground floor trading as the store and the ${superVal.flats} floor${superVal.flats === 1 ? '' : 's'} above let as flats, against ${esc(money(S, biz, superVal.allIn))} all-in (${esc(money(S, biz, superVal.land))} land plus ${esc(money(S, biz, superVal.build))} build). A rent asset has to clear 3% a year to pay for itself and 20% is the top of anything these sources support, so that is the band. ${superVal.saleMarginPct == null ? '' : superVal.saleMarginPct > 40 ? `Selling it would ask ${esc(money(S, biz, superVal.saleValue))} against that cost, ${superVal.saleMarginPct}% over it, which is above anything the sources support, so no sale price is shown.` : `Selling it would ask ${esc(money(S, biz, superVal.saleValue))}, ${superVal.saleMarginPct}% over what it cost.`}</p>`
-        : sm.marginPct == null
-        ? `<p class="muted">No margin is shown because ${esc(sm.reason)}${sm.base === 'district' ? '' : ` for ${esc(cityLabel(p.city || S.city || 'this city'))}`}. The figures here are this plot's own, and the missing piece is named rather than filled with a figure from another base.</p>`
-        : `<p class="muted">${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row. Land ${esc(money(S, biz, sm.landPerPlotSqm))} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, over ${sm.floors} ${Number(sm.floors) === 1 ? 'floor' : 'floors'} that is ${esc(money(S, biz, sm.landPerBuildable))} a buildable m². Build ${esc(money(S, biz, sm.buildPerSqm))} a m². Sale ${esc(money(S, biz, sm.salePerSqm))} a m², ${esc(sm.base === 'district' ? (sm.saleLabel || "the district's own published street asks") : 'the city new-build index')}. Soft costs ${esc(money(S, biz, sm.soft))} and finance ${esc(money(S, biz, sm.finance))} a m² come off on top, on the framework's assumptions: soft costs are 8% of revenue, finance is 22% a year over 30 months on land plus 60% of build.${bandNote}</p>`;
-      const components = costRow && costRow.components
-        ? `<p class="muted">${costRow.components.map(c => `${esc(c.name)}: ${c.low.toLocaleString('en-US')}-${c.high.toLocaleString('en-US')} EGP/m² (${esc(c.source)}, ${esc(c.date)})`).join(' · ')}. Both scaled to ${esc(String(S.year))} money.</p>`
-        : '';
-      lines.push(`<details class="why" style="border-bottom:1px solid #EDE7DA">
-        <summary style="padding:4px 0"><span style="display:flex;justify-content:space-between;gap:8px"><span>${esc(rowLabel(k))} · ${marginCell}</span><span class="mono">${esc(rowMoney(total))}${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span></span></summary>
-        <p class="muted">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build${devSoft + devFin > 0 ? ` + ${esc(money(S, biz, devSoft))} soft costs at hand-over + ${esc(money(S, biz, devFin))} finance interest over the build = ${esc(money(S, biz, allIn))} paid in all. Margin at start-year prices. Prices rise with the years a build takes, so a finished building can sell for more.` : ''}${smaller ? ` · ${esc(smaller.text)}` : ''}</p>
-        ${arithmetic}
-        ${components}
-      </details>`);
-      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
-        <span style="font-size:11px;white-space:nowrap">${esc(rowLabel(k))} · <strong class="mono">${esc(rowMoney(total))}</strong>${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span>
-        <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}" ${short > 0 ? 'disabled' : ''}>Build</button>
-      </div>`;
-    }).join('');
-    const unbuildable = blocked.length ? `<p class="muted" style="font-size:11px">${blocked.length} kind${blocked.length === 1 ? '' : 's'} cannot be priced here · see why below</p>` : '';
-    /* Only in the dead state: four rows that say "short" with a dead button need the next move on the face of the card. */
-    const emptyNote = ownPlot && held <= 0 ? `<p class="muted" style="font-size:11px">The company holds 0. Move money in from your own cash, under the company card above, and the kinds it can pay for come alive.</p>` : '';
-    const kindReasons = `<details class="why"><summary>What each kind makes here, and what cannot be priced</summary>
-      ${lines.join('')}
-      ${blockedLines.length ? `<p class="muted" style="margin-top:6px;font-size:11px;font-weight:800;letter-spacing:0.08em;color:#7D7569">WHAT CANNOT BE PRICED HERE</p>
-      ${blockedLines.map(b => `<p class="muted" style="margin:2px 0"><strong>${esc(b.label)}</strong>: ${esc(b.text)}</p>`).join('')}` : ''}
-      ${ownPlot && held <= 0 ? `<p class="muted">The company account is empty, so nothing can be built from it. Move money in from your own cash under the company card above, then the kinds it can pay for come alive.</p>` : ''}
-      ${ownPlot && held > 0 && held < (funds) ? `<p class="muted">The company holds ${esc(money(S, biz, held))} and you hold ${esc(money(S, biz, funds - held))} outside it. Moving money in makes the bigger kinds reachable.</p>` : ''}
-    </details>`;
-    return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
-      <div><strong>${esc(district || cityLabel(p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} ${Number(p.floors) === 1 ? 'floor' : 'floors'}, the plot's own limit</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
-      ${district ? districtFactsHtml(S, district, p.sizeSqm, 'plot-' + p.id) : ''}
-      <p class="muted" style="margin:2px 0" data-build-payer="${ownPlot ? 'company' : 'player'}">${ownPlot
-        ? `The build is paid from the company account, which holds <strong>${esc(money(S, biz, held))}</strong>: the 10% on start, then each month. Your own cash is not touched.`
-        : `You bought this plot yourself as a developer, so the build is paid from your own cash, into the company as its contractor.`} The figure on each Build is what is still to pay on the build, the land is already bought.</p>
-      <div style="margin-top:4px">${kinds}${emptyNote}${unbuildable}${kindReasons}</div>
+      if (build == null) return null;
+      /* the figure is the build itself: that is what the project records and charges, in instalments, and it is what the
+         10% on start is taken from. The soft costs are charged at hand-over and the card names them then. */
+      const total = build;
+      /* what the click actually takes is the 10% on start, so that is what decides whether a Build is live; the rest runs
+         through the monthly instalments while the building goes up. */
+      return { id: k.id, label: k.id === 'mixed' ? 'Shops + flats' : k.label, total, start: Math.round(total * 0.1) };
+    }).filter(Boolean);
+    const fits = priced.filter(x => x.start <= payerMoney);
+    const shown = fits.length ? fits : priced;
+    const cheapest = priced.length ? priced.reduce((a, b) => (a.total <= b.total ? a : b)) : null;
+    const rows = shown.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #EDE7DA">
+        <span style="font-size:11px;white-space:nowrap">${esc(x.label)} · <strong class="mono">${esc(rowMoney(x.total))}</strong></span>
+        <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(x.id)}" ${x.start > payerMoney ? ' disabled' : ''}>Build</button>
+      </div>`).join('');
+    const nothing = !priced.length
+      ? `<p class="muted" style="margin:4px 0">No priced build for this plot.</p>`
+      : (fits.length ? rows
+        : `<p class="muted" style="margin:4px 0">Nothing here fits your cash yet.${cheapest ? ` The cheapest build here is <span class="mono">${esc(money(S, biz, cheapest.total))}</span>.` : ''}</p>`);
+    return `<div style="padding:8px 0;border-bottom:1px solid #EDE7DA">
+      <div><strong>${esc(district || cityLabel(p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} ${Number(p.floors) === 1 ? 'floor' : 'floors'}</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
+      ${ownPlot ? '' : `<p class="muted" style="margin:2px 0" data-build-payer="player">Paid from your own cash, into the company.</p>`}
+      <div style="margin-top:2px">${nothing}</div>
     </div>`;
   }).join('');
 
@@ -720,38 +665,41 @@ function landCard(S, biz) {
 
   /* A handful of districts, the ones in the company's own city and the cheap end of the sheet, with the rest behind one
      tap, so a price he can act on is not two screens down. */
-  const near = offers.filter(o => !o.premium && String(o.cityName || '').toLowerCase().includes(String(biz.city || S.city || '').toLowerCase()));
+  /* v531 — a district with no land row of its own is priced on its city's asking median, so every such district in one
+     city carries the same number. One row per city, named for the city, instead of five identical rows. */
+  const seenCity = new Set();
+  const near = offers.filter(o => !o.premium && String(o.cityName || '').toLowerCase().includes(String(biz.city || S.city || '').toLowerCase()))
+    .sort((a, b) => (Number(!!a.cityFallback) - Number(!!b.cityFallback)) || (Number(a.price) - Number(b.price)))
+    .filter(o => {
+      if (!o.cityFallback) return true;
+      const k = String(o.cityName || '').toLowerCase();
+      if (seenCity.has(k)) return false;
+      seenCity.add(k);
+      return true;
+    });
   const shown = near.slice(0, 5);
   if (shown.length < 5) {
     for (const o of offers) {
       if (shown.length >= 5) break;
-      if (!o.premium && !shown.includes(o)) shown.push(o);
+      if (o.premium || shown.includes(o)) continue;
+      if (o.cityFallback && shown.some(x => x.cityFallback && String(x.cityName) === String(o.cityName))) continue;
+      shown.push(o);
     }
   }
   const rest = offers.filter(o => !shown.includes(o));
-  const restRows = rest.map(o => `<div style="padding:3px 0;border-bottom:1px solid #EDE7DA">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-        <span style="font-size:12px">${esc(o.short || o.place)}${o.premium ? ' <span class="muted">· premium</span>' : ''}</span>
-        <span class="mono" style="font-size:12px;white-space:nowrap">${esc(money(S, biz, o.price))}</span>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="muted" style="font-size:11px">${esc(String(o.perPlotSqm))}/m² · ${esc(o.listings ? String(o.listings) + ' listing' + (Number(o.listings) === 1 ? '' : 's') : 'no published count of listings')} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}</span>
-        <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}"${plotShort(o) ? ' disabled' : ''}>Buy</button>
-      </div>
-    </div>`).join('');
-  const shownRows = shown.map(o => offerRowList[offers.indexOf(o)]).join('');
+  const shownRows = shown.map(offerRow).join('');
+  const restRows = rest.map(offerRow).join('');
   const body = offers.length
     ? shownRows + (rest.length ? `<details class="why"><summary>All ${offers.length} districts</summary>${restRows}</details>` : '')
-    : '<p class="muted">No sourced district land price in this country yet, so no plot can be priced here.</p>';
+    : '<p class="muted">No plot for sale here yet.</p>';
 
   return `<div class="card" id="cc-land">
     <h3>Land and builds</h3>
-    <p class="muted" style="margin:2px 0" data-plot-payer="1">A plot bought here is paid from the company account, which holds <strong>${esc(money(S, biz, accountBalance(biz)))}</strong>. Your own cash is not touched${offers.some(plotShort) ? '; a Buy that is greyed out costs more than the account holds, so move money in first' : ''}.</p>
+    <p class="muted" style="margin:2px 0">The company account holds <strong>${esc(money(S, biz, accountBalance(biz)))}</strong>. A plot bought here is paid from it.</p>
     ${runningRows}
     ${plotRows}
-    <div style="margin-top:6px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND BY DISTRICT · ${esc(String(STANDARD_PLOT.sizeSqm))} M² PLOT, ${esc(String(STANDARD_PLOT.floors))} FLOORS · ${esc(String(S.year))} MONEY</div>
+    <div style="margin-top:8px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND BY DISTRICT · ${esc(String(STANDARD_PLOT.sizeSqm))} M² PLOT · ${esc(String(STANDARD_PLOT.floors))} FLOORS</div>
     ${body}
-    ${why('Where these prices come from', `<p>One land price per plot: the district's own asking price per plot m² times the plot, never multiplied by the floors. The plot size on offer here is ${esc(String(STANDARD_PLOT.sizeSqm))} m² and the build runs ${esc(String(STANDARD_PLOT.floors))} floors.</p><p>The district sheet is a 2026 asking-price sheet. In ${esc(String(S.year))} every row is that price scaled by the general price index for the year, so the plot quotes in the money of the life being played; the row still names the source and the date of the sheet it came from.</p><p>Every district row carries its own basis, source and date, and they are shown on the row. Prices marked asking are what sellers are asking, not what sold; a row with one listing is one listing, not a district price.</p><p>A district marked no flat sale price found has land listings but no sourced flat sale figure. For Ameriya and Borg El Arab the only sale ads found were single ads, too few to make a district median, so no number is shown rather than a guess. Maamura has one land listing and no flat sale source.</p><p>Smouha is two markets, and neither is an ordinary Smouha street. Smouha New and the agricultural road behind the compound are 4,500 to 5,300 a plot m² across two listings, the fringe. The villa street is one 570 m² plot at 87,719, one listing, not a district price. The sheet has no listing for an ordinary Smouha street, so no row claims one.</p><p>Build costs are the sourced all-in Egyptian bands: economy 7,000-10,200, mid 8,200-11,500, super lux 9,500-13,500, offices 9,000-16,000 per gross m². Apartments and mixed use the mid residential band, offices and shops the office band. A mall has no dated Egyptian construction figure, so it refuses rather than borrow a number. Apartments are refused where land costs more per plot m² than flats repay at any floor count a build allows here, which is Miami.</p>`)}
   </div>`;
 }
 

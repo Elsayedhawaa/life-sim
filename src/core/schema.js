@@ -15,6 +15,7 @@ import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency } from '../da
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
 import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
+import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from '../ui/carDocuments.js';
 
 export const MONTH_NAMES = [
@@ -905,7 +906,7 @@ export function computeNetWorthLocal(S) {
     total += equity;
   }
   for (const land of (S.housing.lands || [])) {
-    total += Math.max(0, Number(land.valueLocal || land.nativeValue || 0));
+    total += Math.max(0, landValueNow(S, land));
   }
   for (const car of S.cars) {
     total += Math.max(0, Number(car.valueLocal) || 0);

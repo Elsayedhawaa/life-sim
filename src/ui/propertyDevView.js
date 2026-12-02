@@ -37,41 +37,20 @@ const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '�
 /* The one sentence that quotes a price for the plot the form currently describes. The form and the buy action both
    read it, so the number on screen is the number that will leave the account. */
 export function devQuoteText(S, market, sizeSqm, floors, district = null) {
-  /* a plot bought in a district is quoted on that district's own land row, and its margin on that district's own street
-     sale: the same three figures the project will be charged and the finished building will be valued on */
+  /* v531 — the card shows the price: what the plot costs and what the build costs. The basis, the listing counts, the
+     margin and the sources stay in the model and never reach the screen. */
+  let price = null, build = null;
   if (district) {
     const q = developDistrictQuote(S, district, sizeSqm, floors);
-    if (q) {
-      /* v525 — A REFUSED DISTRICT OFFERS NO PRICE AT ALL. It used to open with the plot's cost and its listing count and
-         then refuse, which reads as an offer withdrawn. The refusal is the whole sentence now. */
-      if (q.blocker) return q.blocker;
-      const m = q.margin;
-      const count = Number(q.offer.listings) || 0;
-      /* v525 — WHOSE FIGURE IT IS, SAID IN PLAYER WORDS. A district with no published price of its own is priced on its
-         city's asking median, and the card names the city, the count and the date. A district with its own figure says so
-         and never sees the fallback. */
-      /* v525 — a district's own row with no published count says so, instead of printing "0 listings" */
-      const landWho = m && m.landCity ? m.landCityListings + ' plots across ' + m.landCity
-        : (count > 0 ? count.toLocaleString('en-US') + ' listing' + (count === 1 ? '' : 's') : 'its own asking figure');
-      const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + landWho + ((m && m.landCity) || count > 0 ? ', asking' : '') + ').';
-      const landNote = m && m.landCity ? 'No land price is published for ' + district + ', so this uses ' + m.landCity + '\'s asking median (' + m.landCityListings + ' plots, ' + m.landCityDate + ').' : '';
-      if (m && m.marginPct != null) {
-        const saleLine = m.saleCity
-          ? 'Margin ' + m.marginPct + '% at today\'s prices, on ' + m.saleCity + '\'s asking median of flats of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (' + m.saleCityListings + ' listings, ' + m.saleCityDate + '; soft costs and finance are estimates).'
-          : 'Margin ' + m.marginPct + '% at today\'s prices, on the district\'s own asking median of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (' + (m.saleOwnListings > 0 ? m.saleOwnListings.toLocaleString('en-US') + ' listings' : 'number of listings not recorded') + (m.saleOwnDate ? ', ' + m.saleOwnDate : '') + '; soft costs and finance are estimates).';
-        const nom = nominalLine(S, q.margin, sizeSqm, floors);
-        return [head, landNote, saleLine, nom].filter(Boolean).join(' ');
-      }
-      return [head, landNote].filter(Boolean).join(' ');
-    }
+    if (!q || q.blocker) return '';
+    price = q.price;
+    build = buildCostTotal(market, sizeSqm, floors, district, S.country || 'egy', S.year);
+  } else {
+    price = market ? plotPrice(market, sizeSqm) : null;
+    build = market ? buildCostTotal(market, sizeSqm, floors, null, S.country || 'egy', S.year) : null;
   }
-  const price = market ? plotPrice(market, sizeSqm) : null;
-  const buildable = (sizeSqm * floors).toLocaleString('en-US');
-  /* v498 — past the last sourced year every figure is the 2026 asking price in this year's money, by the general price
-     index, so the sentence says that rather than calling it held. */
-  const held = market && market.held ? ' Past the last sourced year, so these are the ' + market.heldAt + ' asking figures in ' + (market.era || 'this') + ' money, by the general price index, not a house-price or land index.' : '';
-  return 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' is ' + buildable +
-    ' m² buildable, so it costs ' + money(S, price) + '.' + held;
+  const floorsText = floors + (floors === 1 ? ' floor' : ' floors');
+  return 'A ' + sizeSqm + ' m² plot with ' + floorsText + ': ' + money(S, price) + ' for the plot' + (build != null ? ', ' + money(S, build) + ' to build' : '') + '.';
 }
 
 /* v498 — a supermarket floor the player runs: the staffing in numbers, the wage bill beside the rent the floor gives
@@ -263,41 +242,18 @@ export function devDerivationHtml(S, district, size, floors) {
     <p class="muted" style="margin:2px 0"><strong>Total cost</strong> ${esc(money(S, x.cost))}. <strong>Profit</strong> ${esc(money(S, x.profit))}. <strong>Margin</strong> ${x.marginPct}%: profit divided by revenue.</p>
   </details>`;
 }
-export function districtFactsHtml(S, district, floorSqm, tag, ownRentPerSqm = null, lead = null) {
-  const f = districtFacts(S, district, floorSqm);
-  if (!f.ok) return `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}">${esc(f.refusal)}</p>`;
-  const d = f.demand;
-  const rentLine = f.shopRentPerSqm != null
-    ? `Shop rent here ${money(S, f.shopRentPerSqm)} a m² a month (${f.shopRent.city ? 'the city-wide shop rent for ' + esc(String(f.shopRent.place).replace(/ city pair$/, '').replace(/^./, c => c.toUpperCase())) + ', no figure for this district alone' : 'this district\'s own figure'}, ${esc(f.shopRent.date)}).`
-    : 'No sourced shop rent for this district.';
-  /* An old save's floor can let on an earlier rent basis. The floor's own rent is printed, with the reason, and nothing is
-     changed: a new floor in this district would let at the district's figure. The 5% allows for the floor factor. */
-  const own = Number(ownRentPerSqm) || 0;
-  const oldBasis = own > 0 && f.shopRentPerSqm > 0 && Math.abs(own - f.shopRentPerSqm) / f.shopRentPerSqm > 0.05
-    ? `<p class="muted" style="margin:2px 0" data-rent-basis="1">This floor lets at ${money(S, Math.round(own))} a m² a month, not the district's ${money(S, f.shopRentPerSqm)}: it was built on an earlier rent basis, and a new floor in this district would let at the district's figure.</p>` : '';
-  return oldBasis + `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}"><strong>${esc(lead || f.district)}:</strong> <span data-df="people">${n0(f.people)}</span> people, <span data-df="spend">${n0(f.spendPerHead)}</span> a head a year on food, <span data-df="rival">${n0(f.rivalSqm)}</span> m² of rival supermarket, so a <span data-df="floor">${n0(f.floorSqm)}</span> m² floor wins <span data-df="share">${(f.share * 100).toFixed(1)}%</span>.</p>
-    <details class="why" data-panel="dist-${esc(tag)}"><summary class="muted">Where the district figures come from</summary>
-      <p class="muted" style="margin:2px 0"><strong>People</strong> ${n0(f.census)} at the census (${esc(d.row.unit)}; ${esc(d.popBasis)}), <a href="${esc(d.row.url)}" target="_blank" rel="noopener">source</a>, projected to ${esc(String(d.year))}: an estimate.</p>
-      <p class="muted" style="margin:2px 0"><strong>Spend a head</strong> ${esc(HIECS.edition)}, one national figure. No Cairo or Alexandria split of food spend, and no district one, is published in the open survey tables, so none is used and a district figure is refused.</p>
-      <p class="muted" style="margin:2px 0"><strong>Rivals</strong> ${esc(COMPETING.assumption)}</p>
-      <p class="muted" style="margin:2px 0"><strong>Share</strong> the floor's m² against the rivals' m². ${rentLine}</p>
-      <p class="muted" style="margin:2px 0"><strong>Wages</strong> one level for every district: no sourced pay gap between Cairo and Alexandria was found, so none is applied.</p>
-    </details>`;
+export function districtFactsHtml() {
+  /* v531 — the district's figures stay in the model; the screen shows the price, what it does and a button. */
+  return '';
 }
 function demandTapHtml(S, d) {
-  if (!d || !d.ok) return `<p class="muted" style="margin:2px 0"><strong>Demand.</strong> Refused: ${esc((d && d.refusal) || 'no demand figure')}</p>`;
-  return `<p class="muted" style="margin:2px 0"><strong>Demand.</strong> Takings are people near the floor, times food spend per head, times the supermarket pool, times the share this floor wins. The rent the floor pays is not in it.</p>
-      <p class="muted" style="margin:2px 0"><strong>People</strong> ${n0(d.census)} (${esc(d.row.unit)}; ${esc(d.popBasis)}), <a href="${esc(d.row.url)}" target="_blank" rel="noopener">source</a>. Projected to ${esc(String(d.year))} at ${(GROWTH.perYear * 100).toFixed(2)}% a year, the national rate from ${esc(GROWTH.basis)}: ${n0(d.pop)}. The projection is <strong>an estimate</strong>. Treating this district as that census area is my judgement, not a boundary anyone published.</p>
-      <p class="muted" style="margin:2px 0"><strong>Spend per head</strong> ${n0(HIECS.perHeadYear)} EGP a year in 2021/22 money (${esc(HIECS.edition)}: ${n0(HIECS.foodPerHouseholdYear)} EGP of food and non-alcoholic drink per household of ${HIECS.householdSize}, a national figure; <a href="${esc(HIECS.urlFood)}" target="_blank" rel="noopener">food</a>, <a href="${esc(HIECS.urlSize)}" target="_blank" rel="noopener">household size</a>). Brought up to ${esc(String(d.year))} prices with the same wage index the staff wages use: ${n0(d.spendPerHead)} EGP. It is <strong>an estimate</strong> carried forward. The 2023/24 survey was not yet published. No Cairo or Alexandria split is sourced, so none is used.</p>
-      <p class="muted" style="margin:2px 0"><strong>Pool</strong> ${Math.round(POOL.share * 100)}% of that spend at most reaches supermarkets (${esc(POOL.basis)}; <a href="${esc(POOL.url)}" target="_blank" rel="noopener">source</a>). An upper bound, not a measured share.</p>
-      <p class="muted" style="margin:2px 0"><strong>Share this floor wins</strong> ${(d.capture * 100).toFixed(1)}%: its ${n0(d.capture > 0 ? d.competingSqm * d.capture / (1 - d.capture) : 0)} m² against ${n0(d.competingSqm)} m² of competing supermarket. ${esc(COMPETING.assumption)}. So a big floor in a thin district wins more of a small pool and sells little per m².</p>
-      <p class="muted" style="margin:2px 0"><strong>Result</strong> ${money(S, Math.round(d.demandYear / 12))} a month: ${n0(d.pop)} people × ${n0(d.spendPerHead)} × ${Math.round(POOL.share * 100)}% × ${(d.capture * 100).toFixed(1)}% ÷ 12.</p>`;
+  if (!d || !d.ok) return '';
+  return `<p class="muted" style="margin:2px 0"><strong>Demand</strong> ${money(S, Math.round(d.demandYear / 12))} a month.</p>`;
 }
 function capacityTapHtml(S, d) {
-  if (!d || !d.ok) return `<p class="muted" style="margin:2px 0"><strong>Capacity and walk-outs.</strong> Refused: with no demand figure for this district there is nothing to compare the floor's capacity against.</p>`;
-  return `<p class="muted" style="margin:2px 0"><strong>Capacity and walk-outs.</strong> At full staffing the floor can serve at most ${money(S, Math.round(d.capacityYear / 12))} a month, ${n0(d.capPerSqm / 12)} EGP a m² a month (${esc(CAPACITY.basis)}; <a href="${esc(CAPACITY.url)}" target="_blank" rel="noopener">source</a>), converted at this year's dirham to pound rate and brought up to the year played with the wage index. It is a ceiling set by a Gulf grocer, so it is <strong>an estimate</strong> here. ${d.walkOutMonthly > 0 ? `Demand is ${money(S, Math.round(d.demandYear / 12))} a month, so ${money(S, Math.round(d.walkOutMonthly))} a month walks out.` : `Demand is ${money(S, Math.round(d.demandYear / 12))} a month, under the ceiling, so nothing walks out at full staffing.`} Short staff cut what is sold, as the next line says. <strong>Can a floor you built go underwater?</strong> Yes: the rent you give up does not depend on demand, so where the margin on this district's demand is below that rent, running the floor loses money and letting it earns more. The face says "Underwater" when that is so.</p>`;
+  if (!d || !d.ok) return '';
+  return `<p class="muted" style="margin:2px 0"><strong>Capacity</strong> ${money(S, Math.round(d.capacityYear / 12))} a month${d.walkOutMonthly > 0 ? ` · ${money(S, Math.round(d.walkOutMonthly))} walks out` : ''}.</p>`;
 }
-
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
@@ -475,17 +431,16 @@ export function renderDevelopSubtabHtml(S) {
   } else if (market && pickD) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
-        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²' + (d.cityFallback ? ' (' + esc(String(d.cityName)) + ' median)' : '')}</option>`; }).join('')}</select></label>
+        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²'}</option>`; }).join('')}</select></label>
         <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
-        <div id="dev-derivation">${devDerivationHtml(S, pickD.district, size, floors)}</div>
         <div id="dev-district-facts">${dq && dq.blocker ? '' : districtFactsHtml(S, pickD.district, size, 'land', null, 'Supermarket floor in ' + pickD.district)}</div>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
           <button class="btn btn-primary btn-sm" id="dev-buy-btn" data-action="dev-buy-plot" ${dq && dq.blocker ? 'disabled' : ''}>Buy plot</button>
         </div>
-        <p class="muted" id="dev-build-line" style="margin-top:6px${dq && dq.blocker ? ';display:none' : ''}">Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm (band ${money(S, (construction.range || construction).low)} to ${money(S, (construction.range || construction).high)}). The build takes ${buildMonths(floors)} months.</p>
-        <details class="why"><summary class="muted">Where the land, build and sale figures come from</summary><p class="muted">Payment: 10% on start, the rest in equal monthly instalments over the build time (six months plus one per floor, an estimate). Instalments, finance and soft costs are charged at the same year index as the sale, so a build that crosses into a new year pays that year's money. The land is the district's own asking row, charged once per plot m². The sale is that district's published street asks, the same figure the finished building is valued on. The build is the Egypt-wide mid band, ${esc(construction.source || '')}</p></details>
+        <p class="muted" id="dev-build-line" style="margin-top:6px${dq && dq.blocker ? ';display:none' : ''}">Construction is ${money(S, build)}. The build takes ${buildMonths(floors)} months.</p>
+        
       </div>`;
   } else if (market) {
     buy = `<div class="card">
@@ -497,7 +452,7 @@ export function renderDevelopSubtabHtml(S) {
           <button class="btn btn-primary btn-sm" data-action="dev-buy-plot">Buy plot</button>
         </div>
         <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm${construction.range ? ` (band ${money(S, construction.range.low)} to ${money(S, construction.range.high)})` : ''}, paid 10% on start and the rest in monthly instalments.</p><p class="muted">Margin: pick a district, it is not shown on a city-wide plot.</p>
-        <details class="why"><summary class="muted">Where the land and build figures come from</summary>${market.landCityNote ? `<p class="muted">${esc(market.landCityNote)}</p>` : ''}${market.buildNote ? `<p class="muted">${esc(market.buildNote)}</p>` : ''}<p class="muted">The city figure is a compound new-build average (${esc(money(S, market.newBuildPricePerSqm))} a m² here) and the land is a plot price (${esc(money(S, landPricePerSqm(market)))} a plot m²): two different products, and a margin made by pairing them is not a real one. Pick the district below and its own land row is paired with its own street sale.</p></details>
+        
       </div>`;
   } else {
     buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No sourced prices for ${esc(getCountry(S.country).name)} in ${esc(S.year)}, so a project cannot be priced here.</p></div>`;
@@ -705,7 +660,7 @@ export function renderDevelopSubtabHtml(S) {
       <h3>Develop</h3>
       <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. ${districts.length
         ? (land ? 'Land and prices are the sourced figures for ' + esc(cityLabel(city)) + ' in ' + esc(S.year) + '.'
-          : 'Land here is priced on Greater Cairo\'s asking medians, because ' + esc(cityLabel(city)) + ' has no land rows of its own; the card says so on every figure.')
+          : '')
         : 'No plot is offered in ' + esc(cityLabel(city)) + ' for ' + esc(S.year) + ': the card below says what is missing.'}</p>
     </div>
     ${buy}${plotList}${buildingList}${unitList}

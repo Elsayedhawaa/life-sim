@@ -112,7 +112,8 @@ import {
   LAND_PLOTS,
   PAYMENT_PLANS,
   HOUSEHOLD_STAFF_CATALOG,
-  PROPERTY_DEV_SPECS
+  PROPERTY_DEV_SPECS,
+  landValueNow
 } from '../data/megaRealEstate.js';
 import {
   CAR_TRIMS,
@@ -4678,14 +4679,14 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
       <div class="card card-elevated">
         <div class="section-head">
           <h2>${icon('cube3d', 18)} Owned Land Deeds & Active Construction (${S.housing.lands.length})</h2>
-          <span class="muted">Finished builds gain +28% development equity!</span>
+          <span class="muted">Land is priced at this year's land prices.</span>
         </div>
         ${S.housing.lands.map(lnd => `
           <div style="padding:10px 0;border-bottom:1px solid var(--line-soft)">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <div>
                 <strong>${esc(lnd.name)}</strong>
-                <div class="muted">Land Value: <strong class="mono">${esc(formatMoney(lnd.valueLocal, S.country))}</strong></div>
+                <div class="muted">Land Value: <strong class="mono">${esc(formatMoney(landValueNow(S, lnd), S.country))}</strong></div>
               </div>
               ${lnd.buildProject ? `
                 <span class="hud-pill" style="background:#FEF7E6;color:#B67D1E">Building ${esc(lnd.buildProject.label)}: ${lnd.buildProject.progressPct}% (${lnd.buildProject.monthsLeft}m left)</span>
