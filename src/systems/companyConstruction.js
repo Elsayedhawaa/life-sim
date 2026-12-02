@@ -289,15 +289,24 @@ function hasStaff(b, role, need) {
 }
 
 /* Everything a new crew needs, in the order a player would fix it. Null means a crew can be formed. */
+/* v498 SPACE LIMITS SITES, NOT EXISTENCE. The base used to be a gate on forming a crew, so a home-office company was
+   told it could not have one at all and a company whose base was full was told the same. Space is now what stops
+   another crew going ON SITE at once (siteCapacityBlocker), never what stops a crew existing: people can be hired and
+   formed into a crew at any base, and the base decides how many of those crews can be on sites in the same month. */
+export function siteCapacityBlocker(S, b) {
+  const c = ensureConstruction(S, b);
+  const base = siteBase(b);
+  const onSite = (c.crews || []).filter(x => x.projectId).length;
+  if (onSite < base.crews) return null;
+  return {
+    code: 'capacity',
+    msg: `${base.label} runs ${base.crews} crew${base.crews === 1 ? '' : 's'} on site at a time and ${onSite} ${onSite === 1 ? 'is' : 'are'} on site. Rent a bigger base to run more at once.`
+  };
+}
+
 export function crewFormBlocker(S, b) {
   const c = ensureConstruction(S, b);
   const base = siteBase(b);
-  if (base.crews === 0) {
-    return { code: 'base', msg: `${b.name} works from a home office, which cannot hold a crew. Rent a trade workshop or bigger under Site: a base is what a crew loads from.` };
-  }
-  if (c.crews.length >= base.crews) {
-    return { code: 'capacity', msg: `${base.label} holds ${base.crews} crew${base.crews === 1 ? '' : 's'} and ${b.name} already has ${c.crews.length}. Rent a bigger base to run more sites at once.` };
-  }
   const architects = (b.staff || []).filter(e => e && e.role === 'architect').length;
   if (architects < supervisorNeed(c.crews.length + 1)) {
     return { code: 'supervisor', msg: `A supervising engineer covers ${CREWS_PER_SUPERVISOR} crews. ${c.crews.length + 1} crews need ${supervisorNeed(c.crews.length + 1)} and ${b.name} has ${architects}. Hire a supervising engineer.` };
@@ -467,6 +476,8 @@ export function projectBlocker(S, b, plot) {
   const c = ensureConstruction(S, b);
   const base = siteBase(b);
   if (base.crews === 0) return { code: 'base', msg: `${b.name} has no site base. A home office cannot hold a crew: rent a trade workshop or bigger under Site first.` };
+  const capacity = siteCapacityBlocker(S, b);
+  if (capacity) return capacity;
   const free = (c.crews || []).filter(x => !x.projectId && !x.incomplete);
   if (!free.length) {
     return { code: 'crew', msg: `${b.name} has no free crew. ${c.crews.length} of ${base.crews} crews are on sites: a company with ${c.crews.length} crew${c.crews.length === 1 ? '' : 's'} cannot run ${c.crews.length + 1} projects.` };
