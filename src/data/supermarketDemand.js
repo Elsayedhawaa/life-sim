@@ -68,7 +68,7 @@ export const DISTRICT_CENSUS_REFUSED = {};
    found, so it is an ASSUMPTION, printed as one: 30 m of competing supermarket floor per 1,000 residents. */
 export const COMPETING = {
   sqmPer1000: 30,
-  assumption: 'ASSUMPTION, not sourced: no supermarket floor area per district was found, so the floor is taken to compete with 30 m² of supermarket per 1,000 residents'
+  assumption: 'AN ASSUMPTION, not a sourced figure: 30 m² of competing supermarket floor per 1,000 residents. Neither Euromonitor\'s Egypt supermarket report nor the USDA FAS Retail Foods Annual of 3 July 2026 gives supermarket floor area per head or per district, so this number rests on nothing measured, and every share and takings figure that uses it moves with it'
 };
 
 /* Supermarkets do not get the whole food spend. Euromonitor, quoted in the USDA FAS Egypt Exporter Guide Annual of

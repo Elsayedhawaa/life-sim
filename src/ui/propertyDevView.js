@@ -150,7 +150,7 @@ function scoBlock(S, u, biz) {
       <p class="muted" style="margin:2px 0">Bought so far: ${lanes} lane${lanes === 1 ? '' : 's'} for ${bare((biz.sco && biz.sco.paid) || 0)}. Lanes cannot be sold back; no dated resale figure exists.</p>
     </details>`;
   return `<div style="margin:4px 0">
-    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${can ? `<button class="btn btn-sm" data-action="dev-sco-super" data-id="${esc(u.id)}">Add a lane</button>` : ''}</div>
+    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${can ? `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-sco-super" data-id="${esc(u.id)}">Add a lane</button>` : ''}</div>
     ${detail}
   </div>`;
 }
@@ -193,7 +193,7 @@ function holdBackHtml(S, u, biz) {
   if (t.kind === 'hire') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Hiring ${t.people} costs ${money(S, t.costMonthly)} a month in wages (buttons above).</p>`;
   if (t.kind === 'gear') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Service or replace it, below.</p>`;
   const share = `${esc(t.text)}: ${(t.shareNow * 100).toFixed(1)}% now, ${(t.shareAfter * 100).toFixed(1)}% on ${t.area} m².`;
-  const fig = `Takings +${money(S, t.takingsAddMonthly)} a month, and ${money(S, t.lostMonthly)} a month more after the extra rent (${money(S, t.rentAdded)}) and wages (an estimate: the share rests on an assumed competing floor area).`;
+  const fig = `Takings +${money(S, t.takingsAddMonthly)} a month, and ${money(S, t.lostMonthly)} a month more after the extra rent (${money(S, t.rentAdded)}) and wages (an estimate: the share rests on an assumed 30 m² of competing supermarket per 1,000 people, which no source gives; the tap below says more).`;
   if (t.neighbourId) return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${share} ${fig} Take the vacant neighbouring floor in: gear ${money(S, t.gearCost)}, back in about ${t.paybackMonths} months (Take it in, below).</p>`;
   const nf = t.newFloor;
   if (nf && nf.ok) return `<div style="margin:2px 0"><p style="margin:2px 0"><strong>Holding the floor back:</strong> ${share} ${fig} No neighbouring floor is vacant, so build one: ${nf.plate} m² at ${money(S, nf.perSqm)} a m² (the sourced supermarket build band) is ${money(S, nf.buildCost)}, plus gear ${money(S, nf.gearCost)}, back in about ${t.paybackMonths} months.</p><button class="btn btn-sm" style="white-space:nowrap" data-action="dev-newfloor-super" data-id="${esc(u.id)}">Build a floor · ${money(S, nf.total)}</button></div>`;

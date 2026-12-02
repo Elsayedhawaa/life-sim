@@ -465,6 +465,8 @@ export function floorHoldBack(S, unit, biz) {
       if (gain > 0 && dAfter && dAfter.ok) causes.push({ kind: 'floor', lostMonthly: gain, takingsAddMonthly: Math.round((dAfter.soldYear - d.soldYear) / 12), shareNow: d.capture, shareAfter: dAfter.capture, walkOutMonthly: Math.round(d.walkOutMonthly), neighbourId: c ? c.id : null, area, gearCost: pvN ? pvN.gearCost : null, rentAdded: rentAdd, cost, paybackMonths: cost && gain > 0 ? Math.ceil(cost / gain) : null, newFloor: c ? null : nf, text: 'the floor wins only a small share of what people nearby spend on supermarkets' });
     }
   }
-  causes.sort((a, b) => b.lostMonthly - a.lostMonthly);
+  /* what the floor is losing now (a shut till, down gear) is fixed before a bigger floor is offered: the floor is an
+     opportunity, not a loss, and a bigger floor with shut tills only widens them */
+  causes.sort((a, b) => (a.kind === 'floor') - (b.kind === 'floor') || b.lostMonthly - a.lostMonthly);
   return { top: causes[0] || null, causes };
 }
