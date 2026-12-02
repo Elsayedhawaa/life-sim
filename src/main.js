@@ -2703,6 +2703,13 @@ if (typeof document !== 'undefined') {
     /* v537 — the old card is gone. A list is a list, and an area screen holds a flow that needs more than rows. */
     if(action==='biz-list'){uiState.bizList=btn.dataset.area||'';uiState.bizListTab=uiState.bizTab||'overview';uiState.bizView='rows';renderApp();return;}
     if(action==='biz-list-back'){uiState.bizView='home';uiState.bizTab=uiState.bizListTab||'overview';renderApp();return;}
+    if(action==='biz-item'){uiState.bizItem=btn.dataset.item||'';uiState.bizList='item';uiState.bizListTab=uiState.bizTab||'products';uiState.bizView='rows';renderApp();return;}
+    if(action==='biz-look'){uiState.bizList='look';uiState.bizListTab=uiState.bizTab||'products';uiState.bizView='rows';renderApp();return;}
+    if(action==='biz-menu-step'){handleActionResult(stepMenuPrice(S,findBusiness(S,btn.dataset.biz),btn.dataset.item,btn.dataset.dir));renderApp();return;}
+    if(action==='biz-menu-add'){handleActionResult(addMenuItem(S,findBusiness(S,btn.dataset.biz),btn.dataset.item));renderApp();return;}
+    if(action==='biz-menu-remove'){handleActionResult(removeMenuItem(S,findBusiness(S,btn.dataset.biz),btn.dataset.item));uiState.bizList='products';uiState.bizView='home';uiState.bizTab='products';renderApp();return;}
+    if(action==='biz-look-pick'){handleActionResult(chooseShopLook(S,findBusiness(S,btn.dataset.biz),btn.dataset.look));renderApp();return;}
+    if(action==='biz-look-seats'){handleActionResult(addShopSeats(S,findBusiness(S,btn.dataset.biz),Number(btn.dataset.seats)||1));renderApp();return;}
     if(action==='biz-area'){uiState.bizArea=btn.dataset.area||'operations';uiState.bizAreaTab=uiState.bizView==='rows'?'rows':(uiState.bizTab||'overview');uiState.bizView='area';renderApp();return;}
     if(action==='biz-area-back'){uiState.bizView=uiState.bizAreaTab==='rows'?'rows':'home';if(uiState.bizView==='home')uiState.bizTab=uiState.bizAreaTab||'overview';renderApp();return;}
     if(action==='biz-add-branch'){uiState.bizAddBranch=!uiState.bizAddBranch;renderApp();return;}
@@ -2910,3 +2917,6 @@ if (typeof document !== 'undefined') {
   }
   renderApp();
 }
+
+/* v539 - the shop as a place: its menu lines, its look and its seats. */
+import { stepMenuPrice, addMenuItem, removeMenuItem, chooseShopLook, addShopSeats } from './systems/businessShop.js';

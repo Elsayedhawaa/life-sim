@@ -17,6 +17,7 @@ export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant
 const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice } from '../data/economy.js';
+import { CAFE_LOOKS, EXTRAS_BY_ID, SHOP_TURNS_PER_DAY, SHOP_DAYS, MAX_SEATS } from '../data/cafeShop.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
@@ -49,22 +50,49 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const c = getVentureCatalog(biz?.typeId);
   if (!c || typeof localOf !== 'function') return null;
   const lp = usd => Math.max(0.01, Number(localOf(usd)) || 0);
+  /* The demand index is read against the OPENING menu only, so adding a dish adds sales instead of moving the same
+     money between more lines, and hiding one takes its own sales away. */
   const baseRev = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * lp(i.priceUsd2026), 0);
   if (!(baseRev > 0)) return null;
   const demandIndex = baseRev > 0 ? Math.max(0, rawRevenueLocal) / baseRev : 0;
-  let revenueExact = 0, cogsExact = 0, cogsDefault = 0;
-  const items = c.items.map(i => {
+  const hidden = new Set(biz.menuHidden || []);
+  const extras = (biz.menuExtra || []).map(id => EXTRAS_BY_ID[id]).filter(Boolean);
+  const menu = [...c.items, ...extras].filter(i => !hidden.has(i.id));
+  /* The look of the place: what people pay for the same cup, and how many of them walk in. */
+  const look = shopLook(biz);
+  const priceMult = Number(look.priceMult) || 1;
+  const trafficMult = Number(look.trafficMult) || 1;
+  let revenueExact = 0, cogsExact = 0, cogsDefault = 0, unitsTotal = 0;
+  const items = menu.map(i => {
     const m = itemPriceMult(biz, i.id);
     const price0 = lp(i.priceUsd2026);
-    const price = price0 * m;
-    const unitsExact = i.baselineUnitsPerMonth * demandIndex * Math.pow(m, i.elasticity);
+    const price = price0 * m * priceMult;
+    const unitsExact = i.baselineUnitsPerMonth * demandIndex * Math.pow(m, i.elasticity) * trafficMult;
     const rev = unitsExact * price;
+    unitsTotal += unitsExact;
     revenueExact += rev;
     cogsExact += unitsExact * lp(i.unitCostUsd2026);
     cogsDefault += i.baselineUnitsPerMonth * demandIndex * lp(i.unitCostUsd2026);
     return { id: i.id, label: i.label, role: i.prepRole || null, price: Math.round(price * 100) / 100, unitCost: Math.round(lp(i.unitCostUsd2026) * 100) / 100,
       units: Math.round(unitsExact * 100) / 100, revenue: Math.round(rev), cogs: Math.round(unitsExact * lp(i.unitCostUsd2026)), prepMinutes: unitsExact * i.prepMinutes, priceMult: m };
   });
+  /* Seats: the room serves seats x turns a day. A menu that asks for more than the room can serve sells the room's
+     worth and says it is full, instead of quietly making the shortfall invisible. */
+  const seatCap = seatCapUnits(biz);
+  const full = seatCap > 0 && unitsTotal > seatCap + 1e-6;
+  if (full) {
+    const k = seatCap / unitsTotal;
+    revenueExact = 0;
+    cogsExact = 0;
+    for (const it of items) {
+      it.units = Math.round(it.units * k * 100) / 100;
+      it.revenue = Math.round(it.revenue * k);
+      it.cogs = Math.round(it.cogs * k);
+      revenueExact += it.units * it.price;
+      cogsExact += it.cogs;
+    }
+    revenueExact = Math.round(revenueExact);
+  }
   /* capacity per role */
   const need = {};
   for (const it of items) { const r = it.role || 'staff'; need[r] = (need[r] || 0) + it.prepMinutes; }
@@ -81,7 +109,21 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   }
   for (const it of items) delete it.prepMinutes;
   const best = items.reduce((b, it) => (!b || it.revenue > b.revenue ? it : b), null);
-  return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000, items, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages };
+  return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000, items, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages, full, seatCap: Math.round(seatCap), seats: look.seats };
+}
+
+/* The room's limit in items a month: seats x turns a day x days. Zero means no limit is applied. */
+export function seatCapUnits(biz) {
+  const seats = Number(shopLook(biz).seats) || 0;
+  return seats > 0 ? seats * SHOP_TURNS_PER_DAY * SHOP_DAYS : 0;
+}
+
+/* The look the place has now. A shop that never chose one has the plain room, which changes nothing. */
+export function shopLook(biz) {
+  const id = biz && biz.shop && biz.shop.look;
+  const found = CAFE_LOOKS.find(l => l.id === id) || CAFE_LOOKS[0];
+  const extraSeats = Math.max(0, Math.round(Number(biz && biz.shop && biz.shop.extraSeats) || 0));
+  return { ...found, seats: Math.min(MAX_SEATS, found.seats + extraSeats) };
 }
 
 /* ---------------------------------------------------------------- *
@@ -160,4 +202,24 @@ export function migrateLegacyPrices(biz) {
   for (const p of Object.values(biz.prices || {})) if (p && Number(p.standard) > 0) p.price = p.standard;
   biz.catalogMigrated = true;
   return moved.length > 0;
+}
+
+/* The menu at the prices it carries now, using the same settlement call. rawRevenueLocal is rebuilt from the demand
+   index the last settled month stored, so the preview and the month that follows cannot disagree. */
+export function menuPreview(S, biz) {
+  const c = getVentureCatalog(biz?.typeId);
+  const pl = biz?.lastPL;
+  if (!c || !pl || typeof pl.demandIndex !== 'number') return null;
+  const baseRev = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * localPrice0(S, i.priceUsd2026, biz.typeId), 0);
+  if (!(baseRev > 0)) return null;
+  return catalogMonth(biz, pl.demandIndex * baseRev, usd => localPrice0(S, usd, biz.typeId), 0);
+}
+
+/* One item's local price and cost, from the same conversion the settlement uses. */
+export function itemLocalPrices(S, biz, item) {
+  if (!item) return null;
+  return {
+    price: Math.round(localPrice0(S, item.priceUsd2026, biz.typeId) * 100) / 100,
+    cost: Math.round(localPrice0(S, item.unitCostUsd2026, biz.typeId) * 100) / 100
+  };
 }

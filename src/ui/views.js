@@ -3683,7 +3683,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
       </div>
 
       ${portfolioBusinesses.length ? (
-        bizView==='rows' && selectedBusiness ? renderBizListScreen(S, selectedBusiness, uiState.bizList)
+        bizView==='rows' && selectedBusiness ? renderBizListScreen(S, selectedBusiness, uiState.bizList, uiState)
         : bizView==='area' && selectedBusiness ? bizArea(selectedBusiness, uiState.bizArea || 'operations')
         : bizView==='plan' && uiState.bizPlan ? renderBusinessPlanScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' })
         : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness, ['overview', 'branches', 'staff', 'products'].includes(uiState.bizTab) ? uiState.bizTab : 'overview', uiState)

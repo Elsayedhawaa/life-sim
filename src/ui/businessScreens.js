@@ -19,6 +19,8 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
 import { businessIsManaged } from '../systems/businessCapacity.js';
 import { managerWageForBusiness } from '../systems/businessManager.js';
+import { menuLines, menuExtrasAvailable, menuTotals, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, CAFE_LOOKS } from '../systems/businessShop.js';
+import { hasCatalog } from '../systems/businessCatalog.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { convertCurrency } from '../data/economy.js';
 
@@ -171,18 +173,22 @@ function staffTab(S, biz) {
 }
 
 function productsTab(S, biz) {
-  /* The price shown is the one on the product list now (what the buttons change), the units are last month's sales. */
-  const sold = biz.lastPL?.items || [];
-  const catalog = biz.catalog?.items || [];
-  const items = catalog.length
-    ? catalog.map(c => ({ ...c, units: sold.find(x => (x.id || x.itemId) === c.id)?.units }))
-    : sold;
-  const rows = items.map(i => {
-    const id = i.id || i.itemId;
-    return `<div class="biz-line"><span class="biz-line-label">${esc(i.label || i.name || '')}</span><span class="biz-line-value mono">${priceText(S, i.price || 0)}</span><span class="biz-line-value mono">${i.units === undefined ? '—' : `${Math.round(i.units).toLocaleString()} sold`}</span>
-      ${biz.catalog?.items?.length ? `<span class="biz-line-btns"><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="down">−10%</button><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="up">+10%</button></span>` : ''}</div>`;
-  }).join('');
-  return `<div class="biz-pl">${rows || '<p class="muted">No products</p>'}</div>`;
+  /* The menu is the shop. Each line carries its own price, what it costs to make, and what it sold last month, and it
+     opens its own screen where the price moves. */
+  const lines = menuLines(S, biz);
+  if (!lines.length) return `<div class="biz-list">${flatRow('Menu', 'not set')}</div>`;
+  const rows = lines.map(l => `<button class="biz-row biz-row-flat" data-action="biz-item" data-biz="${esc(biz.id)}" data-item="${esc(l.id)}">
+      <span class="biz-row-main"><span class="biz-row-title">${esc(l.label)}</span><span class="biz-row-sub">${priceText(S, l.price)} · margin ${priceText(S, l.margin)}</span></span>
+      <span class="biz-row-figs"><small>${l.soldLast === null ? '—' : `${Math.round(l.soldLast).toLocaleString()} sold`}</small></span>
+      <span class="biz-row-go" aria-hidden="true">›</span>
+    </button>`).join('');
+  const t = menuTotals(S, biz);
+  const seat = shopSeatLine(S, biz);
+  return `<div class="biz-list">${rows}
+    ${t.next === null ? '' : flatRow('Menu total, next month', money(S, t.next))}
+    ${flatRow('Seats', `${seat.seats}`, 'biz-look', ` data-biz="${esc(biz.id)}"`)}
+    ${seat.full ? flatRow('Full', `${seat.perDay}/day`, '', '', 'the room serves no more than its seats') : ''}
+  </div>`;
 }
 
 export function renderBusinessHomeScreen(S, biz, tab = 'overview', uiState = null) {
@@ -197,9 +203,11 @@ export function renderBusinessHomeScreen(S, biz, tab = 'overview', uiState = nul
   /* One primary button per tab, and it acts in the tab: add a branch, hire, or set prices. */
   const primary = tab === 'branches' ? `<button class="btn btn-primary" data-action="biz-add-branch">Add branch</button>`
     : tab === 'staff' ? `<button class="btn btn-primary" data-action="biz-list" data-area="hire">Hire</button>`
-      : tab === 'products' ? (hasEquipment(biz)
-        ? `<button class="btn btn-primary" data-action="biz-area" data-area="products">Build and release</button>`
-        : `<button class="btn btn-primary" data-action="biz-list" data-area="stock">Order stock</button>`)
+      : tab === 'products' ? (hasCatalog(biz.typeId)
+        ? `<button class="btn btn-primary" data-action="biz-list" data-area="additem">Add item</button>`
+        : hasEquipment(biz)
+          ? `<button class="btn btn-primary" data-action="biz-area" data-area="products">Build and release</button>`
+          : `<button class="btn btn-primary" data-action="biz-list" data-area="stock">Order stock</button>`)
         : '';
   return `<div class="biz-home">
     <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ Businesses</button><h3>${esc(biz.name)}</h3></div>
@@ -423,11 +431,63 @@ function operationsList(S, biz) {
   return `<div class="biz-list">${rows.join('')}</div>`;
 }
 
-const LIST_TITLES = { costs: 'Costs', loans: 'Loans', equipment: 'Equipment', exit: 'Sell this business', hire: 'Hire', stock: 'Stock', operations: 'Operations' };
+/* One menu line, with its own numbers, and the two taps that move its price. */
+function itemList(S, biz, itemId) {
+  const line = menuLines(S, biz).find(l => l.id === itemId);
+  if (!line) return `<div class="biz-list">${flatRow('Item', 'not on the menu')}</div>`;
+  /* Each price tap shows the price it would set, so the row says what the tap does before it is taken. */
+  const up = Math.round(line.price * 1.1 * 100) / 100;
+  const down = Math.round(line.price / 1.1 * 100) / 100;
+  return `<div class="biz-list">
+    ${flatRow('Price now', priceText(S, line.price))}
+    ${flatRow('Raise it 10%', priceText(S, up), 'biz-menu-step', ` data-biz="${esc(biz.id)}" data-item="${esc(line.id)}" data-dir="up"`)}
+    ${flatRow('Cut it 10%', priceText(S, down), 'biz-menu-step', ` data-biz="${esc(biz.id)}" data-item="${esc(line.id)}" data-dir="down"`)}
+    ${flatRow('Costs to make', priceText(S, line.cost))}
+    ${flatRow('Margin each', priceText(S, line.margin))}
+    ${flatRow('Sold last month', line.soldLast === null ? '—' : Math.round(line.soldLast).toLocaleString())}
+    ${flatRow('Next month, sold', Math.round(line.units).toLocaleString())}
+    ${flatRow('Next month, takings', money(S, line.revenue))}
+    ${flatRow('Take it off the menu', '—', 'biz-menu-remove', ` data-biz="${esc(biz.id)}" data-item="${esc(line.id)}"`)}
+  </div>`;
+}
 
-export function renderBizListScreen(S, biz, listId) {
+/* What else can go on the menu, at its own price and cost. */
+function addItemList(S, biz) {
+  const extras = menuExtrasAvailable(S, biz);
+  if (!extras.length) return `<div class="biz-list">${flatRow('Nothing left to add', '—')}</div>`;
+  const rows = extras.map(i => {
+    const price = shopItemPrice(S, biz, i);
+    return flatRow(i.label, `${priceText(S, price.price)} · cost ${priceText(S, price.cost)}`, 'biz-menu-add', ` data-biz="${esc(biz.id)}" data-item="${esc(i.id)}"`);
+  }).join('');
+  return `<div class="biz-list">${rows}</div>`;
+}
+
+/* The look of the place: three styles, each with its fit-out and its seats, and the room he can add to. */
+function lookList(S, biz) {
+  const now = shopLook(biz);
+  const rows = CAFE_LOOKS.map(l => {
+    const cost = shopLookCost(S, biz, l.id);
+    const chosen = now.id === l.id;
+    return flatRow(l.label, `${l.seats} seats`, chosen ? '' : 'biz-look-pick', ` data-biz="${esc(biz.id)}" data-look="${esc(l.id)}"`,
+      chosen ? `now · fitted ${money(S, biz.shop && biz.shop.fitOut ? biz.shop.fitOut : 0)}` : `fit-out ${money(S, cost)} · +${Math.round((l.priceMult - 1) * 100)}% price · +${Math.round((l.trafficMult - 1) * 100)}% custom`);
+  }).join('');
+  const seat = shopSeatLine(S, biz);
+  return `<div class="biz-list">${rows}
+    ${flatRow('Seats now', `${seat.seats}`)}
+    ${flatRow('Add 4 seats', money(S, seatUpgradeCost(S, biz, 4)), 'biz-look-seats', ` data-biz="${esc(biz.id)}" data-seats="4"`)}
+    ${flatRow('Room serves a day', `${seat.perDay}`, '', '', seat.full ? 'full, the menu asks more' : `the menu asks ${seat.askPerDay}`)}
+  </div>`;
+}
+
+const LIST_TITLES = { costs: 'Costs', loans: 'Loans', equipment: 'Equipment', exit: 'Sell this business', hire: 'Hire', stock: 'Stock', operations: 'Operations', item: 'Menu line', additem: 'Add to the menu', look: 'The look of the place' };
+
+export function renderBizListScreen(S, biz, listId, uiState = null) {
   if (!biz) return '';
-  const body = listId === 'costs' ? costsList(S, biz)
+  const itemId = uiState && uiState.bizItem;
+  const body = listId === 'item' ? itemList(S, biz, itemId)
+    : listId === 'additem' ? addItemList(S, biz)
+      : listId === 'look' ? lookList(S, biz)
+        : listId === 'costs' ? costsList(S, biz)
     : listId === 'loans' ? loansList(S, biz)
       : listId === 'equipment' ? equipmentList(S, biz)
         : listId === 'exit' ? exitList(S, biz)
