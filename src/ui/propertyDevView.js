@@ -95,7 +95,7 @@ export function renderDevelopSubtabHtml(S) {
   };
   const unitList = units.length ? `<div class="card"><h3>Your units (${units.length})</h3>
     <p class="muted">${summary.rented} rented, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price in this city.</p>
-    ${units.map(unitLine).join('')}</div>` : '';
+    ${[...new Set(units.map(u => u.projectName || ''))].map(pn => (pn ? `<p class="muted" style="margin:8px 0 2px"><strong>${esc(pn)}</strong></p>` : '') + units.filter(u => (u.projectName || '') === pn).map(unitLine).join('')).join('')}</div>` : '';
 
   return `
     <div class="card">
