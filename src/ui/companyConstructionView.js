@@ -642,7 +642,7 @@ function landCard(S, biz) {
         : '';
       lines.push(`<details class="why" style="border-bottom:1px solid #EDE7DA">
         <summary style="padding:4px 0"><span style="display:flex;justify-content:space-between;gap:8px"><span>${esc(rowLabel(k))} · ${marginCell}</span><span class="mono">${esc(rowMoney(total))}${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span></span></summary>
-        <p class="muted">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build${devSoft + devFin > 0 ? ` + ${esc(money(S, biz, devSoft))} soft costs at hand-over + ${esc(money(S, biz, devFin))} finance interest over the build = ${esc(money(S, biz, total))} paid in all` : ''}${smaller ? ` · ${esc(smaller.text)}` : ''}</p>
+        <p class="muted">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build${devSoft + devFin > 0 ? ` + ${esc(money(S, biz, devSoft))} soft costs at hand-over + ${esc(money(S, biz, devFin))} finance interest over the build = ${esc(money(S, biz, total))} paid in all. Margin at start-year prices. Prices rise with the years a build takes, so a finished building can sell for more.` : ''}${smaller ? ` · ${esc(smaller.text)}` : ''}</p>
         ${arithmetic}
         ${components}
       </details>`);
