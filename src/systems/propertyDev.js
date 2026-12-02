@@ -5,10 +5,11 @@
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, cityForDistrict, typicalLandForCity, inGreaterCairo, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, pairableLandRow } from '../data/egyptDevelopmentCosts.js';
-import { wageFactor } from '../data/economy.js';
+import { wageFactor, convertCurrency } from '../data/economy.js';
+import { formatMoney } from '../data/countries.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
-import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
+import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract, accountBalance, companyBookCurrency } from './companyConstruction.js';
 import { settleSupermarketMonth } from './supermarketBusiness.js';
 
 /* v500 — A CITY IS PRINTED AS A NAME. A city id such as "cairo" or "new cairo" is a key; anything a player reads gets its
@@ -451,7 +452,7 @@ function scaleUnitMoney(value, u, year) {
   const f = wageFactor(country, to) / wageFactor(country, from);
   return Math.round(base * f);
 }
-export function buyPlot(S, { country, era, city, sizeSqm, floors, district = null, perPlotSqm = null, kind = null }) {
+export function buyPlot(S, { country, era, city, sizeSqm, floors, district = null, perPlotSqm = null, kind = null, payer = null }) {
   ensurePropertyDev(S);
   /* the slice keeps building in the player's own country: a cross-border buy would need an exchange rate and a
      second cash book, so it refuses in words instead of charging one currency's price against another's cash */
@@ -485,16 +486,29 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
     else msg = 'No land price for this city yet, so a project cannot be priced here.';
     return { ok: false, msg };
   }
-  if (S.money.cash < cost) return { ok: false, msg: 'Not enough cash for that plot.' };
-  const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} ${floors === 1 ? 'floor' : 'floors'}`, 'cash', { category: 'housing' });
-  if (!paid.ok) return paid;
+  /* v527 — A PLOT BOUGHT FROM A CONSTRUCTION COMPANY'S OWN CARD IS PAID BY THAT COMPANY, from its own account, and says so.
+     It used to leave the player's cash whatever the card was, with the company balance untouched. The plot is then the
+     company's. A short account refuses in words before anything moves; the player's cash is never the fallback. */
+  if (payer) {
+    const c = ensureConstruction(S, payer);
+    const book = companyBookCurrency(S, payer);
+    const inBook = Math.round(convertCurrency(cost, S.country, book, S.year));
+    if (accountBalance(payer) < inBook) return { ok: false, msg: `The plot costs ${formatMoney(inBook, book)} and the company account holds ${formatMoney(accountBalance(payer), book)}. Move money in first.` };
+    c.treasury.balance = accountBalance(payer) - inBook;
+    c.log = [{ year: S.year, month: S.month, text: `Bought a ${sizeSqm} m² plot in ${district || (city ? cityLabel(city) : 'the city')} for ${formatMoney(inBook, book)} from the company account.` }].concat(c.log || []).slice(0, 40);
+    recordJournal(S, `${payer.name}: bought a ${sizeSqm} m² plot for ${formatMoney(inBook, book)}, paid from the company account, not your cash.`, 'career');
+  } else {
+    if (S.money.cash < cost) return { ok: false, msg: 'Not enough cash for that plot.' };
+    const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} ${floors === 1 ? 'floor' : 'floors'}`, 'cash', { category: 'housing' });
+    if (!paid.ok) return paid;
+  }
   const plot = {
     id: nextId(S, 'plot'), country, era, city: city ? cityLabel(city) : null, cityId: cityId(city), sizeSqm, floors, district: district || null,
     landCost: cost, landPerSqm: district ? (perPlotSqm ?? Math.round(cost / sizeSqm)) : landPricePerSqm(market), currency: market.currency,
-    boughtYear: S.year, boughtMonth: S.month
+    boughtYear: S.year, boughtMonth: S.month, ownerCompanyId: payer ? payer.id : null
   };
   S.propertyDev.plots.push(plot);
-  return { ok: true, msg: `Plot bought for ${cost}.`, plot };
+  return { ok: true, msg: payer ? `Plot bought for ${cost}, paid from the ${payer.name} account.` : `Plot bought for ${cost}.`, plot };
 }
 
 function ensureConstructionAccount(S, company, amount) {

@@ -23,6 +23,7 @@ import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, distric
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { moraleWord, skillWord } from '../systems/businessRoles.js';
 import { getMarket, saleForDistrict, shopRentFor } from '../data/propertyMarket.js';
+import { convertCurrency } from '../data/economy.js';
 import { districtFactsHtml } from './propertyDevView.js';
 
 function esc(str) {
@@ -577,6 +578,8 @@ function logCard(S, biz) {
    stay as the second path, not the only one. One line per figure; the reasoning is behind the tap. */
 function landCard(S, biz) {
   const dev = ensurePropertyDev(S);
+  /* v527 — a plot bought here is paid from the company account, and the Buy button is dead when the account is short. */
+  const plotShort = o => Math.round(convertCurrency(Number(o.price) || 0, S.country, companyBookCurrency(S, biz), S.year)) > accountBalance(biz);
   const offers = districtLandOffers(S.country || 'egy', S.year);
   const myPlots = (dev.plots || []).filter(p => !(dev.projects || []).some(x => x.plotId === p.id && !x.done));
   const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done);
@@ -590,7 +593,7 @@ function landCard(S, biz) {
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(o.listings ? String(o.listings) + ' listing' + (Number(o.listings) === 1 ? '' : 's') : 'no published count of listings')} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}${saleForDistrict(o.district, S.country || 'egy', S.year) ? '' : ' · <strong>no flat sale price found for this district</strong>'} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
-        <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
+        <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}"${plotShort(o) ? ' disabled' : ''}>Buy</button>
       </div>
     </div>`);
 
@@ -700,7 +703,7 @@ function landCard(S, biz) {
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="muted" style="font-size:11px">${esc(String(o.perPlotSqm))}/m² · ${esc(o.listings ? String(o.listings) + ' listing' + (Number(o.listings) === 1 ? '' : 's') : 'no published count of listings')} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}</span>
-        <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
+        <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}"${plotShort(o) ? ' disabled' : ''}>Buy</button>
       </div>
     </div>`).join('');
   const shownRows = shown.map(o => offerRowList[offers.indexOf(o)]).join('');
@@ -710,6 +713,7 @@ function landCard(S, biz) {
 
   return `<div class="card" id="cc-land">
     <h3>Land and builds</h3>
+    <p class="muted" style="margin:2px 0" data-plot-payer="1">A plot bought here is paid from the company account, which holds <strong>${esc(money(S, biz, accountBalance(biz)))}</strong>. Your own cash is not touched${offers.some(plotShort) ? '; a Buy that is greyed out costs more than the account holds, so move money in first' : ''}.</p>
     ${runningRows}
     ${plotRows}
     <div style="margin-top:6px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND BY DISTRICT · ${esc(String(STANDARD_PLOT.sizeSqm))} M² PLOT, ${esc(String(STANDARD_PLOT.floors))} FLOORS · ${esc(String(S.year))} MONEY</div>

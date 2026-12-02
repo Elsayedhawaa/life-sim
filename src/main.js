@@ -2153,7 +2153,7 @@ if (typeof document !== 'undefined') {
       if (!district) { showToast('That district is not on the sheet.'); return; }
       const sizeSqm = Number(btn.dataset.size) || 600;
       const floors = Number(btn.dataset.floors) || 5;
-      const bought = buyPlot(S, { country: S.country, era: S.year, city, sizeSqm, floors, district, perPlotSqm: Number(btn.dataset.per) || null });
+      const bought = buyPlot(S, { country: S.country, era: S.year, city, sizeSqm, floors, district, perPlotSqm: Number(btn.dataset.per) || null, payer: biz });
       handleActionResult(bought);
       return;
     }
