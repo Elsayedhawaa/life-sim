@@ -100,48 +100,67 @@ export function renderDevelopSubtabHtml(S) {
     }).join('')}</div>` : '';
 
   const units = dev.units.filter(u => !u.sold);
+  /* One row per unit. The buttons sit behind the row, so the list reads as a list and a single unit is still reachable. */
   const unitLine = u => {
     const floorText = u.floor === 1 ? 'ground floor' : 'floor ' + (u.floor ?? '—');
-    if (u.commercial) {
-      const kind = u.kind === 'office' ? 'Office' : 'Shop';
-      /* v498: a commercial unit with a sourced rent and sale is let and sold like any other unit; one without says so */
-      if (!(u.monthlyRent > 0) || !(u.salePrice > 0)) {
-        return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · no sourced rent or sale price, so it is not let or sold</span>
-        </div>`;
-      }
-      return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${u.rented ? 'rented' : 'vacant'}</span>
-        <span class="muted">${money(S, u.monthlyRent)}/mo${u.shopRentFallback ? ' (city pair)' : ''} · sell ${money(S, u.salePrice)}${u.shopSaleFallback ? ' (city pair)' : ''}</span>
-        <span style="display:flex;gap:6px">
-          <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented ? 'disabled' : ''}>Rent</button>
-          <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}">Sell</button>
-        </span>
-      </div>`;
-    }
-    const status = u.rented ? 'rented' : 'vacant';
-    return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span>Apt ${esc(u.number)} · ${bedLabel(u.sizeSqm)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${status}</span>
-      <span class="muted">${money(S, u.monthlyRent)}/mo · sell ${money(S, u.salePrice)}</span>
-      <span style="display:flex;gap:6px">
-        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented ? 'disabled' : ''}>Rent</button>
-        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}">Sell</button>
-      </span>
-    </div>`;
+    const kind = u.commercial ? (u.kind === 'office' ? 'Office' : 'Shop') : 'Apt';
+    const status = u.rented ? 'let' : 'vacant';
+    const moneyLine = u.monthlyRent > 0 && u.salePrice > 0
+      ? `${money(S, u.monthlyRent)}/mo · sell ${money(S, u.salePrice)}${u.shopRentFallback || u.shopSaleFallback ? ' (city pair)' : ''}`
+      : 'no sourced rent or sale price';
+    return `<details class="why" style="border-bottom:1px solid rgba(28,25,23,0.08)">
+      <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 0">
+        <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${status}</span>
+        <span class="muted">${moneyLine}</span>
+      </summary>
+      <div style="display:flex;gap:6px;padding:0 0 6px">
+        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || !(u.monthlyRent > 0) ? 'disabled' : ''}>Rent this one · ${money(S, u.monthlyRent)}/mo</button>
+        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${!(u.salePrice > 0) ? 'disabled' : ''}>Sell this one · ${money(S, u.salePrice)}</button>
+      </div>
+    </details>`;
   };
-  const unitList = units.length ? `<div class="card"><h3>Your units (${units.length})</h3>
-    <p class="muted">${summary.rented} rented, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price in this city.</p>
-    <details class="why"><summary>Where a shop's rent and sale price come from</summary><p>A ground-floor shop is let and sold on the district's own retail asking pair. Where the district has no retail row, the city pair stands in and the unit says "city pair" beside the figure, so a city number is never shown as a district one. A district with neither shows the refusal line instead of a number.</p><p>Smouha's 839 a m² a month is the median of 18 main-street shop ads, and a shop inside a residential block lets for less than a main-street shop in practice. The card uses the sourced figure rather than applying a discount nobody measured; read an in-block shop as below that median.</p><p>Rents and sale prices are asking prices, not achieved ones, and the sale side for Alexandria is the city pair.</p></details>
-    ${[...new Set(units.map(u => u.projectName || ''))].map(pn => {
-      const group = units.filter(u => (u.projectName || '') === pn);
-      const shops = group.filter(u => u.kind === 'shop' || u.kind === 'office').length;
-      const flats = group.length - shops;
-      /* The mix is the design, not a fault: a residential build puts shops on the ground floor and flats above. The
-         line says so, so four unpriced shops read as the ground floor rather than four broken units. */
-      const mix = shops && flats ? ` · ${shops} shop${shops === 1 ? '' : 's'} on the ground floor, ${flats} flat${flats === 1 ? '' : 's'} above`
-        : shops ? ` · ${shops} commercial unit${shops === 1 ? '' : 's'}` : ` · ${flats} flat${flats === 1 ? '' : 's'}`;
-      return (pn ? `<p class="muted" style="margin:8px 0 2px"><strong>${esc(pn)}</strong>${esc(mix)}</p>` : '') + group.map(unitLine).join('');
-    }).join('')}</div>` : '';
+
+  /* A building is one card: the figures on the header, the two bulk actions, and the units behind a tap. */
+  const buildingCards = [...new Set(units.map(u => u.projectName || ''))].map(pn => {
+    const group = units.filter(u => (u.projectName || '') === pn);
+    const letUnits = group.filter(u => u.rented);
+    const vacant = group.filter(u => !u.rented && u.monthlyRent > 0 && u.salePrice > 0);
+    const income = letUnits.reduce((n, u) => n + u.monthlyRent, 0);
+    const saleTotal = vacant.reduce((n, u) => n + u.salePrice, 0);
+    const rentTotal = vacant.reduce((n, u) => n + u.monthlyRent, 0);
+    const shops = group.filter(u => u.commercial).length;
+    const flats = group.length - shops;
+    const mix = shops && flats ? `${shops} shop${shops === 1 ? '' : 's'} on the ground floor, ${flats} flat${flats === 1 ? '' : 's'} above`
+      : shops ? `${shops} commercial unit${shops === 1 ? '' : 's'}` : `${flats} flat${flats === 1 ? '' : 's'}`;
+    const district = group[0].district || group[0].city || city;
+    return `<div class="card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">${esc(pn || 'Your building')}</h3>
+        <span class="muted">${esc(district)}</span>
+      </div>
+      <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length} vacant · ${esc(mix)}</p>
+      ${vacant.length ? `<details class="why" style="margin-bottom:8px">
+        <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
+        <p class="muted" style="margin:6px 0">This lets all ${vacant.length} at their own sourced rent: ${money(S, rentTotal)} a month in total${rentTotal ? `, ${money(S, Math.round(rentTotal / vacant.length))} on average` : ''}.</p>
+        <button class="btn btn-sm btn-primary" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>
+      </details>
+      <details class="why" style="margin-bottom:8px">
+        <summary style="cursor:pointer">Sell the ${vacant.length} vacant · ${money(S, saleTotal)} total</summary>
+        <p class="muted" style="margin:6px 0">This sells all ${vacant.length} at their own sale price: ${money(S, saleTotal)} in total. A sale is final.</p>
+        <button class="btn btn-sm btn-primary" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for ${money(S, saleTotal)}</button>
+      </details>` : `<p class="muted" style="margin:0 0 8px">Everything here is let, so there is nothing vacant to rent or sell.</p>`}
+      <details class="why">
+        <summary style="cursor:pointer">All ${group.length} unit${group.length === 1 ? '' : 's'}</summary>
+        <div style="margin-top:6px">${group.map(unitLine).join('')}</div>
+      </details>
+    </div>`;
+  }).join('');
+
+  const unitList = units.length ? `<div><h3>Your buildings (${[...new Set(units.map(u => u.projectName || ''))].length})</h3>
+    <p class="muted">${summary.rented} let, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price for the district.</p>
+    ${buildingCards}
+    <details class="why"><summary>Where a shop's rent and sale price come from</summary><p>A ground-floor shop is let and sold on the district's own retail asking pair. Where the district has no retail row, the city pair stands in and the unit says "city pair" beside the figure, so a city number is never shown as a district one.</p><p>Smouha's 839 a m² a month is the median of 18 main-street shop ads, and a shop inside a residential block lets for less than a main-street shop in practice. The card uses the sourced figure rather than a discount nobody measured.</p><p>Rents and sale prices are asking prices, not achieved ones.</p></details>
+  </div>` : '';
 
   return `
     <div class="card">
