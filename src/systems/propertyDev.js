@@ -4,7 +4,7 @@
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
-import { MARGIN_ASSUMPTIONS } from '../data/egyptDevelopmentCosts.js';
+import { MARGIN_ASSUMPTIONS, bestLandRow } from '../data/egyptDevelopmentCosts.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
@@ -87,7 +87,7 @@ export function buildKindCostPerSqm(market, kindId, districtName) {
 }
 
 /* Why a kind cannot be built in a district, in one sentence. Null means it can. */
-export function buildKindBlocker(districtName, kindId, floors, country = 'egy', era = 2026) {
+export function buildKindBlocker(districtName, kindId, floors, country = 'egy', era = 2026, landPerPlotSqm = null) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return 'That is not a kind of building this company puts up.';
   const cost = buildKindCost(districtName, kindId, country, era);
@@ -98,10 +98,25 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   if ((kindId === 'apartments' || kindId === 'mixed') && districtName) {
     /* Name the missing piece: a district with land but no published street sale price cannot be priced for flats, and
        saying "no land price" about a district that has one is the kind of sentence that makes a card untrustworthy. */
-    const sale = saleForDistrict(districtName);
+    const sale = saleForDistrict(districtName, country, era);
     const land = landFor(districtName, country, era);
     if (!sale) return `No published street sale price for flats in ${districtName} yet, so a flat build cannot be priced here. The district's land price is on the row above; the sale side is what is missing.`;
     if (!land) return `No sourced land price for ${districtName}, so a build there cannot be priced.`;
+    /* v498 LAND AND SALE FROM THE SAME MARKET. The district's apartment sale describes ordinary-street flats. A plot
+       whose land is a single premium listing, a villa street, is a different market: pairing its land with the ordinary
+       street sale invents a margin in one direction or the other, so the two are not paired here and the reason is said
+       in the district's own terms. */
+    const ordinary = bestLandRow(districtName);
+    const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? ordinary.low : null);
+    if (ordinary && plotLand != null && plotLand > ordinary.low * 2) {
+      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the only published apartment sale for ${districtName} is ${sale.perSqm.toLocaleString('en-US')} a m² on ordinary streets. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy an ordinary-street plot for flats.`;
+    }
+    /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
+       numbers instead of being offered as a choice. */
+    const m = siteMargin({ district: districtName, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, getMarket(country, era, null), Number(floors) || 1, kindId);
+    if (m && m.marginPct != null && m.marginPct <= 0) {
+      return `At ${Math.round(plotLand).toLocaleString('en-US')} a plot m² the flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts.`;
+    }
     const allowed = apartmentsAllowedIn(districtName, Math.max(1, Number(floors) || 12));
     if (!allowed.allowed) return `Apartments do not work on ${districtName}: ${allowed.reason}.`;
   }

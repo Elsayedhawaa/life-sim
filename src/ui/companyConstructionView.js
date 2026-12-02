@@ -20,7 +20,7 @@ import {
 } from '../systems/companyConstruction.js';
 import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, siteMargin } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
-import { getMarket } from '../data/propertyMarket.js';
+import { getMarket, saleForDistrict } from '../data/propertyMarket.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -572,7 +572,7 @@ function landCard(S, biz) {
         <span class="mono" style="white-space:nowrap"><strong>${esc(money(S, biz, o.price))}</strong></span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
+        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)}${saleForDistrict(o.district, S.country || 'egy', S.year) ? '' : ' · <strong>no street sale for flats</strong>'} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
       </div>
     </div>`);
@@ -602,7 +602,7 @@ function landCard(S, biz) {
     const lines = [];
     const blockedLines = [];
     const kinds = BUILD_KINDS.map(k => {
-      const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year);
+      const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year, p.landPerSqm);
       if (blocker) { blockedLines.push({ label: rowLabel(k), text: blocker }); return ''; }
       const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
       const total = build + (Number(p.landCost) || 0);
@@ -613,9 +613,12 @@ function landCard(S, biz) {
       const sm = siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
       const costRow = buildKindCost(district, k.id, S.country || 'egy', S.year);
       const marginCell = sm.marginPct == null ? `<span class="muted">no margin</span>` : `<strong>${sm.marginPct}%</strong>`;
+      const bandNote = sm.marginPct != null && sm.marginPct > 40
+        ? ` Above the framework's own ordinary-street cases (14.4% on a cheap build and 15.7% on a mid build in New Cairo), because the land here is an asking price with a thin listing count: read it as an upper bound, not a target.`
+        : '';
       const arithmetic = sm.marginPct == null
         ? `<p class="muted">No margin is shown because ${esc(sm.reason)} for ${esc(district || p.city || 'this city')}. The figures here are this plot's own, and the missing piece is named rather than filled with a figure from another base.</p>`
-        : `<p class="muted">${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row. Land ${esc(money(S, biz, sm.landPerPlotSqm))} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, over ${sm.floors} floors that is ${esc(money(S, biz, sm.landPerBuildable))} a buildable m². Build ${esc(money(S, biz, sm.buildPerSqm))} a m². Sale ${esc(money(S, biz, sm.salePerSqm))} a m², ${sm.base === 'district' ? "the district's own published street asks" : 'the city new-build index'}. Soft costs ${esc(money(S, biz, sm.soft))} and finance ${esc(money(S, biz, sm.finance))} a m² come off on top, on the framework's assumptions: soft costs are 8% of revenue, finance is 22% a year over 30 months on land plus 60% of build.</p>`;
+        : `<p class="muted">${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row. Land ${esc(money(S, biz, sm.landPerPlotSqm))} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, over ${sm.floors} floors that is ${esc(money(S, biz, sm.landPerBuildable))} a buildable m². Build ${esc(money(S, biz, sm.buildPerSqm))} a m². Sale ${esc(money(S, biz, sm.salePerSqm))} a m², ${sm.base === 'district' ? "the district's own published street asks" : 'the city new-build index'}. Soft costs ${esc(money(S, biz, sm.soft))} and finance ${esc(money(S, biz, sm.finance))} a m² come off on top, on the framework's assumptions: soft costs are 8% of revenue, finance is 22% a year over 30 months on land plus 60% of build.${bandNote}</p>`;
       const components = costRow && costRow.components
         ? `<p class="muted">${costRow.components.map(c => `${esc(c.name)}: ${c.low.toLocaleString('en-US')}-${c.high.toLocaleString('en-US')} EGP/m² (${esc(c.source)}, ${esc(c.date)})`).join(' · ')}. Both scaled to ${esc(String(S.year))} money.</p>`
         : '';
