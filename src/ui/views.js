@@ -4573,7 +4573,9 @@ function renderCompoundsSubtabHtml(S, uiState) {
             ${propMarket === 'uae' && S.year >= 2019 ? ' · <em>2M+ AED deed unlocks 10-Yr UAE Golden Visa!</em>' : ''}
           </div>
         </div>
-        ${renderHome3dAndFloorplanHtml({...selUnit,styleId:selUnit.styleId,areaM2:selUnit.area,country:propMarket,finishing:selFinish.id},{country:propMarket})}
+        ${/* v498: the user rejected the 3D block and wants the game's illustration. The selected unit shows the same
+             drawn house art the row above uses, bigger, and the 3D canvas is gone from this card. */ ''}
+        <div style="display:flex;justify-content:center;padding:4px 0 2px">${renderHomeTypeArt(selUnit.shape, propMarket, 220, (selUnit.styleId || selUnit.id) + '_big')}</div>
       </div>
       ${renderRoomDetailCardHtml(uiState)}
 
@@ -4666,13 +4668,8 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
                 </div>
               `}
             </div>
-            ${lnd.buildProject ? renderHome3dAndFloorplanHtml({
-              name: lnd.buildProject.label,
-              shape: lnd.buildProject.shape,
-              finishing: 'core_shell',
-              rooms: 4,
-              buildProgressPct: lnd.buildProject.progressPct
-            }) : ''}
+            ${/* v498: illustration in place of the 3D block, same art the property rows use */ ''}
+            ${lnd.buildProject ? `<div style="display:flex;justify-content:center;padding:4px 0 2px">${renderHomeTypeArt(lnd.buildProject.shape, propMarket, 200, lnd.id + '_build')}</div>` : ''}
           </div>
         `).join('')}
       </div>

@@ -112,7 +112,7 @@ export function renderDevelopSubtabHtml(S) {
       }
       return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${u.rented ? 'rented' : 'vacant'}</span>
-        <span class="muted">${money(S, u.monthlyRent)}/mo · sell ${money(S, u.salePrice)}</span>
+        <span class="muted">${money(S, u.monthlyRent)}/mo${u.shopRentFallback ? ' (city pair)' : ''} · sell ${money(S, u.salePrice)}${u.shopSaleFallback ? ' (city pair)' : ''}</span>
         <span style="display:flex;gap:6px">
           <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented ? 'disabled' : ''}>Rent</button>
           <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}">Sell</button>
@@ -131,7 +131,17 @@ export function renderDevelopSubtabHtml(S) {
   };
   const unitList = units.length ? `<div class="card"><h3>Your units (${units.length})</h3>
     <p class="muted">${summary.rented} rented, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price in this city.</p>
-    ${[...new Set(units.map(u => u.projectName || ''))].map(pn => (pn ? `<p class="muted" style="margin:8px 0 2px"><strong>${esc(pn)}</strong></p>` : '') + units.filter(u => (u.projectName || '') === pn).map(unitLine).join('')).join('')}</div>` : '';
+    <details class="why"><summary>Where a shop's rent and sale price come from</summary><p>A ground-floor shop is let and sold on the district's own retail asking pair. Where the district has no retail row, the city pair stands in and the unit says "city pair" beside the figure, so a city number is never shown as a district one. A district with neither shows the refusal line instead of a number.</p><p>Smouha's 839 a m² a month is the median of 18 main-street shop ads, and a shop inside a residential block lets for less than a main-street shop in practice. The card uses the sourced figure rather than applying a discount nobody measured; read an in-block shop as below that median.</p><p>Rents and sale prices are asking prices, not achieved ones, and the sale side for Alexandria is the city pair.</p></details>
+    ${[...new Set(units.map(u => u.projectName || ''))].map(pn => {
+      const group = units.filter(u => (u.projectName || '') === pn);
+      const shops = group.filter(u => u.kind === 'shop' || u.kind === 'office').length;
+      const flats = group.length - shops;
+      /* The mix is the design, not a fault: a residential build puts shops on the ground floor and flats above. The
+         line says so, so four unpriced shops read as the ground floor rather than four broken units. */
+      const mix = shops && flats ? ` · ${shops} shop${shops === 1 ? '' : 's'} on the ground floor, ${flats} flat${flats === 1 ? '' : 's'} above`
+        : shops ? ` · ${shops} commercial unit${shops === 1 ? '' : 's'}` : ` · ${flats} flat${flats === 1 ? '' : 's'}`;
+      return (pn ? `<p class="muted" style="margin:8px 0 2px"><strong>${esc(pn)}</strong>${esc(mix)}</p>` : '') + group.map(unitLine).join('');
+    }).join('')}</div>` : '';
 
   return `
     <div class="card">

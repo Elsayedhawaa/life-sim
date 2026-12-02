@@ -3,7 +3,7 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE } from '../data/propertyMarket.js';
+import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor } from '../data/propertyMarket.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
@@ -305,12 +305,23 @@ export function planUnits(project, market) {
       kind: (project.buildKind === 'offices') ? 'office' : ((project.buildKind === 'shops' || project.buildKind === 'mall') ? 'shop' : (x.commercial ? groundKind : 'flat')),
       sizeSqm,
       beds: x.commercial ? null : bedsFor(sizeSqm),
+      /* A ground-floor shop inside a residential build is let and sold at the district's own sourced retail pair. Where
+         the district has no retail row of its own the publisher's city pair stands in and the unit says "city pair", so
+         a city figure is never passed off as a district one. A district with neither keeps the refusal line. */
       monthlyRent: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeRentPerSqm : market.shopRentPerSqm) * sizeSqm * floorFactor(x.floor))
-        : (x.commercial ? null : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor))),
+        : (x.commercial ? (() => {
+            const shop = shopRentFor(project.district || project.city || '');
+            return shop ? Math.round(shop.perSqmMonth * sizeSqm * floorFactor(x.floor)) : null;
+          })() : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor))),
+      shopRentFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '') || {}).fallback : false,
+      shopSaleFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '') || {}).fallback : false,
       salePrice: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeSalePerSqm : market.shopSalePerSqm) * sizeSqm * floorFactor(x.floor))
-        : (x.commercial ? null : Math.round(market.newBuildPricePerSqm * sizeSqm * floorFactor(x.floor)))
+        : (x.commercial ? (() => {
+            const shop = shopSaleFor(project.district || project.city || '');
+            return shop ? Math.round(shop.perSqm * sizeSqm * floorFactor(x.floor)) : null;
+          })() : Math.round(market.newBuildPricePerSqm * sizeSqm * floorFactor(x.floor)))
     };
   });
 }
@@ -369,7 +380,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   const unitType = UNIT_TYPES.find(u => u.id === unitTypeId) || UNIT_TYPES[0];
   const unitSizeSqm = unitSizeFor(plot.cityId || plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
-  const total = buildKind ? (buildCostForKind(market, plot.sizeSqm, plot.floors, buildKind) ?? buildCostTotal(market, plot.sizeSqm, plot.floors)) : buildCostTotal(market, plot.sizeSqm, plot.floors);
+  const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind) ?? buildCostTotal(market, plot.sizeSqm, plot.floors)) : buildCostTotal(market, plot.sizeSqm, plot.floors);
   const months = buildMonths(plot.floors);
   const upfront = Math.round(total * 0.1);
   if (S.money.cash < upfront) return { ok: false, msg: 'Not enough cash for the 10% on start.' };
@@ -389,7 +400,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     companyName: company ? company.name : null,
     supplierId: company ? companySupplier : null,
     crewId: builder?.crewId || null,
-    floors: plot.floors, district: market.district || null,
+    floors: plot.floors, district: plot.district || market.district || null,
     name: projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
     mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
     unitTypeId: unitType.id, unitSizeSqm, buildKind: buildKind || null,
@@ -456,6 +467,7 @@ export function advancePropertyDevelopment(S) {
           id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
           projectName: p.name, number: u.number, floor: u.floor, beds: u.beds, kind: u.kind, corner: u.corner,
           commercial: u.commercial, sizeSqm: u.sizeSqm,
+          shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
           monthlyRent: u.monthlyRent, salePrice: u.salePrice,
           rented: false, sold: false
         });

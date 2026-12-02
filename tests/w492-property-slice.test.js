@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { getMarket } from '../src/data/propertyMarket.js';
 import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary, bedsFor, renameProject, planUnits } from '../src/systems/propertyDev.js';
-import { unitSizeFor, constructionFor, cityId } from '../src/data/propertyMarket.js';
+import { unitSizeFor, constructionFor, cityId, shopRentFor, shopSaleFor } from '../src/data/propertyMarket.js';
 const egy = getMarket('egy', 2026, 'alexandria');
 assert.equal(landPricePerSqm(egy), 5000, 'Alexandria land is the asking price per plot sqm from its two live listings');
 assert.equal(landPricePerSqm(getMarket('egy', 2026, 'cairo')), 25000, 'Cairo uses the sourced land figure');
@@ -289,10 +289,15 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
     if (found) {
       assert.equal(found.floor, 1, 'commercial units sit on the ground floor');
       assert.ok(found.kind === 'shop' || found.kind === 'office', 'the line says shop or office');
-      assert.equal(found.monthlyRent, null, 'no sourced commercial rent, so none is invented');
-      assert.equal(found.salePrice, null, 'and no sourced commercial sale price');
-      assert.equal(rentUnit(Sg, found.id).ok, false, 'a shop is not let at a flat rent');
-      assert.equal(sellUnit(Sg, found.id).ok, false, 'nor sold at a flat price');
+      /* v498: a ground-floor shop is let and sold on the publisher's retail pair for its district, or the labelled
+         city pair where the district has no row of its own. Either way it is a sourced asking figure, never invented. */
+      const shopRent = shopRentFor(found.district || Sg.city);
+      const shopSale = shopSaleFor(found.district || Sg.city);
+      if (shopRent) assert.ok(found.monthlyRent > 0, 'a shop is let on the sourced retail rent for its district or city pair');
+      else assert.equal(found.monthlyRent, null, 'no sourced retail rent anywhere, so none is invented');
+      if (shopSale) assert.ok(found.salePrice > 0, 'and sold on the sourced retail sale figure');
+      else assert.equal(found.salePrice, null, 'and no sourced retail sale figure, so none is invented');
+      assert.equal(found.shopRentFallback, !!shopRent?.fallback, 'the unit records whether the city pair stood in');
       assert.ok(Sg.propertyDev.units.some(x => !x.commercial), 'the rest of the building is flats');
     }
   }
