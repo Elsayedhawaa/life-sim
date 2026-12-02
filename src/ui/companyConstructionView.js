@@ -9,7 +9,8 @@ import {
   ensureConstruction, siteBase, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
   SITE_ROLES, SITE_ROLE_LABELS, CREW_SPEC, CREWS_PER_SUPERVISOR, supervisorNeed, staffCap,
   SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
-  bidOdds, rollTenders, TENDER_SCOPES, ASSET_TYPE_LABELS
+  bidOdds, rollTenders, TENDER_SCOPES, ASSET_TYPE_LABELS,
+  companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, SITE_ROLE_DUTIES
 } from '../systems/companyConstruction.js';
 
 function esc(str) {
@@ -31,13 +32,62 @@ function plotsOf(S, biz) {
   return (dev.plots || []).filter(p => !taken.has(p.id));
 }
 
-/* 1. MONEY — the account, this month's result, and the reputation the work depends on. */
+/* 0. WHAT TO DO NEXT — the shortfall worked out, the fix in the button, never a menu. */
+function nextCard(S, biz) {
+  const items = nextActions(S, biz);
+  const button = it => {
+    if (it.action === 'cc-topup') {
+      return `<button class="btn btn-sm btn-primary" data-action="cc-topup" data-biz="${esc(biz.id)}" data-amount="${esc(String(it.amount))}">${esc(it.label)}</button>`;
+    }
+    if (it.action === 'cc-gear') {
+      return `<button class="btn btn-sm btn-primary" data-action="cc-gear" data-biz="${esc(biz.id)}" data-type="${esc(it.type)}" data-tier="standard" data-lease="0">${esc(it.label)}</button>`;
+    }
+    if (it.action === 'cc-bid') {
+      return `<button class="btn btn-sm btn-primary" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(it.tender)}" data-discount="${esc(String(it.discount || 0))}">${esc(it.label)}</button>`;
+    }
+    if (it.action === 'company-action') {
+      return `<button class="btn btn-sm btn-primary" data-action="company-action" data-biz="${esc(biz.id)}" data-kind="${esc(it.kind)}" data-value="">${esc(it.label)}</button>`;
+    }
+    return `<button class="btn btn-sm" data-action="cc-jump" data-target="${esc(it.target || 'cc-work')}">${esc(it.label)}</button>`;
+  };
+  return `<div class="card" id="cc-next">
+    <h3>What to do next</h3>
+    ${items.length
+      ? items.slice(0, 3).map(it => `<div style="margin-bottom:10px"><p>${esc(it.text)}</p>${button(it)}</div>`).join('')
+      : `<p>Nothing is short this month: the account covers its wages and bills, every crew has its gear, and no job is behind. ${(ensureConstruction(S, biz).crews || []).length ? 'The best next move is a tender or a build of your own.' : 'The next move is a base that can hold a crew.'}</p>`}
+  </div>`;
+}
+
+/* 1. THE COMPANY — value, revenue, profit with its margin, debt, cash, health, the executive, and this month's
+   statement underneath. Every figure is read from the save; the one model is the value, and it says so. */
 function moneyCard(S, biz) {
   const c = ensureConstruction(S, biz);
   const book = companyBookCurrency(S, biz);
   const st = companyStatement(S, biz);
   const rep = Math.round(Number(c.reputation) || 0);
-  const row = (label, value, strong) => `<tr><td>${esc(label)}</td><td style="text-align:right" class="mono">${strong ? '<strong>' + esc(value) + '</strong>' : esc(value)}</td></tr>`;
+  const health = companyHealth(S, biz);
+  const exec = S.player || {};
+  const traitWord = (val, high, low) => (Number(val) >= 55 ? high : low);
+  const traits = [traitWord(exec.traits && exec.traits.ambition, 'ambitious', 'steady'), traitWord(exec.traits && exec.traits.reliability, 'dependable', 'unpredictable')];
+  const gearBook = (biz.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round((Number(l.bookValue) || Number(l.cost) || 0) * (Number(l.condition) || 0) / 100)), 0);
+  const baseBook = Math.round(companyBase(S, biz) * [0, 2, 10, 50][siteBase(biz).level] || 0);
+  const brand = Math.round(Number(biz.brandValue) || 0);
+  const value = accountBalance(biz) + gearBook + baseBook + brand;
+  const revenue = st ? Math.round((Number(st.revenue) || 0) + (Number(st.contractIn) || 0)) : 0;
+  const profit = st ? Math.round(Number(st.kept) || 0) : 0;
+  const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : null;
+  const row = (label, valueText, strong) => `<tr><td>${esc(label)}</td><td style="text-align:right" class="mono">${strong ? '<strong>' + esc(valueText) + '</strong>' : esc(valueText)}</td></tr>`;
+  const line = (label, valueText, strong) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:3px 0"><span>${esc(label)}</span><span class="mono" style="white-space:nowrap${strong ? ';font-weight:700' : ''}">${esc(valueText)}</span></div>`;
+  const head = `<div style="margin:8px 0">
+      ${line('Value (a model)', money(S, biz, value))}
+      ${line('Revenue', money(S, biz, revenue))}
+      ${line('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
+      ${line('Debt', money(S, biz, Number(biz.debtLocal) || 0))}
+      ${line('Cash', money(S, biz, accountBalance(biz)), true)}
+      ${line('Health', health.word)}
+    </div>
+    <p>Chief executive: <strong>${esc(exec.fullName || 'the owner')}</strong> (${Number(exec.age) || 0}, ${esc(traits.join(', '))})</p>
+    <p class="muted">Revenue, profit and debt are last month's; health reads the account against the wages and bills it has to carry: ${esc(health.why)}. Value is a model, not a market price: the account, the gear at its condition, what the base cost to fit out, and brand.</p>`;
   const table = st ? `<table class="data-table" style="width:100%;margin:8px 0">
       ${row('Trading revenue', money(S, biz, st.revenue))}
       ${st.contractIn ? row('Contract instalments', money(S, biz, st.contractIn)) : ''}
@@ -49,9 +99,9 @@ function moneyCard(S, biz) {
       ${row('Kept this month', money(S, biz, st.kept), true)}
     </table>` : '<p class="muted">No month has closed yet. The first statement appears after the next month turns.</p>';
   return `<div class="card">
-    <h3>Company account</h3>
-    <p class="cc-balance">${esc(money(S, biz, accountBalance(biz)))}</p>
-    <p class="muted">The company's own money, in ${esc(currencyName(book))}. Wages, materials and gear come out of it; what the company earns goes in. Your own cash is a separate book.</p>
+    <h3>${esc(biz.name)}</h3>
+    <p class="muted">Construction · ${esc(biz.city || S.city || '')}${biz.foundedYear ? ` · founded ${esc(monthName(biz.foundedMonth))} ${esc(String(biz.foundedYear))}` : ''}</p>
+    ${head}
     ${st ? `<p>${esc(st.line)}</p>` : ''}
     ${table}
     ${st && st.arrears ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, st.arrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}
@@ -60,7 +110,17 @@ function moneyCard(S, biz) {
       <button class="btn btn-sm btn-primary" data-action="cc-account-in" data-biz="${esc(biz.id)}">Move in</button>
       <button class="btn btn-sm" data-action="cc-account-out" data-biz="${esc(biz.id)}">Take out</button>
     </div>
+    <p class="muted">The company's own money, in ${esc(currencyName(book))}. Wages, materials and gear come out of it; what the company earns goes in. Your own cash is a separate book.</p>
     <p class="muted">Reputation: <strong>${rep} of 100</strong> · ${esc(reputationBand(rep))}. It decides which jobs you are invited to bid for.</p>
+  </div>`;
+}
+
+/* 1b. THE YEAR AHEAD — a labelled guess, in its own words. */
+function projectionCard(S, biz) {
+  const y = yearAhead(S, biz);
+  return `<div class="card">
+    <h3>Next twelve months</h3>
+    <p>${esc(y.line)}</p>
   </div>`;
 }
 
@@ -84,8 +144,10 @@ function workCard(S, biz) {
   const jobRows = jobs.map(j => {
     const pct = Math.round(((j.months - j.monthsLeft) / j.months) * 100);
     const crew = (c.crews || []).find(x => x.id === j.crewId);
+    const jh = jobHealth(S, biz, j);
     return `<div style="margin-bottom:10px">
       <div style="display:flex;justify-content:space-between"><strong>${esc(j.label)}</strong><span>${pct}%</span></div>
+      <p class="muted">Health: <strong>${esc(jh.word)}</strong> · ${esc(jh.why)}</p>
       <div class="bar"><span style="width:${pct}%"></span></div>
       <p class="muted">${esc(String(j.area))} m² · ${esc(money(S, biz, j.price))} · ${j.monthsLeft} month${j.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) : 'no crew'} · paid ${esc(money(S, biz, j.paid || 0))}</p>
       ${(j.problems || []).slice(0, 2).map(p => `<p class="muted">${esc(monthName(p.month))} ${esc(String(p.year))}: ${esc(p.text)} (${esc(money(S, biz, p.cost))})</p>`).join('')}
@@ -93,7 +155,7 @@ function workCard(S, biz) {
     </div>`;
   }).join('');
   const doneRows = doneJobs.map(j => `<p class="muted">${esc(j.label)} · finished ${esc(monthName(j.doneMonth))} ${esc(String(j.doneYear))} · ${esc(money(S, biz, j.price))}</p>`).join('');
-  return `<div class="card">
+  return `<div class="card" id="cc-work">
     <h3>Work on site</h3>
     ${ownRows || (jobRows ? '' : `<p class="muted">Nothing on site. ${freeCrews ? `${freeCrews} crew${freeCrews === 1 ? '' : 's'} free: bid on a tender below, or start a build of your own under Real Estate, Develop.` : 'Every crew is busy, so no new job can start this month.'}</p>`)}
     ${jobRows}
@@ -106,7 +168,7 @@ function tenderCard(S, biz) {
   const c = ensureConstruction(S, biz);
   rollTenders(S, biz); /* the board is dealt for the month, so opening the tab always shows the open work */
   const now = S.year * 12 + S.month;
-  const tenders = (c.tenders || []).filter(t => now <= t.closes);
+  const tenders = (c.tenders || []).filter(t => now <= t.closes && !t.taken);
   const avgWage = role => {
     const list = (biz.staff || []).filter(e => e.role === role).map(e => Number(e.wageLocal) || 0);
     return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
@@ -139,7 +201,7 @@ function tenderCard(S, biz) {
   return `<div class="card">
     <h3>Tenders</h3>
     ${noCrew && tenders.length ? '<p class="muted">Every crew is on a site, so no bid can be taken until a job finishes.</p>' : ''}
-    ${rows || `<p class="muted">No open tender this month${nextGate ? `. ${esc(nextGate.label)} needs reputation ${nextGate.rep} and you are at ${Math.round(Number(c.reputation) || 0)}.` : '.'}</p>`}
+    ${rows || `<p class="muted">No open tender this month${nextGate ? `. ${esc(nextGate.label)} needs reputation ${nextGate.rep}; yours is ${Math.round(Number(c.reputation) || 0)}.` : '.'}</p>`}
     <p class="muted">A bid needs a free crew. Winning a bigger job lifts reputation, and a bad month on it costs you. Prices are the city's construction cost per sqm times the area; the margin line is the supplier's bill and your own payroll, before anything goes wrong.</p>
   </div>`;
 }
@@ -174,9 +236,10 @@ function crewCard(S, biz) {
   </div>`;
 }
 
-/* 5. PEOPLE — every engineer and worker by name, with what happened to them. */
+/* 5. PEOPLE — every engineer and worker by name, what the job is, and who is asking for it. */
 function peopleCard(S, biz) {
   const staff = biz.staff || [];
+  const pool = rollApplicants(S, biz);
   const rows = staff.map(e => {
     const hist = (e.history || []).slice(0, 3).map(h => `${monthName(h.month)} ${h.year}: ${h.text}`).join(' · ');
     return `<div style="margin-bottom:8px">
@@ -185,14 +248,27 @@ function peopleCard(S, biz) {
       <button class="btn btn-sm" data-action="cc-fire" data-biz="${esc(biz.id)}" data-employee="${esc(e.id)}">Let go</button>
     </div>`;
   }).join('');
-  const hires = SITE_ROLES.map(role => {
-    const count = staff.filter(e => e.role === role).length;
-    return `<button class="btn btn-sm" data-action="cc-hire" data-biz="${esc(biz.id)}" data-role="${role}">Hire ${esc(SITE_ROLE_LABELS[role].toLowerCase())} (${count})</button>`;
-  }).join(' ');
+  const openings = SITE_ROLES.map(role => {
+    const have = staff.filter(e => e.role === role).length;
+    const list = pool[role] || [];
+    const applicants = list.length
+      ? list.slice(0, 3).map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0">
+          <span class="muted">${esc(a.name)} · skill ${Math.round(Number(a.skill) || 0)} · ${esc(money(S, biz, a.wageLocal))}/mo</span>
+          <button class="btn btn-sm" data-action="cc-hire-applicant" data-biz="${esc(biz.id)}" data-role="${esc(role)}" data-applicant="${esc(a.id)}">Hire</button>
+        </div>`).join('')
+      : '<p class="muted">Nobody applied for this job this month.</p>';
+    return `<div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(SITE_ROLE_LABELS[role])}</strong><span class="muted">${have} on the books</span></div>
+      <p class="muted">${esc(SITE_ROLE_DUTIES[role] || '')}</p>
+      <p class="muted">${list.length} applicant${list.length === 1 ? '' : 's'} this month.</p>
+      ${applicants}
+    </div>`;
+  }).join('');
   return `<div class="card">
     <h3>People</h3>
     ${rows || '<p class="muted">Nobody on the payroll yet.</p>'}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${hires}</div>
+    <h4 style="margin-top:12px">Hiring</h4>
+    ${openings}
     <p class="muted">${staff.length} of ${staffCap(biz)} places at this base. Onboarding is one month's wage and severance follows the country's notice rules; both come out of the company account.</p>
   </div>`;
 }
@@ -284,9 +360,10 @@ export function renderSiteTabHtml(S, biz) {
   if (!biz) return '';
   ensureConstruction(S, biz);
   return `<section class="cc-site">
+    ${nextCard(S, biz)}
     ${moneyCard(S, biz)}
+    ${projectionCard(S, biz)}
     ${workCard(S, biz)}
-    ${logCard(S, biz)}
     ${tenderCard(S, biz)}
     ${crewCard(S, biz)}
     ${peopleCard(S, biz)}

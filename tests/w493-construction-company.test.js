@@ -9,7 +9,7 @@ import { companyAction } from '../src/systems/companyLifecycle.js';
 import { buyPlot, startProject, advancePropertyDevelopment } from '../src/systems/propertyDev.js';
 import {
   rollTenders, bidTender, bidOdds, tickJobs, tickSiteGear, tickCompanyMonth, companyStatement,
-  reputationBand, TENDER_SCOPES,
+  reputationBand, TENDER_SCOPES, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
   ensureConstruction, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   crewFormBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
   materialsForProject, settleCompanyAccountMonth, supplierFor, staffCap
@@ -192,5 +192,56 @@ tickCompanyMonth(S, b, { revenue: 4e6, wages: 900000, rent: 6000, other: 50000, 
 const statement = companyStatement(S, b);
 assert.ok(statement && statement.line.includes('kept') || statement.line.includes('short'), 'the month has a written line');
 assert.ok(statement.revenue === 4000000 && statement.wages === 900000, 'the statement carries the real lines');
+
+
+/* ---- the dashboard reads the company, it does not decorate it ---- */
+const health = companyHealth(S, b);
+assert.ok(['growing', 'stable', 'struggling', 'crisis'].includes(health.word), 'the company has a health word');
+assert.ok(health.why.length > 10, 'and a sentence saying why');
+
+const ahead = yearAhead(S, b);
+assert.match(ahead.line, /^A guess from the work on the books today/, 'the projection says it is a guess');
+assert.match(ahead.line, /are not in it\.$/, 'and says what is not in it');
+assert.equal(typeof ahead.net, 'number');
+
+const todo = nextActions(S, b);
+assert.ok(Array.isArray(todo), 'there is a what-to-do-next list');
+assert.ok(todo.every(x => x.text && x.label && x.action), 'every item names a fix and carries a button');
+
+/* applicants are real records with a name and a wage, and hiring one is a real hire */
+const pool = rollApplicants(S, b);
+const role = Object.keys(pool).find(r => (pool[r] || []).length);
+assert.ok(role, 'somebody applied for a job this month');
+const applicant = pool[role][0];
+const staffBefore = b.staff.length;
+const accountBefore = accountBalance(b);
+moveIntoCompany(S, b, 5e6);
+const hired = hireApplicant(S, b, role, applicant.id);
+assert.ok(hired.ok, 'an applicant can be hired: ' + hired.msg);
+assert.equal(b.staff.length, staffBefore + 1, 'the applicant joined the staff');
+assert.equal(b.staff[b.staff.length - 1].name, applicant.name, 'the person hired is the one on the card');
+assert.ok(accountBalance(b) <= accountBefore + 5e6 - applicant.wageLocal, 'onboarding came out of the company account');
+assert.ok(!(rollApplicants(S, b)[role] || []).some(a => a.id === applicant.id), 'the applicant is no longer on the list');
+
+/* a running job has a health word built from what it has paid and what it has used */
+const runningJob = b.construction.jobs.find(j => !j.done);
+if (runningJob) {
+  const jh = jobHealth(S, b, runningJob);
+  assert.ok(['on budget', 'thin margin', 'losing money'].includes(jh.word), 'the job has a health word');
+  assert.ok(jh.cost >= 0 && jh.paid >= 0, 'and the numbers behind it');
+}
+
+
+/* a company that cannot cover its month is told the shortfall and given the fix in the button */
+const shortBefore = accountBalance(b);
+b.construction.treasury.balance = 0;
+b.construction.treasury.history = [{ year: S.year, month: S.month, revenue: 0, wages: 67000, rent: 6000, other: 8540, tax: 0, materials: 0, contractIn: 0, investor: 0, net: -81540, balance: 0, arrears: 0 }].concat(b.construction.treasury.history || []);
+const fixes = nextActions(S, b);
+const topup = fixes.find(x => x.code === 'topup');
+assert.ok(topup, 'a short account produces a top-up item');
+assert.ok(topup.amount >= 81540, 'the amount at least clears the month\'s wages and bills');
+assert.equal(topup.action, 'cc-topup', 'and the button moves the money in');
+assert.ok(['struggling', 'crisis'].includes(companyHealth(S, b).word), 'the health word says the account cannot carry the month');
+assert.notEqual(companyHealth(S, b).word, 'growing', 'and never calls a short company healthy');
 
 console.log('Construction company: base with a crew limit, payroll from the company account, crews, gear, supplier-priced materials, company cash separate from personal cash, refusals that name the missing piece, and one company state on two tabs.');

@@ -310,7 +310,7 @@ import {
 import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject } from './systems/propertyDev.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
-  setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders
+  setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant
 } from './systems/companyConstruction.js';
 import { devQuoteText } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
@@ -2131,6 +2131,24 @@ if (typeof document !== 'undefined') {
       if (!biz) { showToast('That company is not yours.'); return; }
       const amount = Number(document.getElementById('cc-amount-' + biz.id)?.value) || 0;
       handleActionResult(action === 'cc-account-in' ? moveIntoCompany(S, biz, amount) : moveOutOfCompany(S, biz, amount));
+      return;
+    }
+    if (action === 'cc-hire-applicant') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      handleActionResult(hireApplicant(S, biz, btn.dataset.role, btn.dataset.applicant));
+      return;
+    }
+    if (action === 'cc-topup') {
+      /* the button does the thing it names: the shortfall moves from the player's cash into the company account */
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      handleActionResult(moveIntoCompany(S, biz, Math.round(Number(btn.dataset.amount) || 0)));
+      return;
+    }
+    if (action === 'cc-jump') {
+      const el = document.getElementById(btn.dataset.target || 'cc-work');
+      if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
       return;
     }
     if (action === 'cc-bid') {
