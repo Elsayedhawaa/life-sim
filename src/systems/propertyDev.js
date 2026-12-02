@@ -128,10 +128,14 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   if (kindId === 'offices' || kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') {
     const city = cityForDistrict(districtName, country, era);
     if (!city) return `No sourced ${kindId === 'offices' ? 'office' : 'shop'} sale price for ${districtName}: the sheet does not place it in a market city, and another city's figure would be a different market. Nothing is priced here rather than borrowed.`;
+    /* a market city with no commercial sale figure of its own refuses by name, before any land test */
+    const cityMarket = getMarket(country, era, city);
+    const saleFigure = kindId === 'offices' ? cityMarket && cityMarket.officeSalePerSqm : cityMarket && cityMarket.shopSalePerSqm;
+    if (!(saleFigure > 0)) return `No sourced ${kindId === 'offices' ? 'office' : 'shop'} sale price for ${city}, which is the city ${districtName} sits in, so a ${kind.label.toLowerCase()} there cannot be valued. Nothing is borrowed from another city.`;
     const typical = typicalLandForCity(city, country, era);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : null;
     if (typical && plotLand != null && (plotLand > typical.median * 2 || plotLand < typical.median / 2)) {
-      return `The ${city} ${kindId === 'offices' ? 'office' : 'shop'} sale is a city-wide figure, and this plot's land is ${Math.round(plotLand).toLocaleString('en-US')} a plot m² against a typical ${city} land row of ${typical.median.toLocaleString('en-US')}: a different market, so no margin is shown for a ${kind.label.toLowerCase()} here.`;
+      return `The ${city} ${kindId === 'offices' ? 'office' : 'shop'} sale is a city-wide figure, and this plot's land is ${Math.round(plotLand).toLocaleString('en-US')} a plot m² against a typical ${city} land row of ${typical.median.toLocaleString('en-US')}: a different market, so no margin is shown for ${kindId === 'offices' ? 'an office' : 'a shop'} here.`;
     }
   }
   return null;
@@ -200,7 +204,9 @@ export function siteFigures(plot, market, kindId = 'apartments') {
        than valued on the flat price */
     salePerSqm: sale ? sale.perSqm : ((kindId === 'apartments' || kindId === 'mixed') && market ? market.newBuildPricePerSqm : null),
     sale: sale || null,
-    saleFromDistrict: !!sale
+    saleFromDistrict: !!sale,
+    saleSource: sale ? (sale.basis || '') : '',
+    saleLabel: kindId === 'offices' ? 'the city office sale' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'the city shop sale' : (sale && district ? "the district's own published street asks" : 'the city new-build index')
   };
 }
 
