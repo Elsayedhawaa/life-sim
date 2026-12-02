@@ -1,0 +1,48 @@
+// w492: the Phase A slice. Buy a plot in Alexandria, build one apartment block on a month timeline with staged
+// payments, and get units with a size, rent and sale price that can be rented out or sold. Sourced figures only.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { getMarket } from '../src/data/propertyMarket.js';
+import { landPricePerSqm, plotPrice, buildMonths, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary } from '../src/systems/propertyDev.js';
+const egy = getMarket('egy', 2026, 'alexandria');
+assert.equal(landPricePerSqm(egy), 5000, 'Alexandria land is the residual until its figure is measured');
+assert.equal(landPricePerSqm(getMarket('egy', 2026, 'cairo')), 25000, 'Cairo uses the sourced land figure');
+assert.equal(plotPrice(egy, 600, 5), 5000 * 600 * 5, 'plot price is land per sqm x size x floors');
+assert.equal(buildMonths(5), 11, 'six months plus one per floor');
+function fresh() {
+  const S = createNewLifeState({ country: 'egy', seed: 5 }); ensureExtendedState(S);
+  S.year = 2026; S.month = 3; S.player.age = 30; S.money.cash = 1e9; return S;
+}
+const S = fresh();
+const bought = buyPlot(S, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
+assert.ok(bought.ok, bought.msg);
+assert.equal(S.propertyDev.plots.length, 1);
+const started = startProject(S, bought.plot.id, { unitTypeId: 'apartment' });
+assert.ok(started.ok, started.msg);
+const p = S.propertyDev.projects[0];
+assert.equal(p.buildCostTotal, 15000 * 600 * 5, 'build cost is the sourced E£15,000 per sqm x buildable area');
+assert.equal(p.unitsPlanned, 20, '3,000 sqm of build at the 150 sqm Alexandria unit');
+assert.equal(p.totalMonths, 11);
+let months = 0;
+while (!p.done && months < 30) { advancePropertyDevelopment(S); months++; }
+assert.ok(p.done, 'the build finishes');
+assert.equal(months, 11, 'it takes the stated months');
+assert.equal(S.propertyDev.units.length, 20, 'every unit lands in the portfolio');
+const u = S.propertyDev.units[0];
+assert.equal(u.sizeSqm, 150);
+assert.equal(u.monthlyRent, 22750, 'a 150 sqm unit rents at the Alexandria reference figure');
+assert.equal(u.salePrice, Math.round(egy.newBuildPricePerSqm * 150), 'sale price is the sourced price per sqm x size');
+assert.ok(Math.abs(p.paidSoFar - p.buildCostTotal) < 1e-6, 'the whole build cost is paid by completion');
+assert.ok(rentUnit(S, u.id).ok);
+const beforeRent = S.money.cash;
+advancePropertyDevelopment(S);
+assert.equal(S.money.cash, beforeRent + 22750, 'a rented unit pays its rent each month');
+const saleBefore = S.money.cash;
+assert.ok(sellUnit(S, u.id).ok);
+assert.equal(S.money.cash, saleBefore + u.salePrice, 'selling a unit pays its sale price');
+assert.equal(propertyDevSummary(S).units, 19, 'a sold unit leaves the portfolio');
+/* a plot in a country with no sourced figures cannot be bought */
+const S2 = fresh();
+const noMarket = buyPlot(S2, { country: 'uk', era: 2010, city: 'london', sizeSqm: 400, floors: 4 });
+assert.equal(noMarket.ok, false, 'uk 2010 has no sourced market, so the buy is refused rather than priced');
+console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 20, 'rent', u.monthlyRent, 'sale', u.salePrice);
