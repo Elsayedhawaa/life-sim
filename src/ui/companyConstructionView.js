@@ -259,9 +259,9 @@ function workCard(S, biz) {
 function crewStateLine(c) {
   const crews = c.crews || [];
   const free = crews.filter(x => !x.projectId).length;
-  if (!crews.length) return 'No crew yet: form one below, then bid.';
+  if (!crews.length) return 'No crew is formed yet: form one below.';
   if (free > 0) return `${free} crew${free === 1 ? '' : 's'} free: bid below, or develop under Real Estate.`;
-  return `All ${crews.length} crews on site: no new job this month.`;
+  return `Every one of the ${crews.length} crews is on a site.`;
 }
 
 /* 3. TENDERS — other people's work the company can bid for. */
