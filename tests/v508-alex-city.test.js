@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { districtLandOffers } from '../src/systems/propertyDev.js';
+import { getMarket } from '../src/data/propertyMarket.js';
+const rows = districtLandOffers('egy', 2026).filter(o => /Alexandria/.test(o.place || o.cityName || '') && !o.premium).map(o => o.perPlotSqm).sort((a, b) => a - b);
+const median = rows[Math.floor(rows.length / 2)];
+const m = getMarket('egy', 2026, 'alexandria');
+assert.equal(rows.length % 2, 1, 'odd row count so the median is a real row');
+assert.equal(m.landPricePerSqm, median, 'the Alexandria city plot figure is the median of its ordinary district rows');
+assert.ok(m.landRange.low === rows[0] && m.landRange.high === rows[rows.length - 1], 'range spans the district rows');
+assert.ok(m.buildNote && /Cairo/.test(m.buildNote) && m.landCityNote, 'the city card names the shared build band and the land basis');
+console.log('v508 alex city ok', rows.length, median);

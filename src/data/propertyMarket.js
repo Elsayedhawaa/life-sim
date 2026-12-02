@@ -79,7 +79,7 @@ export const PROPERTY_MARKET = {
     currency: 'EGP', era: 2026,
     cities: {
       alexandria: {
-        landPricePerSqm: 5000, landRange: { low: 3000, high: 12000 }, newBuildPricePerSqm: 30300,
+        landPricePerSqm: 5469, landRange: { low: 1600, high: 108108 }, newBuildPricePerSqm: 30300,
         premiumNewBuildPerSqm: 45200, premiumArea: 'smouha',
         /* Two prices, two yields. The rental market quotes resale stock, so rentalYieldPct is on the resale price;
            a buyer of a new unit earns yieldOnNewBuildPct on the new-build price. New build sits BELOW resale here
@@ -95,7 +95,9 @@ export const PROPERTY_MARKET = {
         officeSalePerSqm: 42700, officeRentPerSqm: 206,
         shopSalePerSqm: 90000, shopRentPerSqm: 571,
         commercialSource: 'reviewer: Alexandria offices 42,700 sale / 206 rent per sqm and shops 90,000 sale, asking prices only; retail rent 571 per sqm per month is the area retail asking median, an individual shop ask and not a mall contract; Smouha retail rent 839',
-        landBasis: 'ASKING, two live listings only: Smouha villa district 87,719 per plot sqm and an agricultural-road plot at 4,500. 5,000 is the low listing, used as the city figure because there is no district median in free sources',
+        landBasis: 'ASKING per plot sqm. The city figure, 5,469, is the median of the nine ordinary district rows in the sheet (Ameriya 1,600, Borg El Arab 2,400, Maamura 2,493, Smouha New 4,500, Agami 5,469, Sidi Gaber 19,718, San Stefano 27,307, Miami Mahmoud El-Eissawy 29,000, Asafra 108,108), live 2 Dec 2026, mostly single or few listings; the premium Smouha villa street and Miami Jadida rows are left out',
+        landCityNote: 'Alexandria has no city land price. Its districts run from 1,600 (Ameriya) to 108,108 (Asafra) a plot m2, so the city figure is the median of nine ordinary district rows, live 2 Dec 2026. Your district row is the price that matters.',
+        buildNote: 'No Alexandria construction figure was found, so Alexandria uses the same Egypt-wide band as Cairo. Tashteeby (26 Sep 2026, tashteeby.com/en/eg/alexandria-finishing-cost) prices Alexandria at Greater Cairo prices: materials sell at near the same prices, labour is close, slightly lower for some trades.',
         commercialCostBasis: 'PLACEHOLDER: 16,200 per sqm has no source. Labelled a placeholder on the card until a real commercial cost lands',
         source: 'reviewer: 19 Alexandria plot listings, new-build 30,300/sqm standard, Smouha 45,200; rent measured at 22,750'
       },

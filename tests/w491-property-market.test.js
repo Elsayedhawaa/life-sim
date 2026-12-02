@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { PROPERTY_MARKET, UNIT_TYPES, PROJECT_TYPES, AMENITY_SETS, getMarket, unitRentPerMonth, unitSizeFor, rentPerSqm, constructionFor, landIndexFor, marketPrices } from '../src/data/propertyMarket.js';
 const egy = getMarket('egy', 2026, 'alexandria');
 assert.equal(egy.newBuildPricePerSqm, 30300, 'Alexandria new-build price per sqm');
-assert.equal(egy.landPricePerSqm, 5000, 'Alexandria land per sqm, median of the plot listings');
+assert.equal(egy.landPricePerSqm, 5469, 'Alexandria land per sqm, median of the ordinary district rows');
 assert.equal(egy.premiumNewBuildPerSqm, 45200, 'Smouha is carried as the premium tier');
 assert.equal(egy.referenceUnit.sizeSqm, 150);
 assert.equal(egy.referenceUnit.rentPerMonth, 22750, 'Alexandria reference unit rent, midpoint of the listings');
