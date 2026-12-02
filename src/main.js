@@ -2184,7 +2184,7 @@ if (typeof document !== 'undefined') {
       /* v527 — moving money in resumes a suspended company build now: the missed instalments and the interest are taken in order */
       if (moved && moved.ok && action === 'cc-account-in') {
         const back = resumeSuspendedBuilds(S, biz).filter(x => x.res.ok);
-        if (back.length) moved.msg += ' ' + back.map(x => `${x.project.name || 'The build'} is running again: ${Math.round(x.res.paid).toLocaleString('en-US')} taken for the missed instalments and interest.`).join(' ');
+        if (back.length) moved.msg += ' ' + back.map(x => `${x.project.name || 'The build'} is running again: ${Math.round(x.res.paid).toLocaleString('en-US')} taken for the missed instalments.`).join(' ');
       }
       handleActionResult(moved);
       return;
