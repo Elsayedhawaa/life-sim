@@ -250,7 +250,7 @@ function workCard(S, biz) {
     return `<div style="margin-bottom:10px">
       <div style="display:flex;justify-content:space-between"><strong>${esc(j.label)}</strong><span>${pct}%</span></div>
       <div class="bar"><span style="width:${pct}%"></span></div>
-      <p class="muted">${esc(String(j.area))} m² · ${j.monthsLeft} month${j.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) : 'no crew'} · ${esc(jh.word)}</p>
+      <p class="muted">${j.area ? `${esc(String(j.area))} m² · ` : ''}${j.monthsLeft} month${j.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) : 'no crew'} · ${esc(jh.word)}</p>
       ${claimLine(S, biz, j)}
       ${j.stalled ? `<p class="text-bad">${esc(j.stalled)}</p>` : ''}
       ${why('What this job has made', `<p>${esc(jh.why)}.</p><p>Claimed ${esc(money(S, biz, j.paid || 0))} of ${esc(money(S, biz, j.price))}.</p><p>Each month on site is a progress claim. ${Math.round(RETENTION_RATE * 100)}% of every claim is held back until handover (Egyptian public works, Law 182 of 2018, Regulation art. 93). The rest is due ${PAYMENT_LAG_MONTHS} months after the claim, which is the 60-day payment term in Law art. 45, and a client that pays past that owes financing cost at the Central Bank rate.</p>${(j.problems || []).slice(0, 3).map(p => `<p>${esc(monthName(p.month))} ${esc(String(p.year))}: ${esc(p.text)} (${esc(money(S, biz, p.cost))})</p>`).join('')}`)}

@@ -778,7 +778,7 @@ ${d.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     </div>`}).join(""),l=r.map(s=>{let c=Math.round((s.months-s.monthsLeft)/s.months*100),u=(t.crews||[]).find(f=>f.id===s.crewId),y=gT(e,a,s);return`<div style="margin-bottom:10px">
       <div style="display:flex;justify-content:space-between"><strong>${K(s.label)}</strong><span>${c}%</span></div>
       <div class="bar"><span style="width:${c}%"></span></div>
-      <p class="muted">${K(String(s.area))} m\xB2 \xB7 ${s.monthsLeft} month${s.monthsLeft===1?"":"s"} left \xB7 ${u?K(u.name):"no crew"} \xB7 ${K(y.word)}</p>
+      <p class="muted">${s.area?`${K(String(s.area))} m\xB2 \xB7 `:""}${s.monthsLeft} month${s.monthsLeft===1?"":"s"} left \xB7 ${u?K(u.name):"no crew"} \xB7 ${K(y.word)}</p>
       ${oq(e,a,s)}
       ${s.stalled?`<p class="text-bad">${K(s.stalled)}</p>`:""}
       ${tt("What this job has made",`<p>${K(y.why)}.</p><p>Claimed ${K(Ae(e,a,s.paid||0))} of ${K(Ae(e,a,s.price))}.</p><p>Each month on site is a progress claim. ${Math.round(lv*100)}% of every claim is held back until handover (Egyptian public works, Law 182 of 2018, Regulation art. 93). The rest is due ${E0} months after the claim, which is the 60-day payment term in Law art. 45, and a client that pays past that owes financing cost at the Central Bank rate.</p>${(s.problems||[]).slice(0,3).map(f=>`<p>${K(ho(f.month))} ${K(String(f.year))}: ${K(f.text)} (${K(Ae(e,a,f.cost))})</p>`).join("")}`)}
