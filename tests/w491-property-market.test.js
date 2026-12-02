@@ -9,8 +9,9 @@ assert.equal(egy.premiumNewBuildPerSqm, 45200, 'Smouha is carried as the premium
 assert.equal(egy.referenceUnit.sizeSqm, 150);
 assert.equal(egy.referenceUnit.rentPerMonth, 22750, 'Alexandria reference unit rent, midpoint of the listings');
 assert.equal(Math.round(rentPerSqm(egy.referenceUnit.rentPerMonth, egy.referenceUnit.sizeSqm)), 152, 'E£152 per sqm a month');
-assert.ok(Math.abs(egy.grossYieldPct - 6.01) < 0.001, 'the city states the yield its own rent and new-build price imply');
-assert.ok(Math.abs(egy.resaleYieldPct - 4.73) < 0.001, 'the measured resale yield is kept alongside');
+assert.ok(Math.abs(egy.rentalYieldPct - 4.73) < 0.001, 'rental yield is stated on the resale price');
+assert.ok(Math.abs(egy.yieldOnNewBuildPct - 6.01) < 0.001, 'new-build yield is stated on the new-build price');
+assert.ok(egy.newBuildPricePerSqm < egy.resalePricePerSqm, 'new build sits below resale in Alexandria, and the block says why');
 assert.equal(egy.fromCity, true);
 assert.equal(egy.verifiedRent, true, 'Alexandria rent was checked against listings');
 /* one path that proves the country block and the city both carry what a build needs */
@@ -29,11 +30,19 @@ for (const [key, m] of Object.entries(PROPERTY_MARKET)) {
   /* every block must be self-consistent: rent per sqm x 12 / price within 10% of the yield it states */
   const blocks = [['country', m.country], ...Object.entries(m.cities)];
   for (const [name, b] of blocks) {
-    const price = b.newBuildPricePerSqm || b.salePricePerSqm;
-    if (!price || !b.referenceUnit) continue;
-    const implied = (b.referenceUnit.rentPerMonth / b.referenceUnit.sizeSqm) * 12 / price * 100;
-    assert.ok(Math.abs(implied - b.grossYieldPct) / b.grossYieldPct < 0.1,
-      key + ' ' + name + ' rent implies ' + implied.toFixed(2) + '% but states ' + b.grossYieldPct + '%');
+    if (!b.referenceUnit) continue;
+    const perSqm = b.referenceUnit.rentPerMonth / b.referenceUnit.sizeSqm;
+    /* each stated yield is checked against its own price */
+    for (const [price, yieldPct, label] of [
+      [b.resalePricePerSqm, b.rentalYieldPct, 'rental yield on resale'],
+      [b.newBuildPricePerSqm, b.yieldOnNewBuildPct, 'yield on new build'],
+      [b.salePricePerSqm, b.grossYieldPct, 'country yield']
+    ]) {
+      if (!price || !yieldPct) continue;
+      const implied = perSqm * 12 / price * 100;
+      assert.ok(Math.abs(implied - yieldPct) / yieldPct < 0.1,
+        key + ' ' + name + ' ' + label + ': rent implies ' + implied.toFixed(2) + '% but states ' + yieldPct + '%');
+    }
   }
 }
 assert.equal(getMarket('uk', 2010), null, 'no sourced UK 2010 figures, so it stays unwired');
