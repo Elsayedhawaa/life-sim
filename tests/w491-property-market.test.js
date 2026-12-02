@@ -50,9 +50,25 @@ const j99 = getMarket('jpn', 1999, 'tokyo');
 assert.ok(j99 && j99.fromIndex, 'Japan 1999 is priced from the index');
 assert.ok(j99.indexRatio > 0.9 && j99.indexRatio < 1.2, 'Japan 1999 sits near the 2025 basis, not smoothed');
 assert.ok(j99.referenceUnit.rentPerMonth > 0, 'Japan 1999 carries a rent');
-assert.equal(getMarket('egy', 2010), null, 'Egypt has no series, so 2010 is null');
-assert.equal(getMarket('usa', 1960), null, 'USA before 1970 is null');
-assert.equal(getMarket('ind', 2005), null, 'India before 2009 is null');
+/* v495: Egypt has no sourced house-price series, so this market is now priced off the game's own general price index
+   instead of being refused outright; that is what lets a 1987 company price a build at all. Land stays refused. */
+{
+  const m = getMarket('egy', 2010);
+  assert.ok(m, 'Egypt 2010 is priced off the general index, not refused');
+  assert.ok(m.constructionCostPerSqm > 0, 'the general-index market carries a construction cost');
+  assert.equal(m.landPricePerSqm, null, 'land is still refused without a land index');
+  assert.match(String(m.indexBasis), /general price index/, 'the market names its basis');
+}
+/* v495: a year before a country's own house-price series starts is now priced off the general price index rather than
+   refused, the same basis Egypt gets. A country whose build is refused stays refused, and land stays refused. */
+{
+  const us = getMarket('usa', 1960);
+  assert.ok(us && us.constructionCostPerSqm > 0, 'USA 1960 carries a construction cost off the general index');
+  assert.ok(us.buildRefused, 'the US build refusal survives');
+  assert.equal(us.landPricePerSqm, null, 'USA 1960 has no land price');
+  const ind = getMarket('ind', 2005);
+  assert.ok(ind && ind.constructionCostPerSqm > 0, 'India 2005 carries a construction cost off the general index');
+}
 assert.equal(getMarket('uk', 2010), null, 'no UK anchor block in the table yet, so UK stays unwired');
 for (const m of Object.values(PROPERTY_MARKET)) for (const c of Object.values(m.cities)) assert.ok(c.source, 'city carries its source');
 /* a market record holds a local price, a dollar price and the rate between them, per year */
