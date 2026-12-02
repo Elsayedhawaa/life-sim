@@ -16,6 +16,8 @@ import { techAction } from '../systems/techStartup.js';
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (S, v) => esc(formatMoney(Math.round(Number(v) || 0), S.country));
 const signed = (S, v) => `${(Number(v) || 0) < 0 ? '−' : ''}${esc(formatMoney(Math.abs(Math.round(Number(v) || 0)), S.country))}`;
+/* Prices are printed to the piastre: a 10% step on a 3 EGP coffee has to move the number on screen, or the button is a lie. */
+const priceText = (S, v) => `${(Number(v) || 0).toFixed(2)} ${esc(formatMoney(0, S.country).replace(/[0-9.,\s]/g, ''))}`;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /* One word for the state of a business. */
@@ -56,13 +58,10 @@ export function renderBusinessesScreen(S, portfolio, unmanaged = null) {
      parent business, not a row here, so it is not added a second time. */
   const settled = portfolio.filter(b => businessLastMonthNet(S, b).hasPL);
   const totalNet = settled.reduce((n, b) => n + businessLastMonthNet(S, b).net, 0);
-  const unmanagedLine = unmanaged && unmanaged.size
-    ? `<div class="biz-total"><small>Unmanaged</small><strong>${unmanaged.size}</strong></div>`
-    : '';
   const total = settled.length
     ? `<div class="biz-total"><small>Last month, all together</small><strong class="${totalNet < 0 ? 'text-bad' : 'text-good'}">${signed(S, totalNet)}</strong></div>`
     : '';
-  return `${unmanagedLine}${total}<div class="biz-list">${rows || '<p class="muted">No businesses</p>'}</div>
+  return `${total}<div class="biz-list">${rows || '<p class="muted">No businesses</p>'}</div>
     <div class="biz-actions"><button class="btn btn-primary" data-action="biz-desk" data-desk="start">New business</button></div>`;
 }
 
@@ -106,8 +105,8 @@ function branchesTab(S, biz, uiState) {
     const cust = customersOf(br.lastPL);
     const word = br.dead ? 'Closed' : (br.manager ? businessStatusWord(S, br) : 'Unmanaged');
     return `<button class="biz-row" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}">
-      <span class="biz-row-main"><span class="biz-row-title">${esc(br.name)}</span><span class="biz-tag">${esc(word)}</span></span>
-      <span class="biz-row-figs"><small>${cust === null ? '—' : cust.toLocaleString()}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></span>
+      <span class="biz-row-main"><span class="biz-row-title biz-row-title-wrap">${esc(br.name)}</span><span class="biz-tag">${esc(word)}</span></span>
+      <span class="biz-row-figs"><small>${cust === null ? '—' : `${cust.toLocaleString()} customers`}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></span>
     </button>`;
   }).join('');
   /* Add branch: the city and what it costs, chosen here. The price is branchSetupCost, the same function the opening charges. */
@@ -118,16 +117,19 @@ function branchesTab(S, biz, uiState) {
 }
 
 function staffTab(S, biz) {
-  /* Every person with the place they work: the parent's own staff under the parent, each branch's staff under that branch. */
+  /* One person per block: the name owns its own line, the role and the place sit under it with the wage, and the Fire button
+     sits on that second line. A name can never be squeezed to a column of single letters. */
   const place = (rec) => (rec.isBranch ? rec.name : (rec.premises?.kind === 'home' ? 'Home' : (rec.city || 'Main')));
   const people = [{ rec: biz, list: biz.staff || [] }, ...listBranches(S, biz).map(br => ({ rec: br, list: br.staff || [] }))];
-  const rows = people.flatMap(({ rec, list }) => list.map(e => `<div class="biz-line"><span class="biz-line-label">${esc(e.name)}</span><span class="biz-line-value">${esc(e.role || '')}</span><span class="biz-line-value">${esc(place(rec))}</span><span class="biz-line-value mono">${money(S, e.wageLocal || 0)}</span><button class="btn btn-sm" data-action="biz-fire" data-biz="${esc(rec.id)}" data-staff="${esc(e.id)}">Fire</button></div>`)).join('');
-  /* Hire: the roles this business actually needs, from its own product lines. */
+  const rows = people.flatMap(({ rec, list }) => list.map(e => `<div class="biz-person">
+      <div class="biz-person-name">${esc(e.name)}</div>
+      <div class="biz-person-meta"><span class="biz-person-role">${esc(e.role || '')}</span><span class="biz-person-place">${esc(place(rec))}</span><span class="mono">${money(S, e.wageLocal || 0)}</span><button class="btn btn-sm" data-action="biz-fire" data-biz="${esc(rec.id)}" data-staff="${esc(e.id)}">Fire</button></div>
+    </div>`)).join('');
   const roles = [...new Set((biz.lastPL?.items || []).map(i => i.role).filter(Boolean))];
   const hires = roles.length
     ? `<div class="biz-picks">${roles.map(r => `<button class="btn btn-sm" data-action="biz-hire" data-biz="${esc(biz.id)}" data-role="${esc(r)}" data-tier="mid">Hire ${esc(r)}</button>`).join('')}</div>`
     : '';
-  return `<div class="biz-pl">${rows || '<p class="muted">No staff</p>'}</div>${hires}`;
+  return `<div class="biz-people">${rows || '<p class="muted">No staff</p>'}</div>${hires}`;
 }
 
 function productsTab(S, biz) {
@@ -139,8 +141,8 @@ function productsTab(S, biz) {
     : sold;
   const rows = items.map(i => {
     const id = i.id || i.itemId;
-    return `<div class="biz-line"><span class="biz-line-label">${esc(i.label || i.name || '')}</span><span class="biz-line-value mono">${money(S, i.price || 0)}</span><span class="biz-line-value mono">${i.units === undefined ? '—' : Math.round(i.units).toLocaleString()}</span>
-      <span class="biz-line-btns"><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="down">−10%</button><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="up">+10%</button></span></div>`;
+    return `<div class="biz-line"><span class="biz-line-label">${esc(i.label || i.name || '')}</span><span class="biz-line-value mono">${priceText(S, i.price || 0)}</span><span class="biz-line-value mono">${i.units === undefined ? '—' : Math.round(i.units).toLocaleString()}</span>
+      ${biz.catalog?.items?.length ? `<span class="biz-line-btns"><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="down">−10%</button><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="up">+10%</button></span>` : ''}</div>`;
   }).join('');
   return `<div class="biz-pl">${rows || '<p class="muted">No products</p>'}</div>`;
 }
