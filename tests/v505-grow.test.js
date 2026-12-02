@@ -1,7 +1,14 @@
-import fs from 'node:fs';
 import { growCandidates, growPreview, growFloor } from '../src/systems/supermarketBusiness.js';
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
-const S = JSON.parse(fs.readFileSync(process.env.GROW_SAVE || '/tmp/save-super-l4.json', 'utf8'));
+/* the test builds its own save: one supermarket project of four units, the host in business, an old save with no gear ledger */
+const mk = (id, sizeSqm, monthlyRent, extra = {}) => ({ id, projectId: 'pr_1', projectName: 'Test Centre', kind: 'supermarket', country: 'egy', era: 2026, sizeSqm, monthlyRent, salePrice: sizeSqm * 40000, rented: false, sold: false, ...extra });
+const S = {
+  year: 2026, month: 3, country: 'egy', money: { cash: 1e9 }, journal: [],
+  propertyDev: { plots: [], projects: [], units: [
+    mk('u_host', 1500, 225807, { businessId: 'biz_t', rented: true, business: { floorSqm: 1500, level: 1, staff: 8, country: 'egy' } }),
+    mk('u_b', 621, 93951), mk('u_c', 523, 79518), mk('u_d', 524, 80065)
+  ] }
+};
 const dev = S.propertyDev;
 const host = dev.units.find(u => u.businessId);
 const sum = k => dev.units.filter(u => u.projectId === host.projectId).reduce((n, u) => n + (Number(u[k]) || 0), 0);

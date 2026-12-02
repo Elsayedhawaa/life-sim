@@ -128,13 +128,13 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     if (!sale) return `No published street sale price for flats in ${where} yet, so a flat build cannot be priced here. The land price is on the row above; the sale side is what is missing.`;
     if (!land) return `No sourced land price for ${where}, so a build there cannot be priced.`;
     /* v498 LAND AND SALE FROM THE SAME MARKET. The district's apartment sale describes ordinary-street flats. A plot
-       whose land is a single premium listing, a villa street, is a different market: pairing its land with the ordinary
+       whose land is one listing, a villa street, is a different market: pairing its land with the ordinary
        street sale invents a margin in one direction or the other, so the two are not paired here and the reason is said
        in the district's own terms. */
     const ordinary = bestLandRow(districtName);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? landPriceOf(ordinary) : null);
     if (ordinary && plotLand != null && plotLand > landPriceOf(ordinary) * 2) {
-      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the apartment sale of ${sale.perSqm.toLocaleString('en-US')} a m² for ${where} is drawn from the district's other land market. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy a plot at the district's other land row for flats.`;
+      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², one listing, not a district price, while the apartment sale of ${sale.perSqm.toLocaleString('en-US')} a m² for ${where} is drawn from the district's other land market. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy a plot at the district's other land row for flats.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
@@ -155,7 +155,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     if (rows.length && !ordinary.length) {
       const listed = rows.map(r => `${Number(r.low).toLocaleString('en-US')} a plot m²`).join(', ');
       const kindWord = kindId === 'offices' ? 'office' : kindId === 'shops' || kindId === 'mall' ? 'shop' : 'flat';
-      return `The sheet has no ordinary street land listing in ${where}: its only rows are ${listed}, and it says of them that they are fringe or single premium listings, not a district price. A ${kindWord} sale for the district cannot be paired with land the sheet disowns, so nothing is priced here.`;
+      return `The sheet has no ordinary street land listing in ${where}: its only rows are ${listed}, and it says of them that they are fringe or single listings, not a district price. A ${kindWord} sale for the district cannot be paired with land the sheet disowns, so nothing is priced here.`;
     }
   }
 
