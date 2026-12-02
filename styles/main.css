@@ -763,6 +763,11 @@ body {
 .doc-stamp-good { color: var(--brand-emerald); background: #EAF6F0; }
 .doc-stamp-warn { color: var(--brand-gold); background: #FEF7E6; }
 .doc-stamp-bad  { color: var(--brand-crimson); background: #FDECEB; }
+/* v493: the licence is a light-paper document in both themes, so its stamp takes fixed ink instead of the theme
+   stamp colours (those are tuned for dark panels and wash out to pale-on-pale on cream). */
+.licence-card .doc-stamp-good, #app[data-theme="dark"] .licence-card .doc-stamp-good { color: #1B6B45; background: #E3F1E8; }
+.licence-card .doc-stamp-warn, #app[data-theme="dark"] .licence-card .doc-stamp-warn { color: #8A5A00; background: #FBF0D9; }
+.licence-card .doc-stamp-bad,  #app[data-theme="dark"] .licence-card .doc-stamp-bad  { color: #B42318; background: #FBE4E2; }
 
 .doc-passport-grid {
   display: flex;
