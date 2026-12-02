@@ -102,11 +102,11 @@ export const PROPERTY_MARKET = {
         source: 'reviewer: 19 Alexandria plot listings, new-build 30,300/sqm standard, Smouha 45,200; rent measured at 22,750'
       },
       new_cairo: {
-        landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 67600,
+        landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 35100,
         constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 },
         constructionSource: 'varnda.com, 26 Nov 2026: all-in mid residential 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
         resalePricePerSqm: null, rentalYieldPct: null, yieldOnNewBuildPct: null,
-        /* the 20,176 land figure is the New Cairo listing median, and 67,600 is the Cairo/New Cairo new build; the rent is the
+        /* the 20,176 land figure is the New Cairo listing median, and 35,100 is the Fifth Settlement street new-build ask (the 67,600 compound average is gone); the rent is the
            Cairo-derived figure, unverified, and is carried here because the sheet measures no New Cairo rent */
         referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 }, verifiedRent: false,
         officeSalePerSqm: 158100, officeRentPerSqm: 1200,
@@ -117,10 +117,10 @@ export const PROPERTY_MARKET = {
         source: 'reviewer: New Cairo plots at 20,176 per sqm land (live listing median, 2 Dec 2026), Cairo/New Cairo new build 67,600; rent derived from Cairo, unverified'
       },
       cairo: {
-        landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 67600,
+        landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 35100,
         constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 },
         constructionSource: 'varnda.com, 26 Nov 2026: all-in mid residential 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
-        resalePricePerSqm: 26667, rentalYieldPct: 7.99, yieldOnNewBuildPct: 3.15, verifiedRent: false,
+        resalePricePerSqm: 26667, rentalYieldPct: 7.99, yieldOnNewBuildPct: 6.08, verifiedRent: false,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 },
         officeSalePerSqm: 158100, officeRentPerSqm: 1200,
         shopSalePerSqm: 140000, shopRentPerSqm: 1017,

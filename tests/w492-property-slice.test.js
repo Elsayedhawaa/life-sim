@@ -194,7 +194,7 @@ for (const city of [null, 'new_york']) {
   assert.equal(getMarket('egy', 2026, 'Cairo').landPricePerSqm, 20176, 'a display label finds the Cairo market');
   assert.equal(getMarket('egy', 2026, 'Alexandria').landPricePerSqm, 5469, 'a display label finds the Alexandria market');
   assert.equal(getMarket('egy', 2026, 'New Cairo').landPricePerSqm, 20176, 'New Cairo carries the 20,176 land figure');
-  assert.equal(getMarket('egy', 2026, 'New Cairo').newBuildPricePerSqm, 67600, 'at the Cairo/New Cairo new build');
+  assert.equal(getMarket('egy', 2026, 'New Cairo').newBuildPricePerSqm, 35100, 'the Fifth Settlement street new-build ask, not the 67,600 compound average');
   assert.equal(unitSizeFor('Cairo', 'apartment', getMarket('egy', 2026, 'Cairo')), 150, 'the measured size is found by label too');
 }
 /* a real player save: the city is the label the game shows, and the plot is bought with that label */

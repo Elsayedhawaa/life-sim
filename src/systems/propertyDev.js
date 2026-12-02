@@ -15,7 +15,7 @@ import { settleSupermarketMonth } from './supermarketBusiness.js';
    capitals, whichever record the word was stored on. */
 export function cityLabel(c) {
   if (c == null || c === '') return c;
-  return String(c).replace(/(^|[\s-])([a-z])/g, (m, sp, ch) => sp + ch.toUpperCase());
+  return String(c).replace(/_/g, ' ').replace(/(^|[\s-])([a-z])/g, (m, sp, ch) => sp + ch.toUpperCase());
 }
 
 export function ensurePropertyDev(S) {
@@ -299,6 +299,11 @@ export function siteFigures(plot, market, kindId = 'apartments') {
 export function siteMargin(plot, market, floors, kindId = 'apartments') {
   const fig = siteFigures(plot, market, kindId);
   const n = Number(floors) || Number(plot?.floors) || 0;
+  /* Smouha's sheet rows are the agricultural-road fringe (4,500) and a villa street (87,719); neither is the land the
+     district-average sale is paid on, so no margin is printed for a Smouha plot until a real pairing exists. */
+  if (/^smouha/i.test(String(plot?.district || ''))) {
+    return { ...fig, marginPct: null, reason: 'Smouha has no ordinary street land listing to pair with its sale price (the 4,500 row is the fringe, the 87,719 row a villa street), so no margin is shown' };
+  }
   if (fig.landPerPlotSqm == null || fig.buildPerSqm == null || fig.salePerSqm == null || !(n > 0)) {
     return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? (kindId === 'offices' ? 'no sourced office sale price for this city' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'no sourced shop sale price for this city' : 'no published street sale price for flats') : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
   }

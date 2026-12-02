@@ -32,7 +32,7 @@ const officeNC = finishedValuePerSqm('egy', 2026, 'New Cairo', 'office');
 const resNC = finishedValuePerSqm('egy', 2026, 'New Cairo', 'residential');
 ok(officeNC && officeNC.perSqm === 158100, `New Cairo office value is ${officeNC && officeNC.perSqm}`);
 ok(resNC && resNC.perSqm === 35100, `New Cairo residential value is ${resNC && resNC.perSqm}, and the street median is 35,100`);
-ok(resNC.perSqm !== getMarket('egy', 2026, 'New Cairo').newBuildPricePerSqm, 'residential value must not be the compound project average');
+ok(resNC.perSqm !== 67600 && getMarket('egy', 2026, 'New Cairo').newBuildPricePerSqm !== 67600, 'residential value must not be the compound project average');
 ok(officeNC.perSqm !== resNC.perSqm, 'the office value equals the residential value');
 const shopNC = finishedValuePerSqm('egy', 2026, 'New Cairo', 'shop');
 ok(shopNC && shopNC.perSqm === 229900, `New Cairo shop value is ${shopNC && shopNC.perSqm}`);

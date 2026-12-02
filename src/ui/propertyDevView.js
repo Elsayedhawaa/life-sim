@@ -2,7 +2,7 @@
    Buy a plot, start one apartment block, watch the months and the instalments, and rent or sell the finished units.
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
-import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
+import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
 import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
@@ -265,13 +265,13 @@ export function renderDevelopSubtabHtml(S) {
     /* No city-wide land figure for this year, but the district sheet prices plots in the money of the year being played:
        the 2026 asking anchor scaled by the same general price index as every other cost. So the card points at the
        district list instead of refusing. */
-    const cheap = plotChoices().slice(0, 4).map(c => {
+    const cheap = plotChoices().filter(c => { const cf = cityForDistrict(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year); return cf && cityId(cf) === cityId(city); }).slice(0, 4).map(c => {
       const l = landFor(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year);
       return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
     }).join('');
     buy = `<div class="card"><h3>Buy a plot in ${esc(cityLabel(city))}</h3>
         <p class="muted">Land is priced by district from the sourced sheet, in ${esc(S.year)} money: the sheet's 2026 asking prices scaled by the same general price index that sets every other price in this year.</p>
-        ${cheap ? `<ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>` : ''}
+        ${cheap ? `<ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>` : `<p class="muted"><strong>No sourced land price for ${esc(cityLabel(city))}.</strong> The sheet has district rows only for Cairo and Alexandria, so no plot is listed here and none is borrowed from another city.</p>`}
         <p class="muted">The plot list and the build choice are on the Land and builds card in your construction company, where a plot is bought and built on in one place.</p>
       </div>`;
   } else if (market && !construction) {
