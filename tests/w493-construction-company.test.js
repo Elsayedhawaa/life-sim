@@ -130,9 +130,20 @@ assert.ok(settled.arrears > 0, 'the shortfall is recorded');
 
 /* A company with no office refuses a site and says so, and a company that is not a construction company refuses too. */
 const officeLevel = b.enterprise.office;
+const premisesLabel = b.premises.label;
+/* v498: the premises label and the allowance are forced to agree on read. A stale save holding "Contractor yard"
+   with office still 1 is read at the yard's allowance, not the office's, so a player who paid for the space keeps it. */
+b.enterprise.office = 1;
+assert.equal(siteBase(b).level, officeLevel, 'the bigger of the label and the level wins');
+assert.equal(b.enterprise.office, officeLevel, 'the stored level is written back to agree with the label');
+assert.equal(b.premises.label, premisesLabel, 'and the label stays what the player rented');
+/* A real home office, both halves saying so, refuses a site and names the base. */
 b.enterprise.office = 0;
+b.premises.label = 'Home office';
+assert.equal(siteBase(b).crews, 0, 'a home office runs no crew on site');
 assert.equal(projectBlocker(S, b, plot2).code, 'base', 'a home office refuses a site and names the base');
 b.enterprise.office = officeLevel;
+b.premises.label = premisesLabel;
 const other = createBusiness(S, 'enterprise_food', 'Cafe Not Building', { mode: 'full_time' }).biz;
 assert.equal(projectBlocker(S, other, plot2).code, 'company');
 

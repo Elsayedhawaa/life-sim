@@ -50,7 +50,7 @@ export const MATERIAL_SHARE = 0.55;
 
 /* How many crews each premises level can hold. A home office holds none: a crew needs a yard to load from. */
 export const BASE_CREWS = [0, 1, 2, 4];
-const BASE_LABELS = ['Home office', 'Trade workshop', 'Contractor yard', 'Regional depot'];
+export const BASE_LABELS = ['Home office', 'Trade workshop', 'Contractor yard', 'Regional depot'];
 
 /* Supplier terms. Price index moves the materials bill around the sourced construction cost; reliability is the
    chance a month's delivery arrives late, which holds the build up for that month. */
@@ -133,12 +133,20 @@ export function propertyCompanies(S) {
   return (S?.career?.businesses || []).filter(b => b && !b.dead && isPropertyCompany(b));
 }
 
-/* The base the company works from, with the crew limit that comes with it. */
+/* v498 THE LABEL AND THE ALLOWANCE AGREE ON LOAD. An old save can hold premises.label "Contractor yard" with
+   enterprise.office still 1, and then the card names a yard while the company is allowed one crew. The base is read
+   through this one function everywhere, so it reconciles the two the first time the company is read: the level is the
+   higher of the two, because a player who paid for the bigger space is never quietly downgraded, and the label is then
+   written back from the level so the words and the allowance can never disagree again. */
 export function siteBase(b) {
-  const level = Math.max(0, Math.min(3, Number(b?.enterprise?.office) || 0));
+  let level = Math.max(0, Math.min(3, Number(b?.enterprise?.office) || 0));
+  const named = BASE_LABELS.findIndex(l => String(b?.premises?.label || '').trim().toLowerCase() === l.toLowerCase());
+  if (named > level) level = named;
+  if (b && b.enterprise && Number(b.enterprise.office) !== level) b.enterprise.office = level;
+  if (b && b.premises && (named !== level || !b.premises.label)) b.premises.label = BASE_LABELS[level];
   return {
     level,
-    label: b?.premises?.label || BASE_LABELS[level],
+    label: BASE_LABELS[level],
     rent: Math.max(0, Number(b?.premises?.monthlyRentLocal) || 0),
     crews: BASE_CREWS[level]
   };
