@@ -385,9 +385,13 @@ export function renderDevelopSubtabHtml(S) {
       const l = landFor(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year);
       return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
     }).join('');
+    /* v525e — THE INTRO NEVER PROMISES A FIGURE THE CARD THEN REFUSES. A city with no priced plot of its own gets the
+       refusal as the intro, not a sentence about district prices followed by a refusal of them. */
     buy = `<div class="card"><h3>Buy a plot in ${esc(cityLabel(city))}</h3>
-        <p class="muted">Land is priced by district from the sourced sheet, in ${esc(S.year)} money: the sheet's 2026 asking prices scaled by the same general price index that sets every other price in this year.</p>
-        ${cheap ? `<ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>` : `<p class="muted"><strong>No sourced land price for ${esc(cityLabel(city))}.</strong> The sheet has district rows only for Cairo and Alexandria, so no plot is listed here and none is borrowed from another city.</p>`}
+        ${cheap
+          ? `<p class="muted">Land is priced by district, in ${esc(S.year)} money: the 2026 asking prices scaled by the same general price index that sets every other price in this year.</p>
+        <ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>`
+          : `<p class="muted"><strong>No sourced land price for ${esc(cityLabel(city))} in ${esc(S.year)}.</strong> Land prices are on record only for Cairo and Alexandria, so no plot is offered here and none is borrowed from another city.</p>`}
         <p class="muted">The plot list and the build choice are on the Land and builds card in your construction company, where a plot is bought and built on in one place.</p>
       </div>`;
   } else if (market && !construction) {
@@ -621,7 +625,10 @@ export function renderDevelopSubtabHtml(S) {
   return `
     <div class="card">
       <h3>Develop</h3>
-      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. Land and prices are the sourced figures for ${esc(cityLabel(city))} in ${esc(S.year)}.</p>
+      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. ${districts.length
+        ? (land ? 'Land and prices are the sourced figures for ' + esc(cityLabel(city)) + ' in ' + esc(S.year) + '.'
+          : 'Land here is priced on Greater Cairo\'s asking medians, because ' + esc(cityLabel(city)) + ' has no land rows of its own; the card says so on every figure.')
+        : 'No plot is offered in ' + esc(cityLabel(city)) + ' for ' + esc(S.year) + ': the card below says what is missing.'}</p>
     </div>
     ${buy}${plotList}${buildingList}${unitList}
     ${!plots.length && !building.length && !units.length ? '<div class="card"><p class="muted">Nothing built yet. Buy a plot above to start.</p></div>' : ''}
