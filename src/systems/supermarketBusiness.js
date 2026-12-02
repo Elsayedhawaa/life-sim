@@ -13,7 +13,9 @@
 
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary } from './businessStaff.js';
-import { seedSupermarketGear, tickSupermarketGear, gearWorking } from './supermarketGear.js';
+import { seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
+import { equipmentQuote } from './companyEquipment.js';
+import { ensurePropertyDev, unitRentNow } from './propertyDev.js';
 import { supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from './supermarketStaff.js';
 import { levelForArea, postsForLevel } from '../data/supermarket.js';
 import { adsMonth, AD_LEVELS } from '../data/supermarketAds.js';
@@ -296,4 +298,68 @@ export function scoMonthDelta(S, unit, biz, lanes) {
     return run.afterWages - scoProjection(S, unit, b, n).loss;
   };
   return monthFor(lanes) - monthFor(lanes - 1);
+}
+
+
+/* v505 — growing a floor: take a vacant unit of the same building in. The floor's area, rent and sale value become the sum,
+   the rung is read again from the new area, and only the gear the extra area needs is bought. The absorbed unit leaves the
+   building's list, so the building's totals (area, rent, sale value) stay what they were. The cost of knocking through has
+   no dated Egyptian figure and is not charged. */
+export function growCandidates(S, unit) {
+  const dev = ensurePropertyDev(S);
+  return dev.units.filter(u => u.id !== unit.id && u.projectId === unit.projectId && u.kind === 'supermarket' && !u.sold && !u.rented && !u.businessId && Number(u.sizeSqm) > 0);
+}
+function gearForGrowth(S, biz, newLevel, newArea) {
+  const oldNeed = biz.gearNeeded || gearNeeded(Number(biz.level) || 1, biz.floorSqm);
+  const newNeed = gearNeeded(newLevel, newArea);
+  const now = S.year * 12 + S.month;
+  const lots = [];
+  let cost = 0, serial = biz.equipment ? biz.equipment.serial || 0 : 0;
+  for (const [type, q] of Object.entries(newNeed)) {
+    const add = Math.max(0, q - (oldNeed[type] || 0));
+    if (!add) continue;
+    const split = type === 'machine' || type === 'computer' ? add : 1;
+    const perLot = Math.max(1, Math.round(add / split));
+    for (let i = 0; i < split; i++) {
+      const quote = equipmentQuote(biz.gearBase || Math.round(monthlyMidSalary(S, biz.country) || 0), type, 'standard', perLot);
+      if (!quote) continue;
+      lots.push({ ...quote, id: 'gear_' + (++serial), type, bookValue: quote.cost, age: 0, bought: now - 1, condition: 100 });
+      cost += quote.cost;
+    }
+  }
+  return { lots, cost: Math.round(cost), newNeed, serial };
+}
+export function growPreview(S, unit, neighbour) {
+  const biz = supermarketBusiness(unit);
+  const area = (Number(unit.sizeSqm) || 0) + (Number(neighbour.sizeSqm) || 0);
+  const level = levelForArea(area);
+  const g = gearForGrowth(S, biz, level, area);
+  const after = supermarketCoverage({ ...biz, floorSqm: area, level });
+  const before = supermarketCoverage(biz);
+  return { area, level, gearCost: g.cost, rentAdded: Math.round(unitRentNow(S, neighbour)), extraStaff: after.staffNeeded - before.staffNeeded, staffNeeded: after.staffNeeded };
+}
+export function growFloor(S, unit, neighbourId) {
+  const biz = supermarketBusiness(unit);
+  if (!biz) return { ok: false, msg: 'You do not run this floor.' };
+  const nb = growCandidates(S, unit).find(u => u.id === neighbourId);
+  if (!nb) return { ok: false, msg: 'That unit is not vacant any more, so it cannot be taken in.' };
+  const pv = growPreview(S, unit, nb);
+  /* a floor opened before the gear ledger existed gets its lots now, for the area it has, before the new area is added */
+  if (!biz.equipment) { biz.gearBase = biz.gearBase || Math.round(monthlyMidSalary(S, biz.country) || 0); seedSupermarketGear(S, biz, biz.gearBase); }
+  if ((Number(S.money.cash) || 0) < pv.gearCost) return { ok: false, msg: `Not enough cash for the gear the extra ${nb.sizeSqm} m² needs: ${pv.gearCost.toLocaleString('en-US')}, and you hold ${Math.round(Number(S.money.cash) || 0).toLocaleString('en-US')}.` };
+  const g = gearForGrowth(S, biz, pv.level, pv.area);
+  if (pv.gearCost > 0) walletMove(S, -pv.gearCost, `${biz.name}: gear for the ${nb.sizeSqm} m² taken in`, 'business');
+  biz.equipment.lots.push(...g.lots);
+  biz.equipment.serial = g.serial;
+  biz.gearNeeded = g.newNeed;
+  const dev = ensurePropertyDev(S);
+  unit.sizeSqm = pv.area;
+  unit.monthlyRent = (Number(unit.monthlyRent) || 0) + (Number(nb.monthlyRent) || 0);
+  unit.salePrice = (Number(unit.salePrice) || 0) + (Number(nb.salePrice) || 0);
+  unit.absorbed = [...(unit.absorbed || []), { id: nb.id, number: nb.number, sizeSqm: nb.sizeSqm, monthlyRent: nb.monthlyRent, salePrice: nb.salePrice, year: S.year, month: S.month }];
+  dev.units = dev.units.filter(u => u.id !== nb.id);
+  biz.floorSqm = pv.area; biz.level = pv.level;
+  biz.staffCap = pv.staffNeeded;
+  recordJournal(S, `${biz.name} took unit ${nb.number} in. It is now a ${pv.area} m² floor and needs ${pv.staffNeeded} people on the rota.`, 'career');
+  return { ok: true, msg: `${biz.name} is now ${pv.area} m². The rota needs ${pv.staffNeeded} people, gear for the new area cost ${pv.gearCost.toLocaleString('en-US')}.`, ...pv };
 }

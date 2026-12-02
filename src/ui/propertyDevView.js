@@ -10,7 +10,7 @@ import { SUPERMARKET_TRADING } from '../data/supermarket.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
-import { onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
 import { SCO_LANE, SCO_ATTENDANT, SCO_LOSS, SCO_FROM_LEVEL } from '../data/supermarketSco.js';
 import { SPOILAGE_BENCH } from '../data/supermarketSpoilage.js';
 import { AD_LEVELS, AD_NORM, AD_CPM, AD_ELASTICITY } from '../data/supermarketAds.js';
@@ -131,6 +131,21 @@ function spoilageBlock(S, u, biz) {
     </details></div>`;
 }
 
+/* v505 — growing a floor: one line per vacant unit in the same building, the numbers before the button. */
+function growBlock(S, u, biz) {
+  const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
+  const c = growCandidates(S, u);
+  if (!c.length) return '';
+  const rows = c.slice(0, 3).map(n => {
+    const pv = growPreview(S, u, n);
+    return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant: taking it in makes ${pv.area} m², rent given up +${bare(pv.rentAdded)}, gear ${bare(pv.gearCost)}, rota ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people <span class="muted">(an estimate)</span></span><button class="btn btn-sm" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in</button></div>`;
+  }).join('');
+  return `<div style="margin:4px 0">${rows}
+    <details class="why"><summary>How taking a unit in works</summary>
+      <p class="muted" style="margin:2px 0">The floor's area, rent and sale value become the sum of the two units, so the building's totals do not change. The rung is read again from the new area (${esc(String(biz.floorSqm))} m² now). Only the gear the extra area needs is bought, at the equipment prices used for the rest of this floor. Knocking the wall through has no dated Egyptian cost and is not charged. A unit taken in cannot be split back out.</p>
+    </details></div>`;
+}
+
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
@@ -196,6 +211,7 @@ function supermarketRunBlock(S, u, biz) {
     ${adsBlock(S, u, biz)}
     ${scoBlock(S, u, biz)}
     ${spoilageBlock(S, u, biz)}
+    ${growBlock(S, u, biz)}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
     <p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
