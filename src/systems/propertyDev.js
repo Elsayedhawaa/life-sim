@@ -4,7 +4,7 @@
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, cityForDistrict, typicalLandForCity, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
-import { MARGIN_ASSUMPTIONS, bestLandRow } from '../data/egyptDevelopmentCosts.js';
+import { MARGIN_ASSUMPTIONS, bestLandRow, landRowsForDistrict } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
@@ -131,6 +131,20 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     const allowed = apartmentsAllowedIn(districtName, Math.max(1, Number(floors) || 12));
     if (!allowed.allowed) return `Apartments do not work on ${districtName}: ${allowed.reason}.`;
   }
+  /* v498 — A DISTRICT'S SALE ONLY PAIRS WITH LAND THE SHEET TREATS AS THAT DISTRICT'S. Smouha's only land rows are two
+     fringe listings and one villa-street listing, and the sheet says of each that it is not a district price. Pairing
+     the Smouha flats ask with the fringe land printed a 52.9% margin, which is not a deal, it is two markets added
+     together. Where every row is disowned, the card says so instead of printing a number built on one of them. */
+  if (kindId !== 'supermarket') {
+    const rows = (landRowsForDistrict(districtName) || []).filter(r => r.use === 'residential');
+    const ordinary = rows.filter(r => !/not ordinary|not a district price/i.test(String(r.note || '')));
+    if (rows.length && !ordinary.length) {
+      const listed = rows.map(r => `${Number(r.low).toLocaleString('en-US')} a plot m²`).join(', ');
+      const kindWord = kindId === 'offices' ? 'office' : kindId === 'shops' || kindId === 'mall' ? 'shop' : 'flat';
+      return `The sheet has no ordinary street land listing in ${where}: its only rows are ${listed}, and it says of them that they are fringe or single premium listings, not a district price. A ${kindWord} sale for the district cannot be paired with land the sheet disowns, so nothing is priced here.`;
+    }
+  }
+
   /* v498 A COMMERCIAL SALE IS A CITY FIGURE, SO THE PLOT HAS TO BE IN THAT CITY'S MARKET. An office or a shop is valued
      on its city's own sale price; pairing that with a plot whose land is nowhere near the city's typical land row invents
      a margin (a fringe plot against a city shop price printed 68%). The test is one rule for every district: the plot's
