@@ -5,6 +5,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
 import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
+import { supermarketEconomics } from '../systems/supermarketStaff.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
 
 function esc(str) {
@@ -168,12 +169,22 @@ export function renderDevelopSubtabHtml(S) {
     const allRent = group.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
     const annualRent = allRent * 12;
     const yieldPct = allIn > 0 && annualRent > 0 ? (annualRent / allIn) * 100 : null;
+    /* A supermarket is the one asset he can run instead of letting, so its card carries the choice in one line and the
+       working behind it in a tap. Turnover follows from the rent the floor would earn, so every figure on it has a
+       parent: the rent is the district's own retail pair, the two ratios are the operator's audited ones. */
+    const superEcon = supermarkets ? supermarketEconomics({
+      rentMonthly: allRent,
+      floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0),
+      wageBillMonthly: 0,
+      buildCost: allIn
+    }) : null;
     return `<div class="card" style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
         <h3 style="margin:0">${esc(pn || 'Your building')}</h3>
         ${district && !String(pn || '').toLowerCase().includes(String(district).toLowerCase()) ? `<span class="muted">${esc(district)}</span>` : ''}
       </div>
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length} vacant · ${esc(mix)}</p>
+      ${superEcon ? `<p style="margin:0 0 8px"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month · <strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</p>` : ''}
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>
@@ -186,6 +197,12 @@ export function renderDevelopSubtabHtml(S) {
         <summary style="cursor:pointer">All ${group.length} unit${group.length === 1 ? '' : 's'}</summary>
         <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>
       </details>
+      ${superEcon ? `<details class="why" style="margin-top:6px"><summary>Run it yourself, or let it: the working</summary>
+        <p>Turnover ${money(S, superEcon.turnoverMonthly)} a month, ${money(S, superEcon.turnoverYear)} a year. Rent is ${superEcon.occupancyRatio * 100 > 0 ? (superEcon.occupancyRatio * 100).toFixed(2) : '0'}% of that, which is the rent this floor would earn and the rent he gives up by running it.</p>
+        <p>Before rent it makes ${money(S, superEcon.preRentOperatingYear)} a year at a ${(superEcon.preRentOperatingMargin * 100).toFixed(2)}% operating margin. Wages are already inside that margin, not on top of it.</p>
+        <p>Running it: ${money(S, superEcon.tradingYear)} a year, ${superEcon.tradingReturn != null ? `a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting it: ${money(S, superEcon.lettingYear)} a year, ${superEcon.lettingReturn != null ? `a ${(superEcon.lettingReturn * 100).toFixed(1)}% return` : ''}.</p>
+        <p class="muted">${esc(superEcon.label)}.</p>
+      </details>` : ''}
       <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
         ${supermarkets && allIn > 0 ? `<p>All in it cost ${money(S, allIn)} (${money(S, landCost)} land + ${money(S, buildCost)} build). Let in full it brings ${money(S, annualRent)} a year, ${yieldPct != null ? `a ${yieldPct.toFixed(1)}% yield on that cost` : 'and the yield cannot be worked out from these figures'}. It is an income asset: the sale price is the district's new-build price and does not carry the fit-out, so selling it soon after building it returns less than it cost.</p>` : ''}
         <p>Letting the whole set at once lets every vacant unit at its own sourced rent: ${money(S, rentTotal)} a month in total${vacant.length ? `, ${money(S, Math.round(rentTotal / vacant.length))} on average` : ''}.</p>
