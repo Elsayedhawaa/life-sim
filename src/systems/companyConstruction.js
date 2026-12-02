@@ -190,7 +190,16 @@ export function moveIntoCompany(S, b, amountLocal) {
   const book = companyBookCurrency(S, b);
   const inBook = Math.round(convertCurrency(amount, S.country, book, S.year));
   walletMove(S, -amount, `${b.name}: money moved into the company`, 'business');
-  c.treasury.balance = accountBalance(b) + inBook;
+  /* unpaid wages and bills are a debt of the company: money coming in pays that down first, and only the rest
+     reaches the account. Otherwise a player could pour cash in against arrears that never shrink. */
+  const owed = Math.round(Number(c.treasury.arrears) || 0);
+  const paid = Math.min(owed, inBook);
+  if (paid > 0) {
+    c.treasury.arrears = Math.max(0, owed - paid);
+    if (c.treasury.arrears === 0) c.treasury.arrearsMonths = 0;
+    logLine(S, b, `${formatMoney(paid, book)} cleared the unpaid wages and bills${c.treasury.arrears > 0 ? `; ${formatMoney(c.treasury.arrears, book)} is still owed` : ''}.`);
+  }
+  c.treasury.balance = accountBalance(b) + (inBook - paid);
   c.treasury.opened = c.treasury.opened || { year: S.year, month: S.month };
   recordJournal(S, `Moved ${formatMoney(amount, S.country)} from your own cash into ${b.name}. The company account holds ${formatMoney(c.treasury.balance, book)}.`, 'money');
   return { ok: true, msg: `Moved ${formatMoney(amount, S.country)} into the company. The account holds ${formatMoney(c.treasury.balance, book)}.` };
@@ -809,7 +818,9 @@ export function companyHealth(S, b) {
     return { word: 'crisis', why: `the account could not cover ${money(t.arrears)} of wages and bills, and the team has felt it` };
   }
   if (bills > 0 && balance < bills) {
-    return { word: losing >= 2 ? 'crisis' : 'struggling', why: `${money(balance)} in the account against ${money(bills)} of wages and bills a month` };
+    /* crisis is the unpaid debt above; once it is cleared the word moves back to struggling even if the account is
+       still thin, so a company that paid its people is never stuck on crisis */
+    return { word: 'struggling', why: `${money(balance)} in the account against ${money(bills)} of wages and bills a month` };
   }
   const kept = h ? (Number(h.net) || 0) + (Number(h.contractIn) || 0) - (Number(h.materials) || 0) : 0;
   if (bills > 0 && kept > 0 && balance >= bills * 2) {
@@ -865,6 +876,38 @@ export function yearAhead(S, b) {
   };
 }
 
+/* What the company is short: the wages and bills it could not pay, and any materials bill on a running job that the
+   account cannot carry this month. The month's own wages are charged when the month closes, so they are not counted
+   twice here: a month that cannot pay them becomes arrears, and that is the number this reads. */
+export function companyShortfall(S, b) {
+  const c = ensureConstruction(S, b);
+  const t = c.treasury;
+  const h = (t.history || [])[0] || null;
+  const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
+  const balance = Math.round(Number(t.balance) || 0);
+  const owed = Math.round(Number(t.arrears) || 0);
+  const materials = (c.jobs || []).filter(j => !j.done).reduce((n, j) => n + Math.max(0, Math.round(Number(j.materialsPerMonth) || 0) - balance), 0);
+  return { owed, bills, balance, materials, needed: owed > 0 ? owed : materials };
+}
+
+/* The button behind the shortfall card: it works the amount out again at the moment it is pressed, so a second
+   press after the arrears are cleared cannot pay the same debt twice. */
+export function coverCompanyShortfall(S, b) {
+  const { needed, owed, bills, balance } = companyShortfall(S, b);
+  if (needed <= 0) return { ok: false, msg: 'Nothing is short in the company account this month.' };
+  if ((Number(S.money.cash) || 0) < needed) return { ok: false, msg: `That needs ${formatMoney(needed, companyBookCurrency(S, b))} and your own cash cannot cover it.` };
+  const moved = moveIntoCompany(S, b, needed);
+  if (!moved.ok) return moved;
+  const after = companyShortfall(S, b);
+  const book = companyBookCurrency(S, b);
+  return {
+    ok: true,
+    msg: after.needed > 0
+      ? `Moved ${formatMoney(needed, book)} in. ${formatMoney(after.owed, book)} of unpaid bills is still owed.`
+      : `Moved ${formatMoney(needed, book)} in. The company account is square for this month.`
+  };
+}
+
 /* The one thing to do next, worked out from the company's own state: the shortfall first, the fix in the button. */
 export function nextActions(S, b) {
   const c = ensureConstruction(S, b);
@@ -876,14 +919,12 @@ export function nextActions(S, b) {
   const h = (t.history || [])[0] || null;
   const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
   const balance = Math.round(Number(t.balance) || 0);
-  const short = bills > 0 && balance < bills ? bills - balance : 0;
-  const owed = Math.round(Number(t.arrears) || 0);
-  if (short > 0 || owed > 0) {
-    const amount = Math.max(short, owed);
-    const why = owed > 0
-      ? `${b.name} could not cover ${money(owed)} of wages and bills last month, and ${money(balance)} is in the account now.`
-      : `${b.name} has ${money(balance)} in its account and ${money(bills)} of wages and bills due this month.`;
-    out.push({ code: 'topup', text: `${why} Put in ${money(amount)} and the month clears.`, label: `Put in ${money(amount)}`, action: 'cc-topup', amount });
+  const gap = companyShortfall(S, b);
+  if (gap.needed > 0) {
+    const why = gap.owed > 0
+      ? `${money(gap.owed)} of wages and bills went unpaid and the account holds ${money(gap.balance)}.`
+      : `A running job needs ${money(gap.materials)} more in the account than it holds for this month's materials.`;
+    out.push({ code: 'topup', text: `${why} Put in ${money(gap.needed)} and it clears.`, label: `Put in ${money(gap.needed)}`, action: 'cc-topup', amount: gap.needed });
   }
   const crews = c.crews || [];
   const free = crews.filter(x => !x.projectId);

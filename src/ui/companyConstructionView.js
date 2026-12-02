@@ -37,7 +37,7 @@ function nextCard(S, biz) {
   const items = nextActions(S, biz);
   const button = it => {
     if (it.action === 'cc-topup') {
-      return `<button class="btn btn-sm btn-primary" data-action="cc-topup" data-biz="${esc(biz.id)}" data-amount="${esc(String(it.amount))}">${esc(it.label)}</button>`;
+      return `<button class="btn btn-sm btn-primary" data-action="cc-topup" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
     }
     if (it.action === 'cc-gear') {
       return `<button class="btn btn-sm btn-primary" data-action="cc-gear" data-biz="${esc(biz.id)}" data-type="${esc(it.type)}" data-tier="standard" data-lease="0">${esc(it.label)}</button>`;

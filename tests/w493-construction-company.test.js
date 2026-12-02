@@ -9,7 +9,7 @@ import { companyAction } from '../src/systems/companyLifecycle.js';
 import { buyPlot, startProject, advancePropertyDevelopment } from '../src/systems/propertyDev.js';
 import {
   rollTenders, bidTender, bidOdds, tickJobs, tickSiteGear, tickCompanyMonth, companyStatement,
-  reputationBand, TENDER_SCOPES, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
+  reputationBand, TENDER_SCOPES, companyShortfall, coverCompanyShortfall, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
   ensureConstruction, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   crewFormBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
   materialsForProject, settleCompanyAccountMonth, supplierFor, staffCap
@@ -235,13 +235,42 @@ if (runningJob) {
 /* a company that cannot cover its month is told the shortfall and given the fix in the button */
 const shortBefore = accountBalance(b);
 b.construction.treasury.balance = 0;
+b.construction.treasury.arrears = 3500;
 b.construction.treasury.history = [{ year: S.year, month: S.month, revenue: 0, wages: 67000, rent: 6000, other: 8540, tax: 0, materials: 0, contractIn: 0, investor: 0, net: -81540, balance: 0, arrears: 0 }].concat(b.construction.treasury.history || []);
 const fixes = nextActions(S, b);
 const topup = fixes.find(x => x.code === 'topup');
 assert.ok(topup, 'a short account produces a top-up item');
-assert.ok(topup.amount >= 81540, 'the amount at least clears the month\'s wages and bills');
+assert.equal(topup.amount, 3500, 'the amount is the unpaid wages and bills, not the month twice');
 assert.equal(topup.action, 'cc-topup', 'and the button moves the money in');
 assert.ok(['struggling', 'crisis'].includes(companyHealth(S, b).word), 'the health word says the account cannot carry the month');
 assert.notEqual(companyHealth(S, b).word, 'growing', 'and never calls a short company healthy');
+
+
+/* ---- a top-up pays the arrears down, clears the card, and cannot be paid twice ---- */
+{
+  const t = b.construction.treasury;
+  t.balance = 0;
+  t.arrears = 3500;
+  t.arrearsMonths = 1;
+  t.history = [{ year: S.year, month: S.month, revenue: 0, wages: 3500, rent: 0, other: 0, tax: 0, materials: 0, contractIn: 0, investor: 0, net: -3500, balance: 0, arrears: 3500 }].concat(t.history || []);
+  assert.equal(companyShortfall(S, b).needed, 3500, 'the shortfall is the unpaid wages and bills');
+  const card = nextActions(S, b).find(x => x.code === 'topup');
+  assert.ok(card && card.amount === 3500, 'the card asks for exactly what is owed');
+  const cashBefore = Number(S.money.cash) || 0;
+  const paid = coverCompanyShortfall(S, b);
+  assert.ok(paid.ok, 'the top-up goes through: ' + paid.msg);
+  assert.equal(t.arrears, 0, 'the arrears are paid down');
+  assert.equal(t.balance, 0, 'the money went to the people it was owed to, not into the account');
+  assert.equal(Number(S.money.cash), cashBefore - 3500, 'the player paid exactly the debt, not more');
+  assert.ok(!nextActions(S, b).some(x => x.code === 'topup'), 'the card is gone once the money covers it');
+  assert.notEqual(companyHealth(S, b).word, 'crisis', 'and the health word recovers with it');
+
+  /* a second press cannot pay the same debt twice */
+  const cashAfter = Number(S.money.cash);
+  const again = coverCompanyShortfall(S, b);
+  assert.equal(again.ok, false, 'a second press is refused');
+  assert.equal(Number(S.money.cash), cashAfter, 'and takes no money');
+  assert.equal(t.arrears, 0, 'the arrears stay cleared');
+}
 
 console.log('Construction company: base with a crew limit, payroll from the company account, crews, gear, supplier-priced materials, company cash separate from personal cash, refusals that name the missing piece, and one company state on two tabs.');
