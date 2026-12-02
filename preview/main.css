@@ -3642,3 +3642,9 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-picks .btn{white-space:nowrap}
 .biz-line-btns{display:flex;gap:4px;flex:0 0 auto}
 .biz-line-btns .btn{white-space:nowrap}
+/* v534 — a person is a block: name on its own line, facts under it. No flex squeeze can collapse the name. */
+.biz-person{padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.biz-person-name{font-weight:600;overflow-wrap:anywhere}
+.biz-person-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:2px;font-size:.9rem;opacity:.85}
+.biz-person-meta .mono{margin-left:auto}
+.biz-row-title-wrap{white-space:normal;overflow:visible;text-overflow:clip}
