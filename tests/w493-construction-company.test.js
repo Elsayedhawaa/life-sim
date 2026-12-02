@@ -8,6 +8,8 @@ import { createBusiness } from '../src/systems/businessEngine.js';
 import { companyAction } from '../src/systems/companyLifecycle.js';
 import { buyPlot, startProject, advancePropertyDevelopment } from '../src/systems/propertyDev.js';
 import {
+  rollTenders, bidTender, bidOdds, tickJobs, tickSiteGear, tickCompanyMonth, companyStatement,
+  reputationBand, TENDER_SCOPES,
   ensureConstruction, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   crewFormBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
   materialsForProject, settleCompanyAccountMonth, supplierFor, staffCap
@@ -136,5 +138,59 @@ assert.ok(renderPropertyCompaniesHtml(S).includes(`data-action="open-company" da
 /* Supplier choice is real: it changes what the site pays for materials. */
 assert.ok(setSupplier(S, b, 'bulk').ok);
 assert.equal(supplierFor('bulk').priceIndex < 1, true);
+
+
+/* ---- the company as a business, not a settings page ---- */
+
+/* Named people carry a history: who they worked with and what happened to them. */
+const engineer = b.staff.find(e => e.role === 'technician') || b.staff[0];
+assert.ok(Array.isArray(engineer.history) && engineer.history.length, 'a worker carries their own history');
+assert.match(engineer.history.map(h => h.text).join(' '), /Crew|Hired/, 'the history says what they did');
+
+/* Reputation gates which tenders the company is invited to, and every tender is a real area at the city price. */
+moveIntoCompany(S, b, 60e6);
+rollTenders(S, b);
+const board = b.construction.tenders;
+assert.ok(board.length > 0, 'there is work to bid for');
+assert.ok(board.every(t => t.price > 0 && t.area > 0), 'a tender is priced off the city construction cost');
+const locked = TENDER_SCOPES.filter(sc => sc.rep > b.construction.reputation).map(sc => sc.id);
+assert.ok(board.every(t => !locked.includes(t.scope)), 'only jobs inside the company reputation are offered');
+assert.equal(reputationBand(10), 'New and unproven');
+
+/* Bidding needs a free crew and can be won or lost; a won job puts a crew on it and pays into the account. */
+const freeCrew = b.construction.crews.find(c => !c.projectId);
+assert.ok(freeCrew, 'the crew came off the last build');
+const odds = bidOdds(S, b, board[0], 0);
+assert.ok(odds.chance > 0 && odds.chance <= 0.9, 'a bid has a real chance');
+let won = null;
+for (const t of board) {
+  for (const d of [0, 0.05, 0.1]) {
+    const bid = bidTender(S, b, t.id, d);
+    if (bid.ok && bid.won) { won = bid.job; break; }
+    if (bid.ok) break; /* a lost bid on this tender closes it for the month */
+  }
+  if (won) break;
+}
+assert.ok(won, 'a bid wins at some price with a free crew');
+assert.equal(freeCrew.projectId, won.id, 'the crew is on the won job');
+assert.ok(b.construction.reputation > 35, 'winning lifts reputation');
+
+/* The won job runs month by month: money in from the client, materials out, and it can be hit by a real problem. */
+const before = accountBalance(b);
+tickJobs(S, b);
+assert.ok(won.paid > 0 && won.materialsPaid > 0, 'the job paid the company and bought materials');
+assert.notEqual(accountBalance(b), before, 'the account moved with the job');
+
+/* Gear records the hours it runs and when it is due a service. */
+const lot = b.equipment.lots[0];
+const hoursBefore = Number(lot.hours) || 0;
+tickSiteGear(S, b);
+assert.ok((Number(lot.hours) || 0) > hoursBefore, 'gear records the hours it runs');
+
+/* The month's statement reads like a report: real lines and one sentence built from them. */
+tickCompanyMonth(S, b, { revenue: 4e6, wages: 900000, rent: 6000, other: 50000, tax: 120000, net: 2924000 });
+const statement = companyStatement(S, b);
+assert.ok(statement && statement.line.includes('kept') || statement.line.includes('short'), 'the month has a written line');
+assert.ok(statement.revenue === 4000000 && statement.wages === 900000, 'the statement carries the real lines');
 
 console.log('Construction company: base with a crew limit, payroll from the company account, crews, gear, supplier-priced materials, company cash separate from personal cash, refusals that name the missing piece, and one company state on two tabs.');

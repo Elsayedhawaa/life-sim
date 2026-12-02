@@ -46,7 +46,7 @@ import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './business
    reinvest boost + harvest) lives in businessMonthly.js so the base
    computeBusinessMonth stays untouched for the worker verify scripts. */
 import { computeBusinessMonthFull } from './businessMonthly.js';
-import { ensureConstruction, isConstructionCompany, settleCompanyAccountMonth } from './companyConstruction.js';
+import { ensureConstruction, isConstructionCompany, tickCompanyMonth } from './companyConstruction.js';
 /* v2.15 W3 — social energy: the monthly settlement refills the budget. */
 import { refillSocialEnergy } from './socialEnergy.js'; /* v2.15 W3 */
 import { tickManagerMonth } from './businessManager.js';
@@ -1079,7 +1079,7 @@ export function settleHouseholdMonth(S) {
          cannot cover becomes arrears on the site card, not a personal bill. */
       if (isConstructionCompany(biz)) {
         ensureConstruction(S, biz);
-        settleCompanyAccountMonth(S, biz, pl);
+        tickCompanyMonth(S, biz, pl);
         biz.monthsLosing = pl.net >= 0 ? 0 : (biz.monthsLosing || 0) + 1;
       } else if (pl.net >= 0) {
         biz.monthsLosing = 0;

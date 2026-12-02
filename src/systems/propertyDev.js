@@ -6,7 +6,7 @@
 import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId } from '../data/propertyMarket.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
-import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction } from './companyConstruction.js';
+import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
 
 export function ensurePropertyDev(S) {
   if (!S.propertyDev) S.propertyDev = { plots: [], projects: [], units: [] };
@@ -85,10 +85,8 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   return { ok: true, msg: `Plot bought for ${cost}.`, plot };
 }
 
-function ensureConstructionAccount(company, amount) {
-  const c = ensureConstruction(null, company);
-  c.treasury.balance = Math.round((Number(c.treasury.balance) || 0) + (Number(amount) || 0));
-  return c;
+function ensureConstructionAccount(S, company, amount) {
+  return creditCompanyContract(S, company, amount);
 }
 
 /* Bedrooms come from the size, in plain bands: studio under 60 sqm, then one to four bedrooms. */
@@ -264,7 +262,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', builder = nu
     /* the 10% on start is the developer's first payment to the builder: with the player's own company it lands in the
        company account, the same as every later instalment */
     walletMove(S, -upfront, `${company.name}: construction instalment on start`, 'housing');
-    ensureConstructionAccount(company, upfront);
+    ensureConstructionAccount(S, company, upfront);
   } else {
     const paid = purchase(S, upfront, `Broke ground on an apartment block`, 'cash', { category: 'housing' });
     if (!paid.ok) return paid;

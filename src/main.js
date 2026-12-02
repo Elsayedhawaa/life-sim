@@ -310,7 +310,7 @@ import {
 import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject } from './systems/propertyDev.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
-  setSupplier, buySiteGear, repairSiteGear, ensureConstruction
+  setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders
 } from './systems/companyConstruction.js';
 import { devQuoteText } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
@@ -2131,6 +2131,14 @@ if (typeof document !== 'undefined') {
       if (!biz) { showToast('That company is not yours.'); return; }
       const amount = Number(document.getElementById('cc-amount-' + biz.id)?.value) || 0;
       handleActionResult(action === 'cc-account-in' ? moveIntoCompany(S, biz, amount) : moveOutOfCompany(S, biz, amount));
+      return;
+    }
+    if (action === 'cc-bid') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      rollTenders(S, biz);
+      const discount = (Number(btn.dataset.discount) || 0) / 100;
+      handleActionResult(bidTender(S, biz, btn.dataset.tender, discount));
       return;
     }
     if (action === 'cc-gear-service') {
