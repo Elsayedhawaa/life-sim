@@ -7,6 +7,7 @@ export function supermarketDemand({ district = null, floorSqm = 0, year = 2026, 
   const sqm = Math.max(0, Number(floorSqm) || 0);
   if (country !== 'egy') return { ok: false, refusal: 'The demand figures are Egyptian (CAPMAS), so there is no demand figure for this country.' };
   const row = DISTRICT_CENSUS[district];
+  if (!district) return { ok: false, district, refusal: 'No demand figure: this floor stands on a city-wide plot with no district recorded, so there is no district to take a population from.' };
   if (!row) {
     const why = DISTRICT_CENSUS_REFUSED[district] || 'the census has no population row for this district here';
     return { ok: false, district, refusal: `No demand figure for ${district || 'this place'}: ${why}.` };

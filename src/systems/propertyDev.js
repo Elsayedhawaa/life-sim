@@ -393,6 +393,13 @@ export function landOffers(S, market) {
    this fix carries those 2026 figures on a 1986 save, so the card, the letting, the sale and the supermarket business all
    read the unit's money through these two functions, computed for the life's own year. The stored figure is only a
    fallback for a unit whose basis cannot be re-derived. */
+/* The district a unit stands in: stamped on the unit at handover, and for units handed over before that, read from the
+   project that built them. One reader, so a floor in an older save is not left on a different basis. */
+export function unitDistrict(S, u) {
+  if (u && u.district) return u.district;
+  const pr = u && S && S.propertyDev && (S.propertyDev.projects || []).find(x => x.id === u.projectId);
+  return (pr && pr.district) || null;
+}
 export function unitRentNow(S, u) {
   return scaleUnitMoney(u.monthlyRent, u, S.year);
 }
@@ -886,7 +893,7 @@ export function advancePropertyDevelopment(S) {
       for (const u of planUnits(p, market)) {
         dev.units.push({
           id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
-          projectName: p.name, number: u.number, floor: u.floor, beds: u.beds, kind: u.kind, corner: u.corner,
+          projectName: p.name, district: p.district || null, number: u.number, floor: u.floor, beds: u.beds, kind: u.kind, corner: u.corner,
           commercial: u.commercial, sizeSqm: u.sizeSqm,
           shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
           monthlyRent: unitRentNow(S, u), salePrice: unitSaleNow(S, u),

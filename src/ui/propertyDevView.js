@@ -3,7 +3,7 @@
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow } from '../systems/propertyDev.js';
+import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -190,21 +190,21 @@ function demandFaceHtml(S, econ) {
 function demandTapHtml(S, d) {
   if (!d || !d.ok) return `<p class="muted" style="margin:2px 0"><strong>Demand.</strong> Refused: ${esc((d && d.refusal) || 'no demand figure')}</p>`;
   return `<p class="muted" style="margin:2px 0"><strong>Demand.</strong> Takings are people near the floor, times food spend per head, times the supermarket pool, times the share this floor wins. The rent the floor pays is not in it.</p>
-      <p class="muted" style="margin:2px 0"><strong>People</strong> ${n0(d.census)} (${esc(d.row.unit)}; ${esc(d.popBasis)}), <a href="${esc(d.row.url)}" target="_blank" rel="noopener">source</a>. Projected to ${esc(String(d.year))} at ${(GROWTH.perYear * 100).toFixed(2)}% a year, the national rate from ${esc(GROWTH.basis)}: ${n0(d.pop)}. The projection is <strong>modelled</strong>. Reading a game district as that census unit is a judgement.</p>
-      <p class="muted" style="margin:2px 0"><strong>Spend per head</strong> ${n0(HIECS.perHeadYear)} EGP a year in 2021/22 money (${esc(HIECS.edition)}: ${n0(HIECS.foodPerHouseholdYear)} EGP of food and non-alcoholic drink per household of ${HIECS.householdSize}, a national figure; <a href="${esc(HIECS.urlFood)}" target="_blank" rel="noopener">food</a>, <a href="${esc(HIECS.urlSize)}" target="_blank" rel="noopener">household size</a>). Moved to ${esc(String(d.year))} on the game's wage index, the one the staff wages use: ${n0(d.spendPerHead)} EGP. It is <strong>modelled</strong> forward. The 2023/24 survey was not yet published. No Cairo or Alexandria split is sourced, so none is used.</p>
+      <p class="muted" style="margin:2px 0"><strong>People</strong> ${n0(d.census)} (${esc(d.row.unit)}; ${esc(d.popBasis)}), <a href="${esc(d.row.url)}" target="_blank" rel="noopener">source</a>. Projected to ${esc(String(d.year))} at ${(GROWTH.perYear * 100).toFixed(2)}% a year, the national rate from ${esc(GROWTH.basis)}: ${n0(d.pop)}. The projection is <strong>modelled</strong>. Treating this district as that census area is my judgement, not a boundary anyone published.</p>
+      <p class="muted" style="margin:2px 0"><strong>Spend per head</strong> ${n0(HIECS.perHeadYear)} EGP a year in 2021/22 money (${esc(HIECS.edition)}: ${n0(HIECS.foodPerHouseholdYear)} EGP of food and non-alcoholic drink per household of ${HIECS.householdSize}, a national figure; <a href="${esc(HIECS.urlFood)}" target="_blank" rel="noopener">food</a>, <a href="${esc(HIECS.urlSize)}" target="_blank" rel="noopener">household size</a>). Brought up to ${esc(String(d.year))} prices with the same wage index the staff wages use: ${n0(d.spendPerHead)} EGP. It is <strong>modelled</strong> forward. The 2023/24 survey was not yet published. No Cairo or Alexandria split is sourced, so none is used.</p>
       <p class="muted" style="margin:2px 0"><strong>Pool</strong> ${Math.round(POOL.share * 100)}% of that spend at most reaches supermarkets (${esc(POOL.basis)}; <a href="${esc(POOL.url)}" target="_blank" rel="noopener">source</a>). An upper bound, not a measured share.</p>
       <p class="muted" style="margin:2px 0"><strong>Share this floor wins</strong> ${(d.capture * 100).toFixed(1)}%: its ${n0(d.capture > 0 ? d.competingSqm * d.capture / (1 - d.capture) : 0)} m² against ${n0(d.competingSqm)} m² of competing supermarket. ${esc(COMPETING.assumption)}. So a big floor in a thin district wins more of a small pool and sells little per m².</p>
       <p class="muted" style="margin:2px 0"><strong>Result</strong> ${money(S, Math.round(d.demandYear / 12))} a month: ${n0(d.pop)} people × ${n0(d.spendPerHead)} × ${Math.round(POOL.share * 100)}% × ${(d.capture * 100).toFixed(1)}% ÷ 12.</p>`;
 }
 function capacityTapHtml(S, d) {
   if (!d || !d.ok) return `<p class="muted" style="margin:2px 0"><strong>Capacity and walk-outs.</strong> Refused: with no demand figure for this district there is nothing to compare the floor's capacity against.</p>`;
-  return `<p class="muted" style="margin:2px 0"><strong>Capacity and walk-outs.</strong> At full staffing the floor can serve at most ${money(S, Math.round(d.capacityYear / 12))} a month, ${n0(d.capPerSqm / 12)} EGP a m² a month (${esc(CAPACITY.basis)}; <a href="${esc(CAPACITY.url)}" target="_blank" rel="noopener">source</a>), converted at the game's rate and moved with the wage index. It is a ceiling set by a Gulf grocer, so it is <strong>modelled</strong> here. ${d.walkOutMonthly > 0 ? `Demand is ${money(S, Math.round(d.demandYear / 12))} a month, so ${money(S, Math.round(d.walkOutMonthly))} a month walks out.` : `Demand is ${money(S, Math.round(d.demandYear / 12))} a month, under the ceiling, so nothing walks out at full staffing.`} Short staff cut what is sold, as the next line says. <strong>Can a floor you built go underwater?</strong> Yes: the rent you give up does not depend on demand, so where the margin on this district's demand is below that rent, running the floor loses money and letting it earns more. The face says "Underwater" when that is so.</p>`;
+  return `<p class="muted" style="margin:2px 0"><strong>Capacity and walk-outs.</strong> At full staffing the floor can serve at most ${money(S, Math.round(d.capacityYear / 12))} a month, ${n0(d.capPerSqm / 12)} EGP a m² a month (${esc(CAPACITY.basis)}; <a href="${esc(CAPACITY.url)}" target="_blank" rel="noopener">source</a>), converted at this year's dirham to pound rate and brought up to the year played with the wage index. It is a ceiling set by a Gulf grocer, so it is <strong>modelled</strong> here. ${d.walkOutMonthly > 0 ? `Demand is ${money(S, Math.round(d.demandYear / 12))} a month, so ${money(S, Math.round(d.walkOutMonthly))} a month walks out.` : `Demand is ${money(S, Math.round(d.demandYear / 12))} a month, under the ceiling, so nothing walks out at full staffing.`} Short staff cut what is sold, as the next line says. <strong>Can a floor you built go underwater?</strong> Yes: the rent you give up does not depend on demand, so where the margin on this district's demand is below that rent, running the floor loses money and letting it earns more. The face says "Underwater" when that is so.</p>`;
 }
 
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
-  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: u.district, year: S.year, country: u.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare });
   const runMonthly = Math.round(run.afterWages);
   /* One row a role, not one row a person: the rota is the thing the player manages here, and twenty-four rows of names
      would bury the numbers. The names are still the real staff records the payroll reads. */
@@ -482,12 +482,12 @@ export function renderDevelopSubtabHtml(S) {
     const letUnitsLeft = group.filter(u => u.kind === 'supermarket' && !u.businessId);
     const runMonthly = runUnits.reduce((n, u) => {
       const c = supermarketCoverage(u.business);
-      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: u.district, year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
       return n + Math.round(r.afterWages);
     }, 0);
     const runWageExcess = runUnits.reduce((n, u) => {
       const c = supermarketCoverage(u.business);
-      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: u.district, year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
       return n + Math.round(r.wageExcess);
     }, 0);
     const runWages = runUnits.reduce((n, u) => n + totalStaffWages(u.business), 0);
@@ -496,7 +496,7 @@ export function renderDevelopSubtabHtml(S) {
     const superEcon = supermarkets ? supermarketEconomics({
       rentMonthly: allRent,
       floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0),
-      district: group[0].district, year: S.year, country: group[0].country || S.country,
+      district: unitDistrict(S, group[0]), year: S.year, country: group[0].country || S.country,
       wageBillMonthly: 0,
       buildCost: allIn
     }) : null;
