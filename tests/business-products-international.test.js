@@ -3,7 +3,7 @@ const S=createNewLifeState({country:'usa',seed:93});ensureExtendedState(S);S.yea
 const {tickNpcAutonomyYearly}=await import('../src/systems/soulEngine.js');const{ensureStaffArray}=await import('../src/systems/businessStaff.js');const{employeePerson}=await import('../src/systems/businessPeople.js');const emp=b.staff[0],person=employeePerson(S,b,emp);const wage=person.career.monthlyIncomeLocal;tickNpcAutonomyYearly(S);assert.equal(person.career.monthlyIncomeLocal,wage);person.alive=false;ensureStaffArray(S,b);assert.equal(b.staff.length,0);console.log('NPC annual career tick does not invent employee raises; dead staff leave active payroll.');
 const{renderWorkTabHtml}=await import('../src/ui/views.js');for(const [i,biz]of S.career.businesses.entries())biz.lastPL={year:S.year,month:S.month,revenue:(i+1)*100000,costs:1000,tax:100,net:(i+1)*100000-1100};/* v534 — the list total is the sum of its own rows; a subsidiary is a branch and lives inside its parent's Branches tab, so
    that is where its P&L is checked now, not in a portfolio sum that would count it twice. */
-const list=renderWorkTabHtml(S,{workSub:'ventures',bizDesk:'owned'});assert.ok(!list.includes('297,800 USD'));
+const list=renderWorkTabHtml(S,{workSub:'ventures',bizDesk:'owned'});assert.ok(list.includes('297,800 USD'),'the business row is the whole business, subsidiaries included');
 const branches=renderWorkTabHtml(S,{workSub:'ventures',bizDesk:'owned',bizView:'home',bizCompany:'parent',bizTab:'branches'});
 assert.ok(branches.includes('98,900 USD'),'subsidiary net is on the parent branches tab');
 console.log('Subsidiary P&L shows on its parent branches tab, and the list total does not count it twice.');
