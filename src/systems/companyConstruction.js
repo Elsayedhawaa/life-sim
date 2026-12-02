@@ -563,15 +563,23 @@ export function creditCompanyContract(S, b, amount) {
 
 /* ------------------------------------------------------- tenders */
 
-/* Work that is not the player's own plot: the sizes a contractor bids for, gated by reputation. Each scope is priced
-   off the city's sourced construction cost per sqm, so a tender is a real area times a real price. */
+/* Work that is not the player's own plot: the sizes a contractor bids for. Each scope is priced off the city's
+   sourced construction cost per sqm, so a tender is a real area times a real price. What a scope asks for is
+   capacity, not standing: the crews it takes and the working gear those crews need. Reputation opens nothing; it
+   only tilts the odds of winning, so a well-known company wins more of the bids it makes. */
 export const TENDER_SCOPES = [
-  { id: 'fitout', label: 'Shop fit-out', area: 180, months: 2, rep: 0 },
-  { id: 'villa', label: 'Villa shell and finish', area: 320, months: 4, rep: 25 },
-  { id: 'office', label: 'Office floor fit-out', area: 900, months: 5, rep: 45 },
-  { id: 'block', label: 'Six-floor apartment block', area: 2400, months: 9, rep: 62 },
-  { id: 'compound', label: 'Compound of twelve villas', area: 4200, months: 14, rep: 80 }
+  { id: 'fitout', label: 'Shop fit-out', area: 180, months: 2, crews: 1 },
+  { id: 'villa', label: 'Villa shell and finish', area: 320, months: 4, crews: 1 },
+  { id: 'office', label: 'Office floor fit-out', area: 900, months: 5, crews: 2 },
+  { id: 'block', label: 'Six-floor apartment block', area: 2400, months: 9, crews: 3 },
+  { id: 'compound', label: 'Compound of twelve villas', area: 4200, months: 14, crews: 4 }
 ];
+
+/* Crews a job takes. Tenders dealt to an older save carry no crews field, so the scope's own figure is the fallback. */
+export function tenderCrews(tender) {
+  const byScope = TENDER_SCOPES.find(sc => sc.id === tender?.scope);
+  return Math.max(1, Number(tender?.crews) || Number(byScope?.crews) || 1);
+}
 
 export function reputationBand(rep) {
   const r = Math.max(0, Math.min(100, Number(rep) || 0));
@@ -582,8 +590,9 @@ export function reputationBand(rep) {
   return 'New and unproven';
 }
 
-/* Three open tenders a month, the biggest the company is allowed to bid for. Deterministic: the same company in the
-   same month sees the same work, so a save reloads to the same board. */
+/* The month's board: every size of job is open to bid for. Deterministic: the same company in the same month sees
+   the same work, so a save reloads to the same board. Nothing is held back by reputation; a job too big for the
+   crews on the books states what it needs instead of hiding. */
 export function rollTenders(S, b) {
   const c = ensureConstruction(S, b);
   const now = S.year * 12 + S.month;
@@ -592,9 +601,7 @@ export function rollTenders(S, b) {
   const market = getMarket(b.country || S.country, S.year, S.city);
   const perSqm = constructionFor(market)?.perSqm || null;
   if (!perSqm) { c.tenders = []; return c.tenders; }
-  const open = TENDER_SCOPES.filter(x => (Number(c.reputation) || 0) >= x.rep);
-  const picks = open.slice(Math.max(0, open.length - 3));
-  c.tenders = picks.map(sc => {
+  c.tenders = TENDER_SCOPES.map(sc => {
     const seed = hashOf(String(b.id) + ':' + now + ':' + sc.id);
     const area = Math.round(sc.area * (0.85 + (seed % 30) / 100));
     return {
@@ -602,7 +609,7 @@ export function rollTenders(S, b) {
       scope: sc.id,
       label: sc.label,
       area,
-      rep: sc.rep,
+      crews: sc.crews,
       months: sc.months,
       price: Math.round(perSqm * area),
       perSqm,
@@ -613,17 +620,41 @@ export function rollTenders(S, b) {
   return c.tenders;
 }
 
-/* What a bid is worth: the chance of winning depends on reputation, the crews the company can put on the job and how
-   far under the asking price it bids. A low bid wins more often and can lose money. */
+/* What a bid is worth: the chance of winning depends on the crews the company can put on the job, how far under the
+   asking price it bids, and a little on reputation. A low bid wins more often and can lose money. Reputation is the
+   smallest term on purpose: it tilts a bid, it never decides whether the company may make one. */
 export function bidOdds(S, b, tender, discount = 0) {
   const c = ensureConstruction(S, b);
   const crews = (c.crews || []).filter(x => !x.projectId).length;
   const rep = Number(c.reputation) || 0;
-  /* a bigger job is harder to win: the scope's own reputation bar and the floor area both count against the odds */
-  const bar = (Number(tender.rep) || 0) / 400;
+  /* a bigger job is harder to win: the floor area counts against the odds */
   const size = Math.min(0.12, (Number(tender.area) || 0) / 3000);
-  const chance = Math.max(0.05, Math.min(0.9, 0.22 + rep / 200 + crews * 0.06 - bar - size - discount * 2.5));
+  const chance = Math.max(0.05, Math.min(0.9, 0.22 + rep / 400 + crews * 0.06 - size - discount * 2.5));
   return { chance, crews };
+}
+
+/* What one job asks for, in the player's own numbers: free crews, working gear for those crews. Null code means the
+   company can bid. Reputation is not one of the requirements and never appears here. */
+export function tenderRequirement(S, b, tender) {
+  const c = ensureConstruction(S, b);
+  const need = tenderCrews(tender);
+  const free = (c.crews || []).filter(x => !x.projectId).length;
+  const gear = gearCoverage(b).crews;
+  const base = siteBase(b);
+  const crews = `${need} free crew${need === 1 ? '' : 's'}`;
+  if (free < need) {
+    return {
+      code: 'crews', met: false, need, free, gear,
+      line: `Needs ${crews}; ${b.name} has ${free}${base.crews === 0 ? ' and works from a home office, which holds none' : ''}. Hire people and form the crew under Site.`
+    };
+  }
+  if (gear < need) {
+    return {
+      code: 'gear', met: false, need, free, gear,
+      line: `Needs working gear for ${need} crew${need === 1 ? '' : 's'}; the yard covers ${gear}. Buy or lease the missing tools and machine under Site.`
+    };
+  }
+  return { code: null, met: true, need, free, gear, line: `Needs ${crews}; ${b.name} has ${free}.` };
 }
 
 export function bidTender(S, b, tenderId, discount = 0) {
@@ -635,6 +666,8 @@ export function bidTender(S, b, tenderId, discount = 0) {
   if (now > tender.closes) return { ok: false, msg: 'The tender has closed.' };
   const free = (c.crews || []).filter(x => !x.projectId);
   if (!free.length) return { ok: false, msg: `${b.name} has no free crew to put on the job, so it cannot bid.` };
+  const requirement = tenderRequirement(S, b, tender);
+  if (!requirement.met) return { ok: false, msg: requirement.line };
   const { chance } = bidOdds(S, b, tender, discount);
   const roll = (hashOf(String(b.id) + ':' + tender.id + ':' + Math.round(discount * 100)) % 10000) / 10000;
   const won = roll < chance;
@@ -940,12 +973,15 @@ export function nextActions(S, b) {
     out.push({ code: 'gear', text: `${crews[gear.crews] ? crews[gear.crews].name : 'A crew'} has no working ${missing}: a crew with neither tools nor a machine cannot be put on a site. A set costs ${money(q.total ?? q.price ?? q.cost ?? 0)}.`, label: `Buy ${missing}`, action: 'cc-gear', type: missing });
   }
   const now = S.year * 12 + S.month;
-  const closing = (c.tenders || []).filter(x => !x.taken && now <= x.closes && x.closes - now <= 1).sort((a, b2) => a.closes - b2.closes)[0];
+  /* only jobs the company can actually crew: a bid on a job that needs four crews is not a next step for a yard
+     with one, so the card never offers one */
+  const biddable = (c.tenders || []).filter(x => !x.taken && now <= x.closes && tenderRequirement(S, b, x).met);
+  const closing = biddable.filter(x => x.closes - now <= 1).sort((a, b2) => a.closes - b2.closes)[0];
   if (free.length && closing) {
     const odds = bidOdds(S, b, closing, 0);
     out.push({ code: 'closing', text: `${closing.label} closes this month: ${money(closing.price)} for ${closing.area} m². ${free[0].name} is free and the chance at asking price is ${Math.round(odds.chance * 100)}%.`, label: `Bid ${money(closing.price)}`, action: 'cc-bid', tender: closing.id, discount: 0 });
   } else if (free.length) {
-    const open = (c.tenders || []).filter(x => !x.taken && now <= x.closes).sort((a, b2) => b2.price - a.price)[0];
+    const open = biddable.slice().sort((a, b2) => b2.price - a.price)[0];
     if (open) {
       const odds = bidOdds(S, b, open, 0);
       out.push({ code: 'idle', text: `${free.length === 1 ? free[0].name : `${free.length} crews`} ${free.length === 1 ? 'is' : 'are'} free and earning nothing while wages run. ${open.label} is open at ${money(open.price)}, ${Math.round(odds.chance * 100)}% at asking price.`, label: `Bid ${money(open.price)}`, action: 'cc-bid', tender: open.id, discount: 0 });
