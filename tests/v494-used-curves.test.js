@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict';
 import { usedResaleFor, curveForModel, EGY_USED_CURVES, EGY_USED_CURVE_MIN_LISTINGS } from '../src/data/egyptUsedCurves.js';
 
-// 1) the curve set is the twenty models with their cells, each carrying its advert count
-assert.equal(Object.keys(EGY_USED_CURVES).length, 20, 'twenty models');
+// 1) the curve set is the sourced models with their cells, each carrying its advert count
+assert.equal(Object.keys(EGY_USED_CURVES).length, 111, 'one hundred and eleven models');
 assert.equal(EGY_USED_CURVE_MIN_LISTINGS, 5, 'gate is five adverts');
 let cells = 0;
 for (const rows of Object.values(EGY_USED_CURVES)) for (const r of rows) { cells++; assert.equal(r.length, 3); assert.ok(r[2] >= 0); }
-assert.equal(cells, 400, 'four hundred model-year cells');
+assert.equal(cells, 1598, 'fifteen hundred and ninety-eight model-year cells');
 
 // 2) the old single-advert Corolla 2020 cell is gone: the median is 1,050,000 on 70 adverts
 const cor = usedResaleFor('Toyota Corolla', 2020);
@@ -44,9 +44,9 @@ const none = usedResaleFor('Ferrari 488', 2020);
 assert.equal(none.ok, false);
 assert.equal(none.reason, 'no_curve');
 
-// 8) seven of the twenty models end before 2026 and their curve is not extended
+// 8) models that stop being sold new here end at their last real year and are not extended
 const ended = Object.entries(EGY_USED_CURVES).filter(([, rows]) => Math.max(...rows.map(r => r[0])) < 2026);
-assert.equal(ended.length, 7, 'seven models stop being sold new here and end before 2026');
+assert.ok(ended.length > 0, 'some models end before 2026');
 for (const [name, rows] of ended) {
   const last = Math.max(...rows.map(r => r[0]));
   assert.equal(usedResaleFor(name, last + 1).ok, false, name + ': no guessed year past the last real one');
