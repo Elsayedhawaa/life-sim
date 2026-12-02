@@ -19,7 +19,7 @@ import {
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
 import { gearBookNow } from '../systems/companyEquipment.js';
-import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, cityLabel, siteMargin, supermarketValuation, mixSeedFor, suspensionCost } from '../systems/propertyDev.js';
+import { suspendedLine, BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, cityLabel, siteMargin, supermarketValuation, mixSeedFor, suspensionCost } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { moraleWord, skillWord } from '../systems/businessRoles.js';
 import { getMarket, saleForDistrict, shopRentFor } from '../data/propertyMarket.js';
@@ -248,7 +248,7 @@ function workCard(S, biz) {
       <div style="display:flex;justify-content:space-between"><strong>${esc(p.name || 'Site')}</strong><span>${pct}%</span></div>
       <div class="bar"><span style="width:${pct}%"></span></div>
       <p class="muted">Your own build · ${p.monthsLeft} month${p.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) + ' on site' : 'no crew on site'}</p>
-      ${p.stalled ? `<p class="text-bad">${esc(p.stalled.reason)}</p>` : ''}
+      ${p.stalled ? `<p class="text-bad">${esc(p.suspended ? suspendedLine(S, p) : p.stalled.reason)}</p>` : ''}
       ${why('Money on this site', `<p>Received ${esc(money(S, biz, p.companyPaid || 0))} · materials ${esc(money(S, biz, p.materialsPaid || 0))}.</p>`)}
     </div>`;
   }).join('');
@@ -700,12 +700,12 @@ function landCard(S, biz) {
     const held = accountBalance(biz);
     const items = c.missed.map(x => `<p class="muted" style="margin:2px 0">${esc(MON[(x.month || 1) - 1])} ${esc(String(x.year))} instalment · <span class="mono">${esc(money(S, biz, x.cash))}</span></p>`).join('');
     return `<div data-suspended="${esc(p.id)}" style="margin:2px 0 6px">
-      <p class="muted" style="margin:2px 0"><strong>Suspended.</strong> The company account cannot pay, so the site is stopped: ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} so far, ${esc(String(p.monthsLeft))} month${p.monthsLeft === 1 ? '' : 's'} of build still to run. To resume: <strong class="mono">${esc(money(S, biz, c.total))}</strong>, and the account holds ${esc(money(S, biz, held))}.</p>
+      <p class="muted" style="margin:2px 0"><strong>Suspended.</strong> The company account cannot pay, so the site is stopped: ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} missed, ${esc(String(p.monthsLeft))} month${p.monthsLeft === 1 ? '' : 's'} of build still to run. To resume: <strong class="mono">${esc(money(S, biz, c.total))}</strong>, and the account holds ${esc(money(S, biz, held))}${held < c.total ? `, still short by ${esc(money(S, biz, c.total - held))}` : `. That covers it: it is taken at the next month's turn`}. Moving money in is never refused; the missed instalments are only taken once the account holds all of it.</p>
       <p class="muted" style="margin:2px 0">No further months are charged while it is suspended. Interest keeps accruing on what is already drawn: <strong class="mono">${esc(money(S, biz, c.accrued))}</strong> so far, an estimate. Nothing is taken from your own cash and nothing is lost.</p>
       <details class="why" data-panel="susp-${esc(p.id)}"><summary class="muted">What resuming takes, in order</summary>
         ${items || '<p class="muted">No instalment has fallen due yet.</p>'}
         <p class="muted" style="margin:2px 0">Interest accrued while suspended · <span class="mono">${esc(money(S, biz, c.accrued))}</span></p>
-        <p class="muted" style="margin:2px 0"><strong>Total to resume</strong> · <span class="mono">${esc(money(S, biz, c.total))}</span>. Move that much in and the missed instalments are taken in this order, then the interest, and the build runs again. The delay is ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} so far.</p>
+        <p class="muted" style="margin:2px 0"><strong>Total to resume</strong> · <span class="mono">${esc(money(S, biz, c.total))}</span>. The missed instalments are taken in this order, then the interest, and the build runs again. The delay is ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} missed. These lines are the instalments only. The build's finance cost for the missed months is not dropped: it is charged in the last months of the build, so the interest above is an extra cost of the delay.</p>
       </details>
     </div>`;
   };
@@ -715,7 +715,7 @@ function landCard(S, biz) {
     const st = p.stalled;
     if (!st || st.code !== 'handover') return '';
     const held = accountBalance(biz);
-    return `<div data-handover="${esc(p.id)}" style="margin:2px 0 6px"><p class="muted" style="margin:2px 0"><strong>Built, waiting on the soft costs.</strong> The build is finished and paid, but the soft costs of <strong class="mono">${esc(money(S, biz, st.amountDue))}</strong> are due before the units can be handed over, and the account holds ${esc(money(S, biz, held))}${held < st.amountDue ? `, ${esc(money(S, biz, st.amountDue - held))} short` : ''}. Nothing was taken. Move that in and the soft costs are paid at the next month's turn and the units land. Nothing is charged while it waits.</p></div>`;
+    return `<div data-handover="${esc(p.id)}" style="margin:2px 0 6px"><p class="muted" style="margin:2px 0"><strong>Built, waiting on the soft costs.</strong> The build is finished and paid, but the soft costs of <strong class="mono">${esc(money(S, biz, st.amountDue))}</strong> are due before the units can be handed over, and the account holds ${esc(money(S, biz, held))}${held < st.amountDue ? `, still short by ${esc(money(S, biz, st.amountDue - held))}. Nothing was taken. The soft costs are paid at the next month's turn once the account holds them, and then the units land` : `. That covers it. Nothing was taken yet: the soft costs are paid at the next month's turn and the units land`}. Nothing else is charged while it waits.</p></div>`;
   };
   const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled && !p.suspended && p.stalled.code !== 'handover' ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>${suspendedHtml(p)}${handoverHtml(p)}`).join('');
 
