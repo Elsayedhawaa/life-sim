@@ -2,8 +2,8 @@
    Every figure it prints is either counted from the business's own staff records (biz.staff, the same records the hire
    and fire actions write) or comes from the supermarket data file with its basis written down:
 
-   - A trading day is two shifts, so one post on the floor is two people. A department with one of its two shifts filled
-     trades half the day, and the share it loses is lost from the floor's takings.
+   - A trading day is one shift: one person per post staffs it for the day. A department with half its people trades
+     half the day, and the share it loses is lost from the floor's takings.
    - A till with no cashier for the shift is shut. The floor trades on the tills that are open.
    - Nothing here invents a penalty: the loss is the share of the floor those shut pieces represent, counted in tills,
      departments and posts, so the card can name it in numbers ("tills 4 of 7 open, short 3 cashiers"). */
@@ -55,7 +55,7 @@ export function supermarketCoverage(biz) {
   });
 
   const tillCover = tillsNeeded ? Math.min(1, (have.cashier || 0) / (tillsNeeded * shifts)) : 1;
-  /* Tills the player can count as open, whole tills with a cashier on both shifts, and the day-share they serve. */
+  /* Tills the player can count as open, whole tills with a cashier, and the day-share they serve. */
   const tillsOpen = Math.min(tillsNeeded, Math.floor((have.cashier || 0) / shifts));
 
   const posts = Object.keys(needByRole).map(role => {
@@ -75,7 +75,9 @@ export function supermarketCoverage(biz) {
   const tradingShare = Math.max(0, Math.min(1, (departmentShare + tillCover) / 2));
 
   const staffNeeded = posts.reduce((n, p) => n + p.need, 0);
-  const staffHave = posts.reduce((n, p) => n + p.have, 0);
+  /* What is actually on the payroll, not what the rota can use: a floor carrying more people than the rota needs must
+     say so, because their wages are real and come off the profit. */
+  const staffHave = Array.isArray(biz?.staff) ? biz.staff.length : 0;
   return {
     level, tier, floorSqm, shifts,
     departments: deptRows, openDepartments, halfDepartments, shutDepartments, closedDepartments: shutDepartments,

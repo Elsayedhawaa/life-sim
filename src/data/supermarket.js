@@ -34,12 +34,14 @@ export const SUPERMARKET_DEPARTMENTS = [
 export const SUPERMARKET_BASIS = {
   departments: 'design: one staffer per open department per shift, one more where the department has a counter',
   tills: 'design: one till per 200 m² of floor, capped at six until self-checkout opens at level 4',
-  shift: 'design: a trading day is two shifts, so a post is two people',
+  shift: 'design: a trading day is one shift, so one person per post; the tills take one cashier each',
   note: 'No measured Egyptian supermarket staffing figure is sourced in this project, so these are stated design figures and the card says so.'
 };
 
-/* A trading day is two shifts, so one post on the floor is two people. This is the single place the shift count lives. */
-export const SHIFTS_PER_DAY = 2;
+/* A trading day is one shift: one person per post staffs the post for the day, and the tills take one cashier each.
+   The rota this produces is the one that fits inside the sourced margin (see supermarketStaff.js). This is the single
+   place the shift count lives. */
+export const SHIFTS_PER_DAY = 1;
 
 export function tierForLevel(level) {
   const n = Math.max(1, Math.min(SUPERMARKET_TIERS.length, Number(level) || 1));

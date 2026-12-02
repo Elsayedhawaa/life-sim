@@ -22,26 +22,26 @@ test('filling every post for both shifts opens every department and every till',
   assert.equal(cov.shortByRole.length, 0);
 });
 
-test('one shift of staff trades half a day, not a full one', () => {
+test('a rota half the size trades half the floor', () => {
   const posts = postsForLevel(3, 800);
   const staff = [];
-  for (const p of posts) for (let i = 0; i < p.count; i++) staff.push({ role: p.role });
+  for (const p of posts) for (let i = 0; i < Math.floor(p.count / 2); i++) staff.push({ role: p.role });
   const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff });
   assert.ok(cov.tradingShare > 0 && cov.tradingShare < 1, `share ${cov.tradingShare}`);
-  assert.equal(cov.halfDepartments, departmentsForLevel(3).length);
+  assert.ok(cov.staffHave < cov.staffNeeded);
 });
 
 test('short cashiers shut tills and the line names the number', () => {
   const posts = postsForLevel(3, 800);
-  const cashierPost = posts.find(p => p.role === 'cashier');
   const staff = [];
   for (const p of posts) {
-    const n = p.role === 'cashier' ? Math.max(0, p.count * SHIFTS_PER_DAY - 2) : p.count * SHIFTS_PER_DAY;
+    const n = p.role === 'cashier' ? 2 : p.count * SHIFTS_PER_DAY;
     for (let i = 0; i < n; i++) staff.push({ role: p.role });
   }
   const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff });
-  assert.equal(cov.tillsShut, 1, `tills ${cov.tillsOpen} of ${cov.tillsNeeded}, needed ${cashierPost.count * SHIFTS_PER_DAY} cashiers`);
-  assert.match(supermarketCoverageLine(cov), /short 2 cashiers/);
+  assert.equal(cov.tillsOpen, 2, `tills ${cov.tillsOpen} of ${cov.tillsNeeded}`);
+  assert.equal(cov.tillsShut, cov.tillsNeeded - 2);
+  assert.match(supermarketCoverageLine(cov), new RegExp(`short ${cov.tillsNeeded - 2} cashiers?`));
 });
 
 test('the ladder grows departments and tills', () => {

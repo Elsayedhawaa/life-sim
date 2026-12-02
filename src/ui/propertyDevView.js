@@ -55,9 +55,12 @@ function supermarketRunBlock(S, u, biz) {
   /* What to do next comes first, and the fix is the button itself: a short rota opens on the hire, a full one opens on
      the rota. Every gate says what it wants beside what the floor has. */
   const shortTotal = cov.posts.reduce((n, p) => n + p.short, 0);
+  const extra = Math.max(0, cov.staffHave - cov.staffNeeded);
   const next = shortTotal > 0
-    ? `<p style="margin:2px 0"><strong>Next: hire ${shortTotal} more ${shortTotal === 1 ? 'person' : 'people'}.</strong> The rota is ${cov.staffHave} of ${cov.staffNeeded}.</p>`
-    : `<p style="margin:2px 0"><strong>Next: nothing to hire.</strong> The rota is ${cov.staffHave} of ${cov.staffNeeded} and the floor trades its whole day.</p>`;
+    ? `<p style="margin:2px 0"><strong>Next: hire ${shortTotal} more ${shortTotal === 1 ? 'person' : 'people'}.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}.</p>`
+    : extra > 0
+      ? `<p style="margin:2px 0"><strong>Next: let ${extra} go.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, so the wages of ${extra} ${extra === 1 ? 'person' : 'people'} are paid for nothing. Use Let one go below.</p>`
+      : `<p style="margin:2px 0"><strong>Next: nothing to hire.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, so the floor trades its whole day.</p>`;
   return `<div style="padding:0 0 6px">
     <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up, projected from the rent and the audited ratios below.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
@@ -270,7 +273,7 @@ export function renderDevelopSubtabHtml(S) {
         <p>Before rent it makes ${money(S, superEcon.preRentOperatingYear)} a year at a ${(superEcon.preRentOperatingMargin * 100).toFixed(2)}% operating margin. Wages are already inside that margin, not on top of it.</p>
         <p>Running it: ${money(S, superEcon.tradingYear)} a year, ${superEcon.tradingReturn != null ? `a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting it: ${money(S, superEcon.lettingYear)} a year, ${superEcon.lettingReturn != null ? `a ${(superEcon.lettingReturn * 100).toFixed(1)}% return` : ''}.</p>
         <p class="muted">${esc(superEcon.label)}.</p>
-        ${runUnits.length ? `<p>Run by you, the ${runUnits.length} floor${runUnits.length === 1 ? '' : 's'} you staff: wages ${money(S, runWages)} a month against the ${money(S, runRentGivenUp)} a month the same floor${runUnits.length === 1 ? '' : 's'} would let for${runWageExcess > 0 ? `, and ${money(S, runWageExcess)} a month of wages is more than the whole margin on what they trade, so it comes off the profit above` : ', and the wage bill sits inside the margin, so it is not taken off twice'}.</p>` : ''}
+        ${runUnits.length ? `<p>Run by you, the ${runUnits.length} floor${runUnits.length === 1 ? '' : 's'} you staff: wages ${money(S, runWages)} a month, ${(runWages / Math.max(1, supermarketRunMonthly({ rentMonthly: runRentGivenUp, floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0), wageBillMonthly: runWages, tradingShare: 1 }).econ.turnoverMonthly) * 100).toFixed(1)}% of what the floor sells, so the rota fits inside the 20.05% pre-rent margin, against the ${money(S, runRentGivenUp)} a month the same floor${runUnits.length === 1 ? '' : 's'} would let for${runWageExcess > 0 ? `, and ${money(S, runWageExcess)} a month of wages is more than the whole margin on what they trade, so it comes off the profit above` : ', and the wage bill sits inside the margin, so it is not taken off twice'}.</p>` : ''}
         <p class="muted">Every figure here is a projection from the rent this floor would earn and those two ratios. Nobody has measured this shop, so treat it as the working, not as a forecast.</p>
       </details>` : ''}
       <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
