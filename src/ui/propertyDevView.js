@@ -7,7 +7,7 @@ import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landP
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
-import { gearWorking, gearLine } from '../systems/supermarketGear.js';
+import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
 
 function esc(str) {
@@ -56,11 +56,23 @@ function supermarketRunBlock(S, u, biz) {
      equipment model's own 15% of a new lot. */
   const gear = gearWorking(biz);
   const gearRows = gear.rows.map(r => {
-    const lot = r.lots.find(l => !l.repaired) || r.lots[0];
+    /* The lot the buttons act on: the one that has failed, else the weakest, so a tap always has a target. */
     const serviceable = r.lots.filter(l => l.failed || l.repairDue || (Number(l.condition) || 0) < 85);
-    return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">
-      <span>${esc(r.label)} · ${r.working} of ${r.needed} working · ${r.condition}% condition</span>
-      ${serviceable.length ? `<button class="btn btn-sm" data-action="dev-repair-gear" data-id="${esc(u.id)}" data-lot="${esc(serviceable[0].id)}">Service</button>` : ''}
+    const target = serviceable[0] || [...r.lots].sort((a, b) => (Number(a.condition) || 0) - (Number(b.condition) || 0))[0];
+    const quotes = target ? replaceQuotes(biz, target) : [];
+    const replaceRow = serviceable.length && target && !target.replacement
+      ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px">
+          ${quotes.map(q => `<button class="btn btn-sm" data-action="dev-replace-gear" data-id="${esc(u.id)}" data-lot="${esc(target.id)}" data-tier="${esc(q.tierId)}">Replace · ${esc(q.name)} ${money(S, q.cost)}</button>`).join('')}
+        </div>`
+      : target && target.replacement
+        ? `<p class="muted" style="margin:2px 0 4px">New lot ordered, arrives in ${Math.max(0, target.replacement.due - (S.year * 12 + S.month))} month${Math.max(0, target.replacement.due - (S.year * 12 + S.month)) === 1 ? '' : 's'}.</p>`
+        : '';
+    return `<div style="padding:2px 0">
+      <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
+        <span>${esc(r.label)} · ${r.working} of ${r.needed} working · ${r.condition}% condition</span>
+        ${serviceable.length ? `<button class="btn btn-sm" data-action="dev-repair-gear" data-id="${esc(u.id)}" data-lot="${esc(serviceable[0].id)}">Service</button>` : ''}
+      </div>
+      ${replaceRow}
     </div>`;
   }).join('');
   const hires = cov.posts.filter(p => p.short > 0).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country))}/mo</button>`).join('');

@@ -90,6 +90,28 @@ export function gearLine(biz) {
   return g.rows.map(r => `${r.short} ${r.working} of ${r.needed}`).join(' · ');
 }
 
+/* Replace one lot with a new one on the company equipment card's own three tiers, paid from the same cash, arriving in
+   two months. The old lot keeps working (or stays down) until the new one lands, exactly as the company card does it. */
+export function replaceGearLot(S, biz, lotId, tierId, pay) {
+  const lot = (biz?.equipment?.lots || []).find(l => l.id === lotId);
+  if (!lot) return { ok: false, msg: 'That gear is not on this floor.' };
+  if (lot.replacement) return { ok: false, msg: 'A replacement for this lot is already on order.' };
+  const q = equipmentQuote(Number(biz.gearBase) || 0, lot.type, tierId, lot.quantity);
+  if (!q) return { ok: false, msg: 'Choose a listed tier: refurbished, standard or durable.' };
+  const res = pay(q.cost, `New ${(GEAR_KINDS[lot.type] || {}).label || lot.type} at ${biz.name}`);
+  if (!res.ok) return res;
+  lot.replacement = { ...q, due: S.year * 12 + S.month + 2 };
+  return { ok: true, msg: `Replacement ordered for ${q.cost}. It arrives in two months; until then the old lot stays as it is.`, cost: q.cost, due: lot.replacement.due };
+}
+
+/* What each tier would cost to replace one lot, for the card. */
+export function replaceQuotes(biz, lot) {
+  return ['used', 'standard', 'premium'].map(tierId => {
+    const q = equipmentQuote(Number(biz.gearBase) || 0, lot.type, tierId, lot.quantity);
+    return q ? { tierId, name: tierId === 'used' ? 'Refurbished' : tierId === 'premium' ? 'Durable' : 'Standard', cost: q.cost } : null;
+  }).filter(Boolean);
+}
+
 /* Repair one lot at 15% of what a new one costs, the same rate the equipment model charges everywhere else. */
 export function repairGearLot(S, biz, lotId, pay) {
   const lot = (biz?.equipment?.lots || []).find(l => l.id === lotId);

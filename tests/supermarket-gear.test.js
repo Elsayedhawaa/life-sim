@@ -63,3 +63,37 @@ test('gear above 85% is refused a service with the number', () => {
   assert.equal(res.ok, false);
   assert.match(res.msg, /100%/);
 });
+
+import { replaceGearLot, replaceQuotes } from '../src/systems/supermarketGear.js';
+
+test('a dead lot can be replaced on the company tiers, arrives in two months and lifts the trading share', () => {
+  const { S, unit } = save();
+  const biz = unit.business;
+  const lot = biz.equipment.lots.find(l => l.type === 'machine');
+  lot.failed = true;
+  const before = gearWorking(biz).factor;
+  assert.ok(before < 1);
+  const quotes = replaceQuotes(biz, lot);
+  assert.equal(quotes.length, 3, 'three tiers like the company card');
+  let paid = 0;
+  const res = replaceGearLot(S, biz, lot.id, 'standard', (cost) => { paid = cost; return { ok: true }; });
+  assert.ok(res.ok, res.msg);
+  assert.equal(paid, quotes.find(q => q.tierId === 'standard').cost);
+  assert.ok(lot.replacement && lot.replacement.due === S.year * 12 + S.month + 2);
+  /* the old lot is still down until the new one lands */
+  assert.equal(gearWorking(biz).factor, before);
+  tickSupermarketGear(biz, lot.replacement.due);
+  assert.equal(lot.failed, false);
+  assert.equal(lot.replacement, null);
+  assert.equal(gearWorking(biz).factor, 1);
+});
+
+test('replacement is refused when one is already on order, with the reason', () => {
+  const { S, unit } = save();
+  const biz = unit.business;
+  const lot = biz.equipment.lots[0];
+  replaceGearLot(S, biz, lot.id, 'standard', () => ({ ok: true }));
+  const again = replaceGearLot(S, biz, lot.id, 'standard', () => ({ ok: true }));
+  assert.equal(again.ok, false);
+  assert.match(again.msg, /already on order/);
+});

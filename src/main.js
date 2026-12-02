@@ -313,7 +313,7 @@ import {
 } from './systems/completeLifeSystems.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS } from './systems/propertyDev.js';
 import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket } from './systems/supermarketBusiness.js';
-import { repairGearLot } from './systems/supermarketGear.js';
+import { repairGearLot, replaceGearLot } from './systems/supermarketGear.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
@@ -2272,6 +2272,16 @@ if (typeof document !== 'undefined') {
       if (!unit || !unit.business) { handleActionResult({ ok: false, msg: 'You do not run this floor.' }); return; }
       handleActionResult(repairGearLot(S, unit.business, btn.dataset.lot || '', (cost, label) => {
         if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the service (${cost}).` };
+        walletMove(S, -cost, label, 'business');
+        return { ok: true };
+      }));
+      return;
+    }
+    if (action === 'dev-replace-gear') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      if (!unit || !unit.business) { handleActionResult({ ok: false, msg: 'You do not run this floor.' }); return; }
+      handleActionResult(replaceGearLot(S, unit.business, btn.dataset.lot || '', btn.dataset.tier || 'standard', (cost, label) => {
+        if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the replacement (${cost}).` };
         walletMove(S, -cost, label, 'business');
         return { ok: true };
       }));
