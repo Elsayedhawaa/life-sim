@@ -1248,7 +1248,7 @@ export const MARGIN_TABLE = [
   "marginPct": 48
  },
  {
-  "case": "Alexandria, Smouha (45,200 apartments)",
+  "case": "Alexandria, Smouha villa street (87,719 land) against Smouha apartments (45,200): two different markets, not a buildable project, so no margin is shown",
   "sale": 45200,
   "build": 10500,
   "landPerBuildable": 17544,
@@ -1317,7 +1317,7 @@ export const FLOORS_SENSITIVITY = [
   }
  },
  {
-  "case": "Alexandria Smouha",
+  "case": "Alexandria Smouha villa street (not a buildable project, no margin shown)",
   "floors": {
    "3": -68,
    "5": -19,
@@ -1546,7 +1546,9 @@ export function marginForDistrict(name, floors, grade = 'mid', salePerSqm = null
 export function apartmentsAllowed(name, maxFloors = 12) {
   const sale = ordinarySaleFor(name);
   const land = bestLandRow(name);
-  if (!sale || !land) return { allowed: false, reason: 'no sourced sale price or land price for this district' };
+  if (!sale && !land) return { allowed: false, reason: 'the sheet has neither a sourced flat sale price nor a sourced land price for this district' };
+  if (!sale) return { allowed: false, reason: 'the flat sale price is the missing input: land is sourced at ' + Math.round(landPriceOf(land)).toLocaleString('en-US') + ' a plot m², but no sourced street sale price for flats exists for this district' };
+  if (!land) return { allowed: false, reason: 'the land price is the missing input: flats sell at a sourced ' + Math.round(sale.perSqm).toLocaleString('en-US') + ' a m², but no sourced land price exists for this district' };
   let bestMargin = -Infinity, bestFloor = null;
   for (let f = 1; f <= maxFloors; f++) {
     const m = marginForDistrict(name, f, 'economy');

@@ -3,7 +3,7 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, cityForDistrict, typicalLandForCity, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
+import { getMarket, cityForDistrict, typicalLandForCity, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
@@ -66,6 +66,27 @@ export function buildCostTotal(market, sizeSqm, floors, district = null, country
   return Math.round(c.perSqm * sizeSqm * floors);
 }
 
+/* v510 ONE BASIS FOR A DEVELOP PLOT. In Egypt a plot is bought in a district, and the district is stored on the plot, so
+   the land, the build and the sale that the card, the margin and the finished building read all come from that district's
+   own rows. A city-wide plot would be priced on a plot figure and sold on a compound index, which are two products. */
+export function developDistricts(S, city) {
+  if ((S && S.country) !== 'egy') return [];
+  const want = cityId(city || S.city || '');
+  return districtLandOffers('egy', S.year).filter(o => !o.premium && cityId(cityForDistrict(o.district, 'egy', S.year) || '') === want);
+}
+
+/* What the form describes for one district: the plot's price, the margin it gives, or the refusal in words. */
+export function developDistrictQuote(S, district, sizeSqm, floors) {
+  const o = developDistricts(S, S.city).find(x => x.district === district);
+  if (!o) return null;
+  const size = Number(sizeSqm) || 0, n = Number(floors) || 0;
+  const price = plotPriceFor(district, size, S.country, S.year)?.total ?? null;
+  const city = S.city;
+  const blocker = buildKindBlocker(district, 'apartments', n, S.country, S.year, o.perPlotSqm, city);
+  const m = blocker ? null : siteMargin({ district, sizeSqm: size, floors: n, country: S.country, era: S.year, landPerSqm: o.perPlotSqm }, getMarket(S.country, S.year, city), n, 'apartments');
+  return { offer: o, perPlotSqm: o.perPlotSqm, price, blocker, margin: m && m.marginPct != null ? m : null };
+}
+
 /* v498 THE BUILD KINDS THE PLAYER CHOOSES. Each kind is priced on the sourced all-in build band for its grade, from
    the publisher's sheet: apartments and mixed on the mid residential band, offices and shops on the office band, and a
    mall on nothing, because no dated Egyptian mall construction cost is sourced. A kind with no sourced cost is refused
@@ -125,7 +146,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        saying "no land price" about a district that has one is the kind of sentence that makes a card untrustworthy. */
     const sale = saleForDistrict(districtName, country, era);
     const land = landFor(districtName, country, era);
-    if (!sale) return `No published street sale price for flats in ${where} yet, so a flat build cannot be priced here. The land price is on the row above; the sale side is what is missing.`;
+    if (!sale) return `No published street sale price for flats in ${where} yet, so a flat build cannot be priced here. Land is sourced at ${Math.round(land.perPlotSqm).toLocaleString('en-US')} a plot m²; the missing input is the flat sale price.`;
     if (!land) return `No sourced land price for ${where}, so a build there cannot be priced.`;
     /* v498 LAND AND SALE FROM THE SAME MARKET. The district's apartment sale describes ordinary-street flats. A plot
        whose land is one listing, a villa street, is a different market: pairing its land with the ordinary
@@ -265,7 +286,7 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     build: build || null,
     /* the residential index is a fallback for flats only; an office or a shop with no sourced sale is refused rather
        than valued on the flat price */
-    salePerSqm: sale ? sale.perSqm : ((kindId === 'apartments' || kindId === 'mixed') && market ? market.newBuildPricePerSqm : null),
+    salePerSqm: sale ? sale.perSqm : ((kindId === 'apartments' || kindId === 'mixed') && !district && market ? market.newBuildPricePerSqm : null),
     sale: sale || null,
     saleFromDistrict: !!sale,
     saleSource: sale ? (sale.basis || '') : '',
@@ -338,7 +359,7 @@ export function districtLandOffers(country = 'egy', era = 2026) {
     for (const other of (land.otherRows || [])) {
       const detail = String(other.place || '').split(',').map(x => x.trim()).filter(Boolean);
       rows.push({
-        id: 'd_' + rows.length, district: name, place: other.place || name, short: detail[detail.length - 1] || name, cityName: detail[0] || '', sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
+        id: 'd_' + rows.length, district: name, place: other.place || name, short: detail.slice(1).join(', ') || name, cityName: detail[0] || '', sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
         perPlotSqm: other.perPlotSqm, high: other.high, basis: other.basis, source: other.source, date: other.date, listings: other.listings,
         premium: true, price: Math.round(Number(other.perPlotSqm) * STANDARD_PLOT.sizeSqm)
       });
@@ -389,7 +410,7 @@ function scaleUnitMoney(value, u, year) {
   const f = wageFactor(country, to) / wageFactor(country, from);
   return Math.round(base * f);
 }
-export function buyPlot(S, { country, era, city, sizeSqm, floors, district = null, perPlotSqm = null }) {
+export function buyPlot(S, { country, era, city, sizeSqm, floors, district = null, perPlotSqm = null, kind = null }) {
   ensurePropertyDev(S);
   /* the slice keeps building in the player's own country: a cross-border buy would need an exchange rate and a
      second cash book, so it refuses in words instead of charging one currency's price against another's cash */
@@ -406,6 +427,11 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
   }
   /* v498: a district buy is priced from the publisher's sheet for that district, one price per plot. A plot with no
      district keeps the market's own land figure, which is the older path. */
+  /* a plot bought for a kind of building is refused in words when that kind cannot be put up on it, before any money moves */
+  if (district && kind) {
+    const why = buildKindBlocker(district, kind, floors, country, era, perPlotSqm, city);
+    if (why) return { ok: false, msg: why };
+  }
   const cost = district ? plotPriceFor(district, sizeSqm, country, era)?.total : plotPrice(market, sizeSqm);
   if (district && cost == null) return { ok: false, msg: 'That district has no sourced land price, so a plot there cannot be priced.' };
   if (cost == null) {

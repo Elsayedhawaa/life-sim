@@ -15,10 +15,10 @@ assert.ok(egy.newBuildPricePerSqm < egy.resalePricePerSqm, 'new build sits below
 assert.equal(egy.fromCity, true);
 assert.equal(egy.verifiedRent, true, 'Alexandria rent was checked against listings');
 /* one path that proves the country block and the city both carry what a build needs */
-assert.equal(egy.constructionCostPerSqm, 15000, 'city lookup carries the measured construction cost');
+assert.equal(egy.constructionCostPerSqm, 9850, 'city lookup carries the measured construction cost');
 assert.ok(egy.referenceUnit && egy.referenceUnit.rentPerMonth > 0, 'city lookup carries a reference unit');
 const fallback = getMarket('egy', 2026);
-assert.equal(fallback.constructionCostPerSqm, 15000);
+assert.equal(fallback.constructionCostPerSqm, 9850);
 assert.ok(fallback.referenceUnit && fallback.referenceUnit.rentPerMonth > 0, 'country fallback can rent');
 assert.equal(fallback.fromCity, false);
 /* every country in the table carries construction cost, HOA and a reference unit */
@@ -83,10 +83,10 @@ for (const m of Object.values(PROPERTY_MARKET)) for (const c of Object.values(m.
 /* construction cost belongs to the place: the city carries its own figure, band and source */
 {
   const c = constructionFor(egy);
-  assert.equal(c.perSqm, 15000, 'Alexandria carries the construction cost on the city block');
+  assert.equal(c.perSqm, 9850, 'Alexandria carries the construction cost on the city block');
   assert.equal(c.fromCity, true);
   assert.ok(c.range && c.range.low < c.range.high, 'the city carries its construction band');
-  assert.ok(/egy_cc/.test(c.source), 'and the sheet row it came from');
+  assert.ok(/varnda.com, 26 Nov 2026/.test(c.source), 'and the sheet row it came from');
   const tok = constructionFor(getMarket('jpn', 2026, 'tokyo'));
   assert.equal(tok.perSqm, 391434, 'Tokyo carries its own construction cost');
   assert.equal(constructionFor({ currency: 'X' }), null, 'a market with no construction figure has none');

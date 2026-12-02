@@ -85,8 +85,8 @@ export const PROPERTY_MARKET = {
            a buyer of a new unit earns yieldOnNewBuildPct on the new-build price. New build sits BELOW resale here
            because the two describe different districts: 30,300 is the standard-district new build, 38,462 the
            resale average, and Smouha's new build is 45,200. */
-        constructionCostPerSqm: 15000, constructionRange: { low: 12000, high: 18000 },
-        constructionSource: 'reviewer: Egypt apartment construction 15,000 per sqm, band 12,000-18,000 (egy_cc), carried on the city because the sheet measures no city separately',
+        constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 },
+        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid residential 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
         resalePricePerSqm: 38462, rentalYieldPct: 4.73,
         yieldOnNewBuildPct: 6.01, verifiedRent: true,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 22750 },
@@ -103,8 +103,8 @@ export const PROPERTY_MARKET = {
       },
       new_cairo: {
         landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 67600,
-        constructionCostPerSqm: 15000, constructionRange: { low: 12000, high: 18000 },
-        constructionSource: 'reviewer: Egypt apartment construction 15,000 per sqm, band 12,000-18,000 (egy_cc), carried on the city because the sheet measures no city separately',
+        constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 },
+        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid residential 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
         resalePricePerSqm: null, rentalYieldPct: null, yieldOnNewBuildPct: null,
         /* the 20,176 land figure is the New Cairo listing median, and 67,600 is the Cairo/New Cairo new build; the rent is the
            Cairo-derived figure, unverified, and is carried here because the sheet measures no New Cairo rent */
@@ -118,8 +118,8 @@ export const PROPERTY_MARKET = {
       },
       cairo: {
         landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 67600,
-        constructionCostPerSqm: 15000, constructionRange: { low: 12000, high: 18000 },
-        constructionSource: 'reviewer: Egypt apartment construction 15,000 per sqm, band 12,000-18,000 (egy_cc), carried on the city because the sheet measures no city separately',
+        constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 },
+        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid residential 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
         resalePricePerSqm: 26667, rentalYieldPct: 7.99, yieldOnNewBuildPct: 3.15, verifiedRent: false,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 },
         officeSalePerSqm: 158100, officeRentPerSqm: 1200,
@@ -131,7 +131,7 @@ export const PROPERTY_MARKET = {
       }
     },
     country: {
-      constructionCostPerSqm: 15000, constructionRange: { low: 12000, high: 18000 }, officeCostPerSqm: 16200,
+      constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 }, officeCostPerSqm: 16200,
       countryUnitSizeSqm: 150,
       salePricePerSqm: 39491, newBuildPricePerSqm: 39491, grossYieldPct: 4.94,
       referenceUnit: { sizeSqm: 150, rentPerMonth: 24644 }, verifiedRent: false,
@@ -399,13 +399,8 @@ export function saleForDistrict(districtName, country = 'egy', era = 2026) {
   return { ...row, anchorPerSqm: row.perSqm, perSqm: Math.round(row.perSqm * f), low: row.low ? Math.round(row.low * f) : row.low, high: row.high ? Math.round(row.high * f) : row.high, era, indexRatio: f };
 }
 
-export function developMargin(districtName, floors, grade = 'mid', country = 'egy', era = 2026) {
-  const m = marginForDistrict(districtName, floors, grade);
-  if (!m) return null;
-  const f = eraFactor(country, era);
-  const sc = v => Math.round(v * f);
-  return { ...m, era, indexRatio: f, salePerSqm: sc(m.salePerSqm), buildPerSqm: sc(m.buildPerSqm), landPerBuildable: sc(m.landPerBuildable), revenuePerGross: sc(m.revenuePerGross), soft: sc(m.soft), finance: sc(m.finance), totalCost: sc(m.totalCost) };
-}
+/* developMargin lived here as a second margin path that ignored the use's own sale and the plot's own land. It is gone:
+   siteMargin (propertyDev.js) is the one margin, reading land, build and sale from siteFigures. */
 
 export function apartmentsAllowedIn(districtName, maxFloors = 12) {
   return apartmentsAllowed(districtName, maxFloors);

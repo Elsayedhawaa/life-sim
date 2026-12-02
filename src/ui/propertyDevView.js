@@ -3,7 +3,7 @@
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
-import { ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow } from '../systems/propertyDev.js';
+import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -25,7 +25,18 @@ const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '�
 
 /* The one sentence that quotes a price for the plot the form currently describes. The form and the buy action both
    read it, so the number on screen is the number that will leave the account. */
-export function devQuoteText(S, market, sizeSqm, floors) {
+export function devQuoteText(S, market, sizeSqm, floors, district = null) {
+  /* a plot bought in a district is quoted on that district's own land row, and its margin on that district's own street
+     sale: the same three figures the project will be charged and the finished building will be valued on */
+  if (district) {
+    const q = developDistrictQuote(S, district, sizeSqm, floors);
+    if (q) {
+      const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + (q.offer.listings || 1) + ' listing' + ((q.offer.listings || 1) === 1 ? '' : 's') + ', asking).';
+      if (q.blocker) return head + ' Not offered: ' + q.blocker;
+      if (q.margin) return head + ' Margin ' + q.margin.marginPct + '% on the district street sale of ' + money(S, Math.round(q.margin.salePerSqm)) + ' a m² (asking; soft costs and finance modelled).';
+      return head;
+    }
+  }
   const price = market ? plotPrice(market, sizeSqm) : null;
   const buildable = (sizeSqm * floors).toLocaleString('en-US');
   /* v498 — past the last sourced year every figure is the 2026 asking price in this year's money, by the general price
@@ -244,6 +255,9 @@ export function renderDevelopSubtabHtml(S) {
   const construction = market ? (grade || constructionFor(market)) : null;
 
   /* Three ways this card can read: a price, a market that refuses in words, or no land figure at all. */
+  const districts = developDistricts(S, city);
+  const pickD = districts.find(d => d.district === form.district) || districts.find(d => !developDistrictQuote(S, d.district, size, floors).blocker) || districts[0] || null;
+  const dq = pickD ? developDistrictQuote(S, pickD.district, size, floors) : null;
   let buy;
   if (market && market.buildRefused) {
     buy = `<div class="card"><h3>Build in ${esc(getCountry(S.country).name)}</h3><p class="muted">${esc(market.buildRefused)}</p></div>`;
@@ -262,6 +276,19 @@ export function renderDevelopSubtabHtml(S) {
       </div>`;
   } else if (market && !construction) {
     buy = `<div class="card"><h3>Build in ${esc(cityLabel(city))}</h3><p class="muted">No construction cost for ${esc(cityLabel(city))} yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.</p></div>`;
+  } else if (market && pickD) {
+    buy = `<div class="card">
+        <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
+        <label class="muted">District <select id="dev-district" style="max-width:100%">${districts.map(d => `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)} · ${esc(String(d.perPlotSqm))}/m²</option>`).join('')}</select></label>
+        <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
+        <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
+          <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
+          <button class="btn btn-primary btn-sm" id="dev-buy-btn" data-action="dev-buy-plot" ${dq && dq.blocker ? 'disabled' : ''}>Buy plot</button>
+        </div>
+        <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm (band ${money(S, (construction.range || construction).low)} to ${money(S, (construction.range || construction).high)}), paid 10% on start and the rest in monthly instalments.</p>
+        <details class="why"><summary class="muted">Where the land, build and sale figures come from</summary><p class="muted">The land is the district's own asking row, charged once per plot m². The sale is that district's published street asks, the same figure the finished building is valued on. The build is the Egypt-wide mid band, ${esc(construction.source || '')}</p></details>
+      </div>`;
   } else if (market) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>

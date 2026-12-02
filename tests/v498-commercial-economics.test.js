@@ -1,10 +1,11 @@
 /* v498 COMMERCIAL BY DISTRICT. Each build type is priced from its own sheet: no use borrows another's build cost or
    finished value, every figure says where it came from, and a district with nothing sourced returns null so the build
    refuses instead of inventing a number. */
+import { siteMargin } from '../src/systems/propertyDev.js';
 import {
   COMMERCIAL_MARKET, BUILD_COST_BY_TYPE, DEVELOPMENT_MEASURES, DISTRICTS,
   commercialFor, buildCostFor, finishedValuePerSqm, getMarket,
-  districtFor, yieldFor, landFor, plotPriceFor, mallRentFor, mallValuePerSqm, plotChoices, saleForDistrict, developMargin, apartmentsAllowedIn
+  districtFor, yieldFor, landFor, plotPriceFor, mallRentFor, mallValuePerSqm, plotChoices, saleForDistrict, apartmentsAllowedIn
 } from '../src/data/propertyMarket.js';
 
 let fail = 0;
@@ -93,16 +94,17 @@ ok(landFor('') === null, 'a city-wide land price must not exist without a distri
 const ncSale = saleForDistrict('New Cairo');
 ok(ncSale && ncSale.perSqm === 35100, 'the New Cairo street median is 35,100');
 ok(/street/.test(ncSale.basis), 'the street median must say it is derived from street asks');
-const nc8 = developMargin('New Cairo', 8);
+const developMargin = (d, n) => siteMargin({ district: d, sizeSqm: 600, floors: n, country: 'egy', era: 2026 }, getMarket('egy', 2026, 'cairo'), n, 'apartments');
+const nc8 = developMargin('New Cairo / Fifth Settlement', 8);
 ok(nc8 && nc8.marginPct > 20 && nc8.marginPct < 40, `New Cairo at 8 floors returns ${nc8 && nc8.marginPct}%, expected 20 to 40`);
 ok(nc8.assumptions.softPctOfRevenue === 0.08 && nc8.assumptions.financeRatePct === 22 && nc8.assumptions.months === 30, 'the soft cost and finance assumptions are not exposed');
-const nc3 = developMargin('New Cairo', 3);
+const nc3 = developMargin('New Cairo / Fifth Settlement', 3);
 ok(nc3.marginPct < nc8.marginPct, 'floors must move the margin');
 const miami = apartmentsAllowedIn('Miami');
 ok(miami.allowed === false, 'Miami must refuse apartments: land 95,000 a plot sqm against 19,950 apartments');
 ok(typeof miami.reason === 'string' && miami.reason.length > 10, 'a refusal must say why');
 ok(apartmentsAllowedIn('Smouha').allowed === true, 'Smouha apartments must be allowed');
-ok(developMargin('Atlantis', 5) === null, 'a district with no sourced sale price must not produce a margin');
+ok(developMargin('Atlantis', 5).marginPct === null, 'a district with no sourced sale price must not produce a margin');
 const choices = plotChoices();
 ok(choices.length >= 15, `the plot list has ${choices.length} districts, expected at least 15`);
 ok(choices[0].perPlotSqm <= 2000, 'the cheapest plot must be a real cheap district');
