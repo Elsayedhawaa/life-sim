@@ -19,6 +19,11 @@ export function devResourceFeeFor(engineCc, priceLocal, modelYear, year) {
   const cc = Number(engineCc) || 1600;
   const band = EGY_DEV_RESOURCE_BANDS.find(b => cc <= b.maxCc) || EGY_DEV_RESOURCE_BANDS[EGY_DEV_RESOURCE_BANDS.length - 1];
   const age = Math.max(0, Number(year) - Number(modelYear || year));
+  /* the top band is charged as a share of the price, so without a recorded price there is no figure: the floor is not a
+     substitute for it, and charging the floor would quietly under-charge a 2,500 cc car by tens of thousands. */
+  if (Number.isFinite(band.pctOfPrice) && !(Number(priceLocal) > 0)) {
+    return { amount: null, source: 'published', note: 'Charged as a share of the price, and the price this car was bought for is not recorded' };
+  }
   let base = Number.isFinite(band.pctOfPrice) ? Math.round((Number(priceLocal) || 0) * band.pctOfPrice) : band.fee;
   if (band.reducePerYear) base = Math.max(band.floor, Math.round(base * Math.max(0, 1 - band.reducePerYear * age)));
   const halved = age >= OLD_CAR_YEARS;

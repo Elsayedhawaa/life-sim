@@ -1,5 +1,5 @@
 import { carResaleLocal } from './carResale.js';
-import { engineCcFor } from '../data/carEngineCc.js';
+import { engineCcForCar } from '../data/carEngineCc.js';
 import { registrationRenewalFor } from '../data/egyptCarFees.js';
 import { plateFor } from '../ui/carDocuments.js';
 import { lenderCreditScore } from './familyName.js';
@@ -2431,7 +2431,7 @@ export function renewCarRegistration(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
   if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Registration charges are only sourced for Egypt.' };
-  const ccRow = engineCcFor(car.id);
+  const ccRow = engineCcForCar(car);
   if (!ccRow) return { ok: false, msg: `No Egyptian engine figure for the ${car.name}, so the registration charge cannot be worked out.` };
   const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
   if (!renewal.complete || renewal.total == null) return { ok: false, msg: 'One registration layer has no published figure for this car, so it cannot be charged.' };

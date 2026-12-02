@@ -2,8 +2,8 @@
    The plate is stored on the car when it is first registered and travels with the car: it is not regenerated on
    every render, and a car sold on keeps the plate it was issued. */
 import { getCountry } from '../data/countries.js';
-import { engineCcFor } from '../data/carEngineCc.js';
-import { registrationRenewalFor } from '../data/egyptCarFees.js';
+import { engineCcForCar } from '../data/carEngineCc.js';
+import { registrationRenewalFor, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -88,9 +88,19 @@ const FIELD = 'font-size:0.8rem';
    sourced fee sheet. The engine capacity comes from the model's own Egyptian page where it has one. Where the page lists no
    standard engine the cc is the first engine it lists and the card says that it is an inference. Where there is no Egyptian
    engine figure at all the card says so and prices nothing: a fee invented off a guessed capacity would be a wrong number. */
+/* The renewal button only exists where the receipt can actually be worked out: no engine figure, no recorded price for the
+   top band, or a layer with no published amount all mean no button, rather than a button that refuses when pressed. */
+export function canRenewRegistration(S, car) {
+  if ((car.country || S.country) !== 'egy') return false;
+  const ccRow = engineCcForCar(car);
+  if (!ccRow) return false;
+  const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
+  return !!(renewal.complete && renewal.total != null);
+}
+
 export function renderRegistrationCostsHtml(S, car) {
   if ((car.country || S.country) !== 'egy') return '';
-  const ccRow = engineCcFor(car.id);
+  const ccRow = engineCcForCar(car);
   const wrap = (inner) => `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REGISTRATION RENEWAL - EGYPT ${esc(String(S.year))}</div>
@@ -109,7 +119,19 @@ export function renderRegistrationCostsHtml(S, car) {
   const total = renewal.complete && renewal.total != null
     ? `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal<strong class="mono" style="float:right">${esc(money(renewal.total))}</strong></div>`
     : `<div style="${FIELD}">One layer has no published figure for this car, so no total is shown.</div>`;
-  return wrap(`${rows}${total}<div style="font-size:0.62rem;color:#7D7569;margin-top:4px">${esc(ccLine)}. Development resource fee is charged on the price you paid where the top band applies.</div>`);
+  /* v494: three charges, three different clocks. The annual renewal is yearly; the plate fee is paid once when the car is
+     first registered; the inspection runs every three years. Each gets its own line and its own next-due year, so a first
+     year that costs more than a renewal is explained rather than mysterious. */
+  const paidYear = Number(car.registration && car.registration.paidYear) || null;
+  const renewalDue = paidYear ? paidYear + 1 : S.year;
+  const inspectionDue = (Number(car.boughtYear) || S.year) + EGY_INSPECTION.everyYears;
+  const plate = plateFeeFor(S.year, 1);
+  const plateLine = plate
+    ? `Plate fee ${esc(money(plate.amount))}, charged once when the car was first registered, not again on renewal.`
+    : 'Plate fee not published for this year.';
+  const inspectionLine = `Inspection ${esc(`${EGY_INSPECTION.min} to ${EGY_INSPECTION.max} EGP depending on the car`)}, due every ${EGY_INSPECTION.everyYears} years and paid separately from the renewal${inspectionDue >= S.year ? `, next due ${esc(String(inspectionDue))}` : `, overdue since ${esc(String(inspectionDue))}`}.`;
+  const dueLine = `Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}, next due ${esc(String(renewalDue))}` : ', not paid yet this ownership'}.`;
+  return wrap(`${dueLine}${rows}${total}<div style="${FIELD};margin-top:6px">${plateLine}</div><div style="${FIELD}">${inspectionLine}</div><div style="font-size:0.62rem;color:#7D7569;margin-top:4px">${esc(ccLine)}. Development resource fee is charged on the price you paid where the top band applies.</div>`);
 }
 
 export function renderVehicleRegistrationHtml(S, car) {

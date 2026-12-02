@@ -1,3 +1,5 @@
+import { CARS_MEGA_CATALOG } from './megaCarsAndShop.js';
+
 /* v494 ENGINE CAPACITY, ROW BY ROW, from the reviewer's Egyptian engine file of 2 Dec 2026.
    Egypt charges registration by engine capacity, so the fee layers need a cc figure for the exact car. The file has one
    for 273 of the 704 catalogue rows. Where the model page marks a Standard engine that cc is the model's own figure;
@@ -287,4 +289,20 @@ export function engineCcFor(catalogueId) {
   const row = CAR_ENGINE_CC[catalogueId];
   if (!row) return null;
   return { cc: row.cc, options: row.options, basis: row.basis, inferred: row.basis === 'first-listed', engines: row.engines };
+}
+
+/* A car in the save carries the catalogue row it was bought from in catalogId, but saves made against older catalogues carry
+   a string id (car_corolla) that no longer matches a row. Fall back to the longest catalogue model name contained in the car's
+   own name, so a Corolla Cross never resolves to a Corolla. No match means no engine figure, which the card states. */
+export function engineCcForCar(car) {
+  if (!car) return null;
+  const direct = car.catalogId ? CARS_MEGA_CATALOG.find((c) => c.id === car.catalogId) : null;
+  const name = String(car.name || '');
+  const byName = direct ? null : CARS_MEGA_CATALOG
+    .filter((c) => name.includes(c.model) && name.includes(c.brandName))
+    .sort((a, b) => b.model.length - a.model.length)[0];
+  const row = direct || byName || null;
+  if (!row) return null;
+  const cc = engineCcFor(row.id);
+  return cc ? { ...cc, catalogueId: row.id, matchedBy: direct ? 'catalogue id' : 'model name' } : null;
 }
