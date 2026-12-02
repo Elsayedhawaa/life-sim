@@ -8,6 +8,7 @@
    replace the flat per-era value without touching callers. */
 
 import { priceRatioFor } from './priceIndex.js';
+import { eraLocalCost } from './economy.js';
 
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
 export const UNIT_TYPES = [
@@ -221,7 +222,31 @@ export function getMarket(country, era, city) {
       const heldAnchor = getMarketExact(country, 2026, cityId(city)) || { ...base.country, currency: base.currency };
       return { ...heldAnchor, era, held: true, heldAt: 2026, fromIndex: false };
     }
-    return null;
+    /* v495 NO HOUSE-PRICE SERIES FOR THIS COUNTRY. The sourced ratio series covers the USA, the UK, Japan and India
+       only, so every other country had no market before 2026 at all: no construction cost, therefore no materials bill,
+       therefore an empty tender board for a 1987 player. Building costs are scaled here by the game's own general price
+       index (the same deflator every other cost in the game uses), the market says which basis it used, and land stays
+       refused because a general index is not a land index. */
+    const anchorNoIdx = getMarketExact(country, 2026, cityId(city)) || { ...base.country, currency: base.currency };
+    const pf = eraLocalCost(1000, country, era) / 1000;
+    if (!(pf > 0)) return null;
+    const sc = v => (typeof v === 'number' ? Math.round(v * pf) : v);
+    const idx = {
+      ...anchorNoIdx, era, fromIndex: true, indexRatio: pf, indexAnchorYear: 2026,
+      indexBasis: 'general price index for this country and year, not a house-price series'
+    };
+    idx.salePricePerSqm = sc(anchorNoIdx.salePricePerSqm);
+    idx.newBuildPricePerSqm = sc(anchorNoIdx.newBuildPricePerSqm);
+    idx.resalePricePerSqm = sc(anchorNoIdx.resalePricePerSqm);
+    idx.constructionCostPerSqm = sc(anchorNoIdx.constructionCostPerSqm);
+    idx.officeCostPerSqm = sc(anchorNoIdx.officeCostPerSqm);
+    if (anchorNoIdx.constructionRange) idx.constructionRange = { low: sc(anchorNoIdx.constructionRange.low), high: sc(anchorNoIdx.constructionRange.high) };
+    if (anchorNoIdx.referenceUnit) idx.referenceUnit = { sizeSqm: anchorNoIdx.referenceUnit.sizeSqm, rentPerMonth: sc(anchorNoIdx.referenceUnit.rentPerMonth) };
+    if (anchorNoIdx.hoaPerUnitMonth) idx.hoaPerUnitMonth = { low: sc(anchorNoIdx.hoaPerUnitMonth.low), high: sc(anchorNoIdx.hoaPerUnitMonth.high) };
+    /* Land: no general index is a land index, so this market still has no land price. */
+    idx.landPricePerSqm = null;
+    idx.landIndexed = false;
+    return idx;
   }
   const anchor = getMarketExact(country, 2026, cityId(city)) || { ...base.country, currency: base.currency };
   const scale = v => (typeof v === 'number' ? Math.round(v * r.ratio) : v);

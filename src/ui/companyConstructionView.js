@@ -236,10 +236,21 @@ function workCard(S, biz) {
   const doneRows = doneJobs.map(j => `<p class="muted">${esc(j.label)} · finished ${esc(monthName(j.doneMonth))} ${esc(String(j.doneYear))} · ${esc(money(S, biz, j.price))}</p>`).join('');
   return `<div class="card" id="cc-work">
     <h3>Work on site</h3>
-    ${ownRows || (jobRows ? '' : `<p class="muted">Nothing on site. ${freeCrews ? `${freeCrews} crew${freeCrews === 1 ? '' : 's'} free: bid on a tender below, or start a build of your own under Real Estate, Develop.` : 'Every crew is busy, so no new job can start this month.'}</p>`)}
+    ${ownRows || (jobRows ? '' : `<p class="muted">Nothing on site. ${crewStateLine(c)}</p>`)}
     ${jobRows}
     ${doneRows ? `<details><summary>Recently finished</summary>${doneRows}</details>` : ''}
   </div>`;
+}
+
+
+/* v495 THE SITE COPY READS THE CREWS. "Every crew is busy" was printed whenever the free-crew count was zero, so a
+   company with no crews at all was told its crews were all busy. Three different states, three different sentences. */
+function crewStateLine(c) {
+  const crews = c.crews || [];
+  const free = crews.filter(x => !x.projectId).length;
+  if (!crews.length) return 'No crew is formed yet: form one under Crews below, then bid on a tender.';
+  if (free > 0) return `${free} crew${free === 1 ? '' : 's'} free: bid on a tender below, or start a build of your own under Real Estate, Develop.`;
+  return `Every one of the ${crews.length} crews is on a site, so no new job can start this month.`;
 }
 
 /* 3. TENDERS — other people's work the company can bid for. */
@@ -283,7 +294,7 @@ function tenderCard(S, biz) {
   const smallest = TENDER_SCOPES.slice().sort((a, b) => a.crews - b.crews)[0];
   return `<div class="card">
     <h3>Tenders</h3>
-    ${noCrew && tenders.length ? `<p class="muted">Every crew is on a site, so no bid can be taken until a job finishes. The smallest job on the board is the ${esc(smallest.label.toLowerCase())}, which takes ${smallest.crews} crew.</p>` : ''}
+    ${noCrew && tenders.length ? `<p class="muted">${(c.crews || []).length ? 'Every crew is on a site, so no bid can be taken until a job finishes.' : 'No crew is formed yet, so there is nobody to put on a job: form one under Crews below.'} The smallest job on the board is the ${esc(smallest.label.toLowerCase())}, which takes ${smallest.crews} crew.</p>` : ''}
     ${rows || `<p class="muted">No tender this month: this market has no construction cost on file, so nothing can be priced.</p>`}
     <p class="muted">Every job is on the board whatever the company's standing. Each one states the free crews and the working gear it takes, and a job the yard cannot staff says so instead of taking a bid. Winning lifts reputation and a bad month on a job costs it. Prices are the city's construction cost per sqm times the area; the margin line is the supplier's bill and your own payroll, before anything goes wrong.</p>
   </div>`;
@@ -311,10 +322,29 @@ function crewCard(S, biz) {
       ${!crew.projectId ? `<button class="btn btn-sm" data-action="cc-crew-disband" data-biz="${esc(biz.id)}" data-crew="${esc(crew.id)}">Break up the crew</button>` : ''}
     </div>`;
   }).join('');
+  /* v495 THE GAP IN NUMBERS. The card used to name only the first failing role in a sentence, so a player reading
+     "2 free workers" could not see how many he was short of, or that his engineers were counted separately. Every role
+     the next crew needs is now stated with what he has and what is missing, against the same staff list the People
+     card shows. */
+  const staff = biz.staff || [];
+  const count = role => staff.filter(e => e && e.role === role).length;
+  const nextCrew = (c.crews || []).length + 1;
+  const needEng = CREW_SPEC.technician, needWork = CREW_SPEC.worker, needSup = supervisorNeed(nextCrew);
+  const freeEng = freeStaff(biz, 'technician').length, freeWork = freeStaff(biz, 'worker').length;
+  const supHave = count('architect');
+  const gapLine = (label, have, need) => `<li>${esc(label)}: ${have} free, ${need} needed${have >= need ? ' - enough' : ` - ${need - have} short`}</li>`;
+  const booksLine = `${staff.length} ${staff.length === 1 ? 'person' : 'people'} on the books: ${count('architect')} supervising engineer${count('architect') === 1 ? '' : 's'}, ${count('technician')} site engineer${count('technician') === 1 ? '' : 's'}, ${count('worker')} worker${count('worker') === 1 ? '' : 's'}.`;
   return `<div class="card">
     <h3>Crews</h3>
     <p class="muted">Crews in use: ${(c.crews || []).length} of ${base.crews}. Each crew is ${CREW_SPEC.technician} site engineer and ${CREW_SPEC.worker} workers; one supervising engineer covers ${CREWS_PER_SUPERVISOR} crews. Gear covers ${gear.crews} crew${gear.crews === 1 ? '' : 's'}.</p>
     ${crews || '<p class="muted">No crews formed yet.</p>'}
+    <p class="muted">${esc(booksLine)}</p>
+    <p class="muted" style="margin-bottom:2px">The next crew needs:</p>
+    <ul class="muted" style="margin:0 0 8px 18px">
+      ${gapLine('Site engineers', freeEng, needEng)}
+      ${gapLine('Workers', freeWork, needWork)}
+      <li>Supervising engineers: ${supHave} on the books, ${needSup} needed for ${nextCrew} crew${nextCrew === 1 ? '' : 's'}${supHave >= needSup ? ' - enough' : ` - ${needSup - supHave} short`}</li>
+    </ul>
     ${blocker ? (blocker.code === 'capacity' ? '' : `<p class="muted">${esc(blocker.msg)}</p>`) : `<button class="btn btn-sm btn-primary" data-action="cc-crew-form" data-biz="${esc(biz.id)}">Form a crew</button>`}
   </div>`;
 }
