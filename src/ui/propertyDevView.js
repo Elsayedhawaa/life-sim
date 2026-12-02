@@ -33,7 +33,7 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
     if (q) {
       const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + (q.offer.listings || 1) + ' listing' + ((q.offer.listings || 1) === 1 ? '' : 's') + ', asking).';
       if (q.blocker) return head + ' Not offered: ' + q.blocker;
-      if (q.margin) return head + ' Margin ' + q.margin.marginPct + '% on the district street sale of ' + money(S, Math.round(q.margin.salePerSqm)) + ' a m² (asking; soft costs and finance modelled).';
+      if (q.margin) return head + ' Margin ' + q.margin.marginPct + '% on the district street sale of ' + money(S, Math.round(q.margin.salePerSqm)) + ' a m² (asking; soft costs and finance are estimates).';
       return head;
     }
   }
