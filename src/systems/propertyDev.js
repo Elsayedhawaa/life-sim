@@ -88,9 +88,14 @@ export function buildKindCostPerSqm(market, kindId, districtName) {
 }
 
 /* Why a kind cannot be built in a district, in one sentence. Null means it can. */
-export function buildKindBlocker(districtName, kindId, floors, country = 'egy', era = 2026, landPerPlotSqm = null) {
+export function buildKindBlocker(districtName, kindId, floors, country = 'egy', era = 2026, landPerPlotSqm = null, cityHint = null) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return 'That is not a kind of building this company puts up.';
+  /* v498 — never a raw null in a player-facing sentence: a plot with no district is a city-wide plot, and the city it
+     sits in is named. */
+  const where = districtName || 'this city-wide plot';
+  const cityName = cityHint || cityForDistrict(districtName, country, era) || null;
+  const useWord = kindId === 'offices' ? 'an office' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'a shop' : 'flats';
   const cost = buildKindCost(districtName, kindId, country, era);
   if (kindId === 'gym') return 'A gym is mostly equipment and the sheet has no dated figure for equipment, so a shell plus fit-out price would be missing the biggest part of the cost. It is not priced here rather than guessed.';
   if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the residential figure for it.`;
@@ -101,8 +106,8 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        saying "no land price" about a district that has one is the kind of sentence that makes a card untrustworthy. */
     const sale = saleForDistrict(districtName, country, era);
     const land = landFor(districtName, country, era);
-    if (!sale) return `No published street sale price for flats in ${districtName} yet, so a flat build cannot be priced here. The district's land price is on the row above; the sale side is what is missing.`;
-    if (!land) return `No sourced land price for ${districtName}, so a build there cannot be priced.`;
+    if (!sale) return `No published street sale price for flats in ${where} yet, so a flat build cannot be priced here. The land price is on the row above; the sale side is what is missing.`;
+    if (!land) return `No sourced land price for ${where}, so a build there cannot be priced.`;
     /* v498 LAND AND SALE FROM THE SAME MARKET. The district's apartment sale describes ordinary-street flats. A plot
        whose land is a single premium listing, a villa street, is a different market: pairing its land with the ordinary
        street sale invents a margin in one direction or the other, so the two are not paired here and the reason is said
@@ -110,7 +115,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     const ordinary = bestLandRow(districtName);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? ordinary.low : null);
     if (ordinary && plotLand != null && plotLand > ordinary.low * 2) {
-      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the apartment sale of ${sale.perSqm.toLocaleString('en-US')} a m² for ${districtName} is drawn from the district's other land market. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy a plot at the district's other land row for flats.`;
+      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the apartment sale of ${sale.perSqm.toLocaleString('en-US')} a m² for ${where} is drawn from the district's other land market. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy a plot at the district's other land row for flats.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
@@ -126,17 +131,29 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
      a margin (a fringe plot against a city shop price printed 68%). The test is one rule for every district: the plot's
      land must sit within a factor of two of the median land row of the city whose sale price is used. */
   if (kindId === 'offices' || kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') {
-    const city = cityForDistrict(districtName, country, era);
-    if (!city) return `No sourced ${kindId === 'offices' ? 'office' : 'shop'} sale price for ${districtName}: the sheet does not place it in a market city, and another city's figure would be a different market. Nothing is priced here rather than borrowed.`;
+    const city = cityName;
+    if (!city) return `No sourced ${kindId === 'offices' ? 'office' : 'shop'} sale price for ${where}: the sheet does not place it in a market city, and another city's figure would be a different market. Nothing is priced here rather than borrowed.`;
     /* a market city with no commercial sale figure of its own refuses by name, before any land test */
     const cityMarket = getMarket(country, era, city);
     const saleFigure = kindId === 'offices' ? cityMarket && cityMarket.officeSalePerSqm : cityMarket && cityMarket.shopSalePerSqm;
-    if (!(saleFigure > 0)) return `No sourced ${kindId === 'offices' ? 'office' : 'shop'} sale price for ${city}, which is the city ${districtName} sits in, so a ${kind.label.toLowerCase()} there cannot be valued. Nothing is borrowed from another city.`;
+    if (!(saleFigure > 0)) return `No sourced ${kindId === 'offices' ? 'office' : 'shop'} sale price for ${city}, which is the city ${where} sits in, so ${useWord} there cannot be valued. Nothing is borrowed from another city.`;
     const typical = typicalLandForCity(city, country, era);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : null;
     if (typical && plotLand != null && (plotLand > typical.median * 2 || plotLand < typical.median / 2)) {
       return `The ${city} ${kindId === 'offices' ? 'office' : 'shop'} sale is a city-wide figure, and this plot's land is ${Math.round(plotLand).toLocaleString('en-US')} a plot m² against a typical ${city} land row of ${typical.median.toLocaleString('en-US')}: a different market, so no margin is shown for ${kindId === 'offices' ? 'an office' : 'a shop'} here.`;
     }
+  }
+  /* v498 THE 40% CEILING. A margin above 40% is not a good deal, it is a pairing the sources do not support: the sale
+     side is a city or a district figure and the land is one plot's asking price. It is refused in words with the three
+     numbers rather than printed with a footnote under it. The same ceiling applies to flats. */
+  const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (bestLandRow(districtName)?.low ?? null);
+  const mkt = getMarket(country, era, cityName);
+  const gate = siteMargin({ district: districtName || null, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, mkt, Number(floors) || 1, kindId);
+  if (gate && gate.marginPct != null && gate.marginPct > 40) {
+    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m² against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, which is above anything the sources support, so none is shown for ${useWord} here.`;
+  }
+  if (gate && gate.marginPct != null && gate.marginPct <= 0) {
+    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m² against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, so ${useWord} lose money on this plot and none is put up.`;
   }
   return null;
 }

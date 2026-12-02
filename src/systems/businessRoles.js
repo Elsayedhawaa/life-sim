@@ -446,6 +446,31 @@ function escHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/* v498 — HEALTH IN WORDS, NOT A SCORE. A morale of 71 and a skill of 62 are numbers a player has to decode, and they read
+   as a dashboard rather than as a team. The same figures are banded into the words a manager would use, and the number
+   stays available on the person's own record for anyone who wants it. */
+export function moraleWord(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 'not known yet';
+  if (n < 35) return 'looking for other work';
+  if (n < 50) return 'strained';
+  if (n < 65) return 'steady';
+  if (n < 80) return 'in good spirits';
+  return 'content';
+}
+export function skillWord(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 'not known yet';
+  if (n < 35) return 'learning the job';
+  if (n < 55) return 'capable';
+  if (n < 75) return 'experienced';
+  return 'an expert';
+}
+export function teamHealthWord(avgMorale, avgSkill, count) {
+  if (!count) return 'No team yet, so there is no mood to read.';
+  return `The team is ${moraleWord(avgMorale)} and ${skillWord(avgSkill)}.`;
+}
+
 export function renderStaffListHtml(S, biz, selectedId=null) {
   if (!biz) return '';
   const staff = ensureStaffArray(S, biz);
@@ -494,7 +519,7 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
       <div class="biz-staff-row" style="padding:6px 0;border-bottom:1px solid var(--hatch-widget-border, #ddd);">
         <div>
           <span style="float:left;margin-right:8px">${renderPortraitSvg(employeePerson(S,biz,emp),44)}</span><strong>${escHtml(emp.name)}</strong> · ${escHtml(roleLabel(emp.role))}
-          <span class="muted">, ${formatMoney(emp.wageLocal, countryId)}/mo · skill ${Math.round(emp.skill)} · morale ${Math.round(emp.morale)}</span>
+          <span class="muted">, ${formatMoney(emp.wageLocal, countryId)}/mo · ${escHtml(skillWord(emp.skill))} · ${escHtml(moraleWord(emp.morale))}</span>
           <div class="muted">${escHtml(staffPreference(S,biz,emp))}${emp.request?` · Wants ${emp.request.kind==='raise'?'pay review':emp.request.kind==='rest'?'time off':'training'}`:''}</div>
           ${emp.request?.kind==='raise'?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="yes">Raise 10% · ${formatMoney(Math.round(emp.wageLocal*1.1),countryId)}/mo</button>`:''}
           ${emp.request?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="no">Decline request</button>`:''}
@@ -523,9 +548,9 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
   return `
   <div class="biz-staff-section" style="margin-top:10px;">
 
-    <div class="muted" style="margin-bottom:6px;">Payroll + benefits ${formatMoney(wages, countryId)}/mo${avgMorale === null ? '' : ` · team morale ${Math.round(avgMorale)} · average skill ${Math.round(avgSkill)}`}</div>
+    <div class="muted" style="margin-bottom:6px;">Payroll + benefits ${formatMoney(wages, countryId)}/mo${avgMorale === null ? '' : ` · ${escHtml(teamHealthWord(avgMorale, avgSkill, staff.length))}`}</div>
     ${effectSummary ? `<div class="muted" style="margin-bottom:6px;">${escHtml(effectSummary)}</div>` : ''}
-    <div class="biz-roster">${staff.map(emp=>`<button data-action="biz-employee" data-staff="${escHtml(emp.id)}" class="${emp.id===(staff.find(e=>e.id===selectedId)||staff[0])?.id?'active':''}">${renderPortraitSvg(employeePerson(S,biz,emp),32)}<span><strong>${escHtml(emp.name)}</strong><small>${escHtml(roleLabel(emp.role))}</small></span><span class="biz-roster-score">${Math.round(emp.morale)}<small>morale</small></span></button>`).join('')}</div>
+    <div class="biz-roster">${staff.map(emp=>`<button data-action="biz-employee" data-staff="${escHtml(emp.id)}" class="${emp.id===(staff.find(e=>e.id===selectedId)||staff[0])?.id?'active':''}">${renderPortraitSvg(employeePerson(S,biz,emp),32)}<span><strong>${escHtml(emp.name)}</strong><small>${escHtml(roleLabel(emp.role))}</small></span><span class="biz-roster-score">${escHtml(moraleWord(emp.morale))}<small>morale</small></span></button>`).join('')}</div>
     ${rows}
     <details class="biz-hiring"><summary>Hire an employee</summary>${hireBtns}</details>
     <details class="biz-employment-rules"><summary>Employment costs &amp; rules</summary><div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to onboard. Firing costs severance based on the country table, paid from your own cash. And shakes the team (morale −8). Persistent distress can lead to resignation. A bad hire hurts: low skill loses customers and sales, and a dishonest cashier steals from the till.</div></details>
