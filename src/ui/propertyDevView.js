@@ -136,12 +136,12 @@ function growBlock(S, u, biz) {
   const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
   const c = growCandidates(S, u);
   if (!c.length) return '';
-  const rows = c.slice(0, 3).map(n => {
-    const pv = growPreview(S, u, n);
-    return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant: taking it in makes ${pv.area} m², rent given up +${bare(pv.rentAdded)}, gear ${bare(pv.gearCost)}, rota ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people <span class="muted">(an estimate)</span></span><button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in</button></div>`;
-  }).join('');
+  const pvs = c.slice(0, 3).map(n => ({ n, pv: growPreview(S, u, n) }));
+  const rows = pvs.map(({ n, pv }) => `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant, makes ${pv.area} m²</span><button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in</button></div>`).join('');
+  const figs = pvs.map(({ n, pv }) => `<p class="muted" style="margin:2px 0">Unit ${esc(String(n.number))}: rent given up +${bare(pv.rentAdded)}, gear ${bare(pv.gearCost)}, rota ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people (an estimate)</p>`).join('');
   return `<div style="margin:4px 0">${rows}
     <details class="why"><summary>How taking a unit in works</summary>
+      ${figs}
       <p class="muted" style="margin:2px 0">The floor's area, rent and sale value become the sum of the two units, so the building's totals do not change. The rung is read again from the new area (${esc(String(biz.floorSqm))} m² now). Only the gear the extra area needs is bought, at the equipment prices used for the rest of this floor. Knocking the wall through has no dated Egyptian cost and is not charged. A unit taken in cannot be split back out.</p>
     </details></div>`;
 }
