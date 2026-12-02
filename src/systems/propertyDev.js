@@ -774,7 +774,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
       : projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
     mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
     unitTypeId: unitType.id, unitSizeSqm, buildKind: buildKind || null,
-    buildArea, buildCostTotal: total, paidSoFar: upfront,
+    buildArea, buildCostTotal: total, paidSoFar: upfront, cashOut: upfront, startYear: S.year || plot.era || 2026,
     totalMonths: months, monthsLeft: months, done: false,
     monthlyInstalment: Math.ceil((total - upfront) / months),
     sellableArea: Math.round(buildArea * NET_TO_GROSS),
@@ -801,6 +801,17 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   return { ok: true, msg: company ? `Build started with ${company.name}: ${months} months, ${project.unitsPlanned} units.` : `Build started: ${months} months, ${project.unitsPlanned} units.`, project };
 }
 
+/* The year index applied to what a build spends this year, relative to the year it started: the one wageFactor series the
+   unit sale and rent already use. 1 in the start year. */
+export function projectIndex(S, p) {
+  const country = p.country || 'egy';
+  const from = Number(p.startYear) || Number(p.era) || Number(S.year) || 2026;
+  const to = Number(S.year) || from;
+  if (from === to) return 1;
+  const r = wageFactor(country, to) / wageFactor(country, from);
+  return r > 0 ? r : 1;
+}
+
 /* One month of every build: pay the instalment, then finish and hand over the units. Rented units pay rent. */
 export function advancePropertyDevelopment(S) {
   const dev = ensurePropertyDev(S);
@@ -810,46 +821,56 @@ export function advancePropertyDevelopment(S) {
     const remaining = p.buildCostTotal - p.paidSoFar;
     const draw = p.monthsLeft <= 1 ? remaining : Math.min(p.monthlyInstalment, remaining);
     const awaitingSoft = p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal;
+    /* ONE INDEX FOR BOTH SIDES. The instalments are fixed in the money of the year the build started; the sale is priced
+       in the money of the year it finishes. So every instalment, the finance and the soft costs are charged at the same
+       year index the sale uses, and a build that crosses a year boundary pays 2027 money for what it spends in 2027. */
+    const r = projectIndex(S, p);
+    const drawCash = Math.round(draw * r);
     const finDue = (p.financeTotal > 0 && !awaitingSoft)
       ? (p.monthsLeft <= 1 ? Math.max(0, p.financeTotal - (p.financePaid || 0)) : Math.min(Math.round(p.financeTotal / Math.max(1, p.totalMonths)), Math.max(0, p.financeTotal - (p.financePaid || 0))))
       : 0;
+    const finCash = Math.round(finDue * r);
     if (awaitingSoft) {
       /* the build is paid and handed over once the soft costs are paid, below */
-    } else if (finDue > 0 && S.money.cash < draw + finDue) {
-      p.stalled = { month: p.monthsLeft, amountDue: draw + finDue, shortfall: Math.round(draw + finDue - S.money.cash), reason: `Not enough cash for this month: the instalment ${Math.round(draw).toLocaleString('en-US')} plus ${Math.round(finDue).toLocaleString('en-US')} of finance interest` };
+    } else if (finDue > 0 && S.money.cash < drawCash + finCash) {
+      p.stalled = { month: p.monthsLeft, amountDue: drawCash + finCash, shortfall: Math.round(drawCash + finCash - S.money.cash), reason: `Not enough cash for this month: the instalment ${Math.round(draw).toLocaleString('en-US')} plus ${Math.round(finDue).toLocaleString('en-US')} of finance interest` };
     } else if (p.companyId) {
       /* v493 — the company's own site: the instalment leaves the player's cash into the company account, the company
          pays that month's materials from it, and a missing crew, a short account or a late delivery stops the month
          with the reason written on the project. */
       const company = companyById(S, p.companyId);
-      const run = payContractMonth(S, p, draw);
+      const run = payContractMonth(S, p, drawCash);
       if (run.ok) {
-        walletMove(S, -draw, `${company ? company.name : 'Your company'}: construction instalment`, 'housing');
+        walletMove(S, -drawCash, `${company ? company.name : 'Your company'}: construction instalment`, 'housing');
+        p.cashOut = (p.cashOut || 0) + drawCash;
         p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
-        p.companyPaid = Math.round((Number(p.companyPaid) || 0) + draw);
+        p.companyPaid = Math.round((Number(p.companyPaid) || 0) + drawCash);
         p.materialsPaid = Math.round((Number(p.materialsPaid) || 0) + (run.materials || 0));
-        if (finDue > 0) { walletMove(S, -finDue, `${p.name || 'The build'}: finance interest`, 'housing'); p.financePaid = (p.financePaid || 0) + finDue; }
+        if (finDue > 0) { walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
       } else {
-        p.stalled = { month: p.monthsLeft, amountDue: draw, reason: run.msg, code: run.reason, shortfall: run.shortfall || 0 };
+        p.stalled = { month: p.monthsLeft, amountDue: drawCash, reason: run.msg, code: run.reason, shortfall: run.shortfall || 0 };
       }
     } else if (draw > 0) {
-      const paid = purchase(S, draw, `Construction instalment`, 'cash', { category: 'housing' });
+      const paid = purchase(S, drawCash, `Construction instalment`, 'cash', { category: 'housing' });
       if (paid.ok) {
+        p.cashOut = (p.cashOut || 0) + drawCash;
         p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
-        if (finDue > 0) { walletMove(S, -finDue, `${p.name || 'The build'}: finance interest`, 'housing'); p.financePaid = (p.financePaid || 0) + finDue; }
+        if (finDue > 0) { walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
       } else {
         /* a stalled build says why and by how much, and the month does not advance */
-        p.stalled = { month: p.monthsLeft, amountDue: draw, shortfall: Math.max(0, draw - S.money.cash), reason: 'Not enough cash for this month\'s construction instalment' };
+        p.stalled = { month: p.monthsLeft, amountDue: drawCash, shortfall: Math.max(0, drawCash - S.money.cash), reason: 'Not enough cash for this month\'s construction instalment' };
       }
     } else {
       p.monthsLeft -= 1;
     }
     if (p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal && p.softTotal > 0 && !p.softPaid) {
-      if (S.money.cash >= p.softTotal) {
-        walletMove(S, -p.softTotal, `${p.name || 'The build'}: soft costs at handover`, 'housing');
+      const softCash = Math.round(p.softTotal * r);
+      if (S.money.cash >= softCash) {
+        walletMove(S, -softCash, `${p.name || 'The build'}: soft costs at handover`, 'housing');
+        p.cashOut = (p.cashOut || 0) + softCash;
         p.softPaid = true; p.stalled = null;
       } else {
-        p.stalled = { month: 0, amountDue: p.softTotal, shortfall: Math.round(p.softTotal - S.money.cash), reason: `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
+        p.stalled = { month: 0, amountDue: softCash, shortfall: Math.round(softCash - S.money.cash), reason: `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
         continue;
       }
     }

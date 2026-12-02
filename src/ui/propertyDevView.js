@@ -279,15 +279,15 @@ export function renderDevelopSubtabHtml(S) {
   } else if (market && pickD) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
-        <label class="muted">District <select id="dev-district" style="max-width:100%">${districts.map(d => `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)} · ${esc(String(d.perPlotSqm))}/m²</option>`).join('')}</select></label>
+        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)} · ${esc(String(d.perPlotSqm))}/m²</option>`).join('')}</select></label>
         <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
           <button class="btn btn-primary btn-sm" id="dev-buy-btn" data-action="dev-buy-plot" ${dq && dq.blocker ? 'disabled' : ''}>Buy plot</button>
         </div>
-        <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm (band ${money(S, (construction.range || construction).low)} to ${money(S, (construction.range || construction).high)}), paid 10% on start and the rest in monthly instalments.</p>
-        <details class="why"><summary class="muted">Where the land, build and sale figures come from</summary><p class="muted">The land is the district's own asking row, charged once per plot m². The sale is that district's published street asks, the same figure the finished building is valued on. The build is the Egypt-wide mid band, ${esc(construction.source || '')}</p></details>
+        <p class="muted" style="margin-top:6px">Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm (band ${money(S, (construction.range || construction).low)} to ${money(S, (construction.range || construction).high)}). The build takes ${buildMonths(floors)} months.</p>
+        <details class="why"><summary class="muted">Where the land, build and sale figures come from</summary><p class="muted">Payment: 10% on start, the rest in equal monthly instalments over the build time (six months plus one per floor, an estimate). Instalments, finance and soft costs are charged at the same year index as the sale, so a build that crosses into a new year pays that year's money. The land is the district's own asking row, charged once per plot m². The sale is that district's published street asks, the same figure the finished building is valued on. The build is the Egypt-wide mid band, ${esc(construction.source || '')}</p></details>
       </div>`;
   } else if (market) {
     buy = `<div class="card">
@@ -405,6 +405,16 @@ export function renderDevelopSubtabHtml(S) {
     const landCost = Number(plot && plot.landCost) || 0;
     const buildCost = Number(proj && proj.buildCostTotal) || 0;
     const allIn = landCost + buildCost;
+    const realized = (() => {
+      if (!proj || !proj.done || !(proj.cashOut > 0) || !(landCost > 0)) return '';
+      const spent = landCost + proj.cashOut;
+      const worth = group.reduce((n, u) => n + unitSaleNow(S, u), 0);
+      const pct = worth > 0 ? Math.round(((worth - spent) / worth) * 1000) / 10 : 0;
+      const shopU = group.filter(u => u.commercial);
+      const shopWorth = shopU.reduce((n, u) => n + unitSaleNow(S, u), 0);
+      const flatPct = (worth - shopWorth) > 0 ? Math.round(((worth - shopWorth - spent) / (worth - shopWorth)) * 1000) / 10 : 0;
+      return `<p class="muted">Realised: paid ${money(S, spent)} in all, worth ${money(S, worth)} at today's asking prices: a ${pct}% margin, counted the way the card counts it (profit over sale price).${shopU.length ? ` ${shopU.length} shops are ${money(S, shopWorth)} of that, on the city shop price; the flats alone give ${flatPct}%.` : ''}</p>`;
+    })();
     const allRent = group.reduce((n, u) => n + unitRentNow(S, u), 0);
     const annualRent = allRent * 12;
     const yieldPct = allIn > 0 && annualRent > 0 ? (annualRent / allIn) * 100 : null;
@@ -445,6 +455,7 @@ export function renderDevelopSubtabHtml(S) {
       <p class="muted" style="margin:0 0 4px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>
       <p class="muted" style="margin:0 0 8px">${esc(runUnits.map(u => gearLine(u.business)).filter(Boolean).join(' · '))}</p>`
       : superEcon ? `<p style="margin:0 0 8px"><span style="white-space:nowrap"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</span></p>` : ''}
+      ${realized}
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>

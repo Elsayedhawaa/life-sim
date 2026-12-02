@@ -2159,11 +2159,11 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'dev-start') {
-      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment' }));
+      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', buildKind: 'apartments' }));
       return;
     }
     if (action === 'dev-start-company') {
-      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', builder: { companyId: btn.dataset.biz } }));
+      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', buildKind: 'apartments', builder: { companyId: btn.dataset.biz } }));
       return;
     }
     /* v493 — the construction company's own account, staff, crews, gear and supplier. Every one of these moves money
