@@ -89,6 +89,10 @@ export const PROPERTY_MARKET = {
     currency: 'USD', era: 2026, cities: {},
     country: {
       constructionCostPerSqm: 2882, salePricePerSqm: 3407, newBuildPricePerSqm: 3407, grossYieldPct: 6.71,
+      landPricePerSqm: 74,
+      /* LOOSE MATCH: a median 59,000 dollar lot over 794 sqm is suburban lot land, priced against a national average
+         sale price. Dense-city land would not work on this figure, so it is the weakest pair in the table. */
+      landNote: 'median US lot 59,000 dollars over 794 sqm, suburban lot land against a national sale price',
       referenceUnit: { sizeSqm: 105.4, rentPerMonth: 2008 }, verifiedRent: false,
       hoaPerUnitMonth: { low: 300, high: 700 }, source: 'rsmeans / nb_usa / gpf_usa / hoa_usa'
     }
@@ -97,7 +101,9 @@ export const PROPERTY_MARKET = {
     currency: 'JPY', era: 2026,
     cities: {
       tokyo: {
-        landPricePerSqm: null, newBuildPricePerSqm: 1770817, resalePricePerSqm: null,
+        landPricePerSqm: 780000, landRange: { low: 387500, high: 3631400 },
+        landNote: 'Tokyo 23 wards residential land, 2026 official land price survey, median; Katsushika 387,500 to Chiyoda 3,631,400',
+        newBuildPricePerSqm: 1770817, resalePricePerSqm: null,
         rentalYieldPct: null, yieldOnNewBuildPct: 3.83, verifiedRent: false,
         referenceUnit: { sizeSqm: 75.05, rentPerMonth: 423684 },
         source: 'reviewer: measured Tokyo 3LDK pair, 75.05 sqm, rent implies 3.83% on new build'
@@ -133,6 +139,7 @@ export function getMarket(country, era, city) {
   const scale = v => (typeof v === 'number' ? Math.round(v * r.ratio) : v);
   const scaled = { ...anchor, era, fromIndex: true, indexRatio: r.ratio, indexAnchorYear: r.anchorYear };
   scaled.salePricePerSqm = scale(anchor.salePricePerSqm);
+  scaled.landPricePerSqm = scale(anchor.landPricePerSqm);
   scaled.newBuildPricePerSqm = scale(anchor.newBuildPricePerSqm);
   scaled.resalePricePerSqm = scale(anchor.resalePricePerSqm);
   if (anchor.referenceUnit) scaled.referenceUnit = { sizeSqm: anchor.referenceUnit.sizeSqm, rentPerMonth: scale(anchor.referenceUnit.rentPerMonth) };

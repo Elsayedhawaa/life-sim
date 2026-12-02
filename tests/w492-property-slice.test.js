@@ -9,9 +9,9 @@ assert.equal(landPricePerSqm(egy), 5000, 'Alexandria land is the residual until 
 assert.equal(landPricePerSqm(getMarket('egy', 2026, 'cairo')), 25000, 'Cairo uses the sourced land figure');
 assert.equal(plotPrice(egy, 600, 5), 5000 * 600 * 5, 'plot price is land per sqm x size x floors');
 assert.equal(buildMonths(5), 11, 'six months plus one per floor');
-function fresh() {
-  const S = createNewLifeState({ country: 'egy', seed: 5 }); ensureExtendedState(S);
-  S.year = 2026; S.month = 3; S.player.age = 30; S.money.cash = 1e9; return S;
+function fresh(country = 'egy') {
+  const S = createNewLifeState({ country, seed: 5 }); ensureExtendedState(S);
+  S.year = 2026; S.month = 3; S.player.age = 30; S.money.cash = 1e10; return S;
 }
 const S = fresh();
 const bought = buyPlot(S, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
@@ -47,11 +47,12 @@ const S2 = fresh();
 const noMarket = buyPlot(S2, { country: 'uk', era: 2010, city: 'london', sizeSqm: 400, floors: 4 });
 assert.equal(noMarket.ok, false, 'uk 2010 has no sourced market, so the buy is refused rather than priced');
 /* a market with no land price refuses readably instead of failing on a missing number */
-for (const [country, era, city] of [['usa', 2026, null], ['jpn', 2026, null], ['ind', 2026, null], ['gbr', 2010, 'london'], ['jpn', 1999, 'tokyo']]) {
-  const Sx = fresh();
+for (const [country, era, city] of [['ind', 2026, null], ['gbr', 2010, 'london']]) {
+  const Sx = fresh(country);
   const r = buyPlot(Sx, { country, era, city, sizeSqm: 400, floors: 3 });
   assert.equal(r.ok, false, country + ' ' + era + ' refuses without a land price');
-  assert.ok(/land price/i.test(r.msg), country + ' ' + era + ' says the land price is missing: ' + r.msg);
+  assert.ok(/land/i.test(r.msg), country + ' ' + era + ' explains the land price gap: ' + r.msg);
+  if (country === 'ind') assert.ok(/valuation floor/i.test(r.msg), 'India says why it refuses, not just that it refuses');
 }
 /* the reviewer's case: 1,000 sqm plot, five floors, Alexandria, 27 units at 0.82 */
 {
@@ -96,4 +97,14 @@ S3.money.cash = 1e9;
 advancePropertyDevelopment(S3);
 assert.equal(stalled.stalled, null, 'paying clears the stall');
 assert.equal(stalled.monthsLeft, stalled.totalMonths - 1, 'and the build moves again');
+/* Japan and the USA build on their sourced land, and the margins land where the reviewer expects */
+for (const [country, city, era, expectMargin] of [['jpn', 'tokyo', 2026, 34], ['usa', null, 2026, 13]]) {
+  const Sy = fresh(country);
+  const by = buyPlot(Sy, { country, era, city, sizeSqm: 500, floors: 4 });
+  assert.ok(by.ok, country + ' plot: ' + by.msg);
+  const mk = getMarket(country, era, city);
+  const margin = (mk.newBuildPricePerSqm - (mk.landPricePerSqm + mk.constructionCostPerSqm)) / mk.newBuildPricePerSqm * 100;
+  assert.ok(Math.abs(margin - expectMargin) < 2, country + ' margin ' + margin.toFixed(1) + '% near the expected ' + expectMargin + '%');
+  assert.ok(startProject(Sy, by.plot.id, { unitTypeId: 'apartment' }).ok, country + ' build starts');
+}
 console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 16, 'rent', u.monthlyRent, 'sale', u.salePrice);

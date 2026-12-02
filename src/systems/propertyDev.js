@@ -42,11 +42,21 @@ export function buildCostTotal(market, sizeSqm, floors) {
 
 export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   ensurePropertyDev(S);
+  /* the slice keeps building in the player's own country: a cross-border buy would need an exchange rate and a
+     second cash book, so it refuses in words instead of charging one currency's price against another's cash */
+  if (country !== S.country) return { ok: false, msg: 'You can only build in the country you live in for now.' };
   const market = getMarket(country, era, city);
   if (!market) return { ok: false, msg: 'No land price for this city yet: this country and era has no sourced property figures.' };
   if (!(sizeSqm > 0) || !(floors > 0)) return { ok: false, msg: 'Give the plot a size and at least one floor.' };
   const cost = plotPrice(market, sizeSqm, floors);
-  if (cost == null) return { ok: false, msg: 'No land price for this city yet.' };
+  if (cost == null) {
+    /* India's only land figure is a Ready Reckoner floor, a government valuation, so it would show a margin that is
+       not real; the market exists but is deliberately left refusing until a market price lands. */
+    const msg = country === 'ind'
+      ? 'No matched land and new-build price for India yet: the only land figure is a government valuation floor, and it would show a margin that is not real.'
+      : 'No land price for this city yet, so a project cannot be priced here.';
+    return { ok: false, msg };
+  }
   if (S.money.cash < cost) return { ok: false, msg: 'Not enough cash for that plot.' };
   const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} floors`, 'cash', { category: 'housing' });
   if (!paid.ok) return paid;
