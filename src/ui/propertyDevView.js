@@ -266,7 +266,6 @@ export function renderDevelopSubtabHtml(S) {
     const runWages = runUnits.reduce((n, u) => n + totalStaffWages(u.business), 0);
     const runRentGivenUp = runUnits.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
     const runCoverage = runUnits.map(u => supermarketCoverageLine(supermarketCoverage(u.business))).join(' · ');
-    const letRest = letUnitsLeft.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
     const superEcon = supermarkets ? supermarketEconomics({
       rentMonthly: allRent,
       floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0),
@@ -279,7 +278,7 @@ export function renderDevelopSubtabHtml(S) {
         ${district && !String(pn || '').toLowerCase().includes(String(district).toLowerCase()) ? `<span class="muted">${esc(district)}</span>` : ''}
       </div>
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length - runUnits.length} vacant${runUnits.length ? ` · ${runUnits.length} you run` : ''} · ${esc(mix)}</p>
-      ${runUnits.length ? `<p style="margin:0 0 4px"><strong>Run it</strong> ${money(S, runMonthly)} a month · <strong>Let it</strong> ${money(S, letRest > 0 ? letRest : runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</p>
+      ${runUnits.length ? `<p style="margin:0 0 4px"><strong>Run ${runUnits.length === 1 ? 'floor ' + esc(runUnits[0].number) : 'the ' + runUnits.length + ' you staff'}</strong> ${money(S, runMonthly)} a month · <strong>Let ${runUnits.length === 1 ? 'it' : 'them'}</strong> ${money(S, runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</p>
       <p class="muted" style="margin:0 0 4px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>
       <p class="muted" style="margin:0 0 8px">${esc(runUnits.map(u => gearLine(u.business)).filter(Boolean).join(' · '))}</p>`
       : superEcon ? `<p style="margin:0 0 8px"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month · <strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</p>` : ''}
@@ -296,11 +295,11 @@ export function renderDevelopSubtabHtml(S) {
         <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>
       </details>
       ${superEcon ? `<details class="why" style="margin-top:6px"><summary>Run it yourself, or let it: the working</summary>
-        <p>Turnover ${money(S, superEcon.turnoverMonthly)} a month, ${money(S, superEcon.turnoverYear)} a year. Rent is ${superEcon.occupancyRatio * 100 > 0 ? (superEcon.occupancyRatio * 100).toFixed(2) : '0'}% of that, which is the rent this floor would earn and the rent he gives up by running it.</p>
+        <p>If he ran all ${group.length} floors: turnover ${money(S, superEcon.turnoverMonthly)} a month, ${money(S, superEcon.turnoverYear)} a year. Rent is ${superEcon.occupancyRatio * 100 > 0 ? (superEcon.occupancyRatio * 100).toFixed(2) : '0'}% of that, which is the rent the whole building would earn and the rent he gives up by running it.</p>
         <p>Before rent it makes ${money(S, superEcon.preRentOperatingYear)} a year at a ${(superEcon.preRentOperatingMargin * 100).toFixed(2)}% operating margin. Wages are already inside that margin, not on top of it.</p>
-        <p>Running it: ${money(S, superEcon.tradingYear)} a year, ${superEcon.tradingReturn != null ? `a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting it: ${money(S, superEcon.lettingYear)} a year, ${superEcon.lettingReturn != null ? `a ${(superEcon.lettingReturn * 100).toFixed(1)}% return` : ''}.</p>
+        <p>Running all ${group.length}: ${money(S, superEcon.tradingYear)} a year, ${superEcon.tradingReturn != null ? `a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting all ${group.length}: ${money(S, superEcon.lettingYear)} a year, ${superEcon.lettingReturn != null ? `a ${(superEcon.lettingReturn * 100).toFixed(1)}% return` : ''}. Both figures are the whole building, so they compare like with like.</p>
         <p class="muted">${esc(superEcon.label)}.</p>
-        ${runUnits.length ? `<p>Run by you, the ${runUnits.length} floor${runUnits.length === 1 ? '' : 's'} you staff: wages ${money(S, runWages)} a month, ${(runWages / Math.max(1, supermarketRunMonthly({ rentMonthly: runRentGivenUp, floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0), wageBillMonthly: runWages, tradingShare: 1 }).econ.turnoverMonthly) * 100).toFixed(1)}% of what the floor sells, so the rota fits inside the 20.05% pre-rent margin, against the ${money(S, runRentGivenUp)} a month the same floor${runUnits.length === 1 ? '' : 's'} would let for${runWageExcess > 0 ? `, and ${money(S, runWageExcess)} a month of wages is more than the whole margin on what they trade, so it comes off the profit above` : ', and the wage bill sits inside the margin, so it is not taken off twice'}.</p>` : ''}
+        ${runUnits.length ? `<p>What you actually run, ${runUnits.length} floor${runUnits.length === 1 ? '' : 's'}: ${money(S, runMonthly)} a month after wages. Wages ${money(S, runWages)} a month, ${(runWages / Math.max(1, supermarketRunMonthly({ rentMonthly: runRentGivenUp, floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0), wageBillMonthly: runWages, tradingShare: 1 }).econ.turnoverMonthly) * 100).toFixed(1)}% of what the floor sells, so the rota fits inside the 20.05% pre-rent margin, against the ${money(S, runRentGivenUp)} a month the same floor${runUnits.length === 1 ? '' : 's'} would let for${runWageExcess > 0 ? `, and ${money(S, runWageExcess)} a month of wages is more than the whole margin on what they trade, so it comes off the profit above` : ', and the wage bill sits inside the margin, so it is not taken off twice'}.</p>` : ''}
         <p class="muted">Every figure here is a projection from the rent this floor would earn and those two ratios. Nobody has measured this shop, so treat it as the working, not as a forecast.</p>
       </details>` : ''}
       <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
