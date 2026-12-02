@@ -146,7 +146,7 @@ export function renderDevelopSubtabHtml(S) {
     return `<div class="card" style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
         <h3 style="margin:0">${esc(pn || 'Your building')}</h3>
-        <span class="muted">${esc(district)}</span>
+        ${district && !String(pn || '').toLowerCase().includes(String(district).toLowerCase()) ? `<span class="muted">${esc(district)}</span>` : ''}
       </div>
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length} vacant · ${esc(mix)}</p>
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
