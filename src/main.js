@@ -1104,7 +1104,11 @@ if (typeof document !== 'undefined') {
     if (action === 'biz-premises-move-cancel') { S.career._movePreview = null; renderApp(); return; }
 
     if (action === 'biz-premises-home') {
-      handleActionResult(setBusinessHomePremises(S, findBusiness(S, btn.dataset.biz)));
+      const hBiz = findBusiness(S, btn.dataset.biz);
+      const hRes = setBusinessHomePremises(S, hBiz);
+      if (hRes && hRes.needsMoveConfirm) { S.career._movePreview = { bizId: hBiz.id, kind: 'home', preview: hRes.preview }; }
+      else if (hRes && hRes.ok) { S.career._movePreview = null; }
+      handleActionResult(hRes);
       return;
     }
 
@@ -1385,7 +1389,9 @@ if (typeof document !== 'undefined') {
         ? moveBusiness(S, cBiz, mv.city, { confirmedMove: true })
         : mv.kind === 'district'
           ? setBusinessDistrict(S, cBiz, mv.to, { confirmedMove: true })
-          : rentBusinessPremises(S, cBiz, mv.unitId, { confirmedMove: true });
+          : mv.kind === 'home'
+            ? setBusinessHomePremises(S, cBiz, { confirmedMove: true })
+            : rentBusinessPremises(S, cBiz, mv.unitId, { confirmedMove: true });
       handleActionResult(res);
       return;
     }

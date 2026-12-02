@@ -3498,7 +3498,13 @@ function fixBranchHireButtons(S, branchesHtml) {
   );
 }
 
-/* v2.11 W1 — Ventures sub-tab, rewritten for multiple businesses.
+/* v532 — THE STANDARD FOR EVERY BUSINESS SCREEN, and it is a rule, not a preference: every line either tells him something
+   about his own money, his own hours, or what happens next, or it is deleted. No rule paragraphs repeated under each item, no
+   stat that he cannot act on, no two screens disagreeing about the same figure (one function owns each one), and no pill that
+   says a different stage from the body under it. A move that re-prices a shop is previewed with its before and after numbers
+   and confirmed, never taken on one tap.
+
+   v2.11 W1 — Ventures sub-tab, rewritten for multiple businesses.
    The list is NEVER hidden while a business is active (Verdant's
    Hustle tab hides the whole list — not copied). Every business shows
    its name/type/level/mode, its full P&L table (revenue, rent, wages,
@@ -3604,6 +3610,16 @@ function businessMoveConfirmHtml(S, biz) {
       <div class="muted" style="margin:4px 0">Last month it sold ${f(pv.rev)}${pv.net === null ? '' : ` and made ${f(pv.net)}`}. At the same trade in the new city it would sell about ${f(pv.revThen)}${pv.netThen === null ? '' : ` and make about ${f(pv.netThen)}`}.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
         <button class="btn btn-sm" data-action="biz-move-confirm" data-biz="${esc(biz.id)}" style="white-space:nowrap">Move it anyway</button>
+        <button class="btn btn-sm btn-primary" data-action="biz-move-cancel" style="white-space:nowrap">Keep it where it is</button>
+      </div></div>`;
+  }
+  if (mv.kind === 'home') {
+    return `<div class="card" style="margin:8px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
+      <strong>Move ${esc(biz.name)} back home?</strong>
+      <div class="muted" style="margin:4px 0">No rent, so it saves ${f(pv.rentSaved)} a month, but a home business earns 20% less on the same trade and cannot grow past level ${pv.levelCap}${pv.cut ? `: it is level ${pv.level} now, so it would be cut back` : ''}.</div>
+      <div class="muted" style="margin:4px 0">Last month it sold ${f(pv.rev)}${pv.net === null ? '' : ` and made ${f(pv.net)}`}. At home it would sell about ${f(pv.revThen)}${pv.netThen === null ? '' : ` and make about ${f(pv.netThen)}`}.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+        <button class="btn btn-sm" data-action="biz-move-confirm" data-biz="${esc(biz.id)}" style="white-space:nowrap">Move it home</button>
         <button class="btn btn-sm btn-primary" data-action="biz-move-cancel" style="white-space:nowrap">Keep it where it is</button>
       </div></div>`;
   }
@@ -3802,7 +3818,7 @@ function businessMoveConfirmHtml(S, biz) {
     ${desk==='owned'?`<div class="card card-elevated">
       <div class="section-head">
         <h3>Business</h3>
-        <span class="muted">${portfolioBusinesses.length} owned · ${workload.totalHours} h/wk used (job ${workload.jobHours} + businesses ${workload.businessHours}) · ${workload.ownerHoursFree} h/wk free${workload.stretched?' · Overloaded':''} · ${workload.managedCount} managed · ${workload.unmanagedCount} unmanaged</span>
+        <span class="muted">${workload.ownerHoursFree} h/wk free to spend${workload.stretched?' · Overloaded':''}</span>
       </div>
       ${uncoveredWarn}
       ${atRiskNames ? `<div class="card" style="border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.10);margin:8px 0"><strong style="color:var(--brand-crimson)">⚠ At risk, nobody is running ${esc(atRiskNames)}.</strong> <span class="muted">Revenue and staff morale fall each month a business stays unmanaged. Hire a manager, take it over yourself, or sell it.</span></div>` : ''}

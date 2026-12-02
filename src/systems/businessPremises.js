@@ -34,6 +34,7 @@ import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict } from '../data/propertyMarket.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
+import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 
@@ -444,9 +445,30 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
    If the business was already bigger than a home operation, it is cut
    back to level 2 and the player is told — a kitchen table cannot hold
    a level-4 operation. */
-export function setBusinessHomePremises(S, biz) {
+/* v532 — the retreat is shown before it is taken, like any other move: no cost, but the takings and the level cap change. */
+export function businessHomePreview(S, biz) {
+  if (!biz) return { ok: false, msg: 'No business to house.' };
+  const last = biz.lastPL || null;
+  const rev = last ? Math.round(Number(last.revenue) || 0) : 0;
+  const net = last ? Math.round(Number(last.net) || 0) : null;
+  const rent = Math.round(Number(biz.premises?.monthlyRentLocal) || 0);
+  /* the home multiplier the P&L already uses for a home-based business */
+  const revThen = Math.round(rev * BUSINESS_HOME_REV_MULT);
+  const levelCap = businessLevelCap({ ...biz, premises: { kind: 'home' } });
+  return {
+    ok: true, from: biz.premises?.label || 'no premises', rev, revThen, net,
+    netThen: net === null ? null : net + rent - (rev - revThen),
+    rentSaved: rent, levelCap, level: Number(biz.level || 1), cut: Number(biz.level || 1) > levelCap
+  };
+}
+
+export function setBusinessHomePremises(S, biz, opts = {}) {
   ensureExtendedState(S);
   if (!biz) return { ok: false, msg: 'No business to house.' };
+  if ((biz.history || []).length > 0 && (biz.premises?.kind !== 'home') && opts.confirmedMove !== true) {
+    const preview = businessHomePreview(S, biz);
+    if (preview.ok) return { ok: false, needsMoveConfirm: true, kind: 'home', preview, msg: `This moves ${biz.name} back home: no rent, but it earns less and cannot grow past level ${preview.levelCap}.` };
+  }
   const wasLevel = Number(biz.level || 1);
   biz.premises = {
     kind: 'home',
