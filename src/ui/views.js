@@ -3954,7 +3954,18 @@ export function renderDeedBoxHtml(S) {
     const year = pr.boughtYear || (entry && entry.year) || '';
     const line = entry ? countryLevelNarrative(entry.text, S) : '';
     const place = [pr.city, pr.country ? getCountry(pr.country).name : ''].filter(Boolean).join(', ');
-    const specs = [pr.rooms ? `${pr.rooms} rooms` : '', pr.areaM2 ? `${pr.areaM2} m\u00b2` : ''].filter(Boolean).join(' \u00b7 ');
+    /* v531 — a custom build carries the spec it was built to: the floors, the bedrooms and bathrooms, the finish and the
+       contractor, all recorded on the property at hand-over. */
+    const sp = pr.spec || null;
+    const spLine = sp
+      ? [sp.floors ? `${sp.floors} floor${Number(sp.floors) === 1 ? '' : 's'}` : '',
+         sp.bedrooms ? `${sp.bedrooms} bedrooms` : '',
+         sp.bathrooms ? `${sp.bathrooms} bathrooms` : '',
+         SPEC_FINISH_LABELS[sp.finishId] || '',
+         (CONTRACTORS.find(c => c.id === sp.contractorId) || {}).label || ''].filter(Boolean).join(' \u00b7 ')
+      : '';
+    /* a house he designed reads as a house: the size, the floors, the rooms, the finish and the builder, not a room count */
+    const specs = [pr.areaM2 ? `${pr.areaM2} m\u00b2` : '', spLine || (pr.rooms ? `${pr.rooms} rooms` : '')].filter(Boolean).join(' \u00b7 ');
     const isHome = S.housing.mode === 'owned' && S.housing.currentHomeId === pr.id;
     return `
       <figure class="db-deed">
@@ -4644,8 +4655,8 @@ function landSpecScreenHtml(S, uiState, lnd) {
     ${row('Bathrooms', [2, 3, 4].map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join(''))}
     ${row('Finish', fin)}
     ${row('Contractor', CONTRACTORS.map(c => chip('contractorId', c.id, c.label, spec.contractorId === c.id)).join(''))}
-    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${q.builtArea} m² built (${q.footprintM2} m² footprint × ${spec.floors} floor${spec.floors === 1 ? '' : 's'}), about ${q.months} months <span class="muted">(an estimate: ${6 + spec.floors} months for the floors plus the area, then the contractor's pace)</span>.</p>
-    <p class="muted" style="margin:2px 0">${q.canLive ? 'It can be lived in when finished.' : 'At this finish it cannot be lived in: finish it later or rent it out unfinished.'} The ${esc(q.contractor.label.toLowerCase())} ${q.contractor.id === 'standard' ? 'is the baseline.' : 'costs ' + Math.abs(Math.round((q.contractor.cost - 1) * 100)) + '% ' + (q.contractor.cost > 1 ? 'more' : 'less') + ' than the standard one, takes ' + Math.abs(Math.round((q.contractor.time - 1) * 100)) + '% ' + (q.contractor.time > 1 ? 'longer' : 'less time') + ' and finishes ' + Math.abs(Math.round((q.contractor.quality - 1) * 100)) + '% ' + (q.contractor.quality > 1 ? 'higher' : 'lower') + ' in value (estimates).'} Extras are not offered yet.</p>
+    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${q.builtArea} m² built (${q.footprintM2} m² footprint × ${spec.floors} floor${spec.floors === 1 ? '' : 's'}), about ${q.months} months.</p>
+    <p class="muted" style="margin:2px 0">${q.canLive ? 'It can be lived in when finished.' : 'At this finish it cannot be lived in: finish it later or rent it out unfinished.'} The ${esc(q.contractor.label.toLowerCase())} ${q.contractor.id === 'standard' ? 'is the baseline.' : 'costs ' + Math.abs(Math.round((q.contractor.cost - 1) * 100)) + '% ' + (q.contractor.cost > 1 ? 'more' : 'less') + ', is ' + Math.abs(Math.round((q.contractor.time - 1) * 100)) + '% ' + (q.contractor.time > 1 ? 'slower' : 'faster') + ' and finishes ' + Math.abs(Math.round((q.contractor.quality - 1) * 100)) + '% ' + (q.contractor.quality > 1 ? 'better' : 'worse') + '.'} Extras are not offered yet.</p>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
       ${inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
@@ -4679,7 +4690,6 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
       <div class="card card-elevated">
         <div class="section-head">
           <h2>${icon('cube3d', 18)} Owned Land Deeds & Active Construction (${S.housing.lands.length})</h2>
-          <span class="muted">Land is priced at this year's land prices.</span>
         </div>
         ${S.housing.lands.map(lnd => `
           <div style="padding:10px 0;border-bottom:1px solid var(--line-soft)">
