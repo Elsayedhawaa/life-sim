@@ -16,6 +16,7 @@ import{flyingDutyStatus}from './dutyEligibility.js';
 import{settleUSRetirement}from './usRetirement.js';
 import { returnToWorkPartTime } from './parentRetirement.js';
 import {RURAL_CABIN} from '../data/ruralCabin.js';
+import {shapeForKind} from '../data/propertyShape.js';
 import {settleChildSupportMonth} from './divorceModel.js';
 import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses } from './educationFunding.js';
 /* ============================================================================
@@ -2299,6 +2300,10 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
       city: item.city,
       tier: item.tier,
       rooms: item.rooms,
+      /* The deed carries what the catalog says it is, so the elevation and
+         the floor plan read the same shape the listing sold. */
+      shape: shapeForKind(item.kind),
+      areaM2: item.areaM2,
       nativeValue: nativePrice,
       nativeMonthlyRent: nativeRentYield,
       downInPlayerLocal: costInPlayerLocal,
@@ -2335,6 +2340,8 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     city: item.city,
     tier: item.tier,
     rooms: item.rooms,
+    shape: shapeForKind(item.kind),
+    areaM2: item.areaM2,
     nativeValue: nativePrice,
     nativeMonthlyRent: nativeRentYield,
     downInPlayerLocal,

@@ -16,6 +16,7 @@ import { formatMoney, getCountry } from '../data/countries.js';
 import { CARS_MEGA_CATALOG, CAR_COLORS, carSoldInCountry } from '../data/megaCarsAndShop.js';
 import { propertyMarketYear } from './propertyMarketRisk.js';
 import { getHousingFor, getCarsForYear } from '../data/institutions.js';
+import { shapeForKind } from '../data/propertyShape.js';
 import { finalizePropertyPurchase } from './economyEngine.js';
 import { showroomCarQuote } from './completeLifeSystems.js';
 import { hireIntoJob, usdMonthlyPayToLocal, internMonthlyPayToLocal } from './careerEducationEngine.js';
@@ -1467,6 +1468,7 @@ export function resolveHome(S, how) {
   takeFromEstate(f, o.price, S);
   const res = finalizePropertyPurchase(S, {
     catalogId: h.id, name: h.name, country: S.country, city: h.city, tier: h.tier, rooms: h.rooms,
+    shape: shapeForKind(h.kind), areaM2: h.areaM2,
     nativeValue: o.price, nativeMonthlyRent: Math.round(eraLocalCost(h.monthlyRent2026 || 0, S.country, S.year)),
     downInPlayerLocal: 0, happinessBoost: (h.happinessBoost || 4) + 4
   }, null, { moveIn: how === 'live', gift: true });

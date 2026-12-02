@@ -418,7 +418,9 @@ export function buildHome3DSceneFaces(spec = {}) {
         addPrism(faces, balX, fy, -21.8, 20, 3.0, 0.5, '#7DD3FC', '#E0F2FE', { lightVec, bias: -1.2 });
       }
       addPrism(faces, 0, 0, -18.5, 16, 8.5, 4, '#78350F', pal.roof, { lightVec, bias: -1 });
-      datums.push({ y: 48, label: 'Top of the tower · 14.5 m up' });
+      /* An apartment record is one floor inside a block: the callout names
+         the building, not the player's own home. */
+      datums.push({ y: 48, label: 'Roof of the building · 14.5 m up' });
     } else if (shape === 'penthouse') {
       addPrism(faces, 0, 0, 8, 76, 20, 52, '#E2E8F0', '#CBD5E1', { lightVec });
       const pavX = vHash % 2 === 1 ? 6 : -6;

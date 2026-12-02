@@ -5,6 +5,7 @@ import {illustratedPlanSvg} from './illustratedPlan.js';
 import {renderHomeTypeArt} from './homeTypeArt.js';
 import {propertyOutdoorFeatures} from './propertyOutdoor.js';
 import {regionalRoomName, homeStyleNote, roomBelongsToHome} from './homeRegionalStyle.js';
+import {isDrawnShape} from '../data/propertyShape.js';
 /* ============================================================================
    World Life — Sheet A-101 Floor Plan & Drafting Engine (v2.3)
    - Zero cheap 3-box clip-art floorplans; zero pointless spin buttons.
@@ -1427,8 +1428,35 @@ export function renderAllPropertyFloorsHtml(
 /* ============================================================================
    3. ARCHITECTURAL WORKSTATION: 3D DIORAMA + MULTI-FLOOR SHEET SET WIDGET
    ========================================================================== */
+/* The plain record, no perspective: used when the deed has no type we can
+   draw. Room count, size and storeys only, and it says which is missing. */
+export function renderUnrecordedHomeTypeHtml(home) {
+  const rooms = Number(home?.rooms) || null;
+  const area = Number(home?.areaM2) || null;
+  const storeys = Number(home?.storeys) || null;
+  const bits = [
+    rooms ? `${rooms} room${rooms > 1 ? 's' : ''}` : 'room count not on this deed',
+    area ? `${area} m² indoor` : 'size not on this deed',
+    storeys ? `${storeys} storey${storeys > 1 ? 's' : ''}` : null
+  ].filter(Boolean);
+  return `
+    <div class="vis3d-home-wrap">
+      <div style="padding:12px;border:1.5px dashed rgba(28,25,23,0.35);border-radius:12px;background:#fffdf8;color:#292524">
+        <strong style="font-size:0.9rem">${escAttr(home?.name || 'Your home')}</strong>
+        <div class="muted" style="font-size:0.8rem;margin-top:4px;line-height:1.5">
+          ${escAttr(bits.join(' · '))}
+        </div>
+        <div class="muted" style="font-size:0.8rem;margin-top:6px">This deed does not record the building type, so no drawing is shown.</div>
+      </div>
+    </div>`;
+}
+
 export function renderHome3dAndFloorplanHtml(home, opts = {}) {
-  const shape = home?.shape || 'apartment';
+  /* A deed with no recorded type is not an apartment. Draw nothing rather
+     than a guess, and state what the record does say. */
+  const recordedShape = String(home?.shape || '').trim().toLowerCase();
+  if (!isDrawnShape(recordedShape)) return renderUnrecordedHomeTypeHtml(home);
+  const shape = recordedShape;
   const finish = home?.finishing || 'standard';
   const furnishedRooms = home?.furnishedRooms || {};
   const upgrades = home?.upgrades || [];

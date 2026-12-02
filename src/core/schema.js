@@ -12,7 +12,8 @@ import { hashSeed, rand, randInt, pick, clamp } from './rng.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency } from '../data/economy.js';
-import { getSchoolsFor, getBanksFor } from '../data/institutions.js';
+import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
+import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { plateFor } from '../ui/carDocuments.js';
 
@@ -1244,6 +1245,33 @@ export function closeCouple(S, couple, endedReason) {
    never duplicates, never drops a marriage, never resurrects an ended one).
    A wrongly-stamped legacy union type is corrected when the profile's
    recognised list does not contain it (same rule as v86.63 load migration). */
+/* Deeds written before the shape reached the record drew every home as an
+   apartment, whatever the listing sold. Fill the shape, and the indoor area
+   when the deed has none, from the catalog entry the deed names. A record
+   whose entry is gone keeps what it has rather than borrowing a neighbour's. */
+export function migratePropertyShapes(S) {
+  const props = S?.housing?.properties;
+  if (!Array.isArray(props) || !props.length) return 0;
+  let fixed = 0;
+  for (const p of props) {
+    if (!p || typeof p !== 'object' || !p.catalogId) continue;
+    if (p.shape && p.areaM2 != null) continue;
+    const list = HOUSING_CATALOG[p.country] || [];
+    const h = list.find(x => x.id === p.catalogId);
+    if (!h) continue;
+    if (!p.shape) {
+      const shape = shapeForKind(h.kind);
+      if (shape) { p.shape = shape; fixed++; }
+    }
+    if (p.areaM2 == null && h.areaM2) { p.areaM2 = h.areaM2; fixed++; }
+  }
+  if (fixed && S.housing.currentHomeId) {
+    const cur = props.find(p => p && p.id === S.housing.currentHomeId);
+    if (cur?.shape) S.housing.currentShape = cur.shape;
+  }
+  return fixed;
+}
+
 export function migrateMarriageToCouples(S) {
   if (!S || !S.marriage) return;
   if (!Array.isArray(S.marriage.couples)) S.marriage.couples = [];
@@ -1432,6 +1460,7 @@ export function ensureExtendedState(S) {
     migrateMarriageToCouples(S);
   }
   if (!S.housing.lands) S.housing.lands = [];
+  migratePropertyShapes(S); // a deed always says what it is (see below).
   /* v2.7 savings provenance (backfill for saves made before it existed):
      a balance with no recorded deposits is shown as "saved before this
      record began" in the Banks tab, never silently relabelled. */
