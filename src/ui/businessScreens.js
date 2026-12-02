@@ -19,7 +19,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
 import { businessIsManaged } from '../systems/businessCapacity.js';
 import { managerWageForBusiness } from '../systems/businessManager.js';
-import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, CAFE_LOOKS } from '../systems/businessShop.js';
+import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, shopWebState, shopWebPanel, CAFE_LOOKS } from '../systems/businessShop.js';
 import { hasCatalog } from '../systems/businessCatalog.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { convertCurrency } from '../data/economy.js';
@@ -192,6 +192,7 @@ function productsTab(S, biz) {
     ${rec ? flatRow('Takings, last month', money(S, rec.takings)) : ''}
     ${flatRow('Seats', `${seat.seats}`, 'biz-look', ` data-biz="${esc(biz.id)}"`)}
     ${flatRow('Room a day', '', '', '', `${seat.seats} seats serve ${seat.perDay} customers a day, the menu asks for ${seat.askPerDay}${seat.full ? (seat.askPerDay > seat.perDay ? ', more than the room serves' : ', as much as the room serves') : ''}`)}
+    ${flatRow('Website and online ordering', shopWebState(S, biz).word, 'biz-web', ` data-biz="${esc(biz.id)}"`)}
   </div>`;
 }
 
@@ -456,6 +457,24 @@ function itemList(S, biz, itemId) {
   </div>`;
 }
 
+/* The website and online ordering: one switch, its build cost and lead time, what the courier takes on each order,
+   and the month's three figures that add up (adds, delivery, what is left). */
+function webList(S, biz) {
+  const p = shopWebPanel(S, biz);
+  const data = ` data-biz="${esc(biz.id)}"`;
+  const rows = [
+    flatRow('Where it stands', p.word),
+    p.built ? '' : flatRow('Build it', money(S, p.cost), 'biz-web-build', data, 'takes orders from next month'),
+    flatRow('Delivery, each order', money(S, p.deliveryEach), '', '', 'paid to the courier'),
+    flatRow('Online orders a month', `${p.orders.toLocaleString()} orders`),
+    flatRow('Adds a month', money(S, p.adds)),
+    flatRow('Delivery costs a month', money(S, p.deliveryMonth)),
+    flatRow('So it makes', signed(S, p.makes)),
+    p.built ? flatRow('Take it down', '', 'biz-web-close', data) : ''
+  ];
+  return `<div class="biz-list">${rows.join('')}</div>`;
+}
+
 /* What else can go on the menu, at its own price and cost. */
 function addItemList(S, biz) {
   const extras = menuExtrasAvailable(S, biz);
@@ -487,7 +506,7 @@ function lookList(S, biz) {
   </div>`;
 }
 
-const LIST_TITLES = { costs: 'Costs', loans: 'Loans', equipment: 'Equipment', exit: 'Sell this business', hire: 'Hire', stock: 'Stock', operations: 'Operations', item: 'Menu line', additem: 'Add to the menu', look: 'The look of the place' };
+const LIST_TITLES = { costs: 'Costs', loans: 'Loans', equipment: 'Equipment', exit: 'Sell this business', hire: 'Hire', stock: 'Stock', operations: 'Operations', item: 'Menu line', additem: 'Add to the menu', look: 'The look of the place', web: 'Website and online ordering' };
 
 export function renderBizListScreen(S, biz, listId, uiState = null) {
   if (!biz) return '';
@@ -495,6 +514,7 @@ export function renderBizListScreen(S, biz, listId, uiState = null) {
   const body = listId === 'item' ? itemList(S, biz, itemId)
     : listId === 'additem' ? addItemList(S, biz)
       : listId === 'look' ? lookList(S, biz)
+        : listId === 'web' ? webList(S, biz)
         : listId === 'costs' ? costsList(S, biz)
     : listId === 'loans' ? loansList(S, biz)
       : listId === 'equipment' ? equipmentList(S, biz)

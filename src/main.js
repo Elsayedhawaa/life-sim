@@ -2705,6 +2705,9 @@ if (typeof document !== 'undefined') {
     if(action==='biz-list-back'){uiState.bizView='home';uiState.bizTab=uiState.bizListTab||'overview';renderApp();return;}
     if(action==='biz-item'){uiState.bizItem=btn.dataset.item||'';uiState.bizList='item';uiState.bizListTab=uiState.bizTab||'products';uiState.bizView='rows';renderApp();return;}
     if(action==='biz-look'){uiState.bizList='look';uiState.bizListTab=uiState.bizTab||'products';uiState.bizView='rows';renderApp();return;}
+    if(action==='biz-web'){uiState.bizList='web';uiState.bizListTab=uiState.bizTab||'products';uiState.bizView='rows';renderApp();return;}
+    if(action==='biz-web-build'){handleActionResult(buildShopWeb(S,findBusiness(S,btn.dataset.biz)));renderApp();return;}
+    if(action==='biz-web-close'){handleActionResult(closeShopWeb(S,findBusiness(S,btn.dataset.biz)));renderApp();return;}
     if(action==='biz-menu-step'){handleActionResult(stepMenuPrice(S,findBusiness(S,btn.dataset.biz),btn.dataset.item,btn.dataset.dir));renderApp();return;}
     if(action==='biz-menu-add'){handleActionResult(addMenuItem(S,findBusiness(S,btn.dataset.biz),btn.dataset.item));renderApp();return;}
     if(action==='biz-menu-remove'){handleActionResult(removeMenuItem(S,findBusiness(S,btn.dataset.biz),btn.dataset.item));uiState.bizList='products';uiState.bizView='home';uiState.bizTab='products';renderApp();return;}
@@ -2919,4 +2922,4 @@ if (typeof document !== 'undefined') {
 }
 
 /* v539 - the shop as a place: its menu lines, its look and its seats. */
-import { stepMenuPrice, addMenuItem, removeMenuItem, chooseShopLook, addShopSeats } from './systems/businessShop.js';
+import { stepMenuPrice, addMenuItem, removeMenuItem, chooseShopLook, addShopSeats, buildShopWeb, closeShopWeb } from './systems/businessShop.js';

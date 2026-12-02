@@ -17,7 +17,7 @@ export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant
 const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice } from '../data/economy.js';
-import { CAFE_LOOKS, EXTRAS_BY_ID, SHOP_TURNS_PER_DAY, SHOP_DAYS, MAX_SEATS } from '../data/cafeShop.js';
+import { CAFE_LOOKS, EXTRAS_BY_ID, SHOP_TURNS_PER_DAY, SHOP_DAYS, MAX_SEATS, SHOP_WEB_ORDER_SHARE, SHOP_WEB_DELIVERY_USD_2026, shopWebLive } from '../data/cafeShop.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
@@ -46,7 +46,7 @@ function roleLabel(role) { return String(role || 'staff'); }
 
 /* rawRevenueLocal: the old chain's revenue for the month (unrounded). localOf(usd): the local price of a USD 2026 figure.
    ownerHoursPerWeek: the owner's allocated weekly hours. Returns null when the venture has no catalogue. */
-export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 0) {
+export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 0, opts = {}) {
   const c = getVentureCatalog(biz?.typeId);
   if (!c || typeof localOf !== 'function') return null;
   const lp = usd => Math.max(0.01, Number(localOf(usd)) || 0);
@@ -62,12 +62,22 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const look = shopLook(biz);
   const priceMult = Number(look.priceMult) || 1;
   const trafficMult = Number(look.trafficMult) || 1;
+  /* Online ordering: orders the room would not otherwise have served. The courier cost on those orders is returned
+     with the month so the settlement charges it once, on the same count. */
+  const webOn = (opts && opts.web !== undefined && opts.web !== null) ? !!opts.web : shopWebLive(biz, opts && opts.now);
+  const webMult = webOn ? 1 + SHOP_WEB_ORDER_SHARE : 1;
+  /* Whole pounds: the per-order figure the screen prints is the figure the month multiplies by, so a player's
+     own arithmetic on the screen matches the total beside it. */
+  const deliveryEach = Math.max(0, Math.round(lp(SHOP_WEB_DELIVERY_USD_2026)));
+  let onlineUnits = 0, onlineRevenue = 0;
   let revenueExact = 0, cogsExact = 0, cogsDefault = 0, unitsTotal = 0;
   const items = menu.map(i => {
     const m = itemPriceMult(biz, i.id);
     const price0 = lp(i.priceUsd2026);
     const price = price0 * m * priceMult;
-    const unitsExact = i.baselineUnitsPerMonth * demandIndex * Math.pow(m, i.elasticity) * trafficMult;
+    const unitsRoom = i.baselineUnitsPerMonth * demandIndex * Math.pow(m, i.elasticity) * trafficMult;
+    const unitsExact = unitsRoom * webMult;
+    if (webOn) { const o = unitsRoom * SHOP_WEB_ORDER_SHARE; onlineUnits += o; onlineRevenue += o * price; }
     const rev = unitsExact * price;
     unitsTotal += unitsExact;
     revenueExact += rev;
@@ -109,7 +119,9 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   }
   for (const it of items) delete it.prepMinutes;
   const best = items.reduce((b, it) => (!b || it.revenue > b.revenue ? it : b), null);
-  return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000, items, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages, full, seatCap: Math.round(seatCap), seats: look.seats };
+  const webOrders = Math.round(onlineUnits);
+  const web = { live: webOn, orders: webOrders, revenue: Math.round(onlineRevenue), delivery: webOrders * deliveryEach, deliveryEach };
+  return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, web, demandIndex: Math.round(demandIndex * 1000) / 1000, items, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages, full, seatCap: Math.round(seatCap), seats: look.seats };
 }
 
 /* The room's limit in items a month: seats x turns a day x days. Zero means no limit is applied. */
@@ -206,13 +218,13 @@ export function migrateLegacyPrices(biz) {
 
 /* The menu at the prices it carries now, using the same settlement call. rawRevenueLocal is rebuilt from the demand
    index the last settled month stored, so the preview and the month that follows cannot disagree. */
-export function menuPreview(S, biz) {
+export function menuPreview(S, biz, webOverride = undefined) {
   const c = getVentureCatalog(biz?.typeId);
   const pl = biz?.lastPL;
   if (!c || !pl || typeof pl.demandIndex !== 'number') return null;
   const baseRev = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * localPrice0(S, i.priceUsd2026, biz.typeId), 0);
   if (!(baseRev > 0)) return null;
-  const preview = catalogMonth(biz, pl.demandIndex * baseRev, usd => localPrice0(S, usd, biz.typeId), 0);
+  const preview = catalogMonth(biz, pl.demandIndex * baseRev, usd => localPrice0(S, usd, biz.typeId), 0, { now: { year: S.year, month: S.month }, web: webOverride });
   /* The settled month carries multipliers the menu rows do not (month effects, brand, safety, a reinvest boost). The
      menu is shown on the SAME basis as the takings line by applying the one ratio the settled month itself produced,
      so the menu total is the takings figure and not a second, smaller number beside it. */

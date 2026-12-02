@@ -1335,10 +1335,12 @@ export function computeBusinessMonth(S, biz) {
   migrateLegacyPrices(biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
-  const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz));
+  const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), { now: { year: S.year, month: S.month } });
   if (cat) revenue = cat.revenue;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
-  const other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
+  /* v543: the courier on every online order, charged once, on the count the menu itself produced. */
+  const webDelivery = cat && cat.web ? cat.web.delivery : 0;
+  const other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0) + webDelivery));
   const costs = rent + wages + other + remoteCost + managerWage;
   const profit = revenue - costs;
   const taxInfo = computeBusinessTax(S, profit);
@@ -1352,6 +1354,7 @@ export function computeBusinessMonth(S, biz) {
   };
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; }
+  if (cat && cat.web) { pl.webLive = !!cat.web.live; pl.webOrders = cat.web.orders; pl.webRevenue = cat.web.revenue; pl.webDelivery = webDelivery; }
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
   biz.lastPL = pl;
   biz.history.push(pl);

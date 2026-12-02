@@ -10,7 +10,7 @@
 import { walletMove, recordJournal } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
-import { CAFE_LOOKS, CAFE_MENU_EXTRAS, EXTRAS_BY_ID, SEAT_FITOUT_USD_2026, MAX_SEATS, SHOP_TURNS_PER_DAY, SHOP_DAYS } from '../data/cafeShop.js';
+import { CAFE_LOOKS, CAFE_MENU_EXTRAS, EXTRAS_BY_ID, SEAT_FITOUT_USD_2026, MAX_SEATS, SHOP_TURNS_PER_DAY, SHOP_DAYS, SHOP_WEB_COST_USD_2026, SHOP_WEB_LEAD_MONTHS, shopWebLive } from '../data/cafeShop.js';
 import { shopLook, seatCapUnits, menuPreview, setItemPriceMult, itemPriceMult, itemLocalPrices } from './businessCatalog.js';
 
 const f = (S, v) => formatMoney(Math.round(Number(v) || 0), S.country);
@@ -169,6 +169,54 @@ export function menuReconciliation(S, biz) {
   if (Array.isArray(pl.safetyNotes) && pl.safetyNotes.length) causes.push('hygiene');
   if (Number(pl.franchise) > 0) causes.push('royalties');
   return { menuLast, offMenu, takings, sub: causes.length ? causes.join(' and ') : 'the month' };
+}
+
+/* ---------------------------------------------------------------- the website and online ordering */
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/* Where the website stands, what building it costs, and what one delivery costs. The per-order delivery figure is the
+   menu's own (catalogMonth returns it), so the number on the screen is the number the settlement charges. */
+export function shopWebState(S, biz) {
+  const w = (biz.shop && biz.shop.web) || null;
+  const live = shopWebLive(biz, { year: S.year, month: S.month });
+  const cost = Math.max(0, Math.round(eraUsdCost(SHOP_WEB_COST_USD_2026, biz.country || S.country, S.year)));
+  let word = 'Not built';
+  if (live) word = 'Live';
+  else if (w && w.liveFrom) word = `Live in ${MONTH_NAMES[(w.liveFrom.month - 1) % 12]} ${w.liveFrom.year}`;
+  return { built: !!(w && w.liveFrom), live, cost, word, liveFrom: (w && w.liveFrom) || null };
+}
+
+/* The one screen: what it costs to build, what it brings in, what the courier takes, and what is left. */
+export function shopWebPanel(S, biz) {
+  const st = shopWebState(S, biz);
+  /* Before it is live the panel shows what the same menu would do with online ordering switched on; once it is live it
+     shows the month the settlement actually ran, so nothing is counted twice. */
+  const preview = menuPreview(S, biz, st.live ? undefined : true);
+  const web = (preview && preview.web) || { orders: 0, revenue: 0, delivery: 0, deliveryEach: 0 };
+  return { ...st, orders: web.orders, adds: web.revenue, deliveryMonth: web.delivery, deliveryEach: web.deliveryEach, makes: web.revenue - web.delivery };
+}
+
+export function buildShopWeb(S, biz) {
+  if (biz.dead) return { ok: false, msg: 'This business is closed.' };
+  const st = shopWebState(S, biz);
+  if (st.built) return { ok: false, msg: 'The website is already built.' };
+  const cost = st.cost;
+  if ((Number(S.money && S.money.cash) || 0) < cost) return { ok: false, msg: `A website and online ordering costs ${f(S, cost)}. You have ${f(S, S.money && S.money.cash || 0)}.` };
+  if (cost > 0) walletMove(S, -cost, 'Website and online ordering', 'business');
+  biz.capitalInvested = Math.round((Number(biz.capitalInvested) || 0) + cost);
+  const month = S.month + SHOP_WEB_LEAD_MONTHS;
+  const liveFrom = { year: S.year + Math.floor((month - 1) / 12), month: ((month - 1) % 12) + 1 };
+  if (!biz.shop) biz.shop = {};
+  biz.shop.web = { liveFrom, builtYear: S.year, builtMonth: S.month, cost };
+  recordJournal(S, `${biz.name} paid ${f(S, cost)} for a website and online ordering, taking orders from ${MONTH_NAMES[liveFrom.month - 1]} ${liveFrom.year}.`);
+  return { ok: true, msg: `Website built for ${f(S, cost)}. It takes orders from ${MONTH_NAMES[liveFrom.month - 1]} ${liveFrom.year}.` };
+}
+
+export function closeShopWeb(S, biz) {
+  if (!biz.shop || !biz.shop.web) return { ok: false, msg: 'There is no website to take down.' };
+  biz.shop.web = null;
+  recordJournal(S, `${biz.name} took its website and online ordering down.`);
+  return { ok: true, msg: 'Online ordering is off. The room serves walk-ins only again.' };
 }
 
 /* What an item that is not on the menu yet would cost and sell for, from the catalogue's own conversion. */

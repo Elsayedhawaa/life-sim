@@ -17,6 +17,21 @@ export const SHOP_DAYS = 30;
 export const SEAT_FITOUT_USD_2026 = 220;      /* one more seat: table, chair, and the floor it needs */
 export const MAX_SEATS = 80;
 
+/* Online ordering. One off build, one month before it takes an order, and a courier cost on every order it brings.
+   The share is orders the room would not otherwise have served, so the website adds sales instead of moving them. */
+export const SHOP_WEB_COST_USD_2026 = 1800;
+export const SHOP_WEB_LEAD_MONTHS = 1;
+export const SHOP_WEB_ORDER_SHARE = 0.15;
+export const SHOP_WEB_DELIVERY_USD_2026 = 0.9;
+
+/* Is the website taking orders this month? Built, and past its lead time. */
+export function shopWebLive(biz, now) {
+  const w = biz && biz.shop && biz.shop.web;
+  if (!w || !w.liveFrom) return false;
+  if (!now) return !!w.live;
+  return now.year > w.liveFrom.year || (now.year === w.liveFrom.year && now.month >= w.liveFrom.month);
+}
+
 /* Each look: what it costs to fit out, how many seats it gives, and its two effects. */
 export const CAFE_LOOKS = [
   { id: 'plain', label: 'Plain room', fitOutUsd2026: 0, seats: 16, priceMult: 1, trafficMult: 1 },
