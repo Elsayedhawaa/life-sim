@@ -697,7 +697,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     <p style="margin:2px 0">You run this floor: <strong>${ke(e,i)}</strong> a month after wages and the rent it gives up.</p>
     <p class="muted" style="margin:2px 0">${se(Gl(r))} \xB7 ${r.staffHave} of ${r.staffNeeded} people on the rota</p>
     ${w}
-    ${f>0?`<p class="muted" style="margin:2px 0">${f} butcher post${f===1?"":"s"} stay empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>`:""}
+    ${f>0?`<p class="muted" style="margin:2px 0">${f} butcher post${f===1?" stays":"s stay"} empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>`:""}
     ${u?`<div style="margin:4px 0">${u}</div>`:""}
     <p class="muted" style="margin:2px 0">Wages ${ke(e,o)} a month \xB7 rent given up ${ke(e,Ga(e,a))} \xB7 margin ${ke(e,Math.round(n.margin))}${n.wageExcess>0?` \xB7 ${ke(e,Math.round(n.wageExcess))} of wages above the margin`:""}</p>
     <details class="why"><summary class="muted">What the run costs and how short staff cuts sales</summary>

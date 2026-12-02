@@ -235,7 +235,7 @@ function supermarketRunBlock(S, u, biz) {
     <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
     ${next}
-    ${refusedShort > 0 ? `<p class="muted" style="margin:2px 0">${refusedShort} butcher post${refusedShort === 1 ? '' : 's'} stay empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>` : ''}
+    ${refusedShort > 0 ? `<p class="muted" style="margin:2px 0">${refusedShort} butcher post${refusedShort === 1 ? ' stays' : 's stay'} empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>` : ''}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
     <details class="why"><summary class="muted">What the run costs and how short staff cuts sales</summary>
