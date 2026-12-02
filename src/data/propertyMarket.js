@@ -296,6 +296,44 @@ export function retailRentFor(place) {
   return row ? { perSqmMonth: row.low, basis: row.priceType, source: row.source, date: row.date, place: row.place } : null;
 }
 
+
+/* Shops: a district retail rent where the sheet has one, the city pair where it does not, and the fallback says so.
+   Rents are per sqm per month, which is how the ads are quoted; sales are per sqm. */
+const CITY_SHOP = {
+  'new cairo': { salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
+  cairo: { salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
+  alexandria: { salePerSqm: 90000, rentPerSqmMonth: 459, source: 'asking prices, no institutional report', date: '2026-11' }
+};
+
+export function shopRentFor(districtName) {
+  const row = retailRentFor(districtName);
+  if (row) return { perSqmMonth: row.perSqmMonth, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false };
+  const key = cityPairFor(districtName) || norm(districtName);
+  const city = CITY_SHOP[key];
+  if (!city) return null;
+  return { perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
+    note: 'no retail row for this district, so the city pair is used and the card says so' };
+}
+
+const ALEX_DISTRICTS = ['smouha', 'sporting', 'agami', 'miami', 'asafra', 'sidi gaber', 'king mariout', 'ameriya', 'borg el arab', 'maamura', 'rushdy', 'san stefano', 'victoria', 'abu youssef', 'bitash', 'hanoville'];
+
+/* Which city pair a district belongs to. Alexandria districts never read the Cairo shop figure: the two cities are
+   different markets and the Cairo number is 2.5 times the Alexandria one. */
+export function cityPairFor(districtName) {
+  const w = norm(districtName);
+  if (!w) return null;
+  if (ALEX_DISTRICTS.some(d => w.includes(d))) return 'alexandria';
+  if (w.includes('cairo') || w.includes('fifth settlement') || w.includes('maadi') || w.includes('zamalek') || w.includes('heliopolis') || w.includes('nasr city') || w.includes('mohandessin') || w.includes('dokki') || w.includes('haram') || w.includes('obour') || w.includes('6 october') || w.includes('sheikh zayed') || w.includes('shorouk') || w.includes('faisal')) return 'new cairo';
+  return null;
+}
+
+export function shopSaleFor(districtName) {
+  const key = cityPairFor(districtName) || norm(districtName);
+  const city = CITY_SHOP[key] || null;
+  if (city) return { perSqm: city.salePerSqm, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true };
+  return null;
+}
+
 /* What an ordinary building in a district can ask, what it costs all-in, and what is left. The sale side is the
    published street asks, never the all-projects index; a district with no street row falls back to its named row. */
 export function saleForDistrict(districtName) {
