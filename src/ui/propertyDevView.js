@@ -63,7 +63,7 @@ function supermarketRunBlock(S, u, biz) {
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
     ${next}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
-    <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month, against the ${money(S, u.monthlyRent)} a month the floor gives up by not being let. ${run.wageExcess > 0 ? `The whole margin on what the floor trades is ${money(S, Math.round(run.margin))} a month, so ${money(S, Math.round(run.wageExcess))} of the wage bill does not fit inside it and comes off the profit.` : 'Wages sit inside the operating margin, so they are not taken off the profit a second time.'}</p>
+    <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, u.monthlyRent)} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
     <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
   </div>`;
@@ -250,9 +250,8 @@ export function renderDevelopSubtabHtml(S) {
         ${district && !String(pn || '').toLowerCase().includes(String(district).toLowerCase()) ? `<span class="muted">${esc(district)}</span>` : ''}
       </div>
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length - runUnits.length} vacant${runUnits.length ? ` · ${runUnits.length} you run` : ''} · ${esc(mix)}</p>
-      ${runUnits.length ? `<p style="margin:0 0 4px"><strong>Running it</strong> ${money(S, runMonthly)} a month after wages, projected${letRest > 0 ? ` · <strong>Letting the rest</strong> ${money(S, letRest)} a month` : ''}</p>
-      <p class="muted" style="margin:0 0 4px">${esc(runCoverage)}</p>
-      <p class="muted" style="margin:0 0 8px">Wages ${money(S, runWages)} a month · the rent ${money(S, runRentGivenUp)} a month it gives up${runWageExcess > 0 ? ` · ${money(S, runWageExcess)} of wages does not fit inside the margin and is already off the figure above` : ''}</p>`
+      ${runUnits.length ? `<p style="margin:0 0 4px"><strong>Run it</strong> ${money(S, runMonthly)} a month · <strong>Let it</strong> ${money(S, letRest > 0 ? letRest : runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</p>
+      <p class="muted" style="margin:0 0 8px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>`
       : superEcon ? `<p style="margin:0 0 8px"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month · <strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</p>` : ''}
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
@@ -271,6 +270,7 @@ export function renderDevelopSubtabHtml(S) {
         <p>Before rent it makes ${money(S, superEcon.preRentOperatingYear)} a year at a ${(superEcon.preRentOperatingMargin * 100).toFixed(2)}% operating margin. Wages are already inside that margin, not on top of it.</p>
         <p>Running it: ${money(S, superEcon.tradingYear)} a year, ${superEcon.tradingReturn != null ? `a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting it: ${money(S, superEcon.lettingYear)} a year, ${superEcon.lettingReturn != null ? `a ${(superEcon.lettingReturn * 100).toFixed(1)}% return` : ''}.</p>
         <p class="muted">${esc(superEcon.label)}.</p>
+        ${runUnits.length ? `<p>Run by you, the ${runUnits.length} floor${runUnits.length === 1 ? '' : 's'} you staff: wages ${money(S, runWages)} a month against the ${money(S, runRentGivenUp)} a month the same floor${runUnits.length === 1 ? '' : 's'} would let for${runWageExcess > 0 ? `, and ${money(S, runWageExcess)} a month of wages is more than the whole margin on what they trade, so it comes off the profit above` : ', and the wage bill sits inside the margin, so it is not taken off twice'}.</p>` : ''}
         <p class="muted">Every figure here is a projection from the rent this floor would earn and those two ratios. Nobody has measured this shop, so treat it as the working, not as a forecast.</p>
       </details>` : ''}
       <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
