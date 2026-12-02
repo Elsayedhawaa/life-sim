@@ -620,7 +620,7 @@ function landCard(S, biz) {
         : null;
       const supermarketYield = superVal ? superVal.yieldPct : null;
       const marginCell = k.id === 'supermarket'
-        ? (supermarketYield == null ? `<span class="muted">no yield</span>` : `<strong>${supermarketYield}% yield</strong>`)
+        ? (supermarketYield == null ? `<span class="muted">no yield</span>` : `<strong>${supermarketYield}% yield</strong> <span class="muted">on ${esc(String(S.year))} rent</span>`)
         : (sm.marginPct == null ? `<span class="muted">no margin</span>` : `<strong>${sm.marginPct}%</strong>`);
       const bandNote = sm.marginPct != null && sm.marginPct > 40
         ? ` Above the framework's own ordinary-street cases (14.4% on a cheap build and 15.7% on a mid build in New Cairo), because the land here is an asking price with a thin listing count: read it as an upper bound, not a target.`

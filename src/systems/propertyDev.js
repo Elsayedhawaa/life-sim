@@ -45,7 +45,7 @@ export function buildMonths(floors) { return 6 + Math.max(1, floors); }
 export function buildCostTotal(market, sizeSqm, floors, district = null, country = 'egy', era = 2026) {
   /* The grade band is the build price everywhere: the city's carried construction figure (15,000) was a second base for
      the same square metre and is no longer charged. */
-  const row = buildKindCost(district, 'apartments', country, era || (market && market.era) || 2026);
+  const row = buildKindCost(district, 'apartments', country, era || (market && market.era) || 2026, market);
   if (row && row.perSqm != null) return Math.round(row.perSqm * sizeSqm * floors);
   const c = constructionFor(market);
   if (!c) return null;
@@ -72,9 +72,14 @@ export const BUILD_KINDS = [
 /* The sourced all-in band for a kind, or null when the sheet has no figure for it. */
 /* v498: the build band is a 2026 figure, so it is carried to the life's year by the same general price index the land
    sheet uses. Without this a 1987 build was quoted in 2026 money while the plot beside it was quoted in 1987 money. */
-export function buildKindCost(districtName, kindId, country = 'egy', era = 2026) {
+export function buildKindCost(districtName, kindId, country = 'egy', era = 2026, market = null) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return null;
+  /* v498 — THE BAND IS AN EGYPTIAN EGP FIGURE. Applying it to Tokyo or New York charged a Cairo price in yen and
+     dollars, which is where the test's 581% Tokyo margin came from. Outside Egypt the build falls to the market's own
+     sourced construction figure, and a market with none refuses rather than borrowing this one. */
+  if (String(country) !== 'egy') return null;
+  if (market && market.currency && market.currency !== 'EGP') return null;
   const row = BUILD_COST_BY_TYPE[kind.costKey];
   if (!row || row.perSqm == null) return null;
   const f = eraFactor(country, era);
