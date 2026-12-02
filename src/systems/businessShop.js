@@ -98,9 +98,12 @@ export function menuLines(S, biz) {
       soldLast: last ? last.units : null,
       margin: Math.round((i.price - i.unitCost) * 100) / 100,
       revenue: i.revenue,
-      /* What this line sells for next month at its own price. Both figures are the ones the row prints, so the
-         multiplication a player does on the screen is the multiplication the screen did. */
-      takings: Math.round(Math.round(i.units) * (Math.round(i.price * 100) / 100))
+      /* What this line sells for next month at its own price, and what it sold for last month at the same price. Both
+         figures are the ones the row prints, so the multiplication a player does on the screen is the one the screen did. */
+      takings: Math.round(Math.round(i.units) * (Math.round(i.price * 100) / 100)),
+      soldTakings: last && Number.isFinite(Number(last.units))
+        ? Math.round(Math.round(Number(last.units)) * (Math.round(i.price * 100) / 100))
+        : null
     };
   });
 }
@@ -175,10 +178,14 @@ export function menuTotals(S, biz) {
 /* The settled month against the menu: the menu lines add up to a figure, the takings line is another, and the
    difference is named so nothing on the screen is unexplained. Staff effects, a hygiene penalty, a royalty and a
    reinvest boost all move takings without moving a menu line, because a line is the base menu at its own price. */
-export function menuReconciliation(S, biz) {
+export function menuReconciliation(S, biz, lines = null) {
   const pl = biz && biz.lastPL;
   if (!pl || !Array.isArray(pl.items) || !pl.items.length) return null;
-  const menuLast = pl.items.reduce((n, i) => n + (Number(i.revenue) || 0), 0);
+  /* The menu lines row is the sum of the printed lines: each line's own sold count times its own printed price. A
+     player adding the column gets this figure, and the takings line is the settled figure, so the two rows and the
+     difference between them trace every pound. */
+  const printed = lines || menuLines(S, biz);
+  const menuLast = printed.reduce((n, l) => n + (l.soldTakings === null ? 0 : l.soldTakings), 0);
   const takings = Math.round(Number(pl.revenue) || 0);
   const offMenu = takings - menuLast;
   const causes = [];
@@ -206,11 +213,15 @@ export function shopWebState(S, biz) {
 /* The one screen: what it costs to build, what it brings in, what the courier takes, and what is left. */
 export function shopWebPanel(S, biz) {
   const st = shopWebState(S, biz);
-  /* Before it is live the panel shows what the same menu would do with online ordering switched on; once it is live it
-     shows the month the settlement actually ran, so nothing is counted twice. */
-  const preview = menuPreview(S, biz, st.live ? undefined : true);
-  const web = (preview && preview.web) || { orders: 0, revenue: 0, delivery: 0, deliveryEach: 0 };
-  return { ...st, orders: web.orders, adds: web.revenue, deliveryMonth: web.delivery, deliveryEach: web.deliveryEach, makes: web.revenue - web.delivery };
+  const pl = biz.lastPL || null;
+  /* Live: the figures are the settled month's own, read from the P&L the books read. Not built: what the same menu
+     would add at the demand the shop has now, which is a promise at today's trade and says so. */
+  const settled = !!(st.live && pl && pl.webLive);
+  const preview = settled ? null : menuPreview(S, biz, true);
+  const web = settled
+    ? { orders: Number(pl.webOrders) || 0, revenue: Number(pl.webRevenue) || 0, delivery: Number(pl.webDelivery) || 0, deliveryEach: 0 }
+    : ((preview && preview.web) || { orders: 0, revenue: 0, delivery: 0, deliveryEach: 0 });
+  return { ...st, settled, orders: web.orders, adds: web.revenue, deliveryMonth: web.delivery, deliveryEach: web.deliveryEach, makes: web.revenue - web.delivery };
 }
 
 export function buildShopWeb(S, biz) {

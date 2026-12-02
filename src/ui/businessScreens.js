@@ -182,11 +182,9 @@ function productsTab(S, biz) {
       <span class="biz-row-figs"><small>${l.soldLast === null ? '—' : `${Math.round(l.soldLast).toLocaleString()} sold`}</small></span>
       <span class="biz-row-go" aria-hidden="true">›</span>
     </button>`).join('');
-  const t = menuTotals(S, biz);
-  const rec = menuReconciliation(S, biz);
+  const rec = menuReconciliation(S, biz, lines);
   const seat = shopSeatLine(S, biz);
   return `<div class="biz-list">${rows}
-    ${t.next === null ? '' : flatRow('Takings, next month', money(S, t.next), '', '', `${biz.premises?.kind === 'home' ? 'the home room' : `the ${biz.city || 'main'} branch`}\nmenu sales only`)}
     ${rec ? flatRow('Menu lines, last month', money(S, rec.menuLast)) : ''}
     ${rec && rec.offMenu !== 0 ? flatRow('Beyond the menu, last month', signed(S, rec.offMenu), '', '', rec.sub) : ''}
     ${rec ? flatRow('Takings, last month', money(S, rec.takings)) : ''}
@@ -462,14 +460,17 @@ function itemList(S, biz, itemId) {
 function webList(S, biz) {
   const p = shopWebPanel(S, biz);
   const data = ` data-biz="${esc(biz.id)}"`;
+  const now = 'at the demand the shop has now';
   const rows = [
     flatRow('Where it stands', p.word),
     p.built ? '' : flatRow('Build it', money(S, p.cost), 'biz-web-build', data, 'takes orders from next month'),
-    flatRow('Delivery, each order', money(S, p.deliveryEach), '', '', 'paid to the courier'),
-    flatRow('Online orders a month', `${p.orders.toLocaleString()} orders`),
-    flatRow('Adds a month', money(S, p.adds)),
-    flatRow('Delivery costs a month', money(S, p.deliveryMonth)),
-    flatRow('So it makes', signed(S, p.makes)),
+    p.settled ? '' : flatRow('Delivery, each order', money(S, p.deliveryEach), '', '', 'paid to the courier'),
+    p.settled
+      ? flatRow('Online orders, last month', `${p.orders.toLocaleString()} orders`)
+      : flatRow('Online orders a month', `${p.orders.toLocaleString()} orders`, '', '', now),
+    p.settled ? flatRow('Added last month', money(S, p.adds)) : flatRow('Adds a month', money(S, p.adds)),
+    p.settled ? flatRow('Delivery cost, last month', money(S, p.deliveryMonth)) : flatRow('Delivery costs a month', money(S, p.deliveryMonth)),
+    p.settled ? flatRow('So it made', signed(S, p.makes)) : flatRow('So it makes', signed(S, p.makes)),
     p.built ? flatRow('Take it down', '', 'biz-web-close', data) : ''
   ];
   return `<div class="biz-list">${rows.join('')}</div>`;
