@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   EGY_FUEL_PRICES, fuelPriceFor, FUEL_GRADES, compulsoryPremiumFor, comprehensivePremiumFor,
-  serviceCostPerYear, EGY_SERVICE_TOTALS, depreciationRateFor, RELIABILITY_SOURCE, COMPULSORY_COVER_NOTE
+  serviceCostPerYear, EGY_SERVICE_TOTALS, RELIABILITY_SOURCE, COMPULSORY_COVER_NOTE
 } from '../src/data/egyptCarCosts.js';
 
 // 1) the fuel table is dated and in order
@@ -44,11 +44,9 @@ assert.equal(serviceCostPerYear('sedan').model, 'Hyundai Accent RB', 'the class 
 assert.equal(serviceCostPerYear('nonsense'), null, 'an unknown class refuses rather than guessing');
 for (const r of EGY_SERVICE_TOTALS) assert.equal(serviceCostPerYear(r.id).source, 'derived', 'service is arithmetic on a published total, said so');
 
-// 8) depreciation exists for sedan and SUV only, and is labelled derived
-assert.equal(depreciationRateFor('sedan').rate, 0.05);
-assert.equal(depreciationRateFor('compact_suv').rate, 0.05);
-assert.equal(depreciationRateFor('hyper'), null, 'no curve for hypercars, so no rate');
-assert.equal(depreciationRateFor('lux'), null, 'no curve for luxury, so no rate');
+// 8) there is no percentage depreciation rule left: resale comes off the published curve instead
+const mod = await import('../src/data/egyptCarCosts.js');
+assert.equal(mod.depreciationRateFor, undefined, 'no percentage depreciation rule in the cost tables');
 
 // 9) reliability is a designed parameter, never sourced
 assert.equal(RELIABILITY_SOURCE, 'designed');

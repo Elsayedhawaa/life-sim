@@ -99,18 +99,8 @@ export function serviceCostPerYear(classId) {
   };
 }
 
-/* Depreciation, from the Egyptian used curve: about 5 percent a year nominal on a Corolla-class sedan, and individual
-   model years that hold or gain. A one-year-old asking more than a new one is correct for Egypt, so a negative
-   first-year step is not corrected here. */
-export const EGY_DEPRECIATION = { sedan: 0.05, suv: 0.05, source: 'derived', note: 'about 5% a year nominal from the used Corolla curve, 71% of new after seven model years' };
-
-export function depreciationRateFor(classId) {
-  const key = String(classId || '').toLowerCase();
-  if (/suv/.test(key)) return { rate: EGY_DEPRECIATION.suv, source: EGY_DEPRECIATION.source, note: EGY_DEPRECIATION.note };
-  if (/sedan|compact|hatch|econ/.test(key)) return { rate: EGY_DEPRECIATION.sedan, source: EGY_DEPRECIATION.source, note: EGY_DEPRECIATION.note };
-  /* No Egyptian curve exists for the other classes, so no rate is claimed for them. */
-  return null;
-}
+/* Depreciation is not a rate here. Resale walks the published model-year medians in egyptUsedCurves.js, because the
+   Egyptian curve inverts year on year and a percentage rule would erase exactly that. */
 
 /* Reliability has no Egyptian survey, so it stays a designed parameter and is labelled designed wherever it is shown. */
 export const RELIABILITY_SOURCE = 'designed';
