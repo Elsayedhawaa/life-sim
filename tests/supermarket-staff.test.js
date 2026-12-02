@@ -75,10 +75,10 @@ test('a big floor in a thin district sells less per m2 than a modest one in a de
   assert.ok(thin.turnoverYear / 8000 < dense.turnoverYear / 800 / 4, 'thin district per m2 is far lower');
 });
 
-test('a district with no census population has no figure and says so', () => {
-  const e = supermarketEconomics({ rentMonthly: 363728, floorSqm: 600, district: 'Smouha', year: 2026 });
-  assert.equal(e.turnoverYear, 0);
-  assert.ok(/No demand figure for Smouha/.test(e.demandRefusal));
+test('a district with no population row stays on the rent basis and says so', () => {
+  const e = supermarketEconomics({ rentMonthly: 363728, floorSqm: 600, district: 'Nowhere', year: 2026 });
+  assert.ok(e.turnoverYear > 0 && e.basis === 'rent');
+  assert.ok(/No demand figure/.test(e.demandRefusal));
 });
 
 test('sales are capped at what the floor can serve, and the excess is named as walking out', () => {
@@ -114,5 +114,14 @@ test('the card reconciles: margin minus rent given up minus wages above the marg
   for (const share of [0, 0.3, 0.7, 1]) {
     const r = supermarketRunMonthly({ district: 'Nasr City', floorSqm: 800, rentMonthly: 300000, wageBillMonthly: 100000, tradingShare: share });
     assert.ok(Math.abs(r.margin - 300000 - r.wageExcess - r.afterWages) < 1e-6, `share ${share}`);
+  }
+});
+
+test('Smouha, Miami and Asafra read the 2018 estimate by shiyakha, named as an estimate', () => {
+  for (const [d, pop] of [['Smouha', 68630], ['Miami', 102577], ['Asafra', 251554]]) {
+    const r = supermarketDemand({ district: d, floorSqm: 600, year: 2026 });
+    assert.ok(r.ok, d);
+    assert.equal(r.census, pop);
+    assert.ok(/2018 population estimate/.test(r.popBasis));
   }
 });

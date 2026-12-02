@@ -45,8 +45,6 @@ export function openSupermarketBusiness(S, unit) {
   if (unit.businessId) return { ok: false, msg: 'You already run this floor.' };
   if (unit.rented) return { ok: false, msg: 'This floor is let. Running it yourself and letting it are alternatives, and a lease cannot be ended here, so this one stays let.' };
   if (!(Number(unit.sizeSqm) > 0)) return { ok: false, msg: 'This floor has no area on the save, so it cannot be staffed.' };
-  const dem = supermarketDemand({ district: unit.district, floorSqm: unit.sizeSqm, year: S.year, country: unit.country || S.country });
-  if (!dem.ok) return { ok: false, msg: `${dem.refusal} Letting it still works.` };
   const level = levelForArea(unit.sizeSqm);
   const biz = {
     id: nextId(S, 'biz'),
@@ -125,7 +123,7 @@ export function settleSupermarketMonth(S, unit, biz) {
   const gear = gearWorking(biz);
   const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare * gear.factor });
   /* a floor in a district with no census population has no demand figure; it makes nothing and costs nothing rather than a made-up loss */
-  const tradingMonthly = run.econ.demandRefusal ? 0 : Math.round(run.afterWages);
+  const tradingMonthly = Math.round(run.afterWages);
   biz.lastMonth = {
     year: S.year, month: S.month,
     trading: tradingMonthly,

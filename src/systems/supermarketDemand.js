@@ -12,7 +12,7 @@ export function supermarketDemand({ district = null, floorSqm = 0, year = 2026, 
     return { ok: false, district, refusal: `No demand figure for ${district || 'this place'}: ${why}.` };
   }
   const y = Number(year) || 2026;
-  const growth = Math.pow(1 + GROWTH.perYear, (y + 0.5) - GROWTH.censusYear);
+  const growth = Math.pow(1 + GROWTH.perYear, (y + 0.5) - (row.baseYear || GROWTH.censusYear));
   const pop = row.pop * growth;
   const idx = wageFactor('egy', y) / wageFactor('egy', HIECS.moneyYear);
   const spendPerHead = HIECS.perHeadYear * idx;
@@ -26,7 +26,7 @@ export function supermarketDemand({ district = null, floorSqm = 0, year = 2026, 
   const capacityYear = capPerSqm * sqm;
   const soldYear = Math.min(demandYear, capacityYear);
   return {
-    ok: true, district, row, year: y, growth, pop, census: row.pop, spendPerHead, index: idx,
+    ok: true, district, row, popBasis: row.basis || 'CAPMAS census, 28 March 2017', year: y, growth, pop, census: row.pop, spendPerHead, index: idx,
     poolYear, competingSqm, capture, demandYear, capacityYear, capPerSqm, soldYear,
     walkOutYear: Math.max(0, demandYear - capacityYear), walkOutMonthly: Math.max(0, demandYear - capacityYear) / 12
   };

@@ -51,12 +51,18 @@ export const DISTRICT_CENSUS = {
   'Borg El Arab': { pop: 21439, unit: 'Borg El Arab city only, not its villages', url: ALX }
 };
 
-/* Districts the game has and the census cannot give a population for, with the reason in words. */
-export const DISTRICT_CENSUS_REFUSED = {
-  'Smouha': 'the 2017 census lists no Smouha qism or shiyakha in the tables found, so it has no population here',
-  'Miami': 'Miami is a neighbourhood inside First Montazah qism (1,044,142 people); the census has no Miami row, and the whole qism would overstate it',
-  'Asafra': 'the 2017 census tables found list no Asafra shiyakha, so it has no population here'
-};
+/* Three districts have no row in the 2017 census tables, but CAPMAS's 2018 population ESTIMATE by shiyakha has one
+   (ar.wikipedia "List of Egyptian shiyakhas", citing "Population estimates 2018"). These are an estimate, not the census,
+   and are projected from 2018 instead of March 2017. Smouha 68,630, Miami 102,577, Asafra (Al-Asafra) 251,554. */
+const SHY = 'https://ar.wikipedia.org/wiki/%D9%82%D8%A7%D8%A6%D9%85%D8%A9_%D8%B4%D9%8A%D8%A7%D8%AE%D8%A7%D8%AA_%D9%85%D8%B5%D8%B1';
+const EST = { baseYear: 2018.0, basis: 'CAPMAS 2018 population estimate by shiyakha, not the 2017 census', url: SHY };
+DISTRICT_CENSUS['Smouha'] = { pop: 68630, unit: 'Smouha shiyakha', ...EST };
+DISTRICT_CENSUS['Miami'] = { pop: 102577, unit: 'Miami shiyakha', ...EST };
+DISTRICT_CENSUS['Asafra'] = { pop: 251554, unit: 'Al-Asafra shiyakha', ...EST };
+
+/* A district with no population row at all is refused by name, and its floor stays on the old rent-derived basis, with
+   the face saying so, until a population is sourced. */
+export const DISTRICT_CENSUS_REFUSED = {};
 
 /* Who else sells groceries in the district. Competing supermarket floor area per district is not published anywhere
    found, so it is an ASSUMPTION, printed as one: 30 m of competing supermarket floor per 1,000 residents. */

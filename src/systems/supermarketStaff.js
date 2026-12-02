@@ -136,7 +136,8 @@ export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMo
   /* v514 turnover is what the district can buy and the floor can serve, not the rent the floor pays. A district with no
      census population has no demand figure: turnover is 0 and the refusal travels with the result. */
   const demand = supermarketDemand({ district, floorSqm, year, country });
-  const turnoverYear = demand.ok ? demand.soldYear : 0;
+  /* no population for the district: stay on the old rent-derived basis and say so, never a silent zero */
+  const turnoverYear = demand.ok ? demand.soldYear : rentYear / SUPERMARKET_TRADING.occupancyRatio;
   const preRentOperatingYear = turnoverYear * SUPERMARKET_TRADING.preRentOperatingMargin;
   const tradingYear = preRentOperatingYear - rentYear;
   /* The sourced margin already pays the operator's wages. A rota that costs more than the whole margin cannot fit
@@ -164,6 +165,7 @@ export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMo
     lettingReturn: Number(buildCost) > 0 ? rentYear / Number(buildCost) : null,
     demand,
     demandRefusal: demand.ok ? null : demand.refusal,
+    basis: demand.ok ? 'demand' : 'rent',
     walkOutMonthly: demand.ok ? demand.walkOutMonthly : 0,
     occupancyRatio: SUPERMARKET_TRADING.occupancyRatio,
     preRentOperatingMargin: SUPERMARKET_TRADING.preRentOperatingMargin,
