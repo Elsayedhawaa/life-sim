@@ -3581,7 +3581,8 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-row-money small{opacity:.72;font-weight:400}
 .biz-home{display:flex;flex-direction:column;gap:10px;padding:2px 2px 0}
 .biz-home-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.biz-home-head h3{margin:0}
+/* v541: a screen title stays inside the card and wraps instead of running off the edge. */
+.biz-home-head h3{margin:0;flex:1 1 140px;min-width:0;overflow-wrap:anywhere;font-size:1.05rem;line-height:1.25}
 .biz-profit{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:12px;border:1px solid var(--line-soft)}
 .biz-profit small{opacity:.7;text-transform:uppercase;letter-spacing:.04em;font-size:.72rem}
 .biz-profit strong{font-size:1.6rem;line-height:1.15}
@@ -3648,10 +3649,15 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-person-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:2px;font-size:.9rem;opacity:.85}
 .biz-person-meta .mono{margin-left:auto}
 .biz-row-title-wrap{white-space:normal;overflow:visible;text-overflow:clip}
+/* v541: a flat row's title wraps; nothing on a business screen ends in an ellipsis. */
+.biz-row-flat .biz-row-title{white-space:normal;overflow:visible;text-overflow:clip}
 
-/* v534 — the last control on every business screen clears the sticky action bar at the bottom of the phone. */
-.biz-home{padding-bottom:96px}
-.biz-list{padding-bottom:96px}
+/* v534 — the last control on every business screen clears the sticky action bar at the bottom of the phone.
+   v541: the page itself already carries that clearance (body padding-bottom), so the card does not add a second gap
+   under the primary button. */
+.biz-home{padding-bottom:8px}
+/* v540: the 96px lives on the screen, not on the list, so the primary button sits under the last row. */
+.biz-list{padding-bottom:0}
 .biz-people{padding-bottom:4px}
 
 /* v535: a row that opens the next list says so; a row that is only a figure does not. */
