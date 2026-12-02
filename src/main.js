@@ -1083,9 +1083,21 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'biz-premises-rent') {
-      handleActionResult(rentBusinessPremises(S, findBusiness(S, btn.dataset.biz), btn.dataset.unit));
+      const mvBiz = findBusiness(S, btn.dataset.biz);
+      const mvRes = rentBusinessPremises(S, mvBiz, btn.dataset.unit);
+      if (mvRes && mvRes.needsMoveConfirm) { S.career._movePreview = { bizId: mvBiz.id, unitId: btn.dataset.unit }; }
+      else if (mvRes && mvRes.ok) { S.career._movePreview = null; }
+      handleActionResult(mvRes);
       return;
     }
+    /* v532 — the move is confirmed on the screen that showed its numbers, or backed out here */
+    if (action === 'biz-premises-move-confirm') {
+      const mvBiz = findBusiness(S, btn.dataset.biz);
+      S.career._movePreview = null;
+      handleActionResult(rentBusinessPremises(S, mvBiz, btn.dataset.unit, { confirmedMove: true }));
+      return;
+    }
+    if (action === 'biz-premises-move-cancel') { S.career._movePreview = null; renderApp(); return; }
 
     if (action === 'biz-premises-home') {
       handleActionResult(setBusinessHomePremises(S, findBusiness(S, btn.dataset.biz)));

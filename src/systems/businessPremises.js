@@ -333,9 +333,52 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
    both read premises.monthlyRentLocal. A switch ends the old lease with
    no refund; the player is told that before it happens (the message
    names the rent). */
-export function rentBusinessPremises(S, biz, unitId) {
+/* v532 — A MOVE IS A DECISION, SO IT IS SHOWN BEFORE IT IS TAKEN. A shop that has traded keeps its customers where they are:
+   moving it changes its rent and, for a cafe, the district's revenue ceiling. Both numbers, and the monthly profit the shop
+   would make on the new premises at its current trade, are returned here so the screen can show them before the tap. The
+   engine refuses a move without opts.confirmedMove, so no path can move a shop the player did not agree to move. */
+export function businessMovePreview(S, biz, unitId) {
+  if (!biz) return { ok: false, msg: 'No business to move.' };
+  const book = biz.figuresCurrency || biz.country || S.country;
+  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, book, biz).find((u) => u.unitId === unitId);
+  if (!unit) return { ok: false, msg: 'That unit is not available here.' };
+  const cur = biz.premises || null;
+  const curRent = cur && cur.kind === 'rented' ? Math.round(Number(cur.monthlyRentLocal) || 0) : 0;
+  const newRent = unit.kind === 'rented' ? Math.round(Number(unit.monthlyRentLocal) || 0) : 0;
+  const last = biz.lastPL || null;
+  const rev = last ? Math.round(Number(last.revenue) || 0) : 0;
+  const curCeil = last && last.districtCeiling ? Math.round(Number(last.districtCeiling.ceiling) || 0) : 0;
+  const district = unit.district || (cur && cur.district) || null;
+  const d = shopDemand({ typeId: biz.typeId, district, year: S.year, country: biz.country || S.country });
+  const newCeil = d.ok ? Math.round(d.ceilingMonthly / Math.max(1, sameDistrictShops(S, biz))) : 0;
+  const curNet = last ? Math.round(Number(last.net) || 0) : null;
+  /* the takings the ceiling would take away at the shop's current trade */
+  const revNow = curCeil > 0 ? Math.min(rev, curCeil) : rev;
+  const revThere = newCeil > 0 ? Math.min(rev, newCeil) : rev;
+  const revLoss = Math.max(0, revNow - revThere);
+  const newNet = curNet === null ? null : curNet + (curRent - newRent) - revLoss;
+  return {
+    ok: true, unit, book, curLabel: cur ? cur.label : 'no premises', curRent, newRent, curCeil, newCeil,
+    curNet, newNet, revLoss, district,
+    turnsLoss: curNet !== null && newNet !== null && curNet >= 0 && newNet < 0,
+    sameDistrict: !!(cur && district && cur.district === district)
+  };
+}
+
+export function rentBusinessPremises(S, biz, unitId, opts = {}) {
   ensureExtendedState(S);
   if (!biz) return { ok: false, msg: 'No business to house.' };
+  /* a shop that has settled a month is not moved by a single tap: the screen must confirm, having shown the numbers */
+  const traded = !!(biz.premises && (biz.history || []).length > 0);
+  if (traded && opts.confirmedMove !== true) {
+    const preview = businessMovePreview(S, biz, unitId);
+    if (preview.ok) {
+      return {
+        ok: false, needsMoveConfirm: true, preview,
+        msg: `This moves ${biz.name} out of ${preview.curLabel}. Check the new rent and takings before you agree.`
+      };
+    }
+  }
   /* Units are resolved in the BUSINESS's city, never the player's:
      a branch in Alexandria rents Alexandrian units, and a unit from
      another city is refused in plain words. */
@@ -632,6 +675,26 @@ export function renderBusinessPremisesSection(S, biz) {
       ? `<span><strong>Run from home</strong> · No rent · Revenue x0.8</span>`
       : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
+  /* v532 — one tap must never move a shop that has customers. A traded shop's unit buttons say "Move this branch here", the
+     confirm panel shows the rent and the takings before and after, and "Open a second branch" sits beside them because a
+     second location is a branch, not a move. */
+  const traded = !!(p && (biz.history || []).length > 0);
+  const pend = S.career && S.career._movePreview && S.career._movePreview.bizId === biz.id ? S.career._movePreview : null;
+  const pv = pend ? businessMovePreview(S, biz, pend.unitId) : null;
+  const money = (v) => esc(formatMoney(Math.round(v || 0), biz.figuresCurrency || biz.country || S.country));
+  const movePanel = pv && pv.ok ? `
+      <div class="card" style="margin:6px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
+        <strong>Move ${esc(biz.name)} from ${esc(pv.curLabel)} to ${esc(pv.unit.label)}?</strong>
+        <div class="muted" style="margin:4px 0">
+          Rent: ${money(pv.curRent)}/mo now, ${money(pv.newRent)}/mo there.${pv.curCeil || pv.newCeil ? ` What this district can give a cafe: ${money(pv.curCeil)}/mo now, ${money(pv.newCeil)}/mo there.` : ''}
+        </div>
+        <div class="muted" style="margin:4px 0">Last month it made ${money(pv.curNet)}. On the new premises, at the same trade, it would make <strong class="${(pv.newNet ?? 0) < 0 ? 'text-bad' : 'text-good'}">${money(pv.newNet)}</strong>.</div>
+        ${pv.turnsLoss ? `<div class="muted" style="margin:4px 0"><strong class="text-bad">This turns a shop that makes money into one that loses ${money(Math.abs(pv.newNet || 0))} a month.</strong> A second location is a branch, not a move: open one instead and this shop keeps its customers.</div>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+          <button class="btn btn-sm" data-action="biz-premises-move-confirm" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" style="white-space:nowrap">Move it anyway</button>
+          <button class="btn btn-sm btn-primary" data-action="biz-premises-move-cancel" style="white-space:nowrap">Keep it where it is</button>
+        </div>
+      </div>` : '';
   const ownUnits = units.filter((u) => u.typeKind === 'devunit');
   const renderUnitRows = (list) => list.map((u) => `
           <div class="item-row">
@@ -639,7 +702,7 @@ export function renderBusinessPremisesSection(S, biz) {
               <strong>${esc(u.label)}</strong>
               <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(u.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
             </div>
-            <button class="btn btn-sm ${(p && p.unitId === u.unitId) ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${(p && p.unitId === u.unitId) ? 'disabled' : ''}>${(p && p.unitId === u.unitId) ? '✓ In use' : (u.kind === 'rented' ? 'Rent this unit' : 'Use this property')}</button>
+            <button class="btn btn-sm ${(p && p.unitId === u.unitId) ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${(p && p.unitId === u.unitId) ? 'disabled' : ''}>${(p && p.unitId === u.unitId) ? '✓ In use' : (traded ? (u.kind === 'rented' ? 'Move this branch here' : 'Move this branch here, no rent') : (u.kind === 'rented' ? 'Rent this unit' : 'Use this property'))}</button>
           </div>`).join('');
   return `
     <div class="card" style="margin-top:8px">
@@ -655,7 +718,9 @@ export function renderBusinessPremisesSection(S, biz) {
         </div>
       </div>
       ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="mono">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept. The old rent is still charged.</p>` : ''}
+      ${movePanel}
       ${districtDemandHtml(S, biz)}
+      <p class="muted" style="font-size:0.85rem;margin:4px 0">A second location is a branch: its own rent, staff, customers and profit, and this shop stays as it is. <button class="btn btn-sm" data-action="biz-branch-open" data-biz="${esc(biz.id)}" data-city="${esc(biz.city || S.city)}" style="white-space:nowrap">Open a second branch</button></p>
       <div style="margin-top:6px">
         <strong style="font-size:0.82rem">Rent a unit in ${esc(biz.city || S.city)}:</strong>
         ${renderUnitRows(units.filter((u) => u.typeKind !== 'devunit'))}

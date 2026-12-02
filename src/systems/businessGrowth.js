@@ -75,7 +75,7 @@ import { businessSalvage } from '../data/businessValuation.js';
    ========================================================================== */
 
 import { rand, clamp, hashSeed } from '../core/rng.js';
-import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState } from '../core/schema.js';
+import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { monthsInBusiness, consecutiveProfitableMonths, averageStaffSkill, businessMonthIndex, settleBusinessExitDebt, ventureWageScale, ventureEraFactor } from './businessEngine.js';
@@ -441,6 +441,23 @@ export function checkDistressAndDeath(S, biz, pl) {
   return { died: false, stage: Number(biz.distressStage) || 0, streak };
 }
 
+/* v532 — HOW MANY MONTHS OF CAPITAL ARE LEFT, in one place so the card, the notice and the test read the same figure.
+   The rule that closes a business is the equity one: capital in plus retained earnings, and a losing month that leaves it at
+   or below zero ends it. So the runway is that equity divided by the average monthly loss of the last settled months (up to
+   six). A business that made money last month has no countdown and returns months: null. */
+export function businessRunway(S, biz) {
+  if (!biz || biz.dead) return { months: null, equity: 0, lossPerMonth: 0, losing: false };
+  const equity = Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
+  const hist = (Array.isArray(biz.history) ? biz.history : []).slice(-6);
+  const nets = hist.map(h => Number(h && h.net) || 0);
+  const losses = nets.filter(n => n < 0);
+  const avgLoss = losses.length ? Math.round(losses.reduce((a, b) => a + b, 0) / losses.length) : 0;
+  const last = nets.length ? nets[nets.length - 1] : 0;
+  const losing = last < 0;
+  const months = losing && avgLoss < 0 ? Math.max(0, Math.floor(equity / Math.abs(avgLoss))) : null;
+  return { months, equity, lossPerMonth: Math.abs(avgLoss), losing, lastNet: last };
+}
+
 /* The death itself, in place — the record stays in the portfolio,
    marked dead, so W5 (fate) and the card can read it. Staff go
    through the existing severance path; salvage (half the capital
@@ -477,6 +494,15 @@ export function killBusiness(S, biz, cause) {
   biz.capitalInvested = 0;
   const debtLeft = exit.shortfall;
   recordJournal(S, `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in salvage${debtPaid > 0 ? `, of which ${formatMoney(debtPaid, S.country)} went to pay its debts` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} of business debt is still owed` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs (severance ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}).` : ''}`, 'money');
+  /* v532 — the player learns it in the month it happens, in the game, not from a debt row later: the cause, what the
+     salvage sale brought, what went to bills, what came back, what is still owed and any severance unpaid. */
+  queueScene(S, {
+    key: `biz_dead_${biz.id}_${S.year}_${S.month}`,
+    category: 'money',
+    title: `${name} Has Closed`,
+    text: `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in salvage${debtPaid > 0 ? `; ${formatMoney(debtPaid, S.country)} of that paid its unpaid bills` : ''}${remainder > 0 ? `; ${formatMoney(remainder, S.country)} came back to you` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} is still owed and is now in collections` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs, severance ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}.` : ''}`,
+    choices: [{ label: 'Understood', effect: () => {} }]
+  });
   return { ok: true, salvage, debtPaid, debtLeft, staffCount, severancePaid, severanceUnpaid };
 }
 
