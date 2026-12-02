@@ -22,6 +22,14 @@ export const UNIT_TYPES = [
   { id: 'retail_ground', label: 'Retail unit (ground floor)', sizeSqm: 90 }
 ];
 
+/* The save carries a city as a display label ("Cairo", "New Cairo"), and the market is keyed by a slug
+   ("cairo", "new_cairo"). One function turns a label into that id, and every read of a city goes through it, so a
+   label never misses a market and a slug never has to be guessed. No capitalised aliases live in the data. */
+export function cityId(city) {
+  if (!city) return null;
+  return String(city).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || null;
+}
+
 /* Measured reference sizes by city. Anywhere not listed falls back to the global default above, which is invented. */
 export const UNIT_SIZE_BY_CITY = {
   tokyo: 75.05, new_york: 105.4, london: 96.1, cairo: 150, alexandria: 150
@@ -34,8 +42,9 @@ export const CITY_SIZED_UNIT = 'apartment';
 export function unitSizeFor(city, unitTypeId, market) {
   const t = UNIT_TYPES.find(u => u.id === unitTypeId);
   if (!t) return null;
+  const id = cityId(city);
   if (unitTypeId === CITY_SIZED_UNIT) {
-    if (city && UNIT_SIZE_BY_CITY[city]) return UNIT_SIZE_BY_CITY[city];
+    if (id && UNIT_SIZE_BY_CITY[id]) return UNIT_SIZE_BY_CITY[id];
     if (market && market.countryUnitSizeSqm) return market.countryUnitSizeSqm;
   }
   return t.sizeSqm;
@@ -78,6 +87,16 @@ export const PROPERTY_MARKET = {
         yieldOnNewBuildPct: 6.01, verifiedRent: true,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 22750 },
         source: 'reviewer: 19 Alexandria plot listings, new-build 30,300/sqm standard, Smouha 45,200; rent measured at 22,750'
+      },
+      new_cairo: {
+        landPricePerSqm: 25000, landRange: { low: 18500, high: 33500 }, newBuildPricePerSqm: 67600,
+        constructionCostPerSqm: 15000, constructionRange: { low: 12000, high: 18000 },
+        constructionSource: 'reviewer: Egypt apartment construction 15,000 per sqm, band 12,000-18,000 (egy_cc), carried on the city because the sheet measures no city separately',
+        resalePricePerSqm: null, rentalYieldPct: null, yieldOnNewBuildPct: null,
+        /* the 25,000 land figure is the New Cairo one, and 67,600 is the Cairo/New Cairo new build; the rent is the
+           Cairo-derived figure, unverified, and is carried here because the sheet measures no New Cairo rent */
+        referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 }, verifiedRent: false,
+        source: 'reviewer: New Cairo plots at 25,000 per sqm land, Cairo/New Cairo new build 67,600; rent derived from Cairo, unverified'
       },
       cairo: {
         landPricePerSqm: 25000, landRange: { low: 18500, high: 33500 }, newBuildPricePerSqm: 67600,
@@ -190,13 +209,13 @@ export function landIndexFor(country, era) {
    cover resolves to null: Egypt outside 2026, USA before 1970, UK before 1968, Japan after 2025, India before 2009.
    Callers must handle null. */
 export function getMarket(country, era, city) {
-  const exact = getMarketExact(country, era, city);
+  const exact = getMarketExact(country, era, cityId(city));
   if (exact) return exact;
   const base = PROPERTY_MARKET[country + '_2026'];
   if (!base) return null;
   const r = priceRatioFor(country, era);
   if (!r) return null;
-  const anchor = getMarketExact(country, 2026, city) || { ...base.country, currency: base.currency };
+  const anchor = getMarketExact(country, 2026, cityId(city)) || { ...base.country, currency: base.currency };
   const scale = v => (typeof v === 'number' ? Math.round(v * r.ratio) : v);
   const scaled = { ...anchor, era, fromIndex: true, indexRatio: r.ratio, indexAnchorYear: r.anchorYear };
   scaled.salePricePerSqm = scale(anchor.salePricePerSqm);
@@ -228,7 +247,7 @@ function getMarketExact(country, era, city) {
 /* Rent for one unit of a kind, from the market's reference unit. One place for rent; per sqm is display only. */
 export function unitRentPerMonth(market, unitTypeId, city) {
   if (!market || !market.referenceUnit) return null;
-  const size = unitSizeFor(city, unitTypeId);
+  const size = unitSizeFor(city, unitTypeId, market);
   if (!size) return null;
   return Math.round(market.referenceUnit.rentPerMonth * (size / market.referenceUnit.sizeSqm));
 }

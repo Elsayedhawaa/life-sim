@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { getMarket } from '../src/data/propertyMarket.js';
 import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary } from '../src/systems/propertyDev.js';
-import { unitSizeFor, constructionFor } from '../src/data/propertyMarket.js';
+import { unitSizeFor, constructionFor, cityId } from '../src/data/propertyMarket.js';
 const egy = getMarket('egy', 2026, 'alexandria');
 assert.equal(landPricePerSqm(egy), 5000, 'Alexandria land is the sourced median of the plot listings');
 assert.equal(landPricePerSqm(getMarket('egy', 2026, 'cairo')), 25000, 'Cairo uses the sourced land figure');
@@ -166,5 +166,43 @@ for (const city of [null, 'new_york']) {
   const r = buyPlot(Sj, { country: 'jpn', era: 1999, city: 'tokyo', sizeSqm: 500, floors: 4 });
   assert.equal(r.ok, false, 'building in Japan 1999 refuses');
   assert.ok(/land price index/i.test(r.msg), 'and says the land index is what is missing: ' + r.msg);
+}
+/* the save stores a display label ("Cairo", "New Cairo") and the market is keyed by a slug: every read normalises */
+{
+  assert.equal(cityId('Cairo'), 'cairo');
+  assert.equal(cityId('New Cairo'), 'new_cairo');
+  assert.equal(cityId(' Alexandria '), 'alexandria');
+  assert.equal(cityId(null), null);
+  assert.equal(getMarket('egy', 2026, 'Cairo').landPricePerSqm, 25000, 'a display label finds the Cairo market');
+  assert.equal(getMarket('egy', 2026, 'Alexandria').landPricePerSqm, 5000, 'a display label finds the Alexandria market');
+  assert.equal(getMarket('egy', 2026, 'New Cairo').landPricePerSqm, 25000, 'New Cairo carries the 25,000 land figure');
+  assert.equal(getMarket('egy', 2026, 'New Cairo').newBuildPricePerSqm, 67600, 'at the Cairo/New Cairo new build');
+  assert.equal(unitSizeFor('Cairo', 'apartment', getMarket('egy', 2026, 'Cairo')), 150, 'the measured size is found by label too');
+}
+/* a real player save: the city is the label the game shows, and the plot is bought with that label */
+for (const [label, land] of [['Alexandria', 5000], ['Cairo', 25000], ['New Cairo', 25000]]) {
+  const Sx = fresh();
+  Sx.city = label;
+  const r = buyPlot(Sx, { country: 'egy', era: 2026, city: Sx.city, sizeSqm: 350, floors: 3 });
+  assert.ok(r.ok, label + ' buys a plot: ' + r.msg);
+  assert.equal(r.plot.cityId, cityId(label), label + ' stores the city id on the plot');
+  assert.equal(r.plot.landPerSqm, land, label + ' prices land from its own market');
+  assert.ok(startProject(Sx, r.plot.id, { unitTypeId: 'apartment' }).ok, label + ' starts a build');
+  assert.equal(Sx.propertyDev.projects[0].unitSizeSqm, 150, label + ' keeps the measured 150 sqm unit, not the invented 120');
+}
+/* the three Egyptian cities with no matched pair refuse in words instead of borrowing the country block */
+for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
+  const Sx = fresh();
+  Sx.city = label;
+  const r = buyPlot(Sx, { country: 'egy', era: 2026, city: Sx.city, sizeSqm: 350, floors: 3 });
+  assert.equal(r.ok, false, label + ' refuses');
+  assert.ok(/land/i.test(r.msg), label + ' says the land price is what is missing: ' + r.msg);
+  assert.equal(Sx.propertyDev.plots.length, 0, label + ' buys nothing');
+}
+/* the quoted price is the price of the numbers on the form */
+{
+  const m = getMarket('egy', 2026, 'Cairo');
+  assert.equal(plotPrice(m, 350, 3), 25000 * 350 * 3, 'a 350/3 plot in Cairo is 26,250,000');
+  assert.equal(plotPrice(m, 600, 5), 25000 * 600 * 5, 'and a 600/5 plot is 75,000,000');
 }
 console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 16, 'rent', u.monthlyRent, 'sale', u.salePrice);

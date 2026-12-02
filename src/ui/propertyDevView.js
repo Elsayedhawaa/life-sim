@@ -12,12 +12,22 @@ function esc(str) {
 
 const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '—');
 
+/* The one sentence that quotes a price for the plot the form currently describes. The form and the buy action both
+   read it, so the number on screen is the number that will leave the account. */
+export function devQuoteText(S, market, sizeSqm, floors) {
+  const price = market ? plotPrice(market, sizeSqm, floors) : null;
+  return 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' is ' + money(S, price) + '.';
+}
+
 export function renderDevelopSubtabHtml(S) {
   const dev = ensurePropertyDev(S);
   const city = S.city || getCountry(S.country).cities[0];
   const market = getMarket(S.country, S.year, city);
   const summary = propertyDevSummary(S);
-  const size = 600, floors = 5;
+  /* the form quotes what the player has typed, kept on the save so a purchase re-render does not snap it back */
+  const form = dev.form || {};
+  const size = Number(form.size) > 0 ? Number(form.size) : 600;
+  const floors = Number(form.floors) > 0 ? Number(form.floors) : 5;
   const land = market ? plotPrice(market, size, floors) : null;
   const build = market ? buildCostTotal(market, size, floors) : null;
   const construction = market ? constructionFor(market) : null;
@@ -33,7 +43,7 @@ export function renderDevelopSubtabHtml(S) {
   } else if (market) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(city)}</h3>
-        <p class="muted">Land ${money(S, landPricePerSqm(market))} per buildable sqm. A ${size} m² plot with ${floors} floors is ${money(S, land)}.</p>
+        <p class="muted">Land ${money(S, landPricePerSqm(market))} per buildable sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
