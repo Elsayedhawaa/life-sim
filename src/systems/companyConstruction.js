@@ -710,6 +710,31 @@ const JOB_PROBLEMS = [
   { id: 'materials', text: 'A materials delivery came short', months: 1, cost: 0.01, rep: 0 }
 ];
 
+/* Retention and the payment clock, both from the Egyptian public-works rule, both disclosed on the job card. */
+export const RETENTION_RATE = 0.05;
+export const PAYMENT_LAG_MONTHS = 2;
+const LATE_PAY_PCT = 18;
+export const CBE_LATE_RATE = 0.225;
+
+/* Claims that have reached their due month land in the account, with financing cost for any month the client ran late. */
+function settleClaims(S, b, job, now) {
+  const c = ensureConstruction(S, b);
+  const t = c.treasury;
+  for (const claim of job.claims || []) {
+    if (claim.paidMonth != null) continue;
+    const due = claim.dueMonth + (claim.lateMonths || 0);
+    if (now < due) continue;
+    const fee = Math.round(claim.net * CBE_LATE_RATE / 12 * (claim.lateMonths || 0));
+    t.balance = Math.round((Number(t.balance) || 0) + claim.net + fee);
+    addMonthTotal(t, 'contractThisMonth', now, claim.net + fee);
+    claim.paidMonth = now;
+    claim.lateFee = fee;
+    if (fee > 0) {
+      logLine(S, b, `${job.label}: the client paid late, so ${formatMoney(fee, companyBookCurrency(S, b))} of financing cost came with the claim.`);
+    }
+  }
+}
+
 export function tickJobs(S, b) {
   const c = ensureConstruction(S, b);
   const now = S.year * 12 + S.month;
@@ -717,15 +742,32 @@ export function tickJobs(S, b) {
   const t = c.treasury;
   for (const job of c.jobs) {
     if (job.done) continue;
+    settleClaims(S, b, job, now);
     const crew = (c.crews || []).find(x => x.id === job.crewId);
     if (!crew || crew.incomplete) {
       job.stalled = 'No crew on the job.';
       continue;
     }
+    /* v497 STAGED PAYMENTS. The client does not hand over the month's work when it is done. Each month on site is a
+       progress claim: 5% of it is held back until handover (Egyptian public-works retention, Law 182 of 2018 and its
+       Regulation art. 93), and the rest is due 60 days later (Law art. 45). The claim is a dated receivable, not a loss,
+       so the job card shows what is claimed, what is held and when it is due. A client that pays late owes financing
+       cost at the Central Bank rate, which is what Law art. 45 provides. */
     const incoming = job.monthsLeft <= 1 ? Math.max(0, job.price - (job.paid || 0)) : job.perMonth;
-    t.balance = Math.round((Number(t.balance) || 0) + incoming);
-    addMonthTotal(t, 'contractThisMonth', now, incoming);
     job.paid = Math.round((Number(job.paid) || 0) + incoming);
+    const retention = Math.round(incoming * RETENTION_RATE);
+    job.claims = job.claims || [];
+    job.retentionHeld = Math.round((Number(job.retentionHeld) || 0) + retention);
+    job.claims.push({
+      id: `${job.id}-c${now}`,
+      monthKey: now,
+      gross: Math.round(incoming),
+      retention,
+      net: Math.round(incoming) - retention,
+      dueMonth: now + PAYMENT_LAG_MONTHS,
+      lateMonths: (hashOf(String(job.id) + ':late:' + now) % 100) < LATE_PAY_PCT ? 1 + (hashOf(String(job.id) + ':l2:' + now) % 2) : 0,
+      paidMonth: null,
+    });
     const due = job.monthsLeft <= 1 ? Math.max(0, (job.materialsPerMonth * job.months) - (job.materialsPaid || 0)) : job.materialsPerMonth;
     t.balance = Math.round((Number(t.balance) || 0) - due);
     addMonthTotal(t, 'materialsThisMonth', now, due);
@@ -747,6 +789,12 @@ export function tickJobs(S, b) {
     if (job.monthsLeft <= 0) {
       job.done = true;
       job.doneYear = S.year; job.doneMonth = S.month;
+      /* handover releases the retention as one final claim on the same 60-day clock */
+      if ((job.retentionHeld || 0) > 0) {
+        job.claims = job.claims || [];
+        job.claims.push({ id: `${job.id}-ret`, monthKey: now, gross: job.retentionHeld, retention: 0, net: job.retentionHeld, dueMonth: now + PAYMENT_LAG_MONTHS, lateMonths: 0, paidMonth: null, retentionRelease: true });
+        job.retentionHeld = 0;
+      }
       c.reputation = Math.min(100, (Number(c.reputation) || 0) + 4);
       crew.projectId = null;
       logLine(S, b, `${job.label} finished. ${crew.name} came off it. Reputation up.`);
