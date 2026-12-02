@@ -3815,8 +3815,9 @@ function businessMoveConfirmHtml(S, biz) {
   const capacity = managementCapacityInfo(S);
   const atRiskNames = capacity.atRiskList.map(b => b.name).join(', ');
   /* Uncovered work is its own warning block (not a clause in the header line): plain words first, hours second. */
+  /* v534 — a flag is a label, not a paragraph: what is wrong and nothing else. */
   const uncoveredWarn = workload.uncoveredHours > 0
-    ? `<div class="card" role="status" style="border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.08);margin:8px 0"><strong style="color:var(--brand-crimson)">⚠ Nobody is running ${esc(workload.uncoveredNames.join(', '))}.</strong> <span class="muted">${workload.uncoveredHours}h/week of work there is not getting done. Hire a manager, or free up your own hours.</span></div>`
+    ? `<div class="biz-flag" role="status"><strong>Unmanaged</strong><span class="biz-flag-text">${esc(workload.uncoveredNames.join(', '))} · ${workload.uncoveredHours} h/wk</span></div>`
     : '';
 
   return `
@@ -3827,14 +3828,14 @@ function businessMoveConfirmHtml(S, biz) {
         <span class="muted">${workload.ownerHoursFree} h/wk free to spend${workload.stretched?' · Overloaded':''}</span>
       </div>
       ${bizView === 'list' ? uncoveredWarn : ''}
-      ${bizView === 'list' && atRiskNames ? `<div class="card" style="border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.10);margin:8px 0"><strong style="color:var(--brand-crimson)">⚠ At risk, nobody is running ${esc(atRiskNames)}.</strong> <span class="muted">Revenue and staff morale fall each month a business stays unmanaged. Hire a manager, take it over yourself, or sell it.</span></div>` : ''}
+      ${bizView === 'list' && atRiskNames ? `<div class="biz-flag" role="status"><strong>At risk</strong><span>${esc(atRiskNames)}</span></div>` : ''}
       ${portfolioBusinesses.length ? (
         bizView==='detail' && selectedBusiness ? `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>${bizCard(selectedBusiness)}`
         : bizView==='plan' && uiState.bizPlan ? renderBusinessPlanScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' })
-        : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness)
-        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, totals); })()
-        : renderBusinessesScreen(S, portfolioBusinesses, totals)
-      ) : (totals.settled ? renderBusinessesScreen(S, [], totals) : `
+        : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness, ['overview', 'branches', 'staff', 'products'].includes(uiState.bizTab) ? uiState.bizTab : 'overview')
+        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses); })()
+        : renderBusinessesScreen(S, portfolioBusinesses)
+      ) : (totals.settled ? renderBusinessesScreen(S, []) : `
       <p class="muted">No businesses</p>`)}
     </div>
     `:''}

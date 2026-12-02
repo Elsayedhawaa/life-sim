@@ -3607,3 +3607,31 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 /* v533 — the money on a list row gives the name room to be read; the figure is still the loudest thing after it. */
 .biz-row-money strong{font-size:.95rem;line-height:1.2}
 .biz-row-name{flex:1 1 55%}
+
+/* v534 — the rebuilt business side: figures and labels, no prose. */
+.biz-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;border-bottom:1px solid var(--line-soft);margin:2px 0 10px}
+.biz-tabs button{background:none;border:none;border-bottom:2px solid transparent;padding:8px 2px;font:inherit;font-size:.92rem;font-weight:600;opacity:.6;cursor:pointer;white-space:nowrap}
+.biz-tabs button.active{opacity:1;border-bottom-color:var(--brand-navy)}
+.biz-headline{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:1px solid var(--line-soft)}
+.biz-headline small{opacity:.7;text-transform:uppercase;letter-spacing:.04em;font-size:.7rem}
+.biz-headline strong{font-size:1.5rem;line-height:1.15}
+.biz-figs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.biz-fig{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line-soft);border-radius:10px;min-width:0}
+.biz-fig small{opacity:.7;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+.biz-fig strong{font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.biz-spark{width:100%;height:46px;margin-top:6px}
+.biz-spark-zero{stroke:var(--line-soft);stroke-width:1}
+.biz-spark-line{fill:none;stroke:var(--brand-navy);stroke-width:2;stroke-linejoin:round}
+.biz-tag{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;opacity:.65}
+.biz-row-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
+.biz-row-figs{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;flex:0 0 auto}
+.biz-row-figs small{opacity:.72}
+.biz-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.biz-actions .btn{white-space:nowrap}
+/* v534 — a flag is a label line: what is wrong, in three words. */
+.biz-flag{display:flex;align-items:baseline;gap:8px;min-width:0;padding:8px 10px;margin:6px 0;border:1px solid var(--brand-crimson);border-radius:10px;background:rgba(180,35,24,.06)}
+.biz-flag strong{color:var(--brand-crimson);text-transform:uppercase;letter-spacing:.05em;font-size:.74rem}
+.biz-flag small{opacity:.7}
+
+.biz-flag-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.biz-spark{overflow:visible}

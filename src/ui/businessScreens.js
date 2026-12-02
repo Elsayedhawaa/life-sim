@@ -1,18 +1,14 @@
-/* v533 — THE BUSINESS SCREENS.
-   Four screens, and nothing else on them:
-     1. Your businesses  — one row per business: what it makes or loses a month, how many months of capital it has left.
-     2. A business       — last month's profit at the top, the lines that add up to it under it, its branches as rows.
-     3. A branch         — where it is, rent, staff, customers, profit, months left, and what it can do next.
-     4. Before opening   — what it would make in that place, and how many months it survives a bad start.
-   The rule at the top of the business views in views.js holds here: every line tells him about his own money, his own hours,
-   or what happens next, or it is deleted. Every figure comes from the one function that owns it — businessLastMonthNet for
-   profit, businessRunwayText for months left, the engine itself (computeBusinessMonthFull on a throwaway copy of the save) for
-   the projection before opening. Nothing here invents a number. */
+/* v534 — THE BUSINESS SIDE, REBUILT.
+   Text rule on every screen here: labels and figures only. No sentences, no explanations, no derivations, no headlines that
+   describe the screen. One figure per fact, computed once (businessLastMonthNet for profit, businessRunway for months left,
+   the engine for anything projected). One primary button per screen. Real navigation with state: the list, a business with
+   four tabs, a branch that knows the tab it came from, and a projection before opening.
+   Sources for every number live in code comments, never on the screen. */
 import { businessLastMonthNet } from '../systems/moneyTruth.js';
-import { businessRunwayText } from '../systems/businessGrowth.js';
+import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
 import { formatMoney } from '../data/countries.js';
-import { BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, createBusiness } from '../systems/businessEngine.js';
+import { createBusiness } from '../systems/businessEngine.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { techAction } from '../systems/techStartup.js';
@@ -20,108 +16,122 @@ import { techAction } from '../systems/techStartup.js';
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (S, v) => esc(formatMoney(Math.round(Number(v) || 0), S.country));
 const signed = (S, v) => `${(Number(v) || 0) < 0 ? '−' : ''}${esc(formatMoney(Math.abs(Math.round(Number(v) || 0)), S.country))}`;
-/* A cost line with nothing in it prints 0, never "−0". */
-const neg = (S, v) => (Math.round(Number(v) || 0) === 0 ? esc(formatMoney(0, S.country)) : `−${esc(formatMoney(Math.abs(Math.round(Number(v) || 0)), S.country))}`);
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/* One runway sentence for the business screen and the branch screen. The countdown is the six-month average loss, and it says
-   "on average" because the headline above it is last month's actual loss: two different numbers, each labelled, never one
-   pretending to be the other. */
-function runwaySentence(S, rw, quietWhenProfitable = false) {
-  if (!rw.long) return quietWhenProfitable ? '' : `<p class="biz-left">Not losing money: nothing is counting down.</p>`;
-  const avg = esc(formatMoney(Math.round(rw.lossPerMonth || 0), S.country));
-  const bank = esc(formatMoney(Math.round(rw.equity || 0), S.country));
-  const head = rw.months === null
-    ? 'No countdown'
-    : (rw.months > 120 ? 'Years of money left' : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of money left`);
-  return `<p class="biz-left ${rw.months !== null && rw.months <= 6 ? 'text-bad' : ''}">${head}. It has been losing about ${avg} a month on average, against ${bank} in the bank.</p>`;
+/* One word for the state of a business. */
+export function businessStatusWord(S, biz) {
+  if (!biz) return '';
+  if (biz.dead) return 'Closed';
+  if (!biz.lastPL) return 'New';
+  /* The word follows the figure beside it, so the row can never say profitable over a loss. */
+  return businessLastMonthNet(S, biz).net < 0 ? 'Losing' : 'Profitable';
 }
 
-/* The one sentence a business row owes: what it made last month, and how long it lasts at that rate. */
-function standingLine(S, biz) {
-  const net = businessLastMonthNet(S, biz);
-  const rw = businessRunwayText(S, biz);
-  /* The figure leads and the words follow: a row is read at a glance, and "Loses 1,288 EGP a month" beside the name left no room
-     for the name itself. */
-  const profit = net.hasPL ? signed(S, net.net) : 'No month yet';
-  const left = rw.long
-    ? (rw.months === null ? '' : (rw.months > 120 ? 'years of money left' : `${rw.months} month${rw.months === 1 ? '' : 's'} left`))
-    : '';
-  const detail = net.hasPL ? (left || 'profit last month') : '';
-  return { profit, left, detail, net, rw };
+/* Months of money left, and only when it is short enough to act on. */
+function runwayMonths(S, biz) {
+  const rw = businessRunway(S, biz);
+  if (!rw.losing || rw.months === null || rw.months >= 12) return '';
+  return `${rw.months} mo`;
 }
 
-/* ---------------------------------------------------------------- 1. the list */
-export function renderBusinessesScreen(S, portfolio, totals = null) {
+/* Customers from the engine's own sold units last month. */
+function customersOf(pl) {
+  if (!Array.isArray(pl?.items)) return null;
+  const n = Math.round(pl.items.reduce((a, i) => a + (Number(i.units) || 0), 0));
+  return n || null;
+}
+
+/* ---------------------------------------------------------------- 1. businesses */
+export function renderBusinessesScreen(S, portfolio) {
   const rows = portfolio.map(biz => {
-    const st = standingLine(S, biz);
-    const branches = listBranches(S, biz);
-    /* "Cairo · Home + 1 branch": the shop's own place first, then the branches, so a home shop with a branch never reads as a
-       branch at home. */
-    const place = biz.premises && biz.premises.kind === 'home' ? 'Home' : (biz.premises?.district || biz.premises?.label || '');
-    const where = biz.dead ? 'closed' : [biz.city || '', place, branches.length ? `${branches.length} branch${branches.length === 1 ? '' : 'es'}` : ''].filter(Boolean).join(' · ');
+    const net = businessLastMonthNet(S, biz);
+    const left = runwayMonths(S, biz);
     return `<button class="biz-row" data-action="biz-open" data-biz="${esc(biz.id)}">
-      <span class="biz-row-name"><span class="biz-row-title">${esc(biz.name)}${biz.dead ? ' (closed)' : ''}</span><small>${esc(where)}</small></span>
-      <span class="biz-row-money"><strong class="${(st.net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${st.profit}</strong>${st.detail ? `<small>${esc(st.detail)}</small>` : ''}</span>
+      <span class="biz-row-main"><span class="biz-row-title">${esc(biz.name)}</span><span class="biz-tag">${esc(businessStatusWord(S, biz))}</span></span>
+      <span class="biz-row-money"><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong>${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
-  const totalLine = totals && totals.settled
-    ? `<p class="biz-left">Last month, all businesses together: <strong class="${totals.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, totals.net)}</strong> after tax, from ${money(S, totals.revenue)} of takings.</p>`
-    : '';
-  return `${totalLine}<div class="biz-list">${rows || '<p class="muted">No businesses yet.</p>'}</div>`;
+  return `<div class="biz-list">${rows || '<p class="muted">No businesses</p>'}</div>
+    <div class="biz-actions"><button class="btn btn-primary" data-action="biz-desk" data-desk="start">New business</button></div>`;
 }
 
 /* ---------------------------------------------------------------- 2. a business */
-export function renderBusinessHomeScreen(S, biz) {
+const TABS = [['overview', 'Overview'], ['branches', 'Branches'], ['staff', 'Staff'], ['products', 'Products']];
+
+/* Twelve settled months of profit, as a line. The only figure with no number printed beside it, because it is the shape of
+   the year, not a value to act on. */
+function sparkline(S, biz) {
+  const hist = (biz.history || []).slice(-12);
+  if (hist.length < 2) return '';
+  const nets = hist.map(h => Number(h.net) || 0);
+  const max = Math.max(...nets, 0), min = Math.min(...nets, 0);
+  const span = max - min || 1;
+  const w = 300, h = 44;
+  const pts = nets.map((n, i) => `${Math.round((i / (nets.length - 1)) * w)},${Math.round(h - ((n - min) / span) * h)}`).join(' ');
+  const zero = Math.round(h - ((0 - min) / span) * h);
+  return `<svg class="biz-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Profit, last ${nets.length} months"><line x1="0" y1="${zero}" x2="${w}" y2="${zero}" class="biz-spark-zero"/><polyline points="${pts}" class="biz-spark-line"/></svg>`;
+}
+
+function overviewTab(S, biz) {
   const net = businessLastMonthNet(S, biz);
   const pl = biz.lastPL || null;
-  const rw = businessRunwayText(S, biz);
+  const rw = businessRunway(S, biz);
+  /* Profit is the headline above; it is not printed a second time here. */
+  const cust = customersOf(pl);
+  const figures = [
+    ['Takings', pl ? money(S, pl.revenue) : '—'],
+    ['Costs', pl ? money(S, pl.costs) : '—'],
+    ['Cash', money(S, rw.equity)],
+    ['Customers', cust === null ? '—' : cust.toLocaleString()],
+  ];
+  return `<div class="biz-figs">${figures.map(([k, v]) => `<div class="biz-fig"><small>${esc(k)}</small><strong>${v}</strong></div>`).join('')}</div>
+    ${sparkline(S, biz)}`;
+}
+
+function branchesTab(S, biz) {
   const branches = listBranches(S, biz);
-  const staffCount = (biz.staff || []).length;
-
-  /* The lines that add up to the profit, in the order the month runs: what came in, then what went out. Each line is one
-     figure from the settled month; the total is businessLastMonthNet, the same number the list row prints. */
-  /* Rows, not a table: a table's minimum width is what pushes the money off the right edge of a 390 phone. */
-  const line = (label, value, note = '') => `<div class="biz-line"><span class="biz-line-label">${esc(label)}${note ? ` <small class="muted">${esc(note)}</small>` : ''}</span><span class="biz-line-value mono">${value}</span></div>`;
-  const plRows = pl ? [
-    line('Takings', money(S, pl.revenue)),
-    line('Rent', neg(S, pl.rent), biz.premises?.label || (biz.premises?.kind === 'home' ? 'run from home' : '')),
-    line('Wages', neg(S, (pl.wages || 0) + (pl.manager || 0)), `${staffCount} staff${pl.manager ? ' + manager' : ''}`),
-    line('Other costs', neg(S, (pl.other || 0) + (pl.remote || 0) + (pl.reinvest || 0) + (pl.headOffice || 0) + (pl.regionalManager || 0)), 'supplies, utilities, marketing'),
-    (pl.tax || 0) > 0 ? line(pl.taxLabel || 'Tax', neg(S, pl.tax)) : '',
-  ].join('') : '';
-
-  const profitHead = net.hasPL
-    ? `<div class="biz-profit ${net.net < 0 ? 'is-bad' : 'is-good'}"><small>Last month</small><strong>${signed(S, net.net)}</strong><span>${net.net < 0 ? 'lost' : 'profit'}</span></div>`
-    : `<div class="biz-profit"><small>Last month</small><strong>No month settled yet</strong><span>the first result lands when this month ends</span></div>`;
-
-  /* One short sentence, the same figure the list row prints, no repetition of the long form. */
-  const leftHtml = runwaySentence(S, rw);
-
-  const branchRows = branches.map(br => {
-    const st = standingLine(S, br);
+  const rows = branches.map(br => {
+    const net = businessLastMonthNet(S, br);
+    const cust = customersOf(br.lastPL);
     return `<button class="biz-row" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}">
-      <span class="biz-row-name">${esc(br.name)}<small>${esc(br.city || '')}${br.premises?.label ? ` · ${esc(br.premises.label)}` : ''}</small></span>
-      <span class="biz-row-money"><strong class="${(st.net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${st.profit}</strong>${st.detail ? `<small>${esc(st.detail)}</small>` : ''}</span>
+      <span class="biz-row-main"><span class="biz-row-title">${esc(br.name)}</span></span>
+      <span class="biz-row-figs"><small>${cust === null ? '—' : cust.toLocaleString()}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></span>
     </button>`;
   }).join('');
+  return `${rows || '<p class="muted">No branches</p>'}`;
+}
 
-  /* One primary button: the one thing that changes the money next. */
-  const next = !net.hasPL
-    ? { label: 'See what to check first', area: 'team' }
-    : net.net < 0
-      ? { label: 'Cut the costs', area: 'money' }
-      : { label: 'Prices and products', area: 'products' };
+function staffTab(S, biz) {
+  const staff = biz.staff || [];
+  const rows = staff.map(e => `<div class="biz-line"><span class="biz-line-label">${esc(e.name)}</span><span class="biz-line-value">${esc(e.role || '')}</span><span class="biz-line-value mono">${money(S, e.wageLocal || 0)}</span></div>`).join('');
+  return `<div class="biz-pl">${rows || '<p class="muted">No staff</p>'}</div>`;
+}
 
+function productsTab(S, biz) {
+  const items = biz.lastPL?.items || (biz.catalog?.items || []);
+  const rows = items.map(i => `<div class="biz-line"><span class="biz-line-label">${esc(i.label || i.name || '')}</span><span class="biz-line-value mono">${money(S, i.price || 0)}</span><span class="biz-line-value mono">${i.units === undefined ? '—' : Math.round(i.units).toLocaleString()}</span></div>`).join('');
+  return `<div class="biz-pl">${rows || '<p class="muted">No products</p>'}</div>`;
+}
+
+export function renderBusinessHomeScreen(S, biz, tab = 'overview') {
+  const net = businessLastMonthNet(S, biz);
+  const pl = biz.lastPL || null;
+  const monthLabel = pl ? `${MONTHS[(pl.month || 1) - 1]} ${pl.year}` : '';
+  const body = tab === 'branches' ? branchesTab(S, biz)
+    : tab === 'staff' ? staffTab(S, biz)
+      : tab === 'products' ? productsTab(S, biz)
+        : overviewTab(S, biz);
+  /* One primary button, and it is the one that changes the next month's money. */
+  const primary = tab === 'branches' ? `<button class="btn btn-primary" data-action="biz-more" data-area="growth">Add branch</button>`
+    : tab === 'staff' ? `<button class="btn btn-primary" data-action="biz-more" data-area="team">Hire</button>`
+      : tab === 'products' ? `<button class="btn btn-primary" data-action="biz-more" data-area="products">Prices</button>`
+        : `<button class="btn btn-primary" data-action="biz-more" data-area="money">Costs</button>`;
   return `<div class="biz-home">
-    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ All businesses</button><h3>${esc(biz.name)}</h3></div>
-    ${profitHead}
-    ${leftHtml}
-    ${pl ? `<div class="biz-pl">${plRows}<div class="biz-line biz-line-total"><span class="biz-line-label">Profit</span><span class="biz-line-value mono ${net.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, net.net)}</span></div></div>` : ''}
-    ${branches.length ? `<h4 class="biz-sub">Branches</h4>${branchRows}` : ''}
-    <div class="biz-home-actions">
-      <button class="btn btn-primary" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>
-      <button class="btn btn-sm" data-action="biz-more">Everything else: products, team, equipment, loans</button>
-    </div>
+    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ Businesses</button><h3>${esc(biz.name)}</h3></div>
+    <div class="biz-headline"><small>Profit${monthLabel ? `, ${esc(monthLabel)}` : ''}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></div>
+    <nav class="biz-tabs" aria-label="Business">${TABS.map(([id, label]) => `<button class="${tab === id ? 'active' : ''}" aria-pressed="${tab === id}" data-action="biz-tab" data-area="${id}">${label}</button>`).join('')}</nav>
+    ${body}
+    <div class="biz-actions">${primary}</div>
   </div>`;
 }
 
@@ -129,39 +139,28 @@ export function renderBusinessHomeScreen(S, biz) {
 export function renderBranchScreen(S, parent, branch) {
   const net = businessLastMonthNet(S, branch);
   const pl = branch.lastPL || null;
-  const rw = businessRunwayText(S, branch);
+  const rw = businessRunway(S, branch);
   const staff = (branch.staff || []).length;
-  /* Customers are the units the engine actually sold last month (each item line counts its own units); a business with no
-     product list has no unit count, so the row is not printed at all rather than filled with a guess. */
-  const unitsSold = Array.isArray(pl?.items) ? Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0)) : 0;
+  const cust = customersOf(pl);
   const rows = [
-    ['Where it is', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}${branch.premises?.label ? ` · ${esc(branch.premises.label)}` : ''}`],
-    ['Rent a month', pl ? money(S, pl.rent) : money(S, branch.premises?.monthlyRentLocal || 0)],
-    ['Staff', `${staff} ${staff === 1 ? 'person' : 'people'}${pl ? ` · ${money(S, pl.wages)} a month` : ''}`],
-    ...(unitsSold ? [['Customers a month', unitsSold.toLocaleString()]] : []),
-    ['Last month', net.hasPL ? `${net.net < 0 ? 'Lost' : 'Made'} ${money(S, Math.abs(net.net))}` : 'no month settled yet'],
+    ['Where', `${esc(branch.city || '')}${branch.premises?.label ? ` · ${esc(branch.premises.label)}` : ''}`],
+    ['Rent', money(S, pl?.rent ?? branch.premises?.monthlyRentLocal ?? 0)],
+    ['Staff', `${staff}`],
+    ['Customers', cust === null ? '—' : cust.toLocaleString()],
+    ['Profit', net.hasPL ? signed(S, net.net) : '—'],
+    ['Cash', money(S, rw.equity)],
+    ['Runway', rw.losing && rw.months !== null ? `${rw.months} mo` : '—'],
   ].map(([k, v]) => `<div class="biz-line"><span class="biz-line-label">${esc(k)}</span><span class="biz-line-value">${v}</span></div>`).join('');
   return `<div class="biz-home">
-    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-open" data-biz="${esc(parent.id)}">‹ ${esc(parent.name)}</button><h3>${esc(branch.name)}</h3></div>
+    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-branch-back">‹ ${esc(parent.name)}</button><h3>${esc(branch.name)}</h3></div>
     <div class="biz-pl">${rows}</div>
-    ${runwaySentence(S, rw, true)}
-    <div class="biz-home-actions">
-      <button class="btn btn-primary" data-action="biz-tab" data-area="team">Hire someone here</button>
-      <button class="btn btn-sm" data-action="biz-tab" data-area="operations">Move it, with the numbers first</button>
-      <button class="btn btn-sm" data-action="biz-tab" data-area="growth">Expand</button>
-    </div>
+    <div class="biz-actions"><button class="btn btn-primary" data-action="biz-more" data-area="operations">Move</button></div>
   </div>`;
 }
 
-/* ---------------------------------------------------------------- 4. before opening */
-/* The projection runs the engine itself on a throwaway copy of the save: the same createBusiness, the same monthly settlement,
-   the same prices, wages, era and city. Two months are thrown away (a new business fills up slowly), the third is the one
-   printed, and the months figure is the setup money divided by what that month lost. Nothing here is a hand-written estimate. */
+/* ---------------------------------------------------------------- 4. before you open */
 export function projectBusiness(S, typeId, opts = {}) {
   let clone, made, biz;
-  /* The projection is about the business, not about whether he happens to have the hours free today, so the copy has no other
-     businesses in it. What it cannot dodge is his job: if running it himself full-time is refused, the projection is the
-     part-time version, and if even that is refused, a manager runs it. The screen says which one it printed. */
   const attempts = opts.mode
     ? [{ mode: opts.mode, runBy: opts.runBy || 'self' }]
     : [{ mode: 'full_time', runBy: 'self' }, { mode: 'part_time', runBy: 'self' }, { mode: 'full_time', runBy: 'manager' }];
@@ -170,18 +169,11 @@ export function projectBusiness(S, typeId, opts = {}) {
     clone.career = clone.career || {};
     clone.career.businesses = [];
     clone.career.business = null;
-    /* The launch button and the projection use the same function, so a staged company (a café that has to fit out and hire
-       before it opens) is projected through the same path the player's click takes, not a second guess. */
     made = launchSmallBusiness(clone, typeId, 'Projection', a) || createBusiness(clone, typeId, 'Projection', a);
     if (made && made.ok !== false) { biz = (clone.career.businesses || []).slice(-1)[0]; if (biz) { opts = { ...opts, ...a }; break; } }
   }
   if (!biz) return null;
-  /* A software startup sells nothing until it has a product, so the projection picks the plainest product brief the engine
-     offers and then runs the real months. Its stage is returned, so the screen can say it is still being built. */
   if (biz.tech && !biz.tech.niche) { try { techAction(clone, biz, 'niche', 'saas'); } catch (_) {} }
-  /* A staged business (a product to build, a market to open) sells nothing in its first months, so the projection runs the real
-     months until the first one that actually sells, up to three years, and prints that month. If three years of real months
-     never sell anything, the type cannot earn here and the screen says so instead of printing a loss as if it were a business. */
   let pl = null, firstEarningMonth = null;
   for (let i = 1; i <= 36; i++) {
     clone.month = (clone.month || 1) + 1;
@@ -193,52 +185,37 @@ export function projectBusiness(S, typeId, opts = {}) {
     if (firstEarningMonth === null && (Number(monthPl.revenue) || 0) > 0) { firstEarningMonth = i; break; }
   }
   if (!pl) return null;
-  if (firstEarningMonth === null) return { cannotEarn: true, setup: Math.max(0, Number(biz.capitalInvested) || 0), stage: biz.tech ? biz.tech.stage : (biz.enterprise ? biz.enterprise.stage : null) };
   const setup = Math.max(0, Number(biz.capitalInvested) || 0);
+  if (firstEarningMonth === null) return { cannotEarn: true, setup, stage: biz.tech ? biz.tech.stage : (biz.enterprise ? biz.enterprise.stage : null) };
   const net = Number(pl.net) || 0;
   return {
     revenue: Number(pl.revenue) || 0, rent: Number(pl.rent) || 0, wages: (Number(pl.wages) || 0) + (Number(pl.manager) || 0),
-    other: Number(pl.other) || 0, tax: Number(pl.tax) || 0, net, setup,
-    mode: opts.mode || 'full_time', runBy: opts.runBy || 'self', stage: biz.tech ? biz.tech.stage : (biz.enterprise ? biz.enterprise.stage : null), firstEarningMonth,
+    other: Number(pl.other) || 0, tax: Number(pl.tax) || 0, net, setup, firstEarningMonth,
     monthsToZero: net < 0 && setup > 0 ? Math.floor(setup / Math.abs(net)) : null,
+    mode: opts.mode || 'full_time', runBy: opts.runBy || 'self',
   };
 }
 
 export function renderBusinessPlanScreen(S, bp) {
   const p = projectBusiness(S, bp.id);
   const f = v => money(S, v);
-  const back = `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>`;
-  if (!p) return `<div class="biz-home"><div class="biz-home-head">${back}<h3>${esc(bp.label || bp.id)}</h3></div><p class="biz-left">No honest monthly figure can be shown for this one before it opens: its launch goes through a fitting-out stage the projection cannot price yet. Its startup capital and monthly costs are on its card in Start.</p></div>`;
-  if (p.cannotEarn) {
-    const preTrade = ['planning', 'setup', 'preparing', 'prototype', 'beta', 'ready'].includes(String(p.stage || ''));
-    return `<div class="biz-home"><div class="biz-home-head">${back}<h3>${esc(bp.label || bp.id)}</h3></div>
-      ${preTrade
-        ? `<p class="biz-left">This one sells nothing until its own decisions are made and it opens: it is ${esc(p.stage || 'not open')} in the projection after three years, because those choices are yours to make, not the engine's. So there is no monthly figure to show before you make them.</p>`
-        : `<p class="biz-left">Three years of real months in ${esc(S.player?.city || 'your city')} and it never sold enough to count. It cannot earn here, so it is not offered.</p>`}
-      <p class="biz-left">Opening one would cost ${f(p.setup)}.</p></div>`;
-  }
-  const howRun = p.runBy === 'manager' ? 'run by a manager' : (p.mode === 'part_time' ? 'part-time, in your own hours' : 'full-time, in your own hours');
-  const bad = p.net < 0;
+  const back = `<button class="btn btn-sm" data-action="biz-back">‹ Businesses</button>`;
+  const head = `<div class="biz-home-head">${back}<h3>${esc(bp.label || bp.id)}</h3></div>`;
+  if (!p) return `<div class="biz-home">${head}<div class="biz-pl"><div class="biz-line"><span class="biz-line-label">Projection</span><span class="biz-line-value">—</span></div></div></div>`;
+  if (p.cannotEarn) return `<div class="biz-home">${head}<div class="biz-pl">
+    <div class="biz-line"><span class="biz-line-label">Month 36</span><span class="biz-line-value">${esc(p.stage || '—')}</span></div>
+    <div class="biz-line"><span class="biz-line-label">Takings</span><span class="biz-line-value mono">0 EGP</span></div>
+    <div class="biz-line"><span class="biz-line-label">To open</span><span class="biz-line-value mono">${f(p.setup)}</span></div></div></div>`;
   const months = p.monthsToZero;
-  const survives = bad
-    ? (months === null ? 'The setup money would not cover the first losing month.'
-      : months > 600 ? `On a bad start, with no sales growth, ${f(p.setup)} of setup money covers more than 50 years of that loss, so the loss is not what would stop it.`
-      : `On a bad start, with no sales growth, ${f(p.setup)} of setup money covers about ${months} month${months === 1 ? '' : 's'} of that loss.`)
-    : (p.firstEarningMonth && p.firstEarningMonth > 3 ? `By month ${p.firstEarningMonth} it would make ${f(p.net)} a month.` : `On the third month it would already make ${f(p.net)}.`);
-  return `<div class="biz-home">
-    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ All businesses</button><h3>${esc(bp.label || bp.id)} in ${esc(S.player?.city || 'your city')}</h3></div>
-    <p class="biz-left">${esc(bp.label || bp.id)}, ${esc(howRun)}.</p>
-    <div class="biz-profit ${bad ? 'is-bad' : 'is-good'}"><small>${p.firstEarningMonth && p.firstEarningMonth > 3 ? `Month ${p.firstEarningMonth}, the first one that sells, at today's prices and wages` : `Month three, at today's prices and wages`}</small><strong>${signed(S, p.net)}</strong><span>${bad ? 'a month lost' : 'a month made'}</span></div>
-    <div class="biz-pl">
-      <div class="biz-line"><span class="biz-line-label">Takings</span><span class="biz-line-value mono">${f(p.revenue)}</span></div>
-      <div class="biz-line"><span class="biz-line-label">Rent</span><span class="biz-line-value mono">${neg(S, p.rent)}</span></div>
-      <div class="biz-line"><span class="biz-line-label">Wages</span><span class="biz-line-value mono">${neg(S, p.wages)}</span></div>
-      <div class="biz-line"><span class="biz-line-label">Other costs${p.tax > 0 ? ' and tax' : ''}</span><span class="biz-line-value mono">${neg(S, p.other + p.tax)}</span></div>
-      <div class="biz-line biz-line-total"><span class="biz-line-label">Profit</span><span class="biz-line-value mono ${bad ? 'text-bad' : 'text-good'}">${signed(S, p.net)}</span></div>
-      <div class="biz-line"><span class="biz-line-label">To open it</span><span class="biz-line-value mono">${f(p.setup)}</span></div>
-    </div>
-    ${p.revenue === 0 ? `<p class="biz-left">Nothing is sold yet${p.stage ? `: it is ${esc(p.stage)}, and a product sells nothing until it is built and released` : ''}. The figure above is what it costs to keep going, not what it earns.</p>` : ''}
-    <p class="biz-left">${esc(survives)}</p>
-    <div class="biz-home-actions"><button class="btn btn-sm" data-action="biz-back">‹ All businesses</button></div>
-  </div>`;
+  const rows = [
+    ['Month', String(p.firstEarningMonth)],
+    ['Takings', f(p.revenue)],
+    ['Rent', f(p.rent)],
+    ['Wages', f(p.wages)],
+    ['Other', f(p.other + p.tax)],
+    ['Profit', signed(S, p.net)],
+    ['To open', f(p.setup)],
+    ['Runway', months === null ? '—' : (months > 600 ? '50+ yr' : `${months} mo`)],
+  ].map(([k, v]) => `<div class="biz-line"><span class="biz-line-label">${esc(k)}</span><span class="biz-line-value mono">${v}</span></div>`).join('');
+  return `<div class="biz-home">${head}<div class="biz-pl">${rows}</div></div>`;
 }
