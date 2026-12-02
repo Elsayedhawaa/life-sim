@@ -18,8 +18,9 @@ const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '�
 export function devQuoteText(S, market, sizeSqm, floors) {
   const price = market ? plotPrice(market, sizeSqm, floors) : null;
   const buildable = (sizeSqm * floors).toLocaleString('en-US');
+  const held = market && market.held ? ' No sourced price after ' + market.heldAt + ', held at the ' + market.heldAt + ' figure.' : '';
   return 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' is ' + buildable +
-    ' m² buildable, so it costs ' + money(S, price) + '.';
+    ' m² buildable, so it costs ' + money(S, price) + '.' + held;
 }
 
 export function renderDevelopSubtabHtml(S) {

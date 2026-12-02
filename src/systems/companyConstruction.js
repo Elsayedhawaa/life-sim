@@ -588,6 +588,7 @@ export function rollTenders(S, b) {
       scope: sc.id,
       label: sc.label,
       area,
+      rep: sc.rep,
       months: sc.months,
       price: Math.round(perSqm * area),
       perSqm,
@@ -604,7 +605,10 @@ export function bidOdds(S, b, tender, discount = 0) {
   const c = ensureConstruction(S, b);
   const crews = (c.crews || []).filter(x => !x.projectId).length;
   const rep = Number(c.reputation) || 0;
-  const chance = Math.max(0.05, Math.min(0.9, 0.2 + rep / 200 + crews * 0.06 - discount * 2.5));
+  /* a bigger job is harder to win: the scope's own reputation bar and the floor area both count against the odds */
+  const bar = (Number(tender.rep) || 0) / 400;
+  const size = Math.min(0.12, (Number(tender.area) || 0) / 3000);
+  const chance = Math.max(0.05, Math.min(0.9, 0.22 + rep / 200 + crews * 0.06 - bar - size - discount * 2.5));
   return { chance, crews };
 }
 

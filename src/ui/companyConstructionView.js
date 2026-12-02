@@ -9,7 +9,7 @@ import {
   ensureConstruction, siteBase, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
   SITE_ROLES, SITE_ROLE_LABELS, CREW_SPEC, CREWS_PER_SUPERVISOR, supervisorNeed, staffCap,
   SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
-  bidOdds, TENDER_SCOPES, ASSET_TYPE_LABELS
+  bidOdds, rollTenders, TENDER_SCOPES, ASSET_TYPE_LABELS
 } from '../systems/companyConstruction.js';
 
 function esc(str) {
@@ -104,6 +104,7 @@ function workCard(S, biz) {
 /* 3. TENDERS — other people's work the company can bid for. */
 function tenderCard(S, biz) {
   const c = ensureConstruction(S, biz);
+  rollTenders(S, biz); /* the board is dealt for the month, so opening the tab always shows the open work */
   const now = S.year * 12 + S.month;
   const tenders = (c.tenders || []).filter(t => now <= t.closes);
   const avgWage = role => {
@@ -126,7 +127,7 @@ function tenderCard(S, biz) {
       <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(t.label)}</strong><span class="muted">${esc(money(S, biz, t.price))}</span></div>
       <p class="muted">${esc(String(t.area))} m² · ${esc(String(t.months))} months · closes in ${Math.max(0, t.closes - now)} month${t.closes - now === 1 ? '' : 's'} · ${chance}% chance at asking price</p>
       ${risk}
-      ${odds.crews === 0 ? `<p class="muted">Every crew is on a site, so this one has to wait until a job finishes.</p>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${odds.crews === 0 ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-primary" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="0">Bid ${esc(money(S, biz, t.price))} · ${chance}%</button>
         <button class="btn btn-sm" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="5">5% under · ${Math.round(under5.chance * 100)}%</button>
         <button class="btn btn-sm" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="10">10% under · ${Math.round(under10.chance * 100)}%</button>
@@ -134,8 +135,10 @@ function tenderCard(S, biz) {
     </div>`;
   }).join('');
   const nextGate = TENDER_SCOPES.find(x => (Number(c.reputation) || 0) < x.rep);
+  const noCrew = bidOdds(S, biz, { area: 0, rep: 0 }, 0).crews === 0;
   return `<div class="card">
     <h3>Tenders</h3>
+    ${noCrew && tenders.length ? '<p class="muted">Every crew is on a site, so no bid can be taken until a job finishes.</p>' : ''}
     ${rows || `<p class="muted">No open tender this month${nextGate ? `. ${esc(nextGate.label)} needs reputation ${nextGate.rep} and you are at ${Math.round(Number(c.reputation) || 0)}.` : '.'}</p>`}
     <p class="muted">A bid needs a free crew. Winning a bigger job lifts reputation, and a bad month on it costs you. Prices are the city's construction cost per sqm times the area; the margin line is the supplier's bill and your own payroll, before anything goes wrong.</p>
   </div>`;
@@ -167,7 +170,7 @@ function crewCard(S, biz) {
     <h3>Crews</h3>
     <p class="muted">Crews in use: ${(c.crews || []).length} of ${base.crews}. Each crew is ${CREW_SPEC.technician} site engineer and ${CREW_SPEC.worker} workers; one supervising engineer covers ${CREWS_PER_SUPERVISOR} crews. Gear covers ${gear.crews} crew${gear.crews === 1 ? '' : 's'}.</p>
     ${crews || '<p class="muted">No crews formed yet.</p>'}
-    ${blocker ? (blocker.code === 'capacity' ? '<p class="muted">At this base\'s limit. The Base card below shows what the next one holds.</p>' : `<p class="muted">${esc(blocker.msg)}</p>`) : `<button class="btn btn-sm btn-primary" data-action="cc-crew-form" data-biz="${esc(biz.id)}">Form a crew</button>`}
+    ${blocker ? (blocker.code === 'capacity' ? '' : `<p class="muted">${esc(blocker.msg)}</p>`) : `<button class="btn btn-sm btn-primary" data-action="cc-crew-form" data-biz="${esc(biz.id)}">Form a crew</button>`}
   </div>`;
 }
 
