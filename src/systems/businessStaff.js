@@ -240,7 +240,7 @@ export function ensureStaffArray(S, biz) {
   return staff;
 }
 
-function makeEmployee(S, biz, role) {
+export function makeEmployee(S, biz, role) {
   const countryId = biz.country || S.country;
   const gender = rand(S) < 0.5 ? 'm' : 'f';
   const first = pickFirstName(countryId, gender, () => rand(S));

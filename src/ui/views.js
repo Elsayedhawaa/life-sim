@@ -63,6 +63,8 @@ import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensure
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
+import { renderSiteTabHtml, renderPropertyCompaniesHtml } from './companyConstructionView.js';
+import { isConstructionCompany, isPropertyCompany } from '../systems/companyConstruction.js';
 import { entryDelta, entryCurrencyIsCurrent } from '../core/ledgerCurrency.js';
 import {
   eraLocalCost,
@@ -3611,15 +3613,17 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
         ${!canLegallyEarnSalary(S)?'<span class="biz-alert">Frozen, no valid work status: no trading until your papers are fixed</span>':''}
       </div>
       <div class="biz-subtitle">${esc(getCountry(biz.country||S.country).name)} · ${esc(biz.premises?.label||'Home based')} · ${staffCount} ${staffCount===1?'employee':'employees'}</div>
-      <nav class="biz-work-tabs" aria-label="Company area">${[['overview','Overview'],['products','Products'],['team','Team'],['operations','Operations'],['growth','Growth'],['money','Money']].map(([id,label])=>`<button class="${businessTab===id?'active':''}" aria-pressed="${businessTab===id}" data-action="biz-tab" data-area="${id}">${label}</button>`).join('')}</nav>
+      ${isPropertyCompany(biz)?`<button class="btn btn-sm" data-action="show-realestate-companies" data-biz="${biz.id}">Also on the Real Estate tab</button>`:''}
+      <nav class="biz-work-tabs" aria-label="Company area">${[['overview','Overview'],['products','Products'],['team','Team'],['operations','Operations'],['growth','Growth'],['money','Money'],...(isConstructionCompany(biz)?[['site','Site']]:[])].map(([id,label])=>`<button class="${businessTab===id?'active':''}" aria-pressed="${businessTab===id}" data-action="biz-tab" data-area="${id}">${label}</button>`).join('')}</nav>
       ${renderBranches(S,biz,businessTab)}${renderMigration(S,biz,businessTab)}${biz.enterprise?renderCompany(S,biz,businessTab):biz.tech?renderTech(S,biz,businessTab):''}
+      ${businessTab==='site'&&isConstructionCompany(biz)?renderSiteTabHtml(S,biz):''}
       ${renderDivorceShares(S,biz,businessTab)}${renderCompanyMarital(S,biz,businessTab)}
       ${renderFamily(S,biz,businessTab)}${renderFamilyRota(S,biz,businessTab)}${renderHiring(S,biz,businessTab)}${renderFamilyOwnership(S,biz,businessTab)}
       ${renderSpace(S,biz,businessTab)}
       ${renderOperating(S,biz,businessTab)}${renderCompetition(S,biz,businessTab)}${renderCompliance(S,biz,businessTab)}${renderCustomers(S,biz,businessTab)}${renderLots(S,biz,businessTab)}${renderContracts(S,biz,businessTab)}
       ${renderCatalog(S,biz,businessTab)}
       ${renderInputs(S,biz,businessTab)}
-      ${renderEquipment(S,biz,businessTab,operatingBase(S,biz))}
+      ${isConstructionCompany(biz)?'':renderEquipment(S,biz,businessTab,operatingBase(S,biz))}
       ${businessTab==='overview'?`
       <div class="biz-period">LAST SETTLED MONTH ${pl?`· ${MONTH_NAMES[(biz.history?.at(-1)?.month||S.month)-1]} ${biz.history?.at(-1)?.year||S.year}`:''}</div>
       <div class="biz-kpis"><div>Sales<strong>${netR.hasPL?esc(formatMoney(netR.revenue,S.country)):'Pending'}</strong></div><div>Net profit<strong class="${(netR.net||0)<0?'text-bad':'text-good'}">${netR.hasPL?esc(formatMoney(netR.net,S.country)):'Pending'}</strong></div><div>Costs &amp; tax<strong>${netR.hasPL?esc(formatMoney(netR.costs+netR.tax,S.country)):'Pending'}</strong></div><div>${biz.tech||biz.enterprise?'Investor payout':'Repeat customers'}<strong>${biz.tech||biz.enterprise?esc(formatMoney(pl?.investorDistribution||0,S.country)):Math.round((biz.repeatRate??.5)*100)+'%'}</strong></div></div>
@@ -4017,13 +4021,18 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   const sub = isMinor ? 'myhome' : (uiState.reSub || 'myhome');
   const compoundsHere = (COMPOUNDS_BY_COUNTRY[S.country] || []).length + (NEIGHBORHOODS_BY_COUNTRY[S.country] || []).length;
 
+  const propertyCompanyCount = ((S.career && S.career.businesses) || []).filter(b => b && !b.dead && isPropertyCompany(b)).length;
   const nav = isMinor ? '' : renderSubtabs('realestate', [
     { id: 'myhome', label: 'My Home 3D, Rooms & Staff' },
+    { id: 'companies', label: `My Companies${propertyCompanyCount ? ` (${propertyCompanyCount})` : ''}` },
     { id: 'compounds', label: `Compounds & Districts (${compoundsHere}+)` },
     { id: 'lands', label: `Land & Custom Build (${LAND_PLOTS.length})` },
     { id: 'develop', label: 'Develop (Build & Rent)' }
   ], sub);
 
+  if (sub === 'companies') {
+    return nav + renderPropertyCompaniesHtml(S);
+  }
   if (sub === 'compounds') {
     return nav + renderCompoundsSubtabHtml(S, uiState);
   }

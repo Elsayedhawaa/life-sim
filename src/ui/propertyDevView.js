@@ -4,6 +4,7 @@
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor } from '../data/propertyMarket.js';
 import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel } from '../systems/propertyDev.js';
+import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -59,11 +60,25 @@ export function renderDevelopSubtabHtml(S) {
   }
 
   const plots = dev.plots.filter(p => !dev.projects.some(pr => pr.plotId === p.id));
+  /* v493 — a plot can go to the player's own construction company. The company is offered only when it can take the
+     site; when it cannot, the card says which piece is missing instead of showing a button that would refuse. */
+  const builders = (propertyCompanies(S) || []).filter(isConstructionCompany);
   const plotList = plots.length ? `<div class="card"><h3>Empty plots (${plots.length})</h3>
-    ${plots.map(p => `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} floors in ${esc(p.city || city)} · paid ${money(S, p.landCost)}</span>
-      <button class="btn btn-sm btn-primary" data-action="dev-start" data-id="${esc(p.id)}">Start apartment block</button>
-    </div>`).join('')}</div>` : '';
+    ${plots.map(p => {
+      const options = builders.map(b => {
+        const blocked = projectBlocker(S, b, p);
+        if (blocked) return `<p class="muted">${esc(b.name)} cannot take this site: ${esc(blocked.msg)}</p>`;
+        const base = siteBase(b);
+        return `<button class="btn btn-sm" data-action="dev-start-company" data-id="${esc(p.id)}" data-biz="${esc(b.id)}">Build with ${esc(b.name)} (${base.label})</button>`;
+      }).join('');
+      return `<div style="margin-bottom:8px">
+        <div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} floors in ${esc(p.city || city)} · paid ${money(S, p.landCost)}</span>
+          <button class="btn btn-sm ${builders.length ? '' : 'btn-primary'}" data-action="dev-start" data-id="${esc(p.id)}">Build with a contractor</button>
+        </div>
+        ${options}
+      </div>`;
+    }).join('')}</div>` : '';
 
   const building = dev.projects.filter(p => !p.done);
   const buildingList = building.length ? `<div class="card"><h3>Under construction (${building.length})</h3>
@@ -78,6 +93,7 @@ export function renderDevelopSubtabHtml(S) {
         </div>
         <div class="bar"><span style="width:${pct}%"></span></div>
         <p class="muted">${p.monthsLeft} of ${p.totalMonths} months left. Paid ${money(S, p.paidSoFar)} of ${money(S, p.buildCostTotal)}. ${p.unitsPlanned} units planned from ${esc(p.sellableArea)} m² sellable.</p>
+        ${p.companyId ? `<p class="muted">Built by ${esc(p.companyName || 'your company')}${p.crewName ? ` · ${esc(p.crewName)} on site` : ' · no crew on site'}${p.supplierId ? ` · materials from ${esc(p.supplierId === 'bulk' ? 'the bulk yard' : p.supplierId === 'specialist' ? 'the specialist supplier' : "the builders' merchant")}` : ''}</p>` : ''}
         ${stall}
       </div>`;
     }).join('')}</div>` : '';

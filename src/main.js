@@ -308,6 +308,10 @@ import {
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
 import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject } from './systems/propertyDev.js';
+import {
+  companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
+  setSupplier, buySiteGear, repairSiteGear, ensureConstruction
+} from './systems/companyConstruction.js';
 import { devQuoteText } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
 import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
@@ -2114,6 +2118,54 @@ if (typeof document !== 'undefined') {
     }
     if (action === 'dev-start') {
       handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment' }));
+      return;
+    }
+    if (action === 'dev-start-company') {
+      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', builder: { companyId: btn.dataset.biz } }));
+      return;
+    }
+    /* v493 — the construction company's own account, staff, crews, gear and supplier. Every one of these moves money
+       or people in the company's own records, never the player's cash, except the two account buttons. */
+    if (action === 'cc-account-in' || action === 'cc-account-out') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      const amount = Number(document.getElementById('cc-amount-' + biz.id)?.value) || 0;
+      handleActionResult(action === 'cc-account-in' ? moveIntoCompany(S, biz, amount) : moveOutOfCompany(S, biz, amount));
+      return;
+    }
+    if (action === 'cc-gear-service') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      handleActionResult(repairSiteGear(S, biz, btn.dataset.lot));
+      return;
+    }
+    if (action === 'cc-hire' || action === 'cc-fire' || action === 'cc-crew-form' || action === 'cc-crew-disband' || action === 'cc-supplier' || action === 'cc-gear') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      ensureConstruction(S, biz);
+      if (action === 'cc-hire') handleActionResult(hireSiteStaff(S, biz, btn.dataset.role));
+      else if (action === 'cc-fire') handleActionResult(fireSiteStaff(S, biz, btn.dataset.employee));
+      else if (action === 'cc-crew-form') handleActionResult(formCrew(S, biz));
+      else if (action === 'cc-crew-disband') handleActionResult(disbandCrew(S, biz, btn.dataset.crew));
+      else if (action === 'cc-supplier') handleActionResult(setSupplier(S, biz, btn.dataset.supplier));
+      else handleActionResult(buySiteGear(S, biz, btn.dataset.type, btn.dataset.tier || 'standard', btn.dataset.lease === '1'));
+      return;
+    }
+    if (action === 'show-realestate-companies') {
+      uiState.activeTab = 'realestate';
+      uiState.reSub = 'companies';
+      renderApp();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (action === 'open-company') {
+      uiState.activeTab = 'work';
+      uiState.workSub = 'ventures';
+      uiState.bizDesk = 'owned';
+      uiState.bizCompany = btn.dataset.biz;
+      uiState.bizTab = btn.dataset.area || 'overview';
+      renderApp();
+      window.scrollTo(0, 0);
       return;
     }
     if (action === 'dev-rent') {
