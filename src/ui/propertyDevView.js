@@ -9,7 +9,8 @@ import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, sup
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
-import { onlineProjection, onlineMoneyFactor, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { onlineProjection, onlineMoneyFactor, adsProjection, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { AD_LEVELS, AD_NORM, AD_CPM, AD_ELASTICITY } from '../data/supermarketAds.js';
 import { ONLINE_SHARE, ONLINE_ACCURACY, ONLINE_BASKET, ONLINE_APP, ONLINE_COURIER, ONLINE_BIKE, ONLINE_FEE, onlineShareFor } from '../data/supermarketOnline.js';
 
 function esc(str) {
@@ -62,6 +63,27 @@ function onlineBlock(S, u, biz) {
     <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${on ? `<button class="btn btn-sm" data-action="dev-offline-super" data-id="${esc(u.id)}">Take it down</button>` : `<button class="btn btn-sm" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app</button>`}</div>
     ${detail}
   </div>`;
+}
+
+/* v502 — advertising: one line on the face, five levels as buttons, the sources and the modelled parts behind one tap. */
+function adsBlock(S, u, biz) {
+  const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
+  if ((u.country || S.country) !== 'egy') return '';
+  const cur = (biz.ads && biz.ads.levelId) || 'off';
+  const m = adsProjection(S, u, biz, cur);
+  const f = onlineMoneyFactor(S, u);
+  const face = cur === 'off'
+    ? `Advertising: off. The norm would cost ${bare(Math.round(adsProjection(S, u, biz, 'norm').spend))} a month <span class="muted">(modelled)</span>`
+    : `Advertising: ${esc(m.level.label.toLowerCase())}, ${bare(Math.round(m.spend))} a month for about ${bare(Math.round(m.extraMargin))} more margin, ${bare(Math.round(m.net))} net${biz.ads.last ? `, last month ${bare(biz.ads.last.net)}` : ''} <span class="muted">(modelled)</span>`;
+  const btns = AD_LEVELS.map(l => `<button class="btn btn-sm${l.id === cur ? ' active' : ''}" ${l.id === cur ? 'disabled' : ''} data-action="dev-ads-super" data-id="${esc(u.id)}" data-level="${l.id}">${esc(l.label)}</button>`).join(' ');
+  const rows = AD_LEVELS.filter(l => l.mult > 0).map(l => { const a = adsProjection(S, u, biz, l.id); return `${esc(l.label)}: ${bare(Math.round(a.spend))} buys ${Math.round(a.views / 1000).toLocaleString('en-US')}k views, +${(a.uplift * 100).toFixed(1)}% turnover, net ${bare(Math.round(a.net))}`; }).join('<br>');
+  const detail = `<details class="why"><summary>Where the advertising figures come from</summary>
+      <p class="muted" style="margin:2px 0">The norm is ${(AD_NORM.share * 100).toFixed(1)}% of this floor's turnover (${esc(AD_NORM.source)}). Modelled: that is a US grocery figure, used here as the norm.</p>
+      <p class="muted" style="margin:2px 0">Views cost ${bare(Math.round(AD_CPM.value * f * 10) / 10)} a thousand (${esc(AD_CPM.source)}; ${esc(AD_CPM.others)}, so the one with its spend and impressions shown is used).</p>
+      <p class="muted" style="margin:2px 0">Lift: sales rise ${AD_ELASTICITY.value}% for each 1% more advertising, the mean of 751 studies (${esc(AD_ELASTICITY.source)}). Modelled: it is a brand average applied to a floor, it lasts only while you spend, and the wages do not rise with the extra sales. Extra turnover earns the floor's pre-rent margin.</p>
+      <p class="muted" style="margin:2px 0">${rows}</p>
+    </details>`;
+  return `<div style="margin:4px 0"><div>${face}</div><div style="margin:3px 0">${btns}</div>${detail}</div>`;
 }
 
 function supermarketRunBlock(S, u, biz) {
@@ -126,6 +148,7 @@ function supermarketRunBlock(S, u, biz) {
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
     ${onlineBlock(S, u, biz)}
+    ${adsBlock(S, u, biz)}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
     <p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}

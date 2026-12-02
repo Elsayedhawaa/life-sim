@@ -16,6 +16,7 @@ import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffAr
 import { seedSupermarketGear, tickSupermarketGear, gearWorking } from './supermarketGear.js';
 import { supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from './supermarketStaff.js';
 import { levelForArea, postsForLevel } from '../data/supermarket.js';
+import { adsMonth, AD_LEVELS } from '../data/supermarketAds.js';
 import { onlineMonth, onlineShareFor, ONLINE_APP } from '../data/supermarketOnline.js';
 import { wageFactor } from '../data/economy.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -127,6 +128,7 @@ export function settleSupermarketMonth(S, unit, biz) {
   };
   /* the online month runs on the cash in hand before the floor's own month is credited: a bike is bought with money he has */
   settleOnlineMonth(S, unit, biz, cov);
+  settleAdsMonth(S, unit, biz, cov);
   if (tradingMonthly !== 0) walletMove(S, tradingMonthly, `${biz.name}: what the floor made after wages and the rent you gave up`, 'business');
   recordJournal(S, `${biz.name} made ${tradingMonthly} this month after wages and the rent it gave up. ${biz.lastMonth.coverage}.`, 'career');
   return biz.lastMonth;
@@ -211,4 +213,31 @@ export function takeOnlineDown(S, unit) {
   biz.online = null;
   recordJournal(S, `${biz.name} took its ordering app down. ${c} courier${c === 1 ? '' : 's'} let go; the app and the bikes are not refunded.`, 'career');
   return { ok: true, msg: `The ordering app is down. ${c} courier${c === 1 ? '' : 's'} let go. The app and bikes are not refunded.` };
+}
+
+
+/* v502 — advertising: a monthly spend sized on this floor's own turnover. The spend and the modelled extra margin are one
+   wallet line, so a month that does not pay shows as a loss. Wages are not raised by the extra sales (modelled). */
+export function adsProjection(S, unit, biz, levelId) {
+  const cov = supermarketCoverage(biz);
+  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: 0, tradingShare: cov.tradingShare });
+  return adsMonth({ turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare, marginPct: SUPERMARKET_TRADING.preRentOperatingMargin, levelId: levelId || (biz.ads && biz.ads.levelId) || 'off', f: onlineMoneyFactor(S, unit) });
+}
+
+export function settleAdsMonth(S, unit, biz, cov) {
+  if (!biz.ads || biz.ads.levelId === 'off') return null;
+  const m = adsProjection(S, unit, biz, biz.ads.levelId);
+  const net = Math.round(m.net);
+  if (net !== 0) walletMove(S, net, `${biz.name}: advertising, spend against the extra margin it brought`, 'business');
+  biz.ads.last = { year: S.year, month: S.month, spend: Math.round(m.spend), extraMargin: Math.round(m.extraMargin), net, uplift: m.uplift };
+  return biz.ads.last;
+}
+
+export function setAdsLevel(S, unit, levelId) {
+  const biz = supermarketBusiness(unit);
+  if (!biz) return { ok: false, msg: 'You do not run this floor.' };
+  if (!AD_LEVELS.some(l => l.id === levelId)) return { ok: false, msg: 'No such advertising level.' };
+  biz.ads = { ...(biz.ads || {}), levelId };
+  const m = adsProjection(S, unit, biz, levelId);
+  return { ok: true, msg: levelId === 'off' ? 'Advertising is off. No spend, no lift.' : `Advertising set to ${m.level.label.toLowerCase()}: the spend is taken each month and the lift, modelled, lasts only while it runs.` };
 }

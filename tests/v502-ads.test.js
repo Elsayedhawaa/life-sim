@@ -1,0 +1,12 @@
+import { adsMonth, AD_NORM, AD_ELASTICITY } from '../src/data/supermarketAds.js';
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
+const off = adsMonth({ turnoverMonthly: 1e6, marginPct: 0.2005, levelId: 'off' });
+ok(off.spend === 0 && off.uplift === 0 && off.net === 0, 'off costs and brings nothing');
+const n = adsMonth({ turnoverMonthly: 1e6, marginPct: 0.2005, levelId: 'norm' });
+ok(Math.round(n.spend) === 1e6 * AD_NORM.share, 'the norm is 0.7% of turnover');
+ok(Math.abs(n.uplift - (Math.pow(2, AD_ELASTICITY.value) - 1)) < 1e-9, 'norm lifts by 2^0.12 - 1');
+const q = adsMonth({ turnoverMonthly: 1e6, marginPct: 0.2005, levelId: 'quad' });
+ok(q.uplift > n.uplift && q.uplift < 4 * n.uplift, 'more spend lifts more, with diminishing returns');
+ok(q.extraMargin / q.spend < n.extraMargin / n.spend, 'each pound of spend earns less at four times the norm than at the norm');
+ok(Math.abs(n.views - n.spend / 74.7 * 1000) < 1e-6, 'views come from the sourced cost per thousand');
+console.log(fails ? 'v502 FAILED' : 'v502 ads ok'); process.exit(fails ? 1 : 0);
