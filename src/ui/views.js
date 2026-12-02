@@ -9,6 +9,7 @@ import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
 import{licenceNumberFor,renderVehicleRegistrationHtml,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
+import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -6213,7 +6214,11 @@ ${renderPetCornerHtml(S)}
 }
 
 export function renderCarShowroomSubtabHtml(S, uiState) {
-  const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year);
+  /* v494: Egypt is the one showroom checked against the distributor lineups, so a model absent from every Egyptian lineup
+     is not offered there. Rows the check could not settle stay, and no other country's list is touched. */
+  const egyListed = (c) => { const a = egyAvailabilityFor(c.brandName, c.model); return !a || a.status !== 'not_sold'; };
+  const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year
+    && (S.country !== 'egy' || egyListed(c)));
   const q = String(uiState.carQuery || '').trim().toLowerCase();
   const clsFilter = uiState.carClass || 'all';
   const filtered = eraCars.filter(c => {
@@ -6238,6 +6243,9 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         </button>
       </div>
 
+      <p class="muted" style="margin:2px 0 8px">${S.country === 'egy'
+        ? 'These are the models Egyptian distributors list, checked against their lineups on 2 December 2026. A model with no Egyptian lineup is not offered here; where a lineup could not be found the model is kept and not claimed.'
+        : 'Availability in this country has not been checked against distributor lineups. Only the Egyptian showroom has been.'}</p>
       ${renderLicenceCardHtml(S)}
       ${renderGettingAroundHtml(S)}
       ${renderCarInsuranceHtml(S)}
