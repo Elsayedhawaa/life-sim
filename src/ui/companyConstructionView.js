@@ -17,7 +17,7 @@ import {
   ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
-import { landOffers, BUILD_KINDS, buildKindCostPerSqm, commercialValuesFor, ensurePropertyDev } from '../systems/propertyDev.js';
+import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev } from '../systems/propertyDev.js';
 import { getMarket } from '../data/propertyMarket.js';
 
 function esc(str) {
@@ -523,33 +523,38 @@ function logCard(S, biz) {
    land on offer at the market's own price, a kind of building to choose, and a build that runs on his crews. Tenders
    stay as the second path, not the only one. One line per figure; the reasoning is behind the tap. */
 function landCard(S, biz) {
-  const c = ensureConstruction(S, biz);
   const dev = ensurePropertyDev(S);
-  const city = S.city || (S.country === 'egy' ? 'Alexandria' : null);
-  const market = getMarket(S.country, S.year, city);
-  const offers = landOffers(S, market);
+  const offers = districtLandOffers();
   const myPlots = (dev.plots || []).filter(p => !(dev.projects || []).some(x => x.plotId === p.id && !x.done));
   const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done);
-  const held = (dev.plots || []).filter(p => !myPlots.includes(p) && !(dev.projects || []).some(x => x.plotId === p.id));
 
-  const offerRows = offers.map(o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
-      <span style="white-space:nowrap">${esc(String(o.sizeSqm))} m² · ${esc(String(o.floors))} floors</span>
-      <span style="white-space:nowrap"><strong class="mono">${esc(money(S, biz, o.price))}</strong> <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-offer="${esc(o.id)}">Buy</button></span>
+  /* One line per district: the name and the plot price, then its basis, its source, its date and the Buy button on the
+     second line, so nothing is clipped at 390px and the price is readable in one glance. */
+  const offerRows = offers.map(o => `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <span>${esc(o.short || o.place)}${o.cityName ? ` <span class="muted">· ${esc(o.cityName)}</span>` : ''}${o.premium ? ' <span class="muted">· premium single listing</span>' : ''}</span>
+        <span class="mono" style="white-space:nowrap"><strong>${esc(money(S, biz, o.price))}</strong></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
+        <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
+      </div>
     </div>`).join('');
 
   const plotRows = myPlots.map(p => {
+    const district = p.district || null;
     const kinds = BUILD_KINDS.map(k => {
-      const per = buildKindCostPerSqm(market, k.id);
-      if (per == null) return '';
-      if (k.value === 'commercial' && !commercialValuesFor(market, k.id)) {
-        return `<span class="muted">${esc(k.label)}: no sourced ${k.id === 'offices' ? 'office' : 'shop'} sale and rent for ${esc(city || 'this city')} yet, so this build refuses rather than borrow the residential figures.</span>`;
-      }
-      const total = per * p.sizeSqm * p.floors;
-      return `<button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">${esc(k.label)}${k.estimate ? ' (retail rate)' : ''} · ${esc(money(S, biz, total))}</button>`;
-    }).filter(Boolean).join(' ');
-    return `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA">
-      <div><strong>${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors</strong> · bought ${esc(monthName(p.boughtMonth))} ${esc(String(p.boughtYear))}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${kinds || '<span class="muted">No sourced build cost for this city, so no build can be priced.</span>'}</div>
+      const blocker = buildKindBlocker(district, k.id, p.floors);
+      if (blocker) return `<div class="muted" style="font-size:12px">${esc(k.label)}: ${esc(blocker)}</div>`;
+      const total = buildCostForKind(district, p.sizeSqm, p.floors, k.id);
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="muted" style="font-size:12px">${esc(k.label)} · build ${esc(money(S, biz, total))}</span>
+        <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">Build</button>
+      </div>`;
+    }).join('');
+    return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
+      <div><strong>${esc(district || (p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
+      <div style="margin-top:4px">${kinds}</div>
     </div>`;
   }).join('');
 
@@ -557,15 +562,15 @@ function landCard(S, biz) {
 
   const body = offers.length
     ? offerRows
-    : `<p class="muted">No sourced land price for ${esc(city || 'this city')} in ${esc(String(S.year))}, so no plot can be priced here.</p>`;
+    : '<p class="muted">No sourced district land price in this country yet, so no plot can be priced here.</p>';
 
   return `<div class="card" id="cc-land">
     <h3>Land and builds</h3>
     ${runningRows}
     ${plotRows}
-    <div style="margin-top:6px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND ON OFFER</div>
+    <div style="margin-top:6px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND BY DISTRICT · ${esc(String(STANDARD_PLOT.sizeSqm))} M² PLOT, ${esc(String(STANDARD_PLOT.floors))} FLOORS</div>
     ${body}
-    ${why('Where these prices come from', `<p>Land is charged once per plot: the plot's own m² at the city's asking price per plot m², never multiplied by the floors. Every offer line is a plot price.</p><p>${esc((market && market.landBasis) || 'No source note for this city.')}</p><p>Build costs: residential construction ${esc(market && market.constructionCostPerSqm ? money(S, biz, market.constructionCostPerSqm) : '')} per sqm, unconfirmed and carried from the reviewer's Egyptian figure. Commercial construction ${esc(market && market.officeCostPerSqm ? money(S, biz, market.officeCostPerSqm) : '')} per sqm is a placeholder with no source behind it. ${esc((market && market.commercialCostBasis) || '')}</p><p>Land is priced per plot sqm (${esc(city || '')} ${esc(String(S.year))}), and a plot costs its footprint times its floors at that price. Build costs are the city's construction figure per sqm; offices and shops use the city's commercial figure, never the residential one. A finished building hands its units to Real Estate, where you rent or sell them.</p><p>A mall is priced as retail area across its floors at the city's shop rate, and its food court at the same retail rate. The retail rate is sourced; the food and entertainment floor is an estimate until a real Egyptian mall figure lands, and the card says so on the button.</p>`)}
+    ${why('Where these prices come from', `<p>One land price per plot: the district's own asking price per plot m² times the plot, never multiplied by the floors. The plot size on offer here is ${esc(String(STANDARD_PLOT.sizeSqm))} m² and the build runs ${esc(String(STANDARD_PLOT.floors))} floors.</p><p>Every district row carries its own basis, source and date, and they are shown on the row. Prices marked asking are what sellers are asking, not what sold; a row with one listing is one listing, not a district price.</p><p>Smouha is two choices: its ordinary streets at 4,500 to 5,300 a plot m² across two listings, and one villa-street plot at 87,719. The villa street is a single premium listing and is never used as the district price.</p><p>Build costs are the sourced all-in Egyptian bands: economy 7,000-10,200, mid 8,200-11,500, super lux 9,500-13,500, offices 9,000-16,000 per gross m². Apartments and mixed use the mid residential band, offices and shops the office band. A mall has no dated Egyptian construction figure, so it refuses rather than borrow a number. Apartments are refused where land costs more per plot m² than flats repay at any floor count the game allows, which is Miami.</p>`)}
   </div>`;
 }
 

@@ -311,7 +311,7 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
-import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject, landOffers, BUILD_KINDS } from './systems/propertyDev.js';
+import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject, BUILD_KINDS } from './systems/propertyDev.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
@@ -2133,10 +2133,11 @@ if (typeof document !== 'undefined') {
       const biz = companyById(S, btn.dataset.biz);
       if (!biz) { showToast('That company is not yours.'); return; }
       const city = S.city || (S.country === 'egy' ? 'Alexandria' : null);
-      const market = getMarket(S.country, S.year, city);
-      const offer = landOffers(S, market).find(o => o.id === btn.dataset.offer);
-      if (!offer) { showToast('That plot is no longer on offer.'); return; }
-      const bought = buyPlot(S, { country: S.country, era: S.year, city, sizeSqm: offer.sizeSqm, floors: offer.floors });
+      const district = btn.dataset.district || null;
+      if (!district) { showToast('That district is not on the sheet.'); return; }
+      const sizeSqm = Number(btn.dataset.size) || 600;
+      const floors = Number(btn.dataset.floors) || 5;
+      const bought = buyPlot(S, { country: S.country, era: S.year, city, sizeSqm, floors, district, perPlotSqm: Number(btn.dataset.per) || null });
       handleActionResult(bought);
       return;
     }
