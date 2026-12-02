@@ -157,6 +157,17 @@ export function renderDevelopSubtabHtml(S) {
       : shops ? `${shops} commercial unit${shops === 1 ? '' : 's'}` : `${flats} flat${flats === 1 ? '' : 's'}`;
     const district = group[0].district || group[0].city || city;
     const topFloor = Math.max(...group.map(u => Number(u.floor) || 0));
+    /* What a supermarket is for: it is an income asset, so the tap carries what it cost all in, what it brings in a
+       year when it is fully let, and the yield on that cost. Nothing here is invented: the land is the plot's paid
+       price, the build is the project's own cost, and the rent is the units' own sourced rents. */
+    const proj = (S.propertyDev.projects || []).find(pr => pr.name === pn);
+    const plot = proj ? (S.propertyDev.plots || []).find(pl => pl.id === proj.plotId) : null;
+    const landCost = Number(plot && plot.landCost) || 0;
+    const buildCost = Number(proj && proj.buildCostTotal) || 0;
+    const allIn = landCost + buildCost;
+    const allRent = group.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
+    const annualRent = allRent * 12;
+    const yieldPct = allIn > 0 && annualRent > 0 ? (annualRent / allIn) * 100 : null;
     return `<div class="card" style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
         <h3 style="margin:0">${esc(pn || 'Your building')}</h3>
@@ -176,6 +187,7 @@ export function renderDevelopSubtabHtml(S) {
         <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>
       </details>
       <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
+        ${supermarkets && allIn > 0 ? `<p>All in it cost ${money(S, allIn)} (${money(S, landCost)} land + ${money(S, buildCost)} build). Let in full it brings ${money(S, annualRent)} a year, ${yieldPct != null ? `a ${yieldPct.toFixed(1)}% yield on that cost` : 'and the yield cannot be worked out from these figures'}. It is an income asset: the sale price is the district's new-build price and does not carry the fit-out, so selling it soon after building it returns less than it cost.</p>` : ''}
         <p>Letting the whole set at once lets every vacant unit at its own sourced rent: ${money(S, rentTotal)} a month in total${vacant.length ? `, ${money(S, Math.round(rentTotal / vacant.length))} on average` : ''}.</p>
         <p>Selling the whole set at once sells every vacant unit at its own sale price: ${money(S, saleTotal)} in total. A sale is final; the sale price is the new-build price for the district.</p>
       </details>
