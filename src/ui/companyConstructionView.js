@@ -18,7 +18,7 @@ import {
   ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
-import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev } from '../systems/propertyDev.js';
+import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, siteMargin } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { getMarket } from '../data/propertyMarket.js';
 
@@ -609,6 +609,12 @@ function landCard(S, biz) {
       notes.push({ label: k.label, text: `${money(S, biz, p.landCost)} land + ${money(S, biz, build)} build${smaller ? ` · ${smaller.text}` : ''}` });
       /* A supermarket is two sourced components, a shell and a fit-out, so both are printed with their own source and
          date rather than one blended figure nobody can check. */
+      /* The margin this plot's own land, build and sale produce, from one source, so the figure the card shows is the
+         figure the project will be charged and the units will sell for. */
+      const sm = siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
+      notes.push({ label: k.label + ' margin', text: sm.marginPct == null
+        ? `Cannot be worked out here: ${sm.reason} for ${district || p.city || 'this city'}, so no margin is shown rather than one from another base.`
+        : `${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row: land ${sm.landPerPlotSqm.toLocaleString('en-US')} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, build ${sm.buildPerSqm.toLocaleString('en-US')} a m², sale ${sm.salePerSqm.toLocaleString('en-US')} a m²${sm.base === 'district' ? ', the district\'s own published street asks' : ', the city new-build index'}.` });
       const costRow = buildKindCost(district, k.id, S.country || 'egy', S.year);
       if (costRow && costRow.components) {
         notes.push({ label: k.label + ' cost', text: costRow.components.map(c => `${c.name}: ${c.low.toLocaleString('en-US')}-${c.high.toLocaleString('en-US')} EGP/m² (${c.source}, ${c.date})`).join(' · ') + `. Both scaled to ${S.year} money.` });

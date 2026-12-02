@@ -53,7 +53,7 @@ import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
    Clean event-delegated loop wiring all 7 tabs, sub-tabs, 3D visuals & catalogs.
    ========================================================================== */
 
-import { createNewLifeState, ensureExtendedState, queueScene, createSaveGoal, setJournalReaction } from './core/schema.js';
+import { createNewLifeState, ensureExtendedState, queueScene, createSaveGoal, setJournalReaction, walletMove } from './core/schema.js';
 import {
   advanceSingleTurn,
   fastForwardTurns,
@@ -312,6 +312,8 @@ import {
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS } from './systems/propertyDev.js';
+import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket } from './systems/supermarketBusiness.js';
+import { repairGearLot, replaceGearLot } from './systems/supermarketGear.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
@@ -2248,6 +2250,46 @@ if (typeof document !== 'undefined') {
     }
     if (action === 'dev-sell') {
       handleActionResult(sellUnit(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'dev-run-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(openSupermarketBusiness(S, unit));
+      return;
+    }
+    if (action === 'dev-hire-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(hireSupermarketStaff(S, unit, btn.dataset.role || ''));
+      return;
+    }
+    if (action === 'dev-fire-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(fireSupermarketStaff(S, unit, btn.dataset.role || btn.dataset.emp || ''));
+      return;
+    }
+    if (action === 'dev-repair-gear') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      if (!unit || !unit.business) { handleActionResult({ ok: false, msg: 'You do not run this floor.' }); return; }
+      handleActionResult(repairGearLot(S, unit.business, btn.dataset.lot || '', (cost, label) => {
+        if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the service (${cost}).` };
+        walletMove(S, -cost, label, 'business');
+        return { ok: true };
+      }));
+      return;
+    }
+    if (action === 'dev-replace-gear') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      if (!unit || !unit.business) { handleActionResult({ ok: false, msg: 'You do not run this floor.' }); return; }
+      handleActionResult(replaceGearLot(S, unit.business, btn.dataset.lot || '', btn.dataset.tier || 'standard', (cost, label) => {
+        if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the replacement (${cost}).` };
+        walletMove(S, -cost, label, 'business');
+        return { ok: true };
+      }));
+      return;
+    }
+    if (action === 'dev-stop-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(stopRunningSupermarket(S, unit));
       return;
     }
     if (action === 'dev-rent-vacant') {

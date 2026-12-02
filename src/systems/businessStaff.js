@@ -76,7 +76,7 @@ export const ROLE_WAGE_FACTOR = {
   developer: 0.85, designer: 0.85, nurse: 0.85, teacher: 0.85, trainer: 0.85,
   technician: 0.85, accountant: 0.85, consultant: 0.85, paralegal: 0.85,
   dispatcher: 0.85, stylist: 0.85, pharmacist: 0.85, physio: 0.85,
-  bookkeeper: 0.85, baker: 0.85, photographer: 0.85,
+  bookkeeper: 0.85, baker: 0.85, photographer: 0.85, butcher: 0.85,
   /* 1.00 — senior / professional / manager */
   chef: 1.0, doctor: 1.0, dentist: 1.0, lawyer: 1.0, architect: 1.0, vet: 1.0,
   manager: 1.0,
@@ -132,7 +132,9 @@ export const STAFF_ROLE_COMPLETIONS = {
   print_shop: ['sales'],
   pet_grooming: ['receptionist', 'cashier'],
   academy: ['receptionist', 'marketing'],
-  physio_clinic: ['cleaner']
+  physio_clinic: ['cleaner'],
+  /* v498 — the supermarket floor the player runs hires the posts its departments actually need */
+  supermarket: ['cashier', 'sales', 'butcher', 'baker', 'packager', 'driver']
 };
 
 const TYPE_INDUSTRY_OVERRIDES = {
@@ -382,8 +384,10 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   if (!roleId || !roles.includes(roleId)) {
     return { ok: false, msg: `This business hires: ${roles.join(', ')}.` };
   }
-  if (staff.length >= MAX_STAFF_PER_BUSINESS) {
-    return { ok: false, msg: `${biz.name} already has the maximum ${MAX_STAFF_PER_BUSINESS} employees.` };
+  /* A floor with a bigger rota than a small venture (the supermarket the player runs) carries its own cap. */
+  const staffCap = Number(biz.staffCap) > 0 ? Number(biz.staffCap) : MAX_STAFF_PER_BUSINESS;
+  if (staff.length >= staffCap) {
+    return { ok: false, msg: `${biz.name} already has the maximum ${staffCap} employees.` };
   }
   const bookCountry=biz.figuresCurrency||biz.country||S.country;
   const tier=tierId&&biz.catalog?STAFF_TIERS[tierId]:null;if(tierId&&!tier)return{ok:false,msg:'Choose a listed experience tier for an item-catalog company.'};

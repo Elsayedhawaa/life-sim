@@ -1,0 +1,128 @@
+/* v498 THE SUPERMARKET AS A BUSINESS — the floor the player built, staffed from real staff records and run for himself.
+   ----------------------------------------------------------------------------
+   The unit carries `businessId`, and the business record sits on the unit (`unit.business`) so it travels with the floor
+   it belongs to. Its staff array is the game's own business staff shape (businessStaff.js): the same people, roles,
+   wages, onboarding charge and severance as every other business. Nothing here keeps a second headcount.
+
+   Letting it and running it are ALTERNATIVES, not both: a floor you run is not let, so the monthly settlement credits
+   what the floor makes after wages and after the rent it gives up, and the rent line never runs for that unit. Starting
+   to run a let floor is refused until the lease is ended, because the game has no way to end one.
+
+   The wage bill is not charged on top of the trading profit: the operator's margin is after wages (see
+   supermarketStaff.js), so wages are shown beside the staffing line as information and are never subtracted twice. */
+
+import { nextId, walletMove, recordJournal } from '../core/schema.js';
+import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary } from './businessStaff.js';
+import { seedSupermarketGear, tickSupermarketGear, gearWorking } from './supermarketGear.js';
+import { supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from './supermarketStaff.js';
+import { levelForArea, postsForLevel } from '../data/supermarket.js';
+
+export function supermarketBusiness(unit) {
+  return unit && unit.business && unit.businessId ? unit.business : null;
+}
+
+/* The roles the floor actually hires, in the order the card lists them. */
+export function supermarketRoles(unit) {
+  const floorSqm = Number(unit?.sizeSqm) || 0;
+  const level = levelForArea(floorSqm);
+  return [...new Set(postsForLevel(level, floorSqm).map(p => p.role))];
+}
+
+export function openSupermarketBusiness(S, unit) {
+  if (!unit) return { ok: false, msg: 'That floor is not on your books.' };
+  if (unit.kind !== 'supermarket') return { ok: false, msg: 'Only a supermarket floor can be run this way.' };
+  if (unit.sold) return { ok: false, msg: 'That floor is sold.' };
+  if (unit.businessId) return { ok: false, msg: 'You already run this floor.' };
+  if (unit.rented) return { ok: false, msg: 'This floor is let. Running it yourself and letting it are alternatives, and the game has no way to end a lease, so this one stays let.' };
+  if (!(Number(unit.sizeSqm) > 0)) return { ok: false, msg: 'This floor has no area on the save, so it cannot be staffed.' };
+  const level = levelForArea(unit.sizeSqm);
+  const biz = {
+    id: nextId(S, 'biz'),
+    typeId: 'supermarket',
+    name: `${unit.projectName || 'Your building'} ${unit.number}`,
+    unitId: unit.id,
+    country: unit.country || S.country,
+    figuresCurrency: unit.country || S.country,
+    floorSqm: unit.sizeSqm,
+    level,
+    staff: [],
+    employees: 0,
+    /* the rota this floor needs is bigger than the twelve-person cap a small venture carries */
+    staffCap: supermarketCoverage({ level, floorSqm: unit.sizeSqm, staff: [] }).staffNeeded,
+    foundedYear: S.year,
+    foundedMonth: S.month
+  };
+  /* The gear the floor trades with, seeded from the game's own equipment model on the country's mid wage. */
+  biz.gearBase = Math.round(monthlyMidSalary(S, biz.country) || 0);
+  seedSupermarketGear(S, biz, biz.gearBase);
+  unit.business = biz;
+  unit.businessId = biz.id;
+  const cov = supermarketCoverage(biz);
+  recordJournal(S, `You took the ${unit.sizeSqm} m² supermarket floor at ${unit.projectName || 'your building'} to run yourself. It needs ${cov.staffNeeded} people on the rota; you have ${cov.staffHave}.`, 'career');
+  return { ok: true, msg: `You run ${biz.name} now. It needs ${cov.staffNeeded} people on the rota. Nothing trades until they are hired.`, business: biz };
+}
+
+export function hireSupermarketStaff(S, unit, roleId) {
+  const biz = supermarketBusiness(unit);
+  if (!biz) return { ok: false, msg: 'You do not run this floor.' };
+  const cov = supermarketCoverage(biz);
+  const post = cov.posts.find(p => p.role === roleId);
+  if (!post) return { ok: false, msg: `This floor does not staff a ${roleId}.` };
+  if (post.short <= 0) return { ok: false, msg: `The floor already has all the ${roleId}${post.need === 1 ? '' : 's'} it needs.` };
+  const res = hireBusinessEmployee(S, biz, roleId);
+  if (!res.ok) return res;
+  const after = supermarketCoverage(biz);
+  return { ok: true, msg: `${res.msg} Staffing now: ${supermarketCoverageLine(after)}.`, employee: res.employee };
+}
+
+/* Let one person go. The card sends a role (or a staff id when it has one): a role fires the most recent hire in it, so a
+   tap on the rota line always has someone to let go. */
+export function fireSupermarketStaff(S, unit, key) {
+  const biz = supermarketBusiness(unit);
+  if (!biz) return { ok: false, msg: 'You do not run this floor.' };
+  const staff = ensureStaffArray(S, biz);
+  const emp = staff.find(e => e.id === key) || [...staff].reverse().find(e => String(e.role || '').toLowerCase() === String(key || '').toLowerCase());
+  if (!emp) return { ok: false, msg: `Nobody on this floor works as a ${key}.` };
+  const res = fireBusinessEmployee(S, biz, emp.id);
+  if (!res.ok) return res;
+  const after = supermarketCoverage(biz);
+  return { ok: true, msg: `${res.msg} Staffing now: ${supermarketCoverageLine(after)}.`, severance: res.severance };
+}
+
+export function stopRunningSupermarket(S, unit) {
+  const biz = supermarketBusiness(unit);
+  if (!biz) return { ok: false, msg: 'You do not run this floor.' };
+  const out = fireAllStaff(S, biz, 'closed');
+  const severance = Math.round(Number(out.totalSeverance) || 0);
+  unit.business = null;
+  unit.businessId = null;
+  recordJournal(S, `You stopped running ${biz.name} and let the floor go. Severance ${severance} came out of your own cash.`, 'career');
+  return { ok: true, msg: `You stopped running ${biz.name}. Severance ${severance} paid from your own cash. The floor is vacant again.`, severance };
+}
+
+/* One month of a floor the player runs: what it makes after wages and after the rent he gave up, credited as one line.
+   A short-staffed floor trades only the share of the floor it can actually serve, so the loss shows up in the money. */
+export function settleSupermarketMonth(S, unit, biz) {
+  const cov = supermarketCoverage(biz);
+  const wages = totalStaffWages(biz);
+  /* A floor opened before the gear ledger existed gets its lots on the first month it trades, not a blank. */
+  if (!biz.equipment) { biz.gearBase = biz.gearBase || Math.round(monthlyMidSalary(S, biz.country) || 0); seedSupermarketGear(S, biz, biz.gearBase); }
+  /* Wear first: a failed chiller lot shuts the departments it serves, so it reaches the money in the same month. */
+  tickSupermarketGear(biz, S.year * 12 + S.month);
+  const gear = gearWorking(biz);
+  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: wages, tradingShare: cov.tradingShare * gear.factor });
+  const tradingMonthly = Math.round(run.afterWages);
+  biz.lastMonth = {
+    year: S.year, month: S.month,
+    trading: tradingMonthly,
+    wages,
+    wageExcess: Math.round(run.wageExcess),
+    turnover: Math.round(run.econ.turnoverMonthly * cov.tradingShare),
+    coverage: supermarketCoverageLine(cov),
+    share: cov.tradingShare,
+    gearFactor: gear.factor
+  };
+  if (tradingMonthly !== 0) walletMove(S, tradingMonthly, `${biz.name}: what the floor made after wages and the rent you gave up`, 'business');
+  recordJournal(S, `${biz.name} made ${tradingMonthly} this month after wages and the rent it gave up. ${biz.lastMonth.coverage}.`, 'career');
+  return biz.lastMonth;
+}

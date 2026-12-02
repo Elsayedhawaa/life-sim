@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { supermarketCoverage, supermarketCoverageLine } from '../src/systems/supermarketStaff.js';
-import { postsForLevel, departmentsForLevel, tierForLevel } from '../src/data/supermarket.js';
+import { postsForLevel, departmentsForLevel, tierForLevel, SHIFTS_PER_DAY } from '../src/data/supermarket.js';
 
 test('a level 3 supermarket with no staff has every department shut and every till shut', () => {
   const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff: [] });
@@ -11,10 +11,10 @@ test('a level 3 supermarket with no staff has every department shut and every ti
   assert.match(supermarketCoverageLine(cov), /tills 0 of \d+ open/);
 });
 
-test('filling every post opens every department and every till', () => {
+test('filling every post for both shifts opens every department and every till', () => {
   const posts = postsForLevel(3, 800);
   const staff = [];
-  for (const p of posts) for (let i = 0; i < p.count; i++) staff.push({ role: p.role });
+  for (const p of posts) for (let i = 0; i < p.count * SHIFTS_PER_DAY; i++) staff.push({ role: p.role });
   const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff });
   assert.equal(cov.closedDepartments, 0);
   assert.equal(cov.tillsShut, 0);
@@ -22,16 +22,26 @@ test('filling every post opens every department and every till', () => {
   assert.equal(cov.shortByRole.length, 0);
 });
 
+test('a rota half the size trades half the floor', () => {
+  const posts = postsForLevel(3, 800);
+  const staff = [];
+  for (const p of posts) for (let i = 0; i < Math.floor(p.count / 2); i++) staff.push({ role: p.role });
+  const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff });
+  assert.ok(cov.tradingShare > 0 && cov.tradingShare < 1, `share ${cov.tradingShare}`);
+  assert.ok(cov.staffHave < cov.staffNeeded);
+});
+
 test('short cashiers shut tills and the line names the number', () => {
   const posts = postsForLevel(3, 800);
   const staff = [];
   for (const p of posts) {
-    const n = p.role === 'cashier' ? Math.max(0, p.count - 3) : p.count;
+    const n = p.role === 'cashier' ? 2 : p.count * SHIFTS_PER_DAY;
     for (let i = 0; i < n; i++) staff.push({ role: p.role });
   }
   const cov = supermarketCoverage({ level: 3, floorSqm: 800, staff });
-  assert.equal(cov.tillsShut, 3);
-  assert.match(supermarketCoverageLine(cov), /short 3 cashiers/);
+  assert.equal(cov.tillsOpen, 2, `tills ${cov.tillsOpen} of ${cov.tillsNeeded}`);
+  assert.equal(cov.tillsShut, cov.tillsNeeded - 2);
+  assert.match(supermarketCoverageLine(cov), new RegExp(`short ${cov.tillsNeeded - 2} cashiers?`));
 });
 
 test('the ladder grows departments and tills', () => {
@@ -62,4 +72,20 @@ test('wages are never subtracted twice', () => {
   const withWages = supermarketEconomics({ rentMonthly: 300000, wageBillMonthly: 200000 });
   const withoutWages = supermarketEconomics({ rentMonthly: 300000, wageBillMonthly: 0 });
   assert.equal(withWages.tradingYear, withoutWages.tradingYear);
+});
+
+import { supermarketRunMonthly } from '../src/systems/supermarketStaff.js';
+
+test('wages inside the margin change nothing, and only the part above it comes off the profit', () => {
+  const inside = supermarketRunMonthly({ rentMonthly: 300000, wageBillMonthly: 100000, tradingShare: 1 });
+  assert.equal(inside.wageExcess, 0);
+  assert.ok(Math.abs(inside.afterWages - inside.trading) < 1e-6);
+  const over = supermarketRunMonthly({ rentMonthly: 300000, wageBillMonthly: inside.margin + 50000, tradingShare: 1 });
+  assert.ok(Math.abs(over.wageExcess - 50000) < 1, `excess ${over.wageExcess}`);
+  assert.ok(Math.abs(over.afterWages - (over.trading - 50000)) < 1);
+});
+
+test('a floor with no staff trades nothing, so its month pays nothing', () => {
+  const none = supermarketRunMonthly({ rentMonthly: 300000, wageBillMonthly: 0, tradingShare: 0 });
+  assert.equal(none.afterWages, 0);
 });
