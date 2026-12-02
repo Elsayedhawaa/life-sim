@@ -709,7 +709,15 @@ function landCard(S, biz) {
       </details>
     </div>`;
   };
-  const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled && !p.suspended ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>${suspendedHtml(p)}`).join('');
+  /* A finished build held at hand-over for its soft costs is its own state: not a missed instalment, the units land once the
+     soft costs are paid. It names the cost, the balance and what moving money in does. */
+  const handoverHtml = p => {
+    const st = p.stalled;
+    if (!st || st.code !== 'handover') return '';
+    const held = accountBalance(biz);
+    return `<div data-handover="${esc(p.id)}" style="margin:2px 0 6px"><p class="muted" style="margin:2px 0"><strong>Built, waiting on the soft costs.</strong> The build is finished and paid, but the soft costs of <strong class="mono">${esc(money(S, biz, st.amountDue))}</strong> are due before the units can be handed over, and the account holds ${esc(money(S, biz, held))}${held < st.amountDue ? `, ${esc(money(S, biz, st.amountDue - held))} short` : ''}. Nothing was taken. Move that in and the soft costs are paid at the next month's turn and the units land. Nothing is charged while it waits.</p></div>`;
+  };
+  const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled && !p.suspended && p.stalled.code !== 'handover' ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>${suspendedHtml(p)}${handoverHtml(p)}`).join('');
 
   /* A handful of districts, the ones in the company's own city and the cheap end of the sheet, with the rest behind one
      tap, so a price he can act on is not two screens down. */

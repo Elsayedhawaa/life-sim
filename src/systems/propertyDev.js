@@ -1017,7 +1017,7 @@ export function advancePropertyDevelopment(S) {
         p.cashOut = (p.cashOut || 0) + softCash;
         p.softPaid = true; p.stalled = null;
       } else {
-        p.stalled = { month: 0, amountDue: softCash, shortfall: Math.round(softCash - (p.ownerPays && softCo ? accountBalance(softCo) : S.money.cash)), reason: p.ownerPays ? `Built, but the soft costs of ${softCash.toLocaleString('en-US')} are due before hand-over and the company account holds ${(softCo ? accountBalance(softCo) : 0).toLocaleString('en-US')}. Move money in; nothing was taken.` : `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
+        p.stalled = { month: 0, code: 'handover', amountDue: softCash, shortfall: Math.round(softCash - (p.ownerPays && softCo ? accountBalance(softCo) : S.money.cash)), reason: p.ownerPays ? `Built, but the soft costs of ${softCash.toLocaleString('en-US')} are due before hand-over and the company account holds ${(softCo ? accountBalance(softCo) : 0).toLocaleString('en-US')}. Move money in; nothing was taken.` : `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
         continue;
       }
     }
