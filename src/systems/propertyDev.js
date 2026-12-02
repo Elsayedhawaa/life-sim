@@ -3,7 +3,7 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, cityForDistrict, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
+import { getMarket, cityForDistrict, typicalLandForCity, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
@@ -120,6 +120,19 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     }
     const allowed = apartmentsAllowedIn(districtName, Math.max(1, Number(floors) || 12));
     if (!allowed.allowed) return `Apartments do not work on ${districtName}: ${allowed.reason}.`;
+  }
+  /* v498 A COMMERCIAL SALE IS A CITY FIGURE, SO THE PLOT HAS TO BE IN THAT CITY'S MARKET. An office or a shop is valued
+     on its city's own sale price; pairing that with a plot whose land is nowhere near the city's typical land row invents
+     a margin (a fringe plot against a city shop price printed 68%). The test is one rule for every district: the plot's
+     land must sit within a factor of two of the median land row of the city whose sale price is used. */
+  if (kindId === 'offices' || kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') {
+    const city = cityForDistrict(districtName, country, era);
+    if (!city) return `No sourced ${kindId === 'offices' ? 'office' : 'shop'} sale price for ${districtName}: the sheet does not place it in a market city, and another city's figure would be a different market. Nothing is priced here rather than borrowed.`;
+    const typical = typicalLandForCity(city, country, era);
+    const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : null;
+    if (typical && plotLand != null && (plotLand > typical.median * 2 || plotLand < typical.median / 2)) {
+      return `The ${city} ${kindId === 'offices' ? 'office' : 'shop'} sale is a city-wide figure, and this plot's land is ${Math.round(plotLand).toLocaleString('en-US')} a plot m² against a typical ${city} land row of ${typical.median.toLocaleString('en-US')}: a different market, so no margin is shown for a ${kind.label.toLowerCase()} here.`;
+    }
   }
   return null;
 }
