@@ -391,7 +391,23 @@ export const BUILD_COST_BY_TYPE = {
   superLux: { perSqm: buildCostForGrade('superLux').perSqm, low: BUILD_GRADES.superLux.low, high: BUILD_GRADES.superLux.high, basis: 'report', grade: 'superLux', source: BUILD_GRADES.superLux.source, date: BUILD_GRADES.superLux.date },
   office: { perSqm: buildCostForGrade('office').perSqm, low: BUILD_GRADES.office.low, high: BUILD_GRADES.office.high, basis: 'report', grade: 'office', source: BUILD_GRADES.office.source, date: BUILD_GRADES.office.date },
   shop: { perSqm: buildCostForGrade('office').perSqm, low: BUILD_GRADES.office.low, high: BUILD_GRADES.office.high, basis: 'report', grade: 'office', source: BUILD_GRADES.office.source, date: BUILD_GRADES.office.date },
-  mall: { perSqm: null, low: null, high: null, basis: 'unavailable', grade: null, source: 'no dated Egyptian mall construction cost; a mall cannot be priced yet' }
+  mall: { perSqm: null, low: null, high: null, basis: 'unavailable', grade: null, source: 'no dated Egyptian mall construction cost; a mall cannot be priced yet' },
+  /* A supermarket is a commercial shell plus a fit-out, and the sheet carries a dated figure for each: the office
+     grade for the shell (elemaneg.com, 2026-10-30) and the mid retail fit-out (Creative3Design, 2026-06-23). Both
+     components travel with the row so the card prints them separately rather than a blended number with no provenance. */
+  supermarket: {
+    perSqm: BUILD_GRADES.office.low / 2 + BUILD_GRADES.office.high / 2 + 9000 / 2 + 12000 / 2,
+    low: BUILD_GRADES.office.low + 9000,
+    high: BUILD_GRADES.office.high + 12000,
+    basis: 'report',
+    grade: 'office + mid fit-out',
+    source: 'elemaneg.com office shell 9,000-16,000 plus Creative3Design mid retail fit-out 9,000-12,000',
+    date: '2026-10-30 / 2026-06-23',
+    components: [
+      { name: 'commercial shell, office grade', low: BUILD_GRADES.office.low, high: BUILD_GRADES.office.high, source: 'elemaneg.com, office structure plus administrative finishing', date: '2026-10-30' },
+      { name: 'mid retail fit-out', low: 9000, high: 12000, source: 'Creative3Design, retail shop fit-out mid', date: '2026-06-23' }
+    ]
+  }
 };
 
 export const DEVELOPMENT_MEASURES = {

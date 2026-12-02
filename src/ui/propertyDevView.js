@@ -122,15 +122,17 @@ export function renderDevelopSubtabHtml(S) {
     return 'apartment';
   };
   const unitLine = (u, topFloor) => {
-    const floorText = u.floor === 1 ? 'ground fl' : 'floor ' + (u.floor ?? '—');
-    const kind = u.commercial ? (u.kind === 'office' ? 'Office' : 'Shop') : 'Apt';
+    /* A supermarket unit is a whole floor plate and its number already carries the floor (101, 201), so the line drops
+       the floor words to stay one line at 390 with a six-figure rent on it. */
+    const floorText = u.kind === 'supermarket' ? '' : (u.floor === 1 ? 'ground fl' : 'floor ' + (u.floor ?? '—'));
+    const kind = u.commercial ? (u.kind === 'office' ? 'Office' : u.kind === 'supermarket' ? 'Supermarket' : 'Shop') : 'Apt';
     /* One line a unit and nothing else: what it is, how big, which floor, what it lets for. The rent and sell
        buttons carry their own figures when the line is tapped, so the list reads as a list of sixteen lines. */
     /* The currency code comes off the line so every row fits one line at 390; the buttons that open under it carry it. */
     const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
     const moneyLine = u.monthlyRent > 0 ? `${bare(u.monthlyRent)}/mo` : 'no sourced rent';
     return `<details class="why" style="border-bottom:1px solid rgba(28,25,23,0.08)">
-      <summary style="cursor:pointer;padding:5px 0">${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${moneyLine}</summary>
+      <summary style="cursor:pointer;padding:5px 0">${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText ? floorText + ' · ' : ''}${moneyLine}</summary>
       <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
         <span style="flex:0 0 54px">${renderHomeTypeArt(unitShape(u, topFloor), u.country || S.country, 54, u.id)}</span>
         <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || !(u.monthlyRent > 0) ? 'disabled' : ''}>Rent this one · ${money(S, u.monthlyRent)}/mo</button>
@@ -148,8 +150,10 @@ export function renderDevelopSubtabHtml(S) {
     const saleTotal = vacant.reduce((n, u) => n + u.salePrice, 0);
     const rentTotal = vacant.reduce((n, u) => n + u.monthlyRent, 0);
     const shops = group.filter(u => u.commercial).length;
+    const supermarkets = group.filter(u => u.kind === 'supermarket').length;
     const flats = group.length - shops;
-    const mix = shops && flats ? `${shops} shop${shops === 1 ? '' : 's'} on the ground floor, ${flats} flat${flats === 1 ? '' : 's'} above`
+    const mix = supermarkets ? `${supermarkets} supermarket floor${supermarkets === 1 ? '' : 's'}`
+      : shops && flats ? `${shops} shop${shops === 1 ? '' : 's'} on the ground floor, ${flats} flat${flats === 1 ? '' : 's'} above`
       : shops ? `${shops} commercial unit${shops === 1 ? '' : 's'}` : `${flats} flat${flats === 1 ? '' : 's'}`;
     const district = group[0].district || group[0].city || city;
     const topFloor = Math.max(...group.map(u => Number(u.floor) || 0));

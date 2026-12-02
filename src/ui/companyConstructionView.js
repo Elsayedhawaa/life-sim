@@ -607,6 +607,12 @@ function landCard(S, biz) {
       const short = total - held;
       const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
       notes.push({ label: k.label, text: `${money(S, biz, p.landCost)} land + ${money(S, biz, build)} build${smaller ? ` · ${smaller.text}` : ''}` });
+      /* A supermarket is two sourced components, a shell and a fit-out, so both are printed with their own source and
+         date rather than one blended figure nobody can check. */
+      const costRow = buildKindCost(district, k.id, S.country || 'egy', S.year);
+      if (costRow && costRow.components) {
+        notes.push({ label: k.label + ' cost', text: costRow.components.map(c => `${c.name}: ${c.low.toLocaleString('en-US')}-${c.high.toLocaleString('en-US')} EGP/m² (${c.source}, ${c.date})`).join(' · ') + `. Both scaled to ${S.year} money.` });
+      }
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
         <span style="font-size:11px;white-space:nowrap">${esc(rowLabel(k))} · <strong class="mono">${esc(rowMoney(total))}</strong>${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span>
         <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}" ${short > 0 ? 'disabled' : ''}>Build</button>
