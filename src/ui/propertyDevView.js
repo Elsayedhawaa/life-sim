@@ -16,7 +16,9 @@ const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '�
    read it, so the number on screen is the number that will leave the account. */
 export function devQuoteText(S, market, sizeSqm, floors) {
   const price = market ? plotPrice(market, sizeSqm, floors) : null;
-  return 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' is ' + money(S, price) + '.';
+  const buildable = (sizeSqm * floors).toLocaleString('en-US');
+  return 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' is ' + buildable +
+    ' m² buildable, so it costs ' + money(S, price) + '.';
 }
 
 export function renderDevelopSubtabHtml(S) {
@@ -43,7 +45,8 @@ export function renderDevelopSubtabHtml(S) {
   } else if (market) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(city)}</h3>
-        <p class="muted">Land ${money(S, landPricePerSqm(market))} per buildable sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
+        <p class="muted">Land is charged per buildable sqm, not per plot: the footprint is multiplied by the floors,
+          at ${money(S, landPricePerSqm(market))} a buildable sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>

@@ -217,7 +217,8 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
   assert.ok(b.ok, b.msg);
   assert.ok(startProject(Sn, b.plot.id, { unitTypeId: 'apartment' }).ok);
   const pr = Sn.propertyDev.projects[0];
-  assert.equal(pr.name, 'Alexandria apartment block', 'the project is named from its city and kind');
+  assert.ok(/^[A-Za-z ]+, Alexandria$/.test(pr.name), 'the project is named from its district and a development name: ' + pr.name);
+  assert.ok(!/apartment block/i.test(pr.name), 'and not called an apartment block');
   assert.equal(pr.floors, 5, 'the project keeps the floors it was built with');
   assert.ok(pr.mixSeed > 0, 'the building carries the seed its mix comes from');
   let m = 0;
@@ -287,5 +288,44 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
     }
   }
   assert.ok(found, 'some Egyptian building has a commercial ground floor');
+}
+/* a floor does not repeat one size three times, and the top floor is one big unit plus at most one other */
+{
+  const Sd = fresh();
+  Sd.city = 'Alexandria';
+  const b = buyPlot(Sd, { country: 'egy', era: 2026, city: Sd.city, sizeSqm: 600, floors: 5 });
+  assert.ok(startProject(Sd, b.plot.id, { unitTypeId: 'apartment' }).ok);
+  const pd = Sd.propertyDev.projects[0];
+  let mm = 0;
+  while (!pd.done && mm < 40) { advancePropertyDevelopment(Sd); mm++; }
+  const byFloor = new Map();
+  for (const u of Sd.propertyDev.units) {
+    if (!byFloor.has(u.floor)) byFloor.set(u.floor, []);
+    byFloor.get(u.floor).push(u);
+  }
+  for (const [f, list] of byFloor) {
+    const counts = new Map();
+    for (const u of list) counts.set(u.sizeSqm, (counts.get(u.sizeSqm) || 0) + 1);
+    for (const [size, n] of counts) assert.ok(n <= 2, 'floor ' + f + ' repeats ' + size + ' m² ' + n + ' times');
+  }
+  const top = byFloor.get(pd.floors);
+  assert.ok(top && top.length >= 1, 'the top floor has units');
+  const biggest = top.slice().sort((a, c) => c.sizeSqm - a.sizeSqm)[0];
+  const rest = top.filter(u => u !== biggest);
+  assert.ok(rest.length <= 1, 'the top floor is one big unit plus at most one other, not three of a kind');
+  if (rest.length === 1) assert.ok(biggest.sizeSqm > rest[0].sizeSqm, 'and the big one is bigger than the other');
+}
+/* two buildings in one district do not share a name */
+{
+  const Sn = fresh();
+  Sn.city = 'Alexandria';
+  const names = new Set();
+  for (let k = 0; k < 3; k++) {
+    const b = buyPlot(Sn, { country: 'egy', era: 2026, city: Sn.city, sizeSqm: 300, floors: 3 });
+    assert.ok(b.ok, b.msg);
+    assert.ok(startProject(Sn, b.plot.id, { unitTypeId: 'apartment' }).ok);
+    names.add(Sn.propertyDev.projects[Sn.propertyDev.projects.length - 1].name);
+  }
+  assert.equal(names.size, 3, 'three buildings in one district get three different names: ' + [...names].join(' / '));
 }
 console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 16, 'rent', u.monthlyRent, 'sale', u.salePrice);

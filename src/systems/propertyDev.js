@@ -116,55 +116,78 @@ function rng(seed) {
   };
 }
 
-/* A project is named for its city and its kind, and the player can rename it. Nothing decorative. */
-function projectName(S, cityLabel, kindLabel) {
-  const base = (cityLabel || 'City') + ' ' + kindLabel;
-  const taken = new Set((S.propertyDev.projects || []).map(p => p.name));
-  if (!taken.has(base)) return base;
-  let n = 2;
-  while (taken.has(base + ' ' + n)) n++;
-  return base + ' ' + n;
-}
-
-/* The units a building hands over: one per planned unit, with the total sellable area shared out by position and
-   floor rather than every unit being the same size. Ground floor can be shops or an office in Egypt; those carry no
-   sourced rent or sale price here, so they are labelled and left unlet rather than priced off a flat's numbers. */
 export function planUnits(project, market) {
   const total = Math.max(1, project.unitsPlanned);
   const floors = Math.max(1, project.floors || 1);
-  const perFloor = Math.max(1, Math.ceil(total / floors));
   const rand = rng(project.mixSeed || 1);
-  /* the units share the area the planned unit count covers, so a building still sells the same total area it did
-     before the mix existed; the leftover above the unit count is not a unit and is not sold */
   const targetArea = total * project.unitSizeSqm;
   const isEgypt = Boolean(market && market.currency === 'EGP');
   const groundCommercial = isEgypt && floors >= 2 && rand() < 0.5;
   const groundKind = rand() < 0.5 ? 'shop' : 'office';
-  /* units are spread over every floor the building has, so a five-floor block does not leave its top floor empty */
-  const perFloorCount = [];
-  const floorOf = i => Math.min(floors, Math.floor(i * floors / total) + 1);
-  for (let i = 0; i < total; i++) perFloorCount[floorOf(i)] = (perFloorCount[floorOf(i)] || 0) + 1;
-  const rows = [];
-  for (let i = 0; i < total; i++) {
-    const floor = floorOf(i);
-    const pos = rows.filter(x => x.floor === floor).length + 1;
-    const onFloor = perFloorCount[floor];
-    const corner = pos === 1 || pos === onFloor;
-    const r = rand();
-    let w = r < 0.18 ? 0.55 : r < 0.42 ? 0.78 : r < 0.72 ? 1.0 : r < 0.9 ? 1.22 : 1.45;
-    if (corner) w *= 1.08;
-    if (floor === floors && onFloor > 1) w = Math.max(w, 1.6);
-    rows.push({ floor, pos, corner, w, commercial: groundCommercial && floor === 1 });
+
+  /* units are spread over every floor the building has, and the top floor keeps at most two of them: a walk-up
+     has one big top unit and at most one other, not a stack of three */
+  const assigned = [];
+  for (let i = 0; i < total; i++) assigned.push(Math.min(floors, Math.floor(i * floors / total) + 1));
+  if (floors >= 2) {
+    let topCount = assigned.filter(f => f === floors).length;
+    for (let i = assigned.length - 1; i >= 0 && topCount > 2; i--) {
+      if (assigned[i] === floors) { assigned[i] = floors - 1; topCount--; }
+    }
   }
+  const floorOf = i => assigned[i];
+  const perFloorCount = [];
+  for (let i = 0; i < total; i++) perFloorCount[floorOf(i)] = (perFloorCount[floorOf(i)] || 0) + 1;
+
+  /* size weights: a small spread of real flat sizes, shuffled per floor, so the same size does not sit three in a
+     row. The top floor gets one large unit and at most one other, which is how a walk-up is actually built. */
+  const profile = [0.62, 0.8, 0.95, 1.0, 1.12, 1.3, 0.72, 1.05];
+  const rows = [];
+  for (let f = 1; f <= floors; f++) {
+    const count = perFloorCount[f] || 0;
+    const offset = Math.floor(rand() * profile.length);
+    for (let j = 0; j < count; j++) {
+      const pos = j + 1;
+      const corner = pos === 1 || pos === count;
+      let w;
+      if (f === floors && count > 0) w = j === 0 ? 2.0 : (count === 2 ? 1.3 : 0.8 + 0.08 * j);
+      else w = profile[(offset + j) % profile.length];
+      if (corner) w *= 1.06;
+      rows.push({ floor: f, pos, corner, w, commercial: groundCommercial && f === 1 });
+    }
+  }
+
+  /* no more than two units of one size on a floor: nudge the extras by a square metre */
+  const seen = new Map();
+  for (const r of rows) {
+    const key = r.floor;
+    if (!seen.has(key)) seen.set(key, new Map());
+    const m = seen.get(key);
+    let w = r.w;
+    let guard = 0;
+    while (guard < 40) {
+      const size = Math.round((w / rows.reduce((n, x) => n + x.w, 0)) * targetArea);
+      const count = m.get(size) || 0;
+      if (count < 2) { m.set(size, count + 1); break; }
+      w *= 1.03;
+      guard++;
+    }
+    r.w = w;
+  }
+
   const sumW = rows.reduce((n, x) => n + x.w, 0);
-  /* Floors differ in price per sqm, but the building as a whole still sells at the sourced price for its area: the
-     floor premium is centred on the building, not added on top of the market figure. */
+  const sizes = rows.map(r => Math.max(20, Math.round((r.w / sumW) * targetArea)));
+  /* the last unit absorbs the rounding so the building still sells exactly the area it planned */
+  const drift = targetArea - sizes.reduce((n, x) => n + x, 0);
+  sizes[sizes.length - 1] = Math.max(20, sizes[sizes.length - 1] + drift);
+
   const rawFactor = f => 1 + 0.005 * (f - 1);
   const avgFactor = rows.reduce((n, x) => n + rawFactor(x.floor), 0) / rows.length;
   const floorFactor = f => rawFactor(f) / avgFactor;
-  return rows.map(x => {
-    const sizeSqm = Math.max(20, Math.round((x.w / sumW) * targetArea));
-    const number = x.floor === 1 ? 100 + x.pos : x.floor * 100 + x.pos;
+
+  return rows.map((x, i) => {
+    const sizeSqm = sizes[i];
+    const number = x.floor * 100 + x.pos;
     return {
       number, floor: x.floor, pos: x.pos, corner: x.corner, commercial: x.commercial,
       kind: x.commercial ? groundKind : 'flat',
@@ -174,6 +197,27 @@ export function planUnits(project, market) {
       salePrice: x.commercial ? null : Math.round(market.newBuildPricePerSqm * sizeSqm * floorFactor(x.floor))
     };
   });
+}
+
+/* A project is named for its district plus a development name, the way a block is actually named, and no two
+   buildings in one district share a name. The player can rename it. */
+export const DEVELOPMENT_NAMES = [
+  'Nile Gardens', 'Palm Court', 'El Zahraa', 'Sunrise Residence', 'Green Valley',
+  'El Rehab Court', 'Noor Gardens', 'Al Masah', 'El Shorouk', 'Gardenia'
+];
+
+function projectName(S, cityLabel, district, seed) {
+  const place = district || cityLabel || 'City';
+  const taken = new Set((S.propertyDev.projects || []).map(p => p.name));
+  const pick = rng(seed);
+  const order = DEVELOPMENT_NAMES.map((n, i) => ({ n, k: pick() + i * 1e-9 })).sort((a, b) => a.k - b.k).map(x => x.n);
+  for (const n of order) {
+    const candidate = n + ', ' + place;
+    if (!taken.has(candidate)) return candidate;
+  }
+  let k = 2;
+  while (taken.has(order[0] + ' ' + k + ', ' + place)) k++;
+  return order[0] + ' ' + k + ', ' + place;
 }
 
 export function renameProject(S, projectId, name) {
@@ -206,7 +250,8 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
   if (!paid.ok) return paid;
   const project = {
     id: nextId(S, 'dev'), plotId, country: plot.country, era: plot.era, city: plot.city, cityId: plot.cityId,
-    floors: plot.floors, name: projectName(S, plot.city, 'apartment block'),
+    floors: plot.floors, district: market.district || null,
+    name: projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
     mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
     unitTypeId: unitType.id, unitSizeSqm,
     buildArea, buildCostTotal: total, paidSoFar: upfront,
