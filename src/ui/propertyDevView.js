@@ -122,11 +122,13 @@ export function renderDevelopSubtabHtml(S) {
     return 'apartment';
   };
   const unitLine = (u, topFloor) => {
-    const floorText = u.floor === 1 ? 'ground floor' : 'floor ' + (u.floor ?? '—');
+    const floorText = u.floor === 1 ? 'ground fl' : 'floor ' + (u.floor ?? '—');
     const kind = u.commercial ? (u.kind === 'office' ? 'Office' : 'Shop') : 'Apt';
     /* One line a unit and nothing else: what it is, how big, which floor, what it lets for. The rent and sell
        buttons carry their own figures when the line is tapped, so the list reads as a list of sixteen lines. */
-    const moneyLine = u.monthlyRent > 0 ? `${money(S, u.monthlyRent)}/mo` : 'no sourced rent';
+    /* The currency code comes off the line so every row fits one line at 390; the buttons that open under it carry it. */
+    const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
+    const moneyLine = u.monthlyRent > 0 ? `${bare(u.monthlyRent)}/mo` : 'no sourced rent';
     return `<details class="why" style="border-bottom:1px solid rgba(28,25,23,0.08)">
       <summary style="cursor:pointer;padding:5px 0">${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${moneyLine}</summary>
       <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
