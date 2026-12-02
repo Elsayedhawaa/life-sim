@@ -235,14 +235,19 @@ function demandFaceHtml(S, econ) {
 }
 /* v527 — THE DISTRICT BEHIND A FLOOR, read by the land card and the shop card from one function (districtFacts), so the
    four lines are the same numbers on both. One short line on the face, the sources behind a closed tap. */
-export function districtFactsHtml(S, district, floorSqm, tag) {
+export function districtFactsHtml(S, district, floorSqm, tag, ownRentPerSqm = null) {
   const f = districtFacts(S, district, floorSqm);
   if (!f.ok) return `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}">${esc(f.refusal)}</p>`;
   const d = f.demand;
   const rentLine = f.shopRentPerSqm != null
     ? `Shop rent here ${money(S, f.shopRentPerSqm)} a m² a month (${f.shopRent.city ? 'the city-wide shop rent for ' + esc(String(f.shopRent.place).replace(/ city pair$/, '').replace(/^./, c => c.toUpperCase())) + ', no figure for this district alone' : 'this district\'s own figure'}, ${esc(f.shopRent.date)}).`
     : 'No sourced shop rent for this district.';
-  return `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}"><strong>${esc(f.district)}:</strong> <span data-df="people">${n0(f.people)}</span> people, <span data-df="spend">${n0(f.spendPerHead)}</span> a head a year on food, <span data-df="rival">${n0(f.rivalSqm)}</span> m² of rival supermarket, so a <span data-df="floor">${n0(f.floorSqm)}</span> m² floor wins <span data-df="share">${(f.share * 100).toFixed(1)}%</span>.</p>
+  /* An old save's floor can let on an earlier rent basis. The floor's own rent is printed, with the reason, and nothing is
+     changed: a new floor in this district would let at the district's figure. The 5% allows for the floor factor. */
+  const own = Number(ownRentPerSqm) || 0;
+  const oldBasis = own > 0 && f.shopRentPerSqm > 0 && Math.abs(own - f.shopRentPerSqm) / f.shopRentPerSqm > 0.05
+    ? `<p class="muted" style="margin:2px 0" data-rent-basis="1">This floor lets at ${money(S, Math.round(own))} a m² a month, not the district's ${money(S, f.shopRentPerSqm)}: it was built on an earlier rent basis, and a new floor in this district would let at the district's figure.</p>` : '';
+  return oldBasis + `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}"><strong>${esc(f.district)}:</strong> <span data-df="people">${n0(f.people)}</span> people, <span data-df="spend">${n0(f.spendPerHead)}</span> a head a year on food, <span data-df="rival">${n0(f.rivalSqm)}</span> m² of rival supermarket, so a <span data-df="floor">${n0(f.floorSqm)}</span> m² floor wins <span data-df="share">${(f.share * 100).toFixed(1)}%</span>.</p>
     <details class="why" data-panel="dist-${esc(tag)}"><summary class="muted">Where the district figures come from</summary>
       <p class="muted" style="margin:2px 0"><strong>People</strong> ${n0(f.census)} at the census (${esc(d.row.unit)}; ${esc(d.popBasis)}), <a href="${esc(d.row.url)}" target="_blank" rel="noopener">source</a>, projected to ${esc(String(d.year))}: an estimate.</p>
       <p class="muted" style="margin:2px 0"><strong>Spend a head</strong> ${esc(HIECS.edition)}, one national figure. No Cairo or Alexandria split of food spend, and no district one, is published in the open survey tables, so none is used and a district figure is refused.</p>
@@ -350,7 +355,7 @@ function supermarketRunBlock(S, u, biz) {
   return `<div style="padding:0 0 6px">
     <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up${runHealthyMonthly > runMonthly ? `, with the gear as it stands (up to ${money(S, runHealthyMonthly)} with all of it working)` : ''}.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
-    ${districtFactsHtml(S, unitDistrict(S, u), u.sizeSqm, 'shop-' + esc(u.id))}
+    ${districtFactsHtml(S, unitDistrict(S, u), u.sizeSqm, 'shop-' + esc(u.id), u.sizeSqm > 0 ? unitRentNow(S, u) / u.sizeSqm : 0)}
     ${demandFaceHtml(S, run.econ)}
     ${next}
     ${holdBackHtml(S, u, biz)}

@@ -23,6 +23,7 @@ import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, distric
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { moraleWord, skillWord } from '../systems/businessRoles.js';
 import { getMarket, saleForDistrict, shopRentFor } from '../data/propertyMarket.js';
+import { districtFactsHtml } from './propertyDevView.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -674,6 +675,7 @@ function landCard(S, biz) {
     </details>`;
     return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
       <div><strong>${esc(district || cityLabel(p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} ${Number(p.floors) === 1 ? 'floor' : 'floors'}, the plot's own limit</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
+      ${district ? districtFactsHtml(S, district, p.sizeSqm, 'plot-' + p.id) : ''}
       <div style="margin-top:4px">${kinds}${emptyNote}${unbuildable}${kindReasons}</div>
     </div>`;
   }).join('');
