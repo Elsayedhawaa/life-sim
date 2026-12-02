@@ -4319,7 +4319,7 @@ ${Eq(e)}
               <div class="item-row-main">
               <strong>${v(y.brandName)} ${v(y.model)} (${v(y.body.toUpperCase())} \xB7 ${y.hp} HP)</strong>
               <span>Cash: <strong class="mono">${v(p(b,e.country,!0))}</strong> \xB7 25% Auto Loan Down: ${v(p(k,e.country,!0))}${e.country==="egy"?" \xB7 "+v(Ux(f)):""}${e.country==="egy"&&f&&f.baseTrimPriced?" \xB7 priced from its base model's entry trim":""}</span>
-              ${(()=>{let w=Yx(y.id);return w.length?`<span class="muted">Also sold as: ${w.map(A=>{let F=e.country==="egy"?ok(A.id):null,P=nk(F),E=P??Math.round(x(A.priceUsd2026,"usa",e.country,e.year));return`${v(A.label)} <strong class="mono">${v(p(E,e.country,!0))}</strong> <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${A.id}" data-loan="0" ${e.player.age>=18&&e.money.cash>=E?"":"disabled"}>Buy</button>${A.suspectPrice?' <span class="muted">price unconfirmed</span>':""}`}).join(" \xB7 ")}</span>`:""})()}
+              ${(()=>{let w=Yx(y.id);return w.length?`<span class="muted">Also sold as: ${w.map(A=>{let F=e.country==="egy"?ok(A.id):null,P=nk(F),E=P??Math.round(x(A.priceUsd2026,"usa",e.country,e.year)),M=e.country==="egy"?P!=null?"Egyptian list price":"converted price":"";return`${v(A.label)} <strong class="mono">${v(p(E,e.country,!0))}</strong> <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${A.id}" data-loan="0" ${e.player.age>=18&&e.money.cash>=E?"":"disabled"}>Buy</button>${M?' <span class="muted">'+v(M)+"</span>":""}${A.suspectPrice?' <span class="muted">price unconfirmed</span>':""}`}).join(" \xB7 ")}</span>`:""})()}
               </div>
             </div>
             <div style="display:flex;gap:5px">

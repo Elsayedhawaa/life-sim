@@ -6300,7 +6300,8 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
                   const vRow = S.country === 'egy' ? egyPriceFor(v.id) : null;
                   const vEgp = egyPriceEgp(vRow);
                   const vLocal = vEgp != null ? vEgp : Math.round(convertCurrency(v.priceUsd2026, 'usa', S.country, S.year));
-                  return `${esc(v.label)} <strong class="mono">${esc(formatMoney(vLocal, S.country, true))}</strong> <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= vLocal) ? '' : 'disabled'}>Buy</button>${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
+                  const vKind = S.country === 'egy' ? (vEgp != null ? 'Egyptian list price' : 'converted price') : '';
+                  return `${esc(v.label)} <strong class="mono">${esc(formatMoney(vLocal, S.country, true))}</strong> <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= vLocal) ? '' : 'disabled'}>Buy</button>${vKind ? ' <span class="muted">' + esc(vKind) + '</span>' : ''}${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
                 }).join(' · ')}</span>`;
               })()}
               </div>
