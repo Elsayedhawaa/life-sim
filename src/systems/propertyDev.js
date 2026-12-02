@@ -408,7 +408,11 @@ export function unitSaleNow(S, u) {
 }
 /* A unit's rent and sale price are minted in one year's money and stored. Every reader scales that stored figure from
    the year it was minted (moneyYear, 2026 for units that predate this field, which is the year the sheet's figures are
-   in) to the year being played, so the card, the letting, the sale and the supermarket business all speak one year. */
+   in) to the year being played, so the card, the letting, the sale and the supermarket business all speak one year.
+   v517 RULE: where a stored price and a shown price can drift apart across a year, the shown price wins and the ACTION
+   calls the same function the card calls. v517 was the bulk sale summing u.salePrice while the card summed unitSaleNow:
+   identical in 2026, and the button paid less than the card said from 2027 on. A new sell or pay action that reads a
+   stored price must go through unitSaleNow / unitRentNow (or its own *Now), never the raw field. */
 function scaleUnitMoney(value, u, year) {
   const base = Number(value);
   if (!(base > 0)) return 0;
