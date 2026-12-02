@@ -214,7 +214,15 @@ export function getMarket(country, era, city) {
   const base = PROPERTY_MARKET[country + '_2026'];
   if (!base) return null;
   const r = priceRatioFor(country, era);
-  if (!r) return null;
+  if (!r) {
+    /* Past the last sourced year the market holds the last real figure and says so. Refusing outright left a player
+       in 2027 unable to price a plot at all, and growing the number would invent a price nobody sourced. */
+    if (Number(era) > 2026) {
+      const heldAnchor = getMarketExact(country, 2026, cityId(city)) || { ...base.country, currency: base.currency };
+      return { ...heldAnchor, era, held: true, heldAt: 2026, fromIndex: false };
+    }
+    return null;
+  }
   const anchor = getMarketExact(country, 2026, cityId(city)) || { ...base.country, currency: base.currency };
   const scale = v => (typeof v === 'number' ? Math.round(v * r.ratio) : v);
   const scaled = { ...anchor, era, fromIndex: true, indexRatio: r.ratio, indexAnchorYear: r.anchorYear };

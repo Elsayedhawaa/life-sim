@@ -4,8 +4,9 @@
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId } from '../data/propertyMarket.js';
-import { nextId, walletMove } from '../core/schema.js';
+import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
+import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
 
 export function ensurePropertyDev(S) {
   if (!S.propertyDev) S.propertyDev = { plots: [], projects: [], units: [] };
@@ -82,6 +83,10 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   };
   S.propertyDev.plots.push(plot);
   return { ok: true, msg: `Plot bought for ${cost}.`, plot };
+}
+
+function ensureConstructionAccount(S, company, amount) {
+  return creditCompanyContract(S, company, amount);
 }
 
 /* Bedrooms come from the size, in plain bands: studio under 60 sqm, then one to four bedrooms. */
@@ -230,11 +235,18 @@ export function renameProject(S, projectId, name) {
   return { ok: true, msg: 'Renamed to ' + clean + '.' };
 }
 
-export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
+export function startProject(S, plotId, { unitTypeId = 'apartment', builder = null } = {}) {
   ensurePropertyDev(S);
   const plot = S.propertyDev.plots.find(p => p.id === plotId);
   if (!plot) return { ok: false, msg: 'Plot not found.' };
   if (S.propertyDev.projects.some(p => p.plotId === plotId && !p.done)) return { ok: false, msg: 'A build is already running on this plot.' };
+  /* v493 — a plot can be built by the player's own construction company. The company's base, crews and gear are
+     checked before a penny moves, and a company that cannot take the site says which piece it is missing. */
+  const company = builder?.companyId ? companyById(S, builder.companyId) : null;
+  if (builder?.companyId) {
+    const blocked = projectBlocker(S, company, plot);
+    if (blocked) return { ok: false, msg: blocked.msg, blocker: blocked.code };
+  }
   const market = getMarket(plot.country, plot.era, plot.cityId || plot.city);
   if (!market) return { ok: false, msg: 'No sourced property figures for this plot.' };
   if (market.buildRefused) return { ok: false, msg: market.buildRefused };
@@ -246,10 +258,22 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
   const months = buildMonths(plot.floors);
   const upfront = Math.round(total * 0.1);
   if (S.money.cash < upfront) return { ok: false, msg: 'Not enough cash for the 10% on start.' };
-  const paid = purchase(S, upfront, `Broke ground on an apartment block`, 'cash', { category: 'housing' });
-  if (!paid.ok) return paid;
+  if (company) {
+    /* the 10% on start is the developer's first payment to the builder: with the player's own company it lands in the
+       company account, the same as every later instalment */
+    walletMove(S, -upfront, `${company.name}: construction instalment on start`, 'housing');
+    ensureConstructionAccount(S, company, upfront);
+  } else {
+    const paid = purchase(S, upfront, `Broke ground on an apartment block`, 'cash', { category: 'housing' });
+    if (!paid.ok) return paid;
+  }
+  const companySupplier = company?.construction?.supplierId || 'merchant';
   const project = {
     id: nextId(S, 'dev'), plotId, country: plot.country, era: plot.era, city: plot.city, cityId: plot.cityId,
+    companyId: company ? company.id : null,
+    companyName: company ? company.name : null,
+    supplierId: company ? companySupplier : null,
+    crewId: builder?.crewId || null,
     floors: plot.floors, district: market.district || null,
     name: projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
     mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
@@ -260,8 +284,14 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
     sellableArea: Math.round(buildArea * NET_TO_GROSS),
     unitsPlanned: Math.max(1, Math.floor((buildArea * NET_TO_GROSS) / unitSizeSqm))
   };
+  if (company) {
+    project.materials = materialsForProject(S, project, companySupplier);
+    const crew = (company.construction?.crews || []).find(x => x.id === builder?.crewId) || (company.construction?.crews || []).find(x => !x.projectId && !x.incomplete);
+    if (crew) { crew.projectId = project.id; project.crewId = crew.id; project.crewName = crew.name; }
+    project.companyPaid = upfront;
+  }
   S.propertyDev.projects.push(project);
-  return { ok: true, msg: `Build started: ${months} months, ${project.unitsPlanned} units.`, project };
+  return { ok: true, msg: company ? `Build started with ${company.name}: ${months} months, ${project.unitsPlanned} units.` : `Build started: ${months} months, ${project.unitsPlanned} units.`, project };
 }
 
 /* One month of every build: pay the instalment, then finish and hand over the units. Rented units pay rent. */
@@ -272,7 +302,21 @@ export function advancePropertyDevelopment(S) {
     if (p.done) continue;
     const remaining = p.buildCostTotal - p.paidSoFar;
     const draw = p.monthsLeft <= 1 ? remaining : Math.min(p.monthlyInstalment, remaining);
-    if (draw > 0) {
+    if (p.companyId) {
+      /* v493 — the company's own site: the instalment leaves the player's cash into the company account, the company
+         pays that month's materials from it, and a missing crew, a short account or a late delivery stops the month
+         with the reason written on the project. */
+      const company = companyById(S, p.companyId);
+      const run = payContractMonth(S, p, draw);
+      if (run.ok) {
+        walletMove(S, -draw, `${company ? company.name : 'Your company'}: construction instalment`, 'housing');
+        p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
+        p.companyPaid = Math.round((Number(p.companyPaid) || 0) + draw);
+        p.materialsPaid = Math.round((Number(p.materialsPaid) || 0) + (run.materials || 0));
+      } else {
+        p.stalled = { month: p.monthsLeft, amountDue: draw, reason: run.msg, code: run.reason, shortfall: run.shortfall || 0 };
+      }
+    } else if (draw > 0) {
       const paid = purchase(S, draw, `Construction instalment`, 'cash', { category: 'housing' });
       if (paid.ok) {
         p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
@@ -287,6 +331,11 @@ export function advancePropertyDevelopment(S) {
       p.done = true;
       p.doneYear = S.year; p.doneMonth = S.month;
       const market = getMarket(p.country, p.era, p.cityId || p.city);
+      if (p.companyId) {
+        const company = companyById(S, p.companyId);
+        if (company) releaseProjectCrew(S, company, p.id);
+        recordJournal(S, `${p.name || 'The build'} handed over. ${company ? company.name : 'Your company'} finished it with its own crew.`, 'money');
+      }
       for (const u of planUnits(p, market)) {
         dev.units.push({
           id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,

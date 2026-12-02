@@ -47,6 +47,7 @@ import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './business
    reinvest boost + harvest) lives in businessMonthly.js so the base
    computeBusinessMonth stays untouched for the worker verify scripts. */
 import { computeBusinessMonthFull } from './businessMonthly.js';
+import { ensureConstruction, isConstructionCompany, tickCompanyMonth } from './companyConstruction.js';
 /* v2.15 W3 — social energy: the monthly settlement refills the budget. */
 import { refillSocialEnergy } from './socialEnergy.js'; /* v2.15 W3 */
 import { tickManagerMonth } from './businessManager.js';
@@ -1081,7 +1082,14 @@ export function settleHouseholdMonth(S) {
       if (biz.dead) continue;
       if(biz.estateTrust){if(S.player.age<18)continue;delete biz.estateTrust;}
       const pl = computeBusinessMonthFull(S, biz, { worldRevenueMult: wEff.businessRevenue });
-      if (pl.net >= 0) {
+      /* v493 — a construction company trades through its own account: revenue, wages, rent and tax settle into the
+         company's cash, not the household's, so the same month is never charged to both books. A month the account
+         cannot cover becomes arrears on the site card, not a personal bill. */
+      if (isConstructionCompany(biz)) {
+        ensureConstruction(S, biz);
+        tickCompanyMonth(S, biz, pl);
+        biz.monthsLosing = pl.net >= 0 ? 0 : (biz.monthsLosing || 0) + 1;
+      } else if (pl.net >= 0) {
         biz.monthsLosing = 0;
         netDelta += pl.net;
         const debtFirst=repayBusinessDebtFromMonth(S,biz,summary,netDelta,pl.net);netDelta=debtFirst.netDelta;pl.debtRepaid=debtFirst.repaid;
