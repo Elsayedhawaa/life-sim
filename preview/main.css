@@ -3663,3 +3663,9 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 /* v535: a row that opens the next list says so; a row that is only a figure does not. */
 .biz-row-flat { text-align: left; width: 100%; }
 .biz-row-go { margin-left: 8px; color: var(--muted, #6b7280); font-size: 20px; line-height: 1; }
+
+/* v544 — the one short form at the foot of Add item: a name, a price, a cost, and the button. */
+.biz-newitem{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:14px;border:1px solid var(--line-soft);border-radius:12px}
+.biz-newitem-title{font-weight:600}
+.biz-newitem .text-input{width:100%}
+.biz-newitem .btn{white-space:nowrap;align-self:flex-start}
