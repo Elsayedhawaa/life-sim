@@ -244,7 +244,7 @@ export const LAND_ROWS = [
   "use": "residential"
  },
  {
-  "place": "Alexandria, Smouha, ordinary streets",
+  "place": "Alexandria, Smouha New and the agricultural road",
   "district": "Smouha",
   "low": 4500,
   "high": 5300,
@@ -254,7 +254,7 @@ export const LAND_ROWS = [
   "date": "undated, live 2026-12-02",
   "url": "https://www.beldo.com/عقارات-الإسكندرية/أرض-سكنية-للبيع-في-سموحة.html",
   "listings": 2,
-  "note": "two listings: 500 m2 agricultural road at 2,250,000 (4,500/m2) and 250 m2 Smouha new at 1,325,000 (5,300/m2). The 87,719 row is the villa street (حي الفيلات), a different market inside the same district",
+  "note": "two listings, both on the fringe of the district, not ordinary Smouha streets: 500 m2 on the agricultural road behind the compound at 2,250,000 (4,500/m2) and 250 m2 Smouha New at 1,325,000 (5,300/m2). The 87,719 row is the villa street (حي الفيلات), a different market inside the same district",
   "use": "residential"
  },
  {
@@ -1377,8 +1377,11 @@ export function buildCostForGrade(grade) {
 
 /* What one building earns and costs, per gross sqm, at a district, a grade and a floor count. The caller multiplies by
    plot sqm times floors. Returns null when the district has no sourced sale price or no sourced land price. */
-export function marginForDistrict(name, floors, grade = 'mid') {
-  const sale = ordinarySaleFor(name);
+export function marginForDistrict(name, floors, grade = 'mid', salePerSqm = null) {
+  /* v498 — the sale side belongs to the use being priced: flats read the district's street asks, offices and shops read
+     the city's own office and shop sale prices. Passing salePerSqm lets a caller price a non-residential use on its own
+     market instead of on the flat price. */
+  const sale = Number(salePerSqm) > 0 ? { perSqm: Number(salePerSqm), basis: 'use sale', source: 'the use\'s own city sale figure', date: null } : ordinarySaleFor(name);
   const build = buildCostForGrade(grade);
   const land = bestLandRow(name);
   const n = Number(floors);

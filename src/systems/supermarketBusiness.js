@@ -33,7 +33,7 @@ export function openSupermarketBusiness(S, unit) {
   if (unit.kind !== 'supermarket') return { ok: false, msg: 'Only a supermarket floor can be run this way.' };
   if (unit.sold) return { ok: false, msg: 'That floor is sold.' };
   if (unit.businessId) return { ok: false, msg: 'You already run this floor.' };
-  if (unit.rented) return { ok: false, msg: 'This floor is let. Running it yourself and letting it are alternatives, and the game has no way to end a lease, so this one stays let.' };
+  if (unit.rented) return { ok: false, msg: 'This floor is let. Running it yourself and letting it are alternatives, and a lease cannot be ended here, so this one stays let.' };
   if (!(Number(unit.sizeSqm) > 0)) return { ok: false, msg: 'This floor has no area on the save, so it cannot be staffed.' };
   const level = levelForArea(unit.sizeSqm);
   const biz = {

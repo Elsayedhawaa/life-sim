@@ -8,6 +8,7 @@
    replace the flat per-era value without touching callers. */
 
 import { priceRatioFor } from './priceIndex.js';
+import { COUNTRIES } from './countries.js';
 import { eraLocalCost } from './economy.js';
 
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
@@ -274,6 +275,24 @@ export function eraFactor(country = 'egy', era = 2026) {
   return f > 0 ? f : 1;
 }
 
+/* v498 — WHICH CITY A DISTRICT BELONGS TO. A district's land row names its place ("Alexandria, Smouha, ..."), and its
+   commercial values are the city's own office and shop sale figures. Reading the market by the district's name found no
+   city market at all, so offices and shops had no sale price in ten districts that do have one in their city. This maps
+   a district to the first place segment that names a real market city. */
+export function cityForDistrict(districtName, country = 'egy', era = 2026) {
+  const want = norm(districtName);
+  if (!want) return null;
+  const row = LAND_ROWS.find(r => norm(r.district) === want || norm(r.place).includes(want));
+  const text = norm(String(row?.place || '') + ' ' + String(districtName || ''));
+  /* only a real market city counts: the city list is the game's own, so a district named after itself is not treated as
+     a city with no commercial figures when its place names the city it belongs to */
+  const cities = (COUNTRIES[country] && COUNTRIES[country].cities) || [];
+  for (const city of cities) {
+    if (text.includes(norm(city))) return city;
+  }
+  return null;
+}
+
 export function landRowsFor(districtName) {
   const want = norm(districtName);
   if (!want) return [];
@@ -333,13 +352,16 @@ const CITY_SHOP = {
   alexandria: { salePerSqm: 90000, rentPerSqmMonth: 459, source: 'asking prices, no institutional report', date: '2026-11' }
 };
 
-export function shopRentFor(districtName) {
+export function shopRentFor(districtName, country = 'egy', era = 2026) {
+  /* v498 — ONE YEAR'S MONEY. The retail rows are 2026 asking figures. Read unscaled, a 1986 floor was let and run at
+     2026 rents while the wages beside it were 1986 wages, which is how a card came out with wages at 0.02% of sales. */
+  const f = eraFactor(country, era);
   const row = retailRentFor(districtName);
-  if (row) return { perSqmMonth: row.perSqmMonth, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false };
+  if (row) return { perSqmMonth: Math.round(row.perSqmMonth * f), anchorPerSqmMonth: row.perSqmMonth, indexRatio: f, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false };
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key];
   if (!city) return null;
-  return { perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
+  return { perSqmMonth: Math.round(city.rentPerSqmMonth * f), anchorPerSqmMonth: city.rentPerSqmMonth, indexRatio: f, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
     note: 'no retail row for this district, so the city pair is used and the card says so' };
 }
 
@@ -355,10 +377,11 @@ export function cityPairFor(districtName) {
   return null;
 }
 
-export function shopSaleFor(districtName) {
+export function shopSaleFor(districtName, country = 'egy', era = 2026) {
+  const f = eraFactor(country, era);
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key] || null;
-  if (city) return { perSqm: city.salePerSqm, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true };
+  if (city) return { perSqm: Math.round(city.salePerSqm * f), anchorPerSqm: city.salePerSqm, indexRatio: f, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true };
   return null;
 }
 

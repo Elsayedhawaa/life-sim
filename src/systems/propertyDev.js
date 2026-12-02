@@ -3,8 +3,9 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
+import { getMarket, cityForDistrict, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow } from '../data/egyptDevelopmentCosts.js';
+import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
@@ -109,7 +110,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     const ordinary = bestLandRow(districtName);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? ordinary.low : null);
     if (ordinary && plotLand != null && plotLand > ordinary.low * 2) {
-      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the only published apartment sale for ${districtName} is ${sale.perSqm.toLocaleString('en-US')} a m² on ordinary streets. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy an ordinary-street plot for flats.`;
+      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the apartment sale of ${sale.perSqm.toLocaleString('en-US')} a m² for ${districtName} is drawn from the district's other land market. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy a plot at the district's other land row for flats.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
@@ -155,7 +156,17 @@ export function siteFigures(plot, market, kindId = 'apartments') {
      money already spent. A plot held three years must not build at three-year-old prices. */
   const era = (market && market.era) || plot?.era || 2026;
   const land = district ? landFor(district, country, era) : null;
-  const sale = district ? saleForDistrict(district, country, era) : null;
+  /* v498 EACH USE ON ITS OWN SALE. Flats are valued on the district's published street asks; offices on the city's
+     office sale; shops and supermarkets on the city's shop sale. One sale price for every use is what made offices and
+     shops print the flat margin on the same plot. */
+  /* the city a district sits in, so an office or a shop is valued on its own city's sale figures */
+  const cityMarket = district ? (getMarket(country, era, cityForDistrict(district, country, era)) || market) : market;
+  const saleForKind = (id) => {
+    if (id === 'offices') return cityMarket && cityMarket.officeSalePerSqm != null ? { perSqm: cityMarket.officeSalePerSqm, basis: 'city office sale', source: cityMarket.officeSource || cityMarket.source || 'city office sale figure' } : null;
+    if (id === 'shops' || id === 'supermarket' || id === 'mall') return cityMarket && cityMarket.shopSalePerSqm != null ? { perSqm: cityMarket.shopSalePerSqm, basis: 'city shop sale', source: cityMarket.shopSource || cityMarket.source || 'city shop sale figure' } : null;
+    return district ? saleForDistrict(district, country, era) : null;
+  };
+  const sale = saleForKind(kindId);
   const build = buildKindCost(district, kindId, country, era);
   /* the land is what this plot was actually bought at, recorded on the plot; a plot with no record falls back to its
      district row, then the city figure. Nothing else is a land price for this site. */
@@ -172,7 +183,9 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     land: land || null,
     buildPerSqm: build ? build.perSqm : null,
     build: build || null,
-    salePerSqm: sale ? sale.perSqm : (market ? market.newBuildPricePerSqm : null),
+    /* the residential index is a fallback for flats only; an office or a shop with no sourced sale is refused rather
+       than valued on the flat price */
+    salePerSqm: sale ? sale.perSqm : ((kindId === 'apartments' || kindId === 'mixed') && market ? market.newBuildPricePerSqm : null),
     sale: sale || null,
     saleFromDistrict: !!sale
   };
@@ -184,7 +197,7 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
   const fig = siteFigures(plot, market, kindId);
   const n = Number(floors) || Number(plot?.floors) || 0;
   if (fig.landPerPlotSqm == null || fig.buildPerSqm == null || fig.salePerSqm == null || !(n > 0)) {
-    return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? 'no published street sale price' : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
+    return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? (kindId === 'offices' ? 'no sourced office sale price for this city' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'no sourced shop sale price for this city' : 'no published street sale price for flats') : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
   }
   const landPerBuildable = fig.landPerPlotSqm / n;
   const revenuePerGross = fig.salePerSqm * MARGIN_ASSUMPTIONS.netToGross;
@@ -215,8 +228,12 @@ export function districtLandOffers(country = 'egy', era = 2026) {
     const name = c.district || String(c.place).split(',')[0].trim();
     const land = landFor(name, country, era);
     if (!land) continue;
+    /* v498 — where a district holds more than one land market, the row is named by the market it is, not by the
+       district: Smouha's fringe and its villa street are two different places, and calling either one "Smouha" is how a
+       fringe price ends up read as the district's. */
+    const subMarket = (String(c.place || '').split(',').slice(1).join(',').trim()) || name;
     rows.push({
-      id: 'd_' + rows.length, district: name, place: c.place, short: name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
+      id: 'd_' + rows.length, district: name, place: c.place, short: (land.otherRows && land.otherRows.length) ? subMarket : name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
       perPlotSqm: land.perPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
       premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm, country, era)?.total ?? null
     });
@@ -249,6 +266,32 @@ export function landOffers(S, market) {
   }));
 }
 
+/* v498 — A UNIT'S MONEY IN THE YEAR BEING PLAYED. Rents and sale prices are sourced as 2026 figures; a unit minted before
+   this fix carries those 2026 figures on a 1986 save, so the card, the letting, the sale and the supermarket business all
+   read the unit's money through these two functions, computed for the life's own year. The stored figure is only a
+   fallback for a unit whose basis cannot be re-derived. */
+export function unitRentNow(S, u) {
+  return scaleUnitMoney(u.monthlyRent, u, S.year);
+}
+export function unitSaleNow(S, u) {
+  return scaleUnitMoney(u.salePrice, u, S.year);
+}
+/* A unit's rent and sale price are minted in one year's money and stored. Every reader scales that stored figure from
+   the year it was minted (moneyYear, 2026 for units that predate this field, which is the year the sheet's figures are
+   in) to the year being played, so the card, the letting, the sale and the supermarket business all speak one year. */
+function scaleUnitMoney(value, u, year) {
+  const base = Number(value);
+  if (!(base > 0)) return 0;
+  const country = u.country || 'egy';
+  const from = Number(u.moneyYear) || 2026;
+  const to = Number(year) || from;
+  if (from === to) return Math.round(base);
+  /* v498 — the same index the wages on the card use, so rent, turnover and wages are one year's money and the wage bill
+     is the same share of turnover in every year. The price index and the wage index are different series in this game;
+     reading rent off one and wages off the other is what produced a card where wages were 0.02% of sales. */
+  const f = wageFactor(country, to) / wageFactor(country, from);
+  return Math.round(base * f);
+}
 export function buyPlot(S, { country, era, city, sizeSqm, floors, district = null, perPlotSqm = null }) {
   ensurePropertyDev(S);
   /* the slice keeps building in the player's own country: a cross-border buy would need an exchange rate and a
@@ -412,15 +455,15 @@ export function planUnits(project, market) {
       monthlyRent: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeRentPerSqm : market.shopRentPerSqm) * sizeSqm * floorFactor(x.floor))
         : (x.commercial ? (() => {
-            const shop = shopRentFor(project.district || project.city || '');
+            const shop = shopRentFor(project.district || project.city || '', project.country || country, project.era || era);
             return shop ? Math.round(shop.perSqmMonth * sizeSqm * floorFactor(x.floor)) : null;
           })() : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor))),
-      shopRentFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '') || {}).fallback : false,
-      shopSaleFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '') || {}).fallback : false,
+      shopRentFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
+      shopSaleFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
       salePrice: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeSalePerSqm : market.shopSalePerSqm) * sizeSqm * floorFactor(x.floor))
         : (x.commercial ? (() => {
-            const shop = shopSaleFor(project.district || project.city || '');
+            const shop = shopSaleFor(project.district || project.city || '', project.country || country, project.era || era);
             return shop ? Math.round(shop.perSqm * sizeSqm * floorFactor(x.floor)) : null;
           })() : Math.round(((siteFigures(project, market).salePerSqm) ?? market.newBuildPricePerSqm) * sizeSqm * floorFactor(x.floor)))
     };
@@ -472,6 +515,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   }
   /* the build is priced in the year it starts, not the year the land was bought: the card quotes this year's figures,
      and the charge has to be the figure on the card. */
+  const era = Number(plot.era) || Number(S.year) || 2026;
   const market = getMarket(plot.country, era, plot.cityId || plot.city);
   if (!market) return { ok: false, msg: 'No sourced property figures for this plot.' };
   if (market.buildRefused) return { ok: false, msg: market.buildRefused };
@@ -574,8 +618,8 @@ export function advancePropertyDevelopment(S) {
           projectName: p.name, number: u.number, floor: u.floor, beds: u.beds, kind: u.kind, corner: u.corner,
           commercial: u.commercial, sizeSqm: u.sizeSqm,
           shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
-          monthlyRent: u.monthlyRent, salePrice: u.salePrice,
-          rented: false, sold: false
+          monthlyRent: unitRentNow(S, u), salePrice: unitSaleNow(S, u),
+          rented: false, sold: false, moneyYear: project.era || era || 2026
         });
       }
       finished.push(p);
@@ -583,7 +627,7 @@ export function advancePropertyDevelopment(S) {
   }
   for (const u of dev.units) {
     /* A floor the player runs himself is not let, so it never pays rent: letting it and running it are alternatives. */
-    if (u.rented && !u.sold && !u.businessId) walletMove(S, u.monthlyRent, `Rent from ${u.sizeSqm} m² unit`, 'housing');
+    if (u.rented && !u.sold && !u.businessId) walletMove(S, unitRentNow(S, u), `Rent from ${u.sizeSqm} m² unit`, 'housing');
     if (u.businessId && u.business) settleSupermarketMonth(S, u, u.business);
   }
   return { finished };
@@ -596,9 +640,10 @@ export function rentUnit(S, unitId) {
   if (u.sold) return { ok: false, msg: 'That unit is sold.' };
   if (u.businessId) return { ok: false, msg: 'You run this floor yourself. Running it and letting it are alternatives: stop running it first.' };
   if (u.rented) return { ok: false, msg: 'Already rented.' };
-  if (!(u.monthlyRent > 0)) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'unit') + ' here, so it is not let.' };
+  const rentNow = unitRentNow(S, u);
+  if (!(rentNow > 0)) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'unit') + ' here, so it is not let.' };
   u.rented = true;
-  return { ok: true, msg: `Rented for ${u.monthlyRent} a month.` };
+  return { ok: true, msg: `Rented for ${rentNow} a month.` };
 }
 
 export function sellUnit(S, unitId) {
@@ -607,22 +652,23 @@ export function sellUnit(S, unitId) {
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'Already sold.' };
   if (u.businessId) return { ok: false, msg: 'You run this floor yourself, so it is not sold from under the staff. Stop running it first.' };
-  if (!(u.salePrice > 0)) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'unit') + ' here, so it is not sold.' };
+  const saleNow = unitSaleNow(S, u);
+  if (!(saleNow > 0)) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'unit') + ' here, so it is not sold.' };
   u.sold = true; u.rented = false;
-  walletMove(S, u.salePrice, `Sold a ${u.sizeSqm} m² unit`, 'housing');
-  return { ok: true, msg: `Sold for ${u.salePrice}.` };
+  walletMove(S, saleNow, `Sold a ${u.sizeSqm} m² unit`, 'housing');
+  return { ok: true, msg: `Sold for ${saleNow}.` };
 }
 
 /* Every vacant unit in one building, let or sold in one go. The card shows the count and the money before either runs,
    so these return what they would do when called with dry: true. */
 export function vacantUnitsIn(S, projectName) {
   const dev = ensurePropertyDev(S);
-  return dev.units.filter(u => !u.sold && !u.rented && !u.businessId && (u.projectName || '') === (projectName || '') && u.monthlyRent > 0 && u.salePrice > 0);
+  return dev.units.filter(u => !u.sold && !u.rented && !u.businessId && (u.projectName || '') === (projectName || '') && unitRentNow(S, u) > 0 && unitSaleNow(S, u) > 0);
 }
 
 export function rentVacantIn(S, projectName, dry = false) {
   const list = vacantUnitsIn(S, projectName);
-  const monthly = list.reduce((n, u) => n + u.monthlyRent, 0);
+  const monthly = list.reduce((n, u) => n + unitRentNow(S, u), 0);
   if (!list.length) return { ok: false, msg: 'No vacant unit with a sourced rent in that building.' };
   if (dry) return { ok: true, count: list.length, monthlyRent: monthly };
   for (const u of list) u.rented = true;
@@ -646,6 +692,6 @@ export function propertyDevSummary(S) {
     building: dev.projects.filter(p => !p.done).length,
     units: owned.length,
     rented: owned.filter(u => u.rented).length,
-    monthlyRent: owned.filter(u => u.rented).reduce((n, u) => n + u.monthlyRent, 0)
+    monthlyRent: owned.filter(u => u.rented).reduce((n, u) => n + unitRentNow(S, u), 0)
   };
 }

@@ -3,7 +3,7 @@
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
-import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost } from '../systems/propertyDev.js';
+import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
@@ -35,7 +35,7 @@ export function devQuoteText(S, market, sizeSqm, floors) {
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
-  const run = supermarketRunMonthly({ rentMonthly: u.monthlyRent, floorSqm: u.sizeSqm, wageBillMonthly: wages, tradingShare: cov.tradingShare });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, wageBillMonthly: wages, tradingShare: cov.tradingShare });
   const runMonthly = Math.round(run.afterWages);
   /* One row a role, not one row a person: the rota is the thing the player manages here, and twenty-four rows of names
      would bury the numbers. The names are still the real staff records the payroll reads. */
@@ -92,9 +92,9 @@ function supermarketRunBlock(S, u, biz) {
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
     ${next}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
-    <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, u.monthlyRent)} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
+    <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
-    <p class="muted" style="margin:2px 0">Gear is a game asset model, not market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
+    <p class="muted" style="margin:2px 0">Gear is modelled, not quoted: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
     <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
   </div>`;
@@ -130,7 +130,7 @@ export function renderDevelopSubtabHtml(S) {
       return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
     }).join('');
     buy = `<div class="card"><h3>Buy a plot in ${esc(city)}</h3>
-        <p class="muted">Land is priced by district from the sourced sheet, in ${esc(S.year)} money: the sheet's 2026 asking prices scaled by the same general price index the rest of the game uses for this year.</p>
+        <p class="muted">Land is priced by district from the sourced sheet, in ${esc(S.year)} money: the sheet's 2026 asking prices scaled by the same general price index that sets every other price in this year.</p>
         ${cheap ? `<ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>` : ''}
         <p class="muted">The plot list and the build choice are on the Land and builds card in your construction company, where a plot is bought and built on in one place.</p>
       </div>`;
@@ -211,14 +211,14 @@ export function renderDevelopSubtabHtml(S) {
        buttons carry their own figures when the line is tapped, so the list reads as a list of sixteen lines. */
     /* The currency code comes off the line so every row fits one line at 390; the buttons that open under it carry it. */
     const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
-    const moneyLine = u.monthlyRent > 0 ? `${bare(u.monthlyRent)}/mo` : 'no sourced rent';
+    const moneyLine = unitRentNow(S, u) > 0 ? `${bare(unitRentNow(S, u))}/mo` : 'no sourced rent';
     const biz = u.kind === 'supermarket' && u.businessId && u.business ? u.business : null;
     return `<details class="why" style="border-bottom:1px solid rgba(28,25,23,0.08)">
       <summary style="cursor:pointer;padding:5px 0">${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText ? floorText + ' · ' : ''}${moneyLine}</summary>
       <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
         <span style="flex:0 0 54px">${renderHomeTypeArt(unitShape(u, topFloor), u.country || S.country, 54, u.id)}</span>
-        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || biz || !(u.monthlyRent > 0) ? 'disabled' : ''}>Rent this one · ${money(S, u.monthlyRent)}/mo</button>
-        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${biz || !(u.salePrice > 0) ? 'disabled' : ''}>Sell this one · ${money(S, u.salePrice)}</button>
+        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || biz || !(unitRentNow(S, u) > 0) ? 'disabled' : ''}>Rent this one · ${money(S, unitRentNow(S, u))}/mo</button>
+        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${biz || !(unitSaleNow(S, u) > 0) ? 'disabled' : ''}>Sell this one · ${money(S, unitSaleNow(S, u))}</button>
         ${u.kind === 'supermarket' && !biz ? `<button class="btn btn-sm" data-action="dev-run-super" data-id="${esc(u.id)}" ${u.rented || u.sold ? 'disabled' : ''}>Run this floor myself</button>` : ''}
       </div>
       ${biz ? `<p class="muted" style="margin:0 0 4px">Rent and sell are shut while you run this floor: needs a vacant floor, this one is run by you.</p>${supermarketRunBlock(S, u, biz)}` : ''}
@@ -229,10 +229,10 @@ export function renderDevelopSubtabHtml(S) {
   const buildingCards = [...new Set(units.map(u => u.projectName || ''))].map(pn => {
     const group = units.filter(u => (u.projectName || '') === pn);
     const letUnits = group.filter(u => u.rented);
-    const vacant = group.filter(u => !u.rented && !u.businessId && u.monthlyRent > 0 && u.salePrice > 0);
-    const income = letUnits.reduce((n, u) => n + u.monthlyRent, 0);
-    const saleTotal = vacant.reduce((n, u) => n + u.salePrice, 0);
-    const rentTotal = vacant.reduce((n, u) => n + u.monthlyRent, 0);
+    const vacant = group.filter(u => !u.rented && !u.businessId && unitRentNow(S, u) > 0 && unitSaleNow(S, u) > 0);
+    const income = letUnits.reduce((n, u) => n + unitRentNow(S, u), 0);
+    const saleTotal = vacant.reduce((n, u) => n + unitSaleNow(S, u), 0);
+    const rentTotal = vacant.reduce((n, u) => n + unitRentNow(S, u), 0);
     const shops = group.filter(u => u.commercial).length;
     const supermarkets = group.filter(u => u.kind === 'supermarket').length;
     const flats = group.length - shops;
@@ -249,7 +249,7 @@ export function renderDevelopSubtabHtml(S) {
     const landCost = Number(plot && plot.landCost) || 0;
     const buildCost = Number(proj && proj.buildCostTotal) || 0;
     const allIn = landCost + buildCost;
-    const allRent = group.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
+    const allRent = group.reduce((n, u) => n + unitRentNow(S, u), 0);
     const annualRent = allRent * 12;
     const yieldPct = allIn > 0 && annualRent > 0 ? (annualRent / allIn) * 100 : null;
     /* A supermarket is the one asset he can run instead of letting, so its card carries the choice in one line and the
@@ -262,16 +262,16 @@ export function renderDevelopSubtabHtml(S) {
     const letUnitsLeft = group.filter(u => u.kind === 'supermarket' && !u.businessId);
     const runMonthly = runUnits.reduce((n, u) => {
       const c = supermarketCoverage(u.business);
-      const r = supermarketRunMonthly({ rentMonthly: u.monthlyRent, floorSqm: u.sizeSqm, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
       return n + Math.round(r.afterWages);
     }, 0);
     const runWageExcess = runUnits.reduce((n, u) => {
       const c = supermarketCoverage(u.business);
-      const r = supermarketRunMonthly({ rentMonthly: u.monthlyRent, floorSqm: u.sizeSqm, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
       return n + Math.round(r.wageExcess);
     }, 0);
     const runWages = runUnits.reduce((n, u) => n + totalStaffWages(u.business), 0);
-    const runRentGivenUp = runUnits.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
+    const runRentGivenUp = runUnits.reduce((n, u) => n + unitRentNow(S, u), 0);
     const runCoverage = runUnits.map(u => supermarketCoverageLine(supermarketCoverage(u.business))).join(' · ');
     /* The face of a floor you have not taken over yet has to read the same floor as the face of the one you run, so it
        takes the supermarket floors' own rent and area. The working tap below is a different question (what the whole
