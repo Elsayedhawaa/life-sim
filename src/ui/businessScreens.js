@@ -42,7 +42,7 @@ function customersOf(pl) {
 }
 
 /* ---------------------------------------------------------------- 1. businesses */
-export function renderBusinessesScreen(S, portfolio) {
+export function renderBusinessesScreen(S, portfolio, totals = null) {
   const rows = portfolio.map(biz => {
     const net = businessLastMonthNet(S, biz);
     const left = runwayMonths(S, biz);
@@ -51,7 +51,12 @@ export function renderBusinessesScreen(S, portfolio) {
       <span class="biz-row-money"><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong>${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
-  return `<div class="biz-list">${rows || '<p class="muted">No businesses</p>'}</div>
+  /* One figure for the whole portfolio, label and number only: the sum of every business including its branches, the same
+     businessLastMonthNet the rows use. */
+  const total = totals && totals.settled
+    ? `<div class="biz-total"><small>Last month, all together</small><strong class="${totals.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, totals.net)}</strong></div>`
+    : '';
+  return `${total}<div class="biz-list">${rows || '<p class="muted">No businesses</p>'}</div>
     <div class="biz-actions"><button class="btn btn-primary" data-action="biz-desk" data-desk="start">New business</button></div>`;
 }
 

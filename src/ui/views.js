@@ -3833,9 +3833,9 @@ function businessMoveConfirmHtml(S, biz) {
         bizView==='detail' && selectedBusiness ? `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>${bizCard(selectedBusiness)}`
         : bizView==='plan' && uiState.bizPlan ? renderBusinessPlanScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' })
         : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness, ['overview', 'branches', 'staff', 'products'].includes(uiState.bizTab) ? uiState.bizTab : 'overview')
-        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses); })()
-        : renderBusinessesScreen(S, portfolioBusinesses)
-      ) : (totals.settled ? renderBusinessesScreen(S, []) : `
+        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, totals); })()
+        : renderBusinessesScreen(S, portfolioBusinesses, totals)
+      ) : (totals.settled ? renderBusinessesScreen(S, [], totals) : `
       <p class="muted">No businesses</p>`)}
     </div>
     `:''}
