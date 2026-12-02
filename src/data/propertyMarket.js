@@ -11,7 +11,7 @@ import { priceRatioFor } from './priceIndex.js';
 import { eraLocalCost } from './economy.js';
 
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
-import { LAND_ROWS, RETAIL_RENT_ROWS, MALL_SALE_ROWS, MALL_RENT, MALL_DIRECTION } from './egyptDevelopmentCosts.js';
+import { LAND_ROWS, RETAIL_RENT_ROWS, MALL_RENT, MALL_DIRECTION, MALL_SALE, BUILD_GRADES, bestLandRow, premiumLandRows, landChoices, ordinarySaleFor, marginForDistrict, apartmentsAllowed, buildCostForGrade } from './egyptDevelopmentCosts.js';
 
 export const UNIT_TYPES = [
   { id: 'apartment', label: 'Apartment', sizeSqm: 120 },
@@ -245,26 +245,23 @@ export function yieldFor(country, era, city) {
 
 /* Land is quoted per PLOT sqm, which is what every market source quotes, and it attaches to a DISTRICT. The build
    area is plot sqm times floors, so a plot price is plot sqm times this figure and must never be multiplied by the
-   floors again: 600 sqm of plot at 25,000 is 15,000,000 whatever is built on it. A city with no district named returns
+   floors again: 600 sqm of plot at 25,000 is 15,000,000 whatever is built on it. A district with no sourced row returns
    null rather than pricing a plot off a city-wide average nobody measured. */
 const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
 export function landRowsFor(districtName) {
   const want = norm(districtName);
   if (!want) return [];
-  return LAND_ROWS.filter(r => {
-    const place = norm(r.place);
-    return place.includes(want) || want.includes(norm(String(r.place).split(',')[0]));
-  });
+  return LAND_ROWS.filter(r => norm(r.district).includes(want) || norm(r.place).includes(want));
 }
 
 export function landFor(districtName) {
-  const rows = landRowsFor(districtName);
-  if (!rows.length) return null;
-  const row = rows[0];
+  const row = bestLandRow(districtName);
+  if (!row) return null;
+  const others = premiumLandRows(districtName).map(r => ({ perPlotSqm: r.low, high: r.high, use: r.use, listings: r.listings, place: r.place, basis: r.priceType, source: r.source, date: r.date }));
   return {
-    perPlotSqm: row.low, high: row.high, per: 'plot_sqm', basis: row.priceType,
-    source: row.source, date: row.date, url: row.url, place: row.place,
-    note: rows.length > 1 ? `${rows.length} land rows match this district; the lowest asking is used` : row.note
+    perPlotSqm: row.low, high: row.high, per: 'plot_sqm', basis: row.priceType, source: row.source, date: row.date,
+    place: row.place, listings: row.listings, tier: row.tier || 'ordinary', otherRows: others
   };
 }
 
@@ -275,7 +272,13 @@ export function plotPriceFor(districtName, plotSqm) {
   return { total: Math.round(land.perPlotSqm * area), perPlotSqm: land.perPlotSqm, plotSqm: area, basis: land.basis, source: land.source, date: land.date, place: land.place };
 }
 
-/* A mall rent level: the sheet carries a SHOP ask standing in for a mall rent, flagged in the data, with JLL's
+/* Every district the sheet prices, cheapest plot first, so the plot screen can show cheap land and a seafront plot
+   side by side and let the choice of where to build be the player's. */
+export function plotChoices() {
+  return landChoices();
+}
+
+/* A mall rent level: the sheet carries a shop ask standing in for a mall rent, flagged in the data, with JLL's
    direction beside it so the card can say rents are rising on the measured side while the level is an ask. */
 export function mallRentFor() {
   return { ...MALL_RENT, direction: MALL_DIRECTION };
@@ -283,26 +286,41 @@ export function mallRentFor() {
 
 /* A mall unit value: the mall sale index, asking, not the shop rate and not the office rate. */
 export function mallValuePerSqm() {
-  const row = MALL_SALE_ROWS[0];
-  return row && row.low > 0 ? { perSqm: row.low, basis: row.priceType, source: row.source, date: row.date, note: row.note } : null;
+  return MALL_SALE.perSqm > 0 ? { perSqm: MALL_SALE.perSqm, low: MALL_SALE.low, high: MALL_SALE.high, basis: MALL_SALE.basis, source: MALL_SALE.source, date: MALL_SALE.date } : null;
 }
 
 export function retailRentFor(place) {
   const want = norm(place);
-  const row = RETAIL_RENT_ROWS.find(r => norm(r.place).includes(want) && want);
+  if (!want) return null;
+  const row = RETAIL_RENT_ROWS.find(r => norm(r.place).includes(want));
   return row ? { perSqmMonth: row.low, basis: row.priceType, source: row.source, date: row.date, place: row.place } : null;
 }
 
-/* What each build type costs to put up, per gross sqm. Residential and commercial are different sheets and are never
-   substituted for one another. A mall has no sourced Egyptian construction figure yet, so it is an estimate and says so. */
+/* What an ordinary building in a district can ask, what it costs all-in, and what is left. The sale side is the
+   published street asks, never the all-projects index; a district with no street row falls back to its named row. */
+export function saleForDistrict(districtName) {
+  return ordinarySaleFor(districtName);
+}
+
+export function developMargin(districtName, floors, grade = 'mid') {
+  return marginForDistrict(districtName, floors, grade);
+}
+
+export function apartmentsAllowedIn(districtName, maxFloors = 12) {
+  return apartmentsAllowed(districtName, maxFloors);
+}
+
+/* What each build type costs to put up, per gross sqm, all-in. The bands are sourced (varnda and elemaneg, Oct-Nov
+   2026); a single constant of 15,000 charged the luxury tier to every building and is gone. Land is not in these. */
 export const BUILD_COST_BY_TYPE = {
-  residential: { perSqm: 15000, low: 12000, high: 18000, basis: 'estimate', source: 'reviewer: Egypt apartment construction 15,000 per sqm, band 12,000-18,000' },
-  office: { perSqm: 16200, low: null, high: null, basis: 'estimate', source: 'reviewer: Egypt commercial construction 16,200 per sqm' },
-  shop: { perSqm: 16200, low: null, high: null, basis: 'estimate', source: 'reviewer: Egypt commercial construction 16,200 per sqm' },
-  mall: { perSqm: 16200, low: null, high: null, basis: 'estimate', source: 'reviewer: Egypt commercial construction 16,200 per sqm; no Egyptian mall build cost sourced yet' }
+  residential: { perSqm: buildCostForGrade('mid').perSqm, low: BUILD_GRADES.mid.low, high: BUILD_GRADES.mid.high, basis: 'report', grade: 'mid', source: BUILD_GRADES.mid.source, date: BUILD_GRADES.mid.date },
+  economy: { perSqm: buildCostForGrade('economy').perSqm, low: BUILD_GRADES.economy.low, high: BUILD_GRADES.economy.high, basis: 'report', grade: 'economy', source: BUILD_GRADES.economy.source, date: BUILD_GRADES.economy.date },
+  superLux: { perSqm: buildCostForGrade('superLux').perSqm, low: BUILD_GRADES.superLux.low, high: BUILD_GRADES.superLux.high, basis: 'report', grade: 'superLux', source: BUILD_GRADES.superLux.source, date: BUILD_GRADES.superLux.date },
+  office: { perSqm: buildCostForGrade('office').perSqm, low: BUILD_GRADES.office.low, high: BUILD_GRADES.office.high, basis: 'report', grade: 'office', source: BUILD_GRADES.office.source, date: BUILD_GRADES.office.date },
+  shop: { perSqm: buildCostForGrade('office').perSqm, low: BUILD_GRADES.office.low, high: BUILD_GRADES.office.high, basis: 'report', grade: 'office', source: BUILD_GRADES.office.source, date: BUILD_GRADES.office.date },
+  mall: { perSqm: null, low: null, high: null, basis: 'unavailable', grade: null, source: 'no dated Egyptian mall construction cost; a mall cannot be priced yet' }
 };
 
-/* How each type is measured on the card. The lettable share is an assumption, disclosed, not a sourced figure. */
 export const DEVELOPMENT_MEASURES = {
   lettableFactor: 0.82,
   lettableBasis: 'assumption: 82% of gross build area is lettable, disclosed on the card',
@@ -327,16 +345,18 @@ export function buildCostFor(use) {
   return BUILD_COST_BY_TYPE[use] || null;
 }
 
-/* A finished value per sqm for a use, from its own sheet only. Residential comes from the city's new-build price,
-   commercial from the district's sale figure; neither falls back to the other. */
-export function finishedValuePerSqm(country, era, city, use) {
+/* A finished value per sqm for a use, from its own sheet only. Residential reads the published street asks for the
+   district the building sits in, because the city figure is a project average weighted to compounds and is not what an
+   ordinary building sells for. Commercial reads the district sale figure. Neither falls back to the other, and a
+   district with nothing sourced returns null instead of borrowing the city average. */
+export function finishedValuePerSqm(country, era, city, use, districtName) {
   if (use === 'residential' || use === 'apartment') {
+    const street = saleForDistrict(districtName || city);
+    if (street) return { perSqm: street.perSqm, basis: street.basis, source: street.source, date: street.date, low: street.low, high: street.high };
     const m = getMarket(country, era, city);
     const v = m && (m.newBuildPricePerSqm ?? m.salePricePerSqm);
-    return v > 0 ? { perSqm: v, basis: 'sourced', source: m.source || null } : null;
+    return v > 0 ? { perSqm: v, basis: 'estimate', source: 'city project average, not a street price: ' + (m.source || '') } : null;
   }
-  /* A mall is priced as retail area across its floors at the shop rate, which is an estimate and says so; anything
-     else reads its own sheet and nothing else. */
   if (use === 'mall') {
     const m = mallValuePerSqm();
     return m ? { ...m } : null;
