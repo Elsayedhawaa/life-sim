@@ -10,7 +10,7 @@ import { buyPlot, startProject, advancePropertyDevelopment } from '../src/system
 import {
   rollTenders, bidTender, bidOdds, tickJobs, tickSiteGear, tickCompanyMonth, companyStatement,
   reputationBand, TENDER_SCOPES, companyShortfall, recoveryOptions, companyRunway, companyValuation, ownerStake,
-  sellAllGear, cutWages, closeCompany, gearSalePrice, coverCompanyShortfall, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
+  sellAllGear, cutWages, closeCompany, gearSalePrice, lastResortTerms, takeLastResortLoan, coverCompanyShortfall, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
   ensureConstruction, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   crewFormBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
   materialsForProject, settleCompanyAccountMonth, supplierFor, staffCap
@@ -18,6 +18,7 @@ import {
 import { getMarket, constructionFor } from '../src/data/propertyMarket.js';
 import { formatMoney } from '../src/data/countries.js';
 import { renderSiteTabHtml, renderPropertyCompaniesHtml } from '../src/ui/companyConstructionView.js';
+import { businessLoanTerms } from '../src/systems/businessLoans.js';
 
 function fresh() {
   const S = createNewLifeState({ country: 'egy', seed: 493 });
@@ -318,6 +319,44 @@ assert.notEqual(companyHealth(S, b).word, 'growing', 'and never calls a short co
   assert.equal((b.staff || []).length, 0, 'nobody is left on the payroll');
   assert.equal(b.construction.treasury.arrears, 0, 'the debt is settled or written off');
   assert.ok((b.construction.log || []).some(l => /Closed in/.test(l.text)), 'the record says what happened and when');
+}
+
+
+/* ---- a closed company reads as closed, and the last-resort loan is a real way out ---- */
+{
+  const t2 = b.construction.treasury;
+  t2.balance = 0; t2.arrears = 3500;
+  t2.history = [{ year: S.year, month: S.month, revenue: 0, wages: 3500, rent: 0, other: 0, tax: 0, materials: 0, contractIn: 0, investor: 0, net: -3500, balance: 0, arrears: 3500 }].concat(t2.history || []);
+  const rungs = recoveryOptions(S, b);
+  const bank = rungs.find(x => x.code === 'loan');
+  assert.ok(bank.requirement && bank.requirement.what === 'credit', 'the bank rung states its requirement');
+  assert.match(bank.text, /needs credit \d+; yours is \d+/, 'and puts the player\'s number beside it');
+  const last = rungs.find(x => x.code === 'loan-last');
+  assert.ok(last, 'there is a lender of last resort');
+  assert.match(last.text, /No credit check/, 'it says it takes anyone');
+  const lt = lastResortTerms(S, 3500);
+  const bt = { rate: businessLoanTerms(S, 3500, { typeId: b.typeId }).annualRate };
+  assert.ok(lt.annualRate > bt.rate, 'the last resort costs more than the bank');
+  assert.equal(lt.months, 12, 'and runs for a shorter term');
+  assert.ok(lt.total > lt.amount, 'the total repayment is stated and is more than the loan');
+
+  /* taking it clears the arrears and leaves a loan on the books */
+  const paid = takeLastResortLoan(S, b);
+  assert.ok(paid.ok, 'the last-resort loan goes through: ' + paid.msg);
+  assert.equal(b.construction.treasury.arrears, 0, 'the arrears are cleared');
+  assert.ok((S.money.loans || []).some(l => l.lastResort), 'and the loan is on the books');
+}
+
+{
+  /* close it, then read the card the player sees */
+  closeCompany(S, b);
+  const html = renderSiteTabHtml(S, b);
+  assert.match(html, /is closed/, 'the card says the company is closed');
+  assert.match(html, /Closed in \w+ \d{4}/, 'with the month and year it closed');
+  assert.match(html, /written off/, 'and what was written off');
+  assert.ok(!/What to do next/.test(html), 'no what-to-do-next for a closed company');
+  assert.ok(!/Health/.test(html), 'and no health score');
+  assert.ok(!/Profit/.test(html), 'and no profit line');
 }
 
 console.log('Construction company: base with a crew limit, payroll from the company account, crews, gear, supplier-priced materials, company cash separate from personal cash, refusals that name the missing piece, and one company state on two tabs.');
