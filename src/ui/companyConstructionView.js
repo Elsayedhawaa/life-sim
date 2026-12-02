@@ -18,7 +18,7 @@ import {
   ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
-import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, siteMargin, supermarketValuation, mixSeedFor } from '../systems/propertyDev.js';
+import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, cityLabel, siteMargin, supermarketValuation, mixSeedFor } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { moraleWord, skillWord } from '../systems/businessRoles.js';
 import { getMarket, saleForDistrict, shopRentFor } from '../data/propertyMarket.js';
@@ -577,7 +577,7 @@ function landCard(S, biz) {
         <span class="mono" style="white-space:nowrap"><strong>${esc(money(S, biz, o.price))}</strong></span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)}${saleForDistrict(o.district, S.country || 'egy', S.year) ? '' : ' · <strong>no street sale for flats</strong>'} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
+        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}${saleForDistrict(o.district, S.country || 'egy', S.year) ? '' : ' · <strong>no street sale for flats</strong>'} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
       </div>
     </div>`);
@@ -632,7 +632,7 @@ function landCard(S, biz) {
       const arithmetic = k.id === 'supermarket' && superVal && supermarketYield != null
         ? `<p class="muted">Yield ${supermarketYield}%: the building earns ${esc(money(S, biz, superVal.annualRent))} a year (${esc(money(S, biz, superVal.rentMonthly))} a month) with the ground floor trading as the store and the ${superVal.flats} floor${superVal.flats === 1 ? '' : 's'} above let as flats, against ${esc(money(S, biz, superVal.allIn))} all-in (${esc(money(S, biz, superVal.land))} land plus ${esc(money(S, biz, superVal.build))} build). A rent asset has to clear 3% a year to pay for itself and 20% is the top of anything these sources support, so that is the band. ${superVal.saleMarginPct == null ? '' : superVal.saleMarginPct > 40 ? `Selling it would ask ${esc(money(S, biz, superVal.saleValue))} against that cost, ${superVal.saleMarginPct}% over it, which is above anything the sources support, so no sale price is shown.` : `Selling it would ask ${esc(money(S, biz, superVal.saleValue))}, ${superVal.saleMarginPct}% over what it cost.`}</p>`
         : sm.marginPct == null
-        ? `<p class="muted">No margin is shown because ${esc(sm.reason)}${sm.base === 'district' ? '' : ` for ${esc(p.city || S.city || 'this city')}`}. The figures here are this plot's own, and the missing piece is named rather than filled with a figure from another base.</p>`
+        ? `<p class="muted">No margin is shown because ${esc(sm.reason)}${sm.base === 'district' ? '' : ` for ${esc(cityLabel(p.city || S.city || 'this city'))}`}. The figures here are this plot's own, and the missing piece is named rather than filled with a figure from another base.</p>`
         : `<p class="muted">${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row. Land ${esc(money(S, biz, sm.landPerPlotSqm))} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, over ${sm.floors} floors that is ${esc(money(S, biz, sm.landPerBuildable))} a buildable m². Build ${esc(money(S, biz, sm.buildPerSqm))} a m². Sale ${esc(money(S, biz, sm.salePerSqm))} a m², ${esc(sm.base === 'district' ? (sm.saleLabel || "the district's own published street asks") : 'the city new-build index')}. Soft costs ${esc(money(S, biz, sm.soft))} and finance ${esc(money(S, biz, sm.finance))} a m² come off on top, on the framework's assumptions: soft costs are 8% of revenue, finance is 22% a year over 30 months on land plus 60% of build.${bandNote}</p>`;
       const components = costRow && costRow.components
         ? `<p class="muted">${costRow.components.map(c => `${esc(c.name)}: ${c.low.toLocaleString('en-US')}-${c.high.toLocaleString('en-US')} EGP/m² (${esc(c.source)}, ${esc(c.date)})`).join(' · ')}. Both scaled to ${esc(String(S.year))} money.</p>`
@@ -659,7 +659,7 @@ function landCard(S, biz) {
       ${held > 0 && held < (funds) ? `<p class="muted">The company holds ${esc(money(S, biz, held))} and you hold ${esc(money(S, biz, funds - held))} outside it. Moving money in makes the bigger kinds reachable.</p>` : ''}
     </details>`;
     return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
-      <div><strong>${esc(district || (p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors, the plot's own limit</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
+      <div><strong>${esc(district || cityLabel(p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors, the plot's own limit</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
       <div style="margin-top:4px">${kinds}${emptyNote}${unbuildable}${kindReasons}</div>
     </div>`;
   }).join('');
@@ -683,7 +683,7 @@ function landCard(S, biz) {
         <span class="mono" style="font-size:12px;white-space:nowrap">${esc(money(S, biz, o.price))}</span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="muted" style="font-size:11px">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)}</span>
+        <span class="muted" style="font-size:11px">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}</span>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
       </div>
     </div>`).join('');

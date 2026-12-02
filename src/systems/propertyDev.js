@@ -4,15 +4,29 @@
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, cityForDistrict, typicalLandForCity, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
-import { MARGIN_ASSUMPTIONS, bestLandRow, landRowsForDistrict } from '../data/egyptDevelopmentCosts.js';
+import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
 import { settleSupermarketMonth } from './supermarketBusiness.js';
 
+/* v500 — A CITY IS PRINTED AS A NAME. A city id such as "cairo" or "new cairo" is a key; anything a player reads gets its
+   capitals, whichever record the word was stored on. */
+export function cityLabel(c) {
+  if (c == null || c === '') return c;
+  return String(c).replace(/(^|[\s-])([a-z])/g, (m, sp, ch) => sp + ch.toUpperCase());
+}
+
 export function ensurePropertyDev(S) {
   if (!S.propertyDev) S.propertyDev = { plots: [], projects: [], units: [] };
+  /* records written before this carry the city in lowercase; fix them where they are kept so every screen reads the same */
+  for (const list of [S.propertyDev.plots, S.propertyDev.projects, S.propertyDev.units]) {
+    for (const r of (list || [])) {
+      if (r && typeof r.city === 'string' && /^[a-z]/.test(r.city)) r.city = cityLabel(r.city);
+      if (r && typeof r.name === 'string') r.name = r.name.replace(/, ([a-z][a-z -]*)$/, (m, c) => ', ' + cityLabel(c));
+    }
+  }
   /* the save keeps the city as a display label; the id is what the market is keyed by, and it is stored beside the
      label on the save so nothing downstream has to guess */
   if (!S.propertyDev.cityId && S.city) S.propertyDev.cityId = cityId(S.city);
@@ -118,8 +132,8 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        street sale invents a margin in one direction or the other, so the two are not paired here and the reason is said
        in the district's own terms. */
     const ordinary = bestLandRow(districtName);
-    const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? ordinary.low : null);
-    if (ordinary && plotLand != null && plotLand > ordinary.low * 2) {
+    const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? landPriceOf(ordinary) : null);
+    if (ordinary && plotLand != null && plotLand > landPriceOf(ordinary) * 2) {
       return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the apartment sale of ${sale.perSqm.toLocaleString('en-US')} a m² for ${where} is drawn from the district's other land market. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy a plot at the district's other land row for flats.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
@@ -178,11 +192,11 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   /* v498 THE 40% CEILING. A margin above 40% is not a good deal, it is a pairing the sources do not support: the sale
      side is a city or a district figure and the land is one plot's asking price. It is refused in words with the three
      numbers rather than printed with a footnote under it. The same ceiling applies to flats. */
-  const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (bestLandRow(districtName)?.low ?? null);
+  const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (landPriceOf(bestLandRow(districtName)) ?? null);
   const mkt = getMarket(country, era, cityName);
   const gate = kindId === 'supermarket' ? null : siteMargin({ district: districtName || null, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, mkt, Number(floors) || 1, kindId);
   if (gate && gate.marginPct != null && gate.marginPct > 40) {
-    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m² against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, which is above anything the sources support, so none is shown for ${useWord} here.`;
+    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m²${gate.whole ? ' (' + gate.saleLabel + ')' : ''} against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, which is above anything the sources support, so none is shown for ${useWord} here.`;
   }
   if (gate && gate.marginPct != null && gate.marginPct <= 0) {
     return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m² against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, so ${useWord} lose money on this plot and none is put up.`;
@@ -268,6 +282,19 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? (kindId === 'offices' ? 'no sourced office sale price for this city' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'no sourced shop sale price for this city' : 'no published street sale price for flats') : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
   }
   const landPerBuildable = fig.landPerPlotSqm / n;
+  if (kindId === 'mixed' && fig.district && n >= 2 && (plot?.country || 'egy') === 'egy') {
+    const plotSqm = Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm;
+    const v = buildingValuation({ district: fig.district, sizeSqm: plotSqm, floors: n, country: 'egy', era: (market && market.era) || plot?.era || 2026, landPerPlotSqm: fig.landPerPlotSqm, buildKind: 'mixed' });
+    if (v && v.shops > 0) {
+      const gross = plotSqm * n;
+      return {
+        ...fig, floors: n, landPerBuildable: Math.round(landPerBuildable), revenuePerGross: Math.round(v.saleValue / gross), soft: Math.round(v.soft / gross), finance: Math.round(v.finance / gross),
+        totalCost: Math.round(v.totalCost / gross), marginPct: v.marginPct, assumptions: MARGIN_ASSUMPTIONS,
+        salePerSqm: Math.round(v.saleValue / v.netArea), whole: v,
+        saleLabel: 'the whole building: ' + v.shops + ' ground-floor shops at the city shop sale (' + v.shopPerSqm.toLocaleString('en-US') + ' a m²) and ' + v.flats + ' flats at the district ask (' + v.flatPerSqm.toLocaleString('en-US') + ' a m²)'
+      };
+    }
+  }
   const revenuePerGross = fig.salePerSqm * MARGIN_ASSUMPTIONS.netToGross;
   const soft = revenuePerGross * MARGIN_ASSUMPTIONS.softPctOfRevenue;
   const finance = (landPerBuildable + fig.buildPerSqm * MARGIN_ASSUMPTIONS.financeShareOfBuild) * (MARGIN_ASSUMPTIONS.financeRatePct / 100) * (MARGIN_ASSUMPTIONS.months / 12);
@@ -302,7 +329,7 @@ export function districtLandOffers(country = 'egy', era = 2026) {
     const subMarket = (String(c.place || '').split(',').slice(1).join(',').trim()) || name;
     rows.push({
       id: 'd_' + rows.length, district: name, place: c.place, short: (land.otherRows && land.otherRows.length) ? subMarket : name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
-      perPlotSqm: land.perPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
+      perPlotSqm: land.perPlotSqm, lowest: land.lowestPerPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
       premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm, country, era)?.total ?? null
     });
     /* the premium row beside an ordinary district price: a single listing on a villa street, never the district price */
@@ -393,7 +420,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
   const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} floors`, 'cash', { category: 'housing' });
   if (!paid.ok) return paid;
   const plot = {
-    id: nextId(S, 'plot'), country, era, city: city || null, cityId: cityId(city), sizeSqm, floors, district: district || null,
+    id: nextId(S, 'plot'), country, era, city: city ? cityLabel(city) : null, cityId: cityId(city), sizeSqm, floors, district: district || null,
     landCost: cost, landPerSqm: district ? (perPlotSqm ?? Math.round(cost / sizeSqm)) : landPricePerSqm(market), currency: market.currency,
     boughtYear: S.year, boughtMonth: S.month
   };
@@ -443,8 +470,13 @@ export function planUnits(project, market) {
   const rand = rng(project.mixSeed || 1);
   const targetArea = total * project.unitSizeSqm;
   const isEgypt = Boolean(market && market.currency === 'EGP');
-  const groundCommercial = isEgypt && floors >= 2 && rand() < 0.5;
-  const groundKind = rand() < 0.5 ? 'shop' : 'office';
+  let groundCommercial = isEgypt && floors >= 2 && rand() < 0.5;
+  let groundKind = rand() < 0.5 ? 'shop' : 'office';
+  /* v500 — A KIND IS WHAT IT SAYS. "Apartments" is flats on every floor and "Shops below, flats above" is shops on the
+     ground floor and flats above, every time. Until now both kinds drew the ground floor from a coin, so the card priced
+     one building and the plan built another. A project with no kind (an older save) keeps its drawn mix. */
+  const fixedKind = project.buildKind === 'apartments' || project.buildKind === 'mixed';
+  if (fixedKind) { groundCommercial = project.buildKind === 'mixed' && isEgypt && floors >= 2; groundKind = 'shop'; }
 
   /* units are spread over every floor the building has, and the top floor keeps at most two of them: a walk-up
      has one big top unit and at most one other, not a stack of three */
@@ -591,6 +623,40 @@ export function supermarketValuation({ district = null, city = null, sizeSqm = 6
   };
 }
 
+/* v500 — ONE VALUATION FOR A MIXED BUILDING, BEFORE AND AFTER IT IS BUILT. "Shops below, flats above" earns the shop sale
+   on its ground floor and the flat ask above it. The card used to price every floor at the flat ask while the finished
+   building sold its shops at the city shop sale, so the card said 23% and the building sold at 3.6 times its cost. This
+   runs the real plan (same units, same kinds, same sale prices startProject hands over) and takes the margin on what the
+   whole building sells for, so the card, the building and the refusal read one number. */
+export function buildingValuation({ district = null, city = null, sizeSqm = STANDARD_PLOT.sizeSqm, floors = 5, country = 'egy', era = 2026, landPerPlotSqm = null, landCost = null, buildKind = 'mixed' }) {
+  const cityName = city || cityForDistrict(district, country, era) || null;
+  const market = getMarket(country, era, cityName);
+  if (!market) return null;
+  const unitSizeSqm = unitSizeFor(cityName, 'apartment', market);
+  const buildArea = sizeSqm * floors;
+  const unitsPlanned = Math.max(1, Math.floor((buildArea * NET_TO_GROSS) / unitSizeSqm));
+  const units = planUnits({ unitsPlanned, floors, unitSizeSqm, buildKind, district, city: cityName, country, era, mixSeed: 1, buildArea }, market);
+  if (units.some(u => !(Number(u.salePrice) > 0))) return null;
+  const saleValue = units.reduce((n, u) => n + (Number(u.salePrice) || 0), 0);
+  const netArea = units.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0);
+  const build = buildCostForKind(district, sizeSqm, floors, buildKind, country, era);
+  const land = landCost != null ? Number(landCost) : (Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) * sizeSqm : (landFor(district, country, era)?.perPlotSqm || 0) * sizeSqm);
+  if (!(build > 0) || !(land > 0)) return null;
+  const soft = saleValue * MARGIN_ASSUMPTIONS.softPctOfRevenue;
+  const finance = (land + build * MARGIN_ASSUMPTIONS.financeShareOfBuild) * (MARGIN_ASSUMPTIONS.financeRatePct / 100) * (MARGIN_ASSUMPTIONS.months / 12);
+  const totalCost = build + land + soft + finance;
+  const shops = units.filter(u => u.kind === 'shop');
+  const shopSale = shops.reduce((n, u) => n + u.salePrice, 0);
+  const shopArea = shops.reduce((n, u) => n + u.sizeSqm, 0);
+  return {
+    units, saleValue: Math.round(saleValue), netArea, build: Math.round(build), land: Math.round(land), soft: Math.round(soft), finance: Math.round(finance), totalCost: Math.round(totalCost),
+    marginPct: Math.round(((saleValue - totalCost) / saleValue) * 1000) / 10,
+    shops: shops.length, flats: units.filter(u => u.kind === 'flat').length,
+    shopPerSqm: shopArea > 0 ? Math.round(shopSale / shopArea) : null,
+    flatPerSqm: (netArea - shopArea) > 0 ? Math.round((saleValue - shopSale) / (netArea - shopArea)) : null
+  };
+}
+
 /* A project is named for its district plus a development name, the way a block is actually named, and no two
    buildings in one district share a name. The player can rename it. */
 export const DEVELOPMENT_NAMES = [
@@ -598,8 +664,8 @@ export const DEVELOPMENT_NAMES = [
   'El Rehab Court', 'Noor Gardens', 'Al Masah', 'El Shorouk', 'Gardenia'
 ];
 
-function projectName(S, cityLabel, district, seed) {
-  const place = district || cityLabel || 'City';
+function projectName(S, cityName, district, seed) {
+  const place = district || cityLabel(cityName) || 'City';
   const taken = new Set((S.propertyDev.projects || []).map(p => p.name));
   const pick = rng(seed);
   const order = DEVELOPMENT_NAMES.map((n, i) => ({ n, k: pick() + i * 1e-9 })).sort((a, b) => a.k - b.k).map(x => x.n);
@@ -740,7 +806,10 @@ export function advancePropertyDevelopment(S) {
           commercial: u.commercial, sizeSqm: u.sizeSqm,
           shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
           monthlyRent: unitRentNow(S, u), salePrice: unitSaleNow(S, u),
-          rented: false, sold: false, moneyYear: p.era || S.year || 2026
+          rented: false, sold: false,
+          /* the rent and the sale above were scaled from the sheet's year to the year being played, so they are stored in
+             THIS year's money. Stamping the plot's year on them made every reader scale them a second time. */
+          moneyYear: S.year || p.era || 2026
         });
       }
       finished.push(p);

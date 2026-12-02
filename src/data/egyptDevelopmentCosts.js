@@ -104,17 +104,18 @@ export const LAND_ROWS = [
   "use": "residential"
  },
  {
-  "place": "New Cairo / Fifth Settlement",
+  "place": "New Cairo / Fifth Settlement, building plots",
   "district": null,
-  "low": 9650,
-  "high": 21850,
+  "low": 16282,
+  "median": 20176,
+  "high": 33684,
   "unit": "EGP/m2",
   "priceType": "asking",
-  "source": "pricesworld.net",
-  "date": "2025-08",
-  "url": "https://www.pricesworld.net/سعر-متر-الأرض",
-  "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet.",
+  "source": "aqarmap.com.eg listings, propertyfinder.eg listing 124587914",
+  "date": "live 2026-12-02",
+  "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/new-cairo/",
+  "listings": 18,
+  "note": "18 building-plot listings, 425 to 1,010 m2, in the 1st to 7th districts, Orchid and north Beit Al Watan. Seventeen read off the Aqarmap New Cairo page, one off Propertyfinder. Left out: a 1,564 m2 plot on the Mostafa Kamel axis at 86,317 (commercial corner) and a 726 m2 plot at 7,231 that Aqarmap lists twice, once at 17,493, so the cheaper one is not a full price. Median 20,176. Replaces the 2025 pricesworld article row (9,650 to 21,850), which was a city article figure, not a listing.",
   "use": "residential"
  },
  {
@@ -146,48 +147,6 @@ export const LAND_ROWS = [
   "use": "residential"
  },
  {
-  "place": "Heliopolis",
-  "district": null,
-  "low": 9050,
-  "high": 66450,
-  "unit": "EGP/m2",
-  "priceType": "asking",
-  "source": "pricesworld.net",
-  "date": "2025-08",
-  "url": "https://www.pricesworld.net/سعر-متر-الأرض",
-  "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. On 2 Dec 2026 Aqarmap listings in this district ask several times this figure, so the listing row beside it is the price a buyer meets.",
-  "use": "residential"
- },
- {
-  "place": "Nasr City",
-  "district": null,
-  "low": 9200,
-  "high": 42450,
-  "unit": "EGP/m2",
-  "priceType": "asking",
-  "source": "pricesworld.net",
-  "date": "2025-08",
-  "url": "https://www.pricesworld.net/سعر-متر-الأرض",
-  "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. On 2 Dec 2026 Aqarmap listings in this district ask several times this figure, so the listing row beside it is the price a buyer meets.",
-  "use": "residential"
- },
- {
-  "place": "Maadi",
-  "district": null,
-  "low": 11750,
-  "high": 52000,
-  "unit": "EGP/m2",
-  "priceType": "asking",
-  "source": "pricesworld.net",
-  "date": "2025-08",
-  "url": "https://www.pricesworld.net/سعر-متر-الأرض",
-  "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. On 2 Dec 2026 Aqarmap listings in this district ask several times this figure, so the listing row beside it is the price a buyer meets.",
-  "use": "residential"
- },
- {
   "place": "Obour",
   "district": null,
   "low": 7200,
@@ -212,21 +171,7 @@ export const LAND_ROWS = [
   "date": "2025-08",
   "url": "https://www.pricesworld.net/سعر-متر-الأرض",
   "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet.",
-  "use": "residential"
- },
- {
-  "place": "Mohandessin",
-  "district": null,
-  "low": 10800,
-  "high": 10800,
-  "unit": "EGP/m2",
-  "priceType": "asking",
-  "source": "pricesworld.net",
-  "date": "2025-08",
-  "url": "https://www.pricesworld.net/سعر-متر-الأرض",
-  "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. On 2 Dec 2026 Aqarmap listings in this district ask several times this figure, so the listing row beside it is the price a buyer meets.",
+  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. Kept refused on purpose: flats there ask 83,333 a m2 (Oct 2026, on-wan.com) against this one article land figure, which prints 53% and is above the ceiling. Listings on beldo and MLS ask well above this land figure (a 720 m2 plot at 125,000,000 on a main street in April 2025 is 173,611 a m2), so the 53% is a pairing of an old land price with a current sale price, not a deal. No dated Zamalek land listing set was found to replace it.",
   "use": "residential"
  },
  {
@@ -431,6 +376,7 @@ export const LAND_ROWS = [
   "place": "Cairo, Nasr City (ordinary streets)",
   "district": "Nasr City",
   "low": 34129,
+  "median": 84033,
   "high": 319444,
   "unit": "EGP/m2",
   "priceType": "asking",
@@ -438,13 +384,14 @@ export const LAND_ROWS = [
   "date": "live 2026-12-02",
   "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/nasr-city/",
   "listings": 9,
-  "note": "Nine building-plot listings on the Aqarmap Nasr City page (308 to 736 m2). Left out: an 800 m2 plot at 1,612 in the Shorouk-side Mokatelin Ramadan association, and a 142,800 m2 34-feddan block at 28,000, neither a building plot a company buys here. Median of the 9 is 84,033; low is the cheapest of them, which is what the plot screen buys at.",
+  "note": "Nine building-plot listings on the Aqarmap Nasr City page (308 to 736 m2). Left out: an 800 m2 plot at 1,612 in the Shorouk-side Mokatelin Ramadan association, and a 142,800 m2 34-feddan block at 28,000, neither a building plot a company buys here. The plot screen prices at the median, 84,033; the cheapest of them is 34,129.",
   "use": "residential"
  },
  {
   "place": "Cairo, Heliopolis (ordinary streets)",
   "district": "Heliopolis",
   "low": 49800,
+  "median": 71136,
   "high": 96385,
   "unit": "EGP/m2",
   "priceType": "asking",
@@ -452,13 +399,14 @@ export const LAND_ROWS = [
   "date": "live 2026-12-02",
   "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/heliopolis/",
   "listings": 6,
-  "note": "Six priced building-plot listings read off the Aqarmap Heliopolis page (367 to 1,380 m2); the page counts 13. Median of the 6 is 71,136; low is the cheapest of them, which is what the plot screen buys at.",
+  "note": "Six priced building-plot listings read off the Aqarmap Heliopolis page (367 to 1,380 m2); the page counts 13. The plot screen prices at the median, 71,136; the cheapest of them is 49,800.",
   "use": "residential"
  },
  {
   "place": "Cairo, Mohandessin (ordinary streets)",
   "district": "Mohandessin",
   "low": 65972,
+  "median": 82352,
   "high": 150000,
   "unit": "EGP/m2",
   "priceType": "asking",
@@ -466,13 +414,14 @@ export const LAND_ROWS = [
   "date": "live 2026-12-02",
   "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/el-mohandesen/",
   "listings": 5,
-  "note": "Five priced building-plot listings read off the Aqarmap Mohandessin page (385 to 600 m2); the page counts 7. Median of the 5 is 82,352; low is the cheapest of them, which is what the plot screen buys at.",
+  "note": "Five priced building-plot listings read off the Aqarmap Mohandessin page (385 to 600 m2); the page counts 7. The plot screen prices at the median, 82,352; the cheapest of them is 65,972.",
   "use": "residential"
  },
  {
   "place": "Cairo, Maadi (building plots)",
   "district": "Maadi",
   "low": 66037,
+  "median": 108018,
   "high": 150000,
   "unit": "EGP/m2",
   "priceType": "asking",
@@ -480,12 +429,28 @@ export const LAND_ROWS = [
   "date": "live 2026-12-02",
   "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/el-maadi/",
   "listings": 2,
-  "note": "Two building-plot listings on the Aqarmap Maadi page, a 742 m2 commercial corner on Street 9 at 66,037 and one at 150,000. Left out: a 7,352 m2 riverside block in Lower Maadi. Median of the 2 is 108,018; low is the cheapest of them, which is what the plot screen buys at.",
+  "note": "Two building-plot listings on the Aqarmap Maadi page, a 742 m2 commercial corner on Street 9 at 66,037 and one at 150,000. Left out: a 7,352 m2 riverside block in Lower Maadi. The plot screen prices at the median, 108,018; the cheapest of them is 66,037.",
   "use": "residential"
  }
 ];
 
 export const REJECTED_ROWS = [
+ {
+  "place": "Cairo, Nasr City (pricesworld article, Aug 2025)",
+  "why": "a 2025 article figure for flats land, several times below what 2 Dec 2026 Aqarmap listings ask in the district; replaced by the listing row"
+ },
+ {
+  "place": "Cairo, Maadi (pricesworld article, Aug 2025)",
+  "why": "a 2025 article figure for flats land, several times below what 2 Dec 2026 Aqarmap listings ask in the district; replaced by the listing row"
+ },
+ {
+  "place": "Cairo, Heliopolis (pricesworld article, Aug 2025)",
+  "why": "a 2025 article figure for flats land, several times below what 2 Dec 2026 Aqarmap listings ask in the district; replaced by the listing row"
+ },
+ {
+  "place": "Cairo, Mohandessin (pricesworld article, Aug 2025)",
+  "why": "a 2025 article figure for flats land, several times below what 2 Dec 2026 Aqarmap listings ask in the district; replaced by the listing row"
+ },
  {
   "place": "Cairo super-regional malls (market-wide)",
   "why": "no rent in the row; the direction figures stand in its place"
@@ -1485,6 +1450,10 @@ const sortDate = (r) => {
 
 /* The widest sample wins. A single listing is a data point, not a district price, so a district with a two-listing
    ordinary row and a one-listing villa-street row prices at the ordinary row and shows the premium one beside it. */
+/* The price a plot is bought at: the median of the row's listings where the row carries one, else its only price. The
+   cheapest listing is one plot, not the district, so it is shown as the low end and never charged. */
+export const landPriceOf = (r) => (r && r.median != null ? r.median : r && r.low);
+
 export function bestLandRow(name) {
   const rows = landRowsForDistrict(name).filter(r => r.use === 'residential');
   if (!rows.length) return null;
@@ -1506,8 +1475,8 @@ export function landChoices() {
   const key = (r) => r.district || String(r.place).split(',')[0].trim();
   const names = [...new Set(LAND_ROWS.filter(r => r.use === 'residential').map(key))];
   return names.map(n => bestLandRow(n)).filter(Boolean)
-    .sort((a, b) => a.low - b.low)
-    .map(r => ({ place: r.place, district: r.district, perPlotSqm: r.low, high: r.high, listings: r.listings, basis: r.priceType, source: r.source, date: r.date }));
+    .sort((a, b) => landPriceOf(a) - landPriceOf(b))
+    .map(r => ({ place: r.place, district: r.district, perPlotSqm: landPriceOf(r), low: r.low, high: r.high, listings: r.listings, basis: (r.median != null && (r.listings || 0) > 1) ? 'asking, median of ' + r.listings + ' listings' : r.priceType, source: r.source, date: r.date }));
 }
 
 /* Sale prices, split by what they measure. A project average covers compounds and new launches, and using it as the
@@ -1558,7 +1527,7 @@ export function marginForDistrict(name, floors, grade = 'mid', salePerSqm = null
   const land = bestLandRow(name);
   const n = Number(floors);
   if (!sale || !land || !(n > 0)) return null;
-  const landPerBuildable = land.low / n;
+  const landPerBuildable = landPriceOf(land) / n;
   const revenuePerGross = sale.perSqm * MARGIN_ASSUMPTIONS.netToGross;
   const hardCost = build.perSqm + landPerBuildable;
   const soft = revenuePerGross * MARGIN_ASSUMPTIONS.softPctOfRevenue;

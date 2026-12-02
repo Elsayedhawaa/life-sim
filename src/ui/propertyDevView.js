@@ -3,7 +3,7 @@
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
-import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow } from '../systems/propertyDev.js';
+import { ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
@@ -129,16 +129,16 @@ export function renderDevelopSubtabHtml(S) {
       const l = landFor(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year);
       return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
     }).join('');
-    buy = `<div class="card"><h3>Buy a plot in ${esc(city)}</h3>
+    buy = `<div class="card"><h3>Buy a plot in ${esc(cityLabel(city))}</h3>
         <p class="muted">Land is priced by district from the sourced sheet, in ${esc(S.year)} money: the sheet's 2026 asking prices scaled by the same general price index that sets every other price in this year.</p>
         ${cheap ? `<ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>` : ''}
         <p class="muted">The plot list and the build choice are on the Land and builds card in your construction company, where a plot is bought and built on in one place.</p>
       </div>`;
   } else if (market && !construction) {
-    buy = `<div class="card"><h3>Build in ${esc(city)}</h3><p class="muted">No construction cost for ${esc(city)} yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.</p></div>`;
+    buy = `<div class="card"><h3>Build in ${esc(cityLabel(city))}</h3><p class="muted">No construction cost for ${esc(cityLabel(city))} yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.</p></div>`;
   } else if (market) {
     buy = `<div class="card">
-        <h3>Buy a plot in ${esc(city)}</h3>
+        <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
         <p class="muted">Land is charged per plot sqm, once, whatever is built on it: at ${money(S, landPricePerSqm(market))} a plot sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
@@ -166,7 +166,7 @@ export function renderDevelopSubtabHtml(S) {
       }).join('');
       return `<div style="margin-bottom:8px">
         <div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} floors in ${esc(p.city || city)} · paid ${money(S, p.landCost)}</span>
+          <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} floors in ${esc(cityLabel(p.city || city))} · paid ${money(S, p.landCost)}</span>
           <button class="btn btn-sm ${builders.length ? '' : 'btn-primary'}" data-action="dev-start" data-id="${esc(p.id)}">Build with a contractor</button>
         </div>
         ${options}
@@ -179,7 +179,7 @@ export function renderDevelopSubtabHtml(S) {
       const pct = Math.round(((p.totalMonths - p.monthsLeft) / p.totalMonths) * 100);
       const stall = p.stalled ? `<p style="color:var(--warn-ink,#B67D1E)">Stalled: ${esc(p.stalled.reason)}. Amount due ${money(S, p.stalled.amountDue)}, short ${money(S, p.stalled.shortfall)}. The build waits until the cash is there.</p>` : '';
       return `<div style="margin-bottom:10px">
-        <div style="display:flex;justify-content:space-between"><strong>${esc(p.name || 'Apartment block, ' + (p.city || city))}</strong><span>${pct}%</span></div>
+        <div style="display:flex;justify-content:space-between"><strong>${esc(p.name || 'Apartment block, ' + cityLabel(p.city || city))}</strong><span>${pct}%</span></div>
         <div style="display:flex;gap:6px;align-items:center;margin:4px 0">
           <input type="text" id="dev-name-${esc(p.id)}" value="${esc(p.name || '')}" maxlength="60" style="flex:1;min-width:0" aria-label="Project name">
           <button class="btn btn-sm" data-action="dev-rename-project" data-id="${esc(p.id)}">Rename</button>
@@ -329,7 +329,7 @@ export function renderDevelopSubtabHtml(S) {
   return `
     <div class="card">
       <h3>Develop</h3>
-      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. Land and prices are the sourced figures for ${esc(city)} in ${esc(S.year)}.</p>
+      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. Land and prices are the sourced figures for ${esc(cityLabel(city))} in ${esc(S.year)}.</p>
     </div>
     ${buy}${plotList}${buildingList}${unitList}
     ${!plots.length && !building.length && !units.length ? '<div class="card"><p class="muted">Nothing built yet. Buy a plot above to start.</p></div>' : ''}

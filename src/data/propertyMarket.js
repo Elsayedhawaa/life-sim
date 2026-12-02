@@ -12,7 +12,7 @@ import { COUNTRIES } from './countries.js';
 import { eraLocalCost } from './economy.js';
 
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
-import { LAND_ROWS, RETAIL_RENT_ROWS, MALL_RENT, MALL_DIRECTION, MALL_SALE, BUILD_GRADES, bestLandRow, premiumLandRows, landChoices, ordinarySaleFor, marginForDistrict, apartmentsAllowed, buildCostForGrade } from './egyptDevelopmentCosts.js';
+import { LAND_ROWS, RETAIL_RENT_ROWS, MALL_RENT, MALL_DIRECTION, MALL_SALE, BUILD_GRADES, bestLandRow, landPriceOf, premiumLandRows, landChoices, ordinarySaleFor, marginForDistrict, apartmentsAllowed, buildCostForGrade } from './egyptDevelopmentCosts.js';
 
 export const UNIT_TYPES = [
   { id: 'apartment', label: 'Apartment', sizeSqm: 120 },
@@ -309,10 +309,11 @@ export function landFor(districtName, country = 'egy', era = 2026) {
   const row = bestLandRow(districtName);
   if (!row) return null;
   const f = eraFactor(country, era);
-  const others = premiumLandRows(districtName).map(r => ({ perPlotSqm: Math.round(r.low * f), anchorPerPlotSqm: r.low, high: Math.round(r.high * f), use: r.use, listings: r.listings, place: r.place, basis: r.priceType, source: r.source, date: r.date }));
+  const basisOf = r => (r.median != null && (r.listings || 0) > 1) ? 'asking, median of ' + r.listings + ' listings' : r.priceType;
+  const others = premiumLandRows(districtName).map(r => ({ perPlotSqm: Math.round(landPriceOf(r) * f), anchorPerPlotSqm: landPriceOf(r), high: Math.round(r.high * f), use: r.use, listings: r.listings, place: r.place, basis: basisOf(r), source: r.source, date: r.date }));
   return {
-    perPlotSqm: Math.round(row.low * f), anchorPerPlotSqm: row.low, high: Math.round(row.high * f), per: 'plot_sqm',
-    basis: row.priceType, source: row.source, date: row.date, era, indexRatio: f,
+    perPlotSqm: Math.round(landPriceOf(row) * f), anchorPerPlotSqm: landPriceOf(row), lowestPerPlotSqm: Math.round(row.low * f), high: Math.round(row.high * f), per: 'plot_sqm',
+    basis: basisOf(row), source: row.source, date: row.date, era, indexRatio: f,
     indexNote: f === 1 ? null : 'the sheet is a 2026 asking price, scaled to this year by the general price index',
     place: row.place, listings: row.listings, tier: row.tier || 'ordinary', otherRows: others
   };

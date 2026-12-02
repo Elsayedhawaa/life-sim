@@ -80,7 +80,7 @@ ok(yieldFor('egy', 2026, 'Downtown Cairo') === null, 'an unassigned district mus
 /* 7. land is per PLOT sqm from the sourced sheet: floors must never multiply it again */
 const land = landFor('New Cairo');
 ok(land && land.per === 'plot_sqm', 'land must state that it is per plot sqm');
-ok(land.basis === 'asking', 'land rows are asking prices and must say so');
+ok(String(land.basis).startsWith('asking'), 'land rows are asking prices and must say so');
 ok(typeof land.source === 'string' && land.source.length > 2, 'a land row must carry its source');
 ok(typeof land.date === 'string' && land.date.length >= 4, 'a land row must carry its date');
 const p600 = plotPriceFor('New Cairo', 600);
