@@ -18,7 +18,9 @@ import { supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } f
 import { levelForArea, postsForLevel } from '../data/supermarket.js';
 import { adsMonth, AD_LEVELS } from '../data/supermarketAds.js';
 import { onlineMonth, onlineShareFor, ONLINE_APP } from '../data/supermarketOnline.js';
-import { wageFactor } from '../data/economy.js';
+import { wageFactor, usdRate } from '../data/economy.js';
+import { SCO_LANE, SCO_FROM_LEVEL, scoMonth } from '../data/supermarketSco.js';
+import { ONLINE_BASKET } from '../data/supermarketOnline.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
 
 export function supermarketBusiness(unit) {
@@ -129,6 +131,7 @@ export function settleSupermarketMonth(S, unit, biz) {
   /* the online month runs on the cash in hand before the floor's own month is credited: a bike is bought with money he has */
   settleOnlineMonth(S, unit, biz, cov);
   settleAdsMonth(S, unit, biz, cov);
+  settleScoMonth(S, unit, biz, cov);
   if (tradingMonthly !== 0) walletMove(S, tradingMonthly, `${biz.name}: what the floor made after wages and the rent you gave up`, 'business');
   recordJournal(S, `${biz.name} made ${tradingMonthly} this month after wages and the rent it gave up. ${biz.lastMonth.coverage}.`, 'career');
   return biz.lastMonth;
@@ -240,4 +243,57 @@ export function setAdsLevel(S, unit, levelId) {
   biz.ads = { ...(biz.ads || {}), levelId };
   const m = adsProjection(S, unit, biz, levelId);
   return { ok: true, msg: levelId === 'off' ? 'Advertising is off. No spend, no lift.' : `Advertising set to ${m.level.label.toLowerCase()}: the spend is taken each month and the lift, modelled, lasts only while it runs.` };
+}
+
+
+/* v503 — self-checkout lanes. A lane replaces a manned till; one attendant (a cashier post) watches four. The lane price
+   is a modelled conversion, the loss is the sourced per-transaction loss, and the wage saving shows only where the rota's
+   wages exceed the sourced margin, because that margin already pays the operator's wages. */
+export function scoLanePrice(S, unit) {
+  const country = unit?.country || S.country || 'egy';
+  return Math.round(SCO_LANE.usd * usdRate(country, 2026) * onlineMoneyFactor(S, unit));
+}
+export function scoProjection(S, unit, biz, lanes) {
+  const cov = supermarketCoverage(biz);
+  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: 0, tradingShare: cov.tradingShare });
+  const f = onlineMoneyFactor(S, unit);
+  const country = unit?.country || S.country || 'egy';
+  return scoMonth({ turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare, tillsTotal: cov.tillsTotal, lanes: lanes == null ? (biz.sco?.lanes || 0) : lanes, basket: ONLINE_BASKET.value * f, egpPerEur: usdRate(country, 2026) / usdRate('deu', 2026) * f });
+}
+export function addScoLane(S, unit) {
+  const biz = supermarketBusiness(unit);
+  if (!biz) return { ok: false, msg: 'You do not run this floor.' };
+  if ((unit.country || S.country) !== 'egy') return { ok: false, msg: 'The lane price is converted at the Egyptian rate, so there are no self-checkout lanes for this country yet.' };
+  const level = Number(biz.level) || levelForArea(biz.floorSqm);
+  if (level < SCO_FROM_LEVEL) return { ok: false, msg: `A ${biz.floorSqm} m² floor is too small for self-checkout: it opens at the large supermarket rung, 1,500 m². That is a design choice.` };
+  const cov = supermarketCoverage(biz);
+  const lanes = biz.sco?.lanes || 0;
+  if (lanes >= cov.tillsTotal - 1) return { ok: false, msg: `The floor has ${cov.tillsTotal} tills and keeps one manned, so ${lanes} lanes is the most.` };
+  const cost = scoLanePrice(S, unit);
+  if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for a self-checkout lane: it costs ${cost.toLocaleString('en-US')} and you hold ${Math.round(Number(S.money.cash) || 0).toLocaleString('en-US')}.` };
+  walletMove(S, -cost, `${biz.name}: self-checkout lane ${lanes + 1}`, 'business');
+  biz.sco = { lanes: lanes + 1, paid: (biz.sco?.paid || 0) + cost };
+  recordJournal(S, `${biz.name} put in self-checkout lane ${lanes + 1} for ${cost}.`, 'career');
+  return { ok: true, msg: `Lane ${lanes + 1} is in for ${cost.toLocaleString('en-US')}. One attendant watches four lanes, so the cashier posts drop; the rota on the card has changed.`, cost };
+}
+export function settleScoMonth(S, unit, biz, cov) {
+  if (!biz.sco || !biz.sco.lanes) return null;
+  const m = scoProjection(S, unit, biz);
+  const loss = Math.round(m.loss);
+  if (loss > 0) walletMove(S, -loss, `${biz.name}: losses at the self-checkout lanes`, 'business');
+  biz.sco.last = { year: S.year, month: S.month, loss, tx: Math.round(m.tx) };
+  return biz.sco.last;
+}
+
+/* What one more lane does to the floor's month, in cash: the trading the extra cashier cover brings (a floor short of
+   cashiers opens more of itself), less the lane's losses. Read from the same coverage the settlement uses. */
+export function scoMonthDelta(S, unit, biz, lanes) {
+  const wages = totalStaffWages(biz);
+  const monthFor = n => {
+    const b = { ...biz, sco: { lanes: n } };
+    const cov = supermarketCoverage(b);
+    const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: wages, tradingShare: cov.tradingShare });
+    return run.afterWages - scoProjection(S, unit, b, n).loss;
+  };
+  return monthFor(lanes) - monthFor(lanes - 1);
 }
