@@ -660,7 +660,7 @@ if (typeof document !== 'undefined') {
       const df = document.getElementById('dev-district-facts');
       { const dvq = district ? developDistrictQuote(S, district, size, floors) : null;
         const dd = document.getElementById('dev-derivation'); if (dd) dd.innerHTML = devDerivationHtml(S, district, size, floors);
-        if (df && district) df.innerHTML = (dvq && dvq.blocker) ? '' : districtFactsHtml(S, district, size, 'land'); }
+        if (df && district) df.innerHTML = (dvq && dvq.blocker) ? '' : districtFactsHtml(S, district, size, 'land', null, 'Supermarket floor in ' + district); }
       const bb = document.getElementById('dev-buy-btn');
       if (bb && district) { const dqq = developDistrictQuote(S, district, size, floors); bb.disabled = !!(dqq && dqq.blocker); const bl = document.getElementById('dev-build-line'); if (bl) bl.style.display = (dqq && dqq.blocker) ? 'none' : ''; }
       return;

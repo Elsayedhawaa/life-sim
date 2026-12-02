@@ -401,7 +401,7 @@ export function marginDerivation(m, sizeSqm, floors) {
   }
   const cost = build + land + soft + finance, profit = revenue - cost;
   const marginPct = revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : null;
-  return { size, floors: n, gross, units, sellable, revenue, salePerSqm: Math.round(m.salePerSqm), build, buildPerSqm: Math.round(m.buildPerSqm), land, landPerPlotSqm: Math.round(m.landPerPlotSqm), soft, finance, cost, profit, marginPct,
+  return { size, floors: n, gross, units, sellable, maxSellable: Math.round(gross * MARGIN_ASSUMPTIONS.netToGross), avgFlat: units ? Math.round(sellable / units) : null, revenue, salePerSqm: Math.round(m.salePerSqm), build, buildPerSqm: Math.round(m.buildPerSqm), land, landPerPlotSqm: Math.round(m.landPerPlotSqm), soft, finance, cost, profit, marginPct,
     softPct: Math.round(MARGIN_ASSUMPTIONS.softPctOfRevenue * 100), netPct: Math.round(MARGIN_ASSUMPTIONS.netToGross * 100), financeRatePct: MARGIN_ASSUMPTIONS.financeRatePct, financeMonths: MARGIN_ASSUMPTIONS.months, financeBuildPct: Math.round(MARGIN_ASSUMPTIONS.financeShareOfBuild * 100) };
 }
 

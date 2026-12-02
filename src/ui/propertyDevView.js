@@ -244,7 +244,7 @@ export function devDerivationHtml(S, district, size, floors) {
   if (!x) return '';
   const n = v => Math.round(v).toLocaleString('en-US');
   return `<details class="why" data-panel="dev-derivation"><summary class="muted">How the margin is worked out</summary>
-    <p class="muted" style="margin:2px 0"><strong>Sellable</strong> ${n(x.sellable)} m²${x.units ? ' in ' + x.units + ' whole flats' : ''}: ${n(x.size)} m² × ${x.floors} floor${x.floors === 1 ? '' : 's'} × ${x.netPct}% that can be sold. The same for every district.</p>
+    <p class="muted" style="margin:2px 0"><strong>Sellable</strong> ${x.units ? n(x.sellable) + ' m² in ' + x.units + ' whole flats of ' + n(x.avgFlat) + ' m² on average. Up to ' + n(x.maxSellable) + ' m² can be sold (' + n(x.size) + ' m² × ' + x.floors + ' floor' + (x.floors === 1 ? '' : 's') + ' × ' + x.netPct + '%), and that fits ' + x.units + ' whole flats.' : n(x.sellable) + ' m²: ' + n(x.size) + ' m² × ' + x.floors + ' floor' + (x.floors === 1 ? '' : 's') + ' × ' + x.netPct + '% that can be sold.'} The same for every district.</p>
     <p class="muted" style="margin:2px 0"><strong>Revenue</strong> ${esc(money(S, x.revenue))}: ${n(x.sellable)} m² at the district's price of ${esc(money(S, x.salePerSqm))} a m², each flat priced a little either side of it by its size.</p>
     <p class="muted" style="margin:2px 0"><strong>Build</strong> ${esc(money(S, x.build))}: ${n(x.gross)} m² at ${esc(money(S, x.buildPerSqm))} a m².</p>
     <p class="muted" style="margin:2px 0"><strong>Land</strong> ${esc(money(S, x.land))}: ${n(x.size)} m² at ${esc(money(S, x.landPerPlotSqm))} a plot m².</p>
@@ -253,7 +253,7 @@ export function devDerivationHtml(S, district, size, floors) {
     <p class="muted" style="margin:2px 0"><strong>Total cost</strong> ${esc(money(S, x.cost))}. <strong>Profit</strong> ${esc(money(S, x.profit))}. <strong>Margin</strong> ${x.marginPct}%: profit divided by revenue.</p>
   </details>`;
 }
-export function districtFactsHtml(S, district, floorSqm, tag, ownRentPerSqm = null) {
+export function districtFactsHtml(S, district, floorSqm, tag, ownRentPerSqm = null, lead = null) {
   const f = districtFacts(S, district, floorSqm);
   if (!f.ok) return `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}">${esc(f.refusal)}</p>`;
   const d = f.demand;
@@ -265,7 +265,7 @@ export function districtFactsHtml(S, district, floorSqm, tag, ownRentPerSqm = nu
   const own = Number(ownRentPerSqm) || 0;
   const oldBasis = own > 0 && f.shopRentPerSqm > 0 && Math.abs(own - f.shopRentPerSqm) / f.shopRentPerSqm > 0.05
     ? `<p class="muted" style="margin:2px 0" data-rent-basis="1">This floor lets at ${money(S, Math.round(own))} a m² a month, not the district's ${money(S, f.shopRentPerSqm)}: it was built on an earlier rent basis, and a new floor in this district would let at the district's figure.</p>` : '';
-  return oldBasis + `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}"><strong>${esc(f.district)}:</strong> <span data-df="people">${n0(f.people)}</span> people, <span data-df="spend">${n0(f.spendPerHead)}</span> a head a year on food, <span data-df="rival">${n0(f.rivalSqm)}</span> m² of rival supermarket, so a <span data-df="floor">${n0(f.floorSqm)}</span> m² floor wins <span data-df="share">${(f.share * 100).toFixed(1)}%</span>.</p>
+  return oldBasis + `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}"><strong>${esc(lead || f.district)}:</strong> <span data-df="people">${n0(f.people)}</span> people, <span data-df="spend">${n0(f.spendPerHead)}</span> a head a year on food, <span data-df="rival">${n0(f.rivalSqm)}</span> m² of rival supermarket, so a <span data-df="floor">${n0(f.floorSqm)}</span> m² floor wins <span data-df="share">${(f.share * 100).toFixed(1)}%</span>.</p>
     <details class="why" data-panel="dist-${esc(tag)}"><summary class="muted">Where the district figures come from</summary>
       <p class="muted" style="margin:2px 0"><strong>People</strong> ${n0(f.census)} at the census (${esc(d.row.unit)}; ${esc(d.popBasis)}), <a href="${esc(d.row.url)}" target="_blank" rel="noopener">source</a>, projected to ${esc(String(d.year))}: an estimate.</p>
       <p class="muted" style="margin:2px 0"><strong>Spend a head</strong> ${esc(HIECS.edition)}, one national figure. No Cairo or Alexandria split of food spend, and no district one, is published in the open survey tables, so none is used and a district figure is refused.</p>
@@ -468,7 +468,7 @@ export function renderDevelopSubtabHtml(S) {
         <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²' + (d.cityFallback ? ' (' + esc(String(d.cityName)) + ' median)' : '')}</option>`; }).join('')}</select></label>
         <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
         <div id="dev-derivation">${devDerivationHtml(S, pickD.district, size, floors)}</div>
-        <div id="dev-district-facts">${dq && dq.blocker ? '' : districtFactsHtml(S, pickD.district, size, 'land')}</div>
+        <div id="dev-district-facts">${dq && dq.blocker ? '' : districtFactsHtml(S, pickD.district, size, 'land', null, 'Supermarket floor in ' + pickD.district)}</div>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
