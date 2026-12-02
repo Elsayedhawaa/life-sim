@@ -11,6 +11,7 @@ import{licenceNumberFor,renderVehicleRegistrationHtml,birthDateText}from'./carDo
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import{isTrimRow,variantsForBase}from'../data/carVariants.js';
+import{egyListPriceFor,egyModelLabel}from'../data/egyCarListPrices.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -6280,20 +6281,23 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       </div>
 
       ${filtered.slice(0, 26).map(car => {
-        const dutyMult = (S.country === 'egy' && !car.ev && ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) ? 1.75 : 1.0;
-        const pLocal = Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult * dutyMult, 'usa', S.country, S.year));
+        /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
+           so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
+        const egyListed = S.country === 'egy' ? egyListPriceFor(car.brandName, car.model) : null;
+        const pLocal = egyListed ? Math.round(egyListed.egp) : Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult, 'usa', S.country, S.year));
         const down25 = Math.round(pLocal * 0.25);
         return `
           <div class="item-row">
             <div class="car-row-flex">
               <div class="item-row-main">
-              <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
-              <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${dutyMult > 1 ? ' · [Customs Tariff]' : ''}</span>
+              <strong>${esc(car.brandName)} ${esc(S.country === 'egy' ? egyModelLabel(car.brandName, car.model) : car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
+              <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${S.country === 'egy' ? (egyListed ? ' · Egyptian list price' : ' · converted price, not an Egyptian list price') : ''}</span>
               ${(() => {
                 const vs = variantsForBase(car.id);
                 if (!vs.length) return '';
                 return `<span class="muted">Also sold as: ${vs.map(v => {
-                  const vLocal = Math.round(convertCurrency(v.priceUsd2026 * dutyMult, 'usa', S.country, S.year));
+                  const vListed = S.country === 'egy' ? egyListPriceFor(car.brandName, v.row.model) : null;
+                  const vLocal = vListed ? Math.round(vListed.egp) : Math.round(convertCurrency(v.priceUsd2026, 'usa', S.country, S.year));
                   return `${esc(v.label)} <strong class="mono">${esc(formatMoney(vLocal, S.country, true))}</strong> <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= vLocal) ? '' : 'disabled'}>Buy</button>${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
                 }).join(' · ')}</span>`;
               })()}
