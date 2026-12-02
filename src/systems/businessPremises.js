@@ -588,7 +588,8 @@ function districtDemandHtml(S, biz) {
   const d = shopDemand({ typeId: t, district: biz.premises && biz.premises.district, year: S.year, country: biz.country || S.country });
   if (d.kind === 'refused') return `<p class="muted" style="margin:4px 0"><strong>On the general business chain, no district figure.</strong> ${esc(d.refusal)}</p>`;
   const list = districtsForCity(biz.city || S.city, biz.country || S.country);
-  const sel = list.length && biz.premises ? `<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><label class="muted" for="biz-district-${esc(biz.id)}">District</label><select id="biz-district-${esc(biz.id)}">
+  const fromUnit = !!(biz.premises && biz.premises.districtFromUnit);
+  const sel = fromUnit ? `<p class="muted" style="margin:4px 0">District: ${esc(biz.premises.district)} (from the unit)</p>` : list.length && biz.premises ? `<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><label class="muted" for="biz-district-${esc(biz.id)}">District</label><select id="biz-district-${esc(biz.id)}">
       <option value="">Not placed</option>${list.map(x => `<option value="${esc(x)}"${biz.premises.district === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
       <button class="btn btn-sm" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place the shop here</button></div>` : '';
   if (!d.ok) return `<p class="muted" style="margin:4px 0"><strong>On the general business chain.</strong> ${esc(d.refusal)}</p>${sel}`;
@@ -622,10 +623,14 @@ export function renderBusinessPremisesSection(S, biz) {
   const due = p ? rentReviewDue(S, biz) : false;
   const pending = p && p.pendingReview ? p.pendingReview : null;
 
+  /* v517: the rent he gives up by using his own floor, on the card, since it is what the choice costs him */
+  const devUnit = p && typeof p.unitId === 'string' && p.unitId.startsWith('dev:') ? ((S.propertyDev && S.propertyDev.units) || []).find((x) => 'dev:' + x.id === p.unitId) : null;
+  const giveUpRent = devUnit ? unitRentNow(S, devUnit) : 0;
+  const giveUp = giveUpRent > 0 ? `, but it could be let for <strong class="mono">${esc(formatMoney(giveUpRent, devUnit.country || S.country))}/mo</strong>, which you give up` : '';
   const current = !p ? `<span class="muted">No premises yet, the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
     : p.kind === 'home'
       ? `<span><strong>Run from home</strong> · No rent · Revenue x0.8</span>`
-      : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'Owned, no rent'} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
+      : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
   const ownUnits = units.filter((u) => u.typeKind === 'devunit');
   const renderUnitRows = (list) => list.map((u) => `

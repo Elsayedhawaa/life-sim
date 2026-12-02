@@ -3,7 +3,7 @@
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy } from '../systems/propertyDev.js';
+import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -438,7 +438,10 @@ export function renderDevelopSubtabHtml(S) {
   const buildingCards = [...new Set(units.map(u => u.projectName || ''))].map(pn => {
     const group = units.filter(u => (u.projectName || '') === pn);
     const letUnits = group.filter(u => u.rented);
-    const vacant = group.filter(u => !u.rented && !u.businessId && unitRentNow(S, u) > 0 && unitSaleNow(S, u) > 0);
+    const heldUnits = group.filter(u => !u.rented && !u.sold && unitHeldBy(S, u));
+    /* v517 — the card counts vacancy with the same function the two buttons use, so the header, the rent total and
+       the sell total cannot drift from what the action actually does. */
+    const vacant = vacantUnitsIn(S, pn);
     const income = letUnits.reduce((n, u) => n + unitRentNow(S, u), 0);
     const saleTotal = vacant.reduce((n, u) => n + unitSaleNow(S, u), 0);
     const rentTotal = vacant.reduce((n, u) => n + unitRentNow(S, u), 0);
@@ -507,7 +510,7 @@ export function renderDevelopSubtabHtml(S) {
         <h3 style="margin:0">${esc(pn || 'Your building')}</h3>
         ${district && !String(pn || '').toLowerCase().includes(String(district).toLowerCase()) ? `<span class="muted">${esc(district)}</span>` : ''}
       </div>
-      <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length - runUnits.length} vacant${runUnits.length ? ` · ${runUnits.length} you run` : ''} · ${esc(mix)}</p>
+      <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length - runUnits.length - heldUnits.length} vacant${runUnits.length ? ` · ${runUnits.length} you run` : ''}${heldUnits.length ? ` · ${heldUnits.length} used by your shop${heldUnits.length === 1 ? '' : 's'}` : ''} · ${esc(mix)}</p>
       ${runUnits.length ? `<p style="margin:0 0 4px"><span style="white-space:nowrap"><strong>Run ${runUnits.length === 1 ? 'floor ' + esc(runUnits[0].number) : 'the ' + runUnits.length + ' you staff'}</strong> ${money(S, runMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Let ${runUnits.length === 1 ? 'it' : 'them'}</strong> ${money(S, runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</span></p>
       <p class="muted" style="margin:0 0 4px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>
       <p class="muted" style="margin:0 0 8px">${esc(runUnits.map(u => gearLine(u.business)).filter(Boolean).join(' · '))}</p>`
@@ -520,7 +523,7 @@ export function renderDevelopSubtabHtml(S) {
       ${supermarkets && allIn > 0 && saleTotal / allIn - 1 > 0.4 ? `<details class="why" style="margin-bottom:8px"><summary style="cursor:pointer">No sale price for the supermarket floor</summary><p class="muted" style="margin:4px 0 0">It would ask ${money(S, saleTotal)} against ${money(S, allIn)} all-in, ${Math.round((saleTotal / allIn - 1) * 1000) / 10}% over what it cost, which is above anything the sources support. It is a rent asset here.</p></details>` : `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Sell the ${vacant.length} vacant · ${money(S, saleTotal)} total</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for ${money(S, saleTotal)}</button>
-      </details>`}` : `<p class="muted" style="margin:0 0 8px">Everything here is let, so there is nothing vacant to rent or sell.</p>`}
+      </details>`}` : `<p class="muted" style="margin:0 0 8px">Nothing here is vacant, so there is nothing to rent or sell.</p>`}
       <details class="why">
         <summary style="cursor:pointer">All ${group.length} unit${group.length === 1 ? '' : 's'}</summary>
         <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>

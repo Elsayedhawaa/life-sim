@@ -969,10 +969,11 @@ export function rentVacantIn(S, projectName, dry = false) {
 
 export function sellVacantIn(S, projectName, dry = false) {
   const list = vacantUnitsIn(S, projectName);
-  const total = list.reduce((n, u) => n + u.salePrice, 0);
+  /* v517 — the sale speaks the played year's money, the same figure the card shows, not the year the price was minted. */
+  const total = list.reduce((n, u) => n + unitSaleNow(S, u), 0);
   if (!list.length) return { ok: false, msg: 'No vacant unit with a sourced sale price in that building.' };
   if (dry) return { ok: true, count: list.length, total };
-  for (const u of list) { u.sold = true; u.rented = false; walletMove(S, u.salePrice, `Sold a ${u.sizeSqm} m² unit`, 'housing'); }
+  for (const u of list) { const price = unitSaleNow(S, u); u.sold = true; u.rented = false; walletMove(S, price, `Sold a ${u.sizeSqm} m² unit`, 'housing'); }
   return { ok: true, count: list.length, total, msg: `Sold ${list.length} unit${list.length === 1 ? '' : 's'} for ${total}.` };
 }
 
