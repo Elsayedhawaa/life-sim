@@ -68,3 +68,21 @@ const noRow = makeSave({ ...car, class: 'spaceship' });
 assert.equal(payCarService(noRow, 'car_0').ok, false, 'no service row, no charge');
 assert.equal(noRow.money.cash, 50000);
 console.log('v494 yearly bills ok, premium', prem.premium, 'service', svc.yearly);
+
+/* v494: a repair is the sourced parts midpoint for the car's band plus the disclosed labour allowance, it refuses when the
+   band has no row or the cash is short, and it puts the car in the workshop for the assumed days. */
+import { repairCar } from '../src/systems/economyEngine.js';
+import { repairQuoteFor, repairBandFor, repairsForBand } from '../src/data/egyptRepairCosts.js';
+
+const repSave = makeSave({ ...car, class: 'sedan' });
+const quote = repairQuoteFor('Brake pads', repairBandFor('sedan'));
+assert.ok(quote && quote.total > 0);
+const rep = repairCar(repSave, 'car_0', 'Brake pads');
+assert.equal(rep.ok, true, rep.msg);
+assert.equal(repSave.money.cash, 50000 - quote.total);
+assert.ok(repSave.cars[0].ledger.repairs >= quote.total);
+assert.ok(repSave.cars[0].workshopUntil, 'the car goes into the workshop');
+assert.equal(repairCar(repSave, 'car_0', 'Brake pads').ok, false, 'a car already in the workshop is refused');
+assert.equal(repairQuoteFor('Exhaust', 'mid'), null, 'exhaust has no row and gets no invented price');
+assert.ok(repairsForBand('mid').every(x => x.quote && x.quote.labour >= 0));
+console.log('v494 repairs ok, brake pads total', quote.total);

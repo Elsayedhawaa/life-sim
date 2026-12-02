@@ -84,6 +84,7 @@ import {
   renewCarRegistration,
   payCarInsurance,
   payCarService,
+  repairCar,
   setAutoInsuranceTier
 } from './systems/economyEngine.js';
 import {
@@ -2412,6 +2413,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'buy-car') {
       handleActionResult(buyVehicle(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'repair-car') {
+      handleActionResult(repairCar(S, btn.dataset.id, btn.dataset.repair));
       return;
     }
 

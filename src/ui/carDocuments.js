@@ -5,6 +5,7 @@ import { getCountry } from '../data/countries.js';
 import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
 import { registrationRenewalFor, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
 import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
+import { repairsForBand, repairBandFor, tyreSetFor, EGY_LABOUR_NOTE, EGY_LABOUR_SHARE, EGY_TYRE_SOURCE } from '../data/egyptRepairCosts.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -113,6 +114,35 @@ export function renderRunningCostsHtml(S, car) {
       ${row('<strong>Scheduled service</strong> ', svc ? `${esc(money(svc.yearly))} a year, dealer scheduled service for a ${esc(svc.model)}, taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.')}
       ${row('', svc ? (paidSvc ? `<span class="muted">Serviced in ${esc(String(S.year))}.</span>` : `<button class="btn btn-sm" data-action="pay-car-service" data-id="${esc(car.id)}">Service now</button>`) : '')}
       ${fuel ? row('<strong>Fuel</strong> ', `92 octane ${esc(String(fuel.price))} EGP a litre, ${esc(fuel.note)}.`) : row('<strong>Fuel</strong> ', 'No published price for this month.')}
+    </div>`;
+}
+
+/* v494 REPAIRS. Parts are sourced and dated; labour is not published anywhere in Egypt, so it is a disclosed allowance of
+   40 percent of the parts midpoint. Each repair shows the two halves and the total, and the days out of use are our assumption.
+   Where the band has no row for a repair, no price and no button: a borrowed figure would be a wrong number. */
+export function renderRepairsHtml(S, car) {
+  if ((car.country || S.country) !== 'egy') return '';
+  const classId = String(car.class || (catalogueRowForCar(car) || {}).class || '').toLowerCase();
+  const band = repairBandFor(classId);
+  const list = repairsForBand(band);
+  const tyreSize = car.tyreSize || null;
+  const tyres = tyreSize ? tyreSetFor(tyreSize) : null;
+  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  const inWorkshop = car.workshopUntil && Number(car.workshopUntil.year) >= Number(S.year);
+  const rows = list.map(({ repair, quote }) => `
+      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA">
+        <span>${esc(repair)}<br><span style="font-size:0.62rem;color:#7D7569">parts ${esc(money(quote.partsLow))} to ${esc(money(quote.partsHigh))}, labour allowance ${esc(money(quote.labour))}, out of use ${esc(String(quote.waitDays))} day${quote.waitDays === 1 ? '' : 's'}</span></span>
+        <span style="white-space:nowrap"><strong class="mono">${esc(money(quote.total))}</strong>${inWorkshop ? '' : ` <button class="btn btn-sm" data-action="repair-car" data-id="${esc(car.id)}" data-repair="${esc(repair)}">Repair</button>`}</span>
+      </div>`).join('');
+  return `
+    <div style="${CARD};margin-bottom:8px;padding:10px 12px">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REPAIRS - PARTS AND LABOUR</div>
+      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts prices are from Egyptian parts retailers, read 2 Dec 2026. ${esc(EGY_LABOUR_NOTE)} The allowance here is ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% of the parts midpoint. Days out of use are our assumption, not a published turnaround.</div>
+      <details><summary style="cursor:pointer;font-size:0.78rem;font-weight:700">${esc(String(list.length))} repairs, each with parts, labour and days out of use</summary>
+      ${rows || `<div style="${FIELD}">No repair row for this class of car, so no price is shown.</div>`}
+      </details>
+      <div style="${FIELD};margin-top:6px">Tyres: ${tyres ? `${esc(tyres.size)} at ${esc(money(tyres.low))} to ${esc(money(tyres.high))} each, fitting ${esc(money(tyres.fitting))} a tyre, a fitted set ${esc(money(tyres.fittedSetLow))} to ${esc(money(tyres.fittedSetHigh))}. ${esc(EGY_TYRE_SOURCE)}.` : 'no tyre size recorded for this car, so no tyre price is shown.'}</div>
+      ${inWorkshop ? `<div style="${FIELD};margin-top:4px">In the workshop until ${esc(String(car.workshopUntil.month))}/${esc(String(car.workshopUntil.year))}.</div>` : ''}
     </div>`;
 }
 

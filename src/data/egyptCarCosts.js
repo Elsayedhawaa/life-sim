@@ -56,7 +56,7 @@ export function compulsoryPremiumFor(engineCc) {
   const band = EGY_COMPULSORY_BANDS.find(b => cc <= b.maxCc) || EGY_COMPULSORY_BANDS[EGY_COMPULSORY_BANDS.length - 1];
   /* The 115 to 400 range is published; where each engine-size band starts is the game's, so the figure is an estimate
      inside a published range and says so rather than passing the cut points off as law. */
-  return { premium: band.premium, source: 'estimate', note: 'published range 115 to 400 EGP a year by engine size; the cut points between the bands are the game\'s, so this is an estimate inside that range' };
+  return { premium: band.premium, source: 'estimate', note: 'published range 115 to 400 EGP a year by engine size; where the cut points fall between the bands is our call, so this is an estimate inside that range' };
 }
 
 /* Comprehensive: 2.5 percent of the car's value a year. The sheet publishes a 1.8 to 3.5 percent range with 2 to 3

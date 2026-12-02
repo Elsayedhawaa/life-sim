@@ -7,7 +7,7 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
-import{licenceNumberFor,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
+import{licenceNumberFor,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import{isTrimRow,variantsForBase}from'../data/carVariants.js';
@@ -5912,6 +5912,7 @@ export function renderGarageHtml(S) {
               ${renderVehicleRegistrationHtml(S, c)}
               ${renderRegistrationCostsHtml(S, c)}
               ${renderRunningCostsHtml(S, c)}
+              ${renderRepairsHtml(S, c)}
               <span class="grg-actions">${(c.country || S.country) === 'egy' && canRenewRegistration(S, c) ? `<button class="btn btn-sm" data-action="renew-car-registration" data-id="${c.id}">Renew registration</button>` : ''}<button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
             </figcaption>
           </figure>`;

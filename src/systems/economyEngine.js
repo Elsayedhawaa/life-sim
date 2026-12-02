@@ -1,6 +1,7 @@
 import { carResaleLocal } from './carResale.js';
 import { engineCcForCar } from '../data/carEngineCc.js';
 import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
+import { repairQuoteFor, repairBandFor } from '../data/egyptRepairCosts.js';
 import { registrationRenewalFor } from '../data/egyptCarFees.js';
 import { plateFor } from '../ui/carDocuments.js';
 import { lenderCreditScore } from './familyName.js';
@@ -2430,6 +2431,33 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
    the car so the running total can say what registration has cost. */
 /* v494 THE YEARLY BILLS. Comprehensive cover is 2.5% of what the car cost, and the dealer service is the sheet's class figure;
    each is paid once a year per car, refuses when cash is short, and records the year it covers so the card can say so. */
+/* v494 REPAIR A CAR. The price is the sourced parts midpoint for this car's band plus the disclosed labour allowance; the days
+   out of use are the game's assumption. A repair refuses when cash is short, when the band has no row, and while the car is
+   already in the workshop. Condition moves up a fixed step, which the message states. */
+export function repairCar(S, carId, repair) {
+  const car = (S.cars || []).find(c => c.id === carId);
+  if (!car) return { ok: false, msg: 'Vehicle not found.' };
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Repair prices here are the Egyptian parts sheet only.' };
+  const classId = String(car.class || '').toLowerCase();
+  const quote = repairQuoteFor(repair, repairBandFor(classId));
+  if (!quote) return { ok: false, msg: `No Egyptian parts row for ${repair} on this class of car, so there is no figure to charge.` };
+  if (car.workshopUntil && Number(car.workshopUntil.year) >= Number(S.year) && Number(car.workshopUntil.month) >= Number(S.month || 1)) {
+    return { ok: false, msg: `The ${car.name} is already in the workshop.` };
+  }
+  const cash = Number(S.money?.cash) || 0;
+  if (cash < quote.total) return { ok: false, msg: `${repair} on the ${car.name} costs ${formatMoney(quote.total, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -quote.total, `${repair}, ${car.name}`, 'lifestyle');
+  car.ledger = car.ledger || { fuel: 0, upkeep: 0, repairs: 0, months: 0, price: 0 };
+  car.ledger.repairs = Math.round((car.ledger.repairs || 0) + quote.total);
+  car.condition = Math.min(100, Math.round((Number(car.condition) || 0) + 15));
+  const days = Number(quote.waitDays) || 0;
+  car.workshopUntil = days >= 7
+    ? { year: S.year, month: Math.min(12, Number(S.month || 1) + 1) }
+    : { year: S.year, month: Number(S.month || 1) };
+  recordJournal(S, `${repair} done on your ${car.name} for ${formatMoney(quote.total, S.country)}: parts ${formatMoney(quote.partsMid, S.country)} and a labour allowance of ${formatMoney(quote.labour, S.country)}.`, 'money');
+  return { ok: true, msg: `${repair} done on the ${car.name}: ${formatMoney(quote.total, S.country)}, out of use ${days} day${days === 1 ? '' : 's'}.` };
+}
+
 export function payCarInsurance(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
