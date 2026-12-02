@@ -9,7 +9,7 @@
 import { formatMoney, getCountry } from '../data/countries.js';
 import { companyBase } from '../systems/companyLifecycle.js';
 import {
-  ensureConstruction, siteBase, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
+  ensureConstruction, siteBase, BASE_LABELS, BASE_CREWS, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
   SITE_ROLES, SITE_ROLE_LABELS, CREW_SPEC, CREWS_PER_SUPERVISOR, supervisorNeed, staffCap,
   SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
   bidOdds, rollTenders, TENDER_SCOPES, tenderRequirement, ASSET_TYPE_LABELS,
@@ -469,23 +469,43 @@ function supplierCard(S, biz) {
   </div>`;
 }
 
-/* 8. THE BASE */
+/* 8. THE BASE. Every level is measurable on one line each: what it runs on site, how many staff it holds, what it
+   costs to set up and what it costs a month. The level the company works from is marked, and the next one carries the
+   button, so an upgrade is a number that changes, not a word that changes. */
 function baseCard(S, biz) {
   const base = siteBase(biz);
-  const crewsInUse = (ensureConstruction(S, biz).crews || []).length;
-  const next = base.level < 3 ? ['Trade workshop', 'Contractor yard', 'Regional depot'][base.level] : null;
+  const crews = (ensureConstruction(S, biz).crews || []);
+  const onSite = crews.filter(x => x.projectId).length;
   const per = companyBase(S, biz);
-  const setup = Math.round(per * [0, 2, 10, 50][base.level + 1]);
-  const rent = Math.round(per * [0, 0.3, 1.5, 7][base.level + 1]);
+  const setupCost = [0, 2, 10, 50];
+  const rents = [0, 0.3, 1.5, 7];
+  const rows = BASE_LABELS.map((label, i) => {
+    const here = i === base.level;
+    const holds = BASE_CREWS[i] === 0 ? 'no crew on site' : `${BASE_CREWS[i]} crew${BASE_CREWS[i] === 1 ? '' : 's'} on site`;
+    const staff = 2 + BASE_CREWS[i] * 5;
+    const rent = Math.round(per * rents[i]);
+    const setupLine = i === 0 ? '' : ` · setup ${money(S, biz, Math.round(per * setupCost[i]))}`;
+    return `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA${here ? ';font-weight:600' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <span>${here ? '✓ ' : ''}${esc(label)}</span>
+        <span class="mono" style="white-space:nowrap">${rent ? `${esc(money(S, biz, rent))}/mo` : 'no rent'}</span>
+      </div>
+      <div class="muted" style="font-size:12px">${esc(holds)} · ${staff} staff${esc(setupLine)}</div>
+    </div>`;
+  }).join('');
+  const next = base.level < 3 ? BASE_LABELS[base.level + 1] : null;
+  /* v498: the premises review is one a month. The button used to stay live and answer with a refusal, which reads as
+     an upgrade that does nothing. It is now disabled with the reason beside it, and it comes back next month. */
+  const reviewedNow = Number(biz.enterprise?.officeMonth) === (Number(S.year) * 12 + Number(S.month));
   return `<div class="card">
     <h3>Base</h3>
-    <p><strong>${esc(base.label)}</strong> · ${esc(money(S, biz, base.rent))} rent a month</p>
-    <p class="muted">Crews ${crewsInUse} of ${base.crews} · up to ${staffCap(biz)} staff</p>
-    ${next ? `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span class="muted">${esc(next)} · holds ${[0, 1, 2, 4][base.level + 1]} · setup ${esc(money(S, biz, setup))} · ${esc(money(S, biz, rent))}/mo</span>
-      <button class="btn btn-sm btn-primary" data-action="company-action" data-biz="${esc(biz.id)}" data-kind="premises" data-value="">Move to ${esc(next)}</button>
+    <p><strong>${esc(base.label)}</strong> · ${esc(money(S, biz, base.rent))}/mo · ${onSite} of ${base.crews} crew${base.crews === 1 ? '' : 's'} on site · ${crews.length} formed</p>
+    ${rows}
+    ${next ? `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <span class="muted">${reviewedNow ? 'Base reviewed this month · the next move opens next month' : `${esc(next)} · runs ${BASE_CREWS[base.level + 1]} crew${BASE_CREWS[base.level + 1] === 1 ? '' : 's'} on site`}</span>
+      <button class="btn btn-sm btn-primary" data-action="company-action" data-biz="${esc(biz.id)}" data-kind="premises" data-value="" ${reviewedNow ? 'disabled' : ''}>Move to ${esc(next)}</button>
     </div>` : '<p class="muted">The largest base the company can rent.</p>'}
-    ${why('Why the base matters', `<p>${base.crews === 0 ? 'A home office holds no crews: a crew needs a yard to load from, store materials in and park a machine.' : `This base holds ${base.crews} crew${base.crews === 1 ? '' : 's'} and up to ${staffCap(biz)} staff.`} A bigger base is what lets the company run more sites at once.</p>`)}
+    ${why('Why the base matters', `<p>${base.crews === 0 ? 'A home office runs no crew on site: a crew needs a yard to load from, store materials in and park a machine.' : `This base runs ${base.crews} crew${base.crews === 1 ? '' : 's'} on site at once and holds up to ${staffCap(biz)} staff.`} A bigger base is what lets the company run more sites at once, and the staff cap rises with it. Every level is listed above with what it runs, what it holds, what it costs to set up and what it costs a month.</p>`)}
   </div>`;
 }
 
