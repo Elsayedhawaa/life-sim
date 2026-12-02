@@ -1469,8 +1469,13 @@ export function bestLandRow(name) {
    not a district price is shown on the plot screen as what it is, but it is never the land under a district sale price:
    pairing Smouha's 4,500 fringe row with the 45,200 flats ask printed 52.9%, two markets added together. */
 export const DISOWNED_LAND = /not ordinary|not a district price|villa street|partnership/i;
+/* v525 - a price needs a count behind it. A land row or a sale basis is a district price only where at least this many
+   listings stand behind it; one listing is one plot or one flat, not what the district costs. A row that carries no count
+   at all has nothing to count, so it does not pass either. */
+export const MIN_LISTINGS = 3;
+export const listingsOfLand = (r) => Number(r && r.listings) || 0;
 export function pairableLandRow(name) {
-  const rows = landRowsForDistrict(name).filter(r => r.use === 'residential' && !DISOWNED_LAND.test(String(r.note || '')));
+  const rows = landRowsForDistrict(name).filter(r => r.use === 'residential' && !DISOWNED_LAND.test(String(r.note || '')) && listingsOfLand(r) >= MIN_LISTINGS);
   if (!rows.length) return null;
   return rows.slice().sort((a, b) =>
     (b.listings || 0) - (a.listings || 0) ||
@@ -1513,16 +1518,18 @@ export function ordinarySaleFor(name) {
   const rows = saleRowsFor(name);
   if (!rows.length) return null;
   const streets = rows.filter(r => STREET.test(r.scope) && !AGGREGATE.test(r.scope));
-  if (streets.length >= 2) {
+  if (streets.length >= MIN_LISTINGS) {
     const prices = streets.map(r => r.price).sort((a, b) => a - b);
     const mid = prices.length % 2 ? prices[(prices.length - 1) / 2]
       : Math.round((prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2);
-    return { perSqm: mid, low: prices[0], high: prices[prices.length - 1], basis: 'derived: median of ' + prices.length + ' published street asks',
+    return { perSqm: mid, listings: prices.length, low: prices[0], high: prices[prices.length - 1], basis: 'derived: median of ' + prices.length + ' published street asks',
       source: streets.map(r => r.scope + ' ' + r.price).join('; '), date: streets[0].date };
   }
   const named = rows.filter(r => !AGGREGATE.test(r.scope));
   const row = (named.length ? named : rows)[0];
-  return { perSqm: row.price || row.low, low: row.low, high: row.high, basis: row.basis, source: row.scope + ', ' + row.source, date: row.date };
+  const cm = String(row.basis || '').match(/(\d[\d,]*)\s*(?:listing|data point|point|project)/i);
+  const count = cm ? Number(cm[1].replace(/[^\d]/g, '')) : 0;
+  return { perSqm: row.price || row.low, listings: count, low: row.low, high: row.high, basis: row.basis, source: row.scope + ', ' + row.source, date: row.date };
 }
 
 /* All-in build cost per gross sqm for a grade. Land is not part of it. */
@@ -1531,47 +1538,35 @@ export function buildCostForGrade(grade) {
   return { perSqm: Math.round((g.low + g.high) / 2), low: g.low, high: g.high, basis: g.basis, source: g.source, date: g.date };
 }
 
-/* What one building earns and costs, per gross sqm, at a district, a grade and a floor count. The caller multiplies by
-   plot sqm times floors. Returns null when the district has no sourced sale price or no sourced land price. */
-export function marginForDistrict(name, floors, grade = 'mid', salePerSqm = null) {
-  /* v498 — the sale side belongs to the use being priced: flats read the district's street asks, offices and shops read
-     the city's own office and shop sale prices. Passing salePerSqm lets a caller price a non-residential use on its own
-     market instead of on the flat price. */
-  const sale = Number(salePerSqm) > 0 ? { perSqm: Number(salePerSqm), basis: 'use sale', source: 'the use\'s own city sale figure', date: null } : ordinarySaleFor(name);
-  const build = buildCostForGrade(grade);
-  const land = pairableLandRow(name);
-  const n = Number(floors);
-  if (!sale || !land || !(n > 0)) return null;
-  const landPerBuildable = landPriceOf(land) / n;
-  const revenuePerGross = sale.perSqm * MARGIN_ASSUMPTIONS.netToGross;
-  const hardCost = build.perSqm + landPerBuildable;
-  const soft = revenuePerGross * MARGIN_ASSUMPTIONS.softPctOfRevenue;
-  const finance = (landPerBuildable + build.perSqm * MARGIN_ASSUMPTIONS.financeShareOfBuild) *
-    (MARGIN_ASSUMPTIONS.financeRatePct / 100) * (MARGIN_ASSUMPTIONS.months / 12);
-  const totalCost = hardCost + soft + finance;
-  return { salePerSqm: sale.perSqm, buildPerSqm: build.perSqm, landPerBuildable: Math.round(landPerBuildable),
-    revenuePerGross: Math.round(revenuePerGross), soft: Math.round(soft), finance: Math.round(finance),
-    totalCost: Math.round(totalCost), marginPct: Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10,
-    floors: n, grade, saleBasis: sale.basis, saleSource: sale.source, saleDate: sale.date,
-    buildBasis: build.basis, landSource: land.source, landDate: land.date, assumptions: MARGIN_ASSUMPTIONS };
+/* v525 — ONE RULE FOR A DISTRICT PRICE, IN THE PLAYER'S WORDS. A district price needs at least three listings behind
+   it: one seller's asking figure is not what a district costs, and pairing it with a sale invents a margin. The rule is
+   set by count, never by a note on the row, and the refusal says how many listings stood behind the best price. Null
+   means the district has land that can carry a district price. */
+export function landPriceRefusal(name) {
+  const rows = landRowsForDistrict(name).filter(r => r.use === 'residential');
+  if (!rows.length) return 'there is no land for sale there at all, so there is no district land price';
+  if (pairableLandRow(name)) return null;
+  const best = Math.max(...rows.map(listingsOfLand));
+  if (best >= MIN_LISTINGS) return 'the plots for sale there are a villa street or a single large block, not ordinary building land';
+  if (best === 0) return 'no count of plots for sale there is published, and a district land price needs at least three listings';
+  return 'no price there has more than ' + (best === 1 ? 'one listing' : 'two listings') + ' behind it, and a district land price needs at least three';
 }
 
-/* Apartments are refused where the land costs more per plot sqm than the finished flats can repay at any floor count
-   the game allows. Miami is the measured case: land 95,000 a plot sqm against 19,950 apartments. */
+/* Apartments are refused where the district has no price with three listings behind it, on the land side or the sale
+   side. The reason is a player sentence: it names what is missing and how many listings there were. */
 export function apartmentsAllowed(name, maxFloors = 12) {
   const sale = ordinarySaleFor(name);
-  const land = pairableLandRow(name);
-  const disowned = !land && landRowsForDistrict(name).some(r => r.use === 'residential');
-  if (sale && disowned) return { allowed: false, reason: 'the sheet has no ordinary street land listing for this district: its only rows are fringe or single listings that the sheet says are not a district price, so the flat sale price of ' + Math.round(sale.perSqm).toLocaleString('en-US') + ' a m² cannot be paired with them' };
-  if (!sale && !land) return { allowed: false, reason: 'the sheet has neither a sourced flat sale price nor a sourced land price for this district' };
-  if (!sale) return { allowed: false, reason: 'the flat sale price is the missing input: land is sourced at ' + Math.round(landPriceOf(land)).toLocaleString('en-US') + ' a plot m², but no sourced street sale price for flats exists for this district' };
-  if (!land) return { allowed: false, reason: 'the land price is the missing input: flats sell at a sourced ' + Math.round(sale.perSqm).toLocaleString('en-US') + ' a m², but no sourced land price exists for this district' };
-  let bestMargin = -Infinity, bestFloor = null;
-  for (let f = 1; f <= maxFloors; f++) {
-    const m = marginForDistrict(name, f, 'economy');
-    if (m && m.marginPct > bestMargin) { bestMargin = m.marginPct; bestFloor = f; }
+  const landRows = landRowsForDistrict(name).filter(r => r.use === 'residential');
+  if (!sale && !landRows.length) return { allowed: false, reason: 'there is no price for flats or for land in this district' };
+  const landRefusal = landPriceRefusal(name);
+  if (landRefusal) return { allowed: false, reason: landRefusal };
+  if (!sale) return { allowed: false, reason: 'there is no price for flats in this district, so nothing can be worked out against land at ' + Math.round(landPriceOf(pairableLandRow(name))).toLocaleString('en-US') + ' a plot m²' };
+  if ((sale.listings || 0) < MIN_LISTINGS) {
+    const why = (sale.listings || 0) > 0
+      ? 'only ' + (sale.listings === 1 ? 'one flat is' : Number(sale.listings).toLocaleString('en-US') + ' flats are') + ' listed there'
+      : 'no count of flats for sale there is published';
+    return { allowed: false, reason: why + ', and a district price for flats needs at least three listings' };
   }
-  if (bestMargin <= 0) return { allowed: false, bestFloor, bestMargin, maxFloors,
-    reason: 'land costs more per plot sqm than apartments repay at any floor count up to ' + maxFloors };
-  return { allowed: true, bestFloor, bestMargin };
+  return { allowed: true, listings: sale.listings, landListings: listingsOfLand(pairableLandRow(name)) };
 }
+

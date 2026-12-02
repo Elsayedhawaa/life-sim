@@ -41,8 +41,11 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
   if (district) {
     const q = developDistrictQuote(S, district, sizeSqm, floors);
     if (q) {
-      const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + (q.offer.listings || 1) + ' listing' + ((q.offer.listings || 1) === 1 ? '' : 's') + ', asking).';
-      if (q.blocker) return head + ' Not offered: ' + q.blocker;
+      /* v525 — A REFUSED DISTRICT OFFERS NO PRICE AT ALL. It used to open with the plot's cost and its listing count and
+         then refuse, which reads as an offer withdrawn. The refusal is the whole sentence now. */
+      if (q.blocker) return q.blocker;
+      const count = Number(q.offer.listings) || 0;
+      const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + count.toLocaleString('en-US') + ' listing' + (count === 1 ? '' : 's') + ', asking).';
       if (q.margin) return head + ' Margin ' + q.margin.marginPct + '% at today\'s prices, on the district street sale of ' + money(S, Math.round(q.margin.salePerSqm)) + ' a m² (asking; soft costs and finance are estimates).';
       return head;
     }
@@ -379,14 +382,14 @@ export function renderDevelopSubtabHtml(S) {
   } else if (market && pickD) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
-        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)} · ${esc(String(d.perPlotSqm))}/m²</option>`).join('')}</select></label>
+        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²'}</option>`; }).join('')}</select></label>
         <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
           <button class="btn btn-primary btn-sm" id="dev-buy-btn" data-action="dev-buy-plot" ${dq && dq.blocker ? 'disabled' : ''}>Buy plot</button>
         </div>
-        <p class="muted" style="margin-top:6px">Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm (band ${money(S, (construction.range || construction).low)} to ${money(S, (construction.range || construction).high)}). The build takes ${buildMonths(floors)} months.</p>
+        ${dq && dq.blocker ? '' : `<p class="muted" style="margin-top:6px">Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm (band ${money(S, (construction.range || construction).low)} to ${money(S, (construction.range || construction).high)}). The build takes ${buildMonths(floors)} months.</p>`}
         <details class="why"><summary class="muted">Where the land, build and sale figures come from</summary><p class="muted">Payment: 10% on start, the rest in equal monthly instalments over the build time (six months plus one per floor, an estimate). Instalments, finance and soft costs are charged at the same year index as the sale, so a build that crosses into a new year pays that year's money. The land is the district's own asking row, charged once per plot m². The sale is that district's published street asks, the same figure the finished building is valued on. The build is the Egypt-wide mid band, ${esc(construction.source || '')}</p></details>
       </div>`;
   } else if (market) {

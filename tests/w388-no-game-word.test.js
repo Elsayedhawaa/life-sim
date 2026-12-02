@@ -7,13 +7,14 @@ const ALLOW = /Make it a game|into a game|stays? in the game|mid-game|Game Boy|D
 const root = new URL('../src', import.meta.url).pathname;
 const hits = [];
 const modelledHits = [];
-/* v524: "Modelled" in any case is developer vocabulary. It fails when it opens a string (after a quote, backtick or tag) or a sentence. 'modelled' as a bare data value ('modelled' in quotes) is a code flag, not text, and is left alone. */
-const MODELLED = /(["'`>]\s*modelled\b(?!["'`])|[.!?]\s+modelled\b)/i;
+/* v524: "Modelled" in any case is developer vocabulary. "Modelled" with a capital fails anywhere in code; lower-case it fails when it opens a string or sentence or reads as prose ("a modelled decade factor"). 'modelled' as a bare data value ('modelled' in quotes) is a code flag, not text, and is left alone. */
+const MODELLED = /(\bModelled\b|["'`>]\s*modelled\b(?!["'`])|[.!?]\s+modelled\b|[a-z,;)] modelled [a-z]|\bmodelled (?:from|on|at|by|as|range|ranges|estimate|decade|figure|value)\b)/;
 (function walk(d) {
   for (const f of fs.readdirSync(d)) {
     const p = path.join(d, f);
     if (fs.statSync(p).isDirectory()) walk(p);
-    else if (p.endsWith('.js') && f !== 'megaCareerEduMedical.js') {
+    else if (p.endsWith('.js')) {
+      const skipGame = f === 'megaCareerEduMedical.js';
       let inBlock = false;
       fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
         const t = line.trim();
@@ -23,7 +24,7 @@ const MODELLED = /(["'`>]\s*modelled\b(?!["'`])|[.!?]\s+modelled\b)/i;
         if (/\$\{\/\*/.test(line)) return;
         const code = line.replace(/\/\*.*?\*\//g, '').replace(/\s\/\/\s.*$/, '');
         if (MODELLED.test(code)) modelledHits.push(`${path.relative(root, p)}:${i + 1}: ${code.trim().slice(0, 110)}`);
-        if (/\bgames?\b/i.test(code) && !ALLOW.test(code)) hits.push(`${path.relative(root, p)}:${i + 1}: ${code.trim().slice(0, 110)}`);
+        if (!skipGame && /\bgames?\b/i.test(code) && !ALLOW.test(code)) hits.push(`${path.relative(root, p)}:${i + 1}: ${code.trim().slice(0, 110)}`);
       });
     }
   }

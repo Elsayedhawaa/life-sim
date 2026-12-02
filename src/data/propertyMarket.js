@@ -12,7 +12,7 @@ import { COUNTRIES } from './countries.js';
 import { eraLocalCost } from './economy.js';
 
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
-import { LAND_ROWS, RETAIL_RENT_ROWS, MALL_RENT, MALL_DIRECTION, MALL_SALE, BUILD_GRADES, bestLandRow, landPriceOf, premiumLandRows, landChoices, ordinarySaleFor, marginForDistrict, apartmentsAllowed, buildCostForGrade } from './egyptDevelopmentCosts.js';
+import { LAND_ROWS, RETAIL_RENT_ROWS, MALL_RENT, MALL_DIRECTION, MALL_SALE, BUILD_GRADES, bestLandRow, landPriceOf, premiumLandRows, landChoices, ordinarySaleFor, apartmentsAllowed, buildCostForGrade } from './egyptDevelopmentCosts.js';
 
 export const UNIT_TYPES = [
   { id: 'apartment', label: 'Apartment', sizeSqm: 120 },

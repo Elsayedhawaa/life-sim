@@ -4,7 +4,7 @@
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, cityForDistrict, typicalLandForCity, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
-import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict } from '../data/egyptDevelopmentCosts.js';
+import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, apartmentsAllowed } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
@@ -142,6 +142,11 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   /* A plot bought before the district sheet existed carries no district, so there is no district rule to check. The
      check is a district rule (land against what flats repay), not a city one, so it is skipped rather than guessed. */
   if ((kindId === 'apartments' || kindId === 'mixed') && districtName) {
+    /* v525 — THE DISTRICT RULE IS CHECKED FIRST, AND A REFUSED DISTRICT SHOWS NO PRICE. A district price needs three
+       listings behind it on both sides; where it has none, the refusal is the whole sentence and the plot's cost is
+       never quoted, because a price followed by a refusal reads as an offer withdrawn. */
+    const allowed = apartmentsAllowedIn(districtName, Math.max(1, Number(floors) || 12));
+    if (!allowed.allowed) return `Apartments do not work on ${districtName}: ${allowed.reason}.`;
     /* Name the missing piece: a district with land but no published street sale price cannot be priced for flats, and
        saying "no land price" about a district that has one is the kind of sentence that makes a card untrustworthy. */
     const sale = saleForDistrict(districtName, country, era);
@@ -154,30 +159,25 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        in the district's own terms. */
     const ordinary = bestLandRow(districtName);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? landPriceOf(ordinary) : null);
-    if (ordinary && plotLand != null && plotLand > landPriceOf(ordinary) * 2) {
-      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², one listing, not a district price, while the apartment sale of ${sale.perSqm.toLocaleString('en-US')} a m² for ${where} is drawn from the district's other land market. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy a plot at the district's other land row for flats.`;
+    /* v525 — LIKE WITH LIKE. The plot's price is in the year being played and the district row is a 2026 anchor, so the
+       comparison is made on the anchor: in 2037 the scaled price is 4.7 times the row, and every district in the city was
+       being refused as a villa street. */
+    const plotAnchor = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) / (eraFactor(country, era) || 1) : (ordinary ? landPriceOf(ordinary) : null);
+    if (ordinary && plotAnchor != null && plotAnchor > landPriceOf(ordinary) * 2) {
+      return `This plot's land is one seller's asking figure, not what ordinary land in ${where} goes for, while flats there sell at ${sale.perSqm.toLocaleString('en-US')} a m² across the district's own listings. Those are two markets, so a flat margin on this plot would be made up rather than sourced. Build offices or shops on it, or buy a plot at the district's ordinary land price.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
     const m = siteMargin({ district: districtName, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, getMarket(country, era, null), Number(floors) || 1, kindId);
     if (m && m.marginPct != null && m.marginPct <= 0) {
-      return `At ${Math.round(plotLand).toLocaleString('en-US')} a plot m² the flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts.`;
+      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts.`;
     }
-    const allowed = apartmentsAllowedIn(districtName, Math.max(1, Number(floors) || 12));
-    if (!allowed.allowed) return `Apartments do not work on ${districtName}: ${allowed.reason}.`;
   }
-  /* v498 — A DISTRICT'S SALE ONLY PAIRS WITH LAND THE SHEET TREATS AS THAT DISTRICT'S. Smouha's only land rows are two
-     fringe listings and one villa-street listing, and the sheet says of each that it is not a district price. Pairing
-     the Smouha flats ask with the fringe land printed a 52.9% margin, which is not a deal, it is two markets added
-     together. Where every row is disowned, the card says so instead of printing a number built on one of them. */
-  if (kindId !== 'supermarket') {
-    const rows = (landRowsForDistrict(districtName) || []).filter(r => r.use === 'residential');
-    const ordinary = rows.filter(r => !/not ordinary|not a district price/i.test(String(r.note || '')));
-    if (rows.length && !ordinary.length) {
-      const listed = rows.map(r => `${Number(r.low).toLocaleString('en-US')} a plot m²`).join(', ');
-      const kindWord = kindId === 'offices' ? 'office' : kindId === 'shops' || kindId === 'mall' ? 'shop' : 'flat';
-      return `The sheet has no ordinary street land listing in ${where}: its only rows are ${listed}, and it says of them that they are fringe or single listings, not a district price. A ${kindWord} sale for the district cannot be paired with land the sheet disowns, so nothing is priced here.`;
-    }
+  /* v525 — A DISTRICT LAND PRICE NEEDS THREE LISTINGS BEHIND IT. A single listing is one seller's asking figure, not
+     what a district costs. The rule is set by count, never by a note on the row, and the refusal names the count. */
+  if (districtName && kindId !== 'supermarket') {
+    const landRefusal = landPriceRefusal(districtName);
+    if (landRefusal) return `There is no district land price in ${where}: ${landRefusal}.`;
   }
 
   /* v498 A COMMERCIAL SALE IS A CITY FIGURE, SO THE PLOT HAS TO BE IN THAT CITY'S MARKET. An office or a shop is valued
@@ -299,10 +299,13 @@ export function siteFigures(plot, market, kindId = 'apartments') {
 export function siteMargin(plot, market, floors, kindId = 'apartments') {
   const fig = siteFigures(plot, market, kindId);
   const n = Number(floors) || Number(plot?.floors) || 0;
-  /* Smouha's sheet rows are the agricultural-road fringe (4,500) and a villa street (87,719); neither is the land the
-     district-average sale is paid on, so no margin is printed for a Smouha plot until a real pairing exists. */
-  if (/^smouha/i.test(String(plot?.district || ''))) {
-    return { ...fig, marginPct: null, reason: 'Smouha has no ordinary street land listing to pair with its sale price (the 4,500 row is the fringe, the 87,719 row a villa street), so no margin is shown' };
+  /* v525 — A REFUSED DISTRICT PRICES NOTHING. Where the district has no land price or sale price that three listings
+     stand behind, no margin is printed, and the reason is the district rule's own sentence, the same one the plot
+     screen shows. Smouha used to be refused here by its name; it is refused now because its land has no price with
+     three listings behind it, which is a rule any district answers. */
+  if (fig.district && (kindId === 'apartments' || kindId === 'mixed')) {
+    const allowed = apartmentsAllowed(fig.district);
+    if (!allowed.allowed) return { ...fig, marginPct: null, reason: allowed.reason };
   }
   if (fig.landPerPlotSqm == null || fig.buildPerSqm == null || fig.salePerSqm == null || !(n > 0)) {
     return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? (kindId === 'offices' ? 'no sourced office sale price for this city' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'no sourced shop sale price for this city' : 'no published street sale price for flats') : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
@@ -316,7 +319,7 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
       return {
         ...fig, floors: n, landPerBuildable: Math.round(landPerBuildable), revenuePerGross: Math.round(v.saleValue / gross), soft: Math.round(v.soft / gross), finance: Math.round(v.finance / gross),
         totalCost: Math.round(v.totalCost / gross), softTotal: Math.round(v.soft), financeTotal: Math.round(v.finance), marginPct: v.marginPct, assumptions: MARGIN_ASSUMPTIONS,
-        salePerSqm: Math.round(v.saleValue / v.netArea), whole: v,
+        salePerSqm: fig.salePerSqm, whole: v,
         ...(kindId === 'mixed' ? { saleLabel: 'the whole building: ' + v.shops + ' ground-floor shops at the city shop sale (' + v.shopPerSqm.toLocaleString('en-US') + ' a m²) and ' + v.flats + ' flats at the district ask (' + v.flatPerSqm.toLocaleString('en-US') + ' a m²)' } : {})
       };
     }
@@ -579,7 +582,12 @@ export function planUnits(project, market) {
   sizes[sizes.length - 1] = Math.max(20, sizes[sizes.length - 1] + drift);
 
   const rawFactor = f => 1 + 0.005 * (f - 1);
-  const avgFactor = rows.reduce((n, x) => n + rawFactor(x.floor), 0) / rows.length;
+  /* v525 — ONE DISTRICT, ONE SALE PRICE. The floor factor is centred on the area actually built, not on the unit count:
+     a large top-floor flat at 1.12 lifted the building's blended price above the district ask, and the lift moved with
+     the floor count (35,136 at five floors, 35,144 at eight). Weighting by each unit's own area makes the blended price
+     the district's own figure at any floor count. */
+  const areaTotal = sizes.reduce((n, x) => n + x, 0) || 1;
+  const avgFactor = rows.reduce((n, x, i) => n + rawFactor(x.floor) * sizes[i], 0) / areaTotal;
   const floorFactor = f => rawFactor(f) / avgFactor;
 
   return rows.map((x, i) => {

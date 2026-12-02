@@ -588,7 +588,7 @@ function landCard(S, biz) {
         <span class="mono" style="white-space:nowrap"><strong>${esc(money(S, biz, o.price))}</strong></span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}${saleForDistrict(o.district, S.country || 'egy', S.year) ? '' : ' · <strong>no flat sale price found for this district</strong>'} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
+        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(o.listings ? String(o.listings) + ' listing' + (Number(o.listings) === 1 ? '' : 's') : 'no published count of listings')} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}${saleForDistrict(o.district, S.country || 'egy', S.year) ? '' : ' · <strong>no flat sale price found for this district</strong>'} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
       </div>
     </div>`);
@@ -697,7 +697,7 @@ function landCard(S, biz) {
         <span class="mono" style="font-size:12px;white-space:nowrap">${esc(money(S, biz, o.price))}</span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="muted" style="font-size:11px">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}</span>
+        <span class="muted" style="font-size:11px">${esc(String(o.perPlotSqm))}/m² · ${esc(o.listings ? String(o.listings) + ' listing' + (Number(o.listings) === 1 ? '' : 's') : 'no published count of listings')} · ${esc(o.basis)}${o.lowest && o.lowest < o.perPlotSqm ? ' (charged at the median; cheapest listing ' + esc(String(o.lowest)) + ')' : ''}</span>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
       </div>
     </div>`).join('');
