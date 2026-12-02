@@ -16,20 +16,18 @@ export function ensurePropertyDev(S) {
   return S.propertyDev;
 }
 
-/* Land is a sourced per-city figure from the reviewer's listings (Alexandria 5,000/sqm median, New Cairo 25,000).
-   The earlier residual rule is gone: it came out about 4.5x too high against real plots. This stays one function
-   so a new measurement swaps in place. */
+/* Land is priced per PLOT sqm, which is how every market source quotes it. The earlier rule multiplied by the floors,
+   which spent the land price again on every floor: on a 600 m² plot with five floors it came out about 4.5 times the
+   market and made land cost more than the build. One plot, one land price. */
 export function landPricePerSqm(market) {
   if (!market) return null;
   return market.landPricePerSqm ?? null;
 }
 
-/* Buildable area is the plot's sqm times the floors the player chooses, so a bigger plot or more floors costs
-   more land. Plot price is land per buildable sqm times that area. */
-export function plotPrice(market, sizeSqm, floors) {
+export function plotPrice(market, sizeSqm) {
   const per = landPricePerSqm(market);
   if (per == null) return null;
-  return per * sizeSqm * floors;
+  return Math.round(per * sizeSqm);
 }
 
 /* Net-to-gross efficiency: corridors, stairs, lifts and the lobby eat 15-20% of gross floor area. 0.82 is an
@@ -100,7 +98,7 @@ export function landOffers(S, market) {
     floors,
     buildable: sizeSqm * floors,
     perSqm: per,
-    price: plotPrice(market, sizeSqm, floors)
+    price: plotPrice(market, sizeSqm)
   }));
 }
 
@@ -119,7 +117,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   if (!constructionFor(market)) {
     return { ok: false, msg: 'No construction cost for ' + (city || country) + ' yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.' };
   }
-  const cost = plotPrice(market, sizeSqm, floors);
+  const cost = plotPrice(market, sizeSqm);
   if (cost == null) {
     /* India's only land figure is a Ready Reckoner floor, a government valuation, so it would show a margin that is
        not real; the market exists but is deliberately left refusing until a market price lands. */
@@ -251,7 +249,8 @@ export function planUnits(project, market) {
     const sizeSqm = sizes[i];
     const number = x.floor * 100 + x.pos;
     return {
-      number, floor: x.floor, pos: x.pos, corner: x.corner, commercial: x.commercial,
+      number, floor: x.floor, pos: x.pos, corner: x.corner,
+      commercial: x.commercial || project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall',
       kind: (project.buildKind === 'offices') ? 'office' : ((project.buildKind === 'shops' || project.buildKind === 'mall') ? 'shop' : (x.commercial ? groundKind : 'flat')),
       sizeSqm,
       beds: x.commercial ? null : bedsFor(sizeSqm),

@@ -512,8 +512,8 @@ function landCard(S, biz) {
   const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done);
   const held = (dev.plots || []).filter(p => !myPlots.includes(p) && !(dev.projects || []).some(x => x.plotId === p.id));
 
-  const offerRows = offers.map(o => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
-      <span>${esc(String(o.sizeSqm))} m² · ${esc(String(o.floors))} floors · ${esc(String(o.buildable.toLocaleString('en-US')))} m² buildable · ${esc(money(S, biz, o.perSqm))}/m² estimate</span>
+  const offerRows = offers.map(o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
+      <span style="white-space:nowrap">${esc(String(o.sizeSqm))} m² · ${esc(String(o.floors))} floors</span>
       <span style="white-space:nowrap"><strong class="mono">${esc(money(S, biz, o.price))}</strong> <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-offer="${esc(o.id)}">Buy</button></span>
     </div>`).join('');
 
@@ -545,7 +545,7 @@ function landCard(S, biz) {
     ${plotRows}
     <div style="margin-top:6px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND ON OFFER</div>
     ${body}
-    ${why('Where these prices come from', `<p>The land figure per buildable sqm is an ESTIMATE, not a sourced listing: 5,000 in Alexandria and 25,000 in New Cairo are placeholders until the reviewer's district sheet lands, and the card labels them as estimates so they are not mistaken for measured prices.</p><p>Land is priced per buildable sqm (${esc(city || '')} ${esc(String(S.year))}), and a plot costs its footprint times its floors at that price. Build costs are the city's construction figure per sqm; offices and shops use the city's commercial figure, never the residential one. A finished building hands its units to Real Estate, where you rent or sell them.</p><p>A mall is priced as retail area across its floors at the city's shop rate, and its food court at the same retail rate. The retail rate is sourced; the food and entertainment floor is an estimate until a real Egyptian mall figure lands, and the card says so on the button.</p>`)}
+    ${why('Where these prices come from', `<p>Land is charged once per plot: the plot's own m² at the city's asking price per plot m², never multiplied by the floors. Every offer line is a plot price.</p><p>${esc((market && market.landBasis) || 'No source note for this city.')}</p><p>Build costs: residential construction ${esc(market && market.constructionCostPerSqm ? money(S, biz, market.constructionCostPerSqm) : '')} per sqm, unconfirmed and carried from the reviewer's Egyptian figure. Commercial construction ${esc(market && market.officeCostPerSqm ? money(S, biz, market.officeCostPerSqm) : '')} per sqm is a placeholder with no source behind it. ${esc((market && market.commercialCostBasis) || '')}</p><p>Land is priced per plot sqm (${esc(city || '')} ${esc(String(S.year))}), and a plot costs its footprint times its floors at that price. Build costs are the city's construction figure per sqm; offices and shops use the city's commercial figure, never the residential one. A finished building hands its units to Real Estate, where you rent or sell them.</p><p>A mall is priced as retail area across its floors at the city's shop rate, and its food court at the same retail rate. The retail rate is sourced; the food and entertainment floor is an estimate until a real Egyptian mall figure lands, and the card says so on the button.</p>`)}
   </div>`;
 }
 
