@@ -7,7 +7,8 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
-import{licenceNumberFor,renderVehicleRegistrationHtml,birthDateText}from'./carDocuments.js';
+import{licenceNumberFor,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,birthDateText}from'./carDocuments.js';
+import{engineCcFor}from'../data/carEngineCc.js';
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import{isTrimRow,variantsForBase}from'../data/carVariants.js';
@@ -5899,10 +5900,18 @@ export function renderGarageHtml(S) {
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
               <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(resale.value, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo · ${esc(carResaleNote(resale))}</span>
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
-              ${c.ledger ? `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Fuel, upkeep and repairs so far: ${esc(formatMoney(Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0)), S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.` : 'No running costs yet.'}</span>` : ''}
+              ${c.ledger ? (() => {
+                /* v494: the running total now carries registration money as well as fuel, upkeep and repairs, and says what
+                   it leaves out. Insurance is charged on the household, not on one car, so it is named as excluded. */
+                const regPaid = Math.round(Number(c.registration && c.registration.totalPaid) || 0);
+                const running = Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0) + regPaid);
+                const regWord = regPaid > 0 ? `, including ${esc(formatMoney(regPaid, S.country))} of registration` : ', with no registration renewal paid yet';
+                return `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Running total ${esc(formatMoney(running, S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'} for fuel, upkeep, repairs and registration${regWord}. Insurance is charged on the household, not on this car.` : 'No running costs yet.'}</span>`;
+              })() : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
               ${renderVehicleRegistrationHtml(S, c)}
-              <span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
+              ${renderRegistrationCostsHtml(S, c)}
+              <span class="grg-actions">${(c.country || S.country) === 'egy' && engineCcFor(c.id) ? `<button class="btn btn-sm" data-action="renew-car-registration" data-id="${c.id}">Renew registration</button>` : ''}<button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
             </figcaption>
           </figure>`;
         }).join('')}

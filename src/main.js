@@ -81,6 +81,7 @@ import {
   togglePropertyRental,
   buyVehicle,
   sellVehicle,
+  renewCarRegistration,
   setAutoInsuranceTier
 } from './systems/economyEngine.js';
 import {
@@ -2408,6 +2409,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'buy-car') {
       handleActionResult(buyVehicle(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'renew-car-registration') {
+      handleActionResult(renewCarRegistration(S, btn.dataset.id));
       return;
     }
 

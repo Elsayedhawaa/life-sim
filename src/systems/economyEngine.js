@@ -1,4 +1,6 @@
 import { carResaleLocal } from './carResale.js';
+import { engineCcFor } from '../data/carEngineCc.js';
+import { registrationRenewalFor } from '../data/egyptCarFees.js';
 import { plateFor } from '../ui/carDocuments.js';
 import { lenderCreditScore } from './familyName.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
@@ -2419,6 +2421,29 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
     monthlyUpkeep,
     happinessBoost: carItem.prestige >= 8 ? 8 : 4
   }, { useAutoLoan: !!opts.useAutoLoan });
+}
+
+/* v494 RENEW THE REGISTRATION. Egypt charges one bundled receipt: three statutory layers by engine capacity plus compulsory
+   insurance. The figure is the sourced sheet's, worked from this car's own capacity; where the catalogue row has no Egyptian
+   engine figure the renewal is refused rather than priced off a guessed capacity. The money leaves cash and is recorded on
+   the car so the running total can say what registration has cost. */
+export function renewCarRegistration(S, carId) {
+  const car = (S.cars || []).find(c => c.id === carId);
+  if (!car) return { ok: false, msg: 'Vehicle not found.' };
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Registration charges are only sourced for Egypt.' };
+  const ccRow = engineCcFor(car.id);
+  if (!ccRow) return { ok: false, msg: `No Egyptian engine figure for the ${car.name}, so the registration charge cannot be worked out.` };
+  const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
+  if (!renewal.complete || renewal.total == null) return { ok: false, msg: 'One registration layer has no published figure for this car, so it cannot be charged.' };
+  const cash = Number(S.money?.cash) || 0;
+  if (cash < renewal.total) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(renewal.total, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -renewal.total, `Registration renewal, ${car.name}`, 'lifestyle');
+  car.registration = car.registration || { totalPaid: 0, renewals: 0 };
+  car.registration.totalPaid = Math.round((car.registration.totalPaid || 0) + renewal.total);
+  car.registration.renewals = (car.registration.renewals || 0) + 1;
+  car.registration.paidYear = S.year;
+  recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(renewal.total, S.country)}: ${renewal.lines.map(l => `${l.label} ${formatMoney(l.amount, S.country)}`).join(', ')}.`, 'money');
+  return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(renewal.total, S.country)}.` };
 }
 
 export function sellVehicle(S, carId) {

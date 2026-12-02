@@ -2,6 +2,8 @@
    The plate is stored on the car when it is first registered and travels with the car: it is not regenerated on
    every render, and a car sold on keeps the plate it was issued. */
 import { getCountry } from '../data/countries.js';
+import { engineCcFor } from '../data/carEngineCc.js';
+import { registrationRenewalFor } from '../data/egyptCarFees.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -81,6 +83,34 @@ export function licenceNumberFor(S) {
 const CARD = 'border:1.5px solid rgba(20,20,19,0.34);border-radius:12px;overflow:hidden;background:#FCF9F2;color:#26221B;box-shadow:0 8px 20px -10px rgba(20,20,19,0.18)';
 const LABEL = 'display:block;font-size:0.6rem;font-weight:800;color:#7D7569;letter-spacing:0.08em';
 const FIELD = 'font-size:0.8rem';
+
+/* v494 REGISTRATION CHARGE, EGYPT. Three statutory layers by engine capacity plus compulsory insurance, each priced from the
+   sourced fee sheet. The engine capacity comes from the model's own Egyptian page where it has one. Where the page lists no
+   standard engine the cc is the first engine it lists and the card says that it is an inference. Where there is no Egyptian
+   engine figure at all the card says so and prices nothing: a fee invented off a guessed capacity would be a wrong number. */
+export function renderRegistrationCostsHtml(S, car) {
+  if ((car.country || S.country) !== 'egy') return '';
+  const ccRow = engineCcFor(car.id);
+  const wrap = (inner) => `
+    <div style="${CARD};margin-bottom:8px;padding:10px 12px">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REGISTRATION RENEWAL - EGYPT ${esc(String(S.year))}</div>
+      ${inner}
+    </div>`;
+  if (!ccRow) {
+    return wrap(`<div style="${FIELD}">No Egyptian engine figure for this model, so the registration layers cannot be worked out. The charge is not shown rather than guessed.</div>`);
+  }
+  const priceLocal = Math.max(0, Number(car.ledger?.price) || 0);
+  const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal, modelYear: car.boughtYear || S.year, year: S.year });
+  const ccLine = ccRow.inferred
+    ? `Engine ${ccRow.cc} cc, the first engine the maker's page lists for this model, not confirmed as its standard engine`
+    : `Engine ${ccRow.cc} cc, the maker's standard engine for this model`;
+  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  const rows = renewal.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="mono" style="float:right">${esc(Number.isFinite(l.amount) ? money(l.amount) : 'not published')}</strong></div>`).join('');
+  const total = renewal.complete && renewal.total != null
+    ? `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal<strong class="mono" style="float:right">${esc(money(renewal.total))}</strong></div>`
+    : `<div style="${FIELD}">One layer has no published figure for this car, so no total is shown.</div>`;
+  return wrap(`${rows}${total}<div style="font-size:0.62rem;color:#7D7569;margin-top:4px">${esc(ccLine)}. Development resource fee is charged on the price you paid where the top band applies.</div>`);
+}
 
 export function renderVehicleRegistrationHtml(S, car) {
   const country = getCountry(car.country || S.country);
