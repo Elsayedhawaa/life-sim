@@ -167,7 +167,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
   }
   /* v498: a district buy is priced from the publisher's sheet for that district, one price per plot. A plot with no
      district keeps the market's own land figure, which is the older path. */
-  const cost = district ? plotPriceFor(district, sizeSqm)?.total : plotPrice(market, sizeSqm);
+  const cost = district ? plotPriceFor(district, sizeSqm, country, era)?.total : plotPrice(market, sizeSqm);
   if (district && cost == null) return { ok: false, msg: 'That district has no sourced land price, so a plot there cannot be priced.' };
   if (cost == null) {
     /* India's only land figure is a Ready Reckoner floor, a government valuation, so it would show a margin that is
