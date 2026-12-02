@@ -20,7 +20,7 @@ import { sourcedWage, refusedWage } from '../data/supermarketWages.js';
 import { gearWorking, gearLine, replaceQuotes, serviceCost, gearShortKinds, gearFactorAfterService, SERVICE_SHARE } from '../systems/supermarketGear.js';
 import { GEAR_PRICES, UNSOURCED_GEAR } from '../data/supermarketGearPrices.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
-import { gearLoss, gearLossAt, onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { gearLoss, gearLossAt, onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, floorHoldBack, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
 import { SCO_LANE, SCO_ATTENDANT, SCO_LOSS, SCO_FROM_LEVEL } from '../data/supermarketSco.js';
 import { SPOILAGE_BENCH } from '../data/supermarketSpoilage.js';
 import { AD_LEVELS, AD_NORM, AD_CPM, AD_ELASTICITY } from '../data/supermarketAds.js';
@@ -184,6 +184,18 @@ function growBlock(S, u, biz) {
 }
 
 /* v506 — the top of the ladder: one line that names what is not built and why. */
+/* v526 — what is holding the floor back, in player words, with the fix priced from the same figures the button charges. */
+function holdBackHtml(S, u, biz) {
+  const hb = floorHoldBack(S, u, biz);
+  const t = hb && hb.top;
+  if (!t) return '';
+  const lost = money(S, t.lostMonthly);
+  if (t.kind === 'hire') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Hiring ${t.people} costs ${money(S, t.costMonthly)} a month in wages (buttons above).</p>`;
+  if (t.kind === 'gear') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Service or replace it, below.</p>`;
+  if (t.neighbourId) return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}; about ${money(S, t.walkOutMonthly)} a month walks out, worth about ${lost} before rent. A second floor of the ${t.area} m² it would become fixes it: gear ${money(S, t.gearCost)}, rent given up +${money(S, t.rentAdded)} a month (Take it in, below).</p>`;
+  return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}; about ${money(S, t.walkOutMonthly)} a month walks out, worth about ${lost} before rent. Only a bigger floor fixes it, and no neighbouring floor in this building is vacant. A new floor built on has no sourced cost here, so it is refused.</p>`;
+}
+
 function ceilingBlock(S, u, biz) {
   if ((u.country || S.country) !== 'egy' || (Number(biz.level) || 1) < 5) return '';
   return `<p class="muted" style="margin:4px 0">Above 8,000 m² (Carrefour, Hyper One scale): refused. No dated Egyptian store size, turnover or rent per m² was found; the only 2026 figure is the whole hypermarket channel, EGP 60.7 billion in 2025 (Euromonitor, 25 Jun 2026).</p>`;
@@ -311,6 +323,7 @@ function supermarketRunBlock(S, u, biz) {
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
     ${demandFaceHtml(S, run.econ)}
     ${next}
+    ${holdBackHtml(S, u, biz)}
     ${refusedShort > 0 ? `<p class="muted" style="margin:2px 0">${refusedShort} butcher post${refusedShort === 1 ? ' stays' : 's stay'} empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>` : ''}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>

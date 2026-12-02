@@ -13,7 +13,7 @@
 
 import { refusedWage } from '../data/supermarketWages.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
-import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary } from './businessStaff.js';
+import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary, roleWageLocal } from './businessStaff.js';
 import { gearQuote, seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
 import { equipmentQuote } from './companyEquipment.js';
 import { ensurePropertyDev, unitRentNow, unitDistrict, unitHeldBy } from './propertyDev.js';
@@ -387,4 +387,37 @@ export function growFloor(S, unit, neighbourId) {
   biz.staffCap = pv.staffNeeded;
   recordJournal(S, `${biz.name} took unit ${nb.number} in. It is now a ${pv.area} m² floor and needs ${pv.staffNeeded} people on the rota.`, 'career');
   return { ok: true, msg: `${biz.name} is now ${pv.area} m². The rota needs ${pv.staffNeeded} people, gear for the new area cost ${pv.gearCost.toLocaleString('en-US')}.`, ...pv };
+}
+
+/* v526 WHAT IS HOLDING THE FLOOR BACK. One function, read by the card line and the buttons. It prices each cause with the
+   same calculations the settlement uses (coverage, gear loss, demand against floor capacity) and names the one that costs
+   the most a month, with the fix and what the fix costs: a hire is the sourced wage, a till is the dated till price moved to
+   the year played, a floor is a neighbouring vacant floor at its gear price and the rent given up. */
+export function floorHoldBack(S, unit, biz) {
+  if (!unit || !biz) return null;
+  const country = unit.country || S.country;
+  const cov = supermarketCoverage(biz);
+  const args = { rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unitDistrict(S, unit), year: S.year, country, wageBillMonthly: totalStaffWages(biz) };
+  const now = supermarketRunMonthly({ ...args, tradingShare: cov.tradingShare * gearWorking(biz, S.year * 12 + S.month + 1).factor });
+  const causes = [];
+  const hireable = cov.posts.filter(p => p.short > 0 && !(country === 'egy' && refusedWage(p.role)));
+  if (hireable.length) {
+    const people = hireable.reduce((n, p) => n + p.short, 0);
+    const wages = hireable.reduce((n, p) => n + p.short * roleWageLocal(S, p.role, country, biz), 0);
+    const full = supermarketRunMonthly({ ...args, wageBillMonthly: args.wageBillMonthly + wages, tradingShare: 1 * gearWorking(biz, S.year * 12 + S.month + 1).factor });
+    const gain = Math.round(full.afterWages - now.afterWages);
+    const tills = cov.tillsShut;
+    causes.push({ kind: 'hire', lostMonthly: Math.max(0, gain), costMonthly: Math.round(wages), people, text: tills > 0 ? `${tills} till${tills === 1 ? ' is' : 's are'} shut for want of cashiers` : `${people} post${people === 1 ? ' is' : 's are'} empty` });
+  }
+  const g = gearLoss(S, unit, biz);
+  if (g && g.lost > 0) causes.push({ kind: 'gear', lostMonthly: g.lost, text: 'gear is down' });
+  const d = now.econ.demand;
+  if (d && d.ok && d.walkOutMonthly > 0) {
+    const lost = Math.round(d.walkOutMonthly * SUPERMARKET_TRADING.preRentOperatingMargin);
+    const c = growCandidates(S, unit)[0] || null;
+    const pv = c ? growPreview(S, unit, c) : null;
+    causes.push({ kind: 'floor', lostMonthly: lost, walkOutMonthly: Math.round(d.walkOutMonthly), neighbourId: c ? c.id : null, area: pv ? pv.area : null, gearCost: pv ? pv.gearCost : null, rentAdded: pv ? pv.rentAdded : null, text: 'more people want to buy than the floor can serve' });
+  }
+  causes.sort((a, b) => b.lostMonthly - a.lostMonthly);
+  return { top: causes[0] || null, causes };
 }
