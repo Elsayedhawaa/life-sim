@@ -312,6 +312,7 @@ import {
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS } from './systems/propertyDev.js';
+import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket } from './systems/supermarketBusiness.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
@@ -2248,6 +2249,26 @@ if (typeof document !== 'undefined') {
     }
     if (action === 'dev-sell') {
       handleActionResult(sellUnit(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'dev-run-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(openSupermarketBusiness(S, unit));
+      return;
+    }
+    if (action === 'dev-hire-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(hireSupermarketStaff(S, unit, btn.dataset.role || ''));
+      return;
+    }
+    if (action === 'dev-fire-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(fireSupermarketStaff(S, unit, btn.dataset.role || btn.dataset.emp || ''));
+      return;
+    }
+    if (action === 'dev-stop-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(stopRunningSupermarket(S, unit));
       return;
     }
     if (action === 'dev-rent-vacant') {

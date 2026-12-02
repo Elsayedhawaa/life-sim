@@ -7,6 +7,7 @@ import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, city
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
+import { settleSupermarketMonth } from './supermarketBusiness.js';
 
 export function ensurePropertyDev(S) {
   if (!S.propertyDev) S.propertyDev = { plots: [], projects: [], units: [] };
@@ -496,7 +497,9 @@ export function advancePropertyDevelopment(S) {
     }
   }
   for (const u of dev.units) {
-    if (u.rented && !u.sold) walletMove(S, u.monthlyRent, `Rent from ${u.sizeSqm} m² unit`, 'housing');
+    /* A floor the player runs himself is not let, so it never pays rent: letting it and running it are alternatives. */
+    if (u.rented && !u.sold && !u.businessId) walletMove(S, u.monthlyRent, `Rent from ${u.sizeSqm} m² unit`, 'housing');
+    if (u.businessId && u.business) settleSupermarketMonth(S, u, u.business);
   }
   return { finished };
 }
@@ -506,6 +509,7 @@ export function rentUnit(S, unitId) {
   const u = dev.units.find(x => x.id === unitId);
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'That unit is sold.' };
+  if (u.businessId) return { ok: false, msg: 'You run this floor yourself. Running it and letting it are alternatives: stop running it first.' };
   if (u.rented) return { ok: false, msg: 'Already rented.' };
   if (!(u.monthlyRent > 0)) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'unit') + ' here, so it is not let.' };
   u.rented = true;
@@ -517,6 +521,7 @@ export function sellUnit(S, unitId) {
   const u = dev.units.find(x => x.id === unitId);
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'Already sold.' };
+  if (u.businessId) return { ok: false, msg: 'You run this floor yourself, so it is not sold from under the staff. Stop running it first.' };
   if (!(u.salePrice > 0)) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'unit') + ' here, so it is not sold.' };
   u.sold = true; u.rented = false;
   walletMove(S, u.salePrice, `Sold a ${u.sizeSqm} m² unit`, 'housing');
@@ -527,7 +532,7 @@ export function sellUnit(S, unitId) {
    so these return what they would do when called with dry: true. */
 export function vacantUnitsIn(S, projectName) {
   const dev = ensurePropertyDev(S);
-  return dev.units.filter(u => !u.sold && !u.rented && (u.projectName || '') === (projectName || '') && u.monthlyRent > 0 && u.salePrice > 0);
+  return dev.units.filter(u => !u.sold && !u.rented && !u.businessId && (u.projectName || '') === (projectName || '') && u.monthlyRent > 0 && u.salePrice > 0);
 }
 
 export function rentVacantIn(S, projectName, dry = false) {

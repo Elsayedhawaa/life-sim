@@ -5,7 +5,8 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
 import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
-import { supermarketEconomics } from '../systems/supermarketStaff.js';
+import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
+import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
 
 function esc(str) {
@@ -23,6 +24,42 @@ export function devQuoteText(S, market, sizeSqm, floors) {
   const held = market && market.held ? ' No sourced price after ' + market.heldAt + ', held at the ' + market.heldAt + ' figure.' : '';
   return 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' is ' + buildable +
     ' m² buildable, so it costs ' + money(S, price) + '.' + held;
+}
+
+/* v498 — a supermarket floor the player runs: the staffing in numbers, the wage bill beside the rent the floor gives
+   up, who is on the payroll, and the hire button for each post still short. Every figure is counted from the floor's
+   own staff records; the wage is the game's own role wage for the country. */
+function supermarketRunBlock(S, u, biz) {
+  const cov = supermarketCoverage(biz);
+  const wages = totalStaffWages(biz);
+  const run = supermarketRunMonthly({ rentMonthly: u.monthlyRent, floorSqm: u.sizeSqm, wageBillMonthly: wages, tradingShare: cov.tradingShare });
+  const runMonthly = Math.round(run.afterWages);
+  /* One row a role, not one row a person: the rota is the thing the player manages here, and twenty-four rows of names
+     would bury the numbers. The names are still the real staff records the payroll reads. */
+  const byRole = {};
+  for (const e of (Array.isArray(biz.staff) ? biz.staff : [])) {
+    const r = String(e.role || 'staff');
+    byRole[r] = byRole[r] || { count: 0, wage: Number(e.wageLocal) || 0, names: [] };
+    byRole[r].count += 1;
+    byRole[r].wage = Number(e.wageLocal) || byRole[r].wage;
+    byRole[r].names.push(e.name);
+  }
+  const staffRows = Object.keys(byRole).map(role => {
+    const row = byRole[role];
+    return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">
+      <span>${esc(role)} · ${row.count} on the rota · ${money(S, row.wage).replace(/\s+[A-Z]{3}$/, '')}/mo each</span>
+      <button class="btn btn-sm" data-action="dev-fire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">Let one go</button>
+    </div>`;
+  }).join('');
+  const hires = cov.posts.filter(p => p.short > 0).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country))}/mo</button>`).join('');
+  return `<div style="padding:0 0 6px">
+    <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up.</p>
+    <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
+    <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month, against the ${money(S, u.monthlyRent)} a month the floor gives up by not being let. ${run.wageExcess > 0 ? `The whole margin on what the floor trades is ${money(S, Math.round(run.margin))} a month, so ${money(S, Math.round(run.wageExcess))} of the wage bill does not fit inside it and comes off the profit.` : 'Wages sit inside the operating margin, so they are not taken off the profit a second time.'}</p>
+    ${hires ? `<div style="margin:4px 0">${hires}</div>` : '<p class="muted" style="margin:2px 0">Every post is filled.</p>'}
+    ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
+    <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
+  </div>`;
 }
 
 export function renderDevelopSubtabHtml(S) {
@@ -132,13 +169,16 @@ export function renderDevelopSubtabHtml(S) {
     /* The currency code comes off the line so every row fits one line at 390; the buttons that open under it carry it. */
     const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
     const moneyLine = u.monthlyRent > 0 ? `${bare(u.monthlyRent)}/mo` : 'no sourced rent';
+    const biz = u.kind === 'supermarket' && u.businessId && u.business ? u.business : null;
     return `<details class="why" style="border-bottom:1px solid rgba(28,25,23,0.08)">
       <summary style="cursor:pointer;padding:5px 0">${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText ? floorText + ' · ' : ''}${moneyLine}</summary>
       <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
         <span style="flex:0 0 54px">${renderHomeTypeArt(unitShape(u, topFloor), u.country || S.country, 54, u.id)}</span>
-        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || !(u.monthlyRent > 0) ? 'disabled' : ''}>Rent this one · ${money(S, u.monthlyRent)}/mo</button>
-        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${!(u.salePrice > 0) ? 'disabled' : ''}>Sell this one · ${money(S, u.salePrice)}</button>
+        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || biz || !(u.monthlyRent > 0) ? 'disabled' : ''}>Rent this one · ${money(S, u.monthlyRent)}/mo</button>
+        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${biz || !(u.salePrice > 0) ? 'disabled' : ''}>Sell this one · ${money(S, u.salePrice)}</button>
+        ${u.kind === 'supermarket' && !biz ? `<button class="btn btn-sm" data-action="dev-run-super" data-id="${esc(u.id)}" ${u.rented || u.sold ? 'disabled' : ''}>Run this floor myself</button>` : ''}
       </div>
+      ${biz ? supermarketRunBlock(S, u, biz) : ''}
     </details>`;
   };
 
@@ -172,6 +212,25 @@ export function renderDevelopSubtabHtml(S) {
     /* A supermarket is the one asset he can run instead of letting, so its card carries the choice in one line and the
        working behind it in a tap. Turnover follows from the rent the floor would earn, so every figure on it has a
        parent: the rent is the district's own retail pair, the two ratios are the operator's audited ones. */
+    /* v498 — a floor he runs is not a floor he lets. The face reads what running it actually pays, the coverage in
+       numbers under it, and the wage bill beside the rent that floor gives up; letting is the alternative in the tap,
+       never a second income on the same floor. */
+    const runUnits = group.filter(u => u.kind === 'supermarket' && u.businessId && u.business);
+    const letUnitsLeft = group.filter(u => u.kind === 'supermarket' && !u.businessId);
+    const runMonthly = runUnits.reduce((n, u) => {
+      const c = supermarketCoverage(u.business);
+      const r = supermarketRunMonthly({ rentMonthly: u.monthlyRent, floorSqm: u.sizeSqm, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      return n + Math.round(r.afterWages);
+    }, 0);
+    const runWageExcess = runUnits.reduce((n, u) => {
+      const c = supermarketCoverage(u.business);
+      const r = supermarketRunMonthly({ rentMonthly: u.monthlyRent, floorSqm: u.sizeSqm, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      return n + Math.round(r.wageExcess);
+    }, 0);
+    const runWages = runUnits.reduce((n, u) => n + totalStaffWages(u.business), 0);
+    const runRentGivenUp = runUnits.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
+    const runCoverage = runUnits.map(u => supermarketCoverageLine(supermarketCoverage(u.business))).join(' · ');
+    const letRest = letUnitsLeft.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
     const superEcon = supermarkets ? supermarketEconomics({
       rentMonthly: allRent,
       floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0),
@@ -184,7 +243,10 @@ export function renderDevelopSubtabHtml(S) {
         ${district && !String(pn || '').toLowerCase().includes(String(district).toLowerCase()) ? `<span class="muted">${esc(district)}</span>` : ''}
       </div>
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length} vacant · ${esc(mix)}</p>
-      ${superEcon ? `<p style="margin:0 0 8px"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month · <strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</p>` : ''}
+      ${runUnits.length ? `<p style="margin:0 0 4px"><strong>Running it</strong> ${money(S, runMonthly)} a month after wages${letRest > 0 ? ` · <strong>Letting the rest</strong> ${money(S, letRest)} a month` : ''}</p>
+      <p class="muted" style="margin:0 0 4px">${esc(runCoverage)}</p>
+      <p class="muted" style="margin:0 0 8px">Wages ${money(S, runWages)} a month · the rent ${money(S, runRentGivenUp)} a month it gives up${runWageExcess > 0 ? ` · ${money(S, runWageExcess)} of wages does not fit inside the margin and is already off the figure above` : ''}</p>`
+      : superEcon ? `<p style="margin:0 0 8px"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month · <strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</p>` : ''}
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>

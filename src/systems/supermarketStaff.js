@@ -1,18 +1,18 @@
 /* v498 SUPERMARKET STAFFING — what the floor needs to trade, and what happens when it is short.
-   The model is deliberately plain and every figure it prints is either counted from the business's own staff list or
-   comes from the supermarket data file with its basis written down:
+   Every figure it prints is either counted from the business's own staff records (biz.staff, the same records the hire
+   and fire actions write) or comes from the supermarket data file with its basis written down:
 
-   - A department that has no staffer does not trade that shift. Its share of the floor's takings is lost.
-   - A till with no cashier is shut. The floor trades on the tills that are open.
-   - Nothing here invents a penalty: the loss is the share of the floor those shut pieces represent, counted in
-     departments and tills, so the card can name it in numbers ("tills 4 of 7 open, short 3 cashiers"). */
+   - A trading day is two shifts, so one post on the floor is two people. A department with one of its two shifts filled
+     trades half the day, and the share it loses is lost from the floor's takings.
+   - A till with no cashier for the shift is shut. The floor trades on the tills that are open.
+   - Nothing here invents a penalty: the loss is the share of the floor those shut pieces represent, counted in tills,
+     departments and posts, so the card can name it in numbers ("tills 4 of 7 open, short 3 cashiers"). */
 
-import { tierForLevel, departmentsForLevel, postsForLevel, tillsForLevel, SUPERMARKET_TRADING } from '../data/supermarket.js';
-import { convertCurrency } from '../data/economy.js';
+import { tierForLevel, levelForArea, departmentsForLevel, postsForLevel, tillsForLevel, SUPERMARKET_TRADING, SHIFTS_PER_DAY } from '../data/supermarket.js';
 
 const roleOf = e => String(e?.role || '').toLowerCase();
 
-/* How many people the business has on each role. */
+/* How many people the business has on each role. Reads the real staff records, not a headcount. */
 function countsByRole(biz) {
   const out = {};
   for (const e of (Array.isArray(biz?.staff) ? biz.staff : [])) {
@@ -23,56 +23,76 @@ function countsByRole(biz) {
 }
 
 /* The whole picture for one supermarket: what it needs, what it has, what is short, which departments and tills are
-   trading, and the share of the floor that is actually open. */
+   trading, and the share of the floor that is actually open.
+
+   Staff are shared out fairly rather than in list order: a role that is half filled staffs half the day in every
+   department that uses it, so four sales people against eight sales posts means every aisle is covered for one of the
+   two shifts, not two aisles covered and two dark. */
 export function supermarketCoverage(biz) {
-  const level = Math.max(1, Number(biz?.level) || 1);
+  const floorSqm = Number(biz?.floorSqm) || 0;
+  const level = Math.max(1, Number(biz?.level) || levelForArea(floorSqm) || 1);
   const tier = tierForLevel(level);
-  const floorSqm = Number(biz?.floorSqm) || tier.floorSqm;
+  const shifts = SHIFTS_PER_DAY;
   const have = countsByRole(biz);
-  const used = {};
-  const departments = departmentsForLevel(level).map(d => {
-    let staffed = true;
-    for (const role of d.roles) {
-      const need = d.staff;
-      const left = Math.max(0, (have[role] || 0) - (used[role] || 0));
-      const got = Math.min(need, left);
-      used[role] = (used[role] || 0) + got;
-      if (got < need) staffed = false;
-    }
-    return { ...d, staffed };
-  });
+  const departments = departmentsForLevel(level);
   const tillsNeeded = tillsForLevel(level, floorSqm);
-  const cashiersFree = Math.max(0, (have.cashier || 0) - (used.cashier || 0));
-  const tillsOpen = Math.min(tillsNeeded, cashiersFree);
-  used.cashier = (used.cashier || 0) + tillsOpen;
 
-  const posts = postsForLevel(level, floorSqm).map(p => {
-    const got = used[p.role] != null ? Math.min(used[p.role], p.count) : Math.min(have[p.role] || 0, p.count);
-    return { ...p, have: got, short: Math.max(0, p.count - got) };
+  /* What each role needs for the whole trading day, across every department and the tills. */
+  const needByRole = {};
+  for (const d of departments) for (const role of d.roles) needByRole[role] = (needByRole[role] || 0) + d.staff * shifts;
+  needByRole.cashier = (needByRole.cashier || 0) + tillsNeeded * shifts;
+  for (const p of postsForLevel(level, floorSqm)) {
+    if (needByRole[p.role] == null) needByRole[p.role] = p.count * shifts;
+  }
+  const coverByRole = {};
+  for (const role of Object.keys(needByRole)) {
+    coverByRole[role] = needByRole[role] ? Math.min(1, (have[role] || 0) / needByRole[role]) : 1;
+  }
+
+  const deptRows = departments.map(d => {
+    const cover = Math.min(...d.roles.map(role => coverByRole[role] ?? 1));
+    return { ...d, shifts, cover, state: cover >= 1 ? 'open' : cover > 0 ? 'half' : 'shut' };
   });
 
-  const openDepartments = departments.filter(d => d.staffed).length;
-  const departmentShare = departments.length ? openDepartments / departments.length : 1;
-  const tillShare = tillsNeeded ? tillsOpen / tillsNeeded : 1;
-  /* Half the takings walk past a department and half through a till, so the trading share is the average of the two. */
-  const tradingShare = Math.max(0, Math.min(1, (departmentShare + tillShare) / 2));
+  const tillCover = tillsNeeded ? Math.min(1, (have.cashier || 0) / (tillsNeeded * shifts)) : 1;
+  /* Tills the player can count as open, whole tills with a cashier on both shifts, and the day-share they serve. */
+  const tillsOpen = Math.min(tillsNeeded, Math.floor((have.cashier || 0) / shifts));
 
+  const posts = Object.keys(needByRole).map(role => {
+    const need = needByRole[role];
+    const got = Math.min(need, have[role] || 0);
+    return {
+      role, need, have: got, short: Math.max(0, need - got),
+      department: (departments.find(d => d.roles.includes(role)) || {}).id || (role === 'cashier' ? 'tills' : role)
+    };
+  });
+
+  const openDepartments = deptRows.filter(d => d.state === 'open').length;
+  const halfDepartments = deptRows.filter(d => d.state === 'half').length;
+  const shutDepartments = deptRows.filter(d => d.state === 'shut').length;
+  const departmentShare = deptRows.length ? deptRows.reduce((n, d) => n + d.cover, 0) / deptRows.length : 1;
+  /* Half the takings walk past a department and half through a till, so the trading share is the average of the two. */
+  const tradingShare = Math.max(0, Math.min(1, (departmentShare + tillCover) / 2));
+
+  const staffNeeded = posts.reduce((n, p) => n + p.need, 0);
+  const staffHave = posts.reduce((n, p) => n + p.have, 0);
   return {
-    level, tier, floorSqm,
-    departments, openDepartments, closedDepartments: departments.length - openDepartments,
-    tillsNeeded, tillsOpen, tillsShut: Math.max(0, tillsNeeded - tillsOpen),
-    posts, shortByRole: posts.filter(p => p.short > 0).map(p => ({ role: p.role, short: p.short })),
+    level, tier, floorSqm, shifts,
+    departments: deptRows, openDepartments, halfDepartments, shutDepartments, closedDepartments: shutDepartments,
+    tillsNeeded, tillsOpen, tillsShut: Math.max(0, tillsNeeded - tillsOpen), tillCover,
+    posts, staffNeeded, staffHave, shortByRole: posts.filter(p => p.short > 0).map(p => ({ role: p.role, short: p.short })),
     tradingShare
   };
 }
 
-/* The one line the card puts on its face. Numbers, never adjectives. */
+/* The one line the card puts under the run-it line. Numbers, never adjectives. */
 export function supermarketCoverageLine(cov) {
   if (!cov) return '';
   const parts = [`tills ${cov.tillsOpen} of ${cov.tillsNeeded} open`];
   const shortCashiers = (cov.shortByRole.find(x => x.role === 'cashier') || {}).short || 0;
   if (shortCashiers > 0) parts.push(`short ${shortCashiers} cashier${shortCashiers === 1 ? '' : 's'}`);
-  if (cov.closedDepartments > 0) parts.push(`${cov.closedDepartments} department${cov.closedDepartments === 1 ? '' : 's'} shut`);
+  if (cov.shutDepartments > 0) parts.push(`${cov.shutDepartments} department${cov.shutDepartments === 1 ? '' : 's'} shut`);
+  if (cov.halfDepartments > 0) parts.push(`${cov.halfDepartments} on one shift`);
   const otherShort = cov.shortByRole.filter(x => x.role !== 'cashier').reduce((n, x) => n + x.short, 0);
   if (otherShort > 0) parts.push(`short ${otherShort} more post${otherShort === 1 ? '' : 's'}`);
   return parts.join(' · ');
@@ -83,6 +103,18 @@ export function supermarketTradingShare(biz) {
   return supermarketCoverage(biz).tradingShare;
 }
 
+
+/* One month of a floor the player runs, in one place so the card and the settlement can never disagree: the share of the
+   floor that is staffed, the sourced margin on that share, the rent given up, and any wage bill that does not fit inside
+   the margin. `afterWages` is what the player is actually credited. */
+export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, tradingShare = 0 } = {}) {
+  const econ = supermarketEconomics({ rentMonthly, floorSqm, wageBillMonthly });
+  const share = Math.max(0, Math.min(1, Number(tradingShare) || 0));
+  const margin = econ.preRentOperatingMonthly * share;
+  const wages = Math.max(0, Number(wageBillMonthly) || 0);
+  const wageExcess = Math.max(0, wages - margin);
+  return { econ, share, margin, wages, wageExcess, trading: econ.tradingMonthly * share, afterWages: econ.tradingMonthly * share - wageExcess };
+}
 
 /* WHAT THE FLOOR EARNS IF HE RUNS IT HIMSELF, against what it earns if he lets it.
    Turnover is not a sales figure from anywhere: it follows from the rent the floor would earn, divided by the share of
@@ -96,6 +128,11 @@ export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMo
   const turnoverYear = rentYear / SUPERMARKET_TRADING.occupancyRatio;
   const preRentOperatingYear = turnoverYear * SUPERMARKET_TRADING.preRentOperatingMargin;
   const tradingYear = preRentOperatingYear - rentYear;
+  /* The sourced margin already pays the operator's wages. A rota that costs more than the whole margin cannot fit
+     inside it, and the part that does not fit comes off the profit: that is not a second charge on the same wages, it
+     is the excess above the envelope, and the card prints the number when it happens. */
+  const wages = Math.max(0, Number(wageBillMonthly) || 0);
+  const wageExcessMonthly = Math.max(0, wages - preRentOperatingYear / 12);
   return {
     floorSqm: Math.max(0, Number(floorSqm) || 0),
     rentYear,
@@ -105,9 +142,12 @@ export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMo
     preRentOperatingYear,
     tradingYear,
     tradingMonthly: tradingYear / 12,
+    preRentOperatingMonthly: preRentOperatingYear / 12,
+    wageExcessMonthly,
+    afterWagesMonthly: tradingYear / 12 - wageExcessMonthly,
     lettingYear: rentYear,
     lettingMonthly: rent,
-    wageBillMonthly: Math.max(0, Number(wageBillMonthly) || 0),
+    wageBillMonthly: wages,
     buildCost: Math.max(0, Number(buildCost) || 0),
     tradingReturn: Number(buildCost) > 0 ? tradingYear / Number(buildCost) : null,
     lettingReturn: Number(buildCost) > 0 ? rentYear / Number(buildCost) : null,

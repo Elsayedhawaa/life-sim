@@ -38,9 +38,25 @@ export const SUPERMARKET_BASIS = {
   note: 'No measured Egyptian supermarket staffing figure is sourced in this project, so these are stated design figures and the card says so.'
 };
 
+/* A trading day is two shifts, so one post on the floor is two people. This is the single place the shift count lives. */
+export const SHIFTS_PER_DAY = 2;
+
 export function tierForLevel(level) {
   const n = Math.max(1, Math.min(SUPERMARKET_TIERS.length, Number(level) || 1));
   return SUPERMARKET_TIERS[n - 1];
+}
+
+/* The rung a floor of this size sits on: the nearest tier by area, the smaller rung when it is exactly between two, so a
+   600 m² floor reads as a supermarket with departments rather than being rounded up to a hypermarket it is not. */
+export function levelForArea(areaSqm) {
+  const area = Math.max(0, Number(areaSqm) || 0);
+  if (!area) return 1;
+  let best = SUPERMARKET_TIERS[0], bestGap = Math.abs(best.floorSqm - area);
+  for (const t of SUPERMARKET_TIERS) {
+    const gap = Math.abs(t.floorSqm - area);
+    if (gap < bestGap) { best = t; bestGap = gap; }
+  }
+  return best.level;
 }
 
 export function departmentsForLevel(level) {
