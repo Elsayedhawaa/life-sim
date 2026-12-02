@@ -12,6 +12,7 @@ import { childPocketMoneyMonthly } from '../systems/economyEngine.js';
 import { ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { renderPortraitSvg } from './portraits.js';
 import { renderWorldMapHtml } from './worldMap.js';
+import { birthDateText } from './carDocuments.js';
 
 const PASSPORT_SPECS = {
   egy: { cover: '#183D2C', authority: 'MINISTRY OF INTERIOR · CAIRO', visaFree: 52,  coat: 'eagle', arabicTitle: 'جمهورية مصر العربية' },
@@ -345,7 +346,7 @@ export function renderPassportDocumentHtml(S) {
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">SURNAME / اللقب</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">GIVEN NAMES / الاسم</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">YEAR &amp; PLACE OF BIRTH</span><strong class="mono" style="font-size:0.78rem">${S.player.birthYear} · ${esc(S.homeCity.toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE &amp; PLACE OF BIRTH</span><strong class="mono" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE OF ISSUE / EXPIRY</span><strong class="mono" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear} → ${pp.expiresYear}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
               </div>

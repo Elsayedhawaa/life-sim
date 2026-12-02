@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { finalizeCarPurchase } from '../src/systems/economyEngine.js';
-import { plateFor, licenceNumberFor, renderVehicleRegistrationHtml, PLATE_SPECS } from '../src/ui/carDocuments.js';
+import { plateFor, plateSecondLine, licenceNumberFor, renderVehicleRegistrationHtml, PLATE_SPECS } from '../src/ui/carDocuments.js';
 import { renderLicenceCardHtml, renderGarageHtml } from '../src/ui/views.js';
 
 // 1) the plate is a pure function of country and the car's own id: same car, same plate, every render
@@ -20,7 +20,13 @@ for (const [c, spec] of Object.entries(PLATE_SPECS)) {
   if (spec.order === 'digits-first') assert.ok(/^\d+$/.test(parts[0]), c + ': digits first');
   else assert.ok(/^\d+$/.test(parts[1]), c + ': digits second');
 }
-assert.equal(plateFor('egy', 'x').split(' ')[0].length, 3, 'Egypt: three letters');
+// Egypt prints digits first and three letters after them, with the Arabic line above the Latin one
+assert.ok(/^\d{4} [A-Z]{3}$/.test(plateFor('egy', 'x')), 'Egypt: four digits then three letters');
+const ar = plateSecondLine('egy', 'x');
+assert.ok(ar && ar.letters.split(' ').length === 3 && ar.digits.length === 4, 'Egypt: Arabic letters and Arabic-Indic digits');
+assert.ok(/[\u0660-\u0669]{4}/.test(ar.digits), 'Arabic-Indic numerals');
+assert.equal(plateSecondLine('gbr', 'x'), null, 'a country with one script gets no second line');
+assert.equal(plateSecondLine('jpn', 'x'), null, 'Japan: no second script');
 
 const mk = () => {
   const S = createNewLifeState({ country: 'egy', seed: 42 });

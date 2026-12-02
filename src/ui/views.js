@@ -7,7 +7,7 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
-import{licenceNumberFor,renderVehicleRegistrationHtml}from'./carDocuments.js';
+import{licenceNumberFor,renderVehicleRegistrationHtml,birthDateText}from'./carDocuments.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -5719,7 +5719,7 @@ export function renderLicenceCardHtml(S) {
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:8px 12px;margin-top:10px">
-        <div><span style="${lab}">DATE OF BIRTH</span><strong class="mono" style="${val};${ink}">${S.player.birthYear ? esc(String(S.player.birthYear)) : 'n/a'}</strong></div>
+        <div><span style="${lab}">DATE OF BIRTH</span><strong class="mono" style="${val};${ink}">${esc(birthDateText(S))}</strong></div>
         <div><span style="${lab}">LICENCE NO.</span><strong class="mono" style="${val};${ink}">${esc(number)}</strong></div>
         <div><span style="${lab}">CLASSES</span><strong style="${val};${ink}">${esc(classes)}</strong></div>
         <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${val};${ink}">${esc(tests)}</strong></div>
@@ -5863,7 +5863,14 @@ export function renderGarageHtml(S) {
       <div class="grg-grid">
         ${cars.map(c => {
           const line = journalLineFor(c);
-          const facts = [c.boughtYear, c.trimLabel, Number.isFinite(c.condition) ? `Condition ${c.condition}%` : null]
+          /* v493: the catalogue's trim label is written for the showroom ("Base (1×)", "Sport (1.35×)"). On the bay it
+             is said in plain words instead, so the line reads as a fact about the car and not as catalogue code. */
+          const trimWord = (t) => {
+            const base = String(t || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+            if (!base) return null;
+            return /^base$/i.test(base) ? 'standard trim' : `${base} trim`;
+          };
+          const facts = [c.boughtYear, trimWord(c.trimLabel), Number.isFinite(c.condition) ? `Condition ${c.condition}%` : null]
             .filter(v => v !== null && v !== undefined && v !== '').join(' · ');
           /* v399 - seats against the people who ride: the catalogue seats
              figure against the household at home (usedCars.householdRidingSize). */
@@ -5877,7 +5884,7 @@ export function renderGarageHtml(S) {
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
               <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(c.valueLocal, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
-              ${c.ledger ? `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. Fuel, upkeep and repairs so far: ${esc(formatMoney(Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0)), S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.</span>` : ''}
+              ${c.ledger ? `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Fuel, upkeep and repairs so far: ${esc(formatMoney(Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0)), S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.` : 'No running costs yet.'}</span>` : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
               ${renderVehicleRegistrationHtml(S, c)}
               <span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>

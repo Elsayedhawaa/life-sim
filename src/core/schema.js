@@ -1458,6 +1458,13 @@ export function ensureExtendedState(S) {
     /* city-state (Singapore) has no villages or small towns: its life is city centre or suburb only (design call). */
     S.housing.settlement = S.country === 'sgp' ? (h < 40 ? 'city_centre' : 'suburb') : h < 25 ? 'city_centre' : h < 60 ? 'suburb' : h < 85 ? 'small_town' : 'village';
   }
+  /* v493: the life records the day it was born, not only the month and year. Set once from a hash of the seed, so no
+     draw is taken from the life's random stream and no other outcome shifts; capped at 28 so every month has the day.
+     The licence and the passport print this same date. */
+  if (S.player && !S.player.birthDay) {
+    const bd = ((Number(S.seed) || 0) * 2654435761 + (Number(S.player.birthYear) || 0)) >>> 0;
+    S.player.birthDay = 1 + (bd % 28);
+  }
   if (!S.drivingLicence) S.drivingLicence = { valid: false, issuedYear: null, expiresYear: null };
   /* v493: every owned car carries the plate it was registered with and the country it was registered in. Cars from
      saves written before the plate existed are filed once here, from the car's own id, so the plate stays the same
