@@ -12,6 +12,7 @@ import { formatMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
 import { CAFE_LOOKS, CAFE_MENU_EXTRAS, EXTRAS_BY_ID, SEAT_FITOUT_USD_2026, MAX_SEATS, SHOP_TURNS_PER_DAY, SHOP_DAYS, SHOP_WEB_COST_USD_2026, SHOP_WEB_LEAD_MONTHS, shopWebLive } from '../data/cafeShop.js';
 import { shopLook, seatCapUnits, menuPreview, setItemPriceMult, itemPriceMult, itemLocalPrices } from './businessCatalog.js';
+import { staffRolesForType, roleWageLocal } from './businessStaff.js';
 
 const f = (S, v) => formatMoney(Math.round(Number(v) || 0), S.country);
 
@@ -259,8 +260,25 @@ export function staffWageBill(S, biz) {
 export function managerBudget(S, biz) {
   const set = Math.round(Number(biz.managerBudget) || 0);
   if (set > 0) return set;
+  /* The default is a budget he can do his job on from the first month: the bill he inherits plus one more person at the
+     dearest role the shop hires, rounded up to the next hundred. A player who wants it tighter cuts it himself. */
   const bill = staffWageBill(S, biz);
-  return Math.max(0, Math.round(bill * 1.15 / 100) * 100);
+  const roles = staffRolesForType(biz.typeId).filter(r => String(r).toLowerCase() !== 'manager');
+  const wages = roles.map(r => { try { return Math.round(roleWageLocal(S, r, biz.country || S.country, biz)); } catch { return 0; } }).filter(w => w > 0);
+  const topRole = wages.length ? Math.max(...wages) : 0;
+  const floor = bill + topRole;
+  return Math.max(0, Math.ceil(Math.max(floor, bill * 1.15) / 100) * 100);
+}
+
+/* One word on whether the shop is staffed, short, or paying more than its budget. */
+export function managerRosterState(S, biz) {
+  const pl = biz.lastPL || null;
+  const staff = Array.isArray(biz.staff) ? biz.staff : [];
+  if (!staff.length) return { word: 'Nobody on the roster', good: false };
+  const short = pl && Array.isArray(pl.capacity) ? pl.capacity.map(x => x.role) : [];
+  if (short.length) return { word: `Short a ${short.join(' and a ')}`, good: false };
+  if (staffWageBill(S, biz) > managerBudget(S, biz)) return { word: 'Over budget', good: false };
+  return { word: 'Staffed', good: true };
 }
 
 export function setManagerBudget(S, biz, amount) {

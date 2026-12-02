@@ -19,7 +19,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
 import { businessIsManaged } from '../systems/businessCapacity.js';
 import { managerWageForBusiness, managerShortlist } from '../systems/businessManager.js';
-import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, shopWebState, shopWebPanel, managerBudget, staffWageBill, CAFE_LOOKS } from '../systems/businessShop.js';
+import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, shopWebState, shopWebPanel, managerBudget, staffWageBill, managerRosterState, CAFE_LOOKS } from '../systems/businessShop.js';
 import { hasCatalog } from '../systems/businessCatalog.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { convertCurrency } from '../data/economy.js';
@@ -425,17 +425,19 @@ function managerList(S, biz) {
     </div>`;
   }
   const budget = managerBudget(S, biz);
-  const up = Math.max(0, Math.round(budget * 1.1 / 10) * 10);
-  const down = Math.max(0, Math.round(budget / 1.1 / 10) * 10);
+  const state = managerRosterState(S, biz);
+  const form = `<div class="biz-newitem">
+      <div class="biz-newitem-title">His wage budget, a month</div>
+      <input class="text-input" type="number" inputmode="numeric" min="0" step="100" data-mgrbudget="1" value="${budget}" aria-label="Wage budget">
+      <button type="button" class="btn btn-primary" data-action="biz-manager-budget-set"${data}>Set it</button>
+    </div>`;
   return `<div class="biz-list">
     ${flatRow('Manager', esc(mgr.name), '', '', `runs the shifts · ${money(S, Math.round(Number(mgr.wage) || 0))} a month`)}
-    ${flatRow('His wage budget', `${money(S, budget)} a month`)}
-    ${flatRow('Raise it 10%', money(S, up), 'biz-manager-budget', `${data} data-dir="up"`)}
-    ${flatRow('Cut it 10%', money(S, down), 'biz-manager-budget', `${data} data-dir="down"`)}
+    ${flatRow('Where the roster stands', `<span class="${state.good ? 'text-good' : 'text-bad'}">${esc(state.word)}</span>`)}
     ${flatRow('The roster takes', `${money(S, bill)} a month`, '', '', `of his ${money(S, budget)} budget`)}
     ${flatRow('Last month', '', '', '', biz.managerReport ? biz.managerReport.line : 'He has not run a month yet.')}
     ${flatRow('Run it myself', '', 'biz-take-over', data)}
-  </div>`;
+  </div>${form}`;
 }
 
 /* Stock: what is on the shelf, then the three orders, priced at the unit cost the stock engine charges. */

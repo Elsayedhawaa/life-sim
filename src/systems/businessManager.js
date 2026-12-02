@@ -53,7 +53,7 @@ import { nextId, recordJournal, walletMove, queueScene, ensureExtendedState } fr
 import { getCountry, formatMoney } from '../data/countries.js';
 import { noticeAndSeveranceFor } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
-import { monthlyMidSalary, hireBusinessEmployee, roleWageLocal } from './businessStaff.js';
+import { monthlyMidSalary, hireBusinessEmployee, fireBusinessEmployee, roleWageLocal } from './businessStaff.js';
 import { managerBudget, staffWageBill } from './businessShop.js';
 /* v2.14 merge: takeOverBusiness checks free hours against the capacity
    rule (businessCapacity.js owns the 70h week). Importing it here is
@@ -1029,15 +1029,33 @@ export function runManagerMonth(S, biz, pl = null) {
       else if (res && res.msg) refusal = res.msg;
     }
   }
-  const after = staffWageBill(S, biz);
+  let fired = null;
+  let after = staffWageBill(S, biz);
+  /* Over his budget: he lets the newest person in a role the menu is not short of go, with the severance the law sets. */
+  if (after > budget) {
+    const needed = new Set(shortages.map(x => String(x.role).toLowerCase()));
+    const staffArr = Array.isArray(biz.staff) ? biz.staff : [];
+    const spare = staffArr
+      .filter(e => !needed.has(String(e.role || '').toLowerCase()))
+      .sort((a, b) => ((Number(b.hiredYear) || 0) * 12 + (Number(b.hiredMonth) || 0)) - ((Number(a.hiredYear) || 0) * 12 + (Number(a.hiredMonth) || 0)));
+    const target = spare[0];
+    if (target) {
+      const res = fireBusinessEmployee(S, biz, target.id);
+      if (res && res.ok) { fired = { name: target.name, role: target.role, severance: res.severance }; after = staffWageBill(S, biz); }
+    }
+  }
   const stillShort = hired ? shortages.slice(1).map(x => x.role) : [];
-  const line = hired
-    ? `He hired a ${hired.role} at ${formatMoney(hired.wage, book)}; the roster now takes ${formatMoney(after, book)} of his ${formatMoney(budget, book)} budget.${stillShort.length ? ` Still short: ${stillShort.join(', ')}.` : ''}`
-    : refusal
-      ? refusal
-      : shortages.length
-        ? `The ${shortages[0].role} hours are short and he could not fill them this month.`
-        : `Nothing was short: the roster takes ${formatMoney(after, book)} of his ${formatMoney(budget, book)} budget.`;
-  biz.managerReport = { year: S.year, month: S.month, line, spent: after, budget, hired: hired ? hired.role : null };
+  /* One line, read at a glance: what he did, then where the roster sits. */
+  const roster = `Roster ${formatMoney(after, book)} of ${formatMoney(budget, book)}.`;
+  const line = fired
+    ? `He let ${fired.name} go (${fired.role}), severance ${formatMoney(fired.severance, book)}. ${roster}`
+    : hired
+      ? `He hired a ${hired.role} at ${formatMoney(hired.wage, book)}. ${roster}${stillShort.length ? ` Still short: ${stillShort.join(', ')}.` : ''}`
+      : refusal
+        ? refusal
+        : shortages.length
+          ? `Short a ${shortages[0].role} and he could not fill it. ${roster}`
+          : `Nothing short. ${roster}`;
+  biz.managerReport = { year: S.year, month: S.month, line, spent: after, budget, hired: hired ? hired.role : null, fired: fired ? fired.role : null };
   return biz.managerReport;
 }
