@@ -5899,7 +5899,8 @@ export function renderGarageHtml(S) {
             <figcaption>
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
-              <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(resale.value, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo · ${esc(carResaleNote(resale))}</span>
+              <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(resale.value, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              <details class="grg-why"><summary>Resale figure</summary><span class="grg-facts">${esc(carResaleNote(resale))}</span></details>
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
               ${c.ledger ? (() => {
                 /* v494: the running total now carries registration money as well as fuel, upkeep and repairs, and says what
@@ -5907,7 +5908,7 @@ export function renderGarageHtml(S) {
                 const regPaid = Math.round(Number(c.registration && c.registration.totalPaid) || 0);
                 const running = Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0) + regPaid);
                 const regWord = regPaid > 0 ? `, including ${esc(formatMoney(regPaid, S.country))} of registration` : ', with no registration renewal paid yet';
-                return `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Running total ${esc(formatMoney(running, S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'} for fuel, upkeep, repairs and registration${regWord}. Insurance is charged on the household, not on this car.` : 'No running costs yet.'}</span>`;
+                return `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Running total ${esc(formatMoney(running, S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.` : 'No running costs yet.'}</span>${c.ledger.months > 0 ? `<details class="grg-why"><summary>What the running total counts</summary><span class="grg-facts">Fuel, upkeep, repairs and registration${regWord}. Insurance is charged on the household, not on this car.</span></details>` : ''}`;
               })() : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
               ${renderVehicleRegistrationHtml(S, c)}
