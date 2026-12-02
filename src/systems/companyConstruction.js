@@ -910,6 +910,7 @@ export function yearAhead(S, b) {
   const net = income - costs;
   return {
     income, costs, net, trading, instalments, bills, materialsToCome,
+    short: `${money(income)} in · ${money(costs)} out · ${money(net)} ${net >= 0 ? 'ahead' : 'short'}`,
     line: `A guess from the work on the books today: about ${money(income)} in, about ${money(costs)} out, so about ${money(net)} ${net >= 0 ? 'ahead' : 'short'} over the next twelve months. It counts the ${money(instalments)} still to come on jobs you have won, this month's trading of ${money(trading)} repeated, ${money(bills)} of wages and bills a month, and ${money(materialsToCome)} of materials those jobs still need. New work, a tender you have not won and anything you buy are not in it.`
   };
 }
@@ -962,7 +963,7 @@ export function nextActions(S, b) {
     const why = gap.owed > 0
       ? `${money(gap.owed)} of wages and bills went unpaid and the account holds ${money(gap.balance)}.`
       : `A running job needs ${money(gap.materials)} more in the account than it holds for this month's materials.`;
-    out.push({ code: 'topup', text: `${why} Put in ${money(gap.needed)} and it clears.`, label: `Put in ${money(gap.needed)}`, action: 'cc-topup', amount: gap.needed });
+    out.push({ code: 'topup', short: `Put in ${money(gap.needed)} · it clears the shortfall`, text: `${why} Put in ${money(gap.needed)} and it clears.`, label: `Put in ${money(gap.needed)}`, action: 'cc-topup', amount: gap.needed });
   }
   const crews = c.crews || [];
   const free = crews.filter(x => !x.projectId);
@@ -970,7 +971,7 @@ export function nextActions(S, b) {
   if (crews.length && gear.crews < crews.length) {
     const missing = gear.tools <= gear.machines ? 'tools' : 'machine';
     const q = siteGearQuote(S, b, missing, 'standard', false);
-    out.push({ code: 'gear', text: `${crews[gear.crews] ? crews[gear.crews].name : 'A crew'} has no working ${missing}: a crew with neither tools nor a machine cannot be put on a site. A set costs ${money(q.total ?? q.price ?? q.cost ?? 0)}.`, label: `Buy ${missing}`, action: 'cc-gear', type: missing });
+    out.push({ code: 'gear', short: `No working ${missing} · a set costs ${money(q.total ?? q.price ?? q.cost ?? 0)}`, text: `${crews[gear.crews] ? crews[gear.crews].name : 'A crew'} has no working ${missing}: a crew with neither tools nor a machine cannot be put on a site. A set costs ${money(q.total ?? q.price ?? q.cost ?? 0)}.`, label: `Buy ${missing}`, action: 'cc-gear', type: missing });
   }
   const now = S.year * 12 + S.month;
   /* only jobs the company can actually crew: a bid on a job that needs four crews is not a next step for a yard
@@ -979,24 +980,24 @@ export function nextActions(S, b) {
   const closing = biddable.filter(x => x.closes - now <= 1).sort((a, b2) => a.closes - b2.closes)[0];
   if (free.length && closing) {
     const odds = bidOdds(S, b, closing, 0);
-    out.push({ code: 'closing', text: `${closing.label} closes this month: ${money(closing.price)} for ${closing.area} m². ${free[0].name} is free and the chance at asking price is ${Math.round(odds.chance * 100)}%.`, label: `Bid ${money(closing.price)}`, action: 'cc-bid', tender: closing.id, discount: 0 });
+    out.push({ code: 'closing', short: `${closing.label} closes this month · ${Math.round(odds.chance * 100)}% at asking`, text: `${closing.label} closes this month: ${money(closing.price)} for ${closing.area} m². ${free[0].name} is free and the chance at asking price is ${Math.round(odds.chance * 100)}%.`, label: `Bid ${money(closing.price)}`, action: 'cc-bid', tender: closing.id, discount: 0 });
   } else if (free.length) {
     const open = biddable.slice().sort((a, b2) => b2.price - a.price)[0];
     if (open) {
       const odds = bidOdds(S, b, open, 0);
-      out.push({ code: 'idle', text: `${free.length === 1 ? free[0].name : `${free.length} crews`} ${free.length === 1 ? 'is' : 'are'} free and earning nothing while wages run. ${open.label} is open at ${money(open.price)}, ${Math.round(odds.chance * 100)}% at asking price.`, label: `Bid ${money(open.price)}`, action: 'cc-bid', tender: open.id, discount: 0 });
+      out.push({ code: 'idle', short: `${free.length} crew${free.length === 1 ? '' : 's'} free · ${open.label} pays ${money(open.price)}`, text: `${free.length === 1 ? free[0].name : `${free.length} crews`} ${free.length === 1 ? 'is' : 'are'} free and earning nothing while wages run. ${open.label} is open at ${money(open.price)}, ${Math.round(odds.chance * 100)}% at asking price.`, label: `Bid ${money(open.price)}`, action: 'cc-bid', tender: open.id, discount: 0 });
     } else if (base.crews === 0) {
-      out.push({ code: 'base', text: `${b.name} works from a home office, which cannot hold a crew. A trade workshop holds one and costs ${money(Math.round(companyBase(S, b) * 2))} to set up.`, label: 'Rent a trade workshop', action: 'company-action', kind: 'premises' });
+      out.push({ code: 'base', short: `Home office holds no crew · workshop ${money(Math.round(companyBase(S, b) * 2))}`, text: `${b.name} works from a home office, which cannot hold a crew. A trade workshop holds one and costs ${money(Math.round(companyBase(S, b) * 2))} to set up.`, label: 'Rent a trade workshop', action: 'company-action', kind: 'premises' });
     }
   }
   const lateJob = (c.jobs || []).filter(j => !j.done && (Number(j.delayMonths) || 0) > 0).sort((a, b2) => b2.delayMonths - a.delayMonths)[0];
   if (lateJob) {
-    out.push({ code: 'late', text: `${lateJob.label} is ${lateJob.delayMonths} month${lateJob.delayMonths === 1 ? '' : 's'} behind after ${(lateJob.problems || []).length} problem${(lateJob.problems || []).length === 1 ? '' : 's'}. It still pays ${money(Math.max(0, (lateJob.price || 0) - (lateJob.paid || 0)))} on completion.`, label: 'See the job', action: 'cc-jump', target: 'work' });
+    out.push({ code: 'late', short: `${lateJob.label} · ${lateJob.delayMonths} month${lateJob.delayMonths === 1 ? '' : 's'} behind`, text: `${lateJob.label} is ${lateJob.delayMonths} month${lateJob.delayMonths === 1 ? '' : 's'} behind after ${(lateJob.problems || []).length} problem${(lateJob.problems || []).length === 1 ? '' : 's'}. It still pays ${money(Math.max(0, (lateJob.price || 0) - (lateJob.paid || 0)))} on completion.`, label: 'See the job', action: 'cc-jump', target: 'work' });
   }
   const shortMaterials = (c.jobs || []).filter(j => !j.done && (Number(j.materialsPerMonth) || 0) > balance).sort((a, b2) => b2.materialsPerMonth - a.materialsPerMonth)[0];
   if (shortMaterials) {
     const need = Math.round(shortMaterials.materialsPerMonth - balance);
-    out.push({ code: 'materials', text: `${shortMaterials.label} needs ${money(shortMaterials.materialsPerMonth)} of materials this month and the account holds ${money(balance)}. Put in ${money(need)} or the delivery is late.`, label: `Put in ${money(need)}`, action: 'cc-topup', amount: need });
+    out.push({ code: 'materials', short: `Put in ${money(need)} · materials due this month`, text: `${shortMaterials.label} needs ${money(shortMaterials.materialsPerMonth)} of materials this month and the account holds ${money(balance)}. Put in ${money(need)} or the delivery is late.`, label: `Put in ${money(need)}`, action: 'cc-topup', amount: need });
   }
   return out;
 }
@@ -1097,13 +1098,14 @@ export function companyRunway(S, b, extra = 0) {
   const h = (t.history || [])[0] || null;
   const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
   const cash = Math.round(Number(t.balance) || 0) + Math.round(Number(extra) || 0) - Math.round(Number(t.arrears) || 0);
-  if (bills <= 0) return { bills, months: null, cash, line: 'No wages or bills are due yet, so there is nothing to run out of.' };
+  if (bills <= 0) return { bills, months: null, cash, short: 'no bills due yet', line: 'No wages or bills are due yet, so there is nothing to run out of.' };
   const months = cash / bills;
   const whole = Math.floor(months);
+  const short = `${money(cash)} · ${months < 1 ? 'under a month of bills' : `about ${whole} month${whole === 1 ? '' : 's'} of bills`}`;
   const line = months < 1
     ? `${money(cash)} covers less than a month of wages and bills (${money(bills)} a month). When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`
     : `${money(cash)} covers about ${whole} month${whole === 1 ? '' : 's'} of wages and bills at ${money(bills)} a month. When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`;
-  return { bills, months, cash, line };
+  return { bills, months, cash, short, line };
 }
 
 /* Gear sold on at what is left in it: a used price of 60% of the book value at its condition (a model, and plainly
@@ -1266,15 +1268,30 @@ export function recoveryOptions(S, b) {
   const out = [];
   const after = companyRunway(S, b, gap.needed);
   const left = Math.max(0, Math.round(Number(c.treasury.balance) || 0) + gap.needed - gap.owed);
-  out.push({ code: 'topup', text: `Put ${money(gap.needed)} in from your own cash: it clears the ${money(gap.owed)} owed and leaves ${money(left)}, which covers ${after.months == null ? 'no bills yet' : after.months < 1 ? 'less than a month' : `about ${Math.floor(after.months)} month${Math.floor(after.months) === 1 ? '' : 's'}`} of wages and bills at ${money(gap.bills)} a month.`, label: `Put in ${money(gap.needed)}`, action: 'cc-topup' });
+  out.push({
+    code: 'topup',
+    short: `Clears ${money(gap.owed)} owed · leaves ${money(left)} · ${after.months == null ? 'no bills yet' : after.months < 1 ? 'under a month of bills' : `${Math.floor(after.months)} months of bills`}`,
+    text: `Put ${money(gap.needed)} in from your own cash: it clears the ${money(gap.owed)} owed and leaves ${money(left)}, which covers ${after.months == null ? 'no bills yet' : after.months < 1 ? 'less than a month' : `about ${Math.floor(after.months)} month${Math.floor(after.months) === 1 ? '' : 's'}`} of wages and bills at ${money(gap.bills)} a month.`,
+    label: `Put in ${money(gap.needed)}`, action: 'cc-topup'
+  });
   const payroll = (b.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
   if (payroll > 0) {
-    out.push({ code: 'cut', text: `Cut every wage 10%: about ${money(Math.round(payroll * 0.1))} a month saved, and morale falls across the team.`, label: 'Cut wages 10%', action: 'cc-cut-wages' });
+    out.push({
+      code: 'cut',
+      short: `Saves ${money(Math.round(payroll * 0.1))} a month · morale falls`,
+      text: `Cut every wage 10%: about ${money(Math.round(payroll * 0.1))} a month saved, and morale falls across the team.`,
+      label: 'Cut wages 10%', action: 'cc-cut-wages'
+    });
   }
   const sellable = (b.equipment?.lots || []).filter(l => !l.leased);
   if (sellable.length) {
     const total = sellable.reduce((n, l) => n + gearSalePrice(l), 0);
-    out.push({ code: 'sell-gear', text: `Sell the gear at what is left in it: ${money(total)} for ${sellable.length} item${sellable.length === 1 ? '' : 's'}, and no machine to work with afterwards.`, label: `Sell gear for ${money(total)}`, action: 'cc-sell-gear' });
+    out.push({
+      code: 'sell-gear',
+      short: `${money(total)} for ${sellable.length} item${sellable.length === 1 ? '' : 's'} · nothing left to work with`,
+      text: `Sell the gear at what is left in it: ${money(total)} for ${sellable.length} item${sellable.length === 1 ? '' : 's'}, and no machine to work with afterwards.`,
+      label: `Sell gear for ${money(total)}`, action: 'cc-sell-gear'
+    });
   }
   const terms = businessLoanTerms(S, Math.max(1, gap.needed), { typeId: b.typeId });
   const totalRepay = Math.round(terms.monthlyPayment * terms.months);
@@ -1282,6 +1299,7 @@ export function recoveryOptions(S, b) {
   const creditOk = credit >= terms.reqScore;
   out.push({
     code: 'loan',
+    short: `${money(terms.monthlyPayment)}/month · ${terms.months} months · ${money(totalRepay)} back · ${(terms.annualRate * 100).toFixed(1)}% APR`,
     text: `Bank loan of ${money(gap.needed)}: ${money(terms.monthlyPayment)} a month for ${terms.months} months, ${money(totalRepay)} back in all at ${(terms.annualRate * 100).toFixed(1)}% APR (${terms.source}). It needs credit ${terms.reqScore}; yours is ${credit}.`,
     label: `Borrow ${money(gap.needed)}`,
     action: 'cc-loan',
@@ -1290,12 +1308,18 @@ export function recoveryOptions(S, b) {
   const last = lastResortTerms(S, Math.max(1, gap.needed));
   out.push({
     code: 'loan-last',
+    short: `${money(last.monthlyPayment)}/month · ${last.months} months · ${money(last.total)} back · ${(last.annualRate * 100).toFixed(1)}% APR`,
     text: `Lender of last resort: ${money(gap.needed)} at ${(last.annualRate * 100).toFixed(1)}% APR over ${last.months} months: ${money(last.monthlyPayment)} a month, ${money(last.total)} back in all. No credit check, and it costs far more than the bank: ${last.source}.`,
     label: `Borrow ${money(gap.needed)} at ${(last.annualRate * 100).toFixed(1)}%`,
     action: 'cc-loan-last'
   });
   const closing = closeCosts(S, b);
-  out.push({ code: 'close', text: `Close the company: gear sold for ${money(closing.fromGear)}, ${money(closing.severance)} of severance, ${money(closing.writtenOff)} written off. It stops here and the record says so.`, label: 'Close the company', action: 'cc-close' });
+  out.push({
+    code: 'close',
+    short: `Gear ${money(closing.fromGear)} · severance ${money(closing.severance)} · ${money(closing.writtenOff)} written off`,
+    text: `Close the company: gear sold for ${money(closing.fromGear)}, ${money(closing.severance)} of severance, ${money(closing.writtenOff)} written off. It stops here and the record says so.`,
+    label: 'Close the company', action: 'cc-close'
+  });
   return out;
 }
 

@@ -1,8 +1,11 @@
-/* v493 — the construction company's site, drawn as a company dashboard: money and this month's result at the top,
-   then the work (own sites, tenders, jobs), then crews and the people on them, then gear and suppliers.
+/* v493/v494 — the construction company's site, drawn as a company dashboard.
    One state, rendered in two places: this tab and the Real Estate tab read the same records (b.construction,
    b.staff, b.equipment, S.propertyDev.projects), so the two views cannot show different money for the same company.
-   Read-only render: no button here moves money until it is pressed. */
+   Read-only render: no button here moves money until it is pressed.
+
+   v494 — the card is a card, not a document. Every figure is ONE short line: the number, what it is, and the action
+   beside it. Anything that explains, justifies, sources or warns lives behind a tap (the .cc-why details), so it is
+   still there and still honest, and it is not standing between the player and the next move. */
 import { formatMoney, getCountry } from '../data/countries.js';
 import { companyBase } from '../systems/companyLifecycle.js';
 import {
@@ -23,6 +26,11 @@ const currencyName = book => (getCountry(book).currency || book);
 const money = (S, b, v) => formatMoney(Math.round(Number(v) || 0), companyBookCurrency(S, b));
 const monthName = m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][(Number(m) || 1) - 1] || '';
 
+/* The reasoning, the sources and the caveats: all of it, one tap away, never on the face of the card. */
+const why = (label, html) => `<details class="cc-why" style="margin-top:6px"><summary class="muted" style="cursor:pointer">${esc(label)}</summary><div class="muted" style="margin-top:6px">${html}</div></details>`;
+/* One figure on one line. */
+const row = (label, valueText, strong) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 0"><span>${esc(label)}</span><span class="mono" style="white-space:nowrap${strong ? ';font-weight:700' : ''}">${esc(valueText)}</span></div>`;
+
 function projectsOf(S, biz) {
   return ((S.propertyDev && S.propertyDev.projects) || []).filter(p => p.companyId === biz.id);
 }
@@ -33,10 +41,11 @@ function plotsOf(S, biz) {
   return (dev.plots || []).filter(p => !taken.has(p.id));
 }
 
-/* 0. WHAT TO DO NEXT — the shortfall worked out, the fix in the button, never a menu. */
+/* 0. WHAT TO DO NEXT — one line per way out, the button beside it, the reasoning behind the tap. */
 function nextCard(S, biz) {
   const items = nextActions(S, biz);
   const ladder = recoveryOptions(S, biz);
+  const gap = companyShortfall(S, biz);
   const button = it => {
     if (it.action === 'cc-topup') {
       return `<button class="btn btn-sm btn-primary" data-action="cc-topup" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
@@ -52,39 +61,52 @@ function nextCard(S, biz) {
     }
     return `<button class="btn btn-sm" data-action="cc-jump" data-target="${esc(it.target || 'cc-work')}">${esc(it.label)}</button>`;
   };
+  const rungButton = it => {
+    const map = {
+      'cc-topup': `<button class="btn btn-sm btn-primary" data-action="cc-topup" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
+      'cc-cut-wages': `<button class="btn btn-sm" data-action="cc-cut-wages" data-biz="${esc(biz.id)}" data-percent="10">${esc(it.label)}</button>`,
+      'cc-sell-gear': `<button class="btn btn-sm" data-action="cc-sell-gear" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
+      'cc-loan': `<button class="btn btn-sm" data-action="cc-loan" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
+      'cc-close': `<button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
+      'cc-loan-last': `<button class="btn btn-sm" data-action="cc-loan-last" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`
+    };
+    if (it.requirement && !it.requirement.met) return `<button class="btn btn-sm" disabled>${esc(it.label)}</button>`;
+    return map[it.action] || `<button class="btn btn-sm" data-action="${esc(it.action)}" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
+  };
+  if (ladder.length) {
+    return `<div class="card" id="cc-next">
+      <h3>What to do next</h3>
+      <p>Short ${esc(money(S, biz, gap.needed))}. One of these clears it.</p>
+      ${ladder.map(it => `<div style="margin-bottom:10px">
+        <p class="muted">${esc(it.short || '')}</p>
+        ${it.requirement ? `<p class="muted">Needs credit ${esc(String(it.requirement.need))} · yours is ${esc(String(it.requirement.have))}</p>` : ''}
+        ${rungButton(it)}
+      </div>`).join('')}
+      ${why('What each way out costs you', ladder.map(it => `<p>${esc(it.text)}</p>`).join(''))}
+    </div>`;
+  }
+  if (items.length) {
+    return `<div class="card" id="cc-next">
+      <h3>What to do next</h3>
+      ${items.slice(0, 3).map(it => `<div style="margin-bottom:10px">
+        <p class="muted">${esc(it.short || it.text)}</p>
+        ${button(it)}
+      </div>`).join('')}
+      ${why('Why this is the next move', items.slice(0, 3).map(it => `<p>${esc(it.text)}</p>`).join(''))}
+    </div>`;
+  }
+  const crews = ensureConstruction(S, biz).crews || [];
+  const free = crews.filter(x => !x.projectId).length;
+  const calm = !crews.length
+    ? 'No crew yet. Rent a base that holds one.'
+    : !free
+      ? 'Every crew is on a site.'
+      : 'Nothing is short. Bid for work, or build on your own plot.';
   return `<div class="card" id="cc-next">
     <h3>What to do next</h3>
-    ${ladder.length
-      ? `<p class="muted">The company cannot pay its wages and bills. These are the ways out, with what each one costs.</p>
-         ${ladder.map(it => `<div style="margin-bottom:10px"><p>${esc(it.text)}</p>${ladderButton(biz, it)}</div>`).join('')}`
-      : items.length
-      ? items.slice(0, 3).map(it => `<div style="margin-bottom:10px"><p>${esc(it.text)}</p>${button(it)}</div>`).join('')
-      : `<p>Nothing is short this month: the account covers its wages and bills, every crew has its gear, and no job is behind. ${(() => {
-          const crews = ensureConstruction(S, biz).crews || [];
-          const free = crews.filter(x => !x.projectId).length;
-          if (!crews.length) return 'The next move is a base that can hold a crew.';
-          if (!free) return `Every crew is on a site. The next move is a bigger base or another crew, so the yard can take two jobs at once.`;
-          return 'The best next move is a tender, or a build of your own under Real Estate.';
-        })()}</p>`}
+    <p>${esc(calm)}</p>
+    <button class="btn btn-sm btn-primary" data-action="cc-jump" data-target="${crews.length && free ? 'cc-tenders' : 'cc-crews'}">${crews.length && free ? 'See the tenders' : 'See the crews'}</button>
   </div>`;
-}
-
-/* The buttons on the recovery ladder: each one names its own cost, and none of them is a dead end. */
-function ladderButton(biz, it) {
-  const map = {
-    'cc-topup': `<button class="btn btn-sm btn-primary" data-action="cc-topup" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
-    'cc-cut-wages': `<button class="btn btn-sm" data-action="cc-cut-wages" data-biz="${esc(biz.id)}" data-percent="10">${esc(it.label)}</button>`,
-    'cc-sell-gear': `<button class="btn btn-sm" data-action="cc-sell-gear" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
-    'cc-loan': `<button class="btn btn-sm" data-action="cc-loan" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
-    'cc-close': `<button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
-    'cc-loan-last': `<button class="btn btn-sm" data-action="cc-loan-last" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`
-  };
-  const btn = map[it.action] || `<button class="btn btn-sm" data-action="${esc(it.action)}" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
-  if (it.requirement && !it.requirement.met) {
-    /* the sentence above already carries "needs credit 700; yours is 680", so the button is disabled without repeating it */
-    return `<button class="btn btn-sm" disabled>${esc(it.label)}</button>`;
-  }
-  return btn;
 }
 
 /* A closed company reads as closed: the month it closed and what it cost, and nothing that looks like trading. */
@@ -94,19 +116,15 @@ function closedCard(S, biz) {
   const money = v => formatMoney(Math.round(Number(v) || 0), book);
   const closed = c.closed || null;
   const line = (c.log || []).find(l => /^Closed in /.test(l.text || ''));
-  /* The date is said once and the figures are said once. Where the closing line exists it carries both, so the card prints
-     that line alone; the fallback sentence covers a save whose log was trimmed, and never repeats what the line says. */
-  const figures = closed ? `Gear sold for ${esc(money(closed.gearSold))}; ${esc(money(closed.severancePaid))} of severance paid to the team; ${esc(money(closed.writtenOff))} written off as a loss.` : '';
-  const when = closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}.` : `Closed${biz.closedYear ? ` in ${esc(monthName(biz.closedMonth))} ${esc(String(biz.closedYear))}` : ''}.`;
   return `<div class="card" id="cc-closed">
     <h3>${esc(biz.name)} is closed</h3>
-    ${line ? `<p class="muted">${esc(line.text)}</p>` : `<p>${when}</p>${figures ? `<p class="muted">${figures}</p>` : ''}`}
-    <p class="muted">It does not trade: no staff, no account, no sites. The record keeps the closing line so the story is not lost.</p>
+    <p>${closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}.` : `Closed${biz.closedYear ? ` in ${esc(monthName(biz.closedMonth))} ${esc(String(biz.closedYear))}` : ''}.`}</p>
+    ${closed ? `<p class="muted">Gear sold ${esc(money(closed.gearSold))} · severance ${esc(money(closed.severancePaid))} · ${esc(money(closed.writtenOff))} written off</p>` : ''}
+    ${why('The closing line', `${line ? `<p>${esc(monthName(line.month))} ${esc(String(line.year))}: ${esc(line.text)}</p>` : ''}<p>It does not trade: no staff, no account, no sites. The record keeps the closing line so the story is not lost.</p>`)}
   </div>`;
 }
 
-/* 1. THE COMPANY — value, revenue, profit with its margin, debt, cash, health, the executive, and this month's
-   statement underneath. Every figure is read from the save; the one model is the value, and it says so. */
+/* 1. THE COMPANY — the figures on six short lines, the reasoning behind the tap. */
 function moneyCard(S, biz) {
   const c = ensureConstruction(S, biz);
   const book = companyBookCurrency(S, biz);
@@ -123,58 +141,48 @@ function moneyCard(S, biz) {
   const revenue = st ? Math.round((Number(st.revenue) || 0) + (Number(st.contractIn) || 0)) : 0;
   const profit = st ? Math.round(Number(st.kept) || 0) : 0;
   const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : null;
-  const row = (label, valueText, strong) => `<tr><td>${esc(label)}</td><td style="text-align:right" class="mono">${strong ? '<strong>' + esc(valueText) + '</strong>' : esc(valueText)}</td></tr>`;
-  const line = (label, valueText, strong) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:3px 0"><span>${esc(label)}</span><span class="mono" style="white-space:nowrap${strong ? ';font-weight:700' : ''}">${esc(valueText)}</span></div>`;
-  const head = `<div style="margin:8px 0">
-      ${line('Value (a model)', money(S, biz, value))}
-      ${line('Revenue', money(S, biz, revenue))}
-      ${line('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
-      ${line('Debt', money(S, biz, Number(biz.debtLocal) || 0))}
-      ${line('Cash', money(S, biz, accountBalance(biz)), true)}
-      ${line('Health', health.word)}
-    </div>
-    <p>Chief executive: <strong>${esc(exec.fullName || 'the owner')}</strong> (${Number(exec.age) || 0}, ${esc(traits.join(', '))})</p>
-    <p class="muted">Revenue, profit and debt are last month's; health reads the account against the wages and bills it has to carry: ${esc(health.why)}. Value is a model, not a market price: the account, the gear at its condition, what the base cost to fit out, and brand.</p>`;
-  const table = st ? `<table class="data-table" style="width:100%;margin:8px 0">
-      ${row('Trading revenue', money(S, biz, st.revenue))}
-      ${st.contractIn ? row('Contract instalments', money(S, biz, st.contractIn)) : ''}
-      ${st.materials ? row('Materials', '−' + money(S, biz, st.materials)) : ''}
-      ${row('Wages', '−' + money(S, biz, st.wages))}
-      ${row('Base rent', '−' + money(S, biz, st.rent))}
-      ${st.other ? row('Other running costs', '−' + money(S, biz, st.other)) : ''}
-      ${st.tax ? row('Tax', '−' + money(S, biz, st.tax)) : ''}
-      ${row('Kept this month', money(S, biz, st.kept), true)}
-    </table>` : '<p class="muted">No month has closed yet. The first statement appears after the next month turns.</p>';
+  const table = st ? `<table class="data-table" style="width:100%;margin:6px 0">
+      <tr><td>Trading revenue</td><td style="text-align:right" class="mono">${esc(money(S, biz, st.revenue))}</td></tr>
+      ${st.contractIn ? `<tr><td>Contract instalments</td><td style="text-align:right" class="mono">${esc(money(S, biz, st.contractIn))}</td></tr>` : ''}
+      ${st.materials ? `<tr><td>Materials</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.materials))}</td></tr>` : ''}
+      <tr><td>Wages</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.wages))}</td></tr>
+      <tr><td>Base rent</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.rent))}</td></tr>
+      ${st.other ? `<tr><td>Other running costs</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.other))}</td></tr>` : ''}
+      ${st.tax ? `<tr><td>Tax</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.tax))}</td></tr>` : ''}
+      <tr><td><strong>Kept this month</strong></td><td style="text-align:right" class="mono"><strong>${esc(money(S, biz, st.kept))}</strong></td></tr>
+    </table>` : '<p>No month has closed yet. The first statement appears after the next month turns.</p>';
+  const stake = ownerStake(S, biz);
+  const runway = companyRunway(S, biz);
   return `<div class="card">
     <h3>${esc(biz.name)}</h3>
     <p class="muted">Construction · ${esc(biz.city || S.city || '')}${biz.foundedYear ? ` · founded ${esc(monthName(biz.foundedMonth))} ${esc(String(biz.foundedYear))}` : ''}</p>
-    ${head}
-    ${st ? `<p>${esc(st.line)}</p>` : ''}
-    ${table}
-    ${st && st.arrears ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, st.arrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}
+    ${row('Value (model)', money(S, biz, value))}
+    ${row('Revenue', money(S, biz, revenue))}
+    ${row('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
+    ${row('Debt', money(S, biz, Number(biz.debtLocal) || 0))}
+    ${row('Cash', money(S, biz, accountBalance(biz)), true)}
+    ${row('Health', health.word)}
+    ${row('Reputation', `${rep} of 100`)}
+    <p>${esc(exec.fullName || 'The owner')} runs it · ${Number(exec.age) || 0}</p>
     <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
-      <label class="muted">Amount <input type="number" id="cc-amount-${esc(biz.id)}" value="" min="1" step="1000" style="width:110px" aria-label="Amount to move"></label>
+      <label class="muted" style="flex:1 1 100%">Amount <input type="number" id="cc-amount-${esc(biz.id)}" value="" min="1" step="1000" style="width:110px" aria-label="Amount to move"></label>
       <button class="btn btn-sm btn-primary" data-action="cc-account-in" data-biz="${esc(biz.id)}">Move in</button>
       <button class="btn btn-sm" data-action="cc-account-out" data-biz="${esc(biz.id)}">Take out</button>
     </div>
-    <p class="muted">The company's own money, in ${esc(currencyName(book))}. Wages, materials and gear come out of it; what the company earns goes in. Your own cash is a separate book.</p>
-    <p class="muted">Reputation: <strong>${rep} of 100</strong> · ${esc(reputationBand(rep))}. Clients weigh it when they compare bids: it tilts your chance of winning, and it never stops you bidding.</p>
-    ${(() => {
-      const stake = ownerStake(S, biz);
-      const runway = companyRunway(S, biz);
-      return `<div style="border-top:1px solid var(--line,#ddd);margin-top:10px;padding-top:8px">
-        ${line('You own', `${stake.sharePct}%`)}
-        ${line('Your own cash inside', money(S, biz, stake.inside))}
-        ${line('Put in', money(S, biz, stake.paidIn))}
-        ${line('Taken out', money(S, biz, stake.takenOut))}
-        <p class="muted">Your own cash inside is money you moved into the company and have not taken back out; it is not the company's money and it is not in your pocket. ${esc(runway.line)}</p>
-      </div>`;
-    })()}
+    <div style="border-top:1px solid var(--line,#ddd);margin-top:10px;padding-top:8px">
+      ${row('You own', `${stake.sharePct}%`)}
+      ${row('Your own cash inside', money(S, biz, stake.inside))}
+      ${why('What the figures mean', `<p>Revenue, profit and debt are last month's. Cash is the company account, in ${esc(currencyName(book))}; wages, materials and gear come out of it and what the company earns goes in, and your own cash is a separate book.</p>
+        <p>Health reads the account against the wages and bills it has to carry: ${esc(health.why)}.</p>
+        <p>Value is a model, not a market price: ${esc(money(S, biz, accountBalance(biz)))} in the account, ${esc(money(S, biz, gearBook))} of gear at its condition, ${esc(money(S, biz, baseBook))} for fitting out the base, and ${esc(money(S, biz, brand))} of brand.</p>
+        <p>Reputation is ${esc(String(rep))} of 100, ${esc(reputationBand(rep))}. He is ${esc(traits.join(' and '))}. It is how clients read the company: it tilts your chance of winning a bid, and it never stops you bidding.</p>
+        <p>Your own cash inside is money you moved in and have not taken back out. It is not the company's money and it is not in your pocket. Put in ${esc(money(S, biz, stake.paidIn))}, taken out ${esc(money(S, biz, stake.takenOut))}. ${esc(runway.line)}</p>`) }
+    </div>
+    ${why('Last month, line by line', `${table}${st ? `<p>${esc(st.line)}</p>` : ''}${st && st.arrears ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, st.arrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}`)}
   </div>`;
 }
 
-/* 1c. SELLING AND CLOSING — no company is a trap: it can be sold at a labelled valuation, or closed with the costs
-   on the table. */
+/* 1c. SELLING AND CLOSING — three lines and the buttons; the arithmetic behind the tap. */
 function exitCard(S, biz) {
   const c = ensureConstruction(S, biz);
   const v = companyValuation(S, biz);
@@ -182,24 +190,28 @@ function exitCard(S, biz) {
   const sale = c.forSale;
   return `<div class="card">
     <h3>Selling and closing</h3>
-    <p class="muted">Value is the same model as the top of the page: ${esc(money(S, biz, v.goodwill))} for the profit on the books (${v.multiple ? `${v.multiple} times last month's ${money(S, biz, v.kept)}` : 'no profit last month, so nothing for goodwill'}), plus ${esc(money(S, biz, v.gear))} of gear at its condition and ${esc(money(S, biz, v.brand))} of brand: <strong>${esc(money(S, biz, v.value))}</strong>.</p>
-    <p class="muted">Sold for parts it is worth ${esc(money(S, biz, v.liquidation))}: the gear at its used price and nothing for the name. That is plainly worse, and it is what closing gets.</p>
+    ${row('Value (model)', money(S, biz, v.value))}
+    ${row('Sold for parts', money(S, biz, v.liquidation))}
     ${sale
       ? (sale.buyer
-        ? `<p>A buyer came forward: <strong>${esc(sale.buyer.name)}</strong> offers ${esc(money(S, biz, sale.buyer.price))}.</p>
+        ? `<p>${esc(sale.buyer.name)} offers ${esc(money(S, biz, sale.buyer.price))}.</p>
            <button class="btn btn-sm btn-primary" data-action="cc-sell-company" data-biz="${esc(biz.id)}">Sell to ${esc(sale.buyer.name)}</button>`
-        : `<p>Up for sale at ${esc(money(S, biz, sale.ask))} since ${esc(monthName(sale.listedMonth))} ${esc(String(sale.listedYear))}. No buyer yet; a buyer takes time, and a healthy company sells faster.</p>`)
+        : `<p class="muted">For sale at ${esc(money(S, biz, sale.ask))} since ${esc(monthName(sale.listedMonth))} ${esc(String(sale.listedYear))}. No buyer yet.</p>`)
       : `<button class="btn btn-sm" data-action="cc-list-sale" data-biz="${esc(biz.id)}">Put it up for sale at ${esc(money(S, biz, v.value))}</button>`}
-    ${closing ? `<div style="margin-top:10px"><p>${esc(closing.text)}</p><button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(closing.label)}</button></div>` : ''}
+    ${closing ? `<div style="margin-top:10px"><button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(closing.label)}</button></div>` : ''}
+    ${why('How the value is worked out', `<p>Value is the same model as the top of the page: ${esc(money(S, biz, v.goodwill))} for the profit on the books (${v.multiple ? `${v.multiple} times last month's ${money(S, biz, v.kept)}` : 'no profit last month, so nothing for goodwill'}), plus ${esc(money(S, biz, v.gear))} of gear at its condition and ${esc(money(S, biz, v.brand))} of brand. A buyer takes time, and a healthy company sells faster.</p>
+      <p>Sold for parts it is worth ${esc(money(S, biz, v.liquidation))}: the gear at its used price and nothing for the name. That is plainly worse, and it is what closing gets.</p>
+      ${closing ? `<p>${esc(closing.text)}</p>` : ''}`)}
   </div>`;
 }
 
-/* 1b. THE YEAR AHEAD — a labelled guess, in its own words. */
+/* 1b. THE YEAR AHEAD — one line, the guess behind the tap. */
 function projectionCard(S, biz) {
   const y = yearAhead(S, biz);
   return `<div class="card">
     <h3>Next twelve months</h3>
-    <p>${esc(y.line)}</p>
+    <p>${esc(y.short)}</p>
+    ${why('What the guess counts', `<p>${esc(y.line)}</p>`)}
   </div>`;
 }
 
@@ -209,15 +221,15 @@ function workCard(S, biz) {
   const own = projectsOf(S, biz).filter(p => !p.done);
   const jobs = (c.jobs || []).filter(j => !j.done);
   const doneJobs = (c.jobs || []).filter(j => j.done).slice(-3).reverse();
-  const freeCrews = (c.crews || []).filter(x => !x.projectId).length;
   const ownRows = own.map(p => {
     const pct = Math.round(((p.totalMonths - p.monthsLeft) / p.totalMonths) * 100);
     const crew = (c.crews || []).find(x => x.projectId === p.id);
     return `<div style="margin-bottom:10px">
       <div style="display:flex;justify-content:space-between"><strong>${esc(p.name || 'Site')}</strong><span>${pct}%</span></div>
       <div class="bar"><span style="width:${pct}%"></span></div>
-      <p class="muted">Your own build · ${p.monthsLeft} month${p.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) + ' on site' : 'no crew on site'} · received ${esc(money(S, biz, p.companyPaid || 0))} · materials ${esc(money(S, biz, p.materialsPaid || 0))}</p>
+      <p class="muted">Your own build · ${p.monthsLeft} month${p.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) + ' on site' : 'no crew on site'}</p>
       ${p.stalled ? `<p class="text-bad">${esc(p.stalled.reason)}</p>` : ''}
+      ${why('Money on this site', `<p>Received ${esc(money(S, biz, p.companyPaid || 0))} · materials ${esc(money(S, biz, p.materialsPaid || 0))}.</p>`)}
     </div>`;
   }).join('');
   const jobRows = jobs.map(j => {
@@ -226,11 +238,10 @@ function workCard(S, biz) {
     const jh = jobHealth(S, biz, j);
     return `<div style="margin-bottom:10px">
       <div style="display:flex;justify-content:space-between"><strong>${esc(j.label)}</strong><span>${pct}%</span></div>
-      <p class="muted">Health: <strong>${esc(jh.word)}</strong> · ${esc(jh.why)}</p>
       <div class="bar"><span style="width:${pct}%"></span></div>
-      <p class="muted">${esc(String(j.area))} m² · ${esc(money(S, biz, j.price))} · ${j.monthsLeft} month${j.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) : 'no crew'} · paid ${esc(money(S, biz, j.paid || 0))}</p>
-      ${(j.problems || []).slice(0, 2).map(p => `<p class="muted">${esc(monthName(p.month))} ${esc(String(p.year))}: ${esc(p.text)} (${esc(money(S, biz, p.cost))})</p>`).join('')}
+      <p class="muted">${esc(String(j.area))} m² · ${j.monthsLeft} month${j.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) : 'no crew'} · ${esc(jh.word)}</p>
       ${j.stalled ? `<p class="text-bad">${esc(j.stalled)}</p>` : ''}
+      ${why('What this job has made', `<p>${esc(jh.why)}.</p><p>Paid ${esc(money(S, biz, j.paid || 0))} of ${esc(money(S, biz, j.price))}.</p>${(j.problems || []).slice(0, 3).map(p => `<p>${esc(monthName(p.month))} ${esc(String(p.year))}: ${esc(p.text)} (${esc(money(S, biz, p.cost))})</p>`).join('')}`)}
     </div>`;
   }).join('');
   const doneRows = doneJobs.map(j => `<p class="muted">${esc(j.label)} · finished ${esc(monthName(j.doneMonth))} ${esc(String(j.doneYear))} · ${esc(money(S, biz, j.price))}</p>`).join('');
@@ -274,29 +285,29 @@ function tenderCard(S, biz) {
     const wages = crewMonth * t.months;
     const left = t.price - (mat ? mat.total : 0) - wages;
     const risk = mat && crewMonth
-      ? `<p class="muted">Materials ${esc(money(S, biz, mat.total))} at the ${esc(String(mat.supplierLabel).toLowerCase())} and ${esc(money(S, biz, wages))} of crew wages over ${esc(String(t.months))} months: ${left >= 0 ? `${esc(money(S, biz, left))} left if it runs clean` : `${esc(money(S, biz, -left))} short even if it runs clean`}.</p>`
-      : '<p class="muted">No city construction cost is on file for this market, so the materials bill cannot be quoted.</p>';
+      ? `<p>Materials ${esc(money(S, biz, mat.total))} at the ${esc(String(mat.supplierLabel).toLowerCase())} and ${esc(money(S, biz, wages))} of crew wages over ${esc(String(t.months))} months: ${left >= 0 ? `${esc(money(S, biz, left))} left if it runs clean` : `${esc(money(S, biz, -left))} short even if it runs clean`}.</p>`
+      : '<p>No city construction cost is on file for this market, so the materials bill cannot be quoted.</p>';
     return `<div style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(t.label)}</strong><span class="muted">${esc(money(S, biz, t.price))}</span></div>
-      <p class="muted">${esc(String(t.area))} m² · ${esc(String(t.months))} months · closes in ${Math.max(0, t.closes - now)} month${t.closes - now === 1 ? '' : 's'} · ${chance}% chance at asking price</p>
-      ${risk}
+      <p class="muted">${esc(String(t.area))} m² · ${esc(String(t.months))} months · ${chance}% at asking</p>
       <p class="muted">${esc(req.line)}</p>
-      ${!req.met ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-sm" disabled>Bid ${esc(money(S, biz, t.price))} · ${chance}%</button>
-      </div>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${!req.met ? `<button class="btn btn-sm" disabled>Bid ${esc(money(S, biz, t.price))} · ${chance}%</button>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-primary" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="0">Bid ${esc(money(S, biz, t.price))} · ${chance}%</button>
         <button class="btn btn-sm" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="5">5% under · ${Math.round(under5.chance * 100)}%</button>
         <button class="btn btn-sm" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="10">10% under · ${Math.round(under10.chance * 100)}%</button>
       </div>`}
+      ${why('What is left after costs', risk)}
     </div>`;
   }).join('');
   const noCrew = bidOdds(S, biz, { area: 0 }, 0).crews === 0;
   const smallest = TENDER_SCOPES.slice().sort((a, b) => a.crews - b.crews)[0];
-  return `<div class="card">
+  return `<div class="card" id="cc-tenders">
     <h3>Tenders</h3>
-    ${noCrew && tenders.length ? `<p class="muted">${(c.crews || []).length ? 'Every crew is on a site, so no bid can be taken until a job finishes.' : 'No crew is formed yet, so there is nobody to put on a job: form one under Crews below.'} The smallest job on the board is the ${esc(smallest.label.toLowerCase())}, which takes ${smallest.crews} crew.</p>` : ''}
-    ${rows || `<p class="muted">No tender this month: this market has no construction cost on file, so nothing can be priced.</p>`}
-    <p class="muted">Every job is on the board whatever the company's standing. Each one states the free crews and the working gear it takes, and a job the yard cannot staff says so instead of taking a bid. Winning lifts reputation and a bad month on a job costs it. Prices are the city's construction cost per sqm times the area; the margin line is the supplier's bill and your own payroll, before anything goes wrong.</p>
+    ${noCrew && tenders.length ? `<p class="muted">${(c.crews || []).length ? 'Every crew is on a site' : 'No crew formed yet · form one under Crews'} · smallest job takes ${smallest.crews} crew</p>` : ''}
+    ${rows || `<p class="muted">No tender this month: this market has no construction cost on file.</p>`}
+    ${why('How the board and the odds work', `<p>Every job is on the board whatever the company's standing. Each one states the free crews and the working gear it takes, and a job the yard cannot staff says so instead of taking a bid. ${(c.crews || []).length ? '' : 'A company with no crew has nobody to put on a job, so form one under Crews first.'}</p>
+      <p>The chance is worked out from your free crews, a little from reputation, how big the job is, and how far under the asking price you bid. Undercutting wins more often and leaves less.</p>
+      <p>Prices are the city's construction cost per sqm times the area. The materials line is the supplier's bill and your own payroll, before anything goes wrong. Winning lifts reputation and a bad month on a job costs it.</p>`)}
   </div>`;
 }
 
@@ -315,10 +326,10 @@ function crewCard(S, biz) {
   };
   const crews = (c.crews || []).map(crew => {
     const where = crew.projectId ? jobName(crew.projectId) : null;
-    return `<div style="margin-bottom:10px">
+    return `<div style="margin-bottom:8px">
       <strong>${esc(crew.name)}</strong> · ${where ? `on ${esc(where)}` : 'free'}
       <p class="muted">${esc(nameOf(crew.engineerId))}, site engineer · ${(crew.workerIds || []).map(id => esc(nameOf(id))).join(', ') || 'no workers left'}</p>
-      ${crew.incomplete ? '<p class="text-bad">This crew is short of people. Fill it before it can work.</p>' : ''}
+      ${crew.incomplete ? '<p class="text-bad">Short of people. Fill it before it can work.</p>' : ''}
       ${!crew.projectId ? `<button class="btn btn-sm" data-action="cc-crew-disband" data-biz="${esc(biz.id)}" data-crew="${esc(crew.id)}">Break up the crew</button>` : ''}
     </div>`;
   }).join('');
@@ -334,9 +345,9 @@ function crewCard(S, biz) {
   const supHave = count('architect');
   const gapLine = (label, have, need) => `<li>${esc(label)}: ${have} free, ${need} needed${have >= need ? ' - enough' : ` - ${need - have} short`}</li>`;
   const booksLine = `${staff.length} ${staff.length === 1 ? 'person' : 'people'} on the books: ${count('architect')} supervising engineer${count('architect') === 1 ? '' : 's'}, ${count('technician')} site engineer${count('technician') === 1 ? '' : 's'}, ${count('worker')} worker${count('worker') === 1 ? '' : 's'}.`;
-  return `<div class="card">
+  return `<div class="card" id="cc-crews">
     <h3>Crews</h3>
-    <p class="muted">Crews in use: ${(c.crews || []).length} of ${base.crews}. Each crew is ${CREW_SPEC.technician} site engineer and ${CREW_SPEC.worker} workers; one supervising engineer covers ${CREWS_PER_SUPERVISOR} crews. Gear covers ${gear.crews} crew${gear.crews === 1 ? '' : 's'}.</p>
+    <p class="muted">Crews ${(c.crews || []).length} of ${base.crews} · gear covers ${gear.crews}</p>
     ${crews || '<p class="muted">No crews formed yet.</p>'}
     <p class="muted">${esc(booksLine)}</p>
     <p class="muted" style="margin-bottom:2px">The next crew needs:</p>
@@ -346,6 +357,7 @@ function crewCard(S, biz) {
       <li>Supervising engineers: ${supHave} on the books, ${needSup} needed for ${nextCrew} crew${nextCrew === 1 ? '' : 's'}${supHave >= needSup ? ' - enough' : ` - ${needSup - supHave} short`}</li>
     </ul>
     ${blocker ? (blocker.code === 'capacity' ? '' : `<p class="muted">${esc(blocker.msg)}</p>`) : `<button class="btn btn-sm btn-primary" data-action="cc-crew-form" data-biz="${esc(biz.id)}">Form a crew</button>`}
+    ${why('What a crew is', `<p>Each crew is ${CREW_SPEC.technician} site engineer and ${CREW_SPEC.worker} workers, and needs one working set of tools and one machine. One supervising engineer covers ${CREWS_PER_SUPERVISOR} crews.</p>`)}
   </div>`;
 }
 
@@ -357,8 +369,9 @@ function peopleCard(S, biz) {
     const hist = (e.history || []).slice(0, 3).map(h => `${monthName(h.month)} ${h.year}: ${h.text}`).join(' · ');
     return `<div style="margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(e.name)}</strong><span class="muted">${esc(money(S, biz, e.wageLocal))}/mo</span></div>
-      <p class="muted">${esc(SITE_ROLE_LABELS[e.role] || e.role)} · skill ${Math.round(Number(e.skill) || 0)} · morale ${Math.round(Number(e.morale) || 0)}${hist ? ` · ${esc(hist)}` : ''}</p>
+      <p class="muted">${esc(SITE_ROLE_LABELS[e.role] || e.role)} · skill ${Math.round(Number(e.skill) || 0)} · morale ${Math.round(Number(e.morale) || 0)}</p>
       <button class="btn btn-sm" data-action="cc-fire" data-biz="${esc(biz.id)}" data-employee="${esc(e.id)}">Let go</button>
+      ${hist ? why('What they have done here', `<p>${esc(hist)}</p>`) : ''}
     </div>`;
   }).join('');
   const openings = SITE_ROLES.map(role => {
@@ -372,9 +385,9 @@ function peopleCard(S, biz) {
       : '<p class="muted">Nobody applied for this job this month.</p>';
     return `<div style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(SITE_ROLE_LABELS[role])}</strong><span class="muted">${have} on the books</span></div>
-      <p class="muted">${esc(SITE_ROLE_DUTIES[role] || '')}</p>
       <p class="muted">${list.length} applicant${list.length === 1 ? '' : 's'} this month.</p>
       ${applicants}
+      ${why('What the job is', `<p>${esc(SITE_ROLE_DUTIES[role] || '')}</p>`)}
     </div>`;
   }).join('');
   return `<div class="card">
@@ -382,7 +395,8 @@ function peopleCard(S, biz) {
     ${rows || '<p class="muted">Nobody on the payroll yet.</p>'}
     <h4 style="margin-top:12px">Hiring</h4>
     ${openings}
-    <p class="muted">${staff.length} of ${staffCap(biz)} places at this base. Onboarding is one month's wage and severance follows the country's notice rules; both come out of the company account.</p>
+    <p class="muted">${staff.length} of ${staffCap(biz)} places used.</p>
+    ${why('What hiring costs', `<p>Onboarding is one month's wage and severance follows the country's notice rules. Both come out of the company account, not your own cash.</p>`)}
   </div>`;
 }
 
@@ -396,7 +410,7 @@ function gearCard(S, biz) {
     const needsService = !l.leased && !l.repairDue && (l.failed || cond < 85);
     return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <span>${esc(ASSET_TYPE_LABELS[l.type] || l.type)} · ${esc(l.tier)} · ${cond}%${l.failed ? ' · offline' : ''}${l.repairDue ? ' · service booked' : ''}${l.leased ? ' · leased' : ''}</span>
-      <span class="muted">${hours.toLocaleString('en-US')} h${l.leased ? '' : ` · service at ${Math.round(Number(l.serviceDue) || 2000).toLocaleString('en-US')} h`}</span>
+      <span class="muted">${hours.toLocaleString('en-US')} h</span>
       ${needsService ? `<button class="btn btn-sm" data-action="cc-gear-service" data-biz="${esc(biz.id)}" data-lot="${esc(l.id)}">Service</button>` : ''}
     </div>`;
   };
@@ -413,10 +427,10 @@ function gearCard(S, biz) {
   };
   return `<div class="card">
     <h3>Gear</h3>
-    <p>Tools cover <strong>${gear.tools}</strong> crew${gear.tools === 1 ? '' : 's'} · machines cover <strong>${gear.machines}</strong> crew${gear.machines === 1 ? '' : 's'} · gear covers <strong>${gear.crews}</strong> crew${gear.crews === 1 ? '' : 's'} in all.</p>
-    <p class="muted">A crew needs one working set of tools and one machine; a crew with neither cannot be put on a site. Gear runs about 168 hours a month on a site and 24 in the yard, wears with the hours, and is serviced or replaced.</p>
+    <p>Tools cover <strong>${gear.tools}</strong> crew${gear.tools === 1 ? '' : 's'} · machines cover <strong>${gear.machines}</strong> · working gear covers <strong>${gear.crews}</strong>.</p>
     ${lots.length ? lots.map(item).join('') : '<p class="muted">Nothing in the yard yet.</p>'}
     <details><summary>Buy or lease more</summary>${q('tools')}${q('machine')}</details>
+    ${why('How gear wears', `<p>A crew needs one working set of tools and one machine. Gear runs about 168 hours a month on a site and 24 in the yard, wears with the hours, and is serviced or replaced. Leased gear is repaired by the provider.</p>`)}
   </div>`;
 }
 
@@ -426,16 +440,17 @@ function supplierCard(S, biz) {
   const ref = materialsForProject(S, { country: S.country, era: S.year, cityId: S.city, city: S.city, buildArea: 1000, totalMonths: 10 }, c.supplierId);
   const rows = SUPPLIERS.map(s => {
     const active = c.supplierId === s.id;
-    return `<div class="prod-row" style="display:block;margin-bottom:8px">
-      <strong>${esc(s.label)}</strong>${active ? ' · chosen' : ''}
-      <p class="muted">${esc(s.note)} Materials on a 1,000 m² site: ${esc(money(S, biz, (ref ? ref.perSqm * 1000 * ref.share : 0) * s.priceIndex))}.</p>
-      ${active ? '' : `<button class="btn btn-sm" data-action="cc-supplier" data-biz="${esc(biz.id)}" data-supplier="${esc(s.id)}">Buy from ${esc(s.label)}</button>`}
+    return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+      <span><strong>${esc(s.label)}</strong>${active ? ' · chosen' : ''}</span>
+      <span class="muted">${esc(money(S, biz, (ref ? ref.perSqm * 1000 * ref.share : 0) * s.priceIndex))} on 1,000 m²</span>
+      ${active ? '' : `<button class="btn btn-sm" data-action="cc-supplier" data-biz="${esc(biz.id)}" data-supplier="${esc(s.id)}">Choose</button>`}
     </div>`;
   }).join('');
   return `<div class="card">
     <h3>Materials supplier</h3>
     ${rows}
-    <p class="muted">Materials are ${Math.round((ref ? ref.share : 0.55) * 100)}% of the city's construction cost per sqm (an assumption, not a measured figure). The supplier moves that bill up or down and decides how often a delivery arrives late.</p>
+    ${why('What the supplier changes', `<p>Materials are ${Math.round((ref ? ref.share : 0.55) * 100)}% of the city's construction cost per sqm, an assumption rather than a measured figure. The supplier moves that bill up or down and decides how often a delivery arrives late.</p>
+      ${SUPPLIERS.map(s => `<p><strong>${esc(s.label)}</strong>: ${esc(s.note)}</p>`).join('')}`)}
   </div>`;
 }
 
@@ -450,11 +465,12 @@ function baseCard(S, biz) {
   return `<div class="card">
     <h3>Base</h3>
     <p><strong>${esc(base.label)}</strong> · ${esc(money(S, biz, base.rent))} rent a month</p>
-    <p class="muted">Crews in use: ${crewsInUse} of ${base.crews}. ${base.crews === 0 ? 'A home office holds no crews: a crew needs a yard to load from, store materials in and park a machine.' : `This base holds ${base.crews} crew${base.crews === 1 ? '' : 's'} and up to ${staffCap(biz)} staff.`}</p>
+    <p class="muted">Crews ${crewsInUse} of ${base.crews} · up to ${staffCap(biz)} staff</p>
     ${next ? `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span class="muted">${esc(next)} · holds ${[0, 1, 2, 4][base.level + 1]} crew${[0, 1, 2, 4][base.level + 1] === 1 ? '' : 's'} · setup ${esc(money(S, biz, setup))} · rent ${esc(money(S, biz, rent))}/mo</span>
+      <span class="muted">${esc(next)} · holds ${[0, 1, 2, 4][base.level + 1]} · setup ${esc(money(S, biz, setup))} · ${esc(money(S, biz, rent))}/mo</span>
       <button class="btn btn-sm btn-primary" data-action="company-action" data-biz="${esc(biz.id)}" data-kind="premises" data-value="">Move to ${esc(next)}</button>
     </div>` : '<p class="muted">The largest base the company can rent.</p>'}
+    ${why('Why the base matters', `<p>${base.crews === 0 ? 'A home office holds no crews: a crew needs a yard to load from, store materials in and park a machine.' : `This base holds ${base.crews} crew${base.crews === 1 ? '' : 's'} and up to ${staffCap(biz)} staff.`} A bigger base is what lets the company run more sites at once.</p>`)}
   </div>`;
 }
 
@@ -468,7 +484,7 @@ function logCard(S, biz) {
   </div>`;
 }
 
-/* The company card's Site tab, in reading order: money, work, tenders, crews, people, gear, suppliers, base, log. */
+/* The company card's Site tab, in reading order: the next move, the money, work, tenders, crews, people, gear, suppliers, base, log. */
 export function renderSiteTabHtml(S, biz) {
   if (!biz) return '';
   ensureConstruction(S, biz);
@@ -497,7 +513,8 @@ export function renderPropertyCompaniesHtml(S) {
   if (!companies.length && !closedOnes.length) {
     return `<div class="card">
       <h3>My Companies</h3>
-      <p class="muted">A construction company belongs here, with its plots, its sites and its own money. Start one under Career, Enterprises: the construction venture is listed there.</p>
+      <p class="muted">A construction company belongs here, with its plots, its sites and its own money.</p>
+      <p class="muted">Start one under Career, Enterprises.</p>
     </div>`;
   }
   const cards = companies.map(biz => {
@@ -510,17 +527,19 @@ export function renderPropertyCompaniesHtml(S) {
     const gear = gearCoverage(biz);
     const isSite = biz.enterprise?.sector === 'construction';
     const st = companyStatement(S, biz);
+    const health = isSite ? companyHealth(S, biz) : null;
     return `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
         <h3 style="margin:0">${esc(biz.name)}</h3>
         <span class="hud-pill">${isSite ? 'Construction' : 'Property'}</span>
       </div>
-      <p><strong>${esc(money(S, biz, accountBalance(biz)))}</strong> in the company account</p>
-      ${st ? `<p class="muted">${esc(st.line)}</p>` : ''}
-      ${isSite ? `<p class="muted">${esc(base.label)} · ${esc(money(S, biz, base.rent))} rent a month · crews ${crews.length} of ${base.crews} · gear for ${gear.crews} · reputation ${Math.round(Number(biz.construction.reputation) || 0)} (${esc(reputationBand(biz.construction.reputation))})</p>` : ''}
-      ${projects.length || jobs.length ? `<p class="muted">On site: ${projects.filter(p => !p.done).length + jobs.length} job${projects.filter(p => !p.done).length + jobs.length === 1 ? '' : 's'}</p>` : '<p class="muted">Nothing on site under this company yet.</p>'}
-      ${plots.length ? `<p class="muted">${plots.length} plot${plots.length === 1 ? '' : 's'} waiting for a build</p>` : ''}
+      ${row('Cash', money(S, biz, accountBalance(biz)), true)}
+      ${isSite ? row('Health', health.word) : ''}
+      ${isSite ? row('Crews', `${crews.length} of ${base.crews} · gear ${gear.crews}`) : ''}
+      ${row('On site', String(projects.filter(p => !p.done).length + jobs.length))}
+      ${plots.length ? row('Plots ready', String(plots.length)) : ''}
       <button class="btn btn-sm btn-primary" data-action="open-company" data-biz="${esc(biz.id)}" data-area="${isSite ? 'site' : 'overview'}">Open the company</button>
+      ${why('This company in one line', `<p>${esc(base.label)}, ${esc(money(S, biz, base.rent))} rent a month. ${st ? esc(st.line) : 'No month has closed yet.'} The same company is listed under Career, Enterprises: one record, two doors.</p>`)}
     </div>`;
   }).join('');
   const closedCards = closedOnes.map(biz => {
@@ -534,5 +553,5 @@ export function renderPropertyCompaniesHtml(S) {
       <p class="muted">${closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}: ${esc(money(S, biz, closed.writtenOff))} written off.` : 'Closed.'} It does not trade.</p>
     </div>`;
   }).join('');
-  return `<div class="card"><h3>My Companies</h3><p class="muted">Construction and property companies, with their own accounts. The same company is listed under Career, Enterprises: one record, two doors.</p></div>${cards}${closedCards}`;
+  return `<div class="card"><h3>My Companies</h3><p class="muted">Construction and property companies, with their own accounts.</p></div>${cards}${closedCards}`;
 }
