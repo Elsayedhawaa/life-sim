@@ -31,6 +31,10 @@ import { chance, clamp, randInt } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
+import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
+import { cityForDistrict } from '../data/propertyMarket.js';
+import { shopDemand } from './shopDemand.js';
+import { SHOP_REFUSED } from '../data/shopDemand.js';
 
 /* --------------------------------------------------------------------------
    Business access — works with the v2.10 single-business shape AND the
@@ -326,7 +330,9 @@ export function rentBusinessPremises(S, biz, unitId) {
   if (unit.kind === 'rented') {
     walletMove(S, -rentCharge, `First month's rent, ${unit.label} for ${biz.name}`, 'business');
   }
+  const keepDistrict = biz.premises && biz.premises.district ? biz.premises.district : null;
   biz.premises = {
+    district: keepDistrict,
     kind: unit.kind,
     unitId: unit.unitId,
     label: unit.label,
@@ -517,6 +523,47 @@ function esc(v) {
   return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/* v515: the districts a shop in this city can be placed in, the ones with a population figure. */
+export function districtsForCity(city, country = 'egy') {
+  return Object.keys(DISTRICT_CENSUS).filter(d => { try { return cityForDistrict(d, country, 2026) === city; } catch (e) { return false; } });
+}
+
+/* The player says which district the shop stands in. Rent does not change with it: rents here are by unit, not by district. */
+export function setBusinessDistrict(S, biz, district) {
+  if (!biz) return { ok: false, msg: 'No such business.' };
+  if (!biz.premises) return { ok: false, msg: 'Give the shop premises first, then say which district they are in.' };
+  const list = districtsForCity(biz.city || S.city, biz.country || S.country);
+  if (district && !list.includes(district)) return { ok: false, msg: `${district} is not a district with a population figure in ${biz.city || S.city}.` };
+  biz.premises.district = district || null;
+  return { ok: true, msg: district ? `${biz.name} is now placed in ${district}.` : `${biz.name} is no longer placed in a district.` };
+}
+
+function districtDemandHtml(S, biz) {
+  const t = biz.typeId;
+  if (!(t === 'cafe' || SHOP_REFUSED[t])) return '';
+  const money = v => esc(formatMoney(Math.round(v), biz.figuresCurrency || biz.country || S.country));
+  const d = shopDemand({ typeId: t, district: biz.premises && biz.premises.district, year: S.year, country: biz.country || S.country });
+  if (d.kind === 'refused') return `<p class="muted" style="margin:4px 0"><strong>On the general business chain, no district figure.</strong> ${esc(d.refusal)}</p>`;
+  const list = districtsForCity(biz.city || S.city, biz.country || S.country);
+  const sel = list.length && biz.premises ? `<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><label class="muted" for="biz-district-${esc(biz.id)}">District</label><select id="biz-district-${esc(biz.id)}">
+      <option value="">Not placed</option>${list.map(x => `<option value="${esc(x)}"${biz.premises.district === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <button class="btn btn-sm" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place the shop here</button></div>` : '';
+  if (!d.ok) return `<p class="muted" style="margin:4px 0"><strong>On the general business chain.</strong> ${esc(d.refusal)}</p>${sel}`;
+  const last = biz.lastPL && biz.lastPL.districtCeiling && biz.lastPL.districtCeiling.district === d.district ? biz.lastPL.districtCeiling : null;
+  const line = last
+    ? (last.limited
+      ? `${esc(d.district)} held this shop to ${money(last.ceiling)} last month, the most it lets one cafe take. Left alone it would have taken ${money(last.beforeCeiling || last.chain)}`
+      : `Takes ${(last.shareOfPool * 100).toFixed(1)}% of what ${esc(d.district)} spends in cafes a month, under the ${money(last.ceiling)} ceiling`)
+    : `The most ${esc(d.district)} lets one cafe take is ${money(d.ceilingMonthly)} a month`;
+  return `<p style="margin:4px 0;font-size:0.9rem"><strong>${line}.</strong></p>${sel}
+    <details class="why"><summary>How the district figure works</summary>
+      <p>People around the shop: ${Math.round(d.pop).toLocaleString('en-US')} in ${d.year}, the census count of ${d.census.toLocaleString('en-US')} for ${esc(d.row.unit)} brought forward at ${(( Math.pow(d.growth, 1 / ((d.year + 0.5) - (d.row.baseYear || 2017.24))) - 1) * 100).toFixed(2)}% a year. That is an estimate. ${d.row.basis ? esc(d.row.basis) + '.' : ''}</p>
+      <p>Spend on meals out per person: ${money(d.spendPerHead)} a year, from the 2021/22 household survey (catering services line), brought up to ${d.year} prices with the same wage index the staff wages use. Households that reported nothing count as spending nothing.</p>
+      <p>Cafes' share of that: 37%, which is what cafes were of Egypt's eating-out sales in 2016. District cafe spend: ${money(d.poolMonthly)} a month.</p>
+      <p>Ceiling for one shop: ${money(d.ceilingMonthly)} a month, a tenth of that. This tenth is an assumption, not a published figure: no cafe count per district was found. Staff, morale, repeat customers, price and premises still decide how much of the ceiling you reach.</p>
+    </details>`;
+}
+
 export function renderBusinessPremisesSection(S, biz) {
   if (!biz) return '';
   const p = biz.premises || null;
@@ -549,6 +596,7 @@ export function renderBusinessPremisesSection(S, biz) {
         </div>
       </div>
       ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="mono">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept. The old rent is still charged.</p>` : ''}
+      ${districtDemandHtml(S, biz)}
       <div style="margin-top:6px">
         <strong style="font-size:0.82rem">Rent a unit in ${esc(biz.city || S.city)}:</strong>
         ${units.map((u) => `

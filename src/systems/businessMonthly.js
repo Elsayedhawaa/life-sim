@@ -337,6 +337,17 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      exactly the sum of the rows the card shows. (A negative total
      would need savings larger than every cost line together; the clamp
      is a safety net for that absurd case, not a rounding rule.) */
+  /* v515: the district's ceiling is applied to the FINAL takings, after every other multiplier, so nothing a decision,
+     an ad or a shock does can lift a cafe past what its district spends. The item rows are scaled with it, so the
+     products card still adds up to the sales line. */
+  if (pl.districtCeiling && pl.revenue > pl.districtCeiling.ceiling) {
+    const f = pl.districtCeiling.ceiling / pl.revenue;
+    pl.districtCeiling.limited = true;
+    pl.districtCeiling.beforeCeiling = pl.revenue;
+    pl.revenue = pl.districtCeiling.ceiling;
+    if (Array.isArray(pl.items)) for (const it of pl.items) { for (const k of ['units', 'revenue']) if (Number.isFinite(Number(it[k]))) it[k] = it[k] * f; }
+  } else if (pl.districtCeiling) pl.districtCeiling.limited = false;
+  if (pl.districtCeiling && pl.districtCeiling.pool > 0) pl.districtCeiling.shareOfPool = pl.revenue / pl.districtCeiling.pool;
   pl.costs = Math.max(0, Math.round(Number(pl.costs) || 0));
   pl.profit = pl.revenue - pl.costs;
   const ti = computeBusinessTax(S, pl.profit);

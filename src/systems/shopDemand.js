@@ -1,0 +1,34 @@
+/* v515 What a cafe's district can give it. The district's cafe spend is the pool; the old business chain (staff,
+   morale, repeat customers, premises, price) still decides how much of it the shop takes, up to a ceiling share. */
+import { CATERING, CAFE_POOL, CAFE_CAP, SHOP_REFUSED, SHOP_REFUSED_URLS } from '../data/shopDemand.js';
+import { GROWTH, DISTRICT_CENSUS } from '../data/supermarketDemand.js';
+import { wageFactor } from '../data/economy.js';
+
+export function shopDemand({ typeId, district = null, year = 2026, country = 'egy' } = {}) {
+  if (SHOP_REFUSED[typeId]) return { ok: false, kind: 'refused', typeId, refusal: SHOP_REFUSED[typeId], url: SHOP_REFUSED_URLS[typeId] };
+  if (typeId !== 'cafe') return { ok: false, kind: 'none', typeId, refusal: '' };
+  if (country !== 'egy') return { ok: false, kind: 'country', typeId, refusal: 'The demand figures are Egyptian (CAPMAS), so there is no district figure for this country.' };
+  if (!district) return { ok: false, kind: 'nodistrict', typeId, refusal: 'No district chosen for this shop yet, so it trades on the general business chain alone.' };
+  const row = DISTRICT_CENSUS[district];
+  if (!row) return { ok: false, kind: 'nopop', typeId, district, refusal: `No population figure for ${district}, so it trades on the general business chain alone.` };
+  const y = Number(year) || 2026;
+  const growth = Math.pow(1 + GROWTH.perYear, (y + 0.5) - (row.baseYear || GROWTH.censusYear));
+  const pop = row.pop * growth;
+  const idx = wageFactor('egy', y) / wageFactor('egy', CATERING.moneyYear);
+  const spendPerHead = CATERING.perHeadYear * idx;
+  const cateringYear = pop * spendPerHead;
+  const poolYear = cateringYear * CAFE_POOL.share;
+  const ceilingYear = poolYear * CAFE_CAP.share;
+  return {
+    ok: true, kind: 'demand', typeId, district, row, year: y, pop, census: row.pop, growth, index: idx,
+    spendPerHead, cateringYear, poolYear, ceilingYear, poolMonthly: poolYear / 12, ceilingMonthly: ceilingYear / 12
+  };
+}
+
+/* Apply the ceiling to the chain's takings for one month. Returns the takings to settle and the record shown on screen. */
+export function applyShopCeiling(biz, rawMonthly, year) {
+  const d = shopDemand({ typeId: biz && biz.typeId, district: biz && biz.premises && biz.premises.district, year, country: biz && biz.country });
+  if (!d.ok) return { raw: rawMonthly, d };
+  const taken = Math.min(rawMonthly, d.ceilingMonthly);
+  return { raw: taken, d, limited: rawMonthly > d.ceilingMonthly, chainMonthly: rawMonthly, shareOfPool: d.poolMonthly > 0 ? taken / d.poolMonthly : 0 };
+}

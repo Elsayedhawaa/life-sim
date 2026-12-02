@@ -181,6 +181,7 @@ import {
    rent review) — see businessPremises.js. */
 import {
   rentBusinessPremises,
+  setBusinessDistrict,
   setBusinessHomePremises,
   repairBusinessPremises,
   reviewBusinessRent,
@@ -1066,6 +1067,11 @@ if (typeof document !== 'undefined') {
     }
 
     /* v2.11 W3: business premises handlers */
+    if (action === 'biz-set-district') {
+      const sel = document.getElementById('biz-district-' + btn.dataset.biz);
+      handleActionResult(setBusinessDistrict(S, findBusiness(S, btn.dataset.biz), sel ? sel.value : ''));
+      return;
+    }
     if (action === 'biz-premises-rent') {
       handleActionResult(rentBusinessPremises(S, findBusiness(S, btn.dataset.biz), btn.dataset.unit));
       return;
