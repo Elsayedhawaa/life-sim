@@ -3,7 +3,7 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, eraFactor, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor } from '../data/propertyMarket.js';
+import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
@@ -58,13 +58,15 @@ export const BUILD_KINDS = [
 ];
 
 /* The sourced all-in band for a kind, or null when the sheet has no figure for it. */
+/* v498: the build band is a 2026 figure, so it is carried to the life's year by the same general price index the land
+   sheet uses. Without this a 1987 build was quoted in 2026 money while the plot beside it was quoted in 1987 money. */
 export function buildKindCost(districtName, kindId, country = 'egy', era = 2026) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return null;
   const row = BUILD_COST_BY_TYPE[kind.costKey];
   if (!row || row.perSqm == null) return null;
   const f = eraFactor(country, era);
-  return { ...row, perSqm: Math.round(row.perSqm * f), anchorPerSqm: row.perSqm, district: districtName || null, era, indexRatio: f };
+  return { ...row, perSqm: Math.round(row.perSqm * f), anchorPerSqm: row.perSqm, low: Math.round(row.low * f), high: Math.round(row.high * f), era, indexRatio: f, district: districtName || null };
 }
 
 /* A per-square-metre figure for a kind, kept for the older readers. Null means the build refuses. */
@@ -74,14 +76,20 @@ export function buildKindCostPerSqm(market, kindId, districtName) {
 }
 
 /* Why a kind cannot be built in a district, in one sentence. Null means it can. */
-export function buildKindBlocker(districtName, kindId, floors) {
+export function buildKindBlocker(districtName, kindId, floors, country = 'egy', era = 2026) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return 'That is not a kind of building this company puts up.';
-  const cost = buildKindCost(districtName, kindId);
+  const cost = buildKindCost(districtName, kindId, country, era);
   if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the residential figure for it.`;
   /* A plot bought before the district sheet existed carries no district, so there is no district rule to check. The
      check is a district rule (land against what flats repay), not a city one, so it is skipped rather than guessed. */
   if ((kindId === 'apartments' || kindId === 'mixed') && districtName) {
+    /* Name the missing piece: a district with land but no published street sale price cannot be priced for flats, and
+       saying "no land price" about a district that has one is the kind of sentence that makes a card untrustworthy. */
+    const sale = saleForDistrict(districtName);
+    const land = landFor(districtName, country, era);
+    if (!sale) return `No published street sale price for flats in ${districtName} yet, so a flat build cannot be priced here. The district's land price is on the row above; the sale side is what is missing.`;
+    if (!land) return `No sourced land price for ${districtName}, so a build there cannot be priced.`;
     const allowed = apartmentsAllowedIn(districtName, Math.max(1, Number(floors) || 12));
     if (!allowed.allowed) return `Apartments do not work on ${districtName}: ${allowed.reason}.`;
   }
@@ -381,7 +389,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   const unitType = UNIT_TYPES.find(u => u.id === unitTypeId) || UNIT_TYPES[0];
   const unitSizeSqm = unitSizeFor(plot.cityId || plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
-  const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || S.country || 'egy', plot.era || S.year) ?? buildCostTotal(market, plot.sizeSqm, plot.floors)) : buildCostTotal(market, plot.sizeSqm, plot.floors);
+  const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || country, plot.era || era) ?? buildCostTotal(market, plot.sizeSqm, plot.floors)) : buildCostTotal(market, plot.sizeSqm, plot.floors);
   const months = buildMonths(plot.floors);
   const upfront = Math.round(total * 0.1);
   if (S.money.cash < upfront) return { ok: false, msg: 'Not enough cash for the 10% on start.' };

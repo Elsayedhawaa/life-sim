@@ -316,7 +316,7 @@ import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
   coverCompanyShortfall, cutWages, sellAllGear, sellGearLot, loanCoverShortfall, closeCompany,
-  listCompanyForSale, sellCompany, takeLastResortLoan
+  listCompanyForSale, sellCompany, takeLastResortLoan, setStaffingBrief, SITE_ROLES
 } from './systems/companyConstruction.js';
 import { devQuoteText } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
@@ -2483,6 +2483,13 @@ if (typeof document !== 'undefined') {
     if(action==='biz-benefit'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);const emp=biz?.staff?.find(e=>e.id===btn.dataset.staff);handleActionResult(toggleEmployeeBenefit(S,biz,emp,btn.dataset.benefit));return;}
     if(action==='biz-staff-action'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);const emp=biz?.staff?.find(e=>e.id===btn.dataset.staff);handleActionResult(manageEmployee(S,biz,emp,btn.dataset.kind));return;}
     if(action==='biz-staff-request'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);const emp=biz?.staff?.find(e=>e.id===btn.dataset.staff);handleActionResult(answerEmployeeRequest(S,biz,emp,btn.dataset.accept==='yes'));return;}
+    if(action==='cc-brief'){
+      const biz=companyById(S,btn.dataset.biz); if(!biz){showToast('That company is not yours.');return;}
+      const num=id=>{const el=document.getElementById(id); return el?Number(el.value)||0:0;};
+      const headcount={}; for(const role of SITE_ROLES) headcount[role]=num(`cc-brief-${role}-${biz.id}`);
+      const res=setStaffingBrief(S,biz,{on:btn.dataset.on==='1',budgetLocal:num(`cc-brief-budget-${biz.id}`),headcount});
+      handleActionResult(res); return;
+    }
     if(action==='biz-sector'){uiState.bizSector=btn.dataset.sector;renderApp();return;}
     if(action==='biz-employee'){uiState.bizEmployee=btn.dataset.staff;renderApp();return;}
     if(action==='input-choice'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(inputAction(S,biz,btn.dataset.kind,btn.dataset.input,btn.dataset.value));return;}
