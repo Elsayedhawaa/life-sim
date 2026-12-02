@@ -55,7 +55,7 @@ export const DISTRICT_CENSUS = {
    (ar.wikipedia "List of Egyptian shiyakhas", citing "Population estimates 2018"). These are an estimate, not the census,
    and are projected from 2018 instead of March 2017. Smouha 68,630, Miami 102,577, Asafra (Al-Asafra) 251,554. */
 const SHY = 'https://ar.wikipedia.org/wiki/%D9%82%D8%A7%D8%A6%D9%85%D8%A9_%D8%B4%D9%8A%D8%A7%D8%AE%D8%A7%D8%AA_%D9%85%D8%B5%D8%B1';
-const EST = { baseYear: 2018.0, basis: 'CAPMAS 2018 population estimate by shiyakha, not the 2017 census', url: SHY };
+const EST = { baseYear: 2018.0, basis: 'CAPMAS 2018 population estimate by shiyakha, reproduced second-hand from a Wikipedia list (no CAPMAS primary table could be opened); not the 2017 census', url: SHY };
 DISTRICT_CENSUS['Smouha'] = { pop: 68630, unit: 'Smouha shiyakha', ...EST };
 DISTRICT_CENSUS['Miami'] = { pop: 102577, unit: 'Miami shiyakha', ...EST };
 DISTRICT_CENSUS['Asafra'] = { pop: 251554, unit: 'Al-Asafra shiyakha', ...EST };
