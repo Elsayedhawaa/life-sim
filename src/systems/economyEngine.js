@@ -1,5 +1,6 @@
 import { carResaleLocal } from './carResale.js';
 import { engineCcForCar } from '../data/carEngineCc.js';
+import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
 import { registrationRenewalFor } from '../data/egyptCarFees.js';
 import { plateFor } from '../ui/carDocuments.js';
 import { lenderCreditScore } from './familyName.js';
@@ -2427,6 +2428,41 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
    insurance. The figure is the sourced sheet's, worked from this car's own capacity; where the catalogue row has no Egyptian
    engine figure the renewal is refused rather than priced off a guessed capacity. The money leaves cash and is recorded on
    the car so the running total can say what registration has cost. */
+/* v494 THE YEARLY BILLS. Comprehensive cover is 2.5% of what the car cost, and the dealer service is the sheet's class figure;
+   each is paid once a year per car, refuses when cash is short, and records the year it covers so the card can say so. */
+export function payCarInsurance(S, carId) {
+  const car = (S.cars || []).find(c => c.id === carId);
+  if (!car) return { ok: false, msg: 'Vehicle not found.' };
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Comprehensive cover here is priced for Egypt only.' };
+  const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
+  if (!value) return { ok: false, msg: `No price recorded for the ${car.name}, so its premium cannot be worked out.` };
+  if (Number(car.insurance && car.insurance.paidYear) === Number(S.year)) return { ok: false, msg: `Cover for the ${car.name} is already paid for ${S.year}.` };
+  const prem = comprehensivePremiumFor(value);
+  const cash = Number(S.money?.cash) || 0;
+  if (cash < prem.premium) return { ok: false, msg: `Comprehensive cover on the ${car.name} costs ${formatMoney(prem.premium, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -prem.premium, `Comprehensive cover, ${car.name}`, 'lifestyle');
+  car.insurance = { comprehensive: true, paidYear: S.year, premium: prem.premium };
+  recordJournal(S, `Paid ${formatMoney(prem.premium, S.country)} for comprehensive cover on your ${car.name} for ${S.year}.`, 'money');
+  return { ok: true, msg: `Comprehensive cover paid on the ${car.name}: ${formatMoney(prem.premium, S.country)}.` };
+}
+
+export function payCarService(S, carId) {
+  const car = (S.cars || []).find(c => c.id === carId);
+  if (!car) return { ok: false, msg: 'Vehicle not found.' };
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Service prices here are the Egyptian dealer sheet only.' };
+  const svc = serviceCostPerYear(String(car.class || '').toLowerCase());
+  if (!svc) return { ok: false, msg: 'No Egyptian service row for this class of car, so there is no figure to charge.' };
+  if (Number(car.servicedYear) === Number(S.year)) return { ok: false, msg: `The ${car.name} has already been serviced in ${S.year}.` };
+  const cash = Number(S.money?.cash) || 0;
+  if (cash < svc.yearly) return { ok: false, msg: `The service on the ${car.name} costs ${formatMoney(svc.yearly, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -svc.yearly, `Scheduled service, ${car.name}`, 'lifestyle');
+  car.servicedYear = S.year;
+  car.ledger = car.ledger || { fuel: 0, upkeep: 0, repairs: 0, months: 0, price: 0 };
+  car.ledger.servicePaid = Math.round((car.ledger.servicePaid || 0) + svc.yearly);
+  recordJournal(S, `Serviced your ${car.name} at the dealer for ${formatMoney(svc.yearly, S.country)}.`, 'money');
+  return { ok: true, msg: `Service done on the ${car.name}: ${formatMoney(svc.yearly, S.country)}.` };
+}
+
 export function renewCarRegistration(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };

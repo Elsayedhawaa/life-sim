@@ -87,8 +87,16 @@ export const SERVICE_KM_TO_100K = 100000;
 
 /* The yearly service bill for a class, from the dealer total. Excludes tyres, battery, brake wear and unscheduled
    repairs, and it is dealer rather than independent-garage pricing: both said on the card. */
+/* The sheet prices ten specific Egyptian models, not the game's car classes, so each game class is mapped to the sheet row that
+   matches its size and price band. The mapping is a judgment, and the card names the model the figure comes from. */
+export const SERVICE_CLASS_MAP = {
+  econ: 'hatch', compact: 'small_sedan', mid: 'sedan', suv: 'compact_suv', exec: 'premium',
+  lux: 'premium_large', sport: 'premium', hyper: 'premium_large', ev: 'hatch', truck: 'large_suv'
+};
+
 export function serviceCostPerYear(classId) {
-  const row = EGY_SERVICE_TOTALS.find(r => r.id === classId);
+  const id = EGY_SERVICE_TOTALS.some(r => r.id === classId) ? classId : (SERVICE_CLASS_MAP[classId] || null);
+  const row = EGY_SERVICE_TOTALS.find(r => r.id === id);
   if (!row) return null;
   return {
     yearly: Math.round(row.to100k * SERVICE_KM_PER_YEAR / SERVICE_KM_TO_100K),

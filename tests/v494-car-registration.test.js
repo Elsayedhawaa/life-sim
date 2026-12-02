@@ -40,3 +40,31 @@ assert.equal(noCcRes.ok, false);
 assert.match(noCcRes.msg, /No Egyptian engine figure/);
 assert.equal(noCc.money.cash, 50000, 'no figure, no charge');
 console.log('v494-car-registration ok, receipt total', expected.total);
+
+/* v494: the two yearly bills. Comprehensive cover is 2.5% of what the car cost, the dealer service is the class figure, each
+   once a year, each refused when cash is short, and neither can be paid twice in the same year. */
+import { payCarInsurance, payCarService } from '../src/systems/economyEngine.js';
+import { comprehensivePremiumFor, serviceCostPerYear } from '../src/data/egyptCarCosts.js';
+
+const svcCar = { ...car, class: 'sedan' };
+const S2 = makeSave({ ...svcCar });
+const prem = comprehensivePremiumFor(1280000);
+const ins = payCarInsurance(S2, 'car_0');
+assert.equal(ins.ok, true, ins.msg);
+assert.equal(S2.money.cash, 50000 - prem.premium);
+assert.equal(S2.cars[0].insurance.paidYear, 2026);
+assert.equal(payCarInsurance(S2, 'car_0').ok, false, 'a second press in the same year is refused');
+
+const svc = serviceCostPerYear('sedan');
+assert.ok(svc && svc.yearly > 0);
+const before = S2.money.cash;
+const service = payCarService(S2, 'car_0');
+assert.equal(service.ok, true, service.msg);
+assert.equal(S2.money.cash, before - svc.yearly);
+assert.equal(S2.cars[0].servicedYear, 2026);
+assert.equal(payCarService(S2, 'car_0').ok, false, 'servicing twice in a year is refused');
+
+const noRow = makeSave({ ...car, class: 'spaceship' });
+assert.equal(payCarService(noRow, 'car_0').ok, false, 'no service row, no charge');
+assert.equal(noRow.money.cash, 50000);
+console.log('v494 yearly bills ok, premium', prem.premium, 'service', svc.yearly);

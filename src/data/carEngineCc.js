@@ -294,15 +294,21 @@ export function engineCcFor(catalogueId) {
 /* A car in the save carries the catalogue row it was bought from in catalogId, but saves made against older catalogues carry
    a string id (car_corolla) that no longer matches a row. Fall back to the longest catalogue model name contained in the car's
    own name, so a Corolla Cross never resolves to a Corolla. No match means no engine figure, which the card states. */
-export function engineCcForCar(car) {
+export function catalogueRowForCar(car) {
   if (!car) return null;
   const direct = car.catalogId ? CARS_MEGA_CATALOG.find((c) => c.id === car.catalogId) : null;
+  if (direct) return direct;
   const name = String(car.name || '');
-  const byName = direct ? null : CARS_MEGA_CATALOG
+  return CARS_MEGA_CATALOG
     .filter((c) => name.includes(c.model) && name.includes(c.brandName))
-    .sort((a, b) => b.model.length - a.model.length)[0];
-  const row = direct || byName || null;
+    .sort((a, b) => b.model.length - a.model.length)[0] || null;
+}
+
+export function engineCcForCar(car) {
+  if (!car) return null;
+  const row = catalogueRowForCar(car);
   if (!row) return null;
+  const direct = car.catalogId && row.id === car.catalogId ? row : null;
   const cc = engineCcFor(row.id);
   return cc ? { ...cc, catalogueId: row.id, matchedBy: direct ? 'catalogue id' : 'model name' } : null;
 }

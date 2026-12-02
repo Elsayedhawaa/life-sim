@@ -2,8 +2,9 @@
    The plate is stored on the car when it is first registered and travels with the car: it is not regenerated on
    every render, and a car sold on keeps the plate it was issued. */
 import { getCountry } from '../data/countries.js';
-import { engineCcForCar } from '../data/carEngineCc.js';
+import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
 import { registrationRenewalFor, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
+import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -90,6 +91,31 @@ const FIELD = 'font-size:0.8rem';
    engine figure at all the card says so and prices nothing: a fee invented off a guessed capacity would be a wrong number. */
 /* The renewal button only exists where the receipt can actually be worked out: no engine figure, no recorded price for the
    top band, or a layer with no published amount all mean no button, rather than a button that refuses when pressed. */
+/* v494 THE OTHER INSURANCE LINE AND THE YEARLY BILLS. Compulsory third-party cover sits inside the renewal above; this is the
+   voluntary comprehensive cover, the dealer service and the fuel price in force this month, each with its own price and reason.
+   Every figure is the sourced sheet's, and where a class has no service row the card says so instead of inventing one. */
+export function renderRunningCostsHtml(S, car) {
+  if ((car.country || S.country) !== 'egy') return '';
+  const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
+  const prem = comprehensivePremiumFor(value);
+  const classId = String(car.class || (catalogueRowForCar(car) || {}).class || '').toLowerCase();
+  const svc = serviceCostPerYear(classId);
+  const fuel = fuelPriceFor(S.year, S.month || 1, 'octane92');
+  const paidIns = Number(car.insurance && car.insurance.paidYear) === Number(S.year);
+  const paidSvc = Number(car.servicedYear) === Number(S.year);
+  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  const row = (label, body) => `<div style="${FIELD};margin-bottom:4px">${label}${body}</div>`;
+  return `
+    <div style="${CARD};margin-bottom:8px;padding:10px 12px">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">THE YEARLY BILLS - EGYPT ${esc(String(S.year))}</div>
+      ${row('<strong>Comprehensive insurance</strong> ', value > 0 ? `${esc(money(prem.premium))} a year, ${esc(String((prem.rate * 100).toFixed(1)))}% of what you paid. Covers damage to this car; compulsory third-party cover is in the renewal above.` : 'No price recorded for this car, so no premium can be worked out.')}
+      ${row('', paidIns ? `<span class="muted">Cover paid for ${esc(String(S.year))}.</span>` : value > 0 ? `<button class="btn btn-sm" data-action="pay-car-insurance" data-id="${esc(car.id)}">Pay ${esc(String(S.year))} cover</button>` : '')}
+      ${row('<strong>Scheduled service</strong> ', svc ? `${esc(money(svc.yearly))} a year, dealer scheduled service for a ${esc(svc.model)}, taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.')}
+      ${row('', svc ? (paidSvc ? `<span class="muted">Serviced in ${esc(String(S.year))}.</span>` : `<button class="btn btn-sm" data-action="pay-car-service" data-id="${esc(car.id)}">Service now</button>`) : '')}
+      ${fuel ? row('<strong>Fuel</strong> ', `92 octane ${esc(String(fuel.price))} EGP a litre, ${esc(fuel.note)}.`) : row('<strong>Fuel</strong> ', 'No published price for this month.')}
+    </div>`;
+}
+
 export function canRenewRegistration(S, car) {
   if ((car.country || S.country) !== 'egy') return false;
   const ccRow = engineCcForCar(car);
