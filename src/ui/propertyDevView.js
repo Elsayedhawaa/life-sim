@@ -48,7 +48,7 @@ export function renderDevelopSubtabHtml(S) {
   const plots = dev.plots.filter(p => !dev.projects.some(pr => pr.plotId === p.id));
   const plotList = plots.length ? `<div class="card"><h3>Empty plots (${plots.length})</h3>
     ${plots.map(p => `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} floors in ${esc(p.city || city)}</span>
+      <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} floors in ${esc(p.city || city)} · paid ${money(S, p.landCost)}</span>
       <button class="btn btn-sm btn-primary" data-action="dev-start" data-id="${esc(p.id)}">Start apartment block</button>
     </div>`).join('')}</div>` : '';
 
@@ -66,16 +66,29 @@ export function renderDevelopSubtabHtml(S) {
     }).join('')}</div>` : '';
 
   const units = dev.units.filter(u => !u.sold);
+  /* Identical units are one row with a count: sixteen rows saying 150 m² in alexandria is noise, not information.
+     Rented and vacant units stay separate rows because the buttons differ. */
+  const groups = [];
+  for (const u of units) {
+    const key = [u.sizeSqm, u.city || city, u.monthlyRent, u.salePrice, u.rented ? 'rented' : 'vacant'].join('|');
+    const g = groups.find(x => x.key === key);
+    if (g) g.units.push(u);
+    else groups.push({ key, units: [u], sizeSqm: u.sizeSqm, city: u.city || city, monthlyRent: u.monthlyRent, salePrice: u.salePrice, rented: u.rented });
+  }
   const unitList = units.length ? `<div class="card"><h3>Your units (${units.length})</h3>
     <p class="muted">${summary.rented} rented, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price in this city.</p>
-    ${units.map(u => `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span>${esc(u.sizeSqm)} m² in ${esc(u.city || city)}${u.rented ? ' · rented' : ''}</span>
-      <span class="muted">${money(S, u.monthlyRent)}/mo · sell ${money(S, u.salePrice)}</span>
+    ${groups.map(g => {
+      const n = g.units.length;
+      const first = g.units[0];
+      return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span>${n > 1 ? `${n} × ` : ''}${esc(g.sizeSqm)} m² in ${esc(g.city)}${g.rented ? ' · rented' : ''}</span>
+      <span class="muted">${money(S, g.monthlyRent)}/mo · sell ${money(S, g.salePrice)}${n > 1 ? ' each' : ''}</span>
       <span style="display:flex;gap:6px">
-        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented ? 'disabled' : ''}>Rent</button>
-        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}">Sell</button>
+        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(first.id)}" ${g.rented ? 'disabled' : ''}>${n > 1 ? 'Rent one' : 'Rent'}</button>
+        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(first.id)}">${n > 1 ? 'Sell one' : 'Sell'}</button>
       </span>
-    </div>`).join('')}</div>` : '';
+    </div>`;
+    }).join('')}</div>` : '';
 
   return `
     <div class="card">
