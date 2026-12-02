@@ -15,7 +15,7 @@ export function saveNoticeHtml() {
   else if (st.writeError) banner = `<div class="save-banner bad" role="alert"><strong>This browser is not keeping your life.</strong> ${esc(cap(st.writeError))}. Export your life now so it is not lost. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
   let panel = '';
   if (panelOpen) {
-    const keep = st.persisted === true ? 'This browser has agreed to keep this site\'s storage.' : st.persisted === false ? 'This browser did not agree to keep this site\'s storage, so it may clear it. An exported file is the safe copy.' : 'This browser does not say whether it will keep this site\'s storage. An exported file is the safe copy.';
+    const keep = st.persisted === true ? 'This browser has agreed to keep your life\'s storage.' : st.persisted === false ? 'This browser did not agree to keep your life\'s storage, so it may clear it. An exported file is the safe copy.' : 'This browser does not say whether it will keep your life\'s storage. An exported file is the safe copy.';
     const saved = st.lastSavedAt ? 'Last saved ' + new Date(st.lastSavedAt).toLocaleTimeString() + '.' : 'Not saved yet in this visit.';
     panel = `<div class="save-panel" role="dialog" aria-label="Save and export"><div class="save-card">
       <h3>Save &amp; export</h3>
