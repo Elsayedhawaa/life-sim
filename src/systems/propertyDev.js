@@ -3,7 +3,7 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, UNIT_TYPES, unitSizeFor } from '../data/propertyMarket.js';
+import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor } from '../data/propertyMarket.js';
 import { nextId, walletMove } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 
@@ -35,9 +35,12 @@ export const NET_TO_GROSS = 0.82;
 /* Build time is an ESTIMATE, not a measured figure: six months plus one month per floor for a mid-rise. */
 export function buildMonths(floors) { return 6 + Math.max(1, floors); }
 
+/* Construction comes from the city's own figure where it has one, the country's only as a fallback, and a market
+   with neither has no build cost at all. */
 export function buildCostTotal(market, sizeSqm, floors) {
-  if (!market) return null;
-  return Math.round(market.constructionCostPerSqm * sizeSqm * floors);
+  const c = constructionFor(market);
+  if (!c) return null;
+  return Math.round(c.perSqm * sizeSqm * floors);
 }
 
 export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
@@ -48,13 +51,22 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   const market = getMarket(country, era, city);
   if (!market) return { ok: false, msg: 'No land price for this city yet: this country and era has no sourced property figures.' };
   if (!(sizeSqm > 0) || !(floors > 0)) return { ok: false, msg: 'Give the plot a size and at least one floor.' };
+  /* a market whose land, construction and sale price describe different products refuses in words */
+  if (market.buildRefused) return { ok: false, msg: market.buildRefused };
+  /* no construction figure for this city means no build here: land would be bought against a number that is not
+     this market's, so the refusal comes before any money moves */
+  if (!constructionFor(market)) {
+    return { ok: false, msg: 'No construction cost for ' + (city || country) + ' yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.' };
+  }
   const cost = plotPrice(market, sizeSqm, floors);
   if (cost == null) {
     /* India's only land figure is a Ready Reckoner floor, a government valuation, so it would show a margin that is
        not real; the market exists but is deliberately left refusing until a market price lands. */
-    const msg = country === 'ind'
-      ? 'No matched land and new-build price for India yet: the only land figure is a government valuation floor, and it would show a margin that is not real.'
-      : 'No land price for this city yet, so a project cannot be priced here.';
+    let msg;
+    if (country === 'ind') msg = 'No matched land and new-build price for India yet: the only land figure is a government valuation floor, and it would show a margin that is not real.';
+    /* an era other than the anchor has no land price, because land is not scaled off the house price index */
+    else if (landIndexFor(country, era) == null && market.fromIndex) msg = 'No land price for ' + era + ': there is no sourced land price index, so land cannot be carried back from 2026. Building here refuses rather than guess.';
+    else msg = 'No land price for this city yet, so a project cannot be priced here.';
     return { ok: false, msg };
   }
   if (S.money.cash < cost) return { ok: false, msg: 'Not enough cash for that plot.' };
@@ -76,8 +88,10 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
   if (S.propertyDev.projects.some(p => p.plotId === plotId && !p.done)) return { ok: false, msg: 'A build is already running on this plot.' };
   const market = getMarket(plot.country, plot.era, plot.city);
   if (!market) return { ok: false, msg: 'No sourced property figures for this plot.' };
+  if (market.buildRefused) return { ok: false, msg: market.buildRefused };
+  if (!constructionFor(market)) return { ok: false, msg: 'No construction cost for this city, so the build cannot be priced.' };
   const unitType = UNIT_TYPES.find(u => u.id === unitTypeId) || UNIT_TYPES[0];
-  const unitSizeSqm = unitSizeFor(plot.city, unitType.id);
+  const unitSizeSqm = unitSizeFor(plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
   const total = buildCostTotal(market, plot.sizeSqm, plot.floors);
   const months = buildMonths(plot.floors);

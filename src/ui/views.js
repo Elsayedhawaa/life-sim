@@ -62,6 +62,7 @@ import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord } from '../data/countries.js';
+import { renderDevelopSubtabHtml } from './propertyDevView.js';
 import { entryDelta, entryCurrencyIsCurrent } from '../core/ledgerCurrency.js';
 import {
   eraLocalCost,
@@ -4019,7 +4020,8 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   const nav = isMinor ? '' : renderSubtabs('realestate', [
     { id: 'myhome', label: 'My Home 3D, Rooms & Staff' },
     { id: 'compounds', label: `Compounds & Districts (${compoundsHere}+)` },
-    { id: 'lands', label: `Land & Custom Build (${LAND_PLOTS.length})` }
+    { id: 'lands', label: `Land & Custom Build (${LAND_PLOTS.length})` },
+    { id: 'develop', label: 'Develop (Build & Rent)' }
   ], sub);
 
   if (sub === 'compounds') {
@@ -4027,6 +4029,9 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   }
   if (sub === 'lands') {
     return renderEditorialBannerHtml(pickDynamicBanner(S, 'realestate', 'lands'), 'Freehold Land Surveys & Custom Architectural Construction') + nav + renderLandAndBuildSubtabHtml(S, uiState);
+  }
+  if (sub === 'develop') {
+    return nav + renderDevelopSubtabHtml(S);
   }
 
   /* Active Residence 3D Scene + BitLife Room Blueprint */
