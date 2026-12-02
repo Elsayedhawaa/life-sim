@@ -10419,6 +10419,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Pay the deposit yourself', 'school');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
+              moveIntoStudentFlat(st, 'Student flat');
               recordJournal(st, `You paid the ${formatMoney(A, S.country)} student flat deposit yourself, from your savings.`, 'school');
             },
           },
@@ -10434,6 +10435,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             label: "Take a cheaper flat instead",
             effect: (st) => {
               walletMove(st, -B, 'Take a cheaper flat instead', 'school');
+              moveIntoStudentFlat(st, 'Cheaper student flat');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
               recordJournal(st, `You took a cheaper student flat for ${formatMoney(B, S.country)} deposit instead. It was smaller, and further away.`, 'school');
             },
@@ -12272,3 +12274,19 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     },
   },
 ];
+
+
+/* v495 THE STUDENT FLAT MOVES YOU IN. The card that says where you live reads S.housing, so a deposit taken here has to
+   move that state or the life says two things at once: housed by your parents for free, and paying for a flat. The rent is
+   the country's own modest monthly rent for the year, the same basket figure the monthly bill uses. */
+export function moveIntoStudentFlat(st, name) {
+  const basket = getCountry(st.country)?.monthlyBasket2026?.rentModest || 0;
+  const rent = basket > 0 ? Math.round(eraLocalCost(basket, st.country, st.year)) : 0;
+  st.housing.mode = 'rent';
+  st.housing.currentHomeId = null;
+  st.housing.currentHomeName = name;
+  st.housing.currentShape = 'studio';
+  st.housing.monthlyRent = rent;
+  if (rent > 0) recordJournal(st, `You moved into the ${name.toLowerCase()}. It costs ${formatMoney(rent, st.country)} a month.`, 'school');
+  return rent;
+}

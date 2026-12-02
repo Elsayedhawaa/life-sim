@@ -6,7 +6,7 @@ import { getCountry } from '../data/countries.js';
 import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
 import { registrationRenewalFor, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
 import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
-import { repairsForBand, repairBandFor, tyreSetFor, EGY_LABOUR_NOTE, EGY_LABOUR_SHARE, EGY_TYRE_SOURCE } from '../data/egyptRepairCosts.js';
+import { repairsForBand, repairBandFor, repairQuoteForYear, tyreSetFor, EGY_LABOUR_NOTE, EGY_LABOUR_SHARE, EGY_TYRE_SOURCE } from '../data/egyptRepairCosts.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -133,7 +133,9 @@ export function renderRepairsHtml(S, car) {
   if ((car.country || S.country) !== 'egy') return '';
   const classId = String(car.class || (catalogueRowForCar(car) || {}).class || '').toLowerCase();
   const band = repairBandFor(classId);
-  const list = repairsForBand(band);
+  /* The sheet is read at 2026 prices, so every figure on the card is scaled to the life's own year with the same
+     index the rest of the game uses: a 1986 card shows 1986 money, and the charge uses the same figure. */
+  const list = repairsForBand(band).map(x => ({ repair: x.repair, quote: repairQuoteForYear(x.quote, S.country, S.year) }));
   const tyreSize = car.tyreSize || null;
   const tyres = tyreSize ? tyreSetFor(tyreSize) : null;
   const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
@@ -146,7 +148,7 @@ export function renderRepairsHtml(S, car) {
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REPAIRS - PARTS AND LABOUR</div>
-      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts read 2 Dec 2026. Labour is our flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% allowance.</div>
+      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts read 2 Dec 2026, shown in ${esc(String(S.year))} money. Labour is our flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% allowance.</div>
       <details><summary style="cursor:pointer;font-size:0.78rem;font-weight:700">${esc(String(list.length))} repairs, each with parts, labour and days out of use</summary>
       ${rows || `<div style="${FIELD}">No repair row for this class of car, so no price is shown.</div>`}
       </details>

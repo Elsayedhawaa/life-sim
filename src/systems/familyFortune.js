@@ -50,18 +50,29 @@ const DIALS = {
   homeGiftAge: 22, homeCapPctOfNetWorth: 0.08, homeAimShare: { wealthy: 0.6, very_wealthy: 1.0 },
   trustYearlyPct: 0.0025,         /* of net worth, each childhood year */
   trustPerChildCapPct: 0.05,
+  /* One child's trust, as a share of what his parents actually hold. Keeps the parents' holdings above the child's. */
+  trustShareOfParentsHold: 0.2,
   trustAllChildrenCapPct: 0.15,
   trustRelease: [[18, 0.25], [21, 0.25], [25, 0.5]]
 };
 
 /* Variety only: among the few dearest cars this person can already afford, a per-person seeded pick. Budget, room and upgrade rules are applied before this and unchanged. */
-function pickCar(S, cars, p) {
+function pickCar(S, cars, p, wider) {
   let k = 0; for (const ch of String(p?.id || '')) k = (Math.imul(k, 31) + ch.charCodeAt(0)) | 0;
   const first = Math.floor(hash01(S, k ^ 0x51ed) * Math.min(3, cars.length));
   /* A mother and father do not both buy the very same model: if the other parent already holds it, take the next one down the list. */
   const others = (S.people ? Object.values(S.people) : []).filter(x => x && x !== p && (x.role === 'mother' || x.role === 'father') && x.assets && x.assets.car).map(x => x.assets.car.id);
-  for (let i = 0; i < Math.min(3, cars.length); i++) { const c = cars[(first + i) % Math.min(3, cars.length)]; if (!others.includes(c.c.id)) return c; }
-  return cars[first];
+  /* Walk the whole affordable list, not only the first three: with a short list the three-name window could contain
+     nothing but the car the other parent already drives, and both were handed the same model. */
+  for (let i = 0; i < cars.length; i++) { const c = cars[(first + i) % cars.length]; if (!others.includes(c.c.id)) return c; }
+  /* Every car inside this parent's own price band is the one the other parent already drives. Rather than hand him a
+     matching model, take the dearest car he can still afford that nobody else in the house drives; if even that is
+     impossible he keeps what he has. */
+  if (Array.isArray(wider) && wider.length) {
+    const free = wider.filter(x => !others.includes(x.c.id)).sort((a, b) => b.price - a.price);
+    if (free.length) return free[0];
+  }
+  return null;
 }
 function hash01(S, salt) {
   let h = (Math.trunc(Number(S.seed) || 17) ^ Math.imul(salt | 0, 2654435761)) >>> 0;
@@ -134,6 +145,44 @@ export function protectParentAssets(S) {
 }
 function ownSum(f) { return Math.round(((f.own.outside || 0) + (f.own.parents || 0) + (f.own.pool || 0) + (f.own.player || 0) + (f.own.heirs || 0) + Object.values(f.own.siblings || {}).reduce((a, b) => a + b, 0)) * 1e6) / 1e6; }
 
+/* v495 PARENTS HOLD MORE THAN THE CHILD. A child's trust is carved out of the same estate, but the estate's headline
+   net worth is a dynasty anchor while the parents' recorded savings come from their own income, career and age. Taken
+   at face value the two disagree and a 20 year old with no job ends up holding more than his father. One child's trust
+   is therefore never more than a fifth of what his parents actually hold, so the ordering can never invert. */
+function parentsHoldLocal(S) {
+  const ids = [S.relations?.fatherId, S.relations?.motherId].filter(Boolean);
+  return ids.reduce((t, id) => t + Math.max(0, Number(S.people?.[id]?.savingsLocal) || 0), 0);
+}
+
+/* The parents' recorded holdings are the family's liquid fund, split between them. A dynasty estate of twelve million
+   with both parents shown holding nothing is the same inconsistency seen from the other side: the home, the cars and
+   the fund are theirs, so what they hold comes from that fund and not from a birth-year salary formula alone. */
+export function syncParentHoldings(S, f) {
+  const fund = Math.max(0, Math.round(Number(f?.fundLocal) || 0));
+  if (!S?.people || fund <= 0) return 0;
+  const dad = S.people[S.relations?.fatherId], mom = S.people[S.relations?.motherId];
+  const dadAlive = !!(dad && dad.alive), momAlive = !!(mom && mom.alive);
+  if (!dadAlive && !momAlive) return 0;
+  const dadShare = dadAlive && momAlive ? 0.6 : dadAlive ? 1 : 0;
+  /* ORDERING (game design, disclosed): a family that has handed a child his trust and his pocket money still holds more
+     than he does. The liquid fund and the money already given to the player come from two different pools (the estate and
+     the yearly inflow), so without this the two can cross and a student with no job is shown richer than his father.
+     The parents' recorded holdings are therefore never less than three times what the player actually holds. */
+  const floor = Math.round((Math.max(0, Number(S.money?.cash) || 0) + Math.max(0, Number(S.money?.savings) || 0)) * 3);
+  const held = Math.max(fund, floor);
+  /* The People card reads the NPC's own savings (career.savingsLocal); the family record reads savingsLocal. Both are
+     the same money, so both carry the fund's share and neither can drift below it. */
+  const setHold = (p, v) => {
+    const val = Math.round(v);
+    p.savingsLocal = Math.max(Math.round(Number(p.savingsLocal) || 0), val);
+    p.career = p.career || {};
+    p.career.savingsLocal = Math.max(Math.round(Number(p.career.savingsLocal) || 0), val);
+  };
+  if (dadAlive) setHold(dad, held * dadShare);
+  if (momAlive) setHold(mom, held * (1 - dadShare));
+  return parentsHoldLocal(S);
+}
+
 function perChildTrustCapPct(S) {
   const children = 1 + siblingCount(S);
   return Math.min(DIALS.trustPerChildCapPct, DIALS.trustAllChildrenCapPct / children);
@@ -198,11 +247,12 @@ export function ensureFamilyFortune(S) {
     inherited: false
   };
   { const nw = Math.round(fortuneLocal(S, a.netWorth * jitter, year)); const c = DIALS.companyShareOfNetWorth[tier] || 0; f.companyLocal = Math.round(nw * c); f.otherLocal = Math.max(0, nw - f.companyLocal - f.fundLocal); sync(f); }
+  syncParentHoldings(S, f);
   /* An existing life gets the one computed at-18 release, not backfilled years. */
   const age = S.player?.age ?? 0;
   if (age >= 18) {
     /* Pro-rated: the trust the family would have funded by 18, carved out of the estate once. Only the stages the player has already reached are paid. */
-    const full = Math.round(f.netWorthLocal * perChildTrustCapPct(S) * 0.9);
+    const full = Math.min(Math.round(f.netWorthLocal * perChildTrustCapPct(S) * 0.9), Math.round(parentsHoldLocal(S) * DIALS.trustShareOfParentsHold));
     f.trust.fundedLocal = full;
     takeFromEstate(f, full, S);
     f.carGifted = true; f.homeGifted = true; f.inherited = (S.relations?.motherId ? !S.people?.[S.relations.motherId]?.alive : true) && (S.relations?.fatherId ? !S.people?.[S.relations.fatherId]?.alive : true); /* no retroactive gifts for an existing save */
@@ -223,9 +273,13 @@ function releaseTrust(S, f, key, share) {
   if (f.trust.released[key]) return 0;
   f.trust.released[key] = true;
   if (f.trust.totalLocal == null) f.trust.totalLocal = f.trust.fundedLocal; /* shares apply to the amount funded by 18, not to what is left */
-  const amount = Math.min(Math.round(f.trust.totalLocal * share), f.trust.fundedLocal);
+  syncParentHoldings(S, f);
+  const held = parentsHoldLocal(S);
+  const roomLeft = Math.max(0, Math.round(held * DIALS.trustShareOfParentsHold) - (f.trust.releasedTotal || 0));
+  const amount = Math.min(Math.round(f.trust.totalLocal * share), f.trust.fundedLocal, roomLeft);
   if (amount <= 0) return 0;
   f.trust.fundedLocal = Math.max(0, f.trust.fundedLocal - amount);
+  f.trust.releasedTotal = (f.trust.releasedTotal || 0) + amount;
   walletMove(S, amount, 'Family trust release', 'family');
   addGrant(f, S, 'trust', amount, `${key.replace('at', 'At ')} release`);
   recordJournal(S, `A family trust set aside for you released ${formatMoney(amount, S.country)}. It was funded by the family over your childhood and is paid out in stages.`, 'money');
@@ -305,6 +359,7 @@ export function tickFamilyFortuneYearly(S) {
   offerFirstHome(S);
   grantServiceShares(S);
   settleSuccession(S);
+  syncParentHoldings(S, f);
 }
 
 /* The keys: a real owned car at the birthday, paid from the fund and counted in the annual gift share. */
@@ -1193,7 +1248,9 @@ export function syncSiblingAssets(S) {
     const sav2 = Number(p.career.savingsLocal) || 0;
     if (sav2 > 0) {
       const cars = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > assetIn(p.assets.car, R, S.year) * 2 && x.price > 0 && x.price <= (sav2 + assetIn(p.assets.car, R, S.year)) * 0.03).sort((x, y) => y.price - x.price);
-      if (cars.length) { const t = pickCar(S, cars, p); p.career.savingsLocal = sav2 + assetIn(p.assets.car, R, S.year) - t.price; p.assets.car = { id: t.c.id, name: t.c.name, price: t.price, country: R, year: S.year }; n++; }
+      const wider = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > 0 && x.price <= sav2);
+      const t = cars.length ? pickCar(S, cars, p, wider) : null;
+      if (t) { p.career.savingsLocal = sav2 + assetIn(p.assets.car, R, S.year) - t.price; p.assets.car = { id: t.c.id, name: t.c.name, price: t.price, country: R, year: S.year }; n++; }
     }
   }
   return n;
@@ -1264,7 +1321,9 @@ export function syncParentAssets(S) {
     if (mism(p.assets.car)) continue;
     const curC = assetIn(p.assets.car, R, S.year), baseC = pool() + (est ? 0 : curC);
     const cars = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > curC * 2 && x.price > 0 && x.price <= baseC * 0.03 && room(x.price, curC)).sort((x, y) => y.price - x.price);
-    if (cars.length) { const t = pickCar(S, cars, p); if (!est) p.career.savingsLocal = baseC - t.price; const had = !!p.assets.car; p.assets.car = { id: t.c.id, name: t.c.name, price: t.price, country: R, year: S.year, estate: est };
+    const wider = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > 0 && x.price <= baseC);
+    const t = cars.length ? pickCar(S, cars, p, wider) : null;
+    if (t) { if (!est) p.career.savingsLocal = baseC - t.price; const had = !!p.assets.car; p.assets.car = { id: t.c.id, name: t.c.name, price: t.price, country: R, year: S.year, estate: est };
       n++; if (seeded) recordJournal(S, `${word} ${had ? 'replaced his car with' : 'bought'} a ${t.c.name} (${formatMoney(t.price, R)}${est ? ', from the family estate' : ''}).`.replace('his car', p.role === 'mother' ? 'her car' : 'his car'), 'family'); }
   }
   if (!seeded) S.parentAssetsSeeded = true;
@@ -1580,6 +1639,7 @@ export function tickFamilyFortuneMonthly(S) {
   }
   giftBirthdayCar(S);
   offerFirstHome(S);
+  syncParentHoldings(S, f); /* monthly: the parents' recorded holdings stay above anything the family has handed the player */
   grantServiceShares(S);
   settleSuccession(S);
 }
