@@ -47,16 +47,23 @@ function supermarketRunBlock(S, u, biz) {
   const staffRows = Object.keys(byRole).map(role => {
     const row = byRole[role];
     return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">
-      <span>${esc(role)} · ${row.count} on the rota · ${money(S, row.wage).replace(/\s+[A-Z]{3}$/, '')}/mo each</span>
+      <span>${esc(role)} · ${row.count} on the rota · ${money(S, row.wage).replace(/\s+[A-Z]{3}$/, '')}/mo</span>
       <button class="btn btn-sm" data-action="dev-fire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">Let one go</button>
     </div>`;
   }).join('');
   const hires = cov.posts.filter(p => p.short > 0).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country))}/mo</button>`).join('');
+  /* What to do next comes first, and the fix is the button itself: a short rota opens on the hire, a full one opens on
+     the rota. Every gate says what it wants beside what the floor has. */
+  const shortTotal = cov.posts.reduce((n, p) => n + p.short, 0);
+  const next = shortTotal > 0
+    ? `<p style="margin:2px 0"><strong>Next: hire ${shortTotal} more ${shortTotal === 1 ? 'person' : 'people'}.</strong> The rota is ${cov.staffHave} of ${cov.staffNeeded}.</p>`
+    : `<p style="margin:2px 0"><strong>Next: nothing to hire.</strong> The rota is ${cov.staffHave} of ${cov.staffNeeded} and the floor trades its whole day.</p>`;
   return `<div style="padding:0 0 6px">
-    <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up.</p>
+    <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up, projected from the rent and the audited ratios below.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
+    ${next}
+    ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month, against the ${money(S, u.monthlyRent)} a month the floor gives up by not being let. ${run.wageExcess > 0 ? `The whole margin on what the floor trades is ${money(S, Math.round(run.margin))} a month, so ${money(S, Math.round(run.wageExcess))} of the wage bill does not fit inside it and comes off the profit.` : 'Wages sit inside the operating margin, so they are not taken off the profit a second time.'}</p>
-    ${hires ? `<div style="margin:4px 0">${hires}</div>` : '<p class="muted" style="margin:2px 0">Every post is filled.</p>'}
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
     <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
   </div>`;
@@ -178,7 +185,7 @@ export function renderDevelopSubtabHtml(S) {
         <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${biz || !(u.salePrice > 0) ? 'disabled' : ''}>Sell this one · ${money(S, u.salePrice)}</button>
         ${u.kind === 'supermarket' && !biz ? `<button class="btn btn-sm" data-action="dev-run-super" data-id="${esc(u.id)}" ${u.rented || u.sold ? 'disabled' : ''}>Run this floor myself</button>` : ''}
       </div>
-      ${biz ? supermarketRunBlock(S, u, biz) : ''}
+      ${biz ? `<p class="muted" style="margin:0 0 4px">Rent and sell are shut while you run this floor: needs a vacant floor, this one is run by you.</p>${supermarketRunBlock(S, u, biz)}` : ''}
     </details>`;
   };
 
@@ -186,7 +193,7 @@ export function renderDevelopSubtabHtml(S) {
   const buildingCards = [...new Set(units.map(u => u.projectName || ''))].map(pn => {
     const group = units.filter(u => (u.projectName || '') === pn);
     const letUnits = group.filter(u => u.rented);
-    const vacant = group.filter(u => !u.rented && u.monthlyRent > 0 && u.salePrice > 0);
+    const vacant = group.filter(u => !u.rented && !u.businessId && u.monthlyRent > 0 && u.salePrice > 0);
     const income = letUnits.reduce((n, u) => n + u.monthlyRent, 0);
     const saleTotal = vacant.reduce((n, u) => n + u.salePrice, 0);
     const rentTotal = vacant.reduce((n, u) => n + u.monthlyRent, 0);
@@ -242,8 +249,8 @@ export function renderDevelopSubtabHtml(S) {
         <h3 style="margin:0">${esc(pn || 'Your building')}</h3>
         ${district && !String(pn || '').toLowerCase().includes(String(district).toLowerCase()) ? `<span class="muted">${esc(district)}</span>` : ''}
       </div>
-      <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length} vacant · ${esc(mix)}</p>
-      ${runUnits.length ? `<p style="margin:0 0 4px"><strong>Running it</strong> ${money(S, runMonthly)} a month after wages${letRest > 0 ? ` · <strong>Letting the rest</strong> ${money(S, letRest)} a month` : ''}</p>
+      <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length - runUnits.length} vacant${runUnits.length ? ` · ${runUnits.length} you run` : ''} · ${esc(mix)}</p>
+      ${runUnits.length ? `<p style="margin:0 0 4px"><strong>Running it</strong> ${money(S, runMonthly)} a month after wages, projected${letRest > 0 ? ` · <strong>Letting the rest</strong> ${money(S, letRest)} a month` : ''}</p>
       <p class="muted" style="margin:0 0 4px">${esc(runCoverage)}</p>
       <p class="muted" style="margin:0 0 8px">Wages ${money(S, runWages)} a month · the rent ${money(S, runRentGivenUp)} a month it gives up${runWageExcess > 0 ? ` · ${money(S, runWageExcess)} of wages does not fit inside the margin and is already off the figure above` : ''}</p>`
       : superEcon ? `<p style="margin:0 0 8px"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month · <strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</p>` : ''}
@@ -264,6 +271,7 @@ export function renderDevelopSubtabHtml(S) {
         <p>Before rent it makes ${money(S, superEcon.preRentOperatingYear)} a year at a ${(superEcon.preRentOperatingMargin * 100).toFixed(2)}% operating margin. Wages are already inside that margin, not on top of it.</p>
         <p>Running it: ${money(S, superEcon.tradingYear)} a year, ${superEcon.tradingReturn != null ? `a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting it: ${money(S, superEcon.lettingYear)} a year, ${superEcon.lettingReturn != null ? `a ${(superEcon.lettingReturn * 100).toFixed(1)}% return` : ''}.</p>
         <p class="muted">${esc(superEcon.label)}.</p>
+        <p class="muted">Every figure here is a projection from the rent this floor would earn and those two ratios. Nobody has measured this shop, so treat it as the working, not as a forecast.</p>
       </details>` : ''}
       <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
         ${supermarkets && allIn > 0 ? `<p>All in it cost ${money(S, allIn)} (${money(S, landCost)} land + ${money(S, buildCost)} build). Let in full it brings ${money(S, annualRent)} a year, ${yieldPct != null ? `a ${yieldPct.toFixed(1)}% yield on that cost` : 'and the yield cannot be worked out from these figures'}. It is an income asset: the sale price is the district's new-build price and does not carry the fit-out, so selling it soon after building it returns less than it cost.</p>` : ''}
