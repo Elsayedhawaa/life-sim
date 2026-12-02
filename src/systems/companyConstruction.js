@@ -1293,7 +1293,7 @@ export function sellGearLot(S, b, lotId) {
   const book = companyBookCurrency(S, b);
   logLine(S, b, `Sold the ${ASSET_TYPE_LABELS[lot.type] || lot.type} at ${Math.round(Number(lot.condition) || 0)}% for ${formatMoney(price, book)}.`);
   recordJournal(S, `${b.name}: sold a ${String(lot.type)} for ${formatMoney(price, book)}.`, 'business');
-  return { ok: true, msg: `Sold for ${formatMoney(price, book)}. The company account holds ${formatMoney(accountBalance(b), book)}.` };
+  return { ok: true, msg: `Sold for ${formatMoney(price, book)}. It went into the company account, which now holds ${formatMoney(accountBalance(b), book)}. Your own cash did not change.` };
 }
 
 /* Sell every piece of gear the company owns, for the ladder's one-click version. */

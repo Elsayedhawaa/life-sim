@@ -470,6 +470,15 @@ function gearCard(S, biz) {
       <span>${esc(ASSET_TYPE_LABELS[l.type] || l.type)} · ${esc(l.tier)} · ${cond}%${l.failed ? ' · offline' : ''}${l.repairDue ? ' · service booked' : ''}${l.leased ? ' · leased' : ''}</span>
       <span class="muted">${hours.toLocaleString('en-US')} h</span>
       ${needsService ? `<button class="btn btn-sm" data-action="cc-gear-service" data-biz="${esc(biz.id)}" data-lot="${esc(l.id)}">Service</button>` : ''}
+      ${l.leased
+        ? `<span class="muted" style="flex:1 1 100%">Leased, so it is not yours to sell. It goes back to the provider when the lease ends.</span>`
+        : (() => {
+            const price = gearSalePrice(l, S);
+            const after = gearCoverage({ equipment: { lots: lots.filter(x => x.id !== l.id) } }).crews;
+            const loses = after < gear.crews;
+            return `<button class="btn btn-sm" data-action="cc-sell-lot" data-biz="${esc(biz.id)}" data-lot="${esc(l.id)}">Sell for ${esc(money(S, biz, price))}</button>
+      <span class="muted" style="flex:1 1 100%">Pays ${esc(money(S, biz, price))} into the company account, not into your pocket.${loses ? ' A crew would have no working set left.' : ''}</span>`;
+          })()}
     </div>`;
   };
   const q = (type) => {

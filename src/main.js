@@ -2221,6 +2221,12 @@ if (typeof document !== 'undefined') {
       handleActionResult(bidTender(S, biz, btn.dataset.tender, discount));
       return;
     }
+    if (action === 'cc-sell-lot') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      handleActionResult(sellGearLot(S, biz, btn.dataset.lot));
+      return;
+    }
     if (action === 'cc-gear-service') {
       const biz = companyById(S, btn.dataset.biz);
       if (!biz) { showToast('That company is not yours.'); return; }
