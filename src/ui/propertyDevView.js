@@ -10,7 +10,7 @@ const monthLabel = due => {
   return `${MONTH_NAMES[m - 1] || ''} ${y}`.trim();
 };
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
+import { suspendedLine, handoverLine, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -499,7 +499,7 @@ export function renderDevelopSubtabHtml(S) {
   const buildingList = building.length ? `<div class="card"><h3>Under construction (${building.length})</h3>
     ${building.map(p => {
       const pct = Math.round(((p.totalMonths - p.monthsLeft) / p.totalMonths) * 100);
-      const stall = p.stalled ? `<p style="color:var(--warn-ink,#B67D1E)">Stalled: ${esc(p.stalled.reason)}. Amount due ${money(S, p.stalled.amountDue)}, short ${money(S, p.stalled.shortfall)}. The build waits until the cash is there.</p>` : '';
+      const stall = p.suspended ? `<p style="color:var(--warn-ink,#B67D1E)">${esc(suspendedLine(S, p))} Moving money into the company resumes it. Your own cash is not touched.</p>` : (p.stalled && p.stalled.code === 'handover' && handoverLine(S, p)) ? `<p style="color:var(--warn-ink,#B67D1E)">${esc(handoverLine(S, p))}</p>` : p.stalled ? `<p style="color:var(--warn-ink,#B67D1E)">Stalled: ${esc(p.stalled.reason)}. Amount due ${money(S, p.stalled.amountDue)}, short ${money(S, p.stalled.shortfall)}. The build waits until the cash is there.</p>` : '';
       return `<div style="margin-bottom:10px">
         <div style="display:flex;justify-content:space-between"><strong>${esc(p.name || 'Apartment block, ' + cityLabel(p.city || city))}</strong><span>${pct}%</span></div>
         <div style="display:flex;gap:6px;align-items:center;margin:4px 0">

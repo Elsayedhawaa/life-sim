@@ -894,8 +894,9 @@ export function suspensionCost(S, p) {
   if (!sus) return null;
   const missed = Array.isArray(sus.missed) ? sus.missed : [];
   const missedCash = missed.reduce((n, x) => n + (Number(x.cash) || 0), 0);
-  const accrued = Math.round(Number(sus.accrued) || 0);
-  return { missed, missedCash, accrued, total: missedCash + accrued, months: Number(sus.months) || missed.length, since: sus.since };
+  /* v528: the cost of debt has one owner, the build's own monthly finance. The finance for a missed month is not dropped,
+     it is charged when the build runs again, so there is no second, separate interest charge for the delay. */
+  return { missed, missedCash, accrued: 0, total: missedCash, months: Number(sus.months) || missed.length, since: sus.since };
 }
 /* ONE LINE FOR THE SUSPENDED STATE, written from the live suspension and the live balance, so the project card, the red
    line on the site list and the resume refusal can never read two different numbers. */
@@ -905,18 +906,25 @@ export function suspendedLine(S, p) {
   if (!company || !cost) return '';
   const book = companyBookCurrency(S, company);
   const inBook = Math.round(convertCurrency(cost.total, S.country, book, S.year));
-  return `Suspended, ${cost.months} month${cost.months === 1 ? '' : 's'} missed. Resuming costs ${formatMoney(inBook, book)} (${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'} and ${formatMoney(cost.accrued, book)} of interest) and the ${company.name} account holds ${formatMoney(accountBalance(company), book)}.`;
+  return `Suspended, ${cost.months} month${cost.months === 1 ? '' : 's'} missed. Resuming costs ${formatMoney(inBook, book)} (${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'}) and the ${company.name} account holds ${formatMoney(accountBalance(company), book)}.`;
+}
+/* the hand-over hold, from the live balance, for the Develop tab's list */
+export function handoverLine(S, p) {
+  const st = p && p.stalled;
+  const company = companyById(S, p.companyId);
+  if (!st || st.code !== 'handover' || !company) return '';
+  const book = companyBookCurrency(S, company);
+  const held = accountBalance(company);
+  return `Built, waiting on the soft costs of ${formatMoney(st.amountDue, book)}. The ${company.name} account holds ${formatMoney(held, book)}${held < st.amountDue ? `, still short by ${formatMoney(st.amountDue - held, book)}` : ''}. Nothing was taken; they are paid at the next month's turn once the account holds them, and then the units land.`;
 }
 function suspendedMonth(S, p, r) {
   const sus = p.suspended;
   const dueBase = Math.max(0, p.buildCostTotal - p.paidSoFar - sus.missed.reduce((n, x) => n + x.draw, 0));
   const draw = p.monthsLeft <= 1 ? dueBase : Math.min(p.monthlyInstalment, dueBase);
   if (draw > 0) sus.missed.push({ year: S.year, month: S.month, draw, cash: Math.round(draw * r) });
-  const finMonthly = p.financeTotal > 0 ? (p.financeTotal / Math.max(1, p.totalMonths)) * Math.min(1, Math.max(0, p.paidSoFar / p.buildCostTotal)) * r : 0;
-  sus.accrued = Math.round((Number(sus.accrued) || 0) + finMonthly);
   sus.months = (Number(sus.months) || 0) + 1;
 }
-/* take the missed instalments in order, then the accrued interest, from the company account; all or nothing */
+/* take the missed instalments in order from the company account; all or nothing */
 export function resumeBuild(S, p) {
   const company = companyById(S, p.companyId);
   const cost = suspensionCost(S, p);
@@ -933,11 +941,10 @@ export function resumeBuild(S, p) {
     bal -= x.cash; p.paidSoFar += x.draw; p.cashOut = (p.cashOut || 0) + x.cash; p.companyPaid = Math.round((Number(p.companyPaid) || 0) + x.cash);
     lines.push(`Missed instalment of ${MONTH_NAMES_SHORT[(x.month || 1) - 1]} ${x.year}: ${formatMoney(x.cash, book)} taken from the account.`);
   }
-  if (cost.accrued > 0) { bal -= cost.accrued; p.cashOut = (p.cashOut || 0) + cost.accrued; lines.push(`Interest accrued while suspended: ${formatMoney(cost.accrued, book)} taken from the account.`); }
   c.treasury.balance = Math.round(bal);
   c.log = lines.map(t => ({ year: S.year, month: S.month, text: t })).concat(c.log || []).slice(0, 40);
-  recordJournal(S, `${company.name}: ${p.name || 'the build'} is running again after ${cost.months} month${cost.months === 1 ? '' : 's'} suspended. Taken from the company account, not your cash: ${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'} and ${formatMoney(cost.accrued, book)} of interest, ${formatMoney(inBook, book)} in all.`, 'career');
-  p.suspendedHistory = (p.suspendedHistory || []).concat([{ months: cost.months, paid: inBook, interest: cost.accrued }]);
+  recordJournal(S, `${company.name}: ${p.name || 'the build'} is running again after ${cost.months} month${cost.months === 1 ? '' : 's'} suspended. Taken from the company account, not your cash: ${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'}, ${formatMoney(inBook, book)} in all.`, 'career');
+  p.suspendedHistory = (p.suspendedHistory || []).concat([{ months: cost.months, paid: inBook }]);
   p.suspended = null; p.stalled = null;
   return { ok: true, paid: inBook, lines };
 }
@@ -954,7 +961,7 @@ export function advancePropertyDevelopment(S) {
   const finished = [];
   for (const p of dev.projects) {
     if (p.done) continue;
-    /* v527 — a suspended company build first tries to resume (the missed instalments and the interest, in order, from the
+    /* v527 — a suspended company build first tries to resume (the missed instalments, in order, from the
        company account). If it cannot, this month is another suspended month: nothing builds, nothing new is charged. */
     if (p.suspended && p.ownerPays) {
       const back = resumeBuild(S, p);
@@ -993,7 +1000,7 @@ export function advancePropertyDevelopment(S) {
         p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
         p.companyPaid = Math.round((Number(p.companyPaid) || 0) + drawCash);
         p.materialsPaid = Math.round((Number(p.materialsPaid) || 0) + (run.materials || 0));
-        if (finDue > 0) { if (!p.ownerPays) walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
+        if (finDue > 0) { if (!p.ownerPays) walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financeCash = (p.financeCash || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
         if (p.ownerPays) recordJournal(S, `${company ? company.name : 'Your company'}: this month's build instalment, ${Math.round(drawCash + finCash).toLocaleString('en-US')}, paid from the company account, not your cash.`, 'career');
       } else if (p.ownerPays && run.reason === 'account') {
         /* the account is short for this instalment: the build is suspended, by name, and this instalment is the first missed */
@@ -1001,7 +1008,7 @@ export function advancePropertyDevelopment(S) {
         suspendedMonth(S, p, projectIndex(S, p));
         const cst = suspensionCost(S, p);
         p.stalled = { month: p.monthsLeft, amountDue: cst.total, shortfall: run.shortfall || 0, code: 'suspended', reason: suspendedLine(S, p) };
-        recordJournal(S, `${company ? company.name : 'Your company'}: ${p.name || 'the build'} is suspended. The company account could not pay this month's instalment. No further months are charged while it waits; interest keeps accruing. Your own cash is not touched.`, 'career');
+        recordJournal(S, `${company ? company.name : 'Your company'}: ${p.name || 'the build'} is suspended. The company account could not pay this month's instalment. No further months are charged while it waits. Your own cash is not touched.`, 'career');
       } else {
         p.stalled = { month: p.monthsLeft, amountDue: drawCash, reason: run.msg, code: run.reason, shortfall: run.shortfall || 0 };
       }
@@ -1025,6 +1032,7 @@ export function advancePropertyDevelopment(S) {
         if (softCo) { ensureConstruction(S, softCo).treasury.balance = accountBalance(softCo) - softCash; recordJournal(S, `${softCo.name}: soft costs at handover, ${softCash.toLocaleString('en-US')}, paid from the company account, not your cash.`, 'career'); }
         else walletMove(S, -softCash, `${p.name || 'The build'}: soft costs at handover`, 'housing');
         p.cashOut = (p.cashOut || 0) + softCash;
+        p.softCash = softCash;
         p.softPaid = true; p.stalled = null;
       } else {
         p.stalled = { month: 0, code: 'handover', amountDue: softCash, shortfall: Math.round(softCash - (p.ownerPays && softCo ? accountBalance(softCo) : S.money.cash)), reason: p.ownerPays ? `Built, but the soft costs of ${softCash.toLocaleString('en-US')} are due before hand-over and the company account holds ${(softCo ? accountBalance(softCo) : 0).toLocaleString('en-US')}. Move money in; nothing was taken.` : `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
