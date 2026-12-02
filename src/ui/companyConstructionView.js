@@ -389,7 +389,7 @@ function briefCard(S, biz) {
     const have = staff.filter(e => e.role === role).length;
     const want = brief.headcount[role] || 0;
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>${esc(SITE_ROLE_LABELS[role] || role)} · ${have} on the books${want ? ` of ${want}` : ''}</span>
+      <span>${esc(SITE_ROLE_LABELS[role] || role)} <span class="muted">· ${have} of ${want || '—'} on the books</span></span>
       <input type="number" min="0" step="1" value="${want}" id="cc-brief-${esc(role)}-${esc(biz.id)}" style="width:70px" aria-label="How many ${esc(SITE_ROLE_LABELS[role] || role)} the manager should keep">
     </div>`;
   }).join('');
@@ -566,7 +566,7 @@ function landCard(S, biz) {
 
   /* One line per district: the name and the plot price, then its basis, its source, its date and the Buy button on the
      second line, so nothing is clipped at 390px and the price is readable in one glance. */
-  const offerRows = offers.map(o => `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA">
+  const offerRowList = offers.map(o => `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
         <span>${esc(o.short || o.place)}${o.cityName && o.cityName !== o.short ? ` <span class="muted">· ${esc(o.cityName)}</span>` : ''}${o.premium ? ' <span class="muted">· premium single listing</span>' : ''}</span>
         <span class="mono" style="white-space:nowrap"><strong>${esc(money(S, biz, o.price))}</strong></span>
@@ -575,44 +575,69 @@ function landCard(S, biz) {
         <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
       </div>
-    </div>`).join('');
+    </div>`);
 
   const plotRows = myPlots.map(p => {
     const district = p.district || null;
-    /* v498 THE FULL COMMITMENT. A build button used to quote the build alone, so a 600 m² five-floor block looked like
-       a number he could reach and then stopped at the account. Every kind now carries land plus build, says what the
-       account holds, and where a smaller plot and fewer floors would fit that money, says so in one line. */
+    /* v498 ONE LINE A KIND, AND A DEAD BUTTON WHEN IT CANNOT BE PAID FOR. The row is the kind, the total and the
+       shortfall; the Build button is disabled when the company cannot pay, so it never takes a click and then refuses.
+       The land-plus-build split, the kinds that cannot be priced and the smaller plot that fits all live in one tap. */
     const held = accountBalance(biz);
     const funds = held + Math.round(Number(S.money.cash) || 0);
+    const notes = [];
+    const blocked = [];
     const kinds = BUILD_KINDS.map(k => {
       const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year);
-      if (blocker) return `<div class="muted" style="font-size:12px">${esc(k.label)}: ${esc(blocker)}</div>`;
+      if (blocker) { blocked.push({ label: k.label, text: blocker }); return ''; }
       const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
       const total = build + (Number(p.landCost) || 0);
       const short = total - held;
       const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
-      const fitLine = short > 0
-        ? `<div class="muted" style="font-size:11px">The company holds ${esc(money(S, biz, held))}, ${esc(money(S, biz, short))} short. Move money in from your own cash.${smaller ? ` · ${esc(smaller.text)}` : ''}</div>`
-        : `<div class="muted" style="font-size:11px">The company holds ${esc(money(S, biz, held))} · fits</div>`;
-      return `<div style="padding:3px 0">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <span class="muted" style="font-size:12px">${esc(k.label)} · ${esc(money(S, biz, total))} total</span>
-          <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">Build</button>
-        </div>
-        <div class="muted" style="font-size:11px">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build</div>
-        ${fitLine}
+      notes.push({ label: k.label, text: `${money(S, biz, p.landCost)} land + ${money(S, biz, build)} build${smaller ? ` · ${smaller.text}` : ''}` });
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
+        <span style="font-size:12px">${esc(k.label)} · <strong class="mono">${esc(money(S, biz, total))}</strong>${short > 0 ? ` <span class="muted">· short ${esc(money(S, biz, short))}</span>` : ''}</span>
+        <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}" ${short > 0 ? 'disabled' : ''}>Build</button>
       </div>`;
     }).join('');
+    const unbuildable = blocked.length ? `<p class="muted" style="font-size:11px">${blocked.length} kind${blocked.length === 1 ? '' : 's'} cannot be priced here · see why below</p>` : '';
+    const kindReasons = `<details class="why"><summary>Land plus build, what cannot be priced, and what would fit</summary>
+      ${notes.map(n => `<p class="muted"><strong>${esc(n.label)}</strong>: ${esc(n.text)}</p>`).join('')}
+      ${blocked.map(b => `<p class="muted"><strong>${esc(b.label)}</strong>: ${esc(b.text)}</p>`).join('')}
+      ${held <= 0 ? `<p class="muted">The company account is empty, so nothing can be built from it. Move money in from your own cash under the company card above, then the kinds it can pay for come alive.</p>` : ''}
+      ${held > 0 && held < (funds) ? `<p class="muted">The company holds ${esc(money(S, biz, held))} and you hold ${esc(money(S, biz, funds - held))} outside it. Moving money in makes the bigger kinds reachable.</p>` : ''}
+    </details>`;
     return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
-      <div><strong>${esc(district || (p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
-      <div style="margin-top:4px">${kinds}</div>
+      <div><strong>${esc(district || (p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors, the plot's own limit</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
+      <div style="margin-top:4px">${kinds}${unbuildable}${kindReasons}</div>
     </div>`;
   }).join('');
 
   const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>`).join('');
 
+  /* A handful of districts, the ones in the company's own city and the cheap end of the sheet, with the rest behind one
+     tap, so a price he can act on is not two screens down. */
+  const near = offers.filter(o => !o.premium && String(o.cityName || '').toLowerCase().includes(String(biz.city || S.city || '').toLowerCase()));
+  const shown = near.slice(0, 5);
+  if (shown.length < 5) {
+    for (const o of offers) {
+      if (shown.length >= 5) break;
+      if (!o.premium && !shown.includes(o)) shown.push(o);
+    }
+  }
+  const rest = offers.filter(o => !shown.includes(o));
+  const restRows = rest.map(o => `<div style="padding:3px 0;border-bottom:1px solid #EDE7DA">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <span style="font-size:12px">${esc(o.short || o.place)}${o.premium ? ' <span class="muted">· premium</span>' : ''}</span>
+        <span class="mono" style="font-size:12px;white-space:nowrap">${esc(money(S, biz, o.price))}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="muted" style="font-size:11px">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)}</span>
+        <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
+      </div>
+    </div>`).join('');
+  const shownRows = shown.map(o => offerRowList[offers.indexOf(o)]).join('');
   const body = offers.length
-    ? offerRows
+    ? shownRows + (rest.length ? `<details class="why"><summary>All ${offers.length} districts</summary>${restRows}</details>` : '')
     : '<p class="muted">No sourced district land price in this country yet, so no plot can be priced here.</p>';
 
   return `<div class="card" id="cc-land">
