@@ -22,6 +22,7 @@ import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { employeePerson } from './businessPeople.js';
 import { equipmentQuote, ASSET_TYPES, ASSET_TIERS } from './companyEquipment.js';
 import { operatingBase } from './companyOperatingContent.js';
+import { businessLoanTerms, takeBusinessLoan } from './businessLoans.js';
 
 /* The three roles a site runs on. Labels are the plain words a player uses, not job titles. */
 export const SITE_ROLES = ['architect', 'technician', 'worker'];
@@ -85,7 +86,7 @@ export function ensureConstruction(S, b) {
   if (!b.construction) {
     b.construction = {
       version: 1,
-      treasury: { balance: 0, history: [], arrears: 0, arrearsMonths: 0, materialsPaid: 0, opened: null },
+      treasury: { balance: 0, history: [], arrears: 0, arrearsMonths: 0, materialsPaid: 0, opened: null, paidIn: 0, takenOut: 0 },
       crews: [],
       serial: 0,
       supplierId: 'merchant',
@@ -193,6 +194,7 @@ export function moveIntoCompany(S, b, amountLocal) {
   /* unpaid wages and bills are a debt of the company: money coming in pays that down first, and only the rest
      reaches the account. Otherwise a player could pour cash in against arrears that never shrink. */
   const owed = Math.round(Number(c.treasury.arrears) || 0);
+  c.treasury.paidIn = Math.round((Number(c.treasury.paidIn) || 0) + inBook);
   const paid = Math.min(owed, inBook);
   if (paid > 0) {
     c.treasury.arrears = Math.max(0, owed - paid);
@@ -213,6 +215,7 @@ export function moveOutOfCompany(S, b, amountLocal) {
   const inBook = Math.round(convertCurrency(wanted, S.country, book, S.year));
   if (inBook > accountBalance(b)) return { ok: false, msg: `The company account holds ${formatMoney(accountBalance(b), book)}, less than that.` };
   c.treasury.balance = accountBalance(b) - inBook;
+  c.treasury.takenOut = Math.round((Number(c.treasury.takenOut) || 0) + inBook);
   walletMove(S, wanted, `${b.name}: money taken out of the company`, 'business');
   recordJournal(S, `Took ${formatMoney(wanted, S.country)} out of ${b.name}. The company account holds ${formatMoney(c.treasury.balance, book)}.`, 'money');
   return { ok: true, msg: `Took ${formatMoney(wanted, S.country)} out. The account holds ${formatMoney(c.treasury.balance, book)}.` };
@@ -799,6 +802,7 @@ export function tickCompanyMonth(S, b, pl) {
   tickJobs(S, b);
   const settled = settleCompanyAccountMonth(S, b, pl);
   rollTenders(S, b);
+  rollCompanyBuyer(S, b);
   return settled;
 }
 
@@ -1029,4 +1033,235 @@ export function hireApplicant(S, b, role, applicantId) {
   logLine(S, b, `${emp.name} joined as a ${(SITE_ROLE_LABELS[role] || role).toLowerCase()}, ${formatMoney(app.wageLocal, book)} a month.`);
   recordJournal(S, `${b.name}: hired ${emp.name} as ${(SITE_ROLE_LABELS[role] || role).toLowerCase()}.`, 'career');
   return { ok: true, msg: `${emp.name} starts as ${(SITE_ROLE_LABELS[role] || role).toLowerCase()} at ${formatMoney(app.wageLocal, book)} a month.`, employee: emp };
+}
+
+/* ---------------------------------------------------------------- the owner's stake, and the runway */
+
+/* What the player owns, and how much of his own cash is sitting inside the company rather than in his pocket. */
+export function ownerStake(S, b) {
+  const c = ensureConstruction(S, b);
+  const t = c.treasury;
+  const paidIn = Math.round(Number(t.paidIn) || 0);
+  const takenOut = Math.round(Number(t.takenOut) || 0);
+  return {
+    sharePct: Math.max(0, 100 - Math.round(Number(b?.enterprise?.investorShare) || 0)),
+    paidIn, takenOut,
+    inside: Math.max(0, paidIn - takenOut),
+    investorShare: Math.round(Number(b?.enterprise?.investorShare) || 0)
+  };
+}
+
+/* How long the account lasts at the wages and bills it is actually paying, and what happens when it runs out. */
+export function companyRunway(S, b, extra = 0) {
+  const c = ensureConstruction(S, b);
+  const t = c.treasury;
+  const book = companyBookCurrency(S, b);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  const h = (t.history || [])[0] || null;
+  const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
+  const cash = Math.round(Number(t.balance) || 0) + Math.round(Number(extra) || 0) - Math.round(Number(t.arrears) || 0);
+  if (bills <= 0) return { bills, months: null, cash, line: 'No wages or bills are due yet, so there is nothing to run out of.' };
+  const months = cash / bills;
+  const whole = Math.floor(months);
+  const line = months < 1
+    ? `${money(cash)} covers less than a month of wages and bills (${money(bills)} a month). When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`
+    : `${money(cash)} covers about ${whole} month${whole === 1 ? '' : 's'} of wages and bills at ${money(bills)} a month. When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`;
+  return { bills, months, cash, line };
+}
+
+/* Gear sold on at what is left in it: a used price of 60% of the book value at its condition (a model, and plainly
+   below what it cost). */
+export const USED_GEAR_SHARE = 0.6;
+export function gearSalePrice(lot) {
+  const book = Number(lot?.bookValue) || Number(lot?.cost) || 0;
+  const cond = Number(lot?.condition);
+  return Math.round(book * (Number.isFinite(cond) ? cond : 100) / 100 * USED_GEAR_SHARE);
+}
+
+export function sellGearLot(S, b, lotId) {
+  const c = ensureConstruction(S, b);
+  const lots = b.equipment?.lots || [];
+  const lot = lots.find(l => l.id === lotId);
+  if (!lot) return { ok: false, msg: 'That piece of gear is not on the books.' };
+  if (lot.leased) return { ok: false, msg: 'Leased gear goes back to the lessor; there is nothing to sell.' };
+  const price = gearSalePrice(lot);
+  b.equipment.lots = lots.filter(l => l.id !== lotId);
+  c.treasury.balance = accountBalance(b) + price;
+  const book = companyBookCurrency(S, b);
+  logLine(S, b, `Sold the ${ASSET_TYPE_LABELS[lot.type] || lot.type} at ${Math.round(Number(lot.condition) || 0)}% for ${formatMoney(price, book)}.`);
+  recordJournal(S, `${b.name}: sold a ${String(lot.type)} for ${formatMoney(price, book)}.`, 'business');
+  return { ok: true, msg: `Sold for ${formatMoney(price, book)}. The company account holds ${formatMoney(accountBalance(b), book)}.` };
+}
+
+/* Sell every piece of gear the company owns, for the ladder's one-click version. */
+export function sellAllGear(S, b) {
+  const c = ensureConstruction(S, b);
+  const sellable = (b.equipment?.lots || []).filter(l => !l.leased);
+  if (!sellable.length) return { ok: false, msg: 'There is no owned gear to sell.' };
+  let total = 0;
+  for (const lot of sellable) total += gearSalePrice(lot);
+  b.equipment.lots = (b.equipment.lots || []).filter(l => l.leased);
+  c.treasury.balance = accountBalance(b) + total;
+  const book = companyBookCurrency(S, b);
+  logLine(S, b, `Sold ${sellable.length} item${sellable.length === 1 ? '' : 's'} of gear for ${formatMoney(total, book)}. There is no machine left to work with.`);
+  return { ok: true, msg: `Sold ${sellable.length} item${sellable.length === 1 ? '' : 's'} for ${formatMoney(total, book)}.` };
+}
+
+/* A wage cut across the payroll: it saves money this month and costs morale, which the crew feels. */
+export function cutWages(S, b, percent = 0.1) {
+  const c = ensureConstruction(S, b);
+  const staff = b.staff || [];
+  if (!staff.length) return { ok: false, msg: 'Nobody is on the payroll to cut.' };
+  const pct = Math.max(0.05, Math.min(0.3, Number(percent) || 0.1));
+  const book = companyBookCurrency(S, b);
+  let saved = 0;
+  for (const e of staff) {
+    const before = Number(e.wageLocal) || 0;
+    const after = Math.max(1, Math.round(before * (1 - pct)));
+    saved += before - after;
+    e.wageLocal = after;
+    e.morale = Math.max(5, (Number(e.morale) || 50) - 8);
+    staffHistory(S, b, e.id, `Wage cut ${Math.round(pct * 100)}% to ${formatMoney(after, book)} a month.`);
+  }
+  logLine(S, b, `Wages cut ${Math.round(pct * 100)}% across the payroll, saving ${formatMoney(saved, book)} a month. Morale fell.`);
+  return { ok: true, saved, msg: `Wages cut ${Math.round(pct * 100)}%: ${formatMoney(saved, book)} a month saved, and the team is unhappy about it.` };
+}
+
+/* The valuation, in the same shape as the Value line: a profit multiple plus the gear and the brand, labelled. */
+export function companyValuation(S, b) {
+  const c = ensureConstruction(S, b);
+  const h = (c.treasury.history || [])[0] || null;
+  const kept = h ? Math.round((Number(h.net) || 0) + (Number(h.contractIn) || 0) - (Number(h.materials) || 0)) : 0;
+  const gear = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round((Number(l.bookValue) || Number(l.cost) || 0) * (Number(l.condition) || 0) / 100)), 0);
+  const brand = Math.round(Number(b.brandValue) || 0);
+  const multiple = kept > 0 ? 24 : 0;
+  const goodwill = kept > 0 ? kept * multiple : 0;
+  const liquidation = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : gearSalePrice(l)), 0);
+  return { kept, gear, brand, multiple, goodwill, value: gear + brand + goodwill, liquidation };
+}
+
+export function listCompanyForSale(S, b, askPrice) {
+  const c = ensureConstruction(S, b);
+  const v = companyValuation(S, b);
+  const ask = Math.round(Number(askPrice) || v.value);
+  c.forSale = { ask, listedYear: S.year, listedMonth: S.month, buyer: null };
+  logLine(S, b, `Put up for sale at ${formatMoney(ask, companyBookCurrency(S, b))}.`);
+  return { ok: true, msg: `Up for sale at ${formatMoney(ask, companyBookCurrency(S, b))}. A buyer takes time to appear.` };
+}
+
+/* A buyer takes time: each month the listing stands there is a chance one comes forward, better when the company is
+   healthy and priced near what it is worth. */
+export function rollCompanyBuyer(S, b) {
+  const c = ensureConstruction(S, b);
+  if (!c.forSale || c.forSale.buyer) return c.forSale || null;
+  const now = S.year * 12 + S.month;
+  const monthsListed = now - (Number(c.forSale.listedYear) * 12 + Number(c.forSale.listedMonth));
+  if (monthsListed < 1) return c.forSale;
+  const v = companyValuation(S, b);
+  const health = companyHealth(S, b).word;
+  const healthBonus = health === 'growing' ? 0.2 : health === 'stable' ? 0.1 : health === 'struggling' ? 0 : -0.1;
+  const priceFactor = v.value > 0 ? Math.min(1.2, Math.max(0.3, Number(c.forSale.ask) / v.value)) : 0.5;
+  const chance = Math.max(0.02, Math.min(0.6, 0.08 + healthBonus + (priceFactor - 1) * -0.3 + monthsListed * 0.03));
+  const roll = (hashOf(String(b.id) + ':buyer:' + now) % 10000) / 10000;
+  if (roll < chance) {
+    const names = ['Nile Build Group', 'Delta Contracting', 'Cairo Works Holdings', 'Alexandria Site Services'];
+    const name = names[hashOf(String(b.id) + ':buyer:name') % names.length];
+    c.forSale.buyer = { name, price: Math.round(Number(c.forSale.ask) || v.value), year: S.year, month: S.month };
+    logLine(S, b, `${name} offered ${formatMoney(c.forSale.buyer.price, companyBookCurrency(S, b))} for the company.`);
+  }
+  return c.forSale;
+}
+
+export function sellCompany(S, b) {
+  const c = ensureConstruction(S, b);
+  const book = companyBookCurrency(S, b);
+  if (!c.forSale) return { ok: false, msg: 'The company is not up for sale.' };
+  if (!c.forSale.buyer) return { ok: false, msg: 'No buyer has come forward yet. The listing stands until one does.' };
+  const price = Math.round(Number(c.forSale.buyer.price) || 0);
+  const local = Math.round(convertCurrency(price, book, S.country, S.year));
+  b.dead = true;
+  b.deathCause = 'sold';
+  b.soldYear = S.year; b.soldMonth = S.month; b.soldPrice = price;
+  walletMove(S, local, `${b.name}: sold`, 'business');
+  logLine(S, b, `Sold to ${c.forSale.buyer.name} for ${formatMoney(price, book)}.`);
+  recordJournal(S, `${b.name} was sold to ${c.forSale.buyer.name} for ${formatMoney(price, book)}.`, 'career');
+  return { ok: true, msg: `Sold to ${c.forSale.buyer.name} for ${formatMoney(price, book)}.` };
+}
+
+/* Closing a company: sell the gear, pay everyone what the country's notice rules say, settle or write off what is
+   owed, and leave a dated line saying what happened. */
+export function closeCompany(S, b, reason = 'closed by the owner') {
+  const c = ensureConstruction(S, b);
+  const book = companyBookCurrency(S, b);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  let fromGear = 0;
+  for (const lot of [...(b.equipment?.lots || [])]) {
+    if (lot.leased) continue;
+    fromGear += gearSalePrice(lot);
+  }
+  const severance = (b.staff || []).reduce((n, e) => n + Math.round((Number(severanceFor(S, b, e).amount) || 0)), 0);
+  const paid = Math.min(accountBalance(b) + fromGear, severance);
+  const unpaidSeverance = Math.max(0, severance - paid);
+  const writtenOff = Math.round(Number(c.treasury.arrears) || 0) + Math.round(Number(b.debtLocal) || 0) + unpaidSeverance;
+  b.equipment = { ...(b.equipment || {}), lots: [] };
+  c.treasury.balance = 0;
+  c.treasury.arrears = 0;
+  b.debtLocal = 0;
+  b.dead = true;
+  b.deathCause = 'closed';
+  b.closedYear = S.year; b.closedMonth = S.month;
+  for (const e of b.staff || []) e.history = [{ year: S.year, month: S.month, text: `${b.name} closed; the post ended.` }].concat(e.history || []);
+  b.staff = [];
+  b.employees = 0;
+  logLine(S, b, `Closed in ${MONTH_LABEL(S.month)} ${S.year}: gear sold for ${money(fromGear)}, ${money(paid)} of severance paid, ${money(writtenOff)} written off.`);
+  recordJournal(S, `${b.name} closed: gear sold for ${money(fromGear)}, ${money(paid)} severance paid, ${money(writtenOff)} written off as a loss.`, 'career');
+  return { ok: true, msg: `${b.name} is closed. Gear sold for ${money(fromGear)}; ${money(paid)} of severance went to the team; ${money(writtenOff)} was written off.` };
+}
+
+/* The ladder a company that cannot pay is offered: every way out, with what it costs, before the click. */
+export function recoveryOptions(S, b) {
+  const c = ensureConstruction(S, b);
+  const gap = companyShortfall(S, b);
+  if (gap.needed <= 0) return [];
+  const book = companyBookCurrency(S, b);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  const out = [];
+  const after = companyRunway(S, b, gap.needed);
+  const left = Math.max(0, Math.round(Number(c.treasury.balance) || 0) + gap.needed - gap.owed);
+  out.push({ code: 'topup', text: `Put ${money(gap.needed)} in from your own cash: it clears the ${money(gap.owed)} owed and leaves ${money(left)}, which covers ${after.months == null ? 'no bills yet' : after.months < 1 ? 'less than a month' : `about ${Math.floor(after.months)} month${Math.floor(after.months) === 1 ? '' : 's'}`} of wages and bills at ${money(gap.bills)} a month.`, label: `Put in ${money(gap.needed)}`, action: 'cc-topup' });
+  const payroll = (b.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
+  if (payroll > 0) {
+    out.push({ code: 'cut', text: `Cut every wage 10%: about ${money(Math.round(payroll * 0.1))} a month saved, and morale falls across the team.`, label: 'Cut wages 10%', action: 'cc-cut-wages' });
+  }
+  const sellable = (b.equipment?.lots || []).filter(l => !l.leased);
+  if (sellable.length) {
+    const total = sellable.reduce((n, l) => n + gearSalePrice(l), 0);
+    out.push({ code: 'sell-gear', text: `Sell the gear at what is left in it: ${money(total)} for ${sellable.length} item${sellable.length === 1 ? '' : 's'}, and no machine to work with afterwards.`, label: `Sell gear for ${money(total)}`, action: 'cc-sell-gear' });
+  }
+  const terms = businessLoanTerms(S, Math.max(1, gap.needed), { typeId: b.typeId });
+  const totalRepay = Math.round(terms.monthlyPayment * terms.months);
+  out.push({ code: 'loan', text: `Borrow ${money(gap.needed)}: ${money(terms.monthlyPayment)} a month for ${terms.months} months, ${money(totalRepay)} back in all at ${(terms.annualRate * 100).toFixed(1)}% APR (${terms.source}).`, label: `Borrow ${money(gap.needed)}`, action: 'cc-loan' });
+  const closing = closeCosts(S, b);
+  out.push({ code: 'close', text: `Close the company: gear sold for ${money(closing.fromGear)}, ${money(closing.severance)} of severance, ${money(closing.writtenOff)} written off. It stops here and the record says so.`, label: 'Close the company', action: 'cc-close' });
+  return out;
+}
+
+function closeCosts(S, b) {
+  const c = ensureConstruction(S, b);
+  let fromGear = 0;
+  for (const lot of (b.equipment?.lots || [])) if (!lot.leased) fromGear += gearSalePrice(lot);
+  const severance = (b.staff || []).reduce((n, e) => n + Math.round((Number(severanceFor(S, b, e).amount) || 0)), 0);
+  const paid = Math.min(accountBalance(b) + fromGear, severance);
+  return { fromGear, severance, paid, writtenOff: Math.round(Number(c.treasury.arrears) || 0) + Math.round(Number(b.debtLocal) || 0) + Math.max(0, severance - paid) };
+}
+
+/* A loan that goes straight to the shortfall: taken on the player's credit, moved into the company, arrears paid. */
+export function loanCoverShortfall(S, b) {
+  const gap = companyShortfall(S, b);
+  if (gap.needed <= 0) return { ok: false, msg: 'Nothing is short in the company account this month.' };
+  const taken = takeBusinessLoan(S, b, gap.needed, { typeId: b.typeId });
+  if (!taken.ok) return taken;
+  const moved = moveIntoCompany(S, b, gap.needed);
+  if (!moved.ok) return moved;
+  return { ok: true, msg: `${taken.msg} It went straight into the company and cleared what was owed.` };
 }

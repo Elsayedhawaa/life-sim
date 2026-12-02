@@ -311,7 +311,8 @@ import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renamePro
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
-  coverCompanyShortfall
+  coverCompanyShortfall, cutWages, sellAllGear, sellGearLot, loanCoverShortfall, closeCompany,
+  listCompanyForSale, sellCompany
 } from './systems/companyConstruction.js';
 import { devQuoteText } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
@@ -2146,6 +2147,18 @@ if (typeof document !== 'undefined') {
       const biz = companyById(S, btn.dataset.biz);
       if (!biz) { showToast('That company is not yours.'); return; }
       handleActionResult(coverCompanyShortfall(S, biz));
+      return;
+    }
+    if (action === 'cc-cut-wages' || action === 'cc-sell-gear' || action === 'cc-loan' || action === 'cc-close'
+        || action === 'cc-list-sale' || action === 'cc-sell-company') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      if (action === 'cc-cut-wages') handleActionResult(cutWages(S, biz, (Number(btn.dataset.percent) || 10) / 100));
+      else if (action === 'cc-sell-gear') handleActionResult(sellAllGear(S, biz));
+      else if (action === 'cc-loan') handleActionResult(loanCoverShortfall(S, biz));
+      else if (action === 'cc-close') handleActionResult(closeCompany(S, biz));
+      else if (action === 'cc-list-sale') handleActionResult(listCompanyForSale(S, biz));
+      else handleActionResult(sellCompany(S, biz));
       return;
     }
     if (action === 'cc-jump') {

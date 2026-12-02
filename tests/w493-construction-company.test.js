@@ -9,7 +9,8 @@ import { companyAction } from '../src/systems/companyLifecycle.js';
 import { buyPlot, startProject, advancePropertyDevelopment } from '../src/systems/propertyDev.js';
 import {
   rollTenders, bidTender, bidOdds, tickJobs, tickSiteGear, tickCompanyMonth, companyStatement,
-  reputationBand, TENDER_SCOPES, companyShortfall, coverCompanyShortfall, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
+  reputationBand, TENDER_SCOPES, companyShortfall, recoveryOptions, companyRunway, companyValuation, ownerStake,
+  sellAllGear, cutWages, closeCompany, gearSalePrice, coverCompanyShortfall, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
   ensureConstruction, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   crewFormBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
   materialsForProject, settleCompanyAccountMonth, supplierFor, staffCap
@@ -271,6 +272,52 @@ assert.notEqual(companyHealth(S, b).word, 'growing', 'and never calls a short co
   assert.equal(again.ok, false, 'a second press is refused');
   assert.equal(Number(S.money.cash), cashAfter, 'and takes no money');
   assert.equal(t.arrears, 0, 'the arrears stay cleared');
+}
+
+
+/* ---- the recovery ladder: every way out, with its cost, and none of them a dead end ---- */
+{
+  const t = b.construction.treasury;
+  moveIntoCompany(S, b, 2e6);
+  t.balance = 0; t.arrears = 3500; t.arrearsMonths = 1;
+  t.history = [{ year: S.year, month: S.month, revenue: 0, wages: 3500, rent: 0, other: 0, tax: 0, materials: 0, contractIn: 0, investor: 0, net: -3500, balance: 0, arrears: 3500 }].concat(t.history || []);
+  const ladder = recoveryOptions(S, b);
+  const codes = ladder.map(x => x.code);
+  ['topup', 'cut', 'sell-gear', 'loan', 'close'].forEach(c => assert.ok(codes.includes(c), 'the ladder offers ' + c));
+  ladder.forEach(x => assert.ok(x.label && x.text && x.action, x.code + ' names its cost and its button'));
+  assert.match(ladder.find(x => x.code === 'loan').text, /a month for \d+ months/, 'the loan states its monthly payment and term');
+
+  /* the owner's own cash inside the company is tracked separately from the company's money */
+  const stake = ownerStake(S, b);
+  assert.ok(stake.paidIn > 0 && stake.inside >= 0, 'the stake counts what the owner put in');
+
+  /* selling the gear puts real money in the account and leaves nothing to work with */
+  const before = accountBalance(b);
+  const sold = sellAllGear(S, b);
+  assert.ok(sold.ok, 'gear sells: ' + sold.msg);
+  assert.ok(accountBalance(b) > before, 'the account took the money');
+  assert.equal((b.equipment.lots || []).filter(l => !l.leased).length, 0, 'and no owned gear is left');
+
+  /* a wage cut saves money and costs morale */
+  const payrollBefore = b.staff.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
+  const moraleBefore = b.staff.map(e => Number(e.morale) || 0).reduce((a, c) => a + c, 0);
+  const cut = cutWages(S, b, 0.1);
+  assert.ok(cut.ok && cut.saved > 0, 'a wage cut saves money');
+  assert.ok(b.staff.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) < payrollBefore, 'the payroll is smaller');
+  assert.ok(b.staff.map(e => Number(e.morale) || 0).reduce((a, c) => a + c, 0) < moraleBefore, 'and morale fell');
+
+  /* the valuation is labelled and the liquidation figure is plainly worse */
+  const val = companyValuation(S, b);
+  assert.ok(val.value >= val.liquidation, 'the company is worth at least what its parts fetch');
+  assert.equal(val.multiple, val.kept > 0 ? 24 : 0, 'the multiple is stated');
+
+  /* closing really closes: staff gone, debt gone, a dated line in the record */
+  const closed = closeCompany(S, b);
+  assert.ok(closed.ok, 'the company closes: ' + closed.msg);
+  assert.equal(b.dead, true, 'it is closed');
+  assert.equal((b.staff || []).length, 0, 'nobody is left on the payroll');
+  assert.equal(b.construction.treasury.arrears, 0, 'the debt is settled or written off');
+  assert.ok((b.construction.log || []).some(l => /Closed in/.test(l.text)), 'the record says what happened and when');
 }
 
 console.log('Construction company: base with a crew limit, payroll from the company account, crews, gear, supplier-priced materials, company cash separate from personal cash, refusals that name the missing piece, and one company state on two tabs.');
