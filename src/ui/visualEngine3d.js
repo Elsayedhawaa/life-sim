@@ -5,7 +5,6 @@ import {illustratedPlanSvg} from './illustratedPlan.js';
 import {renderHomeTypeArt} from './homeTypeArt.js';
 import {propertyOutdoorFeatures} from './propertyOutdoor.js';
 import {regionalRoomName, homeStyleNote, roomBelongsToHome} from './homeRegionalStyle.js';
-import {isDrawnShape} from '../data/propertyShape.js';
 /* ============================================================================
    World Life — Sheet A-101 Floor Plan & Drafting Engine (v2.3)
    - Zero cheap 3-box clip-art floorplans; zero pointless spin buttons.
@@ -1453,9 +1452,10 @@ export function renderUnrecordedHomeTypeHtml(home) {
 
 export function renderHome3dAndFloorplanHtml(home, opts = {}) {
   /* A deed with no recorded type is not an apartment. Draw nothing rather
-     than a guess, and state what the record does say. */
+     than a guess, and state what the record does say. A shape the record does
+     carry is left to the plan engine, which already knows its own templates. */
   const recordedShape = String(home?.shape || '').trim().toLowerCase();
-  if (!isDrawnShape(recordedShape)) return renderUnrecordedHomeTypeHtml(home);
+  if (!recordedShape) return renderUnrecordedHomeTypeHtml(home);
   const shape = recordedShape;
   const finish = home?.finishing || 'standard';
   const furnishedRooms = home?.furnishedRooms || {};
