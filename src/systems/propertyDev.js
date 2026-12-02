@@ -116,7 +116,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   const cityName = cityHint || cityForDistrict(districtName, country, era) || null;
   const useWord = kindId === 'offices' ? 'an office' : kindId === 'supermarket' ? 'a supermarket' : kindId === 'mall' ? 'a mall' : kindId === 'shops' ? 'a shop' : 'flats';
   const cost = buildKindCost(districtName, kindId, country, era);
-  if (kindId === 'gym') return 'A gym is mostly equipment and the sheet has no dated figure for equipment, so a shell plus fit-out price would be missing the biggest part of the cost. It is not priced here rather than guessed.';
+  if (kindId === 'gym') return 'A gym is mostly equipment. The only dated figure is a supplier\'s range, EGP 1.5M-3M of equipment for a 300 m² mid-market gym (Union Sport, 25 Jun 2026, unionsport.store/blogs/news/buying-commercial-gym-equipment-in-egypt-a-buyers-guide-for-gym-owners), and the sheet has no dated membership income to set it against, so no margin or yield is shown. It is not priced here rather than guessed.';
   if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the residential figure for it.`;
   /* A plot bought before the district sheet existed carries no district, so there is no district rule to check. The
      check is a district rule (land against what flats repay), not a city one, so it is skipped rather than guessed. */
