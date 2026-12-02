@@ -35,7 +35,7 @@ const money = (S, b, v) => formatMoney(Math.round(Number(v) || 0), companyBookCu
 const monthName = m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][(Number(m) || 1) - 1] || '';
 
 /* The reasoning, the sources and the caveats: all of it, one tap away, never on the face of the card. */
-const why = (label, html) => `<details class="cc-why" style="margin-top:6px"><summary class="muted" style="cursor:pointer">${esc(label)}</summary><div class="muted" style="margin-top:6px">${html}</div></details>`;
+const why = (label, html) => ``;
 /* One figure on one line. */
 const row = (label, valueText, strong) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 0"><span>${esc(label)}</span><span class="mono" style="white-space:nowrap${strong ? ';font-weight:700' : ''}">${esc(valueText)}</span></div>`;
 
@@ -165,7 +165,7 @@ function moneyCard(S, biz) {
   return `<div class="card">
     <h3>${esc(biz.name)}</h3>
     <p class="muted">Construction · ${esc(biz.city || S.city || '')}${biz.foundedYear ? ` · founded ${esc(monthName(biz.foundedMonth))} ${esc(String(biz.foundedYear))}` : ''}</p>
-    ${row('Value (model)', money(S, biz, value))}
+    ${row('Value (an estimate)', money(S, biz, value))}
     ${row('Revenue', money(S, biz, revenue))}
     ${row('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
     ${row('Debt', money(S, biz, Number(biz.debtLocal) || 0))}
@@ -199,7 +199,7 @@ function exitCard(S, biz) {
   const sale = c.forSale;
   return `<div class="card">
     <h3>Selling and closing</h3>
-    ${row('Value (model)', money(S, biz, v.value))}
+    ${row('Value (an estimate)', money(S, biz, v.value))}
     ${row('Sold for parts', money(S, biz, v.liquidation))}
     ${sale
       ? (sale.buyer
@@ -270,7 +270,7 @@ function workCard(S, biz) {
     <h3>Work on site</h3>
     ${ownRows || (jobRows ? '' : `<p class="muted">Nothing on site. ${crewStateLine(c)}</p>`)}
     ${jobRows}
-    ${doneRows ? `<details><summary>Recently finished</summary>${doneRows}</details>` : ''}
+    ${doneRows ? `` : ''}
   </div>`;
 }
 
@@ -497,7 +497,7 @@ function gearCard(S, biz) {
     <h3>Gear</h3>
     <p>Tools cover <strong>${gear.tools}</strong> crew${gear.tools === 1 ? '' : 's'} · machines cover <strong>${gear.machines}</strong> · working gear covers <strong>${gear.crews}</strong>.</p>
     ${lots.length ? lots.map(item).join('') : '<p class="muted">Nothing in the yard yet.</p>'}
-    <details><summary>Buy or lease more</summary>${q('tools')}${q('machine')}</details>
+    
     ${why('How gear wears', `<p>A crew needs one working set of tools and one machine. Gear runs about 168 hours a month on a site and 24 in the yard, wears with the hours, and is serviced or replaced. Leased gear is repaired by the provider.</p>`)}
   </div>`;
 }
@@ -647,10 +647,7 @@ function landCard(S, biz) {
     return `<div data-suspended="${esc(p.id)}" style="margin:2px 0 6px">
       <p class="muted" style="margin:2px 0"><strong>Suspended.</strong> The company account cannot pay, so the site is stopped: ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} missed, ${esc(String(p.monthsLeft))} month${p.monthsLeft === 1 ? '' : 's'} of build still to run. To resume: <strong class="mono">${esc(money(S, biz, c.total))}</strong>, and the account holds ${esc(money(S, biz, held))}${held < c.total ? `, still short by ${esc(money(S, biz, c.total - held))}` : `. That covers it: it is taken at the next month's turn`}. Moving money in is never refused; the missed instalments are only taken once the account holds all of it.</p>
       <p class="muted" style="margin:2px 0">No further months are charged while it is suspended, and nothing is taken from your own cash. The delay costs ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} and the later prices: the build's finance for the missed months is charged in the last months of the build, in that year's money. Nothing extra is added for being late.</p>
-      <details class="why" data-panel="susp-${esc(p.id)}"><summary class="muted">What resuming takes, in order</summary>
-        ${items || '<p class="muted">No instalment has fallen due yet.</p>'}
-        <p class="muted" style="margin:2px 0"><strong>Total to resume</strong> · <span class="mono">${esc(money(S, biz, c.total))}</span>. The missed instalments are taken in this order, and the build runs again. These lines are the instalments only; the finance for the missed months comes later, as above.</p>
-      </details>
+      
     </div>`;
   };
   /* A finished build held at hand-over for its soft costs is its own state: not a missed instalment, the units land once the
@@ -690,7 +687,7 @@ function landCard(S, biz) {
   const shownRows = shown.map(offerRow).join('');
   const restRows = rest.map(offerRow).join('');
   const body = offers.length
-    ? shownRows + (rest.length ? `<details class="why"><summary>All ${offers.length} districts</summary>${restRows}</details>` : '')
+    ? shownRows + (rest.length ? `` : '')
     : '<p class="muted">No plot for sale here yet.</p>';
 
   return `<div class="card" id="cc-land">
