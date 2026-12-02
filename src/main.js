@@ -2693,8 +2693,14 @@ if (typeof document !== 'undefined') {
     if(action==='equipment-choice'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(equipmentAction(S,biz,btn.dataset.kind,btn.dataset.type,btn.dataset.tier,operatingBase(S,biz)));return;}
     if(action==='server-choice'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(serverAction(S,biz,btn.dataset.kind,btn.dataset.kind==='custom-cloud'?JSON.stringify(Object.fromEntries([...btn.closest('.custom-cloud').querySelectorAll('[data-resource]')].map(el=>[el.dataset.resource,el.value]))):btn.dataset.value,techBase(S,biz)));return;}
     if(action==='tech-action'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(techAction(S,biz,btn.dataset.kind,btn.dataset.value));return;}
-    if(action==='biz-tab'){uiState.bizTab=btn.dataset.area;renderApp();return;}
+    if(action==='biz-tab'){uiState.bizTab=btn.dataset.area;if(uiState.bizView==='home'||uiState.bizView==='branch')uiState.bizView='detail';renderApp();return;}
     if(action==='biz-company'){uiState.bizCompany=btn.dataset.biz;uiState.bizTab='overview';renderApp();return;}
+    /* v533 — the four business screens: list → business → branch, and back. */
+    if(action==='biz-open'){uiState.bizCompany=btn.dataset.biz;uiState.bizView='home';uiState.bizTab='overview';renderApp();return;}
+    if(action==='biz-back'){uiState.bizView='list';uiState.bizPlan=null;renderApp();return;}
+    if(action==='biz-plan'){uiState.bizPlan=btn.dataset.type;uiState.bizDesk='owned';uiState.bizView='plan';renderApp();return;}
+    if(action==='biz-more'){uiState.bizView='detail';renderApp();return;}
+    if(action==='biz-branch'){uiState.bizCompany=btn.dataset.biz;uiState.bizBranch=btn.dataset.branch;uiState.bizView='branch';renderApp();return;}
     if(action==='biz-desk'){uiState.bizDesk=btn.dataset.desk;renderApp();return;}
     if(action==='shop-finance'){uiState.activeTab='finance';uiState.finSub=btn.dataset.sub||'banks';renderApp();return;}
     if(action==='shop-category'){uiState.shopCat=btn.dataset.cat;renderApp();return;}

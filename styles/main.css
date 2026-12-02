@@ -3569,3 +3569,41 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .save-bad{color:#a12a12}.save-ok{color:#186a47}
 [data-theme="dark"] .save-card{background:#232220;color:#f2efe8}
 [data-theme="dark"] .save-banner{background:#3a1c16;color:#ffd9d0}
+
+/* v533 — the four business screens. A row is one business or one branch; a screen has one primary button. */
+.biz-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.biz-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line-soft);border-radius:12px;background:var(--surface-2,transparent);cursor:pointer;font:inherit;color:inherit}
+.biz-row:hover{border-color:var(--brand-navy)}
+.biz-row-name{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;font-weight:600}
+.biz-row-name small{font-weight:400;opacity:.72}
+.biz-row-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.biz-row-money{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;flex:0 0 auto}
+.biz-row-money small{opacity:.72;font-weight:400}
+.biz-home{display:flex;flex-direction:column;gap:10px;padding:2px 2px 0}
+.biz-home-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.biz-home-head h3{margin:0}
+.biz-profit{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:12px;border:1px solid var(--line-soft)}
+.biz-profit small{opacity:.7;text-transform:uppercase;letter-spacing:.04em;font-size:.72rem}
+.biz-profit strong{font-size:1.6rem;line-height:1.15}
+.biz-profit span{opacity:.75}
+.biz-profit.is-bad{border-color:var(--brand-crimson);background:rgba(180,35,24,.07)}
+.biz-profit.is-bad strong{color:var(--brand-crimson)}
+.biz-profit.is-good strong{color:var(--brand-green, #1e7a45)}
+.biz-left{margin:0}
+.biz-pl{width:100%;border-collapse:collapse;table-layout:fixed}
+.biz-pl td{padding:7px 0;border-bottom:1px solid var(--line-soft);vertical-align:top}
+.biz-pl td:first-child{padding-right:12px;overflow-wrap:anywhere}
+.biz-pl td:last-child{text-align:right;white-space:nowrap;width:42%}
+.biz-pl-total td{border-bottom:none;padding-top:10px;font-weight:700}
+.biz-sub{margin:6px 0 0}
+.biz-home-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:4px}
+.biz-home-actions .btn{white-space:nowrap}
+/* v533 — money rows that hold at 390: the label wraps, the figure never does, nothing pushes past the edge. */
+.biz-line{display:flex;align-items:baseline;gap:10px;justify-content:space-between;padding:8px 4px 8px 0;border-bottom:1px solid var(--line-soft);min-width:0}
+.biz-line-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.biz-line-value{flex:0 0 auto;white-space:nowrap;text-align:right}
+.biz-line-total{border-bottom:none;font-weight:700;padding-top:10px}
+.biz-home,.biz-home>*{min-width:0;max-width:100%}
+/* v533 — the money on a list row gives the name room to be read; the figure is still the loudest thing after it. */
+.biz-row-money strong{font-size:.95rem;line-height:1.2}
+.biz-row-name{flex:1 1 55%}

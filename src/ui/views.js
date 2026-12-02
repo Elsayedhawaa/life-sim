@@ -175,7 +175,8 @@ import { managementCapacityInfo, businessIsManaged } from '../systems/businessCa
 import { renderManagerSectionHtml, managerShortlist } from '../systems/businessManager.js';
 import { renderDecisionsHtml } from '../systems/businessDecisions.js';
 import { renderForSaleHtml } from '../systems/businessAcquisitions.js';
-import { renderBranchesHtml } from '../systems/businessBranches.js';
+import { renderBranchesHtml, listBranches } from '../systems/businessBranches.js';
+import { renderBusinessesScreen, renderBusinessHomeScreen, renderBranchScreen, renderBusinessPlanScreen } from './businessScreens.js';
 import { renderBrandHtml, renderGroupCashLinesHtml, renderGroupSupplyLineHtml } from '../systems/businessGrowth.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderOperationsMenuHtml } from '../systems/businessOperations.js';
@@ -3544,6 +3545,9 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
     return t;
   }, { settled:0,revenue: 0, costs: 0, tax: 0, net: 0 });
 
+  /* v533 — four screens: the list, a business, a branch, and the projection before opening. The old card is still the
+     "everything else" door (products, team, equipment, loans), reached from a business, so nothing was lost in the rebuild. */
+  const bizView = uiState.bizView || 'list';
   const bizCard = (biz) => {
     const pl = biz.lastPL;
     /* v2.18 W2 — the card's net IS businessLastMonthNet: the same
@@ -3769,6 +3773,7 @@ function businessMoveConfirmHtml(S, biz) {
         <div style="display:flex;flex-direction:column;gap:6px">
           <button class="btn btn-sm btn-primary" data-action="launch-business" data-type="${bp.id}" data-mode="full_time" data-runby="${runBy}"${mgrAttrs}${dupAttr}>Launch full-time</button>
           <button class="btn btn-sm" data-action="launch-business" data-type="${bp.id}" data-mode="part_time" data-runby="${runBy}"${mgrAttrs}${dupAttr}>Launch part-time</button>
+          <button class="btn btn-sm" data-action="biz-plan" data-type="${bp.id}" style="white-space:nowrap">What it would make here</button>
         </div>` : `
         <div class="muted" style="margin-top:4px">The registry refuses the filing while your residency is not valid. Fix your status (Passport tab)${fronters.length ? ', or register it in a citizen family member\'s name, they legally own it (51%) until your status is fixed:' : '.'}</div>
         ${fronters.map(f => `<button class="btn btn-sm" data-action="launch-business" data-type="${bp.id}" data-mode="part_time" data-runby="${runBy}"${mgrAttrs}${dupAttr} data-frontedby="${esc(f.id)}">Register in ${esc(f.name)}'s name (${esc(f.role)})</button>`).join('')}`;
@@ -3818,15 +3823,19 @@ function businessMoveConfirmHtml(S, biz) {
     <div class="biz-desk-tabs" aria-label="Business desk">${[['owned','My business'],['start','Start'],['buy','Buy existing']].map(([id,label])=>`<button class="btn ${desk===id?'btn-navy':''}" data-action="biz-desk" data-desk="${id}">${label}</button>`).join('')}</div>
     ${desk==='owned'?`<div class="card card-elevated">
       <div class="section-head">
-        <h3>Business</h3>
+        <h3>${bizView === 'detail' && selectedBusiness ? 'Everything else' : 'Your businesses'}</h3>
         <span class="muted">${workload.ownerHoursFree} h/wk free to spend${workload.stretched?' · Overloaded':''}</span>
       </div>
-      ${uncoveredWarn}
-      ${atRiskNames ? `<div class="card" style="border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.10);margin:8px 0"><strong style="color:var(--brand-crimson)">⚠ At risk, nobody is running ${esc(atRiskNames)}.</strong> <span class="muted">Revenue and staff morale fall each month a business stays unmanaged. Hire a manager, take it over yourself, or sell it.</span></div>` : ''}
-      ${portfolioBusinesses.length ? `
-      ${totals.settled?`<div class="biz-portfolio-line">Portfolio net <strong class="${totals.net<0?'text-bad':'text-good'}">${esc(formatMoney(totals.net,S.country))}</strong><span>last month · all locations</span></div>`:''}
-      <div class="biz-company-picker ${portfolioBusinesses.length===1?'biz-single-company':''}" aria-label="Select company">${portfolioBusinesses.map(b=>`<button class="${b.id===selectedBusiness.id?'active':''}" data-action="biz-company" data-biz="${esc(b.id)}">${esc(b.name)}<small>${b.staff?.length||0} staff · Level ${b.level}</small></button>`).join('')}</div>${bizCard(selectedBusiness)}` : `
-      <p class="muted">No businesses</p>`}
+      ${bizView === 'list' ? uncoveredWarn : ''}
+      ${bizView === 'list' && atRiskNames ? `<div class="card" style="border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.10);margin:8px 0"><strong style="color:var(--brand-crimson)">⚠ At risk, nobody is running ${esc(atRiskNames)}.</strong> <span class="muted">Revenue and staff morale fall each month a business stays unmanaged. Hire a manager, take it over yourself, or sell it.</span></div>` : ''}
+      ${portfolioBusinesses.length ? (
+        bizView==='detail' && selectedBusiness ? `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>${bizCard(selectedBusiness)}`
+        : bizView==='plan' && uiState.bizPlan ? renderBusinessPlanScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' })
+        : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness)
+        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, totals); })()
+        : renderBusinessesScreen(S, portfolioBusinesses, totals)
+      ) : (totals.settled ? renderBusinessesScreen(S, [], totals) : `
+      <p class="muted">No businesses</p>`)}
     </div>
     `:''}
     ${desk==='buy'?renderForSaleHtml(S):''}

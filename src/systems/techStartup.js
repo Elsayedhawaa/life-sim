@@ -18,14 +18,21 @@ import {getCountry,formatMoney} from '../data/countries.js';
 import {eraSalary,convertCurrency} from '../data/economy.js';
 import {walletMove,recordJournal} from '../core/schema.js';
 import {benefitsCost} from './businessBenefits.js';
+/* v533 — WHAT SOFTWARE EARNS IN THIS ERA. The old prices were a share of a monthly wage so small (1.2% for business software, about
+   11 EGP a month in 1996 Cairo) that no startup could ever cover its costs, and the honest projection duly said it was pointless.
+   A software business sells to businesses, and a business pays for a system that does real work a meaningful slice of what a
+   clerk costs it: here the price is a share of one mid-salary month in that country and year, the same wage figure the whole
+   business model is built on (techBase). Client counts stay small (a few percent of the audience are the ones who pay), which is
+   how a 1996 software shop actually looked: a dozen companies on retainer, not a million consumers. Consumer apps keep their
+   small prices and stay a hard way to make money in an era before smartphones, which is true, not a bug. */
 export const TECH_NICHES={
-saas:{label:'Small-business SaaS',product:'Booking & invoicing',model:'subscription',price:.012,cloud:.0015,market:180000,work:100,payRate:.45},
-apps:{label:'Personal productivity',product:'Personal planner',model:'subscription',price:.002,cloud:.0003,market:2000000,work:90,payRate:.12},
-games:{label:'Premium games',product:'Co-op strategy game',model:'sales',price:.007,cloud:.0003,market:900000,work:140,payRate:.35},
-ai:{label:'AI workflow tools',product:'Document assistant',model:'subscription',price:.02,cloud:.007,market:120000,work:150,payRate:.45},
-social:{label:'Social & photo apps',product:'Photo-sharing community',model:'ads',price:.0004,cloud:.00035,market:5000000,work:120,payRate:0},
-marketplace:{label:'Online marketplace',product:'Local services marketplace',model:'fees',price:.003,cloud:.0005,market:900000,work:130,payRate:.25},
-fintech:{label:'Payments software',product:'Merchant payment dashboard',model:'fees',price:.002,cloud:.0004,market:400000,work:160,payRate:.35}
+saas:{label:'Small-business SaaS',product:'Booking & invoicing',model:'subscription',price:.18,cloud:.0006,market:40000,work:100,payRate:.5},
+apps:{label:'Personal productivity',product:'Personal planner',model:'subscription',price:.02,cloud:.0008,market:500000,work:90,payRate:.05},
+games:{label:'Premium games',product:'Co-op strategy game',model:'sales',price:.04,cloud:.0006,market:300000,work:140,payRate:.35},
+ai:{label:'AI workflow tools',product:'Document assistant',model:'subscription',price:.28,cloud:.002,market:20000,work:150,payRate:.45},
+social:{label:'Social & photo apps',product:'Photo-sharing community',model:'ads',price:.0006,cloud:.0005,market:2000000,work:120,payRate:0},
+marketplace:{label:'Online marketplace',product:'Local services marketplace',model:'fees',price:.05,cloud:.0008,market:60000,work:130,payRate:.3},
+fintech:{label:'Payments software',product:'Merchant payment dashboard',model:'fees',price:.1,cloud:.0008,market:30000,work:160,payRate:.1}
 };
 export const TECH_OFFICES=[{id:'home',label:'Home studio',seats:3,rent:0,setup:0},{id:'coworking',label:'Coworking studio',seats:8,rent:.25,setup:1},{id:'office',label:'Product office',seats:30,rent:1.2,setup:6},{id:'campus',label:'Company campus',seats:250,rent:8,setup:40}];
 export function techBase(S,b){const c=b.figuresCurrency||S.country;return convertCurrency(eraSalary(getCountry(b.country||S.country).annualSalaryTiers2026.mid/12,b.country||S.country,S.year),b.country||S.country,c,S.year);}
