@@ -6,8 +6,8 @@
    Sources for every number live in code comments, never on the screen. */
 import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
-import { listBranches } from '../systems/businessBranches.js';
-import { formatMoney } from '../data/countries.js';
+import { listBranches, branchSetupCost } from '../systems/businessBranches.js';
+import { formatMoney, getCountry } from '../data/countries.js';
 import { createBusiness } from '../systems/businessEngine.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
@@ -42,21 +42,27 @@ function customersOf(pl) {
 }
 
 /* ---------------------------------------------------------------- 1. businesses */
-export function renderBusinessesScreen(S, portfolio, totals = null) {
+export function renderBusinessesScreen(S, portfolio, unmanaged = null) {
   const rows = portfolio.map(biz => {
     const net = businessLastMonthNet(S, biz);
     const left = runwayMonths(S, biz);
+    const word = (unmanaged && unmanaged.has(biz.id)) ? 'Unmanaged' : businessStatusWord(S, biz);
     return `<button class="biz-row" data-action="biz-open" data-biz="${esc(biz.id)}">
-      <span class="biz-row-main"><span class="biz-row-title">${esc(biz.name)}</span><span class="biz-tag">${esc(businessStatusWord(S, biz))}</span></span>
+      <span class="biz-row-main"><span class="biz-row-title">${esc(biz.name)}</span><span class="biz-tag">${esc(word)}</span></span>
       <span class="biz-row-money"><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong>${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
-  /* One figure for the whole portfolio, label and number only: the sum of every business including its branches, the same
-     businessLastMonthNet the rows use. */
-  const total = totals && totals.settled
-    ? `<div class="biz-total"><small>Last month, all together</small><strong class="${totals.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, totals.net)}</strong></div>`
+  /* The total is the sum of the rows above it and nothing else: same function per row, added once. A branch is part of its
+     parent business, not a row here, so it is not added a second time. */
+  const settled = portfolio.filter(b => businessLastMonthNet(S, b).hasPL);
+  const totalNet = settled.reduce((n, b) => n + businessLastMonthNet(S, b).net, 0);
+  const unmanagedLine = unmanaged && unmanaged.size
+    ? `<div class="biz-total"><small>Unmanaged</small><strong>${unmanaged.size}</strong></div>`
     : '';
-  return `${total}<div class="biz-list">${rows || '<p class="muted">No businesses</p>'}</div>
+  const total = settled.length
+    ? `<div class="biz-total"><small>Last month, all together</small><strong class="${totalNet < 0 ? 'text-bad' : 'text-good'}">${signed(S, totalNet)}</strong></div>`
+    : '';
+  return `${unmanagedLine}${total}<div class="biz-list">${rows || '<p class="muted">No businesses</p>'}</div>
     <div class="biz-actions"><button class="btn btn-primary" data-action="biz-desk" data-desk="start">New business</button></div>`;
 }
 
@@ -93,50 +99,72 @@ function overviewTab(S, biz) {
     ${sparkline(S, biz)}`;
 }
 
-function branchesTab(S, biz) {
+function branchesTab(S, biz, uiState) {
   const branches = listBranches(S, biz);
   const rows = branches.map(br => {
     const net = businessLastMonthNet(S, br);
     const cust = customersOf(br.lastPL);
+    const word = br.dead ? 'Closed' : (br.manager ? businessStatusWord(S, br) : 'Unmanaged');
     return `<button class="biz-row" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}">
-      <span class="biz-row-main"><span class="biz-row-title">${esc(br.name)}</span></span>
+      <span class="biz-row-main"><span class="biz-row-title">${esc(br.name)}</span><span class="biz-tag">${esc(word)}</span></span>
       <span class="biz-row-figs"><small>${cust === null ? '—' : cust.toLocaleString()}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></span>
     </button>`;
   }).join('');
-  return `${rows || '<p class="muted">No branches</p>'}`;
+  /* Add branch: the city and what it costs, chosen here. The price is branchSetupCost, the same function the opening charges. */
+  const cities = uiState && uiState.bizAddBranch
+    ? `<div class="biz-picks">${(getCountry(biz.country || S.country).cities || []).map(c => `<button class="btn btn-sm" data-action="biz-branch-open" data-biz="${esc(biz.id)}" data-city="${esc(c)}" data-branch-type="shop">${esc(c)} · ${money(S, branchSetupCost(S, biz, c)?.setupCost ?? 0)}</button>`).join('')}</div>`
+    : '';
+  return `${rows || '<p class="muted">No branches</p>'}${cities}`;
 }
 
 function staffTab(S, biz) {
-  const staff = biz.staff || [];
-  const rows = staff.map(e => `<div class="biz-line"><span class="biz-line-label">${esc(e.name)}</span><span class="biz-line-value">${esc(e.role || '')}</span><span class="biz-line-value mono">${money(S, e.wageLocal || 0)}</span></div>`).join('');
-  return `<div class="biz-pl">${rows || '<p class="muted">No staff</p>'}</div>`;
+  /* Every person with the place they work: the parent's own staff under the parent, each branch's staff under that branch. */
+  const place = (rec) => (rec.isBranch ? rec.name : (rec.premises?.kind === 'home' ? 'Home' : (rec.city || 'Main')));
+  const people = [{ rec: biz, list: biz.staff || [] }, ...listBranches(S, biz).map(br => ({ rec: br, list: br.staff || [] }))];
+  const rows = people.flatMap(({ rec, list }) => list.map(e => `<div class="biz-line"><span class="biz-line-label">${esc(e.name)}</span><span class="biz-line-value">${esc(e.role || '')}</span><span class="biz-line-value">${esc(place(rec))}</span><span class="biz-line-value mono">${money(S, e.wageLocal || 0)}</span><button class="btn btn-sm" data-action="biz-fire" data-biz="${esc(rec.id)}" data-staff="${esc(e.id)}">Fire</button></div>`)).join('');
+  /* Hire: the roles this business actually needs, from its own product lines. */
+  const roles = [...new Set((biz.lastPL?.items || []).map(i => i.role).filter(Boolean))];
+  const hires = roles.length
+    ? `<div class="biz-picks">${roles.map(r => `<button class="btn btn-sm" data-action="biz-hire" data-biz="${esc(biz.id)}" data-role="${esc(r)}" data-tier="mid">Hire ${esc(r)}</button>`).join('')}</div>`
+    : '';
+  return `<div class="biz-pl">${rows || '<p class="muted">No staff</p>'}</div>${hires}`;
 }
 
 function productsTab(S, biz) {
-  const items = biz.lastPL?.items || (biz.catalog?.items || []);
-  const rows = items.map(i => `<div class="biz-line"><span class="biz-line-label">${esc(i.label || i.name || '')}</span><span class="biz-line-value mono">${money(S, i.price || 0)}</span><span class="biz-line-value mono">${i.units === undefined ? '—' : Math.round(i.units).toLocaleString()}</span></div>`).join('');
+  /* The price shown is the one on the product list now (what the buttons change), the units are last month's sales. */
+  const sold = biz.lastPL?.items || [];
+  const catalog = biz.catalog?.items || [];
+  const items = catalog.length
+    ? catalog.map(c => ({ ...c, units: sold.find(x => (x.id || x.itemId) === c.id)?.units }))
+    : sold;
+  const rows = items.map(i => {
+    const id = i.id || i.itemId;
+    return `<div class="biz-line"><span class="biz-line-label">${esc(i.label || i.name || '')}</span><span class="biz-line-value mono">${money(S, i.price || 0)}</span><span class="biz-line-value mono">${i.units === undefined ? '—' : Math.round(i.units).toLocaleString()}</span>
+      <span class="biz-line-btns"><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="down">−10%</button><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="up">+10%</button></span></div>`;
+  }).join('');
   return `<div class="biz-pl">${rows || '<p class="muted">No products</p>'}</div>`;
 }
 
-export function renderBusinessHomeScreen(S, biz, tab = 'overview') {
+export function renderBusinessHomeScreen(S, biz, tab = 'overview', uiState = null) {
   const net = businessLastMonthNet(S, biz);
   const pl = biz.lastPL || null;
   const monthLabel = pl ? `${MONTHS[(pl.month || 1) - 1]} ${pl.year}` : '';
-  const body = tab === 'branches' ? branchesTab(S, biz)
+  const body = tab === 'branches' ? branchesTab(S, biz, uiState)
     : tab === 'staff' ? staffTab(S, biz)
       : tab === 'products' ? productsTab(S, biz)
         : overviewTab(S, biz);
   /* One primary button, and it is the one that changes the next month's money. */
-  const primary = tab === 'branches' ? `<button class="btn btn-primary" data-action="biz-more" data-area="growth">Add branch</button>`
-    : tab === 'staff' ? `<button class="btn btn-primary" data-action="biz-more" data-area="team">Hire</button>`
-      : tab === 'products' ? `<button class="btn btn-primary" data-action="biz-more" data-area="products">Prices</button>`
+  /* One primary button per tab, and it acts in the tab: add a branch, hire, or set prices. */
+  const primary = tab === 'branches' ? `<button class="btn btn-primary" data-action="biz-add-branch">Add branch</button>`
+    : tab === 'staff' ? `<button class="btn btn-primary" data-action="biz-more" data-area="team">Hire manager</button>`
+      : tab === 'products' ? `<button class="btn btn-primary" data-action="biz-more" data-area="products">Product list</button>`
         : `<button class="btn btn-primary" data-action="biz-more" data-area="money">Costs</button>`;
   return `<div class="biz-home">
     <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ Businesses</button><h3>${esc(biz.name)}</h3></div>
     <div class="biz-headline"><small>Profit${monthLabel ? `, ${esc(monthLabel)}` : ''}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></div>
     <nav class="biz-tabs" aria-label="Business">${TABS.map(([id, label]) => `<button class="${tab === id ? 'active' : ''}" aria-pressed="${tab === id}" data-action="biz-tab" data-area="${id}">${label}</button>`).join('')}</nav>
     ${body}
-    <div class="biz-actions">${primary}</div>
+    <div class="biz-actions">${primary}<button class="btn btn-sm" data-action="biz-more" data-area="money">More</button></div>
   </div>`;
 }
 
@@ -148,6 +176,7 @@ export function renderBranchScreen(S, parent, branch) {
   const staff = (branch.staff || []).length;
   const cust = customersOf(pl);
   const rows = [
+    ['Status', branch.dead ? 'Closed' : (branch.manager ? 'Managed' : 'Unmanaged')],
     ['Where', `${esc(branch.city || '')}${branch.premises?.label ? ` · ${esc(branch.premises.label)}` : ''}`],
     ['Rent', money(S, pl?.rent ?? branch.premises?.monthlyRentLocal ?? 0)],
     ['Staff', `${staff}`],

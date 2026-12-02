@@ -3599,7 +3599,7 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-home-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:4px}
 .biz-home-actions .btn{white-space:nowrap}
 /* v533 — money rows that hold at 390: the label wraps, the figure never does, nothing pushes past the edge. */
-.biz-line{display:flex;align-items:baseline;gap:10px;justify-content:space-between;padding:8px 4px 8px 0;border-bottom:1px solid var(--line-soft);min-width:0}
+.biz-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;justify-content:space-between;padding:8px 4px 8px 0;border-bottom:1px solid var(--line-soft);min-width:0}
 .biz-line-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .biz-line-value{flex:0 0 auto;white-space:nowrap;text-align:right}
 .biz-line-total{border-bottom:none;font-weight:700;padding-top:10px}
@@ -3638,3 +3638,7 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0 8px;border-bottom:1px solid var(--line-soft);margin-bottom:8px}
 .biz-total small{opacity:.7;text-transform:uppercase;letter-spacing:.04em;font-size:.72rem}
 .biz-total strong{font-size:1rem;white-space:nowrap}
+.biz-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.biz-picks .btn{white-space:nowrap}
+.biz-line-btns{display:flex;gap:4px;flex:0 0 auto}
+.biz-line-btns .btn{white-space:nowrap}

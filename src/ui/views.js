@@ -3816,26 +3816,31 @@ function businessMoveConfirmHtml(S, biz) {
   const atRiskNames = capacity.atRiskList.map(b => b.name).join(', ');
   /* Uncovered work is its own warning block (not a clause in the header line): plain words first, hours second. */
   /* v534 — a flag is a label, not a paragraph: what is wrong and nothing else. */
-  const uncoveredWarn = workload.uncoveredHours > 0
-    ? `<div class="biz-flag" role="status"><strong>Unmanaged</strong><span class="biz-flag-text">${esc(workload.uncoveredNames.join(', '))} · ${workload.uncoveredHours} h/wk</span></div>`
-    : '';
+  /* v534 — nobody is named in a banner: a business that is not being run says so in its own row's status word. */
+  /* A business or a branch with nobody running it. The list prints the count, never a name; the business's own row and the
+     branch screen carry the word. */
+  const unmanagedIds = new Set();
+  for (const b of (S.career.businesses || [])) {
+    if (!b || b.dead) continue;
+    if (b.isBranch) { if (!b.manager) unmanagedIds.add(b.id); }
+    else if ((capacity.atRiskList || []).some(x => x.id === b.id)) unmanagedIds.add(b.id);
+  }
 
   return `
     <div class="biz-desk-tabs" aria-label="Business desk">${[['owned','My business'],['start','Start'],['buy','Buy existing']].map(([id,label])=>`<button class="btn ${desk===id?'btn-navy':''}" data-action="biz-desk" data-desk="${id}">${label}</button>`).join('')}</div>
     ${desk==='owned'?`<div class="card card-elevated">
       <div class="section-head">
         <h3>${bizView === 'detail' && selectedBusiness ? 'Everything else' : 'Your businesses'}</h3>
-        <span class="muted">${workload.ownerHoursFree} h/wk free to spend${workload.stretched?' · Overloaded':''}</span>
+        <span class="muted">Free hours ${workload.ownerHoursFree} h/wk</span>
       </div>
-      ${bizView === 'list' ? uncoveredWarn : ''}
-      ${bizView === 'list' && atRiskNames ? `<div class="biz-flag" role="status"><strong>At risk</strong><span>${esc(atRiskNames)}</span></div>` : ''}
+
       ${portfolioBusinesses.length ? (
         bizView==='detail' && selectedBusiness ? `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>${bizCard(selectedBusiness)}`
         : bizView==='plan' && uiState.bizPlan ? renderBusinessPlanScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' })
-        : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness, ['overview', 'branches', 'staff', 'products'].includes(uiState.bizTab) ? uiState.bizTab : 'overview')
-        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, totals); })()
-        : renderBusinessesScreen(S, portfolioBusinesses, totals)
-      ) : (totals.settled ? renderBusinessesScreen(S, [], totals) : `
+        : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness, ['overview', 'branches', 'staff', 'products'].includes(uiState.bizTab) ? uiState.bizTab : 'overview', uiState)
+        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, unmanagedIds); })()
+        : renderBusinessesScreen(S, portfolioBusinesses, unmanagedIds)
+      ) : (totals.settled ? renderBusinessesScreen(S, [], unmanagedIds) : `
       <p class="muted">No businesses</p>`)}
     </div>
     `:''}
