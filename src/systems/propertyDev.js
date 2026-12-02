@@ -4,7 +4,7 @@
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, cityForDistrict, typicalLandForCity, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
-import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, apartmentsAllowed } from '../data/egyptDevelopmentCosts.js';
+import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, pairableLandRow } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
@@ -142,11 +142,10 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   /* A plot bought before the district sheet existed carries no district, so there is no district rule to check. The
      check is a district rule (land against what flats repay), not a city one, so it is skipped rather than guessed. */
   if ((kindId === 'apartments' || kindId === 'mixed') && districtName) {
-    /* v525 — THE DISTRICT RULE IS CHECKED FIRST, AND A REFUSED DISTRICT SHOWS NO PRICE. A district price needs three
-       listings behind it on both sides; where it has none, the refusal is the whole sentence and the plot's cost is
-       never quoted, because a price followed by a refusal reads as an offer withdrawn. */
-    const allowed = apartmentsAllowedIn(districtName, Math.max(1, Number(floors) || 12));
-    if (!allowed.allowed) return `Apartments do not work on ${districtName}: ${allowed.reason}.`;
+    /* v525 — A DISTRICT WITH NO PRICE OF ITS OWN IS PRICED ON ITS CITY, AND SAYS SO. The district count rule is still
+       checked, but it no longer refuses on its own: where the district has no land price or no flat price, landFor and
+       saleForDistrict return the city's asking median with the count and the date, and the card labels it. Only a city
+       with no figure at all refuses here. */
     /* Name the missing piece: a district with land but no published street sale price cannot be priced for flats, and
        saying "no land price" about a district that has one is the kind of sentence that makes a card untrustworthy. */
     const sale = saleForDistrict(districtName, country, era);
@@ -163,22 +162,19 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        comparison is made on the anchor: in 2037 the scaled price is 4.7 times the row, and every district in the city was
        being refused as a villa street. */
     const plotAnchor = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) / (eraFactor(country, era) || 1) : (ordinary ? landPriceOf(ordinary) : null);
-    if (ordinary && plotAnchor != null && plotAnchor > landPriceOf(ordinary) * 2) {
+    if (ordinary && pairableLandRow(districtName) && plotAnchor != null && plotAnchor > landPriceOf(ordinary) * 2) {
       return `This plot's land is one seller's asking figure, not what ordinary land in ${where} goes for, while flats there sell at ${sale.perSqm.toLocaleString('en-US')} a m² across the district's own listings. Those are two markets, so a flat margin on this plot would be made up rather than sourced. Build offices or shops on it, or buy a plot at the district's ordinary land price.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
     const m = siteMargin({ district: districtName, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, getMarket(country, era, null), Number(floors) || 1, kindId);
-    if (m && m.marginPct == null && m.reason) return `Apartments do not work on ${districtName}: ${m.reason}.`;
+    /* v525 — whose land figure this is, said in the refusal too: a district priced on its city's median must not read as
+       though the number were the district's own. */
+    const cityNote = land && land.cityFallback ? ` The land figure is ${land.cityName}'s asking median, not ${districtName}'s own.` : '';
+    if (m && m.marginPct == null && m.reason) return `Apartments do not work on ${districtName}: ${m.reason}.${cityNote}`;
     if (m && m.marginPct != null && m.marginPct <= 0) {
-      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts.`;
+      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts.${cityNote}`;
     }
-  }
-  /* v525 — A DISTRICT LAND PRICE NEEDS THREE LISTINGS BEHIND IT. A single listing is one seller's asking figure, not
-     what a district costs. The rule is set by count, never by a note on the row, and the refusal names the count. */
-  if (districtName && kindId !== 'supermarket') {
-    const landRefusal = landPriceRefusal(districtName);
-    if (landRefusal) return `There is no district land price in ${where}: ${landRefusal}.`;
   }
 
   /* v498 A COMMERCIAL SALE IS A CITY FIGURE, SO THE PLOT HAS TO BE IN THAT CITY'S MARKET. An office or a shop is valued
@@ -290,6 +286,16 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     salePerSqm: sale ? sale.perSqm : ((kindId === 'apartments' || kindId === 'mixed') && !district && market ? market.newBuildPricePerSqm : null),
     sale: sale || null,
     saleFromDistrict: !!sale,
+    /* v525 — WHOSE FIGURE IS IT. landOwn/saleOwn say the district's own published figure was used; when it was not, the
+       city median stands in and the card says so, with the city, the count and the date. */
+    landOwn: !!(land && !land.cityFallback),
+    landCity: (land && land.cityFallback) ? land.cityName : null,
+    landCityListings: (land && land.cityFallback) ? land.listings : null,
+    landCityDate: (land && land.cityFallback) ? land.date : null,
+    saleOwn: !!(sale && !sale.cityFallback),
+    saleCity: (sale && sale.cityFallback) ? sale.cityName : null,
+    saleCityListings: (sale && sale.cityFallback) ? sale.listings : null,
+    saleCityDate: (sale && sale.cityFallback) ? sale.date : null,
     saleSource: sale ? (sale.basis || '') : '',
     saleLabel: kindId === 'offices' ? 'the city office sale' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'the city shop sale' : (sale && district ? (/^derived/.test(sale.basis || '') ? "the district's own published street asks" : "the district's " + (sale.basis || 'asking price') + (sale.date ? ', ' + sale.date : '')) : 'the city new-build index')
   };
@@ -306,14 +312,9 @@ const villaLandRefusal = 'the land there is priced for villas, not for flats';
 export function siteMargin(plot, market, floors, kindId = 'apartments') {
   const fig = siteFigures(plot, market, kindId);
   const n = Number(floors) || Number(plot?.floors) || 0;
-  /* v525 — A REFUSED DISTRICT PRICES NOTHING. Where the district has no land price or sale price that three listings
-     stand behind, no margin is printed, and the reason is the district rule's own sentence, the same one the plot
-     screen shows. Smouha used to be refused here by its name; it is refused now because its land has no price with
-     three listings behind it, which is a rule any district answers. */
-  if (fig.district && (kindId === 'apartments' || kindId === 'mixed')) {
-    const allowed = apartmentsAllowed(fig.district);
-    if (!allowed.allowed) return { ...fig, marginPct: null, reason: allowed.reason };
-  }
+  /* v525 — THE CITY FALLBACK ANSWERS FOR A DISTRICT WITH NO PRICE OF ITS OWN. There is no district refusal here any
+     more: siteFigures has already fallen back to the city's asking median, labelled, and only a figure that is missing
+     altogether refuses below. The -40% floor still refuses a pairing the sources do not support. */
   if (fig.landPerPlotSqm == null || fig.buildPerSqm == null || fig.salePerSqm == null || !(n > 0)) {
     return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? (kindId === 'offices' ? 'no sourced office sale price for this city' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'no sourced shop sale price for this city' : 'no published street sale price for flats') : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
   }
@@ -370,6 +371,7 @@ export function districtLandOffers(country = 'egy', era = 2026) {
     rows.push({
       id: 'd_' + rows.length, district: name, place: c.place, short: (land.otherRows && land.otherRows.length) ? subMarket : name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
       perPlotSqm: land.perPlotSqm, lowest: land.lowestPerPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
+      cityFallback: !!land.cityFallback, cityName: land.cityName || null,
       premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm, country, era)?.total ?? null
     });
     /* the premium row beside an ordinary district price: a single listing on a villa street, never the district price */

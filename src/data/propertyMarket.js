@@ -12,7 +12,7 @@ import { COUNTRIES } from './countries.js';
 import { eraLocalCost } from './economy.js';
 
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
-import { LAND_ROWS, RETAIL_RENT_ROWS, MALL_RENT, MALL_DIRECTION, MALL_SALE, BUILD_GRADES, bestLandRow, landPriceOf, premiumLandRows, landChoices, ordinarySaleFor, apartmentsAllowed, buildCostForGrade } from './egyptDevelopmentCosts.js';
+import { LAND_ROWS, SALE_PRICES, RETAIL_RENT_ROWS, MALL_RENT, MALL_DIRECTION, MALL_SALE, BUILD_GRADES, bestLandRow, landPriceOf, premiumLandRows, landChoices, ordinarySaleFor, pairableLandRow, apartmentsAllowed, buildCostForGrade } from './egyptDevelopmentCosts.js';
 
 export const UNIT_TYPES = [
   { id: 'apartment', label: 'Apartment', sizeSqm: 120 },
@@ -307,9 +307,44 @@ export function landRowsFor(districtName) {
   return LAND_ROWS.filter(r => norm(r.district).includes(want) || norm(r.place).includes(want));
 }
 
+/* v525 — A CITY-WIDE FALLBACK, LABELLED AS EXACTLY WHAT IT IS. Where a district has no land price of its own (one
+   listing, a fringe handful, a villa street, or no row at all), the plot is priced on the city's asking median, computed
+   from the same rows with the count and the date behind it. The figure is never presented as the district's own: every
+   reader carries cityFallback, so the card can say whose number it is. */
+const CITY_LABEL = { alexandria: 'Alexandria', cairo: 'Cairo' };
+const medianOf = (xs) => { const p = xs.slice().sort((a, b) => a - b); return p.length % 2 ? p[(p.length - 1) / 2] : Math.round((p[p.length / 2 - 1] + p[p.length / 2]) / 2); };
+const latestDate = (rows) => (rows.map(r => String(r.date || '')).filter(Boolean).sort().slice(-1)[0] || '').replace(/^undated,\s*/i, '') || null;
+
+export function cityLandMedian(districtName, country = 'egy', era = 2026) {
+  const city = cityForDistrict(districtName, country, era);
+  if (!city) return null;
+  const rows = LAND_ROWS.filter(r => r.use === 'residential' && cityForDistrict(r.place, country, era) === city && landPriceOf(r) > 0);
+  if (!rows.length) return null;
+  return { perPlotSqm: medianOf(rows.map(landPriceOf)), listings: rows.length, date: latestDate(rows), city, cityName: CITY_LABEL[city] || city };
+}
+
+const SALE_AGGREGATE = /all projects|all property|compounds|city average|apartments, all/i;
+export function citySaleMedian(districtName, country = 'egy', era = 2026) {
+  const city = cityForDistrict(districtName, country, era);
+  if (!city) return null;
+  const rows = SALE_PRICES.filter(r => !SALE_AGGREGATE.test(String(r.scope || '')) && cityForDistrict(r.scope, country, era) === city && Number(r.price) > 0);
+  if (!rows.length) return null;
+  return { perSqm: medianOf(rows.map(r => Number(r.price))), listings: rows.length, date: latestDate(rows), city, cityName: CITY_LABEL[city] || city };
+}
+
 export function landFor(districtName, country = 'egy', era = 2026) {
-  const row = bestLandRow(districtName);
-  if (!row) return null;
+  const row = pairableLandRow(districtName);
+  if (!row) {
+    const fb = cityLandMedian(districtName, country, era);
+    if (!fb) return null;
+    const f2 = eraFactor(country, era);
+    return {
+      perPlotSqm: Math.round(fb.perPlotSqm * f2), anchorPerPlotSqm: fb.perPlotSqm, lowestPerPlotSqm: Math.round(fb.perPlotSqm * f2), high: Math.round(fb.perPlotSqm * f2), per: 'plot_sqm',
+      basis: 'asking median of ' + fb.listings + ' plots across ' + fb.cityName, source: 'the city\'s own land rows, not this district\'s', date: fb.date, era, indexRatio: f2,
+      indexNote: null, place: districtName, listings: fb.listings, tier: 'city', otherRows: [],
+      cityFallback: true, cityName: fb.cityName
+    };
+  }
   const f = eraFactor(country, era);
   const basisOf = r => (r.median != null && (r.listings || 0) > 1) ? 'asking, median of ' + r.listings + ' listings' : r.priceType;
   const others = premiumLandRows(districtName).map(r => ({ perPlotSqm: Math.round(landPriceOf(r) * f), anchorPerPlotSqm: landPriceOf(r), high: Math.round(r.high * f), use: r.use, listings: r.listings, place: r.place, basis: basisOf(r), source: r.source, date: r.date }));
@@ -394,8 +429,14 @@ export function shopSaleFor(districtName) {
    published street asks, never the all-projects index; a district with no street row falls back to its named row. */
 export function saleForDistrict(districtName, country = 'egy', era = 2026) {
   const row = ordinarySaleFor(districtName);
-  if (!row) return null;
   const f = eraFactor(country, era);
+  /* a single flat listing is not a district price: it falls back to the city's median, labelled */
+  if (!row || (row.listings || 0) === 1) {
+    const fb = citySaleMedian(districtName, country, era);
+    if (!fb) return null;
+    return { perSqm: Math.round(fb.perSqm * f), anchorPerSqm: fb.perSqm, low: null, high: null, listings: fb.listings, basis: 'asking median of ' + fb.listings + ' flats across ' + fb.cityName,
+      source: 'the city\'s own flat asks, not this district\'s', date: fb.date, era, indexRatio: f, cityFallback: true, cityName: fb.cityName };
+  }
   return { ...row, anchorPerSqm: row.perSqm, perSqm: Math.round(row.perSqm * f), low: row.low ? Math.round(row.low * f) : row.low, high: row.high ? Math.round(row.high * f) : row.high, era, indexRatio: f };
 }
 

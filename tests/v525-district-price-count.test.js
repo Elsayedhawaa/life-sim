@@ -78,13 +78,20 @@ test('v525: a margin under -40% refuses by name instead of printing the number',
   }
 });
 
-test('v525: a refused district shows no margin, and the refusal names the district', () => {
-  for (const d of ['Smouha', 'Miami', 'Sidi Gaber']) {
-    const m = margin(d, 5);
-    assert.equal(m.marginPct, null);
-    assert.ok(typeof m.reason === 'string' && /listing|villa street/.test(m.reason));
-    const blocker = buildKindBlocker(d, 'apartments', 5, 'egy', 2026);
-    assert.match(blocker, /Apartments do not work on/);
-    assert.doesNotMatch(blocker, /\bsheet\b|\brows?\b|\bpairing\b|\bmodelled\b/i);
-  }
+test('v525: a district with no price of its own is priced on its city, and says so', () => {
+  /* Sidi Gaber has one land listing: the plot is priced on Alexandria's asking median, labelled */
+  const g = margin('Sidi Gaber', 5);
+  assert.equal(g.landOwn, false);
+  assert.equal(g.landCity, 'Alexandria');
+  assert.ok(g.landCityListings > 1);
+  assert.equal(g.saleOwn, true);
+  assert.equal(typeof g.marginPct, 'number');
+  /* a district with its own published figure never sees the fallback */
+  const nc = margin('New Cairo / Fifth Settlement', 5);
+  assert.equal(nc.landOwn, true);
+  assert.equal(nc.saleOwn, true);
+  /* the -40% floor still refuses the pairings the sources do not support */
+  assert.equal(margin('Agami', 5).reason, 'the land there is priced for villas, not for flats');
+  /* and a district whose city has no flat figure still refuses by name */
+  assert.match(buildKindBlocker('6 October', 'apartments', 5, 'egy', 2026), /published street sale price for flats/);
 });

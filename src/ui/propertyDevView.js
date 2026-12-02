@@ -44,10 +44,21 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
       /* v525 — A REFUSED DISTRICT OFFERS NO PRICE AT ALL. It used to open with the plot's cost and its listing count and
          then refuse, which reads as an offer withdrawn. The refusal is the whole sentence now. */
       if (q.blocker) return q.blocker;
+      const m = q.margin;
       const count = Number(q.offer.listings) || 0;
-      const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + count.toLocaleString('en-US') + ' listing' + (count === 1 ? '' : 's') + ', asking).';
-      if (q.margin) return head + ' Margin ' + q.margin.marginPct + '% at today\'s prices, on the district street sale of ' + money(S, Math.round(q.margin.salePerSqm)) + ' a m² (asking; soft costs and finance are estimates).';
-      return head;
+      /* v525 — WHOSE FIGURE IT IS, SAID IN PLAYER WORDS. A district with no published price of its own is priced on its
+         city's asking median, and the card names the city, the count and the date. A district with its own figure says so
+         and never sees the fallback. */
+      const landWho = m && m.landCity ? m.landCityListings + ' plots across ' + m.landCity : count.toLocaleString('en-US') + ' listing' + (count === 1 ? '' : 's');
+      const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + landWho + ', asking).';
+      const landNote = m && m.landCity ? 'No land price is published for ' + district + ', so this uses ' + m.landCity + '\'s asking median (' + m.landCityListings + ' plots, ' + m.landCityDate + ').' : '';
+      if (m && m.marginPct != null) {
+        const saleLine = m.saleCity
+          ? 'Margin ' + m.marginPct + '% at today\'s prices, on ' + m.saleCity + '\'s asking median of flats of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (' + m.saleCityListings + ' listings, ' + m.saleCityDate + '; soft costs and finance are estimates). No flat sale price is published for ' + district + ', so the city\'s figure stands in.'
+          : 'Margin ' + m.marginPct + '% at today\'s prices, on the district\'s own asking median of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (soft costs and finance are estimates).';
+        return [head, landNote, saleLine].filter(Boolean).join(' ');
+      }
+      return [head, landNote].filter(Boolean).join(' ');
     }
   }
   const price = market ? plotPrice(market, sizeSqm) : null;
@@ -382,7 +393,7 @@ export function renderDevelopSubtabHtml(S) {
   } else if (market && pickD) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
-        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²'}</option>`; }).join('')}</select></label>
+        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²' + (d.cityFallback ? ' (' + esc(String(d.cityName)) + ' median)' : '')}</option>`; }).join('')}</select></label>
         <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
