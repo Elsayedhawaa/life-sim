@@ -114,7 +114,7 @@ export const PROPERTY_MARKET = {
         commercialSource: 'reviewer: New Cairo offices 158,100 sale / 1,200 rent, Nov 2026 advert medians; shop sale 140,000 per sqm is the median of 2,923 listed shop units Aug 2026 (Togary 2026 says 180,000 at 200 m2, range 65,000-450,000), asking prices; retail rent 1,379 per sqm per month is the area retail asking median, an individual shop ask and not a mall contract',
         landBasis: 'ASKING per plot sqm: the live New Cairo listing median, 20,176 across 18 listings, 2 Dec 2026 (aqarmap, propertyfinder). Beit Al Watan asked 25,000 to 33,500 by district, Jan 2026, above it',
         commercialCostBasis: 'PLACEHOLDER: 16,200 per sqm has no source. Labelled a placeholder on the card until a real commercial cost lands',
-        source: 'reviewer: New Cairo plots at 20,176 per sqm land (live listing median, 2 Dec 2026), Cairo/New Cairo new build 67,600; rent derived from Cairo, unverified'
+        source: 'New Cairo plots at 20,176 per sqm land (live listing median, 2 Dec 2026, aqarmap and propertyfinder); new build 35,100 per sqm, the median of six Fifth Settlement street asks (aqaripost, 13 May 2026); rent derived from Cairo, unverified'
       },
       cairo: {
         landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 35100,
@@ -127,7 +127,7 @@ export const PROPERTY_MARKET = {
         commercialSource: 'reviewer: New Cairo offices 158,100 sale / 1,200 rent, Nov 2026 advert medians; shop sale 140,000 per sqm median of 2,923 listed units Aug 2026, asking; retail rent 1,017 per sqm per month, area retail asking median, an individual shop ask and not a mall contract',
         landBasis: 'ASKING per plot sqm. The city figure, 20,176, is the live New Cairo listing median across 18 listings, 2 Dec 2026 (aqarmap, propertyfinder); Beit Al Watan asked 25,000 to 33,500 by district, Jan 2026, above it. It replaced the old 9,650 city article figure. Other Cairo districts, Aug 2025 flats column: Maadi 11,750; Nasr City 9,200; Heliopolis 9,050; Sheikh Zayed 14,250; 6 October 2,600; Obour 7,200; Zamalek 43,500; Mohandessin 10,800',
         commercialCostBasis: 'PLACEHOLDER: 16,200 per sqm has no source. Labelled a placeholder on the card until a real commercial cost lands',
-        source: 'reviewer: New Cairo plots and new-build 67,600/sqm, Nasr City resale 26,667; rent derived, unverified'
+        source: 'Cairo reads one basis, the Fifth Settlement one: land 20,176 per sqm (live listing median, 2 Dec 2026), new build 35,100 per sqm (median of six street asks, aqaripost, 13 May 2026). The 26,667 is the Nasr City asking median of ready (resale) flats, on-wan.com, 31 Oct 2026, kept as the resale figure only; rent derived, unverified'
       }
     },
     country: {

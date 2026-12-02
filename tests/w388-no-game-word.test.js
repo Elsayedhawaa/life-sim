@@ -6,6 +6,9 @@ import path from 'node:path';
 const ALLOW = /Make it a game|into a game|stays? in the game|mid-game|Game Boy|Dedicated Game Room|Base game|strategy game|Game rental|new Error|games|Co-op|gameOver|gameLoop|game_|gamepigeon|\.game\b|\bgame[:(=]/i;
 const root = new URL('../src', import.meta.url).pathname;
 const hits = [];
+const modelledHits = [];
+/* v524: "Modelled" in any case is developer vocabulary. It fails when it opens a string (after a quote, backtick or tag) or a sentence. 'modelled' as a bare data value ('modelled' in quotes) is a code flag, not text, and is left alone. */
+const MODELLED = /(["'`>]\s*modelled\b(?!["'`])|[.!?]\s+modelled\b)/i;
 (function walk(d) {
   for (const f of fs.readdirSync(d)) {
     const p = path.join(d, f);
@@ -19,10 +22,12 @@ const hits = [];
         if (t.startsWith('//') || t.startsWith('*')) return;
         if (/\$\{\/\*/.test(line)) return;
         const code = line.replace(/\/\*.*?\*\//g, '').replace(/\s\/\/\s.*$/, '');
+        if (MODELLED.test(code)) modelledHits.push(`${path.relative(root, p)}:${i + 1}: ${code.trim().slice(0, 110)}`);
         if (/\bgames?\b/i.test(code) && !ALLOW.test(code)) hits.push(`${path.relative(root, p)}:${i + 1}: ${code.trim().slice(0, 110)}`);
       });
     }
   }
 })(root);
 assert.equal(hits.length, 0, 'the word "game" in player text:\n' + hits.join('\n'));
+assert.equal(modelledHits.length, 0, 'the word "Modelled" in player text, say "an estimate":\n' + modelledHits.join('\n'));
 console.log('w388 ok');

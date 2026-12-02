@@ -47,12 +47,18 @@ test('bottom dock has no backdrop-filter (iOS Safari per-frame scroll re-blur)',
 });
 
 test('every <img in the UI render layer decodes async (no main-thread decode burst)', () => {
+  /* v524: the old test stopped at the first file with no img tags (visualEngine3d.js no longer has any), so a red here
+     hid every later check. Each file is read, every offending tag is collected, and one assertion lists them all.
+     A file only has to carry img tags if it is one of the two that render the banner art. */
+  const mustHaveImg = new Set(['src/ui/views.js', 'src/ui/homeTypeArt.js']);
+  const problems = [];
   for (const f of ['src/ui/views.js', 'src/ui/homeTypeArt.js', 'src/ui/visualEngine3d.js']) {
     const src = readFileSync(join(ROOT, f), 'utf8');
     const tags = src.match(/<img\s[^>]*?>/gs) || [];
-    assert.ok(tags.length > 0, `${f} has img tags`);
-    for (const t of tags) assert.ok(t.includes('decoding="async"'), `${f}: ${t.slice(0, 80)}… missing decoding=async`);
+    if (!tags.length && mustHaveImg.has(f)) problems.push(`${f} has no img tags`);
+    for (const t of tags) if (!t.includes('decoding="async"')) problems.push(`${f}: ${t.slice(0, 80)}... missing decoding=async`);
   }
+  assert.deepEqual(problems, []);
 });
 
 test('shim implementations behave like the native APIs on plain data', () => {

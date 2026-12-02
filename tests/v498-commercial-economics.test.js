@@ -103,7 +103,7 @@ ok(nc3.marginPct < nc8.marginPct, 'floors must move the margin');
 const miami = apartmentsAllowedIn('Miami');
 ok(miami.allowed === false, 'Miami must refuse apartments: land 95,000 a plot sqm against 19,950 apartments');
 ok(typeof miami.reason === 'string' && miami.reason.length > 10, 'a refusal must say why');
-ok(apartmentsAllowedIn('Smouha').allowed === true, 'Smouha apartments must be allowed');
+ok(apartmentsAllowedIn('Smouha').allowed === false && /no ordinary street land listing/.test(apartmentsAllowedIn('Smouha').reason), 'v524: Smouha apartments are refused by name, its land rows are fringe or villa street');
 ok(developMargin('Atlantis', 5).marginPct === null, 'a district with no sourced sale price must not produce a margin');
 const choices = plotChoices();
 ok(choices.length >= 15, `the plot list has ${choices.length} districts, expected at least 15`);

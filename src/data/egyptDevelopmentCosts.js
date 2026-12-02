@@ -1403,6 +1403,7 @@ export const LAND_PER_BUILDABLE = {
 };
 
 export const DISTRICT_ALIASES = {
+ "cairo": "Fifth Settlement",
  "new cairo": "Fifth Settlement",
  "new cairo fifth settlement": "Fifth Settlement",
  "fifth settlement": "Fifth Settlement"
@@ -1434,7 +1435,8 @@ export const DISTRICT_CLASSES = {
 };
 export function landRowsForDistrict(name) {
   const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const want = norm(name);
+  /* v524 - the bare city name "Cairo" is not a district; it reads the same Fifth Settlement land the sale side reads. */
+  const want = norm(DISTRICT_ALIASES[norm(name)] || name);
   if (!want) return [];
   return LAND_ROWS.filter(r => {
     const dn = norm(r.district);
@@ -1456,6 +1458,19 @@ export const landPriceOf = (r) => (r && r.median != null ? r.median : r && r.low
 
 export function bestLandRow(name) {
   const rows = landRowsForDistrict(name).filter(r => r.use === 'residential');
+  if (!rows.length) return null;
+  return rows.slice().sort((a, b) =>
+    (b.listings || 0) - (a.listings || 0) ||
+    sortDate(b).localeCompare(sortDate(a)) ||
+    a.low - b.low)[0];
+}
+
+/* v524 - the land a district's sale can honestly be paired with. A row whose own note says it is a fringe listing or
+   not a district price is shown on the plot screen as what it is, but it is never the land under a district sale price:
+   pairing Smouha's 4,500 fringe row with the 45,200 flats ask printed 52.9%, two markets added together. */
+export const DISOWNED_LAND = /not ordinary|not a district price/i;
+export function pairableLandRow(name) {
+  const rows = landRowsForDistrict(name).filter(r => r.use === 'residential' && !DISOWNED_LAND.test(String(r.note || '')));
   if (!rows.length) return null;
   return rows.slice().sort((a, b) =>
     (b.listings || 0) - (a.listings || 0) ||
@@ -1524,7 +1539,7 @@ export function marginForDistrict(name, floors, grade = 'mid', salePerSqm = null
      market instead of on the flat price. */
   const sale = Number(salePerSqm) > 0 ? { perSqm: Number(salePerSqm), basis: 'use sale', source: 'the use\'s own city sale figure', date: null } : ordinarySaleFor(name);
   const build = buildCostForGrade(grade);
-  const land = bestLandRow(name);
+  const land = pairableLandRow(name);
   const n = Number(floors);
   if (!sale || !land || !(n > 0)) return null;
   const landPerBuildable = landPriceOf(land) / n;
@@ -1545,7 +1560,9 @@ export function marginForDistrict(name, floors, grade = 'mid', salePerSqm = null
    the game allows. Miami is the measured case: land 95,000 a plot sqm against 19,950 apartments. */
 export function apartmentsAllowed(name, maxFloors = 12) {
   const sale = ordinarySaleFor(name);
-  const land = bestLandRow(name);
+  const land = pairableLandRow(name);
+  const disowned = !land && landRowsForDistrict(name).some(r => r.use === 'residential');
+  if (sale && disowned) return { allowed: false, reason: 'the sheet has no ordinary street land listing for this district: its only rows are fringe or single listings that the sheet says are not a district price, so the flat sale price of ' + Math.round(sale.perSqm).toLocaleString('en-US') + ' a m² cannot be paired with them' };
   if (!sale && !land) return { allowed: false, reason: 'the sheet has neither a sourced flat sale price nor a sourced land price for this district' };
   if (!sale) return { allowed: false, reason: 'the flat sale price is the missing input: land is sourced at ' + Math.round(landPriceOf(land)).toLocaleString('en-US') + ' a plot m², but no sourced street sale price for flats exists for this district' };
   if (!land) return { allowed: false, reason: 'the land price is the missing input: flats sell at a sourced ' + Math.round(sale.perSqm).toLocaleString('en-US') + ' a m², but no sourced land price exists for this district' };
