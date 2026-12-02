@@ -110,16 +110,16 @@ export function buildCostForKind(districtName, sizeSqm, floors, kindId) {
    its ordinary one (Smouha's villa street at 87,719 against its ordinary 4,500-5,300) is two choices, never one price. */
 export const STANDARD_PLOT = { sizeSqm: 600, floors: 5 };
 
-export function districtLandOffers() {
+export function districtLandOffers(country = 'egy', era = 2026) {
   const rows = [];
   for (const c of plotChoices()) {
     const name = c.district || String(c.place).split(',')[0].trim();
-    const land = landFor(name);
+    const land = landFor(name, country, era);
     if (!land) continue;
     rows.push({
       id: 'd_' + rows.length, district: name, place: c.place, short: name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
       perPlotSqm: land.perPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
-      premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm)?.total ?? null
+      premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm, country, era)?.total ?? null
     });
     /* the premium row beside an ordinary district price: a single listing on a villa street, never the district price */
     for (const other of (land.otherRows || [])) {

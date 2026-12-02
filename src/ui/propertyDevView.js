@@ -2,7 +2,7 @@
    Buy a plot, start one apartment block, watch the months and the instalments, and rent or sell the finished units.
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
-import { getMarket, constructionFor } from '../data/propertyMarket.js';
+import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
 import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 
@@ -41,14 +41,24 @@ export function renderDevelopSubtabHtml(S) {
   if (market && market.buildRefused) {
     buy = `<div class="card"><h3>Build in ${esc(getCountry(S.country).name)}</h3><p class="muted">${esc(market.buildRefused)}</p></div>`;
   } else if (market && land == null) {
-    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No sourced land price for ${esc(city)} in ${esc(S.year)}, so a project cannot be priced here.${market.landNote ? ' ' + esc(market.landNote) : ''}</p></div>`;
+    /* No city-wide land figure for this year, but the district sheet prices plots in the money of the year being played:
+       the 2026 asking anchor scaled by the same general price index as every other cost. So the card points at the
+       district list instead of refusing. */
+    const cheap = plotChoices().slice(0, 4).map(c => {
+      const l = landFor(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year);
+      return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
+    }).join('');
+    buy = `<div class="card"><h3>Buy a plot in ${esc(city)}</h3>
+        <p class="muted">Land is priced by district from the sourced sheet, in ${esc(S.year)} money: the sheet's 2026 asking prices scaled by the same general price index the rest of the game uses for this year.</p>
+        ${cheap ? `<ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>` : ''}
+        <p class="muted">The plot list and the build choice are on the Land and builds card in your construction company, where a plot is bought and built on in one place.</p>
+      </div>`;
   } else if (market && !construction) {
     buy = `<div class="card"><h3>Build in ${esc(city)}</h3><p class="muted">No construction cost for ${esc(city)} yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.</p></div>`;
   } else if (market) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(city)}</h3>
-        <p class="muted">Land is charged per buildable sqm, not per plot: the footprint is multiplied by the floors,
-          at ${money(S, landPricePerSqm(market))} a plot sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
+        <p class="muted">Land is charged per plot sqm, once, whatever is built on it: at ${money(S, landPricePerSqm(market))} a plot sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
