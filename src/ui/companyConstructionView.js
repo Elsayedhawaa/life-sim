@@ -9,7 +9,7 @@
 import { formatMoney, getCountry } from '../data/countries.js';
 import { companyBase } from '../systems/companyLifecycle.js';
 import {
-  ensureConstruction, siteBase, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
+  ensureConstruction, siteBase, BASE_LABELS, BASE_CREWS, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
   SITE_ROLES, SITE_ROLE_LABELS, CREW_SPEC, CREWS_PER_SUPERVISOR, supervisorNeed, staffCap,
   SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
   bidOdds, rollTenders, TENDER_SCOPES, tenderRequirement, ASSET_TYPE_LABELS,
@@ -17,6 +17,8 @@ import {
   ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
+import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev } from '../systems/propertyDev.js';
+import { getMarket } from '../data/propertyMarket.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -467,23 +469,43 @@ function supplierCard(S, biz) {
   </div>`;
 }
 
-/* 8. THE BASE */
+/* 8. THE BASE. Every level is measurable on one line each: what it runs on site, how many staff it holds, what it
+   costs to set up and what it costs a month. The level the company works from is marked, and the next one carries the
+   button, so an upgrade is a number that changes, not a word that changes. */
 function baseCard(S, biz) {
   const base = siteBase(biz);
-  const crewsInUse = (ensureConstruction(S, biz).crews || []).length;
-  const next = base.level < 3 ? ['Trade workshop', 'Contractor yard', 'Regional depot'][base.level] : null;
+  const crews = (ensureConstruction(S, biz).crews || []);
+  const onSite = crews.filter(x => x.projectId).length;
   const per = companyBase(S, biz);
-  const setup = Math.round(per * [0, 2, 10, 50][base.level + 1]);
-  const rent = Math.round(per * [0, 0.3, 1.5, 7][base.level + 1]);
+  const setupCost = [0, 2, 10, 50];
+  const rents = [0, 0.3, 1.5, 7];
+  const rows = BASE_LABELS.map((label, i) => {
+    const here = i === base.level;
+    const holds = BASE_CREWS[i] === 0 ? 'no crew on site' : `${BASE_CREWS[i]} crew${BASE_CREWS[i] === 1 ? '' : 's'} on site`;
+    const staff = 2 + BASE_CREWS[i] * 5;
+    const rent = Math.round(per * rents[i]);
+    const setupLine = i === 0 ? '' : ` · setup ${money(S, biz, Math.round(per * setupCost[i]))}`;
+    return `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA${here ? ';font-weight:600' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <span>${here ? '✓ ' : ''}${esc(label)}</span>
+        <span class="mono" style="white-space:nowrap">${rent ? `${esc(money(S, biz, rent))}/mo` : 'no rent'}</span>
+      </div>
+      <div class="muted" style="font-size:12px">${esc(holds)} · ${staff} staff${esc(setupLine)}</div>
+    </div>`;
+  }).join('');
+  const next = base.level < 3 ? BASE_LABELS[base.level + 1] : null;
+  /* v498: the premises review is one a month. The button used to stay live and answer with a refusal, which reads as
+     an upgrade that does nothing. It is now disabled with the reason beside it, and it comes back next month. */
+  const reviewedNow = Number(biz.enterprise?.officeMonth) === (Number(S.year) * 12 + Number(S.month));
   return `<div class="card">
     <h3>Base</h3>
-    <p><strong>${esc(base.label)}</strong> · ${esc(money(S, biz, base.rent))} rent a month</p>
-    <p class="muted">Crews ${crewsInUse} of ${base.crews} · up to ${staffCap(biz)} staff</p>
-    ${next ? `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span class="muted">${esc(next)} · holds ${[0, 1, 2, 4][base.level + 1]} · setup ${esc(money(S, biz, setup))} · ${esc(money(S, biz, rent))}/mo</span>
-      <button class="btn btn-sm btn-primary" data-action="company-action" data-biz="${esc(biz.id)}" data-kind="premises" data-value="">Move to ${esc(next)}</button>
+    <p><strong>${esc(base.label)}</strong> · ${esc(money(S, biz, base.rent))}/mo · ${onSite} of ${base.crews} crew${base.crews === 1 ? '' : 's'} on site · ${crews.length} formed</p>
+    ${rows}
+    ${next ? `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <span class="muted">${reviewedNow ? 'Base reviewed this month · the next move opens next month' : `${esc(next)} · runs ${BASE_CREWS[base.level + 1]} crew${BASE_CREWS[base.level + 1] === 1 ? '' : 's'} on site`}</span>
+      <button class="btn btn-sm btn-primary" data-action="company-action" data-biz="${esc(biz.id)}" data-kind="premises" data-value="" ${reviewedNow ? 'disabled' : ''}>Move to ${esc(next)}</button>
     </div>` : '<p class="muted">The largest base the company can rent.</p>'}
-    ${why('Why the base matters', `<p>${base.crews === 0 ? 'A home office holds no crews: a crew needs a yard to load from, store materials in and park a machine.' : `This base holds ${base.crews} crew${base.crews === 1 ? '' : 's'} and up to ${staffCap(biz)} staff.`} A bigger base is what lets the company run more sites at once.</p>`)}
+    ${why('Why the base matters', `<p>${base.crews === 0 ? 'A home office runs no crew on site: a crew needs a yard to load from, store materials in and park a machine.' : `This base runs ${base.crews} crew${base.crews === 1 ? '' : 's'} on site at once and holds up to ${staffCap(biz)} staff.`} A bigger base is what lets the company run more sites at once, and the staff cap rises with it. Every level is listed above with what it runs, what it holds, what it costs to set up and what it costs a month.</p>`)}
   </div>`;
 }
 
@@ -494,6 +516,61 @@ function logCard(S, biz) {
   if (!entries.length) return '';
   return `<div class="card"><h3>What happened</h3>
     ${entries.map(e => `<p class="muted">${esc(monthName(e.month))} ${esc(String(e.year))}: ${esc(e.text)}</p>`).join('')}
+  </div>`;
+}
+
+/* v498 LAND AND BUILDS. He opened his construction company and found only bidding, so the direct path lives here now:
+   land on offer at the market's own price, a kind of building to choose, and a build that runs on his crews. Tenders
+   stay as the second path, not the only one. One line per figure; the reasoning is behind the tap. */
+function landCard(S, biz) {
+  const dev = ensurePropertyDev(S);
+  const offers = districtLandOffers();
+  const myPlots = (dev.plots || []).filter(p => !(dev.projects || []).some(x => x.plotId === p.id && !x.done));
+  const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done);
+
+  /* One line per district: the name and the plot price, then its basis, its source, its date and the Buy button on the
+     second line, so nothing is clipped at 390px and the price is readable in one glance. */
+  const offerRows = offers.map(o => `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <span>${esc(o.short || o.place)}${o.cityName ? ` <span class="muted">· ${esc(o.cityName)}</span>` : ''}${o.premium ? ' <span class="muted">· premium single listing</span>' : ''}</span>
+        <span class="mono" style="white-space:nowrap"><strong>${esc(money(S, biz, o.price))}</strong></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="muted" style="font-size:11px;line-height:1.25">${esc(String(o.perPlotSqm))}/m² · ${esc(String(o.listings || 1))} listing${(o.listings || 1) === 1 ? '' : 's'} · ${esc(o.basis)} · ${esc(String(o.date || '').replace('undated, live ', 'live '))}</span>
+        <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}">Buy</button>
+      </div>
+    </div>`).join('');
+
+  const plotRows = myPlots.map(p => {
+    const district = p.district || null;
+    const kinds = BUILD_KINDS.map(k => {
+      const blocker = buildKindBlocker(district, k.id, p.floors);
+      if (blocker) return `<div class="muted" style="font-size:12px">${esc(k.label)}: ${esc(blocker)}</div>`;
+      const total = buildCostForKind(district, p.sizeSqm, p.floors, k.id);
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="muted" style="font-size:12px">${esc(k.label)} · build ${esc(money(S, biz, total))}</span>
+        <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">Build</button>
+      </div>`;
+    }).join('');
+    return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
+      <div><strong>${esc(district || (p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
+      <div style="margin-top:4px">${kinds}</div>
+    </div>`;
+  }).join('');
+
+  const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>`).join('');
+
+  const body = offers.length
+    ? offerRows
+    : '<p class="muted">No sourced district land price in this country yet, so no plot can be priced here.</p>';
+
+  return `<div class="card" id="cc-land">
+    <h3>Land and builds</h3>
+    ${runningRows}
+    ${plotRows}
+    <div style="margin-top:6px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND BY DISTRICT · ${esc(String(STANDARD_PLOT.sizeSqm))} M² PLOT, ${esc(String(STANDARD_PLOT.floors))} FLOORS</div>
+    ${body}
+    ${why('Where these prices come from', `<p>One land price per plot: the district's own asking price per plot m² times the plot, never multiplied by the floors. The plot size on offer here is ${esc(String(STANDARD_PLOT.sizeSqm))} m² and the build runs ${esc(String(STANDARD_PLOT.floors))} floors.</p><p>Every district row carries its own basis, source and date, and they are shown on the row. Prices marked asking are what sellers are asking, not what sold; a row with one listing is one listing, not a district price.</p><p>Smouha is two choices: its ordinary streets at 4,500 to 5,300 a plot m² across two listings, and one villa-street plot at 87,719. The villa street is a single premium listing and is never used as the district price.</p><p>Build costs are the sourced all-in Egyptian bands: economy 7,000-10,200, mid 8,200-11,500, super lux 9,500-13,500, offices 9,000-16,000 per gross m². Apartments and mixed use the mid residential band, offices and shops the office band. A mall has no dated Egyptian construction figure, so it refuses rather than borrow a number. Apartments are refused where land costs more per plot m² than flats repay at any floor count the game allows, which is Miami.</p>`)}
   </div>`;
 }
 
@@ -508,6 +585,7 @@ export function renderSiteTabHtml(S, biz) {
     ${projectionCard(S, biz)}
     ${exitCard(S, biz)}
     ${workCard(S, biz)}
+    ${landCard(S, biz)}
     ${tenderCard(S, biz)}
     ${crewCard(S, biz)}
     ${peopleCard(S, biz)}

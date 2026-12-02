@@ -89,24 +89,41 @@ export const PROPERTY_MARKET = {
         resalePricePerSqm: 38462, rentalYieldPct: 4.73,
         yieldOnNewBuildPct: 6.01, verifiedRent: true,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 22750 },
+        /* v498 commercial pairs, from the reviewer: Alexandria office and shop asking prices, Nov 2026 advert medians,
+           no institutional report behind them, so they are asking prices and the card says so. */
+        officeSalePerSqm: 42700, officeRentPerSqm: 206,
+        shopSalePerSqm: 90000, shopRentPerSqm: 571,
+        commercialSource: 'reviewer: Alexandria offices 42,700 sale / 206 rent per sqm and shops 90,000 sale, asking prices only; retail rent 571 per sqm per month is the area retail asking median, an individual shop ask and not a mall contract; Smouha retail rent 839',
+        landBasis: 'ASKING, two live listings only: Smouha villa district 87,719 per plot sqm and an agricultural-road plot at 4,500. 5,000 is the low listing, used as the city figure because there is no district median in free sources',
+        commercialCostBasis: 'PLACEHOLDER: 16,200 per sqm has no source. Labelled a placeholder on the card until a real commercial cost lands',
         source: 'reviewer: 19 Alexandria plot listings, new-build 30,300/sqm standard, Smouha 45,200; rent measured at 22,750'
       },
       new_cairo: {
-        landPricePerSqm: 25000, landRange: { low: 18500, high: 33500 }, newBuildPricePerSqm: 67600,
+        landPricePerSqm: 25000, landRange: { low: 25000, high: 33500 }, newBuildPricePerSqm: 67600,
         constructionCostPerSqm: 15000, constructionRange: { low: 12000, high: 18000 },
         constructionSource: 'reviewer: Egypt apartment construction 15,000 per sqm, band 12,000-18,000 (egy_cc), carried on the city because the sheet measures no city separately',
         resalePricePerSqm: null, rentalYieldPct: null, yieldOnNewBuildPct: null,
         /* the 25,000 land figure is the New Cairo one, and 67,600 is the Cairo/New Cairo new build; the rent is the
            Cairo-derived figure, unverified, and is carried here because the sheet measures no New Cairo rent */
         referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 }, verifiedRent: false,
+        officeSalePerSqm: 158100, officeRentPerSqm: 1200,
+        shopSalePerSqm: 140000, shopRentPerSqm: 1379,
+        commercialSource: 'reviewer: New Cairo offices 158,100 sale / 1,200 rent, Nov 2026 advert medians; shop sale 140,000 per sqm is the median of 2,923 listed shop units Aug 2026 (Togary 2026 says 180,000 at 200 m2, range 65,000-450,000), asking prices; retail rent 1,379 per sqm per month is the area retail asking median, an individual shop ask and not a mall contract',
+        landBasis: 'ASKING per plot sqm, Beit Al Watan by district Jan 2026: 25,000 to 33,500. 25,000 is the BOTTOM of that range, used as the city figure',
+        commercialCostBasis: 'PLACEHOLDER: 16,200 per sqm has no source. Labelled a placeholder on the card until a real commercial cost lands',
         source: 'reviewer: New Cairo plots at 25,000 per sqm land, Cairo/New Cairo new build 67,600; rent derived from Cairo, unverified'
       },
       cairo: {
-        landPricePerSqm: 25000, landRange: { low: 18500, high: 33500 }, newBuildPricePerSqm: 67600,
+        landPricePerSqm: 25000, landRange: { low: 25000, high: 33500 }, newBuildPricePerSqm: 67600,
         constructionCostPerSqm: 15000, constructionRange: { low: 12000, high: 18000 },
         constructionSource: 'reviewer: Egypt apartment construction 15,000 per sqm, band 12,000-18,000 (egy_cc), carried on the city because the sheet measures no city separately',
         resalePricePerSqm: 26667, rentalYieldPct: 7.99, yieldOnNewBuildPct: 3.15, verifiedRent: false,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 },
+        officeSalePerSqm: 158100, officeRentPerSqm: 1200,
+        shopSalePerSqm: 140000, shopRentPerSqm: 1017,
+        commercialSource: 'reviewer: New Cairo offices 158,100 sale / 1,200 rent, Nov 2026 advert medians; shop sale 140,000 per sqm median of 2,923 listed units Aug 2026, asking; retail rent 1,017 per sqm per month, area retail asking median, an individual shop ask and not a mall contract',
+        landBasis: 'ASKING per plot sqm, Cairo districts Aug 2025 flats column: Maadi 11,750; Nasr City 9,200; Heliopolis 9,050; Sheikh Zayed 14,250; 6 October 2,600; Obour 7,200; Zamalek 43,500; Mohandessin 10,800; New Cairo 9,650. The city figure is New Cairo at 9,650 until a district is chosen',
+        commercialCostBasis: 'PLACEHOLDER: 16,200 per sqm has no source. Labelled a placeholder on the card until a real commercial cost lands',
         source: 'reviewer: New Cairo plots and new-build 67,600/sqm, Nasr City resale 26,667; rent derived, unverified'
       }
     },

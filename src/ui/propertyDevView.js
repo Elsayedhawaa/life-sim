@@ -16,7 +16,7 @@ const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '�
 /* The one sentence that quotes a price for the plot the form currently describes. The form and the buy action both
    read it, so the number on screen is the number that will leave the account. */
 export function devQuoteText(S, market, sizeSqm, floors) {
-  const price = market ? plotPrice(market, sizeSqm, floors) : null;
+  const price = market ? plotPrice(market, sizeSqm) : null;
   const buildable = (sizeSqm * floors).toLocaleString('en-US');
   const held = market && market.held ? ' No sourced price after ' + market.heldAt + ', held at the ' + market.heldAt + ' figure.' : '';
   return 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' is ' + buildable +
@@ -32,7 +32,7 @@ export function renderDevelopSubtabHtml(S) {
   const form = dev.form || {};
   const size = Number(form.size) > 0 ? Number(form.size) : 600;
   const floors = Number(form.floors) > 0 ? Number(form.floors) : 5;
-  const land = market ? plotPrice(market, size, floors) : null;
+  const land = market ? plotPrice(market, size) : null;
   const build = market ? buildCostTotal(market, size, floors) : null;
   const construction = market ? constructionFor(market) : null;
 
@@ -48,7 +48,7 @@ export function renderDevelopSubtabHtml(S) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(city)}</h3>
         <p class="muted">Land is charged per buildable sqm, not per plot: the footprint is multiplied by the floors,
-          at ${money(S, landPricePerSqm(market))} a buildable sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
+          at ${money(S, landPricePerSqm(market))} a plot sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
@@ -104,8 +104,19 @@ export function renderDevelopSubtabHtml(S) {
     const floorText = u.floor === 1 ? 'ground floor' : 'floor ' + (u.floor ?? '—');
     if (u.commercial) {
       const kind = u.kind === 'office' ? 'Office' : 'Shop';
+      /* v498: a commercial unit with a sourced rent and sale is let and sold like any other unit; one without says so */
+      if (!(u.monthlyRent > 0) || !(u.salePrice > 0)) {
+        return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · no sourced rent or sale price, so it is not let or sold</span>
+        </div>`;
+      }
       return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${esc(u.kind)}: no sourced rent or sale price, so it is not let or sold</span>
+        <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${u.rented ? 'rented' : 'vacant'}</span>
+        <span class="muted">${money(S, u.monthlyRent)}/mo · sell ${money(S, u.salePrice)}</span>
+        <span style="display:flex;gap:6px">
+          <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented ? 'disabled' : ''}>Rent</button>
+          <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}">Sell</button>
+        </span>
       </div>`;
     }
     const status = u.rented ? 'rented' : 'vacant';
@@ -125,7 +136,7 @@ export function renderDevelopSubtabHtml(S) {
   return `
     <div class="card">
       <h3>Develop</h3>
-      <p class="muted">Buy land, build one apartment block at a time, then rent or sell the units. Land and prices are the sourced figures for ${esc(city)} in ${esc(S.year)}.</p>
+      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. Land and prices are the sourced figures for ${esc(city)} in ${esc(S.year)}.</p>
     </div>
     ${buy}${plotList}${buildingList}${unitList}
     ${!plots.length && !building.length && !units.length ? '<div class="card"><p class="muted">Nothing built yet. Buy a plot above to start.</p></div>' : ''}

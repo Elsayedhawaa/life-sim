@@ -12,7 +12,7 @@ import {
   reputationBand, TENDER_SCOPES, tenderRequirement, companyShortfall, recoveryOptions, companyRunway, companyValuation, ownerStake,
   sellAllGear, cutWages, closeCompany, gearSalePrice, lastResortTerms, takeLastResortLoan, coverCompanyShortfall, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
   ensureConstruction, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
-  crewFormBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
+  crewFormBlocker, siteCapacityBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
   materialsForProject, settleCompanyAccountMonth, supplierFor, staffCap
 } from '../src/systems/companyConstruction.js';
 import { getMarket, constructionFor } from '../src/data/propertyMarket.js';
@@ -37,8 +37,11 @@ function constructionCompany(S, name = 'Hawaa Contracting') {
 
 const S = fresh();
 const b = constructionCompany(S);
-assert.equal(siteBase(b).crews, 0, 'a home office holds no crews');
-assert.equal(crewFormBlocker(S, b).code, 'base', 'the refusal names the base first');
+assert.equal(siteBase(b).crews, 0, 'a home office runs no crew on site');
+/* v498: space limits how many crews can be ON SITE at once, never whether a crew can exist. A home-office company is
+   told it cannot put a crew on a site, not that it cannot have one. */
+assert.notEqual((crewFormBlocker(S, b) || {}).code, 'base', 'forming a crew is no longer refused for want of a base');
+assert.equal(siteCapacityBlocker(S, b).code, 'capacity', 'the site refusal names the base');
 
 /* The company account is its own book: money only crosses when the player moves it. */
 const cashBefore = S.money.cash;
@@ -66,7 +69,10 @@ assert.ok(accountBalance(b) < beforeHire, 'onboarding came out of the company ac
 assert.equal(crewFormBlocker(S, b), null, 'a base, people and gear make a crew possible');
 const crew = formCrew(S, b).crew;
 assert.equal(crew.workerIds.length, 3);
-assert.equal(crewFormBlocker(S, b).code, 'capacity', 'the workshop holds one crew and it is formed');
+/* v498: a second crew is refused for want of people, not for want of space, and the workshop can still run its one
+   crew on site. Space only stops another crew going ON SITE. */
+assert.equal(crewFormBlocker(S, b).code, 'staff', 'a second crew is refused for people, not for space');
+assert.equal(siteCapacityBlocker(S, b), null, 'the workshop can run its one crew on site');
 
 /* A plot built by the company: the instalments land in its account and materials come out of it. */
 const plot = buyPlot(S, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 }).plot;
@@ -89,7 +95,8 @@ assert.equal(crew.projectId, project.id);
 const plot2 = buyPlot(S, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 400, floors: 3 }).plot;
 const second = startProject(S, plot2.id, { unitTypeId: 'apartment', builder: { companyId: b.id } });
 assert.equal(second.ok, false);
-assert.match(second.msg, /no free crew/, 'the refusal says the company has no free crew');
+/* v498: the refusal names the base's one-crew limit first, which is the real reason the second site cannot start. */
+assert.match(second.msg, /on site at a time|no free crew/, 'the refusal says the workshop runs one crew at a time and it is already on a site');
 
 /* Run the build: each month the instalment is banked in the company account and materials leave it. */
 let guard = 0;
@@ -123,9 +130,20 @@ assert.ok(settled.arrears > 0, 'the shortfall is recorded');
 
 /* A company with no office refuses a site and says so, and a company that is not a construction company refuses too. */
 const officeLevel = b.enterprise.office;
+const premisesLabel = b.premises.label;
+/* v498: the premises label and the allowance are forced to agree on read. A stale save holding "Contractor yard"
+   with office still 1 is read at the yard's allowance, not the office's, so a player who paid for the space keeps it. */
+b.enterprise.office = 1;
+assert.equal(siteBase(b).level, officeLevel, 'the bigger of the label and the level wins');
+assert.equal(b.enterprise.office, officeLevel, 'the stored level is written back to agree with the label');
+assert.equal(b.premises.label, premisesLabel, 'and the label stays what the player rented');
+/* A real home office, both halves saying so, refuses a site and names the base. */
 b.enterprise.office = 0;
+b.premises.label = 'Home office';
+assert.equal(siteBase(b).crews, 0, 'a home office runs no crew on site');
 assert.equal(projectBlocker(S, b, plot2).code, 'base', 'a home office refuses a site and names the base');
 b.enterprise.office = officeLevel;
+b.premises.label = premisesLabel;
 const other = createBusiness(S, 'enterprise_food', 'Cafe Not Building', { mode: 'full_time' }).biz;
 assert.equal(projectBlocker(S, other, plot2).code, 'company');
 
