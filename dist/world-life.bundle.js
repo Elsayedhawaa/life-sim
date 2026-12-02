@@ -701,7 +701,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     ${u?`<div style="margin:4px 0">${u}</div>`:""}
     <p class="muted" style="margin:2px 0">Wages ${ke(e,o)} a month \xB7 rent given up ${ke(e,Ga(e,a))} \xB7 margin ${ke(e,Math.round(n.margin))}${n.wageExcess>0?` \xB7 ${ke(e,Math.round(n.wageExcess))} of wages above the margin`:""}</p>
     <details class="why"><summary class="muted">What the run costs and how short staff cuts sales</summary>
-      <p class="muted" style="margin:2px 0"><strong>Staff</strong> ${ke(e,o)} a month, one wage per role from a dated posting, moved from the posting's 2026 money to the year played on the game's wage index:</p>
+      <p class="muted" style="margin:2px 0"><strong>Staff</strong> ${ke(e,o)} a month, one wage per role from a dated posting, moved from the posting's 2026 money to the year played on the wage index:</p>
       ${bV(e,a,l)}
       <p class="muted" style="margin:2px 0"><strong>Rent given up</strong> ${ke(e,Ga(e,a))} a month, what the floor would earn let.</p>
       <p class="muted" style="margin:2px 0"><strong>Utilities</strong> no sourced figure for an Egyptian supermarket's power and water bill, so none is charged or shown. The sourced ${($r.preRentOperatingMargin*100).toFixed(2)}% operating margin is an operator's margin after its running costs, which I take to include utilities; the source does not itemise them.</p>
