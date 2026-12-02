@@ -15,6 +15,7 @@ import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } fr
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
 import { HIECS, GROWTH, POOL, COMPETING, CAPACITY } from '../data/supermarketDemand.js';
+import { districtFacts } from '../systems/districtFacts.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { sourcedWage, refusedWage } from '../data/supermarketWages.js';
 import { gearWorking, gearLine, replaceQuotes, serviceCost, gearShortKinds, gearFactorAfterService, SERVICE_SHARE } from '../systems/supermarketGear.js';
@@ -232,6 +233,24 @@ function demandFaceHtml(S, econ) {
     + (d.walkOutMonthly > 0 ? `<p style="margin:2px 0"><strong>At capacity:</strong> about ${money(S, Math.round(d.walkOutMonthly))} a month is walking out the door.</p>` : '')
     + (full < rentNow ? `<p style="margin:2px 0"><strong>Underwater:</strong> the district's demand leaves ${money(S, Math.round(full))} a month before rent against ${money(S, Math.round(rentNow))} of rent given up, even fully staffed.</p>` : '');
 }
+/* v527 — THE DISTRICT BEHIND A FLOOR, read by the land card and the shop card from one function (districtFacts), so the
+   four lines are the same numbers on both. One short line on the face, the sources behind a closed tap. */
+export function districtFactsHtml(S, district, floorSqm, tag) {
+  const f = districtFacts(S, district, floorSqm);
+  if (!f.ok) return `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}">${esc(f.refusal)}</p>`;
+  const d = f.demand;
+  const rentLine = f.shopRentPerSqm != null
+    ? `Shop rent here ${money(S, f.shopRentPerSqm)} a m² a month (${f.shopRent.city ? 'the city-wide shop rent for ' + esc(String(f.shopRent.place).replace(/ city pair$/, '').replace(/^./, c => c.toUpperCase())) + ', no figure for this district alone' : 'this district\'s own figure'}, ${esc(f.shopRent.date)}).`
+    : 'No sourced shop rent for this district.';
+  return `<p class="muted" style="margin:2px 0" data-district-facts="${esc(tag)}"><strong>${esc(f.district)}:</strong> <span data-df="people">${n0(f.people)}</span> people, <span data-df="spend">${n0(f.spendPerHead)}</span> a head a year on food, <span data-df="rival">${n0(f.rivalSqm)}</span> m² of rival supermarket, so a <span data-df="floor">${n0(f.floorSqm)}</span> m² floor wins <span data-df="share">${(f.share * 100).toFixed(1)}%</span>.</p>
+    <details class="why" data-panel="dist-${esc(tag)}"><summary class="muted">Where the district figures come from</summary>
+      <p class="muted" style="margin:2px 0"><strong>People</strong> ${n0(f.census)} at the census (${esc(d.row.unit)}; ${esc(d.popBasis)}), <a href="${esc(d.row.url)}" target="_blank" rel="noopener">source</a>, projected to ${esc(String(d.year))}: an estimate.</p>
+      <p class="muted" style="margin:2px 0"><strong>Spend a head</strong> ${esc(HIECS.edition)}, one national figure. No Cairo or Alexandria split of food spend, and no district one, is published in the open survey tables, so none is used and a district figure is refused.</p>
+      <p class="muted" style="margin:2px 0"><strong>Rivals</strong> ${esc(COMPETING.assumption)}</p>
+      <p class="muted" style="margin:2px 0"><strong>Share</strong> the floor's m² against the rivals' m². ${rentLine}</p>
+      <p class="muted" style="margin:2px 0"><strong>Wages</strong> one level for every district: no sourced pay gap between Cairo and Alexandria was found, so none is applied.</p>
+    </details>`;
+}
 function demandTapHtml(S, d) {
   if (!d || !d.ok) return `<p class="muted" style="margin:2px 0"><strong>Demand.</strong> Refused: ${esc((d && d.refusal) || 'no demand figure')}</p>`;
   return `<p class="muted" style="margin:2px 0"><strong>Demand.</strong> Takings are people near the floor, times food spend per head, times the supermarket pool, times the share this floor wins. The rent the floor pays is not in it.</p>
@@ -331,6 +350,7 @@ function supermarketRunBlock(S, u, biz) {
   return `<div style="padding:0 0 6px">
     <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up${runHealthyMonthly > runMonthly ? `, with the gear as it stands (up to ${money(S, runHealthyMonthly)} with all of it working)` : ''}.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
+    ${districtFactsHtml(S, unitDistrict(S, u), u.sizeSqm, 'shop-' + esc(u.id))}
     ${demandFaceHtml(S, run.econ)}
     ${next}
     ${holdBackHtml(S, u, biz)}
@@ -424,6 +444,7 @@ export function renderDevelopSubtabHtml(S) {
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
         <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²' + (d.cityFallback ? ' (' + esc(String(d.cityName)) + ' median)' : '')}</option>`; }).join('')}</select></label>
         <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
+        <div id="dev-district-facts">${districtFactsHtml(S, pickD.district, size, 'land')}</div>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
