@@ -92,7 +92,7 @@ function closedCard(S, biz) {
     <h3>${esc(biz.name)} is closed</h3>
     <p>${closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}.` : `Closed${biz.closedYear ? ` in ${esc(monthName(biz.closedMonth))} ${esc(String(biz.closedYear))}` : ''}.`}</p>
     ${closed ? `<p class="muted">Gear sold for ${esc(money(closed.gearSold))}; ${esc(money(closed.severancePaid))} of severance paid to the team; ${esc(money(closed.writtenOff))} written off as a loss.</p>` : ''}
-    ${line ? `<p class="muted">${esc(monthName(line.month))} ${esc(String(line.year))}: ${esc(line.text)}</p>` : ''}
+    ${line ? `<p class="muted">${esc(line.text)}</p>` : ''}
     <p class="muted">It does not trade: no staff, no account, no sites. The record keeps the closing line so the story is not lost.</p>
   </div>`;
 }
