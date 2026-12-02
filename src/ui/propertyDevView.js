@@ -146,15 +146,7 @@ export function renderDevelopSubtabHtml(S) {
           <button class="btn btn-primary btn-sm" data-action="dev-buy-plot">Buy plot</button>
         </div>
         <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm${construction.range ? ` (band ${money(S, construction.range.low)} to ${money(S, construction.range.high)})` : ''}, paid 10% on start and the rest in monthly instalments.</p>
-        ${(() => {
-          /* v498 — one source: the margin printed here is the one this plot's land, this grade of build and this city's
-             sale price produce, worked on the framework's own soft-cost and finance assumptions. */
-          const sm = market ? siteMargin({ district: null, sizeSqm: size, floors, country: S.country || 'egy', era: S.year, cityId: city }, market, floors, 'apartments') : null;
-          if (!sm) return '';
-          return sm.marginPct == null
-            ? `<p class="muted">Margin: cannot be worked out here, because ${esc(sm.reason)} for ${esc(city)}. No figure is shown rather than one from another base.</p>`
-            : `<p class="muted">Margin on these figures: <strong>${sm.marginPct}%</strong>. Land ${esc(money(S, sm.landPerPlotSqm))} a plot m² over ${sm.floors} floors is ${esc(money(S, sm.landPerBuildable))} a buildable m², build ${esc(money(S, sm.buildPerSqm))} a m², sale ${esc(money(S, sm.salePerSqm))} a m² on the city new-build index; soft costs ${esc(money(S, sm.soft))} and finance ${esc(money(S, sm.finance))} a m² come off on top, on the framework's assumptions.</p>`;
-        })()}
+        <p class="muted">Margin: not shown on a city-wide plot. The city figure is a compound new-build average (${esc(money(S, market.newBuildPricePerSqm))} a m² here) and the land is a plot price (${esc(money(S, landPricePerSqm(market)))} a plot m²): two different products, and a margin made by pairing them is not a real one. Pick the district below and its own land row is paired with its own street sale.</p>
       </div>`;
   } else {
     buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No sourced prices for ${esc(getCountry(S.country).name)} in ${esc(S.year)}, so a project cannot be priced here.</p></div>`;
