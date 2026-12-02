@@ -43,9 +43,10 @@ export function buildCostTotal(market, sizeSqm, floors) {
 export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   ensurePropertyDev(S);
   const market = getMarket(country, era, city);
-  if (!market) return { ok: false, msg: 'No sourced property figures for that country and era yet.' };
+  if (!market) return { ok: false, msg: 'No land price for this city yet: this country and era has no sourced property figures.' };
   if (!(sizeSqm > 0) || !(floors > 0)) return { ok: false, msg: 'Give the plot a size and at least one floor.' };
   const cost = plotPrice(market, sizeSqm, floors);
+  if (cost == null) return { ok: false, msg: 'No land price for this city yet.' };
   if (S.money.cash < cost) return { ok: false, msg: 'Not enough cash for that plot.' };
   const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} floors`, 'cash', { category: 'housing' });
   if (!paid.ok) return paid;

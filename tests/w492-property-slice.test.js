@@ -46,6 +46,41 @@ assert.equal(propertyDevSummary(S).units, 15, 'a sold unit leaves the portfolio'
 const S2 = fresh();
 const noMarket = buyPlot(S2, { country: 'uk', era: 2010, city: 'london', sizeSqm: 400, floors: 4 });
 assert.equal(noMarket.ok, false, 'uk 2010 has no sourced market, so the buy is refused rather than priced');
+/* a market with no land price refuses readably instead of failing on a missing number */
+for (const [country, era, city] of [['usa', 2026, null], ['jpn', 2026, null], ['ind', 2026, null], ['gbr', 2010, 'london'], ['jpn', 1999, 'tokyo']]) {
+  const Sx = fresh();
+  const r = buyPlot(Sx, { country, era, city, sizeSqm: 400, floors: 3 });
+  assert.equal(r.ok, false, country + ' ' + era + ' refuses without a land price');
+  assert.ok(/land price/i.test(r.msg), country + ' ' + era + ' says the land price is missing: ' + r.msg);
+}
+/* the reviewer's case: 1,000 sqm plot, five floors, Alexandria, 27 units at 0.82 */
+{
+  const S4 = fresh();
+  const b4 = buyPlot(S4, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 1000, floors: 5 });
+  assert.ok(b4.ok, b4.msg);
+  assert.ok(startProject(S4, b4.plot.id, { unitTypeId: 'apartment' }).ok);
+  const p4 = S4.propertyDev.projects[0];
+  assert.equal(p4.buildArea, 5000);
+  assert.equal(p4.sellableArea, 4100);
+  assert.equal(p4.unitsPlanned, 27, '5,000 sqm gross at 0.82 gives 27 units of 150 sqm, not 33');
+}
+/* the reviewer's stall case: 40,000,000 cash against a 45,000,000 build */
+{
+  const S5 = fresh();
+  const b5 = buyPlot(S5, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
+  assert.ok(b5.ok, b5.msg);
+  assert.ok(startProject(S5, b5.plot.id, { unitTypeId: 'apartment' }).ok);
+  S5.money.cash = 40000000;
+  let stalledSeen = null;
+  for (let m = 0; m < 20 && !S5.propertyDev.projects[0].done; m++) {
+    advancePropertyDevelopment(S5);
+    const st = S5.propertyDev.projects[0].stalled;
+    if (st && !stalledSeen) stalledSeen = st;
+  }
+  assert.ok(stalledSeen, 'a 40M cash build shows a stall rather than freezing');
+  assert.ok(stalledSeen.amountDue > 0 && stalledSeen.shortfall > 0, 'the stall carries the amount due and the shortfall');
+  assert.ok(!S5.propertyDev.projects[0].done, 'and the build has not silently finished');
+}
 /* a shortfall stalls the build visibly instead of skipping the month in silence */
 const S3 = fresh();
 const b3 = buyPlot(S3, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
