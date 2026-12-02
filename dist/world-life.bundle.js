@@ -673,10 +673,10 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     </details>`;return`<div style="margin:4px 0">
     <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${y}</span>${l?`<button class="btn btn-sm" data-action="dev-sco-super" data-id="${ue(a.id)}">Add a lane</button>`:""}</div>
     ${f}
-  </div>`}function oV(e,a,t){if((a.country||e.country)!=="egy")return"";let r=kF;return`<div style="margin:4px 0"><div>Spoilage: fresh departments throw away 2-12% of their sales in US benchmarks, already inside your margin; no stock lever <span class="muted">(modelled)</span></div>
+  </div>`}function oV(e,a,t){if((a.country||e.country)!=="egy")return"";let r=kF;return`<div style="margin:4px 0"><div>Spoilage: fresh departments throw away 2-12% of their sales in US benchmarks; the audited margin is after costs and does not break spoilage out; no stock lever <span class="muted">(modelled)</span></div>
     <details class="why"><summary>Why there is no stock lever</summary>
       <p class="muted" style="margin:2px 0">${r.rows.map(n=>`${ue(n.label)}: ${n.low}-${n.high}% of its sales`).join("<br>")}</p>
-      <p class="muted" style="margin:2px 0">${ue(r.source)}. US figures; none for Egypt was found. ${ue(r.contrast)}. They sit inside the audited ${(Ur.preRentOperatingMargin*100).toFixed(2)}% margin, so no money moves here.</p>
+      <p class="muted" style="margin:2px 0">${ue(r.source)}. US figures; none for Egypt was found. ${ue(r.contrast)}. The audited ${(Ur.preRentOperatingMargin*100).toFixed(2)}% margin is after the operator's costs and its report does not break spoilage out, so no money moves here.</p>
       <p class="muted" style="margin:2px 0">Refused, no source: ${r.refused.map(ue).join(" ")}</p>
     </details></div>`}function nV(e,a,t){let r=nt(t),o=Pi(t),n=uo({rentMonthly:it(e,a),floorSqm:a.sizeSqm,wageBillMonthly:o,tradingShare:r.tradingShare}),i=Math.round(n.afterWages),l={};for(let b of Array.isArray(t.staff)?t.staff:[]){let w=String(b.role||"staff");l[w]=l[w]||{count:0,wage:Number(b.wageLocal)||0,names:[]},l[w].count+=1,l[w].wage=Number(b.wageLocal)||l[w].wage,l[w].names.push(b.name)}let c=Object.keys(l).map(b=>{let w=l[b];return`<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">
       <span>${ue(b)} \xB7 ${w.count} on the rota \xB7 ${xe(e,w.wage).replace(/\s+[A-Z]{3}$/,"")}/mo</span>

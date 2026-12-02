@@ -123,10 +123,10 @@ function spoilageBlock(S, u, biz) {
   if ((u.country || S.country) !== 'egy') return '';
   const B = SPOILAGE_BENCH;
   const rows = B.rows.map(r => `${esc(r.label)}: ${r.low}-${r.high}% of its sales`).join('<br>');
-  return `<div style="margin:4px 0"><div>Spoilage: fresh departments throw away 2-12% of their sales in US benchmarks, already inside your margin; no stock lever <span class="muted">(modelled)</span></div>
+  return `<div style="margin:4px 0"><div>Spoilage: fresh departments throw away 2-12% of their sales in US benchmarks; the audited margin is after costs and does not break spoilage out; no stock lever <span class="muted">(modelled)</span></div>
     <details class="why"><summary>Why there is no stock lever</summary>
       <p class="muted" style="margin:2px 0">${rows}</p>
-      <p class="muted" style="margin:2px 0">${esc(B.source)}. US figures; none for Egypt was found. ${esc(B.contrast)}. They sit inside the audited ${(SUPERMARKET_TRADING.preRentOperatingMargin * 100).toFixed(2)}% margin, so no money moves here.</p>
+      <p class="muted" style="margin:2px 0">${esc(B.source)}. US figures; none for Egypt was found. ${esc(B.contrast)}. The audited ${(SUPERMARKET_TRADING.preRentOperatingMargin * 100).toFixed(2)}% margin is after the operator's costs and its report does not break spoilage out, so no money moves here.</p>
       <p class="muted" style="margin:2px 0">Refused, no source: ${B.refused.map(esc).join(' ')}</p>
     </details></div>`;
 }
