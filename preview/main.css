@@ -1,0 +1,3609 @@
+/* ============================================================================
+   World Life — Anthropic-Caliber Editorial & Architectural Precision UI
+   Warm archival parchment, hairline drafting geometry, soft multi-layer depth,
+   tabular numerals, 4D Manifold HUD, and Sheet A-101 Architectural Workstation.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Bebas Neue';
+  src: url('../fonts/BebasNeue-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Sans';
+  src: url('../fonts/DMSans-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../fonts/JetBrainsMono-Variable.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --bg-canvas: #F3EFE6;
+  --bg-card: #FFFEFA;
+  --bg-subtle: #ECE5D7;
+  --bg-accent-warm: #FAF4EA;
+
+  --ink-main: #141413;
+  --ink-secondary: #524C43;
+  /* v2.16 W3 — --ink-muted darkened #7D7569 -> #6B6257: the old value
+     measured 3.96-4.17:1 as muted text on canvas / era card / the
+     lock-reason chip (needs 4.5:1); #6B6257 measures >= 4.59:1 on
+     every light background it sits on, worst the 1970s era canvas. */
+  --ink-muted: #6B6257;
+
+  --line-soft: rgba(20, 20, 19, 0.09);
+  --line-strong: rgba(20, 20, 19, 0.17);
+  --line-ink: #1C1917;
+
+  /* v2.16 W3 — --brand-terracotta darkened #C84B31 -> #BC4630: as
+     TEXT (the scene kicker, the only terracotta text in light mode)
+     the old value measured 4.22:1 on the scene card (needs 4.5:1);
+     #BC4630 measures 4.69:1 there, and white button text on it
+     improves 4.66:1 -> 5.18:1. The dark theme redefines this var
+     separately (W1) and is untouched. */
+  --brand-terracotta: #BC4630;
+  --brand-terracotta-dark: #A63820;
+  --brand-navy: #1D3557;
+  --brand-emerald: #186A47;
+  /* v2.16 W3 — --brand-gold darkened #A97115 -> #8A5C0E: the old value
+     measured 3.31-4.11:1 as gold notice/stamp/pill text on card, era
+     card, subtle and stamp backgrounds (needs 4.5:1); #8A5C0E measures
+     >= 4.63:1 on every light background it sits on. */
+  --brand-gold: #8A5C0E;
+  --brand-crimson: #B42318;
+
+  --shadow-card: 0 1px 2px rgba(20, 20, 19, 0.04), 0 8px 24px -8px rgba(20, 20, 19, 0.06);
+  --shadow-elevated: 0 2px 4px rgba(20, 20, 19, 0.05), 0 14px 34px -10px rgba(20, 20, 19, 0.10);
+  --shadow-btn: 0 1px 2px rgba(20, 20, 19, 0.06);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --font-editorial: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Charter, Georgia, serif;
+
+  /* v2.16 W1 — chart colours. The SVG charts (Finance, property market,
+     life trajectory) read these vars through inline style="stroke:var(...)"
+     so they redraw in the active theme's colours on re-render. Dark
+     values live in the dark-theme block at the end of this file. */
+  --bg-chart: #FAF7F0;
+  --chart-green: #186A47;
+  --chart-navy: #1D3557;
+  /* v2.16 W1 — chart series colours darkened from the brand values so
+     their labels pass 4.5:1 on the chart background: terracotta #C84B31
+     (4.36) -> #A63820 (6.12); gold uses W3's darkened --brand-gold
+     #8A5C0E (5.43 on the chart background, was 3.88 at #A97115). */
+  --chart-terracotta: #A63820;
+  --chart-gold: #8A5C0E;
+  --chart-grid: rgba(20, 20, 19, 0.25);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(rgba(20, 20, 19, 0.035) 1px, transparent 0);
+  background-size: 22px 22px;
+  color: var(--ink-main);
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 15px;
+  line-height: 1.52;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  padding-bottom: 148px;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.text-good { color: var(--brand-emerald) !important; }
+.text-bad  { color: var(--brand-crimson) !important; }
+.text-gold { color: var(--brand-gold) !important; }
+.muted     { color: var(--ink-secondary); font-size: 0.86rem; }
+
+.wl-icon {
+  vertical-align: -3px;
+  flex-shrink: 0;
+}
+
+/* ---------- STUDIO WORKSPACE SHELL ---------- */
+.app-shell {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 16px 18px 28px;
+}
+
+/* ---------- PINNED CHARACTER & 4D MANIFOLD HUD ---------- */
+.hud-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-elevated);
+  margin-bottom: 14px;
+}
+
+.hud-top {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.hud-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hud-identity-text h1 {
+  font-family: var(--font-editorial);
+  font-size: 1.42rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.18;
+}
+
+.hud-subline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+}
+
+.hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line-strong);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.hud-4d-box {
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: #FAF6EE;
+}
+
+.hud-wealth-box {
+  text-align: right;
+  flex-shrink: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--line-soft);
+}
+
+.hud-wealth-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.hud-wealth-val {
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.hud-vitals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.vital-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vital-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.vital-track {
+  position: relative;
+  height: 7px;
+  background: var(--bg-subtle);
+  border-radius: 99px;
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+/* v366 — a hairline at the midpoint. Four bars floating with no shared
+   reference read as decoration; with a 50% tick a 55% bar plainly sits just
+   past halfway. It marks the middle of the scale, never a target: nothing in
+   the game says 50% is good. */
+.vital-track::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(20, 20, 19, 0.22);
+  pointer-events: none;
+}
+#app[data-theme="dark"] .vital-track::after { background: rgba(255, 255, 255, 0.22); }
+
+.vital-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Habit feedback: the bar(s) a habit just moved pulse briefly, so the
+   player sees WHICH stat changed, not only that something did. */
+@keyframes vitalFlashPulse {
+  0% { transform: scale(1); filter: brightness(1); }
+  35% { transform: scale(1.035); filter: brightness(1.45); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+.vital-flash {
+  animation: vitalFlashPulse 0.9s ease-out 2;
+  border-radius: 6px;
+}
+.vital-flash .vital-fill {
+  animation: vitalFlashPulse 0.9s ease-out 2;
+}
+
+/* ---------- NAVIGATION TABS (7 STUDIO PILLARS) ---------- */
+.nav-tabs {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.nav-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: all 0.14s ease;
+  position: relative;
+}
+
+.nav-tab-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-main);
+  border-color: rgba(20, 20, 19, 0.3);
+}
+
+.nav-tab-btn.active {
+  background: var(--ink-main);
+  border-color: var(--ink-main);
+  color: #FFFEFA;
+  box-shadow: 0 4px 12px rgba(20, 20, 19, 0.16);
+}
+
+.tab-badge {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  background: var(--brand-terracotta);
+  color: #FFF;
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 99px;
+}
+
+/* ---------- CARDS & SECTIONS ---------- */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-card);
+}
+
+.card-elevated {
+  border: 1px solid rgba(20, 20, 19, 0.24);
+  box-shadow: var(--shadow-elevated);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+
+.section-head h2, .section-head h3 {
+  font-family: var(--font-editorial);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- ACTIVE DECISION / SCENE CARD ---------- */
+.scene-card {
+  background: linear-gradient(180deg, #FFFDF9 0%, #FAF3E6 100%);
+  border: 1.5px solid var(--brand-terracotta);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 12px 32px -10px rgba(200, 75, 49, 0.18);
+}
+
+.scene-kicker {
+  font-size: 0.71rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--brand-terracotta);
+  margin-bottom: 6px;
+}
+
+.scene-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.scene-header h2 {
+  font-family: var(--font-editorial);
+  font-size: 1.32rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.24;
+}
+
+.scene-body {
+  font-family: var(--font-editorial);
+  font-size: 1.01rem;
+  color: var(--ink-main);
+  line-height: 1.66;
+  margin-bottom: 15px;
+}
+
+.scene-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice-btn {
+  width: 100%;
+  text-align: left;
+  padding: 12px 15px;
+  background: var(--bg-card);
+  border: 1px solid rgba(20, 20, 19, 0.24);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-main);
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: all 0.14s ease;
+}
+
+.choice-btn:hover:not(:disabled) {
+  background: #FDF6EE;
+  border-color: var(--brand-terracotta);
+  transform: translateX(2px);
+}
+
+.choice-btn:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  border-color: var(--line-strong);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+/* v2.12 Worker 3 — visible inline reason next to a disabled button.
+   Plain words, always on screen (never a tooltip): why the button cannot
+   be pressed and what would make it pressable. */
+.lock-reason {
+  display: inline-block;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #6a2a22;
+  font-weight: 500;
+  background: #FDF3F2;
+  border: 1px solid #E8CFCB;
+  border-radius: 6px;
+  padding: 3px 8px;
+  margin-left: 6px;
+  vertical-align: middle;
+  max-width: 340px;
+}
+
+/* ---------- STUDIO BUTTONS ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(20, 20, 19, 0.22);
+  background: var(--bg-card);
+  color: var(--ink-main);
+  font-family: inherit;
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: all 0.12s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: rgba(20, 20, 19, 0.36);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* W359 DISABLED CONTRAST (design call, mine, unsourced): a disabled
+   button used to be its own colours at 42% opacity, which on a phone put
+   the label under ~2.5:1 in Light and made the Medicine Cabinet's
+   "Treat (Private)" label read as a smudge. A disabled button now keeps
+   full-opacity ink on a muted warm-grey fill: the words stay readable,
+   the fill and the missing shadow say "not pressable", and the
+   .lock-reason chip beside it still says why. Same rule in Dark. */
+.btn:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  box-shadow: none;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  border-color: var(--line-strong);
+  border-style: dashed;
+}
+
+.btn-primary {
+  background: var(--brand-terracotta);
+  border-color: var(--brand-terracotta-dark);
+  color: #FFFFFF;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--brand-terracotta-dark);
+  color: #FFFFFF;
+}
+
+.btn-navy {
+  background: var(--brand-navy);
+  border-color: #142640;
+  color: #FFFFFF;
+}
+.btn-navy:hover:not(:disabled) {
+  background: #152842;
+  color: #FFFFFF;
+}
+/* v447 (design call, mine): a navy button that is disabled is the option already chosen (current car cover, finished upgrade, built room), not a locked one.
+   Dark already drew it solid navy; Light drew it pale and dashed like a locked button, so the current insurance tier looked unavailable. Same look in both themes now. */
+.btn-navy:disabled {
+  background: var(--brand-navy);
+  border-color: #142640;
+  border-style: solid;
+  color: #FFFFFF;
+  cursor: default;
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 0.77rem;
+}
+
+/* ---------- ARCHITECTURAL WORKSTATION TOOLBAR ---------- */
+.arch-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 11px;
+  background: #F6F2E9;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.arch-toolbar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.arch-toolbar-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: var(--ink-muted);
+  margin-right: 4px;
+}
+
+/* ---------- TIMELINE JOURNAL ---------- */
+.journal-year-group {
+  margin-top: 12px;
+}
+.journal-year-group:first-child {
+  margin-top: 0;
+}
+
+.journal-year-head {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--brand-navy);
+  background: var(--bg-subtle);
+  padding: 3px 10px;
+  border-radius: 6px;
+  margin-bottom: 6px;
+  display: inline-block;
+}
+
+.journal-entry {
+  padding: 8px 11px;
+  border-left: 2.5px solid var(--line-strong);
+  margin-left: 6px;
+  margin-bottom: 6px;
+  font-size: 0.91rem;
+}
+
+.journal-entry.cat-milestone {
+  border-left-color: var(--brand-gold);
+  background: #FCF8EE;
+  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+}
+.journal-entry.cat-relationship { border-left-color: var(--brand-terracotta); }
+.journal-entry.cat-visa         { border-left-color: var(--brand-navy); }
+.journal-entry.cat-money        { border-left-color: var(--brand-emerald); }
+.journal-entry.cat-world {
+  border-left-color: #6B7280;
+  font-style: italic;
+  color: var(--ink-secondary);
+}
+
+/* ---------- PEOPLE / NPC CARDS ---------- */
+/* v452: the People rows stand on the page canvas instead of inside one big card, so each person
+   reads as their own card. Design call (mine), disclosed in the report. */
+.people-life {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.people-life > .section-head {
+  padding: 0 2px;
+}
+.npc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: 12px;
+}
+
+.npc-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 14px 15px;
+  box-shadow: var(--shadow-card);
+}
+
+.npc-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.npc-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.npc-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.npc-name {
+  font-weight: 800;
+  font-size: 0.96rem;
+}
+
+.npc-role-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+}
+
+.npc-quote {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  font-style: italic;
+  color: var(--ink-secondary);
+  background: #F8F4EC;
+  border-left: 2px solid var(--brand-terracotta);
+  padding: 6px 10px;
+  border-radius: 0 6px 6px 0;
+}
+
+.npc-meters {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.npc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+/* ---------- TACTILE DOCUMENTS ---------- */
+.doc-passport {
+  display: flex;
+  background: #FCF9F0;
+  border: 1.5px solid rgba(20, 20, 19, 0.28);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 12px;
+}
+
+.doc-passport-spine {
+  width: 44px;
+  color: #F4D58D;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 4px;
+  font-weight: 800;
+}
+
+.doc-passport-crest { font-size: 1.2rem; }
+.doc-passport-code { font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; letter-spacing: 0.08em; }
+
+.doc-passport-body {
+  flex: 1;
+  padding: 12px 14px;
+}
+
+.doc-passport-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.doc-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--ink-muted);
+}
+
+.doc-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.doc-stamp {
+  padding: 3px 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  transform: rotate(-2deg);
+}
+.doc-stamp-good { color: var(--brand-emerald); background: #EAF6F0; }
+.doc-stamp-warn { color: var(--brand-gold); background: #FEF7E6; }
+.doc-stamp-bad  { color: var(--brand-crimson); background: #FDECEB; }
+/* v493: the licence is a light-paper document in both themes, so its stamp takes fixed ink instead of the theme
+   stamp colours (those are tuned for dark panels and wash out to pale-on-pale on cream). */
+.licence-card .doc-stamp-good, #app[data-theme="dark"] .licence-card .doc-stamp-good { color: #1B6B45; background: #E3F1E8; }
+.licence-card .doc-stamp-warn, #app[data-theme="dark"] .licence-card .doc-stamp-warn { color: #8A5A00; background: #FBF0D9; }
+.licence-card .doc-stamp-bad,  #app[data-theme="dark"] .licence-card .doc-stamp-bad  { color: #B42318; background: #FBE4E2; }
+
+.doc-passport-grid {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.doc-fields {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 12px;
+  flex: 1;
+}
+
+.doc-fields span {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.doc-fields strong { font-size: 0.8rem; }
+
+.doc-dual-bar {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brand-navy);
+}
+
+.doc-contract {
+  background: #FFFDF7;
+  border: 2px double var(--brand-gold);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.doc-contract-header {
+  text-align: center;
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+.doc-contract-parties {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.98rem;
+  margin-bottom: 10px;
+}
+
+.doc-contract-terms {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 12px;
+  font-size: 0.82rem;
+}
+.doc-contract-terms span {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.doc-slip {
+  background: #FAF8F3;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.doc-slip-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: var(--ink-muted);
+  border-bottom: 1px dashed var(--line-strong);
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+}
+
+.doc-slip-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  font-size: 0.85rem;
+}
+.doc-slip-row.muted-row {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.doc-slip-total {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1.5px solid var(--line-ink);
+  margin-top: 6px;
+  padding-top: 6px;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+/* ---------- DATA LIST ROWS ---------- */
+.item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.item-row:last-child { border-bottom: none; }
+
+.item-row-main strong {
+  display: block;
+  font-size: 0.91rem;
+}
+.item-row-main span {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+/* ---------- TOAST FEEDBACK ---------- */
+.toast-banner {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink-main);
+  color: #FFFDF9;
+  padding: 9px 16px;
+  border-radius: 16px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.35;
+  max-width: min(92vw, 420px);
+  width: max-content;
+  text-align: center;
+  pointer-events: none;
+  z-index: 900;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+/* ---------- PINNED BOTTOM ACTION DOCK ---------- */
+.bottom-dock {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  /* v2.33: frosted-glass background blur removed from the always-on-screen
+     dock. On iOS Safari a fixed blurred background forces a re-blur of
+     everything behind it on every scroll frame (the modal backdrop blur was
+     removed earlier for the same reason). A near-opaque background keeps
+     the same look without the per-frame blur. (GAME DESIGN (mine,
+     unsourced) v2.33: 0.92 -> 0.98 opacity, no frosted glass.) */
+  /* v364: 0.98 -> fully opaque. The skip receipt added a second line of small
+     text to the dock, and at 0.98 the card behind it bled through under that
+     line and made it hard to read. Opaque is also cheaper on iOS than any
+     alpha layer. Same reasoning as the v2.33 blur removal above. */
+  background: #F3EFE6;
+  border-top: 1px solid var(--line-strong);
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  z-index: 500;
+}
+
+/* v364 — skip receipt: one line above the dock buttons saying how far the
+   last Skip ahead went. Slim, secondary ink, no accent fill, so it never
+   competes with the two buttons under it. */
+.skip-receipt {
+  max-width: 1040px;
+  margin: 0 auto 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: var(--ink-secondary);
+}
+.skip-receipt .sr-arrow { display: inline-flex; color: var(--brand-terracotta); }
+.skip-receipt .sr-span { font-weight: 800; color: var(--ink-main); }
+.skip-receipt .sr-stop::before { content: "·"; margin-right: 6px; opacity: 0.55; }
+.skip-receipt .sr-pacing {
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+#app[data-theme="dark"] .skip-receipt { color: #B9AF9F; }
+#app[data-theme="dark"] .skip-receipt .sr-span { color: #F1E9DA; }
+#app[data-theme="dark"] .skip-receipt .sr-pacing { border-color: #4A4438; color: #D8CDB9; }
+
+/* v364 — the paper's foot button */
+.gz-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.gz-foot-btn { width: 100%; justify-content: center; }
+#app[data-theme="dark"] .gz-foot-btn { background: #2A251E; border-color: #4A4438; color: #F1E9DA; }
+
+.bottom-dock-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.advance-main-btn {
+  flex: 1;
+  padding: 13px 18px;
+  font-size: 0.98rem;
+  font-weight: 800;
+  background: var(--brand-terracotta);
+  color: #FFF;
+  border: 1px solid var(--brand-terracotta-dark);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 14px rgba(200, 75, 49, 0.26);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.14s ease;
+}
+.advance-main-btn:hover:not(:disabled) {
+  background: var(--brand-terracotta-dark);
+}
+.advance-main-btn:disabled {
+  background: #7A7268; /* W359: #A8A096 left white text at 2.3:1 */
+  border-color: #7A7268;
+  color: #FFF;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ---------- NEW LIFE WIZARD MODAL ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 20, 19, 0.66);
+  /* no backdrop-filter: blurring the whole game behind a scrolling form is a
+     known cause of frozen touch input and select pickers on iOS Safari */
+  overscroll-behavior: contain;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 800;
+}
+
+.modal-sheet {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 22px;
+}
+html.nl-open, html.nl-open body { overflow: hidden; }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.form-field.full { grid-column: 1 / -1; }
+.form-field label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-secondary);
+}
+.form-field input, .form-field select {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: #FFF;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--ink-main);
+}
+
+/* ---------- SUB-TAB BAR & CATALOG FILTERS ---------- */
+/* v366 — the sub-tab row is a paper tab strip, not a panel of buttons.
+   It used to be a cream box holding six boxed pills that wrapped onto two
+   rows on a phone and read as flat buttons under the painted tiles. Now: no
+   panel, one hairline baseline, tabs that scroll sideways in a single row and
+   an underline for the one you are on. The era themes keep their accent on
+   that underline instead of filling the tab. */
+.subtab-bar {
+  position: relative; /* v366: so the active tab's offsetLeft is measured inside the strip */
+  display: flex;
+  /* v366: wrap, not sideways scroll. Lifestyle has six long labels that cannot
+     fit one 390px row; scrolling hid the first two behind the active one and cut
+     a label mid-word at the edge. Two rows show every tab. */
+  flex-wrap: wrap;
+  /* v367 — the baseline is drawn by the tabs themselves, not by the bar. A bar
+     that wraps needs one rule per row, otherwise the single bar border sits far
+     below row one and the active tab's underline floats mid-block, which read as
+     a stray divider and made the row look like a table of contents. With the
+     tabs owning the rule, each row closes properly and the active tab's segment
+     is the accent. */
+  /* v367 — two ruled columns instead of ragged wrapped lines. Every row then
+     closes with a rule that runs the full width, so the strip reads as an index
+     of sections rather than a list of headings, and a three-tab tab gets a
+     full-width last row instead of a stub. */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  margin-bottom: 14px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.subtab-bar::-webkit-scrollbar { display: none; }
+
+.subtab-pill {
+  padding: 8px 10px;
+  border-radius: 0;
+  border: 0;
+  /* v367 — every tab carries the hairline, so the rule runs unbroken across a
+     row and closes under the last tab of it. */
+  border-bottom: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.79rem;
+  font-weight: 700;
+  white-space: normal; /* a long label wraps inside its cell instead of overflowing */
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+/* An odd last tab takes the whole row, so no row ends with a half rule. */
+.subtab-pill:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+.subtab-pill:hover {
+  background: transparent;
+  color: var(--ink-main);
+}
+
+.subtab-pill.active {
+  background: transparent;
+  border-color: transparent;
+  /* v367 — the current section is the one interactive accent in the app, in
+     every era. The era accent was ink for the modern era, so the underline read
+     as a divider rather than as "you are here". */
+  border-bottom: 2px solid var(--brand-terracotta, #C84B31);
+  padding-bottom: 7px; /* 1px less, so the 2px rule does not push the row down */
+  color: var(--ink-main);
+  box-shadow: none;
+}
+
+.catalog-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 9px 11px;
+  background: #F8F4EC;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
+/* v407: min-width:0 + max-width:100% let a select shrink below its longest
+   option's text inside the wrapping filter bar. Without this the compounds
+   Unit Type select held a 394px min-content width and pushed the document
+   to 441px on a 390px phone. */
+.filter-input, .filter-select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: var(--ink-main);
+}
+
+.filter-input {
+  flex: 1;
+  min-width: 160px;
+}
+
+/* ---------- 3D ARCHITECTURAL STAGE & PROPERTY ARCHETYPES ---------- */
+.vis3d-home-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+
+/* Multi-floor sheet grid: its inline style asks for 430px minimum tracks,
+   which is wider than a phone screen, so the right-hand plan was cut off
+   and the page gained a sideways scroll. On narrow screens the track may
+   shrink to the full container width instead. */
+.vis3d-home-wrap > div[style*="minmax(430px"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)) !important;
+}
+
+.shape-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.shape-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 8px 5px;
+  background: #FAF7F0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-main);
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.shape-card:hover {
+  border-color: var(--brand-navy);
+  background: #FFF;
+}
+
+.shape-card.active {
+  background: #FDF4EC;
+  border-color: var(--brand-terracotta);
+  box-shadow: 0 0 0 1px var(--brand-terracotta);
+}
+
+/* ---------- EDITORIAL WATERCOLOR & INK BANNERS ---------- */
+.editorial-banner {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-card);
+  background: var(--bg-subtle);
+}
+
+.editorial-banner img {
+  display: block;
+  width: 100%;
+  height: 148px;
+  object-fit: cover;
+  object-position: center 45%;
+}
+
+.editorial-banner-caption {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  /* v2.34: frosted-glass blur removed - the last blurred element in the
+     stylesheet. Every blurred surface on iOS Safari costs a re-blur of
+     what is behind it on scroll; a near-opaque pill reads the same.
+     (GAME DESIGN (mine, unsourced) v2.34: 0.92 -> 0.95 opacity.) */
+  background: rgba(255, 254, 250, 0.95);
+  border: 1px solid var(--line-strong);
+  border-radius: 99px;
+  padding: 3px 11px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-main);
+}
+
+.color-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.color-swatch-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  border: 1.5px solid rgba(20, 20, 19, 0.4);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.color-swatch-btn.active {
+  transform: scale(1.2);
+  box-shadow: 0 0 0 2px #FFF, 0 0 0 3.5px var(--brand-terracotta);
+}
+
+@media (max-width: 780px) {
+  .passport-spread {
+    grid-template-columns: 1fr !important;
+  }
+  .hud-top {
+    grid-template-columns: 1fr;
+  }
+  .hud-wealth-box {
+    text-align: left;
+    padding-left: 0;
+    border-left: none;
+  }
+  .npc-grid {
+    grid-template-columns: 1fr;
+  }
+  .nav-tabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .hud-vitals, .npc-meters {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .doc-fields, .doc-contract-terms, .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Furnishing style choices (v2.4) ------------------------------------
+   Each choice shows its furniture drawing FULLY visible: the box is a
+   fixed 4:3 frame (the drawings are 1792x1344) and the image sits inside
+   it with object-fit: contain — never cropped, never stretched, never
+   cut off, at desktop width and at phone width. */
+.furnish-room {
+  margin-bottom: 12px;
+  padding: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+.furnish-room-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+.furnish-styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.furnish-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.furnish-art {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  background: var(--bg-subtle);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.furnish-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.furnish-body {
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.furnish-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.furnish-desc {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  margin: 0;
+}
+.furnish-line {
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+.furnish-era {
+  font-style: italic;
+}
+.furnish-btn {
+  margin-top: auto;
+  width: 100%;
+}
+@media (max-width: 640px) {
+  .furnish-styles {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   v2.13 Worker 4 — ERA SKIN. One class on #app, set from S.year in main.js
+   (renderApp). No theme toggle exists in this copy — the game is a single
+   warm-parchment light theme — so these rules only retint that base and are
+   written as variable overrides + descendant tints, so they compose with
+   any future dark/light theme instead of hard-coding one. Each decade gets
+   its own accent, canvas/card tints and banner treatment: pre-1980 banners
+   are sepia/muted, the 2020s are crisp and clean. The difference is meant
+   to be visible at a glance: a 1960 life looks faded and brown, a 2026
+   life looks sharp and blue.
+   ========================================================================== */
+#app.era-1960s { --era-accent: #7A5C2E; --era-canvas: #EDE3CC; --era-card: #F7EFDC; --era-ink: #4A3B22; }
+#app.era-1970s { --era-accent: #A44A1F; --era-canvas: #F0DFC8; --era-card: #FBF3E4; --era-ink: #5A3220; }
+#app.era-1980s { --era-accent: #0F766E; --era-canvas: #E3E7E4; --era-card: #F4F7F5; --era-ink: #173F3A; }
+#app.era-1990s { --era-accent: #1D3557; --era-canvas: #E6E9EC; --era-card: #F6F8F9; --era-ink: #1F2A38; }
+#app.era-2000s { --era-accent: #2563EB; --era-canvas: #E8ECF1; --era-card: #F7F9FC; --era-ink: #1E293B; }
+#app.era-2010s { --era-accent: #4F46E5; --era-canvas: #ECEEF2; --era-card: #FAFAFC; --era-ink: #232336; }
+#app.era-2020s { --era-accent: #0F172A; --era-canvas: #EEF1F5; --era-card: #FFFFFF; --era-ink: #0F172A; }
+
+/* Canvas + cards take the era tint; the HUD keeps the era accent on its edge. */
+#app.era-1960s .app-shell, #app.era-1970s .app-shell, #app.era-1980s .app-shell,
+#app.era-1990s .app-shell, #app.era-2000s .app-shell, #app.era-2010s .app-shell,
+#app.era-2020s .app-shell { background: var(--era-canvas); border-radius: 18px; }
+#app.era-1960s .card, #app.era-1970s .card, #app.era-1980s .card,
+#app.era-1990s .card, #app.era-2000s .card, #app.era-2010s .card,
+#app.era-2020s .card { background: var(--era-card); }
+#app.era-1960s .hud-card, #app.era-1970s .hud-card, #app.era-1980s .hud-card,
+#app.era-1990s .hud-card, #app.era-2000s .hud-card, #app.era-2010s .hud-card,
+#app.era-2020s .hud-card { background: var(--era-card); border-top: 3px solid var(--era-accent); }
+
+/* Era accent on section headings and the active sub-tab pill. */
+#app.era-1960s .section-head h2, #app.era-1960s .section-head h3,
+#app.era-1970s .section-head h2, #app.era-1970s .section-head h3,
+#app.era-1980s .section-head h2, #app.era-1980s .section-head h3,
+#app.era-1990s .section-head h2, #app.era-1990s .section-head h3,
+#app.era-2000s .section-head h2, #app.era-2000s .section-head h3,
+#app.era-2010s .section-head h2, #app.era-2010s .section-head h3,
+#app.era-2020s .section-head h2, #app.era-2020s .section-head h3 { color: var(--era-ink); }
+/* v367: the era no longer repaints the sub-tab strip. Its accent underline is
+   the app's interactive accent in every era (see .subtab-pill.active); era
+   colour stays on the painted surfaces and section headings. */
+
+/* Banner treatment: pre-1980 is sepia and muted, the 80s/90s are warm,
+   the 2020s are crisp with no filter at all. */
+#app.era-1960s .editorial-banner img { filter: sepia(0.55) saturate(0.65) contrast(0.92) brightness(0.97); }
+#app.era-1970s .editorial-banner img { filter: sepia(0.38) saturate(0.8) contrast(0.95); }
+#app.era-1980s .editorial-banner img { filter: saturate(1.12) contrast(1.03); }
+#app.era-1990s .editorial-banner img { filter: saturate(1.05); }
+#app.era-2000s .editorial-banner img { filter: saturate(1.02) contrast(1.01); }
+#app.era-2010s .editorial-banner img { filter: none; }
+#app.era-2020s .editorial-banner img { filter: none; }
+#app.era-1960s .editorial-banner-caption, #app.era-1970s .editorial-banner-caption { background: rgba(247, 239, 220, 0.94); }
+#app.era-2020s .editorial-banner-caption { background: rgba(255, 255, 255, 0.95); }
+
+/* Type: the old decades read in serif, the modern decades stay sans. */
+#app.era-1960s .section-head h2, #app.era-1960s .section-head h3,
+#app.era-1970s .section-head h2, #app.era-1970s .section-head h3 { font-family: var(--font-editorial); letter-spacing: 0.01em; }
+#app.era-2020s .section-head h2, #app.era-2020s .section-head h3 { letter-spacing: -0.01em; }
+
+/* ============================================================================
+   v2.16 Worker 1 — LIGHT/DARK THEME. The toggle is the theme, the era skin
+   is the tint: the two compose, neither replaces the other. The theme
+   attribute is data-theme="light"|"dark" on #app (and on <html> so the
+   page background follows); the era classes era-1960s..era-2020s stay on
+   #app and compose with it. A new player starts in light mode; the choice
+   is saved in localStorage key world_life_2_theme.
+
+   This block contains NO filter and NO invert anywhere, and NO rule here
+   touches an img: the ink/watercolor illustrations are art, not UI, and
+   stay exactly as they are in both themes (the v2.2 distinction). The
+   era banner sepia filters above are the era skin's own treatment and
+   are untouched — they apply the same in both themes.
+
+   Contrast, measured (WCAG ratio, text on its background): body text
+   #F2EDE3 on card #26221D = 13.5; secondary #C7BEAC = 8.6; muted
+   #9C9280 = 5.1; white on primary #A63820 = 6.6; white on navy
+   #33507E = 8.1; terracotta text #DE6B4F on card = 4.8; era inks on
+   their dark era cards = 9.9–13.6; dark text #171512 on every dark era
+   accent = 5.8–12.0. All pass 4.5 for body text.
+   ========================================================================== */
+
+/* --- Dark base vars: the same warm parchment palette, darkened. --- */
+html[data-theme="dark"],
+#app[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #1B1815;
+  --bg-card: #26221D;
+  --bg-subtle: #322C24;
+  --bg-accent-warm: #2D2720;
+
+  --ink-main: #F2EDE3;
+  --ink-secondary: #C7BEAC;
+  --ink-muted: #9C9280;
+
+  --line-soft: rgba(242, 237, 227, 0.10);
+  --line-strong: rgba(242, 237, 227, 0.22);
+  --line-ink: #E6DDCB;
+
+  /* Terracotta is lightened for TEXT on dark cards (4.8:1); buttons keep
+     the deeper --brand-terracotta-dark as their background so white
+     button text stays 6.6:1 (see the .btn-primary override below). Navy
+     is lightened for text; .btn-navy gets its own dark background. */
+  --brand-terracotta: #DE6B4F;
+  --brand-terracotta-dark: #A63820;
+  --brand-navy: #8FB6E8;
+  --brand-emerald: #57B98A;
+  --brand-gold: #D9A441;
+  --brand-crimson: #E8675A;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 2px 4px rgba(0, 0, 0, 0.35), 0 14px 34px -10px rgba(0, 0, 0, 0.50);
+  --shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.40);
+
+  --bg-chart: #211D18;
+  --chart-green: #57B98A;
+  --chart-navy: #8FB6E8;
+  --chart-terracotta: #E87A5C;
+  --chart-gold: #D9A441;
+  --chart-grid: rgba(242, 237, 227, 0.22);
+}
+
+/* --- Dark era variants: the SAME tints as the light era bands, darkened.
+   Warm sepia stays warm, cool stays cool — a 1962 life is warm and dark,
+   a 2026 life is cool and dark. Only the --era-* vars change; the era
+   band definitions above are untouched. --- */
+#app[data-theme="dark"].era-1960s { --era-accent: #C9A25E; --era-canvas: #241D14; --era-card: #2E2618; --era-ink: #E8D9B0; }
+#app[data-theme="dark"].era-1970s { --era-accent: #D97B4A; --era-canvas: #261A12; --era-card: #302216; --era-ink: #EBC9A8; }
+#app[data-theme="dark"].era-1980s { --era-accent: #3FA99E; --era-canvas: #141F1D; --era-card: #1B2A27; --era-ink: #BFE3D8; }
+#app[data-theme="dark"].era-1990s { --era-accent: #7FA8D9; --era-canvas: #161B22; --era-card: #1E242E; --era-ink: #C9D6E8; }
+#app[data-theme="dark"].era-2000s { --era-accent: #7AA5F0; --era-canvas: #151A23; --era-card: #1D2431; --era-ink: #C4D2EC; }
+#app[data-theme="dark"].era-2010s { --era-accent: #8B85F0; --era-canvas: #17171F; --era-card: #1F1F2A; --era-ink: #C9C7F2; }
+#app[data-theme="dark"].era-2020s { --era-accent: #C7D2E4; --era-canvas: #12151A; --era-card: #1A1E25; --era-ink: #E2E8F0; }
+
+/* Era banner captions in dark mode (the light ones are pale paper). */
+#app[data-theme="dark"].era-1960s .editorial-banner-caption,
+#app[data-theme="dark"].era-1970s .editorial-banner-caption { background: rgba(46, 38, 24, 0.94); }
+#app[data-theme="dark"].era-2020s .editorial-banner-caption { background: rgba(26, 30, 37, 0.95); }
+
+/* The active sub-tab pill sits on the era accent: in dark mode the pill
+   text is dark ink, which reads 5.8–12.0:1 on every dark era accent. */
+/* v366: the active tab is an underline now, not a filled era pill, so dark ink
+   on a dark strip made the label vanish. Dark keeps the light ink. */
+#app[data-theme="dark"] .subtab-pill.active { color: var(--ink-main); }
+
+/* --- Theme toggle: segmented Light / Dark control in the header. --- */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+.theme-toggle-btn {
+  padding: 3px 11px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.5;
+  background: transparent;
+  border: 0;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+.theme-toggle-btn.active {
+  background: var(--ink-main);
+  color: var(--bg-card);
+}
+.theme-toggle-btn:focus-visible {
+  outline: 2px solid var(--brand-terracotta);
+  outline-offset: 2px;
+}
+
+/* --- Dark overrides for surfaces the light theme hard-codes. --- */
+/* Active nav tab: light mode is dark-ink bg + pale text; in dark mode
+   the ink IS pale, so the active tab uses deep terracotta instead. */
+#app[data-theme="dark"] .nav-tab-btn.active {
+  background: var(--brand-terracotta-dark);
+  border-color: var(--brand-terracotta-dark);
+  color: #FFF;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.40);
+}
+/* Primary buttons / badges keep the deep terracotta background so white
+   text stays 6.6:1; the lightened --brand-terracotta is for text only. */
+#app[data-theme="dark"] .btn-primary { background: var(--brand-terracotta-dark); border-color: #7E2A18; }
+#app[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #8E2F1B; }
+#app[data-theme="dark"] .advance-main-btn { background: var(--brand-terracotta-dark); border-color: #7E2A18; }
+#app[data-theme="dark"] .advance-main-btn:hover:not(:disabled) { background: #8E2F1B; }
+#app[data-theme="dark"] .tab-badge { background: var(--brand-terracotta-dark); }
+#app[data-theme="dark"] .advance-main-btn:disabled { background: #4A4438; border-color: #4A4438; }
+/* Navy buttons need a dark navy background in dark mode (the lightened
+   --brand-navy is for text); white on #33507E is 8.1:1. */
+#app[data-theme="dark"] .btn-navy { background: #33507E; border-color: #243D61; }
+#app[data-theme="dark"] .btn-navy:hover:not(:disabled) { background: #243D61; }
+
+#app[data-theme="dark"] .hud-4d-box { background: var(--bg-accent-warm); }
+#app[data-theme="dark"] .scene-card { background: linear-gradient(180deg, #2E2820 0%, #26221D 100%); }
+#app[data-theme="dark"] .choice-btn { border-color: rgba(242, 237, 227, 0.28); }
+#app[data-theme="dark"] .choice-btn:hover:not(:disabled) { background: var(--bg-subtle); }
+/* v464 (design call, tuned by eye, not from a source): the Dark "not enough cash" chip was too loud (14% red fill, 45% red border, shouting on every listing). Calmer fill and border, plus a 2px red left accent so it still reads as a blocker. Text colour unchanged. */
+#app[data-theme="dark"] .lock-reason { background: rgba(232, 103, 90, 0.05); border-color: rgba(232, 103, 90, 0.22); border-left: 2px solid rgba(232, 103, 90, 0.75); color: var(--ink-secondary); }
+#app[data-theme="dark"] .arch-toolbar { background: var(--bg-subtle); }
+#app[data-theme="dark"] .journal-entry.cat-milestone { background: var(--bg-accent-warm); }
+#app[data-theme="dark"] .npc-quote { background: var(--bg-subtle); }
+#app[data-theme="dark"] .doc-passport { background: var(--bg-subtle); }
+#app[data-theme="dark"] .doc-stamp-good { background: rgba(87, 185, 138, 0.14); color: #6FCB9A; }
+#app[data-theme="dark"] .doc-stamp-warn { background: rgba(217, 164, 65, 0.14); }
+#app[data-theme="dark"] .doc-stamp-bad { background: rgba(232, 103, 90, 0.14); color: #F08A7D; }
+#app[data-theme="dark"] .doc-contract { background: var(--bg-card); }
+#app[data-theme="dark"] .doc-slip { background: var(--bg-subtle); }
+#app[data-theme="dark"] .bottom-dock { background: #1B1815; } /* v2.33 blur removal; v364 opaque, matching the light dock */
+#app[data-theme="dark"] .form-field input,
+#app[data-theme="dark"] .form-field select { background: var(--bg-canvas); }
+#app[data-theme="dark"] .catalog-filter-bar { background: var(--bg-subtle); }
+#app[data-theme="dark"] .filter-input,
+#app[data-theme="dark"] .filter-select { background: var(--bg-canvas); }
+#app[data-theme="dark"] .shape-card { background: var(--bg-subtle); }
+#app[data-theme="dark"] .shape-card:hover { background: var(--bg-card); }
+#app[data-theme="dark"] .shape-card.active { background: var(--bg-accent-warm); }
+#app[data-theme="dark"] .editorial-banner-caption { background: rgba(38, 34, 29, 0.92); }
+#app[data-theme="dark"] .color-swatch-btn.active { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 3.5px var(--brand-terracotta); }
+#app[data-theme="dark"] .subtab-pill:hover { background: rgba(242, 237, 227, 0.08); }
+#app[data-theme="dark"] .card-elevated { border-color: rgba(242, 237, 227, 0.28); }
+#app[data-theme="dark"] .btn { border-color: rgba(242, 237, 227, 0.26); }
+#app[data-theme="dark"] .btn:hover:not(:disabled) { border-color: rgba(242, 237, 227, 0.40); }
+/* W359: disabled buttons keep readable ink in Dark too - a faint fill and
+   the dashed edge carry "not pressable" instead of dimming the words. */
+#app[data-theme="dark"] .btn:disabled { background: rgba(242, 237, 227, 0.10); color: var(--ink-secondary); border-color: rgba(242, 237, 227, 0.30); }
+/* w430: the selected (disabled) navy choice, e.g. the active insurance tier, keeps its navy fill and white text in Dark; the generic disabled rule above made it near-invisible (pre-existing since v398). */
+#app[data-theme="dark"] .btn-navy:disabled { background: #33507E; color: #FFFFFF; border-color: #243D61; opacity: 1; }
+#app[data-theme="dark"] .choice-btn:disabled { background: rgba(242, 237, 227, 0.08); color: var(--ink-secondary); border-color: rgba(242, 237, 227, 0.26); }
+/* W359: physical cards (desk, garage, pet pen, medicine cabinet, deed book,
+   certificate wall) keep a LIGHT paper surface in both themes on purpose.
+   A disabled button sitting on that paper must keep dark ink in Dark too,
+   or the theme's pale ink lands on cream and disappears - the same trap as
+   the v355 plates and the v356 macro pill. */
+#app[data-theme="dark"] .mcb-cab .btn:disabled,
+#app[data-theme="dark"] .mcb-item .btn:disabled,
+#app[data-theme="dark"] .mcb-cab .choice-btn:disabled,
+#app[data-theme="dark"] .dsk-box .btn:disabled,
+#app[data-theme="dark"] .grg-box .btn:disabled,
+#app[data-theme="dark"] .pcr-box .btn:disabled,
+#app[data-theme="dark"] .dj-book .btn:disabled,
+#app[data-theme="dark"] .cw-cert .btn:disabled,
+#app[data-theme="dark"] .used-lot .btn:disabled {
+  background: #ECE5D7; color: #524C43; border-color: #B7AE9F;
+}
+/* W359: the same rule for the lock-reason chip. On the light paper of a
+   physical card in Dark, the theme's pale chip ink was a whisper; it now
+   keeps the Light palette (#6a2a22 on #FDF3F2, 8.3:1). */
+#app[data-theme="dark"] .tkt .btn:disabled,
+#app[data-theme="dark"] .sch-file .btn:disabled,
+#app[data-theme="dark"] .mcb-cab .lock-reason,
+#app[data-theme="dark"] .mcb-item .lock-reason,
+#app[data-theme="dark"] .dsk-box .lock-reason,
+#app[data-theme="dark"] .grg-box .lock-reason,
+#app[data-theme="dark"] .pcr-box .lock-reason,
+#app[data-theme="dark"] .dj-book .lock-reason,
+#app[data-theme="dark"] .cw-cert .lock-reason,
+/* v464: the used-car lot card is cream in Dark too; its chip was pale ink on cream (1.66:1) */
+#app[data-theme="dark"] .used-lot .lock-reason {
+  background: #FDF3F2; color: #6a2a22; border: 1px solid #E8CFCB;
+}
+/* W363: muted copy sitting on the light stock of a ticket or the school file
+   keeps its dark ink in Dark too - the theme's pale --ink-muted vanishes on
+   cream (same rule as the disabled buttons above). */
+#app[data-theme="dark"] .tkt .muted,
+#app[data-theme="dark"] .sch-file .muted { color: #5C4A32; }
+#app[data-theme="dark"] .nav-tab-btn:hover { border-color: rgba(242, 237, 227, 0.40); }
+
+/* The toast lives outside #app (index.html #toast-mount), so its dark
+   rule hangs off <html> instead. Light text on near-black: 16.6:1. */
+html[data-theme="dark"] .toast-banner { background: #0F0D0B; color: var(--ink-main); }
+
+/* ---------- TURN RESULT CARD: THE GAZETTE (W121) ----------
+   The card is the front page of a newspaper that reports only this life.
+   DESIGN CALLS (mine, unsourced): the masthead name "The Gazette" is
+   invented and generic, never place-named, so it cannot read as a real
+   paper; the dateline prints recorded state only (city, country,
+   month/year - no weekday, the game tracks none); Fraunces
+   (--font-display, vendored for the storybook theme) sets the masthead
+   and headline while body text keeps the UI font. */
+.turn-result-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+  padding: 14px 18px 12px;
+  margin: 10px 0 12px;
+  animation: trc-pop 0.28s ease-out;
+  position: relative;
+}
+@keyframes trc-pop {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.gz-topline { display: flex; justify-content: space-between; gap: 8px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-secondary); padding-right: 40px; }
+.gz-name { font-family: var(--font-display); font-weight: 900; font-size: 2rem; text-align: center; letter-spacing: 0.02em; line-height: 1.1; margin: 2px 0 4px; }
+.gz-rule { border-top: 1px solid var(--line-strong); border-bottom: 3px double var(--line-strong); height: 5px; margin-bottom: 8px; }
+.gz-close { position: absolute; top: 6px; right: 8px; }
+.gz-kicker { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-secondary); margin: 0; text-align: center; }
+.gz-band { border-bottom: 1px solid var(--line-strong); padding: 3px 0 5px; margin: 0 0 8px; }
+.gz-headline { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.25; margin: 2px 0 6px; }
+.gz-briefs { columns: 2; column-gap: 24px; font-size: 0.88rem; }
+.gz-briefs .trc-story-line { break-inside: avoid; }
+.gz-markets { margin-top: 10px; border: 1px solid var(--line-strong); border-radius: 2px; padding: 8px 12px 2px; }
+.gz-box-label { display: flex; align-items: center; gap: 10px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-secondary); margin-bottom: 4px; }
+.gz-box-label::before, .gz-box-label::after { content: ""; flex: 1; border-top: 1px solid var(--line-soft); }
+.gazette .trc-chip { background: transparent; border: 1px solid var(--line-soft); border-radius: 2px; }
+.trc-close { background: none; border: 0; font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--ink-secondary); padding: 0 4px; }
+.trc-net { font-size: 1.35rem; font-weight: 800; margin-top: 6px; }
+.trc-lines { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.85rem; }
+.trc-lines li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-bottom: 1px dashed var(--line-soft); }
+.trc-vitals { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.trc-chip { background: var(--bg-subtle); border-radius: 99px; padding: 2px 10px; font-size: 0.8rem; font-weight: 700; }
+.trc-story { margin-top: 8px; font-size: 0.88rem; }
+.trc-story-line { padding: 3px 0; }
+.trc-note { margin-top: 8px; font-size: 0.85rem; font-weight: 700; }
+html[data-theme="dark"] .turn-result-card { background: #1b1814; }
+@media (max-width: 600px) {
+  .gz-name { font-size: 1.45rem; }
+  .gz-briefs { columns: 1; }
+}
+
+/* Keep amounts together on narrow phones, let the description wrap. */
+.trc-lines li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.trc-lines li > span:last-child { flex-shrink: 0; white-space: nowrap; }
+.doc-slip-row { gap: 10px; }
+.doc-slip-row > span:first-child { min-width: 0; }
+.doc-slip-row > .mono { flex-shrink: 0; white-space: nowrap; }
+
+/* Decision-first layout: one immediate question, optional context. */
+.decision-focus { max-width: 850px; margin-inline: auto; }
+.decision-focus .scene-card { scroll-margin-top: 16px; outline: none; }
+.decision-pause-note { color: var(--ink-secondary); font-size: .82rem; margin: 6px 2px 16px; }
+.decision-background > summary, .trc-details > summary { cursor: pointer; padding: 12px 4px; font-weight: 700; }
+.trc-details { margin-top: 8px; }
+.choice-btn:focus-visible { outline: 3px solid var(--brand-terracotta); outline-offset: 3px; }
+@media (max-width: 600px) {
+  .decision-focus .scene-card { padding: 18px 16px; }
+  .decision-focus .scene-header > svg { display: none; }
+  .decision-focus .scene-body { font-family: inherit; font-size: 1rem; line-height: 1.55; }
+  .decision-focus .choice-btn { min-height: 48px; padding: 13px 12px; line-height: 1.4; }
+  .trc-close { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-result-card, .choice-btn { animation: none; transition: none; }
+}
+
+.scene-more-choices { margin-top: 6px; }
+.scene-more-choices summary { cursor: pointer; font-weight: 700; padding: 14px 4px; }
+.scene-more-choices[open] .choice-btn { margin-bottom: 8px; }
+
+.editorial-banner.art-unavailable { min-height: 58px; background: linear-gradient(120deg, var(--bg-subtle), var(--bg-card)); }
+.editorial-banner.art-unavailable .editorial-banner-caption { position: static; display: inline-block; margin: 16px 12px; border: 0; border-radius: 4px; }
+
+.form-field { min-width: 0; }
+.form-field input, .form-field select { min-width: 0; max-width: 100%; box-sizing: border-box; }
+
+/* Illustrated section tiles use the same ink/watercolor art as the game. */
+.nav-tabs-illustrated .nav-tab-btn { padding:0 0 9px; overflow:hidden; gap:6px; position:relative; }
+.nav-tabs-illustrated .nav-tile-art { display:block; width:100%; height:48px; object-fit:cover; object-position:center; border-bottom:1px solid rgba(82,76,67,.18); }
+.nav-tabs-illustrated .nav-tab-btn > span:not(.tab-badge) { padding:0 3px; }
+.nav-tabs-illustrated .tab-badge { position:absolute; top:4px; right:4px; }
+
+/* Education: quiet hierarchy, one decision per card, finger-sized actions. */
+.education-screen{--edu-ink:#263b39;--edu-line:#deded3;display:grid;gap:14px}
+.education-screen>.card{margin:0;border:1px solid var(--edu-line);box-shadow:0 3px 10px #263b3906;border-radius:18px;padding:18px}
+.education-screen .section-head{align-items:flex-start;flex-wrap:wrap;gap:8px}
+.education-screen h2,.education-screen h3{color:var(--edu-ink);line-height:1.35}
+.education-screen .item-row{gap:12px;align-items:flex-start;padding:14px 0}
+.education-screen .item-row-main{min-width:0}
+.education-screen .item-row-main span{line-height:1.55}
+.education-screen .btn{min-height:44px;white-space:normal;line-height:1.4;border-radius:10px;padding:10px 14px;box-shadow:none}
+.education-screen .btn-primary{background:#285b50;border-color:#285b50;color:#fff}
+.education-screen .btn:disabled{opacity:1;background:#eeeee7;color:#6d7269;border-color:#deded3;cursor:default}
+.education-screen .hud-pill{white-space:normal;max-width:100%;line-height:1.4;border-radius:8px}
+.education-screen .edu-section>summary{font-size:15px;font-weight:700;color:var(--edu-ink);cursor:pointer;min-height:28px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.education-screen .edu-section>summary:after{content:'+';font-size:22px;font-weight:400}
+.education-screen .edu-section[open]>summary:after{content:'−'}
+.education-screen .edu-section[open]>summary{margin-bottom:14px}
+.edu-university{border:1px solid var(--edu-line);border-radius:14px;margin:12px 0;overflow:hidden;background:#fff}
+.edu-university>.item-row-main{padding:16px}
+.edu-overline{text-transform:uppercase;letter-spacing:.08em;font-size:10px;font-weight:700;color:#5c726b;margin-bottom:5px}
+.edu-university-name{display:block;font-size:19px;color:var(--edu-ink);margin-bottom:5px}
+.university-programmes>summary{padding:13px 16px;background:#f2f5ef;border-top:1px solid #e3e8df;cursor:pointer;font-size:13px;font-weight:700;color:#285b50;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:46px}
+.university-programmes>summary span{background:#fff;padding:2px 8px;border-radius:20px;font-size:11px}
+.university-programmes>div{padding:4px 12px 12px}
+.edu-programme{padding:14px;border:1px solid #dce3da;border-radius:12px;background:#fdfdfb}
+.edu-programme-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;color:var(--edu-ink);font-size:14px}
+.edu-programme-top>span{flex-shrink:0;background:#edf0e7;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700}
+.edu-programme-meta{font-size:11px;color:#72796d;margin-top:5px}
+.edu-programme-price{font-size:20px;font-weight:700;margin-top:14px;color:#263b39}
+.edu-programme-price small{font-size:11px;font-weight:400;color:#72796d}
+.edu-funding{font-size:12px;line-height:1.5;margin:5px 0 12px;color:#4b685e}
+.edu-programme>.btn{width:100%;font-size:12px}
+.edu-fee-note,.edu-model-note{font-size:12px;color:#73796d;line-height:1.6;margin:10px 0}
+.edu-fee-note{padding:0 16px 12px}.edu-model-note summary,.edu-fee-note summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.edu-count{font-size:12px;color:#6b7c72;margin-left:5px}
+.edu-tip{font-size:12px;line-height:1.6;border-left:3px solid #8baf9f;padding:8px 12px;background:#f2f5ef;margin-bottom:12px}
+@media(max-width:480px){.education-screen .item-row{flex-wrap:wrap}.education-screen .item-row>.btn{width:100%}.education-screen>.card{padding:16px}.education-screen .editorial-banner{margin:0}.education-screen .section-head>.muted{font-size:12px}}
+.education-screen .btn-primary:hover,.education-screen .btn-primary:focus{background:#214c43;border-color:#214c43;color:#fff}
+.education-screen .btn-primary:focus-visible{outline:3px solid #8bb7a7;outline-offset:3px}
+.edu-programme>.btn{margin-top:7px}.edu-funding-reason{display:block;font-size:11px;color:#74796d;line-height:1.5;margin:4px 0 8px}
+.education-screen .item-row-main>span{display:block;margin-top:4px}
+
+/* Phone catalog rows: readable names first, actions below, never narrow columns. */
+.item-row-main {min-width:0;flex:1;overflow-wrap:anywhere}
+@media(max-width:480px){
+ .item-row{flex-wrap:wrap;align-items:flex-start;gap:8px}
+ .item-row>.item-row-main{flex-basis:100%;width:100%}
+ .item-row>div:first-child:not(.item-row-main){width:100%;min-width:0}
+ .item-row>div{max-width:100%;flex-wrap:wrap}
+ .item-row>.btn,.item-row>.hud-pill{flex-shrink:0}
+ .item-row .item-row-main strong{line-height:1.4}
+ .item-row .item-row-main span{line-height:1.5}
+ .item-row>div[style*="gap:5px"]{flex-wrap:wrap}
+}
+
+.item-row-main span strong{display:inline}
+
+.shop-balance{display:flex;justify-content:space-between;padding:12px 0;border-block:1px solid var(--line-soft);margin:6px 0 14px;font-size:.85rem}
+.shop-categories{display:flex;gap:7px;overflow-x:auto;max-width:100%;padding:0 0 12px;margin:0 0 10px;scrollbar-width:thin}
+.shop-category{flex:0 0 68px;border:1px solid var(--line-soft);border-radius:12px;background:#f8f4ec;color:#65574a;display:flex;align-items:center;flex-direction:column;gap:6px;padding:10px 4px;cursor:pointer;font:inherit;font-size:.68rem;text-transform:capitalize}
+.shop-category.selected{background:#182b42;color:#fff;border-color:#182b42}
+.shop-product{border:1px solid #ded8cb;border-radius:16px;padding:16px;margin:14px 0;background:linear-gradient(145deg,#fff 50%,#fbf8f0)}
+.shop-product-head{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:14px}
+.shop-item-art{height:100px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#e8edf0;color:#344e66}
+.shop-tone-fashion,.shop-tone-luxury,.shop-tone-jewelry{background:#f1e4dc;color:#805742}
+.shop-tone-watch,.shop-tone-gold{background:#eee6cd;color:#84682e}
+.shop-tone-furniture,.shop-tone-essentials{background:#e7ebdf;color:#52633c}
+.shop-brand{font-size:.65rem;letter-spacing:.05em;text-transform:uppercase;color:#746c60;line-height:1.5}
+.shop-product h3{font:700 1.05rem/1.35 Georgia,serif;margin:4px 0 6px;overflow-wrap:anywhere}
+.shop-price{font:700 1.04rem/1.3 var(--font-mono,monospace);color:#172b43}
+.shop-collectible{font-size:.65rem;color:#84682e}
+/* v413: lifecycle chips on the product card (real yearFrom/yearTo data) */
+.shop-era{display:inline-block;margin-inline-start:6px;font-size:.65rem;color:var(--brand-emerald);border:1px solid currentColor;border-radius:8px;padding:0 6px}
+.shop-era-final{color:#84682e}
+.shop-effects{font-size:.74rem;color:#6b655c;margin:12px 0}
+.shop-primary-actions{display:flex;gap:8px}.shop-primary-actions>.btn:first-child{flex:1}.shop-save{flex-shrink:0}.shop-options{margin-top:12px;font-size:.73rem;color:#6b655c}.shop-more-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+
+.shop-more-actions>span,.shop-more-actions>div{width:100%}.shop-credit-option{display:grid;gap:6px;padding:8px 0;border-block:1px solid var(--line-soft)}
+/* v405: the shop product card keeps its cream paper in Dark (same fix as
+   v407's .biz-start-card): pin the ink so the title and price stay readable. */
+#app[data-theme="dark"] .shop-product { color: #141413; }
+#app[data-theme="dark"] .shop-product h3,
+#app[data-theme="dark"] .shop-product strong { color: #141413; }
+#app[data-theme="dark"] .shop-product .shop-brand { color: #746c60; }
+#app[data-theme="dark"] .shop-product .shop-price { color: #172b43; }
+#app[data-theme="dark"] .shop-product .shop-effects,
+#app[data-theme="dark"] .shop-product .shop-options,
+#app[data-theme="dark"] .shop-product .muted { color: #6b655c; }
+#app[data-theme="dark"] .shop-product summary { color: #141413; }
+#app[data-theme="dark"] .shop-product .shop-era { color: #2e6b4f; }
+#app[data-theme="dark"] .shop-product .shop-era-final { color: #84682e; }
+
+.biz-desk-tabs{display:flex;gap:7px;margin:12px 0}.biz-desk-tabs .btn{flex:1}.biz-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.biz-kpis>div{padding:12px;border-radius:10px;background:#f5f2e9;font-size:.75rem;color:#6c655a}.biz-kpis strong{display:block;margin-top:6px;font-size:1rem;color:#172b43}.biz-financials{margin:12px 0;padding:10px;border:1px solid var(--line-soft);border-radius:10px}
+
+.biz-start-card{border:1px solid #ddd5c5;border-radius:14px;padding:14px;margin:14px 0;background:#fffdf8}.biz-start-head{display:grid;grid-template-columns:80px 1fr;gap:14px;align-items:center}.business-illustration{width:100%;max-width:124px}.biz-start-head h3{margin:3px 0 8px;font-size:1rem}.biz-start-head small{text-transform:uppercase;color:#70685c;letter-spacing:.07em}.biz-start-costs{font-size:.8rem;line-height:1.7;margin:12px 0}.biz-start-card details{margin-top:10px;font-size:.82rem}.biz-start-card details .btn{margin:4px 0;max-width:100%}.biz-sector-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.biz-card-title{display:flex;gap:12px;align-items:center}.biz-card-title .business-illustration{width:74px;flex-shrink:0}.biz-history{display:flex;align-items:flex-end;gap:5px;height:100px;border-bottom:1px solid var(--line-soft);padding:12px 0}.biz-history>div{flex:1;min-width:0;text-align:center}.biz-history small{font-size:.55rem}.biz-history>div>div{border-radius:3px 3px 0 0}.biz-ops-menu>details{padding:12px;border:1px solid var(--line-soft);border-radius:10px;margin:8px 0!important}.biz-ops-menu>details>summary{list-style-position:outside;font-size:.9rem}.biz-ops-menu div[style*="display:flex"]{flex-wrap:wrap;min-width:0}.biz-ops-menu .btn{max-width:100%;white-space:normal}.biz-staff-row{padding:12px!important;background:#faf8f2;border-radius:10px;margin:8px 0}
+.biz-ask{display:block;font-size:1.2rem;margin:12px 0}.biz-ask small{display:block;font-size:.75rem;color:var(--muted);font-weight:400}.biz-acquisition-card details>div{margin:10px 0}.biz-ops-pricing button{margin:3px 2px}
+/* Company workspace: one task at a time, stable mobile action hierarchy. */
+.biz-workspace{min-width:0;padding-top:14px}.biz-workspace .section-head{display:block}.biz-workspace .section-head .hud-pill{background:none;border:0;padding:0;margin:3px 0;font-size:11px;color:#6f746c;display:block}.biz-workspace .biz-card-title h3{font-size:21px;margin:0}.biz-workspace .biz-card-title .business-illustration{width:56px}.biz-subtitle{font-size:12px;color:#6b6d65;margin:10px 0 16px}.biz-company-picker{display:flex;gap:8px;overflow-x:auto;padding:10px 0 14px}.biz-company-picker button{flex:0 0 auto;text-align:left;background:#f6f4ee;border:1px solid #d9d8cf;border-radius:9px;padding:10px 14px;color:#354238;font-weight:700}.biz-company-picker button.active{border-color:#324f43;background:#e9efe9}.biz-company-picker small{display:block;font-size:10px;font-weight:400;margin-top:4px}.biz-portfolio-line{font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-bottom:1px solid #deddd4;padding:8px 0}.biz-portfolio-line span{color:#6b6b6b;font-size:10px;margin-left:auto}.biz-work-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:#eeeee6;padding:4px;border-radius:10px;margin:12px 0 18px}.biz-work-tabs button{background:none;border:0;padding:10px 2px;font-size:12px;color:#60685f;border-radius:7px;min-height:40px;cursor:pointer}.biz-work-tabs button.active{background:#fffdf8;box-shadow:0 1px 4px #0001;color:#214b39;font-weight:700}.biz-period{font-size:9px;letter-spacing:.12em;color:#6a6f65}.biz-workspace .biz-kpis{gap:1px;background:#deded3;border:1px solid #deded3;border-radius:10px;overflow:hidden;margin:9px 0 18px}.biz-workspace .biz-kpis>div{border-radius:0;background:#fbfaf5;padding:14px 12px;font-size:11px}.biz-workspace .biz-kpis strong{font-size:20px;letter-spacing:-.03em}.biz-chart-panel h4,.biz-workspace h4{font-size:14px;margin:15px 0 10px}.biz-chart-panel{padding:1px 0 12px}.biz-chart-panel .muted{font-size:12px;padding:15px 0}.biz-next{background:#edf2ec;border:1px solid #d8e3d5;border-radius:10px;padding:15px;margin:12px 0 18px}.biz-next small{font-size:9px;letter-spacing:.12em;color:#56624f}.biz-next h4{font-size:16px;margin:5px 0}.biz-next p{font-size:12px;color:#566052;margin:6px 0 12px}.biz-workspace .btn{font:600 12px/1.35 inherit;min-height:38px;border-radius:7px;padding:9px 12px;box-shadow:none;background:#fffdf7;border:1px solid #cbd0c4;color:#364b3d;white-space:normal}.biz-workspace .btn-primary{background:#274f3c;border-color:#274f3c;color:white}.biz-workspace .btn-danger{background:#fff6f2;color:#9d3b2b;border-color:#d9b1a5}.biz-workspace button:disabled{opacity:1;background:#e8e8de;color:#4f574c;border-color:#b9bcae}/* v447 (reviewer): the premises "In use" button is the chosen option, so it stays navy like every other chosen button; this rule is more specific than the workspace's generic disabled grey. */.biz-workspace .btn-navy:disabled{background:var(--brand-navy);border-color:#142640;border-style:solid;color:#FFFFFF}.biz-workspace details{border:0;border-bottom:1px solid #dedfd5;border-radius:0;padding:12px 0;margin:0!important}.biz-workspace summary{font-size:12px;font-weight:600;color:#3c5140}.biz-workspace .muted{font-size:11px;line-height:1.65}.biz-workspace .biz-ops-menu>details{border:0;border-bottom:1px solid #dedfd5;padding:14px 0!important;border-radius:0;margin:0!important}.biz-flat-section>h4>.muted{display:none}.biz-flat-section>div[style*="padding:4px"]{padding:14px 0!important;border-bottom:1px solid #e2e2d8}.biz-area-products .biz-flat-section>div>div:first-child{align-items:flex-start!important;flex-direction:column;gap:4px!important}.biz-area-products .biz-flat-section>div>div:first-child strong{font-size:14px}.biz-area-products .biz-flat-section>div>div:first-child .muted{font-size:15px;color:#284c39;font-weight:700}.biz-area-products .btn{min-width:62px}.biz-workspace .biz-staff-row{background:#fbfaf5;border:1px solid #dedfd5!important;padding:14px!important}.biz-person-section{clear:both;border-top:1px solid #e1e2d8;margin-top:14px;padding-top:4px}.biz-person-section h5{margin:10px 0;font-size:12px}.biz-person-section>.btn{margin:3px}.biz-roster{display:flex;flex-direction:column;gap:5px;margin:12px 0}.biz-roster button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px;background:#f8f8f1;border:1px solid #dedfd5;border-radius:8px;font-size:12px;color:#354c3b}.biz-roster button.active{background:#e9f0e7;border-color:#79957c}.biz-roster small{display:block;color:#5d6356;font-size:10px;margin-top:2px}.biz-roster-score{margin-left:auto;text-align:right}.biz-hire-row{padding:10px 0;border-bottom:1px solid #e1e2d8;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}.biz-hire-quote{font-size:10px;color:#70796a}.biz-statement{overflow-x:auto}.biz-statement table{font-size:11px}.biz-company-info{font-size:12px}.biz-alert{background:#fff0de;padding:12px;border-radius:8px;font-size:12px}
+.tech-choice{padding:15px;border:1px solid #d8dfd2;border-radius:10px;background:#fafcf6;margin:12px 0}.tech-choice strong{font-size:14px}.tech-choice p{font-size:12px;color:#6b7565;margin:7px 0 12px}.tech-stage{font-size:12px;text-transform:capitalize;color:#3b6145;margin:12px 0}.tech-stage progress{width:100%;height:9px;display:block;margin:10px 0;accent-color:#416e4b}.tech-focus{display:flex;gap:6px}.tech-milestones{padding:12px 0;font-size:13px;line-height:2.4;color:#47644b}.tech-summary .biz-kpis strong{font-size:17px}.biz-workspace .btn{font-size:12px;font-family:inherit;font-weight:600}
+
+.biz-company-picker.biz-single-company{display:none}
+.company-option{padding:14px 0;border-bottom:1px solid #dedfd5}.company-option strong{display:block;font-size:13px}.company-option p{font-size:12px;line-height:1.6;color:#606e5a;margin:6px 0}.company-option small{display:block;font-size:10px;color:#747b6a;margin:6px 0 10px}.company-option .btn{min-width:120px}.company-problem{border:1px solid #dbc4a3;background:#fff8ed;border-radius:10px;padding:14px;margin:14px 0}.company-problem>small{font-size:9px;letter-spacing:.1em;color:#876531}.company-problem p,.company-operating li,.company-operating details p{font-size:12px;line-height:1.65}.company-response{border-top:1px solid #e7d8c1;padding:12px 0}.company-response strong{font-size:12px}.company-response:last-child{padding-bottom:0}.company-operating ul{padding-left:18px}.company-range>summary{color:#38553a}
+
+/* Habit buttons: a disabled habit keeps full-contrast text; only the fill dims. */
+.habit-btn:disabled{opacity:1;background:#ecece4;color:#3d433b;border-color:#c9cbbf;cursor:default}
+.habit-btn:disabled .lock-reason{color:#7a2a20;background:#fff;border:1px solid #c98d84;font-weight:600;font-size:.8rem}
+#app[data-theme="dark"] .habit-btn:disabled{background:rgba(255,255,255,.06);color:var(--ink-secondary)}
+#app[data-theme="dark"] .habit-btn:disabled .lock-reason{background:rgba(232,103,90,.2);color:#f3c9c3;border-color:rgba(232,103,90,.6)}
+.habit-pacing-hint{font-size:.8rem;color:var(--ink-muted,#5f564d);margin:0 0 8px}
+
+/* v2.47 — employer company block + cause chain */
+.employer-company .company-cause { margin-top: 6px; }
+.employer-company .company-cause summary { cursor: pointer; font-size: 0.88rem; }
+.employer-company .cause-row { font-size: 0.88rem; margin: 4px 0; }
+
+/* v2.47.2 — school institution cause chain */
+.school-cause { margin-top: 4px; }
+.school-cause summary { cursor: pointer; font-size: 0.88rem; }
+.school-cause .cause-row { font-size: 0.88rem; margin: 4px 0; }
+
+/* v2.48 — bank rate cause chain */
+.bank-cause { margin-top: 4px; }
+.bank-cause summary { cursor: pointer; font-size: 0.88rem; }
+.bank-cause .cause-row { font-size: 0.88rem; margin: 4px 0; }
+
+/* v3 S5a — generic cause chain (vitals, rent, salary, bonds) */
+.cause-block { margin-top: 4px; }
+.cause-block summary { cursor: pointer; font-size: 0.88rem; }
+.cause-block .cause-row { font-size: 0.88rem; margin: 4px 0; }
+
+/* v3 S2 — This month in your life (story strip) */
+.life-story .story-line { padding: 7px 2px; border-bottom: 1px dashed #ddd2bd; font-size: 0.98rem; }
+.life-story .story-line:last-child { border-bottom: 0; }
+.life-story .story-why { background: none; border: 0; color: #7a6f5c; font-size: 0.85rem; cursor: pointer; padding: 0 2px; text-decoration: underline dotted; }
+.life-story .story-why:hover { color: #4c463b; }
+/* v470: the Why link kept its Light brown on the dark card (3.39:1, hover 1.79:1). Pale warm greys for Dark. */
+#app[data-theme="dark"] .life-story .story-why { color: #9e9179; }
+#app[data-theme="dark"] .life-story .story-why:hover { color: #c2b69e; }
+
+/* v3 S3 — Your world (cast row) */
+.world-cast .cast-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+/* v442 (design call, mine, unsourced): the row is a sideways scroller by design. Only when
+   it really overflows (class set from main.js) it gets 28px end padding, snap stops and a
+   24px right-edge fade, so the last chip clears the fade at scroll end. Rows that fit get none. */
+.world-cast .cast-row.is-scrollable { padding-right: 28px; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%); }
+.world-cast .cast-chip { scroll-snap-align: start; }
+.world-cast .cast-chip { flex: 0 0 150px; background: #fffdf8; border: 1px solid #e5dcc8; border-radius: 12px; padding: 10px 12px; text-align: left; cursor: pointer; font: inherit; }
+.world-cast .cast-chip:hover { border-color: #c9bfa4; }
+.world-cast .cast-name { display: block; font-weight: 700; font-size: 0.95rem; }
+.world-cast .cast-role { display: block; color: #7a6f5c; font-size: 0.82rem; margin-top: 2px; }
+.world-cast .cast-state { display: block; font-size: 0.82rem; margin-top: 4px; }
+
+/* ---------- v2.49 W116 — OPENING EXPERIENCE (3-step new-life + Chapter One) ---------- */
+.nl-sheet { max-width: 640px; }
+.nl-step-label { margin: 2px 0 6px; }
+.nl-dots { display: flex; gap: 6px; margin-bottom: 12px; }
+.nl-dot { width: 26px; height: 4px; border-radius: 2px; background: var(--line-soft); }
+.nl-dot.done { background: var(--brand-emerald); }
+.nl-dot.on { background: var(--brand-terracotta, #C84B31); }
+
+.nl-hero { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-strong); }
+.nl-hero img { display: block; width: 100%; height: 168px; object-fit: cover; }
+.nl-hero-caption {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 22px 14px 9px;
+  background: linear-gradient(transparent, rgba(20, 20, 19, 0.78));
+  color: #FFFDF9;
+}
+.nl-hero-caption strong { font-size: 1.02rem; }
+.nl-hero-caption span { font-size: 0.8rem; opacity: 0.92; }
+.nl-hero-side { display: flex; gap: 8px; margin-top: 8px; }
+.nl-hero-tile { margin: 0; flex: 1; min-width: 0; }
+.nl-hero-tile img { width: 100%; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-soft); display: block; }
+.nl-hero-tile figcaption { color: var(--ink-secondary); font-size: 0.78rem; margin-top: 2px; }
+
+.nl-tier-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.nl-tier-card {
+  display: flex; flex-direction: column; gap: 3px;
+  border: 1px solid var(--line-strong); border-radius: 10px;
+  padding: 10px 12px; cursor: pointer; background: var(--bg-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.nl-tier-card input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nl-tier-card strong { font-size: 0.92rem; }
+.nl-tier-card span { color: var(--ink-secondary); font-size: 0.78rem; line-height: 1.4; }
+.nl-tier-card.selected, .nl-tier-card:has(input:checked) {
+  border-color: var(--brand-terracotta, #C84B31);
+  box-shadow: 0 0 0 2px rgba(200, 75, 49, 0.22);
+}
+
+/* ---------- v365 — STEP 1 PICKS WITH CARDS, NOT NATIVE CONTROLS ---------- */
+/* Two columns, three rows tall, scrolling inside itself: 18 countries at once
+   would push Continue off a phone screen. Cards reuse the .nl-tier-card look
+   so the whole wizard reads as one family of controls. */
+.nl-country-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 142px; /* v365: 2 full rows plus a cut third row, so it is
+                        obvious the list scrolls. A flush edge hid 12 countries. */
+  overflow-y: auto;
+  padding: 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--bg-card);
+  -webkit-overflow-scrolling: touch;
+}
+.nl-country-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "flag name" "flag meta";
+  align-items: center;
+  column-gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  cursor: pointer;
+  background: var(--bg-card);
+}
+.nl-country-card input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nl-cc-flag {
+  grid-area: flag;
+  font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em;
+  color: var(--ink-secondary);
+  border: 1px solid var(--line-strong); border-radius: 4px;
+  padding: 2px 3px; min-width: 22px; text-align: center;
+}
+.nl-cc-name { grid-area: name; font-size: 0.82rem; font-weight: 700; line-height: 1.15; }
+.nl-cc-cur { grid-area: meta; font-size: 0.66rem; color: var(--ink-secondary); letter-spacing: 0.04em; }
+.nl-cc-deep {
+  font-size: 0.6rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: #8A3A22; background: #F6E2D8; border: 1px solid #E3B9A6;
+  border-radius: 999px; padding: 0 5px; margin-left: 4px; white-space: nowrap;
+}
+.nl-country-card .nl-cc-deep { grid-area: meta; justify-self: end; margin-left: 0; }
+.nl-country-card.selected, .nl-country-card:has(input:checked) {
+  border-color: var(--brand-terracotta, #C84B31);
+  box-shadow: 0 0 0 2px rgba(200, 75, 49, 0.22);
+  background: #FFF6F2;
+}
+.nl-legend { display: block; margin-top: 6px; font-size: 0.74rem; }
+
+/* The birth year: a drawn stepper around the same number input. */
+.nl-year-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: stretch;
+  gap: 8px;
+}
+.nl-year-step {
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--ink-main);
+  font-size: 1.2rem; font-weight: 800; line-height: 1;
+  cursor: pointer;
+  min-height: 44px;
+}
+.nl-year-step:active { background: #EFE8DA; }
+.nl-year-row input {
+  text-align: center;
+  font-size: 1.1rem; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.nl-year-row input::-webkit-outer-spin-button,
+.nl-year-row input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Dark theme: these cards are cream stock in light, so they need explicit dark
+   stock and explicit ink or the pale theme text vanishes. */
+#app[data-theme="dark"] .nl-country-grid,
+#app[data-theme="dark"] .nl-country-card,
+#app[data-theme="dark"] .nl-year-step { background: #241F1A; border-color: #4A4438; color: #F1E9DA; }
+#app[data-theme="dark"] .nl-country-card.selected,
+#app[data-theme="dark"] .nl-country-card:has(input:checked) { background: #33261F; border-color: var(--brand-terracotta, #C84B31); }
+#app[data-theme="dark"] .nl-cc-flag { color: #D8CDB9; border-color: #4A4438; }
+#app[data-theme="dark"] .nl-cc-cur { color: #B9AF9F; }
+#app[data-theme="dark"] .nl-cc-deep { color: #F3C9B4; background: #3A241C; border-color: #6B4232; }
+#app[data-theme="dark"] .nl-year-step:active { background: #33291F; }
+
+.nl-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-top: 14px; padding-top: 12px;
+  border-top: 1px dashed var(--line-soft);
+}
+.nl-continue { min-width: 150px; padding: 11px; }
+
+.chapter-one-backdrop {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(20, 20, 19, 0.82);
+  overscroll-behavior: contain;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.chapter-one-card {
+  background: var(--bg-card); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg); box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
+  max-width: 560px; width: 100%; max-height: 92vh; max-height: 92dvh;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 22px; text-align: center;
+}
+.chapter-one-art { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; margin-bottom: 16px; }
+.chapter-one-art img { width: 100%; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-soft); display: block; }
+.chapter-one-kicker {
+  font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--brand-terracotta, #C84B31); font-weight: 700; margin-bottom: 4px;
+}
+.chapter-one-name { margin: 0 0 2px; font-size: 1.7rem; }
+.chapter-one-where { color: var(--ink-secondary); font-size: 0.9rem; margin-bottom: 14px; }
+.chapter-one-birth {
+  font-size: 1.02rem; line-height: 1.6; margin: 0 auto 18px; max-width: 44ch;
+}
+.chapter-one-begin { min-width: 200px; padding: 12px; font-size: 1rem; }
+
+@media (max-width: 620px) {
+  .nl-tier-grid { grid-template-columns: 1fr; }
+  /* v376 — the six tier cards stack into ONE column on a phone, and that stack
+     pushed Back/Continue below the sheet's own fold: measured 974px of sheet
+     content in a 758px box with Continue at y=955, and nothing said the list
+     scrolled. Capped here only (wide screens have two columns and room), with
+     the same "cut card means it scrolls" treatment step 1's country grid uses.
+     Same reasoning as v365: a wizard step should be one screen on a phone. */
+  .nl-tier-grid {
+    max-height: 288px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    background: var(--bg-card);
+  }
+  /* v376 — the step bar sticks to the bottom of the sheet on a phone. Step 3's
+     six fields still ran 76px past the sheet's fold, so "Start This Life" — the
+     button that begins the game — sat entirely below it. A sticky bar keeps the
+     forward button reachable on every step, including any future longer panel.
+     GAME DESIGN (mine, unsourced): a wizard step must never hide its own way
+     forward. */
+  .nl-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--bg-card);
+    border-top: 1px solid var(--line-soft);
+    padding: 8px 0 2px;
+  }
+  /* v376 - the country grid's capped third row used to slice through the card
+     text, which reads as a broken render rather than "scroll for more". A fade
+     at the bottom edge is the cue; the cut is still a cut. */
+  .nl-country-grid {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  }
+  /* v376 - STEP 3 FITS ONE SCREEN ON A PHONE. Six labelled fields plus the
+     preview ran 74px past the sheet, so the last field sat under the sticky
+     step bar. Nothing is removed here: the same hero, the same two tiles and
+     all six fields, with the space between them tightened. */
+  .nl-sheet .nl-hero img { height: 96px; }
+  .nl-sheet .nl-hero-tile img { height: 48px; }
+  .nl-sheet .nl-hero-side { margin-top: 6px; }
+  .nl-sheet #nl-preview { margin-bottom: 6px; }
+  .nl-sheet .form-grid { gap: 7px; margin: 6px 0; }
+  .nl-sheet .form-field { gap: 3px; }
+  .nl-sheet .form-field label { font-size: 0.68rem; }
+  .nl-sheet .form-field input, .nl-sheet .form-field select { padding: 6px 10px; }
+  .nl-hero img { height: 132px; }
+  .chapter-one-art img { height: 92px; }
+  .chapter-one-name { font-size: 1.4rem; }
+}
+
+/* W116 fixes (played QA): .form-grid's display:grid beat the UA [hidden]
+   rule, so every step panel showed at once; and form-label uppercase
+   leaked into the tier cards. */
+.nl-step[hidden] { display: none !important; }
+.nl-tier-card, .nl-tier-card strong, .nl-tier-card span { text-transform: none; letter-spacing: normal; }
+
+/* ---------- v2.49 W117 — LIFE-AT-A-GLANCE DASHBOARD ---------- */
+.glance-card { border-left: 4px solid var(--brand-terracotta, #C84B31); }
+.glance-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; align-items: start; }
+.glance-kicker { font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand-terracotta, #C84B31); font-weight: 700; margin-bottom: 4px; }
+.glance-beat { font-size: 0.95rem; line-height: 1.45; }
+.glance-decisions-head { font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-secondary); font-weight: 700; margin-bottom: 6px; }
+.glance-decision { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line-soft); font-size: 0.86rem; }
+.glance-decision:first-of-type { border-top: none; }
+.glance-decision .btn { flex-shrink: 0; }
+@media (max-width: 700px) { .glance-grid { grid-template-columns: 1fr; } }
+
+/* ---------- v2.49 W118 — YEAR IN REVIEW ---------- */
+/* v342 reviewer fix: .chapter-one-art is a 2fr 1fr 1fr grid for the
+   three-image chapter-one modal; the year review has ONE image, which left
+   two empty columns (small image top-left, blank right). One column makes
+   it a proper full-width banner. */
+.year-review-art { grid-template-columns: 1fr; }
+.year-review-art img { width: 100%; height: 170px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-soft); display: block; }
+@media (max-width: 640px) { .year-review-art img { height: 120px; } }
+.year-review-pos { font-size: 0.78rem; margin: -2px 0 8px; }
+.year-review-highlights { margin: 0 auto 14px; max-width: 46ch; text-align: left; }
+.year-review-line { padding: 7px 0; border-top: 1px dashed var(--line-soft); font-size: 0.95rem; line-height: 1.5; }
+.year-review-line:first-child { border-top: none; }
+.year-review-money { font-size: 0.92rem; margin-bottom: 16px; }
+.year-review-money .muted { font-size: 0.76rem; margin-left: 4px; }
+
+
+/* ============================================================================
+   v2.46 W119 — THE STORYBOOK MAKEOVER
+   A full visual redesign layer (appended last, so it wins the cascade).
+   Direction: "a living storybook" — the game reads as the illustrated memoir
+   of the player's life instead of a pastel card dashboard.
+
+   DESIGN CALLS (all mine, disclosed, unsourced):
+   1. TYPOGRAPHY. Fraunces (variable display serif, OFL-licensed, vendored in
+      fonts/ so file:// and offline play keep working; system serif stack is
+      the fallback) becomes the voice of every heading, title and choice.
+      DM Sans stays for body/UI text, JetBrains Mono for numbers.
+   2. THE HERO. The Timeline opens as a chapter title page: the home
+      country's existing painted banner goes full-bleed at the top and melts
+      into the page paper through a gradient scrim in the page's own canvas
+      colour (era- and dark-theme aware via --era-canvas / --bg-canvas).
+      No new art assets; the painted illustrations are promoted, not replaced.
+   3. CHAPTER ACCENTS. One ink accent per life chapter, carried by
+      --chapter-accent (set inline on .app-shell from recorded chapter state):
+      the hero kicker, the active nav underline, choice numerals and the
+      glance kicker share it. Values reuse the v2.16 W3 contrast-checked
+      brand inks.
+   4. NAV AS A FILMSTRIP. The tab bar drops its pastel button cards: a quiet
+      baseline rule, art tiles with the serif label beneath, the active tab
+      marked by an accent underline and a small lift. The art stays.
+   5. CARDS AS JOURNAL PAGES. Flat paper surfaces, hairline ink borders,
+      deeper padding, section heads ruled like a ledger. The HUD becomes a
+      masthead (transparent, ruled below) instead of a floating card.
+   6. BUTTONS. Pill-shaped; primary is solid ink that takes the chapter
+      accent on hover. Scene choices become numbered rows (01, 02) like
+      options set in type.
+   7. MOTION. One short rise-and-fade for the hero lines and for overlays
+      and decision scenes when they appear; no perpetual animation (page
+      content re-renders on every action, so cards must NOT re-animate —
+      played QA lesson). prefers-reduced-motion turns all of it off.
+   8. What does NOT change: layout structure, DOM ids/classes, tab order,
+      dark theme and era recolouring (the layer reads their variables),
+      the bottom dock, and every game behaviour. Purely visual.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../fonts/Fraunces-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../fonts/Fraunces-Italic-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Charter, Georgia, serif;
+  --chapter-accent: #A63820;
+  --sb-paper-text: #F7F1E3;
+}
+
+/* ---------- 2. The hero (chapter title page) ---------- */
+.sb-hero {
+  position: relative;
+  margin: -16px -18px 18px;
+  min-height: 240px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-ink);
+}
+.sb-hero-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.92) contrast(1.03);
+}
+.sb-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--era-canvas, var(--bg-canvas)) 52%, transparent 96%);
+}
+.sb-hero-text {
+  position: relative;
+  padding: 70px 24px 16px;
+  max-width: 780px;
+}
+.sb-hero-kicker {
+  font-family: 'DM Sans', -apple-system, sans-serif;
+  font-weight: 700;
+  font-size: 0.68rem;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--chapter-accent);
+  margin-bottom: 5px;
+}
+.sb-hero-title {
+  font-family: var(--font-display);
+  font-weight: 560;
+  font-size: clamp(2rem, 5.4vw, 3.3rem);
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  color: var(--era-ink, var(--ink-main));
+}
+.sb-hero-sub {
+  margin-top: 7px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+  max-width: 58ch;
+}
+
+/* ---------- 1. Serif voice on every heading ---------- */
+h1, h2, h3,
+.section-head h3,
+.hud-identity-text h1,
+.scene-card h2,
+.chapter-one-card h1,
+.chapter-one-card h2,
+.modal h2, .modal h3,
+.modal-sheet h2, .modal-sheet h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.005em;
+}
+.section-head h3 { font-size: 1.26rem; font-weight: 600; }
+.hud-identity-text h1 { font-size: 1.42rem; font-weight: 620; }
+.glance-kicker {
+  color: var(--chapter-accent) !important;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* ---------- 5a. The HUD becomes a masthead ---------- */
+.hud-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line-strong);
+  padding: 4px 4px 16px;
+  margin-bottom: 18px;
+}
+.hud-identity svg {
+  border-radius: 50%;
+  border: 2px solid var(--era-ink, var(--ink-main));
+  background: var(--bg-subtle);
+}
+
+/* ---------- 4. Nav as a filmstrip ---------- */
+.nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 0;
+  margin-bottom: 18px;
+}
+.nav-tabs-illustrated .nav-tab-btn,
+.nav-tab-btn {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 2px 2px 10px;
+  gap: 7px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-secondary);
+}
+.nav-tabs-illustrated .nav-tile-art {
+  width: 104px;
+  height: 52px;
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
+  filter: saturate(0.88);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+.nav-tab-btn span {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.nav-tab-btn:hover:not(.active) .nav-tile-art { transform: translateY(-2px); filter: none; }
+.nav-tab-btn.active {
+  border-bottom-color: var(--chapter-accent);
+  color: var(--era-ink, var(--ink-main));
+}
+.nav-tab-btn.active .nav-tile-art {
+  transform: translateY(-2px);
+  filter: none;
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- 5b. Cards as journal pages ---------- */
+.card {
+  background: var(--era-card, var(--bg-card));
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 1px 0 rgba(20, 20, 19, 0.03), 0 16px 34px -22px rgba(20, 20, 19, 0.28);
+  margin-bottom: 18px;
+}
+.section-head {
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+/* ---------- 6. Buttons ---------- */
+.btn {
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  letter-spacing: 0.015em;
+  transition: all 0.16s ease;
+}
+.btn-primary {
+  background: var(--ink-main);
+  border-color: var(--ink-main);
+  color: var(--sb-paper-text);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--chapter-accent);
+  border-color: var(--chapter-accent);
+  color: #FFFDF9;
+}
+.btn-navy { border-radius: 999px; }
+
+/* v407 - fixed-cream surfaces must pin their own ink, and tall content
+   buttons cannot keep the pill radius.
+   1. .biz-start-card keeps its cream paper (#fffdf8) in Dark, so its name,
+      capital and operating estimate must use the card's ink, not the
+      theme's pale ink (reviewer: nearly invisible text in Dark).
+   2. The home-style picker buttons are cream (#faf5e9) in BOTH themes by
+      inline style; their labels inherited the Dark theme's pale ink, and
+      the theme's 999px pill radius turned these ~250px-tall buttons into
+      ovals whose curve cut the description line off the cream onto the
+      dark page. A 14px corner keeps the whole text on the cream. */
+.btn.local-style-btn { border-radius: 14px; color: #141413; }
+.btn.local-style-btn .muted { color: #524C43; }
+#app[data-theme="dark"] .btn.local-style-btn { color: #141413; }
+#app[data-theme="dark"] .btn.local-style-btn .muted { color: #524C43; }
+#app[data-theme="dark"] .biz-start-card { color: #141413; }
+#app[data-theme="dark"] .biz-start-card h3,
+#app[data-theme="dark"] .biz-start-card strong { color: #141413; }
+#app[data-theme="dark"] .biz-start-card small { color: #70685C; }
+#app[data-theme="dark"] .biz-start-card .muted { color: #524C43; }
+#app[data-theme="dark"] .biz-start-card summary { color: #141413; }
+
+/* ---------- Decision scenes set in type ---------- */
+.decision-focus .scene-card {
+  border: 1px solid var(--line-ink);
+  border-radius: 16px;
+  padding: 26px 24px;
+  background: var(--era-card, var(--bg-card));
+  box-shadow: var(--shadow-elevated);
+}
+.scene-card h2 { font-size: 1.72rem; line-height: 1.15; font-weight: 600; }
+.scene-kicker {
+  color: var(--chapter-accent);
+  letter-spacing: 0.2em;
+  font-weight: 800;
+}
+.scene-body { font-size: 1.02rem; line-height: 1.62; }
+.scene-choices { counter-reset: sb-choice; }
+.scene-choices .choice-btn {
+  counter-increment: sb-choice;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-card);
+  padding: 14px 16px;
+  font-size: 0.98rem;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.scene-choices .choice-btn::before {
+  content: counter(sb-choice, decimal-leading-zero);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--chapter-accent);
+  flex-shrink: 0;
+}
+.scene-choices .choice-btn:hover:not(:disabled) {
+  border-color: var(--ink-main);
+  transform: translateX(3px);
+}
+
+/* ---------- Overlays share the serif voice ---------- */
+.chapter-one-card .chapter-one-kicker,
+.chapter-one-card .year-review-kicker {
+  letter-spacing: 0.22em;
+}
+.chapter-one-begin { font-family: var(--font-display); font-size: 1.05rem; }
+
+/* ---------- 7. Motion (appearance only, reduced-motion safe) ---------- */
+@keyframes sb-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+/* entrance motion scoped to real tab arrivals (see main.js sb-enter) */
+.sb-enter .sb-hero-text > * { animation: sb-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.sb-enter .sb-hero-text > *:nth-child(2) { animation-delay: 0.08s; }
+.sb-enter .sb-hero-text > *:nth-child(3) { animation-delay: 0.16s; }
+.sb-scene-enter .decision-focus .scene-card,
+#new-life-modal > div,
+.modal-backdrop .chapter-one-card,
+.chapter-one-backdrop .chapter-one-card {
+  animation: sb-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-enter .sb-hero-text > *,
+  .sb-scene-enter .decision-focus .scene-card,
+  #new-life-modal > div,
+  .modal-backdrop .chapter-one-card,
+  .chapter-one-backdrop .chapter-one-card { animation: none; }
+  .btn, .nav-tab-btn .nav-tile-art, .scene-choices .choice-btn { transition: none; }
+}
+
+/* ---------- Dark theme: keep the accent legible ---------- */
+/* v457: the Egypt apartment and villa artwork is a drawing on cream paper, and it used to sit on the
+   card with mix-blend-mode: multiply so the paper disappeared into the cream card in Light. On the dark
+   card multiply has nothing light to blend into, so the whole drawing collapsed to a near-black
+   silhouette. Design call: Light keeps the multiply blend exactly as it was, and Dark shows the drawing
+   on its own cream paper chip instead. Inverting the artwork was the other option and was rejected:
+   these drawings are coloured, not ink on transparent, so inverting turns the stone and sky wrong. */
+.home-art-egy { mix-blend-mode: multiply; }
+#app[data-theme="dark"] .home-art-egy {
+  mix-blend-mode: normal;
+  background: #F6EFDF;
+  box-shadow: 0 0 0 1px rgba(20, 20, 19, 0.55);
+}
+
+#app[data-theme="dark"] .sb-hero-kicker,
+#app[data-theme="dark"] .scene-kicker,
+#app[data-theme="dark"] .glance-kicker,
+#app[data-theme="dark"] .scene-choices .choice-btn::before {
+  filter: brightness(1.55) saturate(1.1);
+}
+#app[data-theme="dark"] .btn-primary {
+  background: var(--sb-paper-text);
+  border-color: var(--sb-paper-text);
+  color: #1C1917;
+}
+#app[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  background: var(--chapter-accent);
+  border-color: var(--chapter-accent);
+  color: #FFFDF9;
+}
+
+/* ---------- Mobile-first tightening ---------- */
+@media (max-width: 640px) {
+  /* mobile: the hero becomes a book plate — the painted art gets a clear
+     130px strip on top, the title block sits on the paper below it, with a
+     short melt between them (desktop keeps the full-bleed melt). */
+  .sb-hero { min-height: 0; margin: -16px -18px 14px; display: block; }
+  .sb-hero-art { position: relative; display: block; height: 130px; }
+  .sb-hero-scrim { background: linear-gradient(to bottom, transparent 55%, var(--era-canvas, var(--bg-canvas)) 100%); }
+  .sb-hero-text { padding: 0 16px 14px; margin-top: -26px; }
+  .sb-hero-text { padding: 54px 16px 12px; }
+  .nav-tabs { gap: 4px 12px; }
+  .nav-tabs-illustrated .nav-tile-art { width: 74px; height: 42px; }
+  .nav-tab-btn span { font-size: 0.82rem; }
+  .scene-card h2 { font-size: 1.38rem; }
+  .card { padding: 16px; }
+}
+
+/* ---------- W120: the portrait wall frames ---------- */
+.pw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 14px;
+}
+.pw-frame {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 8px 8px 10px;
+  box-shadow: var(--shadow-card);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pw-mat {
+  display: block;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background: var(--bg-subtle);
+  padding: 6px 0 2px;
+}
+.pw-name {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.pw-rel {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+.pw-bond {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+}
+@media (max-width: 640px) {
+  .pw-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pw-name { font-size: 0.85rem; }
+  .pw-bond { font-size: 0.66rem; }
+}
+
+
+/* ================= W122: decision scenes as illuminated spreads =================
+   DESIGN CALLS (mine, unsourced): one full-bleed painted banner per spread
+   (the recorded country/city art, same source as the year review); the
+   speaker's portrait in an ink medallion overlapping the banner edge,
+   omitted entirely when the scene has no speaker; the verbatim scene text
+   opens with a Fraunces drop cap in the chapter accent colour; choices
+   keep the W119 numbered rows, now roman numerals in Fraunces. */
+.scene-card.spread { padding: 0 0 18px; overflow: hidden; }
+.sp-banner img { width: 100%; height: 160px; object-fit: cover; display: block; border-bottom: 1px solid var(--line-strong); }
+.sp-medallion {
+  width: 88px; height: 88px; border-radius: 50%;
+  margin: -44px auto 0; background: var(--bg-card);
+  border: 3px double var(--line-strong);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; box-shadow: var(--shadow-elevated);
+}
+.sp-medallion svg { border-radius: 50%; }
+.spread .sp-inner { padding: 10px 24px 0; }
+.spread .scene-kicker { text-align: center; margin-top: 8px; }
+.spread .sp-title { text-align: center; font-family: var(--font-display); }
+.spread .sp-speaker { text-align: center; margin-top: 2px; }
+.spread .scene-people { text-align: center; }
+.spread .scene-body { max-width: 62ch; margin: 10px auto 15px; }
+.spread .scene-body::first-letter {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 2.7em; line-height: 0.8; float: left;
+  padding: 4px 8px 0 0; color: var(--chapter-accent, var(--brand-terracotta));
+}
+.spread .scene-details { max-width: 62ch; margin: 0 auto 12px; }
+.spread .scene-choices .choice-btn::before {
+  content: counter(sb-choice, upper-roman);
+  font-family: var(--font-display); font-size: 0.9rem;
+}
+html[data-theme="dark"] .sp-medallion { background: #26221D; }
+@media (max-width: 600px) {
+  .sp-banner img { height: 110px; }
+  .spread .sp-inner { padding: 8px 16px 0; }
+  .spread .scene-body { font-size: 1rem; }
+}
+
+
+/* ================= W123: the Timeline's shelf of chapters =================
+   DESIGN CALLS (mine, unsourced): one journal entry = one "page"; spines
+   are a map, not navigation (not buttons, no click); spine heights follow
+   a fixed decorative pattern, never data; future chapters are dimmed and
+   carry no page count because the record holds nothing for them yet. */
+.shelf-row { display: flex; align-items: flex-end; gap: 5px; height: 118px; margin-top: 10px; }
+.shelf-spine {
+  flex: 1; min-width: 0; border: 1px solid var(--line-strong); border-bottom: none;
+  border-radius: 5px 5px 0 0; padding: 10px 4px 6px;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 6px;
+  background: var(--bg-subtle);
+}
+.spine-h0 { height: 92px; } .spine-h1 { height: 104px; } .spine-h2 { height: 86px; } .spine-h3 { height: 98px; }
+.spine-name {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-family: var(--font-display); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em;
+  overflow: hidden; max-height: 72px; text-align: center;
+}
+.spine-pages { font-size: 0.66rem; color: var(--ink-secondary); white-space: nowrap; }
+.spine-past { background: #EFE7D8; color: var(--ink-secondary); }
+.spine-current { background: var(--bg-card); border-color: var(--chapter-accent, var(--brand-terracotta)); border-width: 2px; height: 112px; }
+.spine-current .spine-name { color: var(--chapter-accent, var(--brand-terracotta)); }
+.spine-future { opacity: 0.5; }
+.shelf-board {
+  height: 7px; border-radius: 2px; margin-bottom: 14px;
+  background: linear-gradient(180deg, #8A6A4A 0%, #6E5238 100%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.18);
+}
+.shelf-open { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-card); padding: 14px 18px 12px; }
+.shelf-open-kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--chapter-accent, var(--brand-terracotta)); }
+.shelf-open-title { font-family: var(--font-display); font-size: 1.4rem; margin: 2px 0 4px; }
+.shelf-open-meaning { font-family: var(--font-editorial); font-style: italic; color: var(--ink-secondary); max-width: 60ch; margin: 0 0 8px; }
+.shelf-page { display: flex; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line-soft); font-family: var(--font-editorial); font-size: 0.94rem; line-height: 1.55; }
+.shelf-page-date { flex-shrink: 0; font-size: 0.72rem; padding-top: 2px; min-width: 64px; }
+.shelf-more { margin-top: 6px; font-size: 0.82rem; }
+html[data-theme="dark"] .spine-past { background: #2A251F; }
+@media (max-width: 600px) {
+  .shelf-row { height: 96px; gap: 4px; }
+  .spine-h0, .spine-h1, .spine-h2, .spine-h3 { height: 100%; }
+  .spine-current { height: 100%; }
+  .spine-name { font-size: 0.66rem; max-height: 58px; }
+  .spine-pages { display: none; }
+  .shelf-open { padding: 12px 14px 10px; }
+}
+
+
+/* ================= W124: The Last Page (legacy screen) =================
+   DESIGN CALLS (mine, unsourced): the closing page keeps the spread frame
+   (banner + inner) but quiets the banner under a scrim; gold, not the
+   chapter accent, marks the ending; the estate block is a colophon with
+   the rules disclosure kept verbatim as fine print. */
+.last-page { border-color: var(--brand-gold, #B08D2E); }
+.lp-banner { position: relative; }
+.lp-banner::after { content: ""; position: absolute; inset: 0; background: rgba(30, 26, 20, 0.45); }
+.lp-kicker { color: var(--brand-gold, #B08D2E) !important; }
+.lp-lifespan { text-align: center; margin-top: 2px; letter-spacing: 0.06em; }
+.lp-passed { text-align: center; max-width: 56ch; margin: 8px auto 12px; }
+/* no drop cap on the death line: it is not a story opening */
+.last-page .lp-passed::first-letter { font-family: inherit; font-weight: inherit; font-size: inherit; line-height: inherit; float: none; padding: 0; color: inherit; }
+.lp-lines { max-width: 62ch; margin: 0 auto 14px; border-top: 3px double var(--line-strong); padding-top: 8px; }
+.lp-lines-label { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-secondary); margin-bottom: 4px; }
+.lp-line { display: flex; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line-soft); font-family: var(--font-editorial); font-size: 0.94rem; line-height: 1.55; }
+.lp-line:first-of-type { border-top: none; }
+.lp-line-date { flex-shrink: 0; font-size: 0.72rem; padding-top: 2px; min-width: 64px; }
+.lp-colophon { max-width: 62ch; margin: 0 auto 14px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 10px 14px; background: var(--bg-subtle); }
+.lp-colophon-row { font-size: 0.9rem; }
+.lp-fineprint { font-size: 0.74rem; color: var(--ink-secondary); margin: 8px 0 0; line-height: 1.5; }
+.lp-continues { max-width: 62ch; margin: 0 auto 12px; }
+.lp-continues-label { font-family: var(--font-display); font-weight: 700; text-align: center; margin-bottom: 8px; }
+.lp-no-heir { text-align: center; margin-bottom: 12px; }
+.lp-new-life { display: block; margin: 0 auto; }
+@media (max-width: 600px) {
+  .lp-line-date { min-width: 54px; }
+}
+
+/* ==========================================================================
+   W125 — THE MEMORIAL GARDEN (design calls, mine, disclosed, unsourced):
+   quiet stones for the departed. Reuses the Portrait Wall's frame/mat
+   language (.pw-mat) so living and dead read as one book; the garden's own
+   differences: sepia portraits (filter only, art untouched), engraved
+   dates, and one verbatim recorded line in italic Fraunces. No entrance
+   animations (renderApp rebuilds the DOM every action). */
+.mg-garden { margin-top: 14px; }
+.mg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+  padding: 6px 2px 2px;
+}
+.mg-stone {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 10px 12px;
+  background: linear-gradient(180deg, #f3efe6 0%, #ebe5d8 100%);
+  border: 1px solid #d8cfbc;
+  border-radius: 8px 8px 14px 14px;
+  box-shadow: inset 0 1px 0 #faf7ee, 0 1px 3px rgba(60, 50, 35, 0.12);
+}
+.mg-stone .mg-mat { filter: sepia(0.55) saturate(0.72) brightness(0.97); }
+.mg-stone .pw-name { margin-top: 8px; }
+.mg-stone .mg-years {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: #7a6f5c;
+  margin-top: 2px;
+}
+.mg-stone .mg-line {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: #5c5344;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid #ddd4c2;
+}
+@media (max-width: 480px) {
+  .mg-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+}
+
+/* ==========================================================================
+   W127 — THE CREDENTIALS WALL (design calls, mine, disclosed, unsourced):
+   earned degrees as framed diplomas. Cream paper, double rule border, a
+   gold wax-seal with the graduation mark; degree in Fraunces, university
+   in italic, year and country in engraved mono. The secondary certificate
+   hangs smaller. No entrance animations (renderApp rebuilds the DOM). */
+.cw-wall { margin-top: 14px; }
+.cw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+  padding: 6px 2px 2px;
+}
+.cw-frame {
+  margin: 0;
+  position: relative;
+  text-align: center;
+  padding: 26px 16px 16px;
+  background:
+    linear-gradient(180deg, #fdfaf1 0%, #f6efdd 100%);
+  border: 1px solid #cbbd97;
+  outline: 3px double #b49b5e;
+  outline-offset: -7px;
+  border-radius: 3px;
+  box-shadow: 0 2px 5px rgba(60, 50, 35, 0.15);
+}
+.cw-seal {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7a5a12;
+  background: radial-gradient(circle at 35% 30%, #f3d98a 0%, #d4af37 55%, #a8842a 100%);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(60, 50, 35, 0.35), inset 0 0 0 2px rgba(255, 250, 230, 0.5);
+}
+.cw-seal-small { width: 28px; height: 28px; top: -11px; }
+.cw-frame .cw-degree {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 600;
+  font-size: 1.02rem;
+  color: #3d3426;
+}
+.cw-frame .cw-uni {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-size: 0.84rem;
+  color: #5c5344;
+  margin-top: 4px;
+}
+.cw-frame .cw-meta {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: #7a6f5c;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #ddd4c2;
+}
+.cw-cert { opacity: 1; }
+/* v442 (design call, mine, unsourced): a lone secondary certificate used to sit in
+   half a row with an empty half beside it, which read as a missing frame. Alone, it
+   takes the full row. */
+.cw-grid:has(> .cw-cert:only-child) { grid-template-columns: 1fr; max-width: 480px; margin-inline: auto; }
+@media (max-width: 480px) {
+  .cw-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+}
+
+/* ==========================================================================
+   W128 — THE DEED BOX (design calls, mine, disclosed, unsourced): held
+   properties as parchment deeds. Warm vellum, torn-edge shadow, a crimson
+   wax seal (deeds seal in red; diplomas seal in gold). Name in Fraunces,
+   place and specs in engraved mono, the acquisition line in italic
+   verbatim, year and Home tag last. No entrance animations. */
+.db-box { margin-top: 14px; }
+.db-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  padding: 6px 2px 2px;
+}
+.db-deed {
+  margin: 0;
+  position: relative;
+  padding: 22px 18px 16px;
+  background: linear-gradient(160deg, #f8f1de 0%, #f1e6cc 70%, #ece0c2 100%);
+  border: 1px solid #d3c39c;
+  border-radius: 2px;
+  box-shadow: 0 2px 5px rgba(60, 50, 35, 0.18);
+}
+.db-deed::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(122, 95, 45, 0.4);
+  pointer-events: none;
+}
+.db-seal {
+  position: absolute;
+  top: -12px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fbe9df;
+  background: radial-gradient(circle at 35% 30%, #d96a54 0%, #b03a26 55%, #7e2718 100%);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(60, 35, 25, 0.4), inset 0 0 0 2px rgba(255, 235, 220, 0.35);
+}
+.db-deed .db-name {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 600;
+  font-size: 1.02rem;
+  color: #3d3426;
+}
+.db-deed .db-place {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7a6f5c;
+  margin-top: 3px;
+}
+.db-deed .db-specs {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  color: #6d6350;
+  margin-top: 5px;
+}
+.db-deed .db-line {
+  display: block;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #5c5344;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #ddd0b0;
+}
+.db-deed .db-meta {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: #8a4a1f;
+  margin-top: 7px;
+}
+@media (max-width: 480px) {
+  .db-grid { grid-template-columns: 1fr; gap: 12px; }
+}
+
+/* ==== W130: the passport booklet on phones — nothing clipped at 390px ====
+   He plays on iPhone. Below 640px the holder card and the ICAO spread
+   stack their cover above the data page: the fixed 150/180px spine column
+   plus an unshrinkable data grid forced the right edge (Citizenships held,
+   Nationality, Issuing authority, Global mobility) out of the
+   overflow:hidden frame. The data grid drops to two columns and the info
+   column's 200px minimum is released. (Design call, disclosed: stacking is
+   phone-only; desktop keeps the side-by-side spread unchanged.) */
+@media (max-width: 640px) {
+  /* minmax(0, 1fr), not 1fr: a bare 1fr keeps the column at its content
+     minimum, and the 44-char MRZ line is that minimum — it pushed the
+     whole data page past the right edge on the first W130 pass. */
+  .wl-passport-visual,
+  .passport-spread { grid-template-columns: minmax(0, 1fr) !important; }
+  .passport-spread > div:first-child { border-right: 0 !important; border-bottom: 2px solid rgba(0,0,0,0.28) !important; }
+  .wl-passport-visual .ps-info { min-width: 0 !important; }
+  .passport-spread .ps-datagrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; min-width: 0 !important; }
+  /* the 44-char MRZ line shrinks to fit instead of scrolling out of frame */
+  .passport-spread .ps-mrz { font-size: 0.6rem !important; letter-spacing: 0.04em !important; }
+}
+
+/* ==== W132: The Garage — owned cars as bays on a drawn floor ====
+   One bay per car the record holds; asphalt floor with a painted parking
+   line, a plate-style name tag, recorded facts only. Phone-first: bays
+   stack under 480px. */
+.grg-box { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.grg-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.grg-head h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; }
+/* v399 car rows; v463 removed the car photos, so rows are name and specs only. */
+.car-row-flex { display: flex; gap: 10px; align-items: center; flex: 1; min-width: 0; }
+.used-lot .item-row { gap: 10px; }
+.grg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.grg-bay { margin: 0; border: 1.5px solid rgba(20,20,19,0.28); border-radius: 12px; overflow: hidden; background: #F7F3EA; }
+.grg-bay figcaption { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.grg-plate { display: inline-block; align-self: flex-start; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; padding: 2px 8px; border: 1.4px solid #141413; border-radius: 4px; background: #FDFBF4; }
+.grg-facts { font-size: 0.78rem; color: #524C43; }
+.grg-line { font-size: 0.8rem; font-style: italic; color: #6B6459; border-top: 1px dashed rgba(20,20,19,0.18); padding-top: 5px; }
+.grg-actions { margin-top: 2px; }
+.grg-why { margin-top: 2px; }
+.grg-why > summary { font-size: 0.72rem; color: #7D7569; cursor: pointer; }
+.grg-why > summary:focus-visible { outline: 2px solid #1D3557; outline-offset: 2px; }
+@media (max-width: 480px) {
+  .grg-grid { grid-template-columns: 1fr; }
+}
+
+/* W133 THE PET CORNER — pen layer. Grass floor with a fence rail, name tag,
+   recorded facts, verbatim adoption line. 1-col stack under 480px (iPhone). */
+.pcr-box { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.pcr-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.pcr-head h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; }
+.pcr-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.pcr-pen { margin: 0; border: 1.5px solid rgba(20,20,19,0.28); border-radius: 12px; overflow: hidden; background: #F7F3EA; }
+.pcr-floor { background: linear-gradient(180deg, #A8BE8A 0%, #8CA76E 100%); border-bottom: 3px solid #7A6A4F; display: flex; justify-content: center; padding: 10px 6px 4px; position: relative; }
+.pcr-floor::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 10px; background: repeating-linear-gradient(90deg, rgba(122,106,79,0.85) 0 8px, transparent 8px 26px); border-top: 2px solid rgba(122,106,79,0.85); border-bottom: 2px solid rgba(122,106,79,0.85); }
+.pcr-animal { display: inline-flex; position: relative; z-index: 1; filter: drop-shadow(0 2px 1px rgba(20,20,19,0.25)); }
+.pcr-pen figcaption { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.pcr-tag { display: inline-block; align-self: flex-start; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; padding: 2px 8px; border: 1.4px solid #141413; border-radius: 4px; background: #FDFBF4; }
+.pcr-facts { font-size: 0.78rem; color: #524C43; }
+.pcr-line { font-size: 0.8rem; font-style: italic; color: #6B6459; border-top: 1px dashed rgba(20,20,19,0.18); padding-top: 5px; }
+.pcr-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+@media (max-width: 480px) {
+  .pcr-grid { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   W135 — THE DESK: the Career tab's current job drawn as a desk.
+   Wood and brass keep their own light colours in both themes (a physical
+   object), so every ink colour printed on them is explicit — the v355 rule.
+   ========================================================================== */
+.dsk-box { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.dsk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.dsk-head h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; }
+.dsk-head .muted { font-size: 0.78rem; text-align: right; }
+.dsk-scene { max-width: 560px; margin: 0 auto; border: 1.5px solid rgba(20,20,19,0.28); border-radius: 14px; overflow: hidden; background: #FCF9F2; /* v395 redo: the drawn generic desk is gone; the plate is the whole card */ }
+.dsk-art { display: block; width: 100%; height: auto; }
+
+.dsk-plate { display: flex; align-items: center; gap: 14px; padding: 14px 16px; text-align: left; color: #141413; max-width: 100%; box-sizing: border-box; }
+.dsk-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dsk-pay { font-size: 0.78rem; color: #524C43; }
+.dsk-role { margin: 0; font-size: 1.1rem; line-height: 1.2; letter-spacing: 0.01em; color: #141413; }
+.dsk-firm { display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; color: #524C43; }
+.dsk-wall { margin-top: 10px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.dsk-plaque { margin: 0; border: 1.5px solid rgba(20,20,19,0.3); border-radius: 6px; background: #F7F3EA; padding: 7px 9px 8px; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.55); }
+.dsk-plaque-year { display: inline-block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; color: #6B5B3A; border-bottom: 1.4px solid rgba(20,20,19,0.25); margin-bottom: 4px; }
+.dsk-plaque-line { display: block; font-size: 0.8rem; font-style: italic; color: #4A443A; line-height: 1.35; }
+.dsk-more { grid-column: 1 / -1; font-size: 0.76rem; color: var(--ink-secondary); }
+@media (max-width: 480px) {
+  .dsk-wall { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   W134 — DIARY PAGES: ruled-paper journal with year tabs.
+   Paper/ink are explicit per theme so the page reads in both modes.
+   ========================================================================== */
+.dj-tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 0; margin-bottom: 0; }
+.dj-tab { flex: 0 0 auto; font: inherit; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.04em; padding: 4px 12px; border: 1px solid #D9CFA8; border-bottom: none; border-radius: 8px 8px 0 0; background: var(--bg-subtle); color: var(--ink-secondary); cursor: pointer; }
+.dj-tab.active { background: #FDF9EC; color: #26221B; }
+.dj-page { background: #FDF9EC; border: 1px solid #E3D9BC; border-top: none; padding: 10px 12px 12px 54px; margin-bottom: 12px; position: relative; border-radius: 0 0 10px 10px; box-shadow: 0 1px 2px rgba(20,20,19,0.08); background-image: repeating-linear-gradient(180deg, transparent 0 25px, rgba(35,32,27,0.08) 25px 26px); }
+.dj-book .dj-page ~ .dj-page { border-top: 1px solid #E3D9BC; border-radius: 10px; }
+.dj-page::before { content: ''; position: absolute; top: 0; bottom: 0; left: 38px; width: 1.5px; background: rgba(196,72,54,0.45); }
+.dj-ribbon { display: inline-block; border: none; cursor: pointer; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: #2E4A6B; color: #FDF9EC; padding: 3px 10px; border-radius: 4px; margin: 0 0 8px; }
+.dj-entry { position: relative; font-size: 0.9rem; line-height: 26px; color: #26221B; }
+.dj-date { position: absolute; left: -46px; top: 0; width: 36px; text-align: right; font-size: 0.68rem; font-weight: 700; color: #8A7F68; }
+.dj-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; background: #B9AE94; }
+.dj-entry.cat-milestone .dj-dot { background: var(--brand-gold); }
+.dj-entry.cat-relationship .dj-dot { background: var(--brand-terracotta); }
+.dj-entry.cat-visa .dj-dot { background: var(--brand-navy); }
+.dj-entry.cat-money .dj-dot { background: var(--brand-emerald); }
+.dj-entry.cat-world .dj-dot { background: #6B7280; }
+.dj-entry.cat-world { font-style: italic; }
+
+#app[data-theme="dark"] .dj-tab { border-color: rgba(242,237,227,0.16); }
+#app[data-theme="dark"] .dj-tab.active { background: #2B2620; color: #F2EDE3; }
+#app[data-theme="dark"] .dj-page { background: #2B2620; border-color: rgba(242,237,227,0.14); background-image: repeating-linear-gradient(180deg, transparent 0 25px, rgba(242,237,227,0.07) 25px 26px); }
+#app[data-theme="dark"] .dj-book .dj-page ~ .dj-page { border-top-color: rgba(242,237,227,0.14); }
+#app[data-theme="dark"] .dj-page::before { background: rgba(222,107,79,0.40); }
+#app[data-theme="dark"] .dj-ribbon { background: #8FB6E8; color: #1B1815; }
+#app[data-theme="dark"] .dj-entry { color: #F2EDE3; }
+#app[data-theme="dark"] .dj-date { color: #9C9280; }
+
+/* ==========================================================================
+   W134 — DARK-MODE READABILITY FIXES for v340–v354 components.
+   Physical-object cards (plates, tags, booklet pages) keep their light
+   surfaces but get explicit ink so the theme's light text never lands on
+   them; the cast chips are UI, so they flip to dark surfaces instead.
+   ========================================================================== */
+.grg-plate, .pcr-tag { color: #141413; }
+#app[data-theme="dark"] .world-cast .cast-chip { background: var(--bg-subtle); border-color: var(--line-soft); color: var(--ink-main); }
+#app[data-theme="dark"] .world-cast .cast-role { color: var(--ink-secondary); }
+
+/* W357 — the year-review card's "Skip the rest" control. Secondary by design:
+   the primary button still steps one year; this one clears the queue. */
+.year-review-skip { margin-top: 8px; width: 100%; background: transparent; border: 1px solid var(--line-strong); color: var(--ink-secondary); }
+
+/* ==========================================================================
+   W358 — THE MEDICINE CABINET: the Medical subtab's conditions as labelled
+   bottles on a shelf. Wood and paper keep their light colours in both themes
+   (a physical object), so every ink colour printed on them is explicit.
+   ========================================================================== */
+.mcb-box { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.mcb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.mcb-head h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; }
+.mcb-head .muted { font-size: 0.78rem; text-align: right; }
+.mcb-cab { border: 6px solid #A87F58; border-radius: 12px; padding: 10px 10px 0; background: linear-gradient(180deg, #E9DFCB 0%, #DED2B8 100%); box-shadow: inset 0 3px 8px rgba(20,20,19,0.16); }
+.mcb-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-bottom: 10px; border-bottom: 7px solid #8E6845; }
+.mcb-item { margin: 0; display: flex; gap: 10px; align-items: flex-start; background: #F7F3EA; border: 1.5px solid rgba(20,20,19,0.25); border-radius: 10px; padding: 8px 10px; }
+.mcb-bottle { flex: 0 0 auto; }
+.mcb-art { width: 34px; height: 45px; display: block; }
+.mcb-item figcaption { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mcb-name { font-size: 0.86rem; font-weight: 800; color: #26221B; }
+.mcb-meta { font-size: 0.74rem; color: #524C43; }
+.mcb-status { display: inline-block; align-self: flex-start; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; padding: 1px 8px; border-radius: 4px; border: 1.3px solid currentColor; }
+.mcb-status.is-ok { color: #186A47; background: #EAF6F0; }
+.mcb-status.is-open { color: #9A5B12; background: #FDF2DE; }
+.mcb-odds { font-size: 0.74rem; color: #524C43; }
+.mcb-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+@media (max-width: 560px) {
+  .mcb-shelf { grid-template-columns: 1fr; }
+}
+
+/* ---------- W360 THE PASSBOOK (Bank & Debt) ----------
+   A leather passbook: cover with the bank's name and the holder's own name,
+   then a printed ledger page. DESIGN CALLS (mine, unsourced): leather brown
+   and cream stock are hardcoded so the object looks the same in Light and
+   Dark (same rule as the desk, garage, pen, deed paper and cabinet), with
+   explicit ink on the cream page so Dark cannot wash the figures out; the
+   only "chrome" is the dashed rule between ledger lines, which is a passbook
+   convention, not a claim about the account. */
+.pbk-book {
+  border-radius: 14px;
+  background: #4A2E1B;
+  border: 1px solid #33200F;
+  padding: 8px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 4px rgba(20, 20, 19, 0.12), 0 12px 26px -14px rgba(20, 20, 19, 0.35);
+}
+.pbk-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 10px;
+}
+.pbk-kicker { font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase; color: #D8BE93; font-weight: 700; }
+.pbk-bank { font-family: var(--font-editorial); font-size: 1.16rem; font-weight: 700; color: #FBF1DC; line-height: 1.2; }
+.pbk-holder { font-size: 0.8rem; color: #EBD8B6; letter-spacing: 0.03em; }
+.pbk-meta { font-size: 0.7rem; color: #C9AE84; }
+.pbk-pages {
+  background: #F7EFDD;
+  border-radius: 8px;
+  padding: 9px 12px 10px;
+  color: #2A2015;
+  box-shadow: inset 0 0 0 1px #E2D2AE, inset 0 12px 18px -14px rgba(74, 46, 27, 0.55);
+}
+.pbk-ledger { width: 100%; border-collapse: collapse; }
+.pbk-ledger th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.79rem;
+  color: #4A3A26;
+  padding: 5px 0;
+  border-bottom: 1px dashed #DCCBA6;
+}
+.pbk-ledger td {
+  text-align: right;
+  font-weight: 700;
+  font-size: 0.83rem;
+  color: #2A2015;
+  padding: 5px 0;
+  border-bottom: 1px dashed #DCCBA6;
+}
+.pbk-owed { color: #9C3A22; }
+.pbk-posted { margin: 8px 0 0; font-size: 0.73rem; line-height: 1.45; color: #5C4A32; }
+@media (max-width: 560px) {
+  .pbk-bank { font-size: 1.05rem; }
+  .pbk-ledger th, .pbk-ledger td { font-size: 0.78rem; }
+}
+/* W360 desktop: a passbook is a spread, not a banner - on wide screens the
+   leather cover takes a left column and the ledger page sits beside it, so
+   the cover does not stretch into an empty brown band. */
+@media (min-width: 900px) {
+  .pbk-book { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 8px; align-items: stretch; }
+  .pbk-cover { justify-content: center; }
+}
+
+/* ---------- W361 THE STAFF BADGE (Career) ----------
+   A laminated staff card on a lanyard: terracotta band, portrait, name,
+   title, employer, and the service line the record actually holds.
+   DESIGN CALLS (mine, unsourced): the card is a light surface in both themes
+   with explicit ink (desk / cabinet / passbook rule); the barcode is a
+   decorative motif with no digits, so it cannot read as an invented employee
+   number; the lanyard clip is drawn in CSS, no image asset. */
+.stf-badge { margin-bottom: 14px; display: flex; justify-content: flex-start; }
+.stf-badge .stf-clip {
+  display: none;
+}
+.stf-card {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 460px;
+  padding: 12px 14px 14px;
+  border-radius: 12px;
+  background: #FBF5E8;
+  border: 1px solid #D9C9A8;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.10), 0 10px 22px -14px rgba(20, 20, 19, 0.40);
+  color: #241E17;
+}
+.stf-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 6px;
+  border-radius: 12px 12px 0 0;
+  background: var(--brand-terracotta);
+}
+.stf-photo {
+  flex: 0 0 auto;
+  width: 74px;
+  height: 74px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #EFE4CC;
+  border: 1px solid #CDBB98;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stf-photo svg, .stf-photo img { width: 100%; height: 100%; display: block; }
+.stf-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stf-band { font-size: 0.58rem; letter-spacing: 0.22em; text-transform: uppercase; font-weight: 800; color: #9C3A22; }
+.stf-name { font-size: 1.02rem; line-height: 1.2; color: #241E17; }
+.stf-service { font-size: 0.86rem; font-weight: 600; color: #3B2F22; margin-top: 2px; }
+/* v460: the second tenure line (time under the current title) sits under the
+   firm line, quieter than it and above the start-year note. */
+.stf-title-tenure { font-size: 0.78rem; color: #5C4A32; margin-top: 1px; }
+.stf-title { font-size: 0.85rem; font-weight: 600; color: #3B2F22; }
+.stf-employer { font-size: 0.8rem; color: #5C4A32; }
+.stf-meta { font-size: 0.72rem; color: #6B5A44; margin-top: 3px; }
+.stf-bars {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  width: 46px;
+  height: 18px;
+  background-image: repeating-linear-gradient(90deg, #3B2F22 0 2px, transparent 2px 4px, #3B2F22 4px 5px, transparent 5px 8px);
+  opacity: 0.55;
+}
+@media (max-width: 560px) {
+  .stf-card { max-width: none; padding: 10px 12px 12px; }
+  .stf-photo { width: 64px; height: 64px; }
+  .stf-name { font-size: 0.96rem; }
+  .stf-bars { display: none; }
+}
+
+/* ---------- W362 THE SCHOOL FILE (Education) ----------
+   A manila folder with the pupil's report card. DESIGN CALLS (mine,
+   unsourced): manila stock and cream card are hardcoded so the object looks
+   the same in Light and Dark, with explicit ink on the card (desk / cabinet /
+   passbook / badge rule); the folder tab is drawn in CSS, no image asset.
+   The file prints only what the record holds - stage, school and tier,
+   academic skill, the exam result once it exists, study effort, tutoring. */
+.sch-file {
+  position: relative;
+  margin: 16px 0 14px;
+  padding: 12px 10px 10px;
+  background: #C8A96F;
+  border: 1px solid #A98A52;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.12), 0 10px 22px -16px rgba(20, 20, 19, 0.45);
+}
+.sch-tab {
+  position: absolute;
+  top: -1px; left: 14px;
+  transform: translateY(-100%);
+  background: #C8A96F;
+  border: 1px solid #A98A52;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  padding: 3px 12px 2px;
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: #4A3A22;
+}
+.sch-card {
+  background: #FBF6E9;
+  border: 1px solid #D9C9A8;
+  border-radius: 7px;
+  padding: 10px 12px 8px;
+  color: #241E17;
+}
+.sch-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid #DCCBA6; }
+.sch-name { font-size: 1rem; color: #241E17; }
+.sch-meta { font-size: 0.74rem; color: #5C4A32; margin-left: auto; }
+.sch-rows { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.sch-rows th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: #4A3A26;
+  padding: 4px 0;
+  vertical-align: top;
+  width: 42%;
+}
+.sch-rows td {
+  text-align: right;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #241E17;
+  padding: 4px 0;
+}
+.sch-note { margin: 6px 0 2px; font-size: 0.7rem; line-height: 1.45; color: #5C4A32; }
+@media (max-width: 560px) {
+  .sch-rows th { width: 46%; font-size: 0.75rem; }
+  .sch-rows td { font-size: 0.76rem; }
+}
+
+/* ---------- W363 THE TICKET WALLET (Travel & Visa) ----------
+   One boarding-pass stub per trip plan. DESIGN CALLS (mine, unsourced):
+   ticket stock is hardcoded cream so the object looks the same in Light and
+   Dark, with explicit ink on it (desk / cabinet / passbook / badge / school
+   file rule); the perforation is a dashed rule, not an image; the stub prints
+   only what the plan holds - destination, departure year and month, days,
+   travel estimate, visa state, papers - never a flight number, airline, gate,
+   seat or time, because the game tracks none of them. */
+.tkt {
+  display: flex;
+  gap: 0;
+  margin: 0 0 10px;
+  border-radius: 10px;
+  background: #FBF5E6;
+  border: 1px solid #D6C6A4;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.10), 0 8px 18px -14px rgba(20, 20, 19, 0.40);
+  overflow: hidden;
+  color: #241E17;
+}
+.tkt-taken { background: #F3EEE0; }
+.tkt-stub {
+  flex: 0 0 116px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 10px 10px 12px;
+  background: #2F4A5E;
+  color: #F4EFE2;
+  border-right: 2px dashed #C9B893;
+}
+.tkt-taken .tkt-stub { background: #4A4438; }
+.tkt-kicker { font-size: 0.56rem; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 800; color: #C8D6DF; }
+.tkt-taken .tkt-kicker { color: #D8CBB0; }
+.tkt-dest { font-size: 0.86rem; line-height: 1.2; color: #FFFFFF; }
+.tkt-when { font-size: 0.78rem; color: #E6EEF2; }
+.tkt-days { font-size: 0.68rem; color: #C8D6DF; }
+.tkt-body { flex: 1 1 auto; min-width: 0; padding: 9px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tkt-rows { display: flex; flex-direction: column; gap: 3px; }
+.tkt-row { display: flex; gap: 8px; align-items: baseline; font-size: 0.76rem; }
+.tkt-row > span:first-child { color: #5C4A32; flex: 0 0 auto; }
+.tkt-row > strong { margin-left: auto; text-align: right; color: #241E17; font-size: 0.76rem; }
+.tkt-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+.tkt-stamp {
+  align-self: flex-start;
+  transform: rotate(-6deg);
+  border: 2px solid #9C3A22;
+  color: #9C3A22;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  opacity: 0.85;
+}
+@media (max-width: 560px) {
+  .tkt { flex-direction: column; }
+  .tkt-stub { flex: none; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 8px; border-right: 0; border-bottom: 2px dashed #C9B893; }
+  .tkt-dest { font-size: 0.9rem; }
+}
+
+/* v369 — the Money History empty state as a ruled index of the four chart
+   slots. Same paper-index shape as the sub-tab rows: hairline rules, the slot
+   name in ink, the note in secondary ink. Tokens only, so Dark inherits. */
+.money-empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  padding: 14px 14px 12px;
+  margin-top: 10px;
+}
+.money-empty-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.money-empty-lead {
+  font-family: var(--font-editorial);
+  font-size: 1rem;
+  line-height: 1.35;
+  margin: 8px 0 12px;
+  color: var(--ink-main);
+}
+.money-empty-rows { display: block; }
+.money-empty-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.86rem;
+}
+.money-empty-row:last-child { border-bottom: 1px solid var(--line-soft); }
+.money-empty-row > span:first-child { font-weight: 600; color: var(--ink-main); white-space: nowrap; }
+.money-empty-row > span:last-child { color: var(--ink-secondary); text-align: right; font-size: 0.82rem; }
+
+/* v372 — marriage readiness list: ruled index rows like the v369 money index.
+   Tokens only so Dark inherits. A tick is ink, an open circle is secondary
+   ink: no red, no accusation. */
+.ready-list { margin: 4px 0 14px; border: 1px dashed var(--line-strong); border-radius: 10px; padding: 12px 14px 4px; }
+.ready-kicker { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); margin-bottom: 6px; }
+.ready-row { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 0.86rem; }
+.ready-mark { flex: none; width: 1em; color: var(--ink-main); }
+.ready-row.is-open .ready-mark { color: var(--ink-secondary); }
+.ready-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ready-main strong { color: var(--ink-main); font-weight: 600; }
+.ready-main span { color: var(--ink-secondary); font-size: 0.82rem; }
+.ready-row.is-info .ready-mark { color: var(--ink-muted); }
+.ready-lead { font-family: var(--font-editorial); font-size: 1rem; line-height: 1.35; color: var(--ink-main); margin: 2px 0 10px; }
+
+/* v375 — ticket wallet: papers read as a paragraph, and a quiet empty state.
+   Tokens only, so Dark inherits. */
+.tkt-papers { margin: 10px 0 0; font-size: 0.82rem; line-height: 1.5; color: var(--ink-secondary); }
+.tkt-papers-label {
+  display: block; font-family: var(--font-mono); font-size: 0.62rem;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 3px;
+}
+.tkt-empty { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 12px 14px; }
+.tkt-empty-kicker { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); }
+.tkt-empty p { margin: 6px 0 0; font-size: 0.86rem; line-height: 1.45; color: var(--ink-secondary); }
+
+/* ---------- v376 — WEDDING VENUE CARDS (People > Marriage) ---------- */
+/* GAME DESIGN (mine, unsourced): the ceremony is one tap that spends money, so
+   each venue is a card carrying the exact total the tap takes, itemised under
+   it, with "Celebrate here" as the verb. Neutral borders rather than
+   btn-primary: no venue is the recommended one, the amount is the difference.
+   Colours are theme variables, so Dark needs no override here. */
+.wed-venues { display: flex; flex-direction: column; gap: 6px; }
+.wed-venue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  color: var(--ink-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wed-venue-name { font-weight: 700; }
+.wed-venue-total {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.wed-venue-parts { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; color: var(--ink-secondary); font-size: 0.78rem; }
+.wed-part { display: block; }
+.wed-venue-go { grid-column: 1 / -1; color: var(--brand-terracotta); font-size: 0.78rem; font-weight: 700; }
+.wed-venue:active { border-color: var(--brand-terracotta); }
+
+/* ---------- v376 — FAMILY SETTLEMENT CARD (People > Marriage / Children) ---------- */
+/* GAME DESIGN (mine, unsourced): a settlement is a record, so it reads as ruled
+   label/value rows with the amounts right-aligned and tabular, instead of a
+   2x2 of bare numbers whose units were glued into the value. Every colour is a
+   theme variable, so Dark needs no override. */
+.settle-card { display: flex; flex-direction: column; gap: 8px; }
+.settle-who { margin: -6px 0 0; color: var(--ink-secondary); font-size: 0.86rem; }
+.settle-list { display: flex; flex-direction: column; border-top: 1px solid var(--line-soft); }
+.settle-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 6px 0; border-bottom: 1px solid var(--line-soft); font-size: 0.88rem;
+}
+.settle-row > span { color: var(--ink-secondary); }
+.settle-row > strong { text-align: right; font-variant-numeric: tabular-nums; }
+.settle-details summary { font-size: 0.82rem; color: var(--ink-secondary); cursor: pointer; }
+.settle-details .settle-list { margin-top: 6px; }
+.settle-note { margin: 0; font-size: 0.74rem; color: var(--ink-muted); }
+
+/* v378 - DARK FIX (played QA, 390px): the university card keeps its light
+   stock (background #fff, hardcoded) in both themes, but its budget line
+   inherited the Dark theme's pale secondary ink and read at about 1.6:1 on
+   white. Same rule as the desk/passbook/ticket surfaces: a surface that stays
+   light gets explicit ink. Light theme values are unchanged. GAME DESIGN
+   (mine, unsourced). */
+.edu-university > .item-row-main > span { color: #524C43; }
+
+/* v379 - age-locked gigs: dimmed row, one note per list (design call, mine). */
+.gig-age-locked > .item-row-main { opacity: .62; }
+.gig-age-note { margin: 4px 0 6px; }
+
+/* v379 - the "Fuel and wear" warning matched the 0.8rem row text instead of
+   rendering at body size (design call, mine, parent-approved). */
+.gig-own-risk { font-size: 0.8rem; color: var(--ink-secondary); line-height: 1.5; }
+
+/* v398 job action cards: paper-card ink for the muted lines and the section heads inside. */
+.job-act-card { color: #141413; }
+.job-act-card .muted { color: #524C43; }
+.job-act-card strong { color: #141413; }
+.job-act-card .text-bad { color: #B03A2E; }
+.job-act-card .btn { background: #FCF9F2; color: #141413; border: 1.5px solid rgba(20,20,19,0.45); box-shadow: none; }
+.job-act-card .btn-primary, .job-act-card .btn-navy { background: #141413; color: #FCF9F2; border-color: #141413; }
+.job-act-card .btn[disabled] { opacity: .55; }
+/* v399: buttons on the cream cards (exam, club, gig) keep ink in Dark mode, where the theme button is cream on cream. */
+.exam-card .btn, .gig-card .btn { background: #FCF9F2; color: #141413; border: 1.5px solid rgba(20,20,19,0.45); box-shadow: none; }
+.exam-card .btn-primary, .gig-card .btn-primary { background: #141413; color: #FCF9F2; border-color: #141413; }
+/* v399: the Education tab ink is dark green (#263b39); on the dark theme headings and summaries read dark on near-black. */
+#app[data-theme="dark"] .education-screen { --edu-ink: #F1E9DA; --edu-line: #4A4438; }
+/* v467: the university and programme cards are fixed white / near-white paper in both themes, so they keep the Light ink and line. Flipping --edu-ink screen-wide left their names, titles and prices pale on white (1.2:1). Headings and summaries on the dark page keep the pale value. */
+#app[data-theme="dark"] .edu-university, #app[data-theme="dark"] .edu-programme { --edu-ink: #263b39; --edu-line: #deded3; }
+/* v467: disabled funding buttons inside those cards were pale on pale in Dark (1.79:1). Same paper colours as Light, with a slightly darker ink. */
+#app[data-theme="dark"] .edu-university .btn:disabled, #app[data-theme="dark"] .edu-programme .btn:disabled { background: #eeeee7; color: #5a6058; border-color: #deded3; }
+.exam-card .muted { color: #524C43; }
+.exam-card .text-good { color: #2F6B4F; }
+.exam-card .text-bad { color: #B03A2E; }
+/* v401: buttons, disabled buttons and the lock-reason chip on the cream cards read ink on paper in Dark too (the Dark theme rules for these are pale on cream, about 1.6 to 1.8:1). */
+#app[data-theme="dark"] .exam-card .btn, #app[data-theme="dark"] .gig-card .btn, #app[data-theme="dark"] .job-act-card .btn { background: #FCF9F2; color: #141413; border: 1.5px solid #141413; }
+#app[data-theme="dark"] .exam-card .btn-primary, #app[data-theme="dark"] .gig-card .btn-primary, #app[data-theme="dark"] .job-act-card .btn-primary { background: #141413; color: #FCF9F2; border-color: #141413; }
+#app[data-theme="dark"] .exam-card .btn:disabled, #app[data-theme="dark"] .gig-card .btn:disabled, #app[data-theme="dark"] .job-act-card .btn:disabled { background: #E9E3D6; color: #4A443A; border: 1.5px dashed #6B645A; opacity: 1; }
+.exam-card .btn { border: 1.5px solid #141413; }
+.exam-card .btn:disabled, .job-act-card .btn:disabled { background: #E9E3D6; color: #4A443A; border: 1.5px dashed #6B645A; opacity: 1; }
+.exam-card .lock-reason, .job-act-card .lock-reason, #app[data-theme="dark"] .exam-card .lock-reason, #app[data-theme="dark"] .job-act-card .lock-reason { background: #F6E3DF; color: #7A2A20; border: 1.5px solid #B03A2E; }
+
+
+/* w430: very dark paint swatches vanish on the Dark panel; a light ring keeps every swatch findable (pre-existing). */
+#app[data-theme="dark"] .color-swatch-btn:not(.active) { box-shadow: 0 0 0 1px rgba(242, 237, 227, 0.45); }
+
+/* v465: Transaction History amounts. Light keeps its old inks (#1B734E / #B42318). In Dark those were 2.85:1 and 2.54:1 on the card (#1A1E25); Dark uses #4ADE80 / #F97066 (both above 4.5:1 there). */
+.tx-in { color: #1B734E; }
+.tx-out { color: #B42318; }
+#app[data-theme="dark"] .tx-in { color: #4ADE80; }
+#app[data-theme="dark"] .tx-out { color: #F97066; }
+/* v468: the payslip table is fixed cream paper in both themes. The Dark theme text-good colour (pale green, 2.29:1) landed on it, so the net take-home figure was unreadable. Ink-on-paper colours for the three status classes inside it, Dark only. */
+#app[data-theme="dark"] .payslip-slip .text-good { color: #186A47 !important; }
+#app[data-theme="dark"] .payslip-slip .text-bad { color: #B03A2E !important; }
+#app[data-theme="dark"] .payslip-slip .text-gold { color: #8A5C0E !important; }
+/* v469: on the dark page the Education section note and the Universities count kept their Light greys (3.73 and 3.78:1). Pale greys for Dark, scoped to the page cards so the white university and programme cards keep their own ink. */
+#app[data-theme="dark"] .education-screen > .card > .edu-model-note, #app[data-theme="dark"] .education-screen > .card > .edu-fee-note { color: #B9BEB2; }
+#app[data-theme="dark"] .education-screen > .card .section-head .edu-count, #app[data-theme="dark"] .education-screen > .card h3 .edu-count { color: #A9B7AE; }
+/* v474: Products & services card (cafe, software studio). Rows stack at 390 wide: name, three figures, price field. Theme colours only, so Dark follows the page. */
+.prod-card{margin:12px 0}
+.prod-card h4{margin:0 0 4px}
+.prod-row{border-top:1px solid var(--line-strong);padding:10px 0;display:grid;gap:6px}
+.prod-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prod-tag{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:rgba(24,106,71,.16);color:var(--brand-emerald)}
+.prod-nums{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.84rem}
+.prod-nums span{white-space:nowrap}
+.prod-price{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.prod-price label{display:flex;align-items:center;gap:8px;font-size:.84rem;flex:1}
+.prod-price input{width:100%;max-width:140px;min-height:40px;box-sizing:border-box;padding:6px 10px;border:1px solid var(--line-strong);border-radius:10px;background:transparent;color:inherit;font:inherit}
+.prod-total{margin:8px 0 0}
+#app[data-theme="dark"] .prod-tag{background:rgba(111,207,160,.18);color:#9be0bd}
+/* v474: .biz-alert is a fixed cream chip that inherits the page ink, which is pale in Dark. Inside the products card it keeps dark ink on its cream. */
+.prod-card .biz-alert{color:#4a2c10;margin:8px 0}
+/* v475: .biz-alert is a fixed cream chip (#fff0de) that inherits the page ink, pale in Dark (1.04:1). Every use on the business desk keeps dark ink on its cream in Dark. Light is unchanged. */
+#app[data-theme="dark"] .biz-alert { color: #4a2c10; }
+/* v480: the retail Product prices per-unit line is dark green (#284c39) on paper in Light; on the Dark surface it was 1.74:1. Dark gets a light green. Light unchanged. */
+#app[data-theme="dark"] .biz-area-products .biz-flat-section>div>div:first-child .muted{color:#a9dcbd}
+/* v484: Dark sweep of the business desk. These inks are fixed greys and greens chosen for the Light paper and were 1.9 to 3.9:1 on the Dark card surface (#1a1e25). One Dark rule per class; Light rules untouched. */
+#app[data-theme="dark"] .biz-workspace summary{color:#a9dcbd}
+#app[data-theme="dark"] .biz-subtitle{color:#a9afa3}
+#app[data-theme="dark"] .biz-workspace .section-head .hud-pill{color:#a9afa3}
+#app[data-theme="dark"] .biz-portfolio-line span{color:#a9afa3}
+#app[data-theme="dark"] .biz-period{color:#a9afa3}
+#app[data-theme="dark"] .biz-hire-quote{color:#a9afa3}
+/* v484 (2): fixed paper cards inside the Dark desk keep ink-on-paper colours. The Next review card is pale green (#edf2ec), the stat cards are cream (#fbfaf5). */
+#app[data-theme="dark"] .biz-next h4{color:#1f2a22}
+#app[data-theme="dark"] .biz-next small{color:#4e5a47}
+#app[data-theme="dark"] .biz-next p{color:#4a5348}
+#app[data-theme="dark"] .biz-kpis .text-bad{color:#b3261e!important}
+#app[data-theme="dark"] .biz-kpis .text-good{color:#1d6b3a!important}
+#app[data-theme="dark"] .biz-roster small{color:#585e52}
+#app[data-theme="dark"] .biz-staff-row{color:#1f2a22}
+#app[data-theme="dark"] .biz-staff-row .muted{color:#586053}
+/* v487: the Next review primary button keeps its dark green look in Dark (it was picking up a pale fill). */
+#app[data-theme="dark"] .biz-next .btn-primary{background:#274f3c;border-color:#274f3c;color:#fff}
+#app[data-theme="dark"] .biz-next .btn-primary:hover:not(:disabled){background:#1f4130;border-color:#1f4130}
+
+/* v530 save notice and Save & export panel */
+#save-notice{position:relative;z-index:10000}
+.save-banner{position:sticky;top:0;padding:10px 12px;font-size:.85rem;line-height:1.35;background:#fff3cd;color:#3a2a00;border-bottom:2px solid #c98a00}
+.save-banner.bad{background:#fde8e4;color:#5a1408;border-bottom-color:#c84b31}
+.save-panel{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+.save-card{background:#fffdf9;color:#141413;border-radius:12px;padding:16px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.save-card h3{margin:0 0 6px}
+.save-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.save-row .btn{white-space:nowrap}
+.save-bad{color:#a12a12}.save-ok{color:#186a47}
+[data-theme="dark"] .save-card{background:#232220;color:#f2efe8}
+[data-theme="dark"] .save-banner{background:#3a1c16;color:#ffd9d0}
+
+/* v533 — the four business screens. A row is one business or one branch; a screen has one primary button. */
+.biz-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.biz-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line-soft);border-radius:12px;background:var(--surface-2,transparent);cursor:pointer;font:inherit;color:inherit}
+.biz-row:hover{border-color:var(--brand-navy)}
+.biz-row-name{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;font-weight:600}
+.biz-row-name small{font-weight:400;opacity:.72}
+.biz-row-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.biz-row-money{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;flex:0 0 auto}
+.biz-row-money small{opacity:.72;font-weight:400}
+.biz-home{display:flex;flex-direction:column;gap:10px;padding:2px 2px 0}
+.biz-home-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.biz-home-head h3{margin:0}
+.biz-profit{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:12px;border:1px solid var(--line-soft)}
+.biz-profit small{opacity:.7;text-transform:uppercase;letter-spacing:.04em;font-size:.72rem}
+.biz-profit strong{font-size:1.6rem;line-height:1.15}
+.biz-profit span{opacity:.75}
+.biz-profit.is-bad{border-color:var(--brand-crimson);background:rgba(180,35,24,.07)}
+.biz-profit.is-bad strong{color:var(--brand-crimson)}
+.biz-profit.is-good strong{color:var(--brand-green, #1e7a45)}
+.biz-left{margin:0}
+.biz-pl{width:100%;border-collapse:collapse;table-layout:fixed}
+.biz-pl td{padding:7px 0;border-bottom:1px solid var(--line-soft);vertical-align:top}
+.biz-pl td:first-child{padding-right:12px;overflow-wrap:anywhere}
+.biz-pl td:last-child{text-align:right;white-space:nowrap;width:42%}
+.biz-pl-total td{border-bottom:none;padding-top:10px;font-weight:700}
+.biz-sub{margin:6px 0 0}
+.biz-home-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:4px}
+.biz-home-actions .btn{white-space:nowrap}
+/* v533 — money rows that hold at 390: the label wraps, the figure never does, nothing pushes past the edge. */
+.biz-line{display:flex;align-items:baseline;gap:10px;justify-content:space-between;padding:8px 4px 8px 0;border-bottom:1px solid var(--line-soft);min-width:0}
+.biz-line-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.biz-line-value{flex:0 0 auto;white-space:nowrap;text-align:right}
+.biz-line-total{border-bottom:none;font-weight:700;padding-top:10px}
+.biz-home,.biz-home>*{min-width:0;max-width:100%}
+/* v533 — the money on a list row gives the name room to be read; the figure is still the loudest thing after it. */
+.biz-row-money strong{font-size:.95rem;line-height:1.2}
+.biz-row-name{flex:1 1 55%}
