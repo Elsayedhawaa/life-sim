@@ -75,7 +75,8 @@ function ladderButton(biz, it) {
   };
   const btn = map[it.action] || `<button class="btn btn-sm" data-action="${esc(it.action)}" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
   if (it.requirement && !it.requirement.met) {
-    return `<p class="muted">${esc(it.requirement.what)} ${esc(String(it.requirement.need))} needed, yours is ${esc(String(it.requirement.have))}.</p><button class="btn btn-sm" disabled>${esc(it.label)}</button>`;
+    /* the sentence above already carries "needs credit 700; yours is 680", so the button is disabled without repeating it */
+    return `<button class="btn btn-sm" disabled>${esc(it.label)}</button>`;
   }
   return btn;
 }
