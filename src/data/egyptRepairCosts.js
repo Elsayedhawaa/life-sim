@@ -5,6 +5,8 @@
    Exhaust is left out: the sheet found nothing datable for it, and an estimate in its place would be an invented price.
    Bodywork and paint are the 2025 independent-workshop figures and are dated as such on the card. */
 
+import { eraLocalCost } from './economy.js';
+
 export const EGY_REPAIR_SOURCE = 'Egyptian parts retailers (Auto Spare, Beringy, Agyad, Tawfikia, Yourparts, Garagila), read 2 Dec 2026';
 export const EGY_LABOUR_NOTE = 'No Egyptian dealer or workshop chain publishes a labour rate, so the labour part here is one flat allowance we assume, not a sourced figure and not a per-repair estimate.';
 export const EGY_LABOUR_SHARE = 0.4;
@@ -103,6 +105,18 @@ export function repairQuoteFor(repair, band) {
   const partsMid = Math.round((row.low + row.high) / 2);
   const labour = Math.round(partsMid * EGY_LABOUR_SHARE);
   return { repair, band: row.band, item: row.item, accessory: !!row.accessory, partsLow: row.low, partsHigh: row.high, partsMid, labour, total: partsMid + labour, source: row.source, sourceDate: row.sourceDate, priceType: row.priceType, waitDays: EGY_REPAIR_WAIT_DAYS[repair] || 0 };
+}
+
+/* The sheet is read at 2026 prices. A repair charged in 1986 must be 1986 money: this scales a quote by the same
+   single price index every other cost in the game uses, so parts, labour and the total stay on one scale and the card
+   and the charge can never disagree. */
+export function repairQuoteForYear(quote, countryId, year) {
+  if (!quote) return null;
+  const at = (n) => eraLocalCost(n, countryId, year);
+  const partsLow = at(quote.partsLow), partsHigh = at(quote.partsHigh);
+  const partsMid = Math.round((partsLow + partsHigh) / 2);
+  const labour = Math.round(partsMid * EGY_LABOUR_SHARE);
+  return { ...quote, partsLow, partsHigh, partsMid, labour, total: partsMid + labour };
 }
 
 export function repairsForBand(band) {

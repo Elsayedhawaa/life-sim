@@ -1,7 +1,7 @@
 import { carResaleLocal } from './carResale.js';
 import { engineCcForCar } from '../data/carEngineCc.js';
 import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
-import { repairQuoteFor, repairBandFor } from '../data/egyptRepairCosts.js';
+import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egyptRepairCosts.js';
 import { registrationRenewalFor } from '../data/egyptCarFees.js';
 import { plateFor } from '../ui/carDocuments.js';
 import { lenderCreditScore } from './familyName.js';
@@ -2439,7 +2439,7 @@ export function repairCar(S, carId, repair) {
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
   if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Repair prices here are the Egyptian parts sheet only.' };
   const classId = String(car.class || '').toLowerCase();
-  const quote = repairQuoteFor(repair, repairBandFor(classId));
+  const quote = repairQuoteForYear(repairQuoteFor(repair, repairBandFor(classId)), S.country, S.year);
   if (!quote) return { ok: false, msg: `No Egyptian parts row for ${repair} on this class of car, so there is no figure to charge.` };
   if (car.workshopUntil && Number(car.workshopUntil.year) >= Number(S.year) && Number(car.workshopUntil.month) >= Number(S.month || 1)) {
     return { ok: false, msg: `The ${car.name} is already in the workshop.` };
