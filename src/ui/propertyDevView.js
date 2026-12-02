@@ -116,7 +116,7 @@ function scoBlock(S, u, biz) {
   const d1 = can ? Math.round(scoMonthDelta(S, u, biz, lanes + 1)) : 0;
   const sign = n => (n > 0 ? '+' : n < 0 ? '-' : '') + bare(Math.abs(n));
   const face = lanes === 0
-    ? `Self-checkout: a lane is ${bare(price)} and moves the floor's month by ${sign(d1)} after its losses of ${bare(Math.round(m1.loss))} <span class="muted">(an estimate)</span>`
+    ? (d1 === -Math.round(m1.loss) ? `Self-checkout: a lane is ${bare(price)} and takes ${bare(Math.round(m1.loss))} off the floor's month in losses, with no wage saved <span class="muted">(an estimate)</span>` : `Self-checkout: a lane is ${bare(price)} and moves the floor's month by ${sign(d1)}, which is its losses of ${bare(Math.round(m1.loss))} against the wages it saves <span class="muted">(an estimate)</span>`)
     : `Self-checkout: ${lanes} lane${lanes === 1 ? '' : 's'}, ${cov.attendants} attendant${cov.attendants === 1 ? '' : 's'}, losses ${bare(Math.round(m.loss))} a month${can ? `; the next lane moves the month by ${sign(d1)}` : ''} <span class="muted">(an estimate)</span>`;
   const detail = `<details class="why"><summary>Where the self-checkout figures come from</summary>
       <p class="muted" style="margin:2px 0">A lane costs ${bare(price)}: USD ${SCO_LANE.usd.toLocaleString('en-US')}, the median of three 2026 listings (${esc(SCO_LANE.rows)}; ${esc(SCO_LANE.source)}), converted at the rate this year uses. An estimate: no Egyptian price for a lane was found.</p>
@@ -243,7 +243,7 @@ function supermarketRunBlock(S, u, biz) {
       ${replaceRow}
     </div>`;
   }).join('');
-  const hires = cov.posts.filter(p => p.short > 0 && !((u.country || S.country) === 'egy' && refusedWage(p.role))).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country))}/mo</button>`).join('');
+  const hires = cov.posts.filter(p => p.short > 0 && !((u.country || S.country) === 'egy' && refusedWage(p.role))).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country, biz))}/mo</button>`).join('');
   /* What to do next comes first, and the fix is the button itself: a short rota opens on the hire, a full one opens on
      the rota. Every gate says what it wants beside what the floor has. */
   const isRefused = r => (u.country || S.country) === 'egy' && !!refusedWage(r);

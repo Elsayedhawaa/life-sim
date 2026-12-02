@@ -104,7 +104,15 @@ test('wages inside the margin change nothing, and only the part above it comes o
   assert.ok(Math.abs(over.afterWages - (over.trading - 50000)) < 1);
 });
 
-test('a floor with no staff trades nothing, so its month pays nothing', () => {
+test('a floor with no staff sells nothing and still gives up its whole rent', () => {
   const none = supermarketRunMonthly({ district: 'Nasr City', floorSqm: 800, rentMonthly: 300000, wageBillMonthly: 0, tradingShare: 0 });
-  assert.equal(none.afterWages, 0);
+  assert.equal(none.margin, 0);
+  assert.equal(none.afterWages, -300000);
+});
+
+test('the card reconciles: margin minus rent given up minus wages above the margin is the run figure, at every staffing', () => {
+  for (const share of [0, 0.3, 0.7, 1]) {
+    const r = supermarketRunMonthly({ district: 'Nasr City', floorSqm: 800, rentMonthly: 300000, wageBillMonthly: 100000, tradingShare: share });
+    assert.ok(Math.abs(r.margin - 300000 - r.wageExcess - r.afterWages) < 1e-6, `share ${share}`);
+  }
 });

@@ -222,10 +222,10 @@ export function monthlyMidSalary(S, countryId) {
   return eraSalary((c.annualSalaryTiers2026.mid || 60000) / 12, countryId || S.country, S.year);
 }
 
-export function roleWageLocal(S, role, countryId) {
-  /* an Egyptian supermarket role with a dated posting is paid that posting, moved to the year played on the same wage
+export function roleWageLocal(S, role, countryId, biz = null) {
+  /* an Egyptian SUPERMARKET role with a dated supermarket posting (a cafe or a mobile shop keeps the calibrated factor) is paid that posting, moved to the year played on the same wage
      index as everything else; every other role keeps the calibrated factor below */
-  const sw = (countryId || S.country) === 'egy' ? sourcedWage(role) : null;
+  const sw = biz && biz.typeId === 'supermarket' && (countryId || S.country) === 'egy' ? sourcedWage(role) : null;
   if (sw) return Math.round(sw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026));
   const base = monthlyMidSalary(S, countryId);
   return Math.max(1, Math.round(base * roleWageFactor(role)));
@@ -269,7 +269,7 @@ export function makeEmployee(S, biz, role) {
     id: nextId(S, 'emp'),
     name: `${first} ${last}`,
     gender,role,
-    wageLocal: roleWageLocal(S, role, countryId),
+    wageLocal: roleWageLocal(S, role, countryId, biz),
     morale,
     skill,
     hiredYear: biz.foundedYear ?? S.year,
@@ -397,7 +397,7 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   }
   const bookCountry=biz.figuresCurrency||biz.country||S.country;
   const tier=tierId&&biz.catalog?STAFF_TIERS[tierId]:null;if(tierId&&!tier)return{ok:false,msg:'Choose a listed experience tier for an item-catalog company.'};
-  const wage = Math.round(convertCurrency(roleWageLocal(S,roleId,biz.country||S.country),biz.country||S.country,bookCountry,S.year)*(tier?.wage||1));
+  const wage = Math.round(convertCurrency(roleWageLocal(S,roleId,biz.country||S.country,biz),biz.country||S.country,bookCountry,S.year)*(tier?.wage||1));
   const charge=Math.round(convertCurrency(wage,bookCountry,S.country,S.year));
   if ((Number(S.money.cash) || 0) < charge) {
     return { ok: false, msg: `Onboarding costs one month's wage (${formatMoney(wage, bookCountry)}), not enough cash.` };
@@ -570,7 +570,7 @@ export function renderBusinessStaffSection(S, biz) {
         <button class="btn btn-sm" data-action="biz-fire" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}">Fire</button>
       </div>`).join('');
   const hireBtns = roles.map(role => {
-    const wage = Math.round(convertCurrency(roleWageLocal(S,role,biz.country||S.country),biz.country||S.country,countryId,S.year));
+    const wage = Math.round(convertCurrency(roleWageLocal(S,role,biz.country||S.country,biz),biz.country||S.country,countryId,S.year));
     return `<button class="btn btn-sm" data-action="biz-hire" data-biz="${escHtml(biz.id)}" data-role="${escHtml(role)}" title="${escHtml(roleHireBlurb(role))}, onboarding costs one month's wage">Hire ${escHtml(role)} (${formatMoney(wage, countryId)}/mo), ${escHtml(roleHireBlurb(role).split(', ')[1] || '')}</button>`;
   }).join(' ');
   return `

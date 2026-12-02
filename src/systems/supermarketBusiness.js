@@ -123,7 +123,7 @@ export function settleSupermarketMonth(S, unit, biz) {
   /* Wear first: a failed chiller lot shuts the departments it serves, so it reaches the money in the same month. */
   tickSupermarketGear(biz, S.year * 12 + S.month);
   const gear = gearWorking(biz);
-  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare * gear.factor });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare * gear.factor });
   /* a floor in a district with no census population has no demand figure; it makes nothing and costs nothing rather than a made-up loss */
   const tradingMonthly = run.econ.demandRefusal ? 0 : Math.round(run.afterWages);
   biz.lastMonth = {
@@ -157,7 +157,7 @@ export function onlineMoneyFactor(S, unit) {
 /* What the channel would make this month on this floor, from the same inputs the settlement uses. */
 export function onlineProjection(S, unit, biz) {
   const cov = supermarketCoverage(biz);
-  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
   const on = biz.online || null;
   return onlineMonth({
     turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare,
@@ -195,7 +195,7 @@ export function launchOnline(S, unit) {
 export function settleOnlineMonth(S, unit, biz, cov) {
   if (!biz.online) return null;
   const f = onlineMoneyFactor(S, unit);
-  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
   const base = {
     turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare,
     marginPct: SUPERMARKET_TRADING.preRentOperatingMargin, year: S.year, f,
@@ -231,7 +231,7 @@ export function takeOnlineDown(S, unit) {
    wallet line, so a month that does not pay shows as a loss. Wages are not raised by the extra sales (an estimate). */
 export function adsProjection(S, unit, biz, levelId) {
   const cov = supermarketCoverage(biz);
-  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
   return adsMonth({ turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare, marginPct: SUPERMARKET_TRADING.preRentOperatingMargin, levelId: levelId || (biz.ads && biz.ads.levelId) || 'off', f: onlineMoneyFactor(S, unit) });
 }
 
@@ -263,7 +263,7 @@ export function scoLanePrice(S, unit) {
 }
 export function scoProjection(S, unit, biz, lanes) {
   const cov = supermarketCoverage(biz);
-  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
   const f = onlineMoneyFactor(S, unit);
   const country = unit?.country || S.country || 'egy';
   return scoMonth({ turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare, tillsTotal: cov.tillsTotal, lanes: lanes == null ? (biz.sco?.lanes || 0) : lanes, basket: ONLINE_BASKET.value * f, egpPerEur: usdRate(country, 2026) / usdRate('deu', 2026) * f });
@@ -300,7 +300,7 @@ export function scoMonthDelta(S, unit, biz, lanes) {
   const monthFor = n => {
     const b = { ...biz, sco: { lanes: n } };
     const cov = supermarketCoverage(b);
-    const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare });
+    const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unit.district, year: S.year, country: unit.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare });
     return run.afterWages - scoProjection(S, unit, b, n).loss;
   };
   return monthFor(lanes) - monthFor(lanes - 1);

@@ -121,7 +121,7 @@ export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillM
   const margin = econ.preRentOperatingMonthly * share;
   const wages = Math.max(0, Number(wageBillMonthly) || 0);
   const wageExcess = Math.max(0, wages - margin);
-  return { econ, share, margin, wages, wageExcess, trading: econ.tradingMonthly * share || 0, afterWages: (econ.tradingMonthly * share - wageExcess) || 0 };
+  return { econ, share, margin, wages, wageExcess, trading: margin - econ.rentMonthly, afterWages: margin - econ.rentMonthly - wageExcess };
 }
 
 /* WHAT THE FLOOR EARNS IF HE RUNS IT HIMSELF, against what it earns if he lets it.
