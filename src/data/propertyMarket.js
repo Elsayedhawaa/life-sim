@@ -87,6 +87,11 @@ export const PROPERTY_MARKET = {
         resalePricePerSqm: 38462, rentalYieldPct: 4.73,
         yieldOnNewBuildPct: 6.01, verifiedRent: true,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 22750 },
+        /* v498 commercial pairs, from the reviewer: Alexandria office and shop asking prices, Nov 2026 advert medians,
+           no institutional report behind them, so they are asking prices and the card says so. */
+        officeSalePerSqm: 42700, officeRentPerSqm: 206,
+        shopSalePerSqm: 90000, shopRentPerSqm: 459,
+        commercialSource: 'reviewer: Alexandria offices 42,700 sale / 206 rent per sqm, shops 90,000 / 459, asking prices only',
         source: 'reviewer: 19 Alexandria plot listings, new-build 30,300/sqm standard, Smouha 45,200; rent measured at 22,750'
       },
       new_cairo: {
@@ -97,6 +102,9 @@ export const PROPERTY_MARKET = {
         /* the 25,000 land figure is the New Cairo one, and 67,600 is the Cairo/New Cairo new build; the rent is the
            Cairo-derived figure, unverified, and is carried here because the sheet measures no New Cairo rent */
         referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 }, verifiedRent: false,
+        officeSalePerSqm: 158100, officeRentPerSqm: 1200,
+        shopSalePerSqm: 229900, shopRentPerSqm: 1286,
+        commercialSource: 'reviewer: New Cairo offices 158,100 sale / 1,200 rent, shops 229,900 / 1,286, Nov 2026 advert medians',
         source: 'reviewer: New Cairo plots at 25,000 per sqm land, Cairo/New Cairo new build 67,600; rent derived from Cairo, unverified'
       },
       cairo: {
@@ -105,6 +113,9 @@ export const PROPERTY_MARKET = {
         constructionSource: 'reviewer: Egypt apartment construction 15,000 per sqm, band 12,000-18,000 (egy_cc), carried on the city because the sheet measures no city separately',
         resalePricePerSqm: 26667, rentalYieldPct: 7.99, yieldOnNewBuildPct: 3.15, verifiedRent: false,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 },
+        officeSalePerSqm: 158100, officeRentPerSqm: 1200,
+        shopSalePerSqm: 229900, shopRentPerSqm: 1286,
+        commercialSource: 'reviewer: New Cairo offices 158,100 sale / 1,200 rent, shops 229,900 / 1,286, Nov 2026 advert medians',
         source: 'reviewer: New Cairo plots and new-build 67,600/sqm, Nasr City resale 26,667; rent derived, unverified'
       }
     },

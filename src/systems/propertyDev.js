@@ -47,6 +47,63 @@ export function buildCostTotal(market, sizeSqm, floors) {
   return Math.round(c.perSqm * sizeSqm * floors);
 }
 
+/* v498 THE BUILD KINDS THE PLAYER CHOOSES. Each kind carries its own unit type and its own sourced cost per sqm, and
+   none of them borrows the residential figure: offices and shops are priced on the market's commercial construction
+   figure where the city has one. A kind with no sourced cost is not offered, rather than priced off something else. */
+export const BUILD_KINDS = [
+  { id: 'apartments', label: 'Apartments', unitTypeId: 'apartment', cost: 'residential' },
+  { id: 'offices', label: 'Offices', unitTypeId: 'office', cost: 'commercial', value: 'commercial' },
+  { id: 'shops', label: 'Shops', unitTypeId: 'retail_ground', cost: 'commercial', value: 'commercial' },
+  { id: 'mixed', label: 'Shops below, flats above', unitTypeId: 'apartment', cost: 'residential' },
+  /* v498: a mall is retail floors plus a food and entertainment floor. No Egyptian mall figure per sqm is sourced yet,
+     so it is priced on the retail rate the city does have, and the card says which part is sourced and which is an
+     estimate. The reviewer is sourcing a real mall rent and sale figure to replace it. */
+  { id: 'mall', label: 'Mall', unitTypeId: 'retail_ground', cost: 'commercial', value: 'commercial', estimate: 'retail' }
+];
+
+export function buildKindCostPerSqm(market, kindId) {
+  if (!market) return null;
+  const kind = BUILD_KINDS.find(k => k.id === kindId);
+  if (!kind) return null;
+  if (kind.cost === 'commercial') return market.officeCostPerSqm ?? null;
+  const c = constructionFor(market);
+  return c ? c.perSqm : null;
+}
+
+/* A commercial building's finished value comes from the city's own office or shop sale and rent per sqm. Until those
+   figures are in the market file, the build refuses in words: pricing shops off the residential pair is exactly the
+   borrowed number this project does not allow. */
+export function commercialValuesFor(market, kindId) {
+  if (!market) return null;
+  const retail = kindId === 'shops' || kindId === 'mall';
+  const sale = retail ? (market.shopSalePerSqm ?? null) : (market.officeSalePerSqm ?? null);
+  const rent = retail ? (market.shopRentPerSqm ?? null) : (market.officeRentPerSqm ?? null);
+  if (sale == null || rent == null) return null;
+  return { sale, rent };
+}
+
+export function buildCostForKind(market, sizeSqm, floors, kindId) {
+  const per = buildKindCostPerSqm(market, kindId);
+  if (per == null) return null;
+  return Math.round(per * sizeSqm * floors);
+}
+
+/* The land on offer in a city: sized plots at the market's own land price, so the number on the card is the number
+   the plot costs. Nothing is invented: a city with no sourced land price has no offers. */
+export function landOffers(S, market) {
+  const per = landPricePerSqm(market);
+  if (per == null) return [];
+  const plots = [[400, 3], [600, 5], [900, 8], [300, 2], [1200, 10]];
+  return plots.map(([sizeSqm, floors], i) => ({
+    id: 'offer_' + i,
+    sizeSqm,
+    floors,
+    buildable: sizeSqm * floors,
+    perSqm: per,
+    price: plotPrice(market, sizeSqm, floors)
+  }));
+}
+
 export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   ensurePropertyDev(S);
   /* the slice keeps building in the player's own country: a cross-border buy would need an exchange rate and a
@@ -195,11 +252,15 @@ export function planUnits(project, market) {
     const number = x.floor * 100 + x.pos;
     return {
       number, floor: x.floor, pos: x.pos, corner: x.corner, commercial: x.commercial,
-      kind: x.commercial ? groundKind : 'flat',
+      kind: (project.buildKind === 'offices') ? 'office' : ((project.buildKind === 'shops' || project.buildKind === 'mall') ? 'shop' : (x.commercial ? groundKind : 'flat')),
       sizeSqm,
       beds: x.commercial ? null : bedsFor(sizeSqm),
-      monthlyRent: x.commercial ? null : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor)),
-      salePrice: x.commercial ? null : Math.round(market.newBuildPricePerSqm * sizeSqm * floorFactor(x.floor))
+      monthlyRent: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
+        ? Math.round((project.buildKind === 'offices' ? market.officeRentPerSqm : market.shopRentPerSqm) * sizeSqm * floorFactor(x.floor))
+        : (x.commercial ? null : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor))),
+      salePrice: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
+        ? Math.round((project.buildKind === 'offices' ? market.officeSalePerSqm : market.shopSalePerSqm) * sizeSqm * floorFactor(x.floor))
+        : (x.commercial ? null : Math.round(market.newBuildPricePerSqm * sizeSqm * floorFactor(x.floor)))
     };
   });
 }
@@ -235,7 +296,7 @@ export function renameProject(S, projectId, name) {
   return { ok: true, msg: 'Renamed to ' + clean + '.' };
 }
 
-export function startProject(S, plotId, { unitTypeId = 'apartment', builder = null } = {}) {
+export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = null, builder = null } = {}) {
   ensurePropertyDev(S);
   const plot = S.propertyDev.plots.find(p => p.id === plotId);
   if (!plot) return { ok: false, msg: 'Plot not found.' };
@@ -251,10 +312,14 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', builder = nu
   if (!market) return { ok: false, msg: 'No sourced property figures for this plot.' };
   if (market.buildRefused) return { ok: false, msg: market.buildRefused };
   if (!constructionFor(market)) return { ok: false, msg: 'No construction cost for this city, so the build cannot be priced.' };
+  const kindRow = buildKind ? BUILD_KINDS.find(k => k.id === buildKind) : null;
+  if (kindRow && kindRow.value === 'commercial' && !commercialValuesFor(market, kindRow.id)) {
+    return { ok: false, msg: 'No sourced ' + (kindRow.id === 'offices' ? 'office' : 'shop') + ' sale and rent per sqm for ' + (plot.city || plot.country) + ' yet, so a ' + kindRow.label.toLowerCase() + ' build cannot be valued here. It refuses rather than price it off the residential figures.' };
+  }
   const unitType = UNIT_TYPES.find(u => u.id === unitTypeId) || UNIT_TYPES[0];
   const unitSizeSqm = unitSizeFor(plot.cityId || plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
-  const total = buildCostTotal(market, plot.sizeSqm, plot.floors);
+  const total = buildKind ? (buildCostForKind(market, plot.sizeSqm, plot.floors, buildKind) ?? buildCostTotal(market, plot.sizeSqm, plot.floors)) : buildCostTotal(market, plot.sizeSqm, plot.floors);
   const months = buildMonths(plot.floors);
   const upfront = Math.round(total * 0.1);
   if (S.money.cash < upfront) return { ok: false, msg: 'Not enough cash for the 10% on start.' };
@@ -277,7 +342,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', builder = nu
     floors: plot.floors, district: market.district || null,
     name: projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
     mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
-    unitTypeId: unitType.id, unitSizeSqm,
+    unitTypeId: unitType.id, unitSizeSqm, buildKind: buildKind || null,
     buildArea, buildCostTotal: total, paidSoFar: upfront,
     totalMonths: months, monthsLeft: months, done: false,
     monthlyInstalment: Math.ceil((total - upfront) / months),
