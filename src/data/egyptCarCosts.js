@@ -101,6 +101,7 @@ export function serviceCostPerYear(classId) {
   return {
     yearly: Math.round(row.to100k * SERVICE_KM_PER_YEAR / SERVICE_KM_TO_100K),
     model: row.model,
+    label: row.label,
     to100k: row.to100k,
     source: 'derived',
     note: `dealer scheduled service to 100,000 km, ${row.to100k.toLocaleString('en-US')} EGP, taken at ${SERVICE_KM_PER_YEAR.toLocaleString('en-US')} km a year`
