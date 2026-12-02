@@ -12,7 +12,8 @@
    supermarketStaff.js), so wages are shown beside the staffing line as information and are never subtracted twice. */
 
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
-import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages } from './businessStaff.js';
+import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary } from './businessStaff.js';
+import { seedSupermarketGear, tickSupermarketGear, gearWorking } from './supermarketGear.js';
 import { supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from './supermarketStaff.js';
 import { levelForArea, postsForLevel } from '../data/supermarket.js';
 
@@ -51,6 +52,9 @@ export function openSupermarketBusiness(S, unit) {
     foundedYear: S.year,
     foundedMonth: S.month
   };
+  /* The gear the floor trades with, seeded from the game's own equipment model on the country's mid wage. */
+  biz.gearBase = Math.round(monthlyMidSalary(S, biz.country) || 0);
+  seedSupermarketGear(S, biz, biz.gearBase);
   unit.business = biz;
   unit.businessId = biz.id;
   const cov = supermarketCoverage(biz);
@@ -101,7 +105,12 @@ export function stopRunningSupermarket(S, unit) {
 export function settleSupermarketMonth(S, unit, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
-  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: wages, tradingShare: cov.tradingShare });
+  /* A floor opened before the gear ledger existed gets its lots on the first month it trades, not a blank. */
+  if (!biz.equipment) { biz.gearBase = biz.gearBase || Math.round(monthlyMidSalary(S, biz.country) || 0); seedSupermarketGear(S, biz, biz.gearBase); }
+  /* Wear first: a failed chiller lot shuts the departments it serves, so it reaches the money in the same month. */
+  tickSupermarketGear(biz, S.year * 12 + S.month);
+  const gear = gearWorking(biz);
+  const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: wages, tradingShare: cov.tradingShare * gear.factor });
   const tradingMonthly = Math.round(run.afterWages);
   biz.lastMonth = {
     year: S.year, month: S.month,
@@ -110,7 +119,8 @@ export function settleSupermarketMonth(S, unit, biz) {
     wageExcess: Math.round(run.wageExcess),
     turnover: Math.round(run.econ.turnoverMonthly * cov.tradingShare),
     coverage: supermarketCoverageLine(cov),
-    share: cov.tradingShare
+    share: cov.tradingShare,
+    gearFactor: gear.factor
   };
   if (tradingMonthly !== 0) walletMove(S, tradingMonthly, `${biz.name}: what the floor made after wages and the rent you gave up`, 'business');
   recordJournal(S, `${biz.name} made ${tradingMonthly} this month after wages and the rent it gave up. ${biz.lastMonth.coverage}.`, 'career');

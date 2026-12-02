@@ -7,6 +7,7 @@ import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landP
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
+import { gearWorking, gearLine } from '../systems/supermarketGear.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
 
 function esc(str) {
@@ -51,6 +52,17 @@ function supermarketRunBlock(S, u, biz) {
       <button class="btn btn-sm" data-action="dev-fire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">Let one go</button>
     </div>`;
   }).join('');
+  /* The gear, one line a kind on the face and the detail here: condition, what is working, and the service button at the
+     equipment model's own 15% of a new lot. */
+  const gear = gearWorking(biz);
+  const gearRows = gear.rows.map(r => {
+    const lot = r.lots.find(l => !l.repaired) || r.lots[0];
+    const serviceable = r.lots.filter(l => l.failed || l.repairDue || (Number(l.condition) || 0) < 85);
+    return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">
+      <span>${esc(r.label)} · ${r.working} of ${r.needed} working · ${r.condition}% condition</span>
+      ${serviceable.length ? `<button class="btn btn-sm" data-action="dev-repair-gear" data-id="${esc(u.id)}" data-lot="${esc(serviceable[0].id)}">Service</button>` : ''}
+    </div>`;
+  }).join('');
   const hires = cov.posts.filter(p => p.short > 0).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country))}/mo</button>`).join('');
   /* What to do next comes first, and the fix is the button itself: a short rota opens on the hire, a full one opens on
      the rota. Every gate says what it wants beside what the floor has. */
@@ -67,6 +79,8 @@ function supermarketRunBlock(S, u, biz) {
     ${next}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, u.monthlyRent)} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
+    ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
+    <p class="muted" style="margin:2px 0">Gear is a game asset model, not market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
     <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
   </div>`;
@@ -254,7 +268,8 @@ export function renderDevelopSubtabHtml(S) {
       </div>
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length - runUnits.length} vacant${runUnits.length ? ` · ${runUnits.length} you run` : ''} · ${esc(mix)}</p>
       ${runUnits.length ? `<p style="margin:0 0 4px"><strong>Run it</strong> ${money(S, runMonthly)} a month · <strong>Let it</strong> ${money(S, letRest > 0 ? letRest : runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</p>
-      <p class="muted" style="margin:0 0 8px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>`
+      <p class="muted" style="margin:0 0 4px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>
+      <p class="muted" style="margin:0 0 8px">${esc(runUnits.map(u => gearLine(u.business)).filter(Boolean).join(' · '))}</p>`
       : superEcon ? `<p style="margin:0 0 8px"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month · <strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</p>` : ''}
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
