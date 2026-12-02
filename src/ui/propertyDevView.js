@@ -57,8 +57,8 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
       const landNote = m && m.landCity ? 'No land price is published for ' + district + ', so this uses ' + m.landCity + '\'s asking median (' + m.landCityListings + ' plots, ' + m.landCityDate + ').' : '';
       if (m && m.marginPct != null) {
         const saleLine = m.saleCity
-          ? 'Margin ' + m.marginPct + '% at today\'s prices, on ' + m.saleCity + '\'s asking median of flats of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (' + m.saleCityListings + ' listings, ' + m.saleCityDate + '; soft costs and finance are estimates). No flat sale price is published for ' + district + ', so the city\'s figure stands in.'
-          : 'Margin ' + m.marginPct + '% at today\'s prices, on the district\'s own asking median of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (soft costs and finance are estimates).';
+          ? 'Margin ' + m.marginPct + '% at today\'s prices, on ' + m.saleCity + '\'s asking median of flats of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (' + m.saleCityListings + ' listings, ' + m.saleCityDate + '; soft costs and finance are estimates).'
+          : 'Margin ' + m.marginPct + '% at today\'s prices, on the district\'s own asking median of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (' + (m.saleOwnListings > 0 ? m.saleOwnListings.toLocaleString('en-US') + ' listings' : 'number of listings not recorded') + (m.saleOwnDate ? ', ' + m.saleOwnDate : '') + '; soft costs and finance are estimates).';
         return [head, landNote, saleLine].filter(Boolean).join(' ');
       }
       return [head, landNote].filter(Boolean).join(' ');
@@ -455,7 +455,7 @@ export function renderDevelopSubtabHtml(S) {
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
           <button class="btn btn-primary btn-sm" id="dev-buy-btn" data-action="dev-buy-plot" ${dq && dq.blocker ? 'disabled' : ''}>Buy plot</button>
         </div>
-        ${dq && dq.blocker ? '' : `<p class="muted" style="margin-top:6px">Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm (band ${money(S, (construction.range || construction).low)} to ${money(S, (construction.range || construction).high)}). The build takes ${buildMonths(floors)} months.</p>`}
+        <p class="muted" id="dev-build-line" style="margin-top:6px${dq && dq.blocker ? ';display:none' : ''}">Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm (band ${money(S, (construction.range || construction).low)} to ${money(S, (construction.range || construction).high)}). The build takes ${buildMonths(floors)} months.</p>
         <details class="why"><summary class="muted">Where the land, build and sale figures come from</summary><p class="muted">Payment: 10% on start, the rest in equal monthly instalments over the build time (six months plus one per floor, an estimate). Instalments, finance and soft costs are charged at the same year index as the sale, so a build that crosses into a new year pays that year's money. The land is the district's own asking row, charged once per plot m². The sale is that district's published street asks, the same figure the finished building is valued on. The build is the Egypt-wide mid band, ${esc(construction.source || '')}</p></details>
       </div>`;
   } else if (market) {

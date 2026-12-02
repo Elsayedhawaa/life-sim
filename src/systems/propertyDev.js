@@ -138,6 +138,14 @@ export function buildKindCostPerSqm(market, kindId, districtName) {
   return row ? row.perSqm : null;
 }
 
+/* v528 — A REFUSAL NAMES BOTH ROWS AND THEIR COUNTS. A count that was not recorded is said so, never printed as 0. */
+function rowCount(n) { n = Number(n) || 0; return n > 0 ? `${n.toLocaleString('en-US')} listing${n === 1 ? '' : 's'}` : 'number of listings not recorded'; }
+function bothRows(where, land, sale) {
+  const landWho = land.cityFallback ? `${land.cityName}'s median` : `${where}'s own`;
+  const saleWho = sale.cityFallback ? `${sale.cityName}'s median` : `${where}'s own`;
+  return `Land is ${landWho} at ${Math.round(land.perPlotSqm).toLocaleString('en-US')} a plot m² (${rowCount(land.listings)}); flats are ${saleWho} at ${Math.round(sale.perSqm).toLocaleString('en-US')} a m² (${rowCount(sale.listings)}).`;
+}
+
 /* Why a kind cannot be built in a district, in one sentence. Null means it can. */
 export function buildKindBlocker(districtName, kindId, floors, country = 'egy', era = 2026, landPerPlotSqm = null, cityHint = null) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
@@ -168,6 +176,12 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        whose land is one listing, a villa street, is a different market: pairing its land with the ordinary
        street sale invents a margin in one direction or the other, so the two are not paired here and the reason is said
        in the district's own terms. */
+    /* v528 — LAND OF ONE PART OF THE CITY AGAINST FLATS FROM THE WHOLE CITY IS NOT A PRICE. A district with its own land
+       row and no flat price of its own would be sold at the city's flat median: cheap outlying land against city
+       apartments. It refuses, naming both rows. (Both rows from the city, as in Maamura, is like with like and stays.) */
+    if (!land.cityFallback && sale.cityFallback) {
+      return `${where} cannot be priced for flats. ${bothRows(where, land, sale)} Flats are only published for the whole of ${sale.cityName}, and that would price ${where}'s land against city apartments, so no sale price can be given for ${where}.`;
+    }
     const ordinary = bestLandRow(districtName);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? landPriceOf(ordinary) : null);
     /* v525 — LIKE WITH LIKE. The plot's price is in the year being played and the district row is a 2026 anchor, so the
@@ -183,9 +197,9 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     /* v525 — whose land figure this is, said in the refusal too: a district priced on its city's median must not read as
        though the number were the district's own. */
     const cityNote = land && land.cityFallback ? ` The land figure is ${land.cityName}'s asking median, not ${districtName}'s own.` : '';
-    if (m && m.marginPct == null && m.reason) return `Apartments do not work on ${districtName}: ${m.reason}.${cityNote}`;
+    if (m && m.marginPct == null && m.reason) return `Apartments do not work on ${districtName}: ${m.reason}. ${bothRows(where, land, sale)}`;
     if (m && m.marginPct != null && m.marginPct <= 0) {
-      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts.${cityNote}`;
+      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts. ${bothRows(where, land, sale)}`;
     }
   }
 
@@ -309,6 +323,8 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     saleCityListings: (sale && sale.cityFallback) ? sale.listings : null,
     saleCityDate: (sale && sale.cityFallback) ? sale.date : null,
     saleSource: sale ? (sale.basis || '') : '',
+    saleOwnListings: (sale && !sale.cityFallback) ? (Number(sale.listings) || 0) : null,
+    saleOwnDate: (sale && !sale.cityFallback) ? (sale.date || null) : null,
     saleLabel: kindId === 'offices' ? 'the city office sale' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'the city shop sale' : (sale && district ? (/^derived/.test(sale.basis || '') ? "the district's own published street asks" : "the district's " + (sale.basis || 'asking price') + (sale.date ? ', ' + sale.date : '')) : 'the city new-build index')
   };
 }
