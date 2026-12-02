@@ -13,6 +13,8 @@ assert.equal(EGY_LICENCE_RENEWAL.lateFee, null, 'no late fee exists');
 assert.equal(EGY_LICENCE_RENEWAL.validityYears, 10);
 
 const s = createNewLifeState({ country: 'egy', seed: 3 }); ensureExtendedState(s);
+/* v496: the fee sheet is published in 2026 pounds, so the published figures are asserted in a 2026 life. */
+s.year = 2026;
 s.player.age = 30; s.money.cash = 1e6;
 s.drivingLicence = { valid: true, issuedYear: s.year - 2, expiresYear: s.year + 8, testsTaken: 1, number: 'X1' };
 const h = renderLicenceCardHtml(s);
@@ -22,6 +24,17 @@ assert.ok(/not inside the counter total/.test(h), 'the medical is kept out of th
 assert.ok(/no late fee/i.test(h) && /was denied officially/.test(h), 'the circulating daily figure is named as false');
 assert.ok(/ten years/.test(h));
 assert.ok(!/not yet sourced/.test(h), 'the sourced country no longer says the fee is missing');
+
+/* v496: the same block in a 1987 life must not print 2026 pounds */
+{
+  const old = createNewLifeState({ country: 'egy', seed: 3 }); ensureExtendedState(old);
+  old.year = 1987; old.player.age = 30; old.money.cash = 1e6;
+  old.drivingLicence = { valid: true, issuedYear: old.year - 2, expiresYear: old.year + 8, testsTaken: 1, number: 'X1' };
+  const oh = renderLicenceCardHtml(old);
+  assert.ok(!/900 EGP/.test(oh), 'a 1987 life still prints the 2026 service fee');
+  assert.ok(!/1,530 EGP/.test(oh), 'a 1987 life still prints the 2026 counter total');
+  assert.ok(/12\.15 EGP/.test(oh), 'the 1987 service fee is not the 1987 equivalent of 900');
+}
 
 const g = createNewLifeState({ country: 'gbr', seed: 3 }); ensureExtendedState(g);
 g.player.age = 30; g.drivingLicence = { valid: true, issuedYear: g.year - 2, expiresYear: g.year + 8, testsTaken: 1 };

@@ -6,6 +6,15 @@ import { getCountry } from '../data/countries.js';
 import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
 import { registrationRenewalFor, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
 import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
+import { eraLocalCost, priceFactor } from '../data/economy.js';
+
+/* v496: a published fee is an exact number, not a basket price, so it is scaled by the same index without the basket's
+   5-pound rounding: a 900 pound fee is 12.15 in 1987 and exactly 900 in 2026. */
+function eraFee(v, countryId, year) {
+  const f = priceFactor(countryId, year);
+  if (f === 1) return Number(v) || 0;
+  return Math.round((Number(v) || 0) * f * 100) / 100;
+}
 import { repairsForBand, repairBandFor, repairQuoteForYear, tyreSetFor, EGY_LABOUR_NOTE, EGY_LABOUR_SHARE, EGY_TYRE_SOURCE } from '../data/egyptRepairCosts.js';
 
 function esc(str) {
@@ -105,7 +114,8 @@ export function renderRunningCostsHtml(S, car) {
   const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
   const prem = comprehensivePremiumFor(value);
   const classId = String(car.class || (catalogueRowForCar(car) || {}).class || '').toLowerCase();
-  const svc = serviceCostPerYear(classId);
+  const svcSheet = serviceCostPerYear(classId);
+  const svc = svcSheet ? { ...svcSheet, yearly: eraFee(svcSheet.yearly, S.country, S.year) } : null;
   const fuel = fuelPriceFor(S.year, S.month || 1, 'octane92');
   const paidIns = Number(car.insurance && car.insurance.paidYear) === Number(S.year);
   const paidSvc = Number(car.servicedYear) === Number(S.year);
@@ -137,7 +147,9 @@ export function renderRepairsHtml(S, car) {
      index the rest of the game uses: a 1986 card shows 1986 money, and the charge uses the same figure. */
   const list = repairsForBand(band).map(x => ({ repair: x.repair, quote: repairQuoteForYear(x.quote, S.country, S.year) }));
   const tyreSize = car.tyreSize || null;
-  const tyres = tyreSize ? tyreSetFor(tyreSize) : null;
+  const tyreSheet = tyreSize ? tyreSetFor(tyreSize) : null;
+  const at = (v) => eraLocalCost(v, S.country, S.year);
+  const tyres = tyreSheet ? { ...tyreSheet, low: at(tyreSheet.low), high: at(tyreSheet.high), fitting: at(tyreSheet.fitting), fittedSetLow: at(tyreSheet.fittedSetLow), fittedSetHigh: at(tyreSheet.fittedSetHigh) } : null;
   const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
   const inWorkshop = car.workshopUntil && Number(car.workshopUntil.year) >= Number(S.year);
   const rows = list.map(({ repair, quote }) => `
@@ -188,7 +200,8 @@ export function renderRegistrationCostsHtml(S, car) {
   const ccLine = ccRow.inferred
     ? `Engine ${ccRow.cc} cc, the first engine the maker's page lists for this model, not confirmed as its standard engine`
     : `Engine ${ccRow.cc} cc, the maker's standard engine for this model`;
-  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  /* v496: the fee sheet is published in today's pounds; the life's year decides the equivalent it pays. */
+  const money = (v) => { const x = eraFee(v, S.country, S.year); return `${x < 10 ? x.toFixed(2) : x.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`; };
   const rows = renewal.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="mono" style="float:right">${esc(Number.isFinite(l.amount) ? money(l.amount) : 'not published')}</strong></div>`).join('');
   const total = renewal.complete && renewal.total != null
     ? `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal<strong class="mono" style="float:right">${esc(money(renewal.total))}</strong></div>`
@@ -203,13 +216,13 @@ export function renderRegistrationCostsHtml(S, car) {
   const plateLine = plate
     ? `Plate fee ${esc(money(plate.amount))}, charged once when the car was first registered, not again on renewal.`
     : 'Plate fee not published for this year.';
-  const inspectionLine = `Inspection ${esc(`${EGY_INSPECTION.min} to ${EGY_INSPECTION.max} EGP depending on the car`)}, due every ${EGY_INSPECTION.everyYears} years and paid separately from the renewal${inspectionDue >= S.year ? `, next due ${esc(String(inspectionDue))}` : `, overdue since ${esc(String(inspectionDue))}`}.`;
+  const inspectionLine = `Inspection ${esc(`${money(EGY_INSPECTION.min)} to ${money(EGY_INSPECTION.max)} depending on the car`)}, due every ${EGY_INSPECTION.everyYears} years and paid separately from the renewal${inspectionDue >= S.year ? `, next due ${esc(String(inspectionDue))}` : `, overdue since ${esc(String(inspectionDue))}`}.`;
   const dueLine = `Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}, next due ${esc(String(renewalDue))}` : ', not paid yet this ownership'}.`;
   return wrap(`
     <div style="${FIELD}">${esc(dueLine)}</div>
     ${rows}${total}
     <div style="${FIELD};margin-top:6px">Plate fee ${plate ? esc(money(plate.amount)) : 'not published'}, once, at first registration.</div>
-    <div style="${FIELD}">Inspection ${esc(`${EGY_INSPECTION.min} to ${EGY_INSPECTION.max} EGP`)}, every ${EGY_INSPECTION.everyYears} years, next due ${esc(String(inspectionDue))}.</div>
+    <div style="${FIELD}">Inspection ${esc(`${money(EGY_INSPECTION.min)} to ${money(EGY_INSPECTION.max)}`)}, every ${EGY_INSPECTION.everyYears} years, next due ${esc(String(inspectionDue))}.</div>
     ${whyPanel([
       esc(ccLine) + '.',
       'The development resource fee is charged on the price you paid where the top band applies.',
@@ -255,7 +268,8 @@ export function renderVehicleRegistrationHtml(S, car) {
 export function renderLicenceRenewalHtml(S) {
   if (S.country !== 'egy') return '';
   const R = EGY_LICENCE_RENEWAL;
-  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  /* v496: every fee on this block is published in today's pounds. A 1987 life sees the 1987 equivalent of the same fee. */
+  const money = (v) => { const x = eraFee(v, S.country, S.year); return `${x < 10 ? x.toFixed(2) : x.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`; };
   const FIELD = 'font-size:0.7rem;color:#524C43;line-height:1.5';
   const LINE = 'display:flex;justify-content:space-between;gap:10px;padding:2px 0';
   return `

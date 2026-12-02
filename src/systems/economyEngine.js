@@ -2478,8 +2478,11 @@ export function payCarService(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
   if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Service prices here are the Egyptian dealer sheet only.' };
-  const svc = serviceCostPerYear(String(car.class || '').toLowerCase());
-  if (!svc) return { ok: false, msg: 'No Egyptian service row for this class of car, so there is no figure to charge.' };
+  const svcSheet = serviceCostPerYear(String(car.class || '').toLowerCase());
+  if (!svcSheet) return { ok: false, msg: 'No Egyptian service row for this class of car, so there is no figure to charge.' };
+  /* v496: the dealer sheet is published in today's pounds; a 1987 service is charged its 1987 equivalent. */
+  const svcFactor = priceFactor(S.country, S.year);
+  const svc = { ...svcSheet, yearly: svcFactor === 1 ? svcSheet.yearly : Math.round(svcSheet.yearly * svcFactor * 100) / 100 };
   if (Number(car.servicedYear) === Number(S.year)) return { ok: false, msg: `The ${car.name} has already been serviced in ${S.year}.` };
   const cash = Number(S.money?.cash) || 0;
   if (cash < svc.yearly) return { ok: false, msg: `The service on the ${car.name} costs ${formatMoney(svc.yearly, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
@@ -2499,6 +2502,11 @@ export function renewCarRegistration(S, carId) {
   if (!ccRow) return { ok: false, msg: `No Egyptian engine figure for the ${car.name}, so the registration charge cannot be worked out.` };
   const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
   if (!renewal.complete || renewal.total == null) return { ok: false, msg: 'One registration layer has no published figure for this car, so it cannot be charged.' };
+  /* v496: the fee sheet is published in today's pounds; the charge is the life's year equivalent, the same figure the card shows. */
+  const feeFactor = priceFactor(S.country, S.year);
+  const era = (v) => (feeFactor === 1 ? v : Math.round(v * feeFactor * 100) / 100);
+  renewal.lines = renewal.lines.map(l => ({ ...l, amount: Number.isFinite(l.amount) ? era(l.amount) : l.amount }));
+  renewal.total = era(renewal.total);
   const cash = Number(S.money?.cash) || 0;
   if (cash < renewal.total) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(renewal.total, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
   walletMove(S, -renewal.total, `Registration renewal, ${car.name}`, 'lifestyle');
