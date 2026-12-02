@@ -290,6 +290,12 @@ export function cityForDistrict(districtName, country = 'egy', era = 2026) {
   for (const city of cities) {
     if (text.includes(norm(city))) return city;
   }
+  /* v498 — districts whose sheet row names no city but which sit inside one. These five are Cairo districts and the
+     sheet's own rows for them carry no place beyond the name. Nothing else is guessed: a town the sheet does not place
+     in a market city (6 October, Sheikh Zayed, Obour are Giza and Qalyubia, not Cairo) resolves to null and its
+     commercial uses are refused by name rather than valued on Cairo's figures. */
+  const INSIDE = { 'heliopolis': 'Cairo', 'nasr city': 'Cairo', 'mohandessin': 'Cairo', 'maadi': 'Cairo', 'zamalek': 'Cairo' };
+  if (INSIDE[want]) return INSIDE[want];
   return null;
 }
 
