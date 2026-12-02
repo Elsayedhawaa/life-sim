@@ -63,7 +63,7 @@ function onlineBlock(S, u, biz) {
       <p class="muted" style="margin:2px 0">This month, projected: ${proj.orders} orders, ${proj.couriersNeeded} courier${proj.couriersNeeded === 1 ? '' : 's'}, margin ${bare(Math.round(proj.gross))} + delivery fees ${bare(Math.round(proj.fees))} - couriers ${bare(Math.round(proj.courierCost))}${proj.maintenance ? ` - app upkeep ${bare(Math.round(proj.maintenance))}` : ''} = ${bare(Math.round(proj.net))}.</p>
     </details>`;
   return `<div style="margin:4px 0">
-    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${on ? `<button class="btn btn-sm" data-action="dev-offline-super" data-id="${esc(u.id)}">Take it down</button>` : `<button class="btn btn-sm" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app</button>`}</div>
+    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${on ? `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-offline-super" data-id="${esc(u.id)}">Take it down</button>` : `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app</button>`}</div>
     ${detail}
   </div>`;
 }
@@ -123,7 +123,7 @@ function spoilageBlock(S, u, biz) {
   if ((u.country || S.country) !== 'egy') return '';
   const B = SPOILAGE_BENCH;
   const rows = B.rows.map(r => `${esc(r.label)}: ${r.low}-${r.high}% of its sales`).join('<br>');
-  return `<div style="margin:4px 0"><div>Spoilage: fresh departments throw away 2-12% of their sales in US benchmarks; the audited margin is after costs and does not break spoilage out; no stock lever <span class="muted">(an estimate)</span></div>
+  return `<div style="margin:4px 0"><div>Spoilage: no stock lever <span class="muted">(an estimate)</span></div>
     <details class="why"><summary>Why there is no stock lever</summary>
       <p class="muted" style="margin:2px 0">${rows}</p>
       <p class="muted" style="margin:2px 0">${esc(B.source)}. US figures; none for Egypt was found. ${esc(B.contrast)}. The audited ${(SUPERMARKET_TRADING.preRentOperatingMargin * 100).toFixed(2)}% margin is after the operator's costs and its report does not break spoilage out, so no money moves here.</p>
@@ -138,7 +138,7 @@ function growBlock(S, u, biz) {
   if (!c.length) return '';
   const rows = c.slice(0, 3).map(n => {
     const pv = growPreview(S, u, n);
-    return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant: taking it in makes ${pv.area} m², rent given up +${bare(pv.rentAdded)}, gear ${bare(pv.gearCost)}, rota ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people <span class="muted">(an estimate)</span></span><button class="btn btn-sm" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in</button></div>`;
+    return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant: taking it in makes ${pv.area} m², rent given up +${bare(pv.rentAdded)}, gear ${bare(pv.gearCost)}, rota ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people <span class="muted">(an estimate)</span></span><button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in</button></div>`;
   }).join('');
   return `<div style="margin:4px 0">${rows}
     <details class="why"><summary>How taking a unit in works</summary>
@@ -171,7 +171,7 @@ function supermarketRunBlock(S, u, biz) {
     const row = byRole[role];
     return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">
       <span>${esc(role)} · ${row.count} on the rota · ${money(S, row.wage).replace(/\s+[A-Z]{3}$/, '')}/mo</span>
-      <button class="btn btn-sm" data-action="dev-fire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">Let one go</button>
+      <button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-fire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">Let one go</button>
     </div>`;
   }).join('');
   /* The gear, one line a kind on the face and the detail here: condition, what is working, and the service button at the
@@ -208,7 +208,7 @@ function supermarketRunBlock(S, u, biz) {
       ? `<p style="margin:2px 0"><strong>Next: let ${extra} go.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, so the wages of ${extra} ${extra === 1 ? 'person' : 'people'} are paid for nothing. Use Let one go below.</p>`
       : `<p style="margin:2px 0"><strong>Next: nothing to hire.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, so the floor trades its whole day.</p>`;
   return `<div style="padding:0 0 6px">
-    <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up, projected from the rent and the audited ratios below.</p>
+    <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
     ${next}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
@@ -220,7 +220,7 @@ function supermarketRunBlock(S, u, biz) {
     ${growBlock(S, u, biz)}
     ${ceilingBlock(S, u, biz)}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
-    <p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
+    <details class="why"><summary>How gear wears</summary><p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p></details>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
     <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
   </div>`;
@@ -422,7 +422,7 @@ export function renderDevelopSubtabHtml(S) {
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>
       </details>
-      ${supermarkets && allIn > 0 && saleTotal / allIn - 1 > 0.4 ? `<p class="muted" style="margin:0 0 8px">No sale price is shown for the supermarket floor: it would ask ${money(S, saleTotal)} against ${money(S, allIn)} all-in, ${Math.round((saleTotal / allIn - 1) * 1000) / 10}% over what it cost, which is above anything the sources support. It is a rent asset here.</p>` : `<details class="why" style="margin-bottom:8px">
+      ${supermarkets && allIn > 0 && saleTotal / allIn - 1 > 0.4 ? `<details class="why" style="margin-bottom:8px"><summary style="cursor:pointer">No sale price for the supermarket floor</summary><p class="muted" style="margin:4px 0 0">It would ask ${money(S, saleTotal)} against ${money(S, allIn)} all-in, ${Math.round((saleTotal / allIn - 1) * 1000) / 10}% over what it cost, which is above anything the sources support. It is a rent asset here.</p></details>` : `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Sell the ${vacant.length} vacant · ${money(S, saleTotal)} total</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for ${money(S, saleTotal)}</button>
       </details>`}` : `<p class="muted" style="margin:0 0 8px">Everything here is let, so there is nothing vacant to rent or sell.</p>`}
