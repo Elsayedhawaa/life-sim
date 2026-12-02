@@ -289,7 +289,7 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
       const gross = plotSqm * n;
       return {
         ...fig, floors: n, landPerBuildable: Math.round(landPerBuildable), revenuePerGross: Math.round(v.saleValue / gross), soft: Math.round(v.soft / gross), finance: Math.round(v.finance / gross),
-        totalCost: Math.round(v.totalCost / gross), marginPct: v.marginPct, assumptions: MARGIN_ASSUMPTIONS,
+        totalCost: Math.round(v.totalCost / gross), softTotal: Math.round(v.soft), financeTotal: Math.round(v.finance), marginPct: v.marginPct, assumptions: MARGIN_ASSUMPTIONS,
         salePerSqm: Math.round(v.saleValue / v.netArea), whole: v,
         ...(kindId === 'mixed' ? { saleLabel: 'the whole building: ' + v.shops + ' ground-floor shops at the city shop sale (' + v.shopPerSqm.toLocaleString('en-US') + ' a m²) and ' + v.flats + ' flats at the district ask (' + v.flatPerSqm.toLocaleString('en-US') + ' a m²)' } : {})
       };
@@ -307,6 +307,8 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     soft: Math.round(soft),
     finance: Math.round(finance),
     totalCost: Math.round(totalCost),
+    softTotal: Math.round(soft * (Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm) * n),
+    financeTotal: Math.round(finance * (Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm) * n),
     marginPct: Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10,
     assumptions: MARGIN_ASSUMPTIONS
   };
@@ -753,6 +755,17 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     if (crew) { crew.projectId = project.id; project.crewId = crew.id; project.crewName = crew.name; }
     project.companyPaid = upfront;
   }
+  /* v500 — a developer pays the soft costs and the finance as well as the builder, and the card's margin has always counted
+     both. They are charged here, from the same figures the card showed, so the margin a player is shown is the margin the
+     building pays: finance is interest on the drawn land and build, charged with each month's instalment, and the soft
+     costs are paid at handover. A kind the card gives no margin for carries neither. */
+  if (buildKind && buildKind !== 'supermarket' && buildKind !== 'mall') {
+    const sm = siteMargin({ ...plot, era }, market, plot.floors, buildKind);
+    if (sm && sm.marginPct != null && sm.softTotal > 0) {
+      project.softTotal = sm.softTotal; project.softPaid = false;
+      project.financeTotal = sm.financeTotal || 0; project.financePaid = 0;
+    }
+  }
   S.propertyDev.projects.push(project);
   return { ok: true, msg: company ? `Build started with ${company.name}: ${months} months, ${project.unitsPlanned} units.` : `Build started: ${months} months, ${project.unitsPlanned} units.`, project };
 }
@@ -765,7 +778,15 @@ export function advancePropertyDevelopment(S) {
     if (p.done) continue;
     const remaining = p.buildCostTotal - p.paidSoFar;
     const draw = p.monthsLeft <= 1 ? remaining : Math.min(p.monthlyInstalment, remaining);
-    if (p.companyId) {
+    const awaitingSoft = p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal;
+    const finDue = (p.financeTotal > 0 && !awaitingSoft)
+      ? (p.monthsLeft <= 1 ? Math.max(0, p.financeTotal - (p.financePaid || 0)) : Math.min(Math.round(p.financeTotal / Math.max(1, p.totalMonths)), Math.max(0, p.financeTotal - (p.financePaid || 0))))
+      : 0;
+    if (awaitingSoft) {
+      /* the build is paid and handed over once the soft costs are paid, below */
+    } else if (finDue > 0 && S.money.cash < draw + finDue) {
+      p.stalled = { month: p.monthsLeft, amountDue: draw + finDue, shortfall: Math.round(draw + finDue - S.money.cash), reason: `Not enough cash for this month: the instalment ${Math.round(draw).toLocaleString('en-US')} plus ${Math.round(finDue).toLocaleString('en-US')} of finance interest` };
+    } else if (p.companyId) {
       /* v493 — the company's own site: the instalment leaves the player's cash into the company account, the company
          pays that month's materials from it, and a missing crew, a short account or a late delivery stops the month
          with the reason written on the project. */
@@ -776,6 +797,7 @@ export function advancePropertyDevelopment(S) {
         p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
         p.companyPaid = Math.round((Number(p.companyPaid) || 0) + draw);
         p.materialsPaid = Math.round((Number(p.materialsPaid) || 0) + (run.materials || 0));
+        if (finDue > 0) { walletMove(S, -finDue, `${p.name || 'The build'}: finance interest`, 'housing'); p.financePaid = (p.financePaid || 0) + finDue; }
       } else {
         p.stalled = { month: p.monthsLeft, amountDue: draw, reason: run.msg, code: run.reason, shortfall: run.shortfall || 0 };
       }
@@ -783,12 +805,22 @@ export function advancePropertyDevelopment(S) {
       const paid = purchase(S, draw, `Construction instalment`, 'cash', { category: 'housing' });
       if (paid.ok) {
         p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
+        if (finDue > 0) { walletMove(S, -finDue, `${p.name || 'The build'}: finance interest`, 'housing'); p.financePaid = (p.financePaid || 0) + finDue; }
       } else {
         /* a stalled build says why and by how much, and the month does not advance */
         p.stalled = { month: p.monthsLeft, amountDue: draw, shortfall: Math.max(0, draw - S.money.cash), reason: 'Not enough cash for this month\'s construction instalment' };
       }
     } else {
       p.monthsLeft -= 1;
+    }
+    if (p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal && p.softTotal > 0 && !p.softPaid) {
+      if (S.money.cash >= p.softTotal) {
+        walletMove(S, -p.softTotal, `${p.name || 'The build'}: soft costs at handover`, 'housing');
+        p.softPaid = true; p.stalled = null;
+      } else {
+        p.stalled = { month: 0, amountDue: p.softTotal, shortfall: Math.round(p.softTotal - S.money.cash), reason: `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
+        continue;
+      }
     }
     if (p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal) {
       p.done = true;

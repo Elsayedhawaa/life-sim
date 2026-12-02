@@ -610,7 +610,10 @@ function landCard(S, biz) {
       const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year, p.landPerSqm, p.city || p.cityId || S.city);
       if (blocker) { blockedLines.push({ label: rowLabel(k), text: blocker }); return ''; }
       const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
-      const total = build + (Number(p.landCost) || 0);
+      const dcSm = (k.id === 'supermarket' || k.id === 'mall') ? null : siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
+      const devSoft = dcSm && dcSm.marginPct != null ? (dcSm.softTotal || 0) : 0;
+      const devFin = dcSm && dcSm.marginPct != null ? (dcSm.financeTotal || 0) : 0;
+      const total = build + (Number(p.landCost) || 0) + devSoft + devFin;
       const short = total - held;
       const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
       /* One line a kind in the tap: the kind, its margin and the total, which is the number a player acts on. The
@@ -639,7 +642,7 @@ function landCard(S, biz) {
         : '';
       lines.push(`<details class="why" style="border-bottom:1px solid #EDE7DA">
         <summary style="padding:4px 0"><span style="display:flex;justify-content:space-between;gap:8px"><span>${esc(rowLabel(k))} · ${marginCell}</span><span class="mono">${esc(rowMoney(total))}${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span></span></summary>
-        <p class="muted">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build${smaller ? ` · ${esc(smaller.text)}` : ''}</p>
+        <p class="muted">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build${devSoft + devFin > 0 ? ` + ${esc(money(S, biz, devSoft))} soft costs at hand-over + ${esc(money(S, biz, devFin))} finance interest over the build = ${esc(money(S, biz, total))} paid in all` : ''}${smaller ? ` · ${esc(smaller.text)}` : ''}</p>
         ${arithmetic}
         ${components}
       </details>`);
