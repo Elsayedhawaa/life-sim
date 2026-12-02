@@ -110,16 +110,16 @@ export function buildCostForKind(districtName, sizeSqm, floors, kindId) {
    its ordinary one (Smouha's villa street at 87,719 against its ordinary 4,500-5,300) is two choices, never one price. */
 export const STANDARD_PLOT = { sizeSqm: 600, floors: 5 };
 
-export function districtLandOffers() {
+export function districtLandOffers(country = 'egy', era = 2026) {
   const rows = [];
   for (const c of plotChoices()) {
     const name = c.district || String(c.place).split(',')[0].trim();
-    const land = landFor(name);
+    const land = landFor(name, country, era);
     if (!land) continue;
     rows.push({
       id: 'd_' + rows.length, district: name, place: c.place, short: name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
       perPlotSqm: land.perPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
-      premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm)?.total ?? null
+      premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm, country, era)?.total ?? null
     });
     /* the premium row beside an ordinary district price: a single listing on a villa street, never the district price */
     for (const other of (land.otherRows || [])) {
@@ -487,7 +487,7 @@ export function rentUnit(S, unitId) {
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'That unit is sold.' };
   if (u.rented) return { ok: false, msg: 'Already rented.' };
-  if (u.commercial) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'commercial') + ' here yet, so it is not let.' };
+  if (!(u.monthlyRent > 0)) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'unit') + ' here, so it is not let.' };
   u.rented = true;
   return { ok: true, msg: `Rented for ${u.monthlyRent} a month.` };
 }
@@ -497,10 +497,35 @@ export function sellUnit(S, unitId) {
   const u = dev.units.find(x => x.id === unitId);
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'Already sold.' };
-  if (u.commercial) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'commercial') + ' here yet, so it is not sold.' };
+  if (!(u.salePrice > 0)) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'unit') + ' here, so it is not sold.' };
   u.sold = true; u.rented = false;
   walletMove(S, u.salePrice, `Sold a ${u.sizeSqm} m² unit`, 'housing');
   return { ok: true, msg: `Sold for ${u.salePrice}.` };
+}
+
+/* Every vacant unit in one building, let or sold in one go. The card shows the count and the money before either runs,
+   so these return what they would do when called with dry: true. */
+export function vacantUnitsIn(S, projectName) {
+  const dev = ensurePropertyDev(S);
+  return dev.units.filter(u => !u.sold && !u.rented && (u.projectName || '') === (projectName || '') && u.monthlyRent > 0 && u.salePrice > 0);
+}
+
+export function rentVacantIn(S, projectName, dry = false) {
+  const list = vacantUnitsIn(S, projectName);
+  const monthly = list.reduce((n, u) => n + u.monthlyRent, 0);
+  if (!list.length) return { ok: false, msg: 'No vacant unit with a sourced rent in that building.' };
+  if (dry) return { ok: true, count: list.length, monthlyRent: monthly };
+  for (const u of list) u.rented = true;
+  return { ok: true, count: list.length, monthlyRent: monthly, msg: `Let ${list.length} unit${list.length === 1 ? '' : 's'} for ${monthly} a month.` };
+}
+
+export function sellVacantIn(S, projectName, dry = false) {
+  const list = vacantUnitsIn(S, projectName);
+  const total = list.reduce((n, u) => n + u.salePrice, 0);
+  if (!list.length) return { ok: false, msg: 'No vacant unit with a sourced sale price in that building.' };
+  if (dry) return { ok: true, count: list.length, total };
+  for (const u of list) { u.sold = true; u.rented = false; walletMove(S, u.salePrice, `Sold a ${u.sizeSqm} m² unit`, 'housing'); }
+  return { ok: true, count: list.length, total, msg: `Sold ${list.length} unit${list.length === 1 ? '' : 's'} for ${total}.` };
 }
 
 export function propertyDevSummary(S) {

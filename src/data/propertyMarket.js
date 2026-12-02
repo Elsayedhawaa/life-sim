@@ -266,27 +266,38 @@ export function yieldFor(country, era, city) {
    null rather than pricing a plot off a city-wide average nobody measured. */
 const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/* Every sourced figure in the district sheet is a 2026 asking price. A life in 1986 prices off that anchor through the
+   same general price index the rest of the game uses for a licence, a tyre or a service, so a plot is priced in the
+   money of the year being played rather than refused. The anchor stays on the answer, so a card can print both. */
+export function eraFactor(country = 'egy', era = 2026) {
+  const f = eraLocalCost(1000, country, era) / 1000;
+  return f > 0 ? f : 1;
+}
+
 export function landRowsFor(districtName) {
   const want = norm(districtName);
   if (!want) return [];
   return LAND_ROWS.filter(r => norm(r.district).includes(want) || norm(r.place).includes(want));
 }
 
-export function landFor(districtName) {
+export function landFor(districtName, country = 'egy', era = 2026) {
   const row = bestLandRow(districtName);
   if (!row) return null;
-  const others = premiumLandRows(districtName).map(r => ({ perPlotSqm: r.low, high: r.high, use: r.use, listings: r.listings, place: r.place, basis: r.priceType, source: r.source, date: r.date }));
+  const f = eraFactor(country, era);
+  const others = premiumLandRows(districtName).map(r => ({ perPlotSqm: Math.round(r.low * f), anchorPerPlotSqm: r.low, high: Math.round(r.high * f), use: r.use, listings: r.listings, place: r.place, basis: r.priceType, source: r.source, date: r.date }));
   return {
-    perPlotSqm: row.low, high: row.high, per: 'plot_sqm', basis: row.priceType, source: row.source, date: row.date,
+    perPlotSqm: Math.round(row.low * f), anchorPerPlotSqm: row.low, high: Math.round(row.high * f), per: 'plot_sqm',
+    basis: row.priceType, source: row.source, date: row.date, era, indexRatio: f,
+    indexNote: f === 1 ? null : 'the sheet is a 2026 asking price, scaled to this year by the general price index',
     place: row.place, listings: row.listings, tier: row.tier || 'ordinary', otherRows: others
   };
 }
 
-export function plotPriceFor(districtName, plotSqm) {
-  const land = landFor(districtName);
+export function plotPriceFor(districtName, plotSqm, country = 'egy', era = 2026) {
+  const land = landFor(districtName, country, era);
   const area = Number(plotSqm);
   if (!land || !(area > 0)) return null;
-  return { total: Math.round(land.perPlotSqm * area), perPlotSqm: land.perPlotSqm, plotSqm: area, basis: land.basis, source: land.source, date: land.date, place: land.place };
+  return { total: Math.round(land.perPlotSqm * area), perPlotSqm: land.perPlotSqm, anchorPerPlotSqm: land.anchorPerPlotSqm, plotSqm: area, basis: land.basis, source: land.source, date: land.date, place: land.place, era, indexRatio: land.indexRatio };
 }
 
 /* Every district the sheet prices, cheapest plot first, so the plot screen can show cheap land and a seafront plot
@@ -353,12 +364,19 @@ export function shopSaleFor(districtName) {
 
 /* What an ordinary building in a district can ask, what it costs all-in, and what is left. The sale side is the
    published street asks, never the all-projects index; a district with no street row falls back to its named row. */
-export function saleForDistrict(districtName) {
-  return ordinarySaleFor(districtName);
+export function saleForDistrict(districtName, country = 'egy', era = 2026) {
+  const row = ordinarySaleFor(districtName);
+  if (!row) return null;
+  const f = eraFactor(country, era);
+  return { ...row, anchorPerSqm: row.perSqm, perSqm: Math.round(row.perSqm * f), low: row.low ? Math.round(row.low * f) : row.low, high: row.high ? Math.round(row.high * f) : row.high, era, indexRatio: f };
 }
 
-export function developMargin(districtName, floors, grade = 'mid') {
-  return marginForDistrict(districtName, floors, grade);
+export function developMargin(districtName, floors, grade = 'mid', country = 'egy', era = 2026) {
+  const m = marginForDistrict(districtName, floors, grade);
+  if (!m) return null;
+  const f = eraFactor(country, era);
+  const sc = v => Math.round(v * f);
+  return { ...m, era, indexRatio: f, salePerSqm: sc(m.salePerSqm), buildPerSqm: sc(m.buildPerSqm), landPerBuildable: sc(m.landPerBuildable), revenuePerGross: sc(m.revenuePerGross), soft: sc(m.soft), finance: sc(m.finance), totalCost: sc(m.totalCost) };
 }
 
 export function apartmentsAllowedIn(districtName, maxFloors = 12) {
@@ -396,8 +414,12 @@ export function commercialFor(country, era, city, use) {
 }
 
 /* The cost sheet for one build type. No fallback between types: an office with no commercial sheet returns null. */
-export function buildCostFor(use) {
-  return BUILD_COST_BY_TYPE[use] || null;
+export function buildCostFor(use, country = 'egy', era = 2026) {
+  const row = BUILD_COST_BY_TYPE[use];
+  if (!row) return null;
+  const f = eraFactor(country, era);
+  if (!(row.perSqm > 0)) return { ...row, era, indexRatio: f };
+  return { ...row, anchorPerSqm: row.perSqm, perSqm: Math.round(row.perSqm * f), low: row.low ? Math.round(row.low * f) : row.low, high: row.high ? Math.round(row.high * f) : row.high, era, indexRatio: f };
 }
 
 /* A finished value per sqm for a use, from its own sheet only. Residential reads the published street asks for the

@@ -311,7 +311,7 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
-import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject, BUILD_KINDS } from './systems/propertyDev.js';
+import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS } from './systems/propertyDev.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
@@ -2248,6 +2248,14 @@ if (typeof document !== 'undefined') {
     }
     if (action === 'dev-sell') {
       handleActionResult(sellUnit(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'dev-rent-vacant') {
+      handleActionResult(rentVacantIn(S, btn.dataset.project || ''));
+      return;
+    }
+    if (action === 'dev-sell-vacant') {
+      handleActionResult(sellVacantIn(S, btn.dataset.project || ''));
       return;
     }
     if (action === 'start-land-build') {

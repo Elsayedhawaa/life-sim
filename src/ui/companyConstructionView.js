@@ -524,7 +524,7 @@ function logCard(S, biz) {
    stay as the second path, not the only one. One line per figure; the reasoning is behind the tap. */
 function landCard(S, biz) {
   const dev = ensurePropertyDev(S);
-  const offers = districtLandOffers();
+  const offers = districtLandOffers(S.country || 'egy', S.year);
   const myPlots = (dev.plots || []).filter(p => !(dev.projects || []).some(x => x.plotId === p.id && !x.done));
   const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done);
 
