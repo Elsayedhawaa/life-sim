@@ -2694,13 +2694,17 @@ if (typeof document !== 'undefined') {
     if(action==='server-choice'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(serverAction(S,biz,btn.dataset.kind,btn.dataset.kind==='custom-cloud'?JSON.stringify(Object.fromEntries([...btn.closest('.custom-cloud').querySelectorAll('[data-resource]')].map(el=>[el.dataset.resource,el.value]))):btn.dataset.value,techBase(S,biz)));return;}
     if(action==='tech-action'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(techAction(S,biz,btn.dataset.kind,btn.dataset.value));return;}
     /* v534 — real tabs: the four inside a business keep you inside it; the old card's areas open the detail door. */
-    if(action==='biz-tab'){const area=btn.dataset.area;uiState.bizTab=area;uiState.bizView=['overview','branches','staff','products'].includes(area)?'home':'detail';renderApp();return;}
+    if(action==='biz-tab'){const area=btn.dataset.area;if(['overview','branches','staff','products'].includes(area)){uiState.bizTab=area;uiState.bizView='home';}renderApp();return;}
     if(action==='biz-company'){uiState.bizCompany=btn.dataset.biz;uiState.bizTab='overview';renderApp();return;}
     /* v533 — the four business screens: list → business → branch, and back. */
     if(action==='biz-open'){uiState.bizCompany=btn.dataset.biz;uiState.bizView='home';uiState.bizTab='overview';renderApp();return;}
     if(action==='biz-back'){uiState.bizView='list';uiState.bizPlan=null;renderApp();return;}
     if(action==='biz-plan'){uiState.bizPlan=btn.dataset.type;uiState.bizDesk='owned';uiState.bizView='plan';renderApp();return;}
-    if(action==='biz-more'){uiState.bizTab=btn.dataset.area||'overview';uiState.bizView='detail';renderApp();return;}
+    /* v537 — the old card is gone. A list is a list, and an area screen holds a flow that needs more than rows. */
+    if(action==='biz-list'){uiState.bizList=btn.dataset.area||'';uiState.bizListTab=uiState.bizTab||'overview';uiState.bizView='rows';renderApp();return;}
+    if(action==='biz-list-back'){uiState.bizView='home';uiState.bizTab=uiState.bizListTab||'overview';renderApp();return;}
+    if(action==='biz-area'){uiState.bizArea=btn.dataset.area||'operations';uiState.bizAreaTab=uiState.bizView==='rows'?'rows':(uiState.bizTab||'overview');uiState.bizView='area';renderApp();return;}
+    if(action==='biz-area-back'){uiState.bizView=uiState.bizAreaTab==='rows'?'rows':'home';if(uiState.bizView==='home')uiState.bizTab=uiState.bizAreaTab||'overview';renderApp();return;}
     if(action==='biz-add-branch'){uiState.bizAddBranch=!uiState.bizAddBranch;renderApp();return;}
     if(action==='biz-branch-back'){uiState.bizView='home';uiState.bizTab=uiState.bizPrevTab||'overview';renderApp();return;}
     if(action==='biz-branch'){uiState.bizCompany=btn.dataset.biz;uiState.bizBranch=btn.dataset.branch;uiState.bizPrevTab=uiState.bizTab||'overview';uiState.bizView='branch';renderApp();return;}

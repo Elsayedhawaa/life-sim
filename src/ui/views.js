@@ -176,7 +176,7 @@ import { renderManagerSectionHtml, managerShortlist } from '../systems/businessM
 import { renderDecisionsHtml } from '../systems/businessDecisions.js';
 import { renderForSaleHtml } from '../systems/businessAcquisitions.js';
 import { renderBranchesHtml, listBranches } from '../systems/businessBranches.js';
-import { renderBusinessesScreen, renderBusinessHomeScreen, renderBranchScreen, renderBusinessPlanScreen } from './businessScreens.js';
+import { renderBusinessesScreen, renderBusinessHomeScreen, renderBranchScreen, renderBusinessPlanScreen, renderBizListScreen } from './businessScreens.js';
 import { renderBrandHtml, renderGroupCashLinesHtml, renderGroupSupplyLineHtml } from '../systems/businessGrowth.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderOperationsMenuHtml } from '../systems/businessOperations.js';
@@ -3548,180 +3548,28 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
   /* v533 — four screens: the list, a business, a branch, and the projection before opening. The old card is still the
      "everything else" door (products, team, equipment, loans), reached from a business, so nothing was lost in the rebuild. */
   const bizView = uiState.bizView || 'list';
-  const bizCard = (biz) => {
-    const pl = biz.lastPL;
-    /* v2.18 W2 — the card's net IS businessLastMonthNet: the same
-       helper the Finance tab and the Timeline read, so the three
-       sites cannot disagree. */
-    const netR = businessLastMonthNet(S, biz);
-    const staffCount = (biz.staff || []).length;
-    const losing = (biz.monthsLosing || 0) > 0;
-    const mgrName = biz.manager && biz.manager.name ? biz.manager.name : '';
-    const modeLabel = mgrName
-      ? (biz.mode === 'full_time' ? `Run by ${mgrName} · full-time scale` : `Run by ${mgrName} · part-time scale (revenue ×0.6)`)
-      : biz.mode === 'full_time'
-      ? `Full-time (~${BUSINESS_FULL_TIME_HOURS} hrs/week)`
-      : `Part-time (${BUSINESS_PART_TIME_HOURS} hrs/week, revenue ×0.6)`;
-    const plHtml = pl ? `
-      <table class="data-table" style="width:100%;margin:8px 0">
-        <tr><th style="text-align:left">This month</th><th style="text-align:right">Amount</th></tr>
-        <tr><td>Revenue</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.revenue, S.country))}</td></tr>
-        ${pl.franchise > 0 ? `<tr><td style="padding-left:12px">, of which franchise royalties</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.franchise, S.country))}</td></tr>` : ''}
-        <tr><td>Rent (${esc(biz.premises?.label || 'No premises')})</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.rent, S.country))}</td></tr>
-        <tr><td>Payroll + benefits (${staffCount} staff)</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.wages, S.country))}</td></tr>
-        <tr><td>Other costs (supplies, utilities, marketing)</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.other, S.country))}</td></tr>
-        ${pl.remote > 0 ? `<tr><td>Remote management</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.remote, S.country))}</td></tr>` : ''}
-        ${pl.manager > 0 ? `<tr><td>Manager, ${esc(biz.manager?.name || 'manager')}</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.manager, S.country))}</td></tr>` : ''}
-        ${pl.reinvest > 0 ? `<tr><td>Growth reinvestment (manager's growth brief)</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.reinvest, S.country))}</td></tr>` : ''}
-        ${pl.headOffice > 0 ? `<tr><td>Head office</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.headOffice, S.country))}</td></tr>` : ''}
-        ${pl.regionalManager > 0 ? `<tr><td>Regional manager</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.regionalManager, S.country))}</td></tr>` : ''}
-        ${pl.staffSavings > 0 ? `<tr><td>Staff savings</td><td style="text-align:right" class="mono">−${esc(formatMoney(pl.staffSavings, S.country))}</td></tr>` : ''}
-        ${pl.supplyChainSaving > 0 ? `<tr><td>Supply-chain saving</td><td style="text-align:right" class="mono">−${esc(formatMoney(pl.supplyChainSaving, S.country))}</td></tr>` : ''}
-        <tr><td>${esc(pl.taxLabel)}</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.tax, S.country))}</td></tr>
-        <tr><td><strong>Company net after tax, before debt and owners</strong></td><td style="text-align:right" class="mono" data-biz-net="${netR.net ?? ''}" data-biz-name="${esc(biz.name)}"><strong class="${(netR.net ?? 0) < 0 ? 'text-bad' : 'text-good'}">${netR.hasPL ? esc(formatMoney(netR.net, S.country)) : '—'}</strong></td></tr>
-        ${pl.debtRepaid>0?`<tr><td>Less old company bills</td><td>${esc(formatMoney(pl.debtRepaid,S.country))}</td></tr>`:''}
-        ${pl.familyRetained>0?`<tr><td>Less cash retained in company</td><td>${esc(formatMoney(pl.familyRetained,S.country))}</td></tr>`:''}
-        ${pl.coOwnerDistribution>0?`<tr><td>Less family/former-partner dividends</td><td>${esc(formatMoney(pl.coOwnerDistribution,S.country))}</td></tr>`:''}
-        ${pl.investorDistribution>0?`<tr><td>Less investor distribution</td><td>${esc(formatMoney(pl.investorDistribution,S.country))}</td></tr>`:''}
-        ${Number.isFinite(pl.ownerCash)?`<tr><td><strong>Your business cash</strong></td><td><strong>${esc(formatMoney(pl.ownerCash,S.country))}</strong></td></tr>`:''}
-        ${pl.harvestOut > 0 ? `<tr><td>Plus harvest cash out (lands separately. Taken from the business's capital)</td><td style="text-align:right" class="mono">${esc(formatMoney(pl.harvestOut, S.country))}</td></tr>` : ''}
-      </table>` : `
-      <p class="muted">No month settled yet. The first profit-and-loss lands at the end of this month.</p>`;
-    const historyHtml = (biz.history || []).length ? `
-      <div class="muted" style="margin:6px 0"><strong>${biz.history.length === 1 ? 'Last month:' : `Last ${Math.min(12, biz.history.length)} months:`}</strong>
-        ${(biz.history || []).slice(-12).map(h => `${MONTH_NAMES[(h.month || 1) - 1].slice(0, 3)} ${h.year}: ${formatMoney(h.net, S.country)} net`).join(' · ')}
-      </div>` : '';
-    /* v2.20 I3 — ONE losing counter, one honest sentence: the losing
-       streak (monthsLosing) and the closure rule (3 months the
-       household cannot pay for — misses, not losing months) are
-       different numbers and the old text mixed them ("after 3 months
-       the household cannot cover" while the business was merely
-       losing). Capital left is the equity: capital in plus retained
-       earnings. */
-    const capitalLeft = Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
-    /* v532 — ONE PANEL FOR EVERY MOVE. A city move and a district change both re-price a shop, and both are confirmed here with
-   their own numbers before anything changes. The premises panel handles a unit move in the same shape. Nothing moves a
-   shop that has traded without this. */
-function businessMoveConfirmHtml(S, biz) {
-  const mv = S.career && S.career._movePreview;
-  if (!mv || mv.bizId !== biz.id || mv.kind === 'unit') return '';
-  const f = v => esc(formatMoney(Math.round(Number(v) || 0), S.country));
-  const pv = mv.preview || {};
-  if (mv.kind === 'city') {
-    return `<div class="card" style="margin:8px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
-      <strong>Move ${esc(biz.name)} from ${esc(pv.from || biz.city)} to ${esc(pv.to || mv.city)}?</strong>
-      <div class="muted" style="margin:4px 0">It costs ${f(pv.cost)} now, it goes back to trading from home (no rent), and in ${esc(pv.to || mv.city)} nobody knows it: repeat customers fall from ${Math.round((pv.curRepeat ?? 0.5) * 100)}% to 30%.</div>
-      <div class="muted" style="margin:4px 0">Last month it sold ${f(pv.rev)}${pv.net === null ? '' : ` and made ${f(pv.net)}`}. At the same trade in the new city it would sell about ${f(pv.revThen)}${pv.netThen === null ? '' : ` and make about ${f(pv.netThen)}`}.</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
-        <button class="btn btn-sm" data-action="biz-move-confirm" data-biz="${esc(biz.id)}" style="white-space:nowrap">Move it anyway</button>
-        <button class="btn btn-sm btn-primary" data-action="biz-move-cancel" style="white-space:nowrap">Keep it where it is</button>
-      </div></div>`;
-  }
-  if (mv.kind === 'home') {
-    return `<div class="card" style="margin:8px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
-      <strong>Move ${esc(biz.name)} back home?</strong>
-      <div class="muted" style="margin:4px 0">No rent, so it saves ${f(pv.rentSaved)} a month, but a home business earns 20% less on the same trade and cannot grow past level ${pv.levelCap}${pv.cut ? `: it is level ${pv.level} now, so it would be cut back` : ''}.</div>
-      <div class="muted" style="margin:4px 0">Last month it sold ${f(pv.rev)}${pv.net === null ? '' : ` and made ${f(pv.net)}`}. At home it would sell about ${f(pv.revThen)}${pv.netThen === null ? '' : ` and make about ${f(pv.netThen)}`}.</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
-        <button class="btn btn-sm" data-action="biz-move-confirm" data-biz="${esc(biz.id)}" style="white-space:nowrap">Move it home</button>
-        <button class="btn btn-sm btn-primary" data-action="biz-move-cancel" style="white-space:nowrap">Keep it where it is</button>
-      </div></div>`;
-  }
-  return `<div class="card" style="margin:8px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
-    <strong>Place ${esc(biz.name)} in ${esc(pv.to || 'no district')}?</strong>
-    <div class="muted" style="margin:4px 0">What this district can give it: ${f(pv.ceilNow)} a month now, ${f(pv.ceilThen)} a month there.</div>
-    <div class="muted" style="margin:4px 0">At its current trade it would sell about ${f(pv.revThen)}${pv.netThen === null ? '' : ` and make about ${f(pv.netThen)}`} instead of ${f(pv.revNow)}${pv.net === null ? '' : ` and ${f(pv.net)}`}.</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
-      <button class="btn btn-sm" data-action="biz-move-confirm" data-biz="${esc(biz.id)}" style="white-space:nowrap">Place it there</button>
-      <button class="btn btn-sm btn-primary" data-action="biz-move-cancel" style="white-space:nowrap">Leave it as it is</button>
-    </div></div>`;
-}
-
-/* v532 — the countdown in plain words, and, for a closed business, what the exit actually paid and left owed. Both read
-       businessRunway / biz.lastExitWaterfall, the same figures the closure notice and the ledger use. */
-    const rw = businessRunway(S, biz);
-    const rwText = businessRunwayText(S, biz);
-    const runwayHtml = (!biz.dead && rw.losing && rwText.long)
-      ? `<div class="muted" style="margin:4px 0"><strong>${esc(rwText.months > 120 ? 'Losing money' : `About ${rwText.months} month${rwText.months === 1 ? '' : 's'} of ${rwText.tech ? 'reserve and cash' : 'capital'} left`)}.</strong> ${esc(rwText.long.replace(/^About \d+ months? of [^.]*\. /, ''))}</div>`
-      : (!biz.dead && rw.losing ? `<div class="muted" style="margin:4px 0">Losing ${esc(formatMoney(Math.abs(rw.lastNet || 0), S.country))} last month. Capital left ${esc(formatMoney(rw.equity, S.country))}.</div>` : '');
-    const wf = biz.lastExitWaterfall || null;
-    const closedHtml = biz.dead ? `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)">
-      <strong>${esc(biz.name)} closed${biz.deadYear ? ` in ${esc(MONTH_NAMES[(biz.deadMonth || 1) - 1])} ${esc(String(biz.deadYear))}` : ''}${biz.deathCause ? `, ${esc(biz.deathCause)}` : ''}.</strong>
-      <div class="muted">${wf ? `Sold for ${esc(formatMoney(wf.full ?? wf.residual ?? 0, S.country))} in salvage. ${Number(wf.debtPaid) > 0 ? `${esc(formatMoney(wf.debtPaid, S.country))} paid its unpaid bills. ` : ''}${Number(wf.proceeds) > 0 ? `${esc(formatMoney(wf.proceeds, S.country))} came back to you. ` : ''}${Number(wf.shortfall) > 0 ? `${esc(formatMoney(wf.shortfall, S.country))} is still owed, in collections.` : 'Nothing is still owed.'}` : 'No exit figures were recorded for this one.'}</div>
-    </div>` : '';
-    const losingHtml = losing ? `
-      <div class="card" style="border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.10);margin:8px 0">
-        <strong style="color:var(--brand-crimson)">⚠ Losing money, ${biz.monthsLosing} month${biz.monthsLosing > 1 ? 's' : ''} in a row.</strong>
-        <div class="muted">Unpaid months ${biz.misses||0}/3 · Equity ${esc(formatMoney(capitalLeft,S.country))}</div>
-        ${biz.enterprise&&biz.enterprise.stage==='trading'&&(Number(biz.enterprise.reach)||0)<1.2?'<div class="muted">Still building customers. A new business usually takes a year or two to fill its capacity, so early losses are normal, but payroll and rent keep running and come out of the company cash.</div>':''}
-      </div>` : '';
-    /* v2.20 I3 — the debt line follows the real state: the miss count
-       is never reset while debt stands, the month the debt began is
-       named, and the player can pay it down from cash (a profitable
-       month also pays it from its own profit, in the settlement). The
-       button needs one main.js branch (biz-repay-debt); see
-       repayBusinessDebt in economyEngine.js. */
-    const debtSinceTxt = (biz.debtSinceYear && biz.debtSinceMonth) ? ` (${MONTH_NAMES[(biz.debtSinceMonth || 1) - 1]} ${biz.debtSinceYear})` : '';
-    const debtHtml = (biz.debtLocal || 0) > 0 ? `<div class="muted">Company bills, before dividends: <strong class="text-bad">${esc(formatMoney(biz.debtLocal, S.country))}</strong>, owes ${esc(formatMoney(biz.debtLocal, S.country))} from ${biz.misses || 0} missed month${(biz.misses || 0) === 1 ? '' : 's'}${esc(debtSinceTxt)}, founder guarantees uncovered bills; other owners risk their stake only. <button class="btn btn-sm" data-action="biz-repay-debt" data-biz="${biz.id}" title="Pay the debt down from your cash now">Repay debt (${esc(formatMoney(biz.debtLocal, S.country))})</button></div>` : '';
-    /* v2.20 I4 — the card is a menu now: the P&L, the history and the
-       alerts stay open (that is the card), and everything else lives
-       inside collapsed sections — the 7-section operating menu, with
-       the old open sections folded into it (staff + manager → Staff,
-       premises + branches → Premises, loan + exits + group costs →
-       Cash, brand → Marketing, group supply chain → Suppliers), plus
-       one collapsed Ownership details (will & heir) and one collapsed
-       Decisions details. Nothing that used to sit open on the card
-       sits open any more. */
-    const levelCap = businessLevelCap(biz);
-    const managedBadge = businessIsManaged(S, biz) ? 'Managed' : 'Unmanaged, nobody runs it';
-    return `
-    <div class="biz-workspace" style="margin-bottom:10px">
-      <div class="section-head">
-        <div class="biz-card-title">${businessIllustration(biz)}<h3>${esc(biz.name)}</h3></div>
-        <span class="hud-pill">${(biz.dead || (biz.construction && biz.construction.closed)) ? `Closed${(biz.construction && biz.construction.closed) ? ` in ${esc(monthNameOf((biz.construction.closed.month)))} ${esc(String(biz.construction.closed.year))}` : (biz.closedYear ? ` in ${esc(monthNameOf(biz.closedMonth))} ${esc(String(biz.closedYear))}` : '')}` : biz.enterprise?`${biz.enterprise.stage} · ${mgrName?esc(`Run by ${mgrName}`):biz.mode==='full_time'?'Full-time owner':'Part-time owner'}`:biz.tech?`${biz.tech.stage==='live'?'Trading':biz.tech.stage==='ready'?'Ready to release':'Pre-launch'} · ${mgrName?esc(`Run by ${mgrName}`):biz.mode==='full_time'?'Full-time founder':'Part-time founder'}`:`${Number.isFinite(levelCap)?`Level ${biz.level}/${levelCap}`:`Level ${biz.level}`} · ${esc(modeLabel)}`}</span>
-        <span class="hud-pill">${managedBadge}</span>
-        ${!businessIsManaged(S,biz)?'<span class="biz-alert">Management hours uncovered</span>':''}
-        ${!canLegallyEarnSalary(S)?'<span class="biz-alert">Frozen, no valid work status: no trading until your papers are fixed</span>':''}
-      </div>
-      <div class="biz-subtitle">${esc(getCountry(biz.country||S.country).name)} · ${esc(biz.premises?.label||'Home based')} · ${staffCount} ${staffCount===1?'employee':'employees'}</div>
-      ${businessMoveConfirmHtml(S, biz)}
-      ${isPropertyCompany(biz)?`<button class="btn btn-sm" data-action="show-realestate-companies" data-biz="${biz.id}">Also on the Real Estate tab</button>`:''}
-      <nav class="biz-work-tabs" aria-label="Company area">${[['overview','Overview'],['products','Products'],['team','Team'],['operations','Operations'],['growth','Growth'],['money','Money'],...(isConstructionCompany(biz)?[['site','Site']]:[])].map(([id,label])=>`<button class="${businessTab===id?'active':''}" aria-pressed="${businessTab===id}" data-action="biz-tab" data-area="${id}">${label}</button>`).join('')}</nav>
-      ${renderBranches(S,biz,businessTab)}${renderMigration(S,biz,businessTab)}${biz.enterprise?renderCompany(S,biz,businessTab):biz.tech?renderTech(S,biz,businessTab):''}
-      ${businessTab==='site'&&isConstructionCompany(biz)?renderSiteTabHtml(S,biz):''}
-      ${renderDivorceShares(S,biz,businessTab)}${renderCompanyMarital(S,biz,businessTab)}
-      ${renderFamily(S,biz,businessTab)}${renderFamilyRota(S,biz,businessTab)}${renderHiring(S,biz,businessTab)}${renderFamilyOwnership(S,biz,businessTab)}
-      ${renderSpace(S,biz,businessTab)}
-      ${renderOperating(S,biz,businessTab)}${renderCompetition(S,biz,businessTab)}${renderCompliance(S,biz,businessTab)}${renderCustomers(S,biz,businessTab)}${renderLots(S,biz,businessTab)}${renderContracts(S,biz,businessTab)}
-      ${renderCatalog(S,biz,businessTab)}
-      ${renderInputs(S,biz,businessTab)}
-      ${isConstructionCompany(biz)?'':renderEquipment(S,biz,businessTab,operatingBase(S,biz))}
-      ${businessTab==='overview'?`
-      <div class="biz-period">LAST SETTLED MONTH ${pl?`· ${MONTH_NAMES[(biz.history?.at(-1)?.month||S.month)-1]} ${biz.history?.at(-1)?.year||S.year}`:''}</div>
-      <div class="biz-kpis"><div>Sales<strong>${netR.hasPL?esc(formatMoney(netR.revenue,S.country)):'Pending'}</strong></div><div>Net profit<strong class="${(netR.net||0)<0?'text-bad':'text-good'}">${netR.hasPL?esc(formatMoney(netR.net,S.country)):'Pending'}</strong></div><div>Costs &amp; tax<strong>${netR.hasPL?esc(formatMoney(netR.costs+netR.tax,S.country)):'Pending'}</strong></div><div>${biz.tech||biz.enterprise?'Investor payout':'Repeat customers'}<strong>${biz.tech||biz.enterprise?esc(formatMoney(pl?.investorDistribution||0,S.country)):Math.round((biz.repeatRate??.5)*100)+'%'}</strong></div></div>
-      <section class="biz-chart-panel"><h4>Monthly net profit</h4>${businessHistoryChart(biz)||'<p class="muted">Your chart starts after two trading months.</p>'}</section>
-      ${closedHtml}${runwayHtml}${losingHtml}${debtHtml}
-      <section class="biz-next"><div><small>NEXT REVIEW</small><h4>${biz.enterprise&&biz.enterprise.niche===null?'Choose your market':biz.enterprise&&biz.enterprise.stage==='ready'?'Ready to open':companyOutOfStock(biz)?'Out of stock':biz.enterprise&&biz.enterprise.stage!=='trading'?'Prepare for opening':biz.tech&&!biz.tech.niche?'Choose your first product':biz.tech&&biz.tech.stage!=='live'?'Build, test, then release':!businessIsManaged(S,biz)?'Appoint a manager':!pl?'Prepare for opening month':(!biz.tech&&!biz.enterprise&&biz.mode==='part_time'&&(biz.monthsLosing||0)>0)?'Run it full-time, or cut staff':(biz.monthsLosing||0)>0?'Review your costs':'Review your product prices'}</h4><p>${companyOutOfStock(biz)?'There is nothing left to sell, so sales are zero while wages and rent still run. Order stock on the Products tab; it arrives and is paid next month.':biz.enterprise&&biz.enterprise.stage==='ready'?(companyOpenBlocker(biz)?'Preparation is finished, but it cannot open yet: '+companyOpenBlocker(biz)+'. Wages and other costs keep running meanwhile.':'Preparation is finished, but nothing sells until you press Open for business on the Products tab. Wages and other costs keep running meanwhile.'):!businessIsManaged(S,biz)?'Nobody is covering all the required hours.':!pl?'Check the team and prices, then advance one month.':(!biz.tech&&!biz.enterprise&&biz.mode==='part_time'&&(biz.monthsLosing||0)>0)?'Part-time means it sells 40% less while wages and rent stay the same. Switch to full-time under Company facts, or cut staff on the Team tab. Prices alone will not close a gap this size.':'Decisions now affect the next trading month.'}</p></div><button class="btn btn-primary" data-action="biz-tab" data-area="${biz.tech||biz.enterprise?'products':!businessIsManaged(S,biz)||!pl||(!biz.tech&&!biz.enterprise&&biz.mode==='part_time'&&(biz.monthsLosing||0)>0)?'team':(biz.monthsLosing||0)>0?'money':'products'}">${biz.tech||biz.enterprise?'Open product':!businessIsManaged(S,biz)?'Find manager':!pl?'Review team':(!biz.tech&&!biz.enterprise&&biz.mode==='part_time'&&(biz.monthsLosing||0)>0)?'Open Team':(biz.monthsLosing||0)>0?'See costs':'Set prices'}</button></section>
-      ${biz.lastPL?.safetyNotes?.length?`<div class="biz-alert">${biz.lastPL.safetyNotes.map(esc).join(' · ')}</div>`:''}
-      <details class="biz-company-info"><summary>Company facts</summary>Founded ${MONTH_NAMES[(biz.foundedMonth||1)-1]} ${biz.foundedYear} · Capital ${esc(formatMoney(biz.capitalInvested,S.country))}${biz.registeredOwnerId?`<div class="muted">Registered owner on paper: <strong>${esc(S.people?.[biz.registeredOwnerId]?.fullName||'A family member')}</strong> (51%), your status did not allow you to hold the registration at launch.${canLegallyEarnSalary(S)?'':' Fix your status to move it into your name.'}</div>${canLegallyEarnSalary(S)?`<button class="btn btn-sm" data-action="biz-regularise" data-biz="${biz.id}">Move the registration into my name</button>`:''}`:''}<div class="biz-mode-control"><button class="btn" data-action="biz-mode" data-biz="${biz.id}" data-mode="${biz.mode==='full_time'?'part_time':'full_time'}">Switch to ${biz.mode==='full_time'?'part-time':'full-time'}</button></div></details>
-      `:''}
-      ${businessTab==='money'?`<section class="biz-statement"><h4>Last monthly statement</h4>${biz.enterprise?'<p class="muted">Cash-basis statement: stock purchases and project inputs count when paid, not when sold. Net here is operating cash after tax, not accrual accounting profit.</p>':''}${plHtml}${historyHtml}${debtHtml}</section>`:''}
-      ${renderOperationsMenuHtml(S, biz, {
-        area:businessTab,
-        staffHtml: renderStaffListHtml(S, biz, uiState.bizEmployee),
-        managerHtml: renderManagerSectionHtml(S, biz),
-        premisesHtml: renderBusinessPremisesSection(S, biz),
-        branchesHtml: fixBranchHireButtons(S, renderBranchesHtml(S, biz)),
-        loanHtml: renderBusinessLoanSection(S, biz),
-        exitsHtml: renderExitsHtml(S, biz),
-        brandHtml: renderBrandHtml(S, biz),
-        groupCashHtml: renderGroupCashLinesHtml(S, biz),
-        groupSupplyHtml: renderGroupSupplyLineHtml(S, biz)
-      })}
-      ${businessTab==='money'?`<details class="biz-ownership"><summary>Ownership &amp; succession</summary>${renderBusinessWillSection(S,biz)}</details>`:''}
-      ${businessTab==='overview'&&!biz.tech&&!biz.enterprise&&renderDecisionsHtml(S,biz)?`<details class="biz-decisions"><summary>Company decisions</summary>${renderDecisionsHtml(S,biz)}</details>`:''}
+  /* v537 — an area screen holds a flow that is more than a list (building a tech product, the premises picker,
+     marketing, the will). It renders the same sections the card used to, under a back button, so no flow is lost and
+     nothing on it is a dashboard. */
+  const bizArea = (biz, area) => {
+    const title = area === 'team' ? 'Team'
+      : area === 'products' ? 'Product'
+        : area === 'growth' ? 'Growth'
+          : area === 'ownership' ? 'Ownership'
+            : area === 'site' ? 'Site'
+              : 'Premises';
+    const body = area === 'products' ? (renderTech(S, biz, 'products') || renderCompany(S, biz, 'products') || '')
+      : area === 'site' ? renderSiteTabHtml(S, biz)
+        : area === 'team' ? renderManagerSectionHtml(S, biz)
+          : area === 'growth' ? renderBrandHtml(S, biz)
+            : area === 'ownership' ? `${renderBusinessWillSection(S, biz)}${renderDecisionsHtml(S, biz) || ''}`
+              : renderBusinessPremisesSection(S, biz);
+    return `<div class="biz-home">
+      <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-area-back">‹ ${esc(biz.name)}</button><h3>${title}</h3></div>
+      ${body}
     </div>`;
   };
+
 
   /* v2.18 W3 — the hours note and the manager/hours constraint depend
      only on the player's state (job hours, free hours, manager wage),
@@ -3830,15 +3678,16 @@ function businessMoveConfirmHtml(S, biz) {
     <div class="biz-desk-tabs" aria-label="Business desk">${[['owned','My business'],['start','Start'],['buy','Buy existing']].map(([id,label])=>`<button class="btn ${desk===id?'btn-navy':''}" data-action="biz-desk" data-desk="${id}">${label}</button>`).join('')}</div>
     ${desk==='owned'?`<div class="card card-elevated">
       <div class="section-head">
-        <h3>${bizView === 'detail' && selectedBusiness ? 'Everything else' : 'Your businesses'}</h3>
+        <h3>Your businesses</h3>
         <span class="muted">Free hours ${workload.ownerHoursFree} h/wk</span>
       </div>
 
       ${portfolioBusinesses.length ? (
-        bizView==='detail' && selectedBusiness ? `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>${bizCard(selectedBusiness)}`
+        bizView==='rows' && selectedBusiness ? renderBizListScreen(S, selectedBusiness, uiState.bizList)
+        : bizView==='area' && selectedBusiness ? bizArea(selectedBusiness, uiState.bizArea || 'operations')
         : bizView==='plan' && uiState.bizPlan ? renderBusinessPlanScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' })
         : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness, ['overview', 'branches', 'staff', 'products'].includes(uiState.bizTab) ? uiState.bizTab : 'overview', uiState)
-        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, unmanagedIds); })()
+        : bizView==='branch' && selectedBusiness ? (() => { const br = uiState.bizBranch === selectedBusiness.id ? selectedBusiness : listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, unmanagedIds); })()
         : renderBusinessesScreen(S, portfolioBusinesses, unmanagedIds)
       ) : (totals.settled ? renderBusinessesScreen(S, [], unmanagedIds) : `
       <p class="muted">No businesses</p>`)}

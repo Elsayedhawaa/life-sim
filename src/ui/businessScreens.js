@@ -8,10 +8,18 @@ import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches, branchSetupCost } from '../systems/businessBranches.js';
 import { formatMoney, getCountry } from '../data/countries.js';
-import { createBusiness } from '../systems/businessEngine.js';
+import { createBusiness, businessValuation } from '../systems/businessEngine.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { techAction } from '../systems/techStartup.js';
+import { getBusinessLoan, businessLoanTerms } from '../systems/businessLoans.js';
+import { ensureExitState, MBO_DISCOUNT, ipoThreshold, franchiseThreshold, FRANCHISE_MAX, IPO_COST_RATE, FRANCHISE_ROYALTY_RATE } from '../systems/businessExits.js';
+import { OPS_STOCK_PACKS, usesPhysicalStock, opsMonthlyUnits, opsUnitCost, ensureOpsState } from '../systems/businessOperations.js';
+import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
+import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
+import { businessIsManaged } from '../systems/businessCapacity.js';
+import { operatingBase } from '../systems/companyOperatingContent.js';
+import { convertCurrency } from '../data/economy.js';
 
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (S, v) => esc(formatMoney(Math.round(Number(v) || 0), S.country));
@@ -29,6 +37,17 @@ export function businessStatusWord(S, biz) {
   const t = businessTotals(S, biz);
   if (!t.hasPL) return 'New';
   return t.net < 0 ? 'Losing' : 'Profitable';
+}
+
+/* ONE UNIT, ONE FIGURE, ONE WORD. A branch row, the home-site row and the branch screen all read this, so a row can
+   never print a word from one record beside a figure from another. The business row above them uses businessTotals. */
+function unitLine(S, unit) {
+  const net = businessLastMonthNet(S, unit);
+  const word = unit.dead ? 'Closed'
+    : (unit.isBranch && !unit.manager) ? 'Unmanaged'
+      : !net.hasPL ? 'New'
+        : net.net < 0 ? 'Losing' : 'Profitable';
+  return { net, word };
 }
 
 /* Months of money left, and only when it is short enough to act on. */
@@ -92,30 +111,39 @@ function overviewTab(S, biz) {
       ? `<button class="biz-row biz-row-flat" data-action="${action}"${area ? ` data-area="${area}"` : ''}>${inner}<span class="biz-row-go" aria-hidden="true">›</span></button>`
       : `<div class="biz-row biz-row-flat">${inner}</div>`;
   };
+  const loan = getBusinessLoan(S, biz);
+  const eq = hasEquipment(biz) ? equipmentAssetValue(biz) : null;
+  const exitState = ensureExitState(S, biz);
+  const valuation = exitState ? businessValuation(exitState) : null;
+  if (usesPhysicalStock(biz)) ensureOpsState(S, biz);
+  const stockOnHand = usesPhysicalStock(biz) ? Math.round(Number(biz.stockLevel) || 0) : null;
   return `<div class="biz-list">
     ${row('Takings', t.hasPL ? money(S, t.revenue) : '—', 'biz-tab', 'products')}
-    ${row('Costs', t.hasPL ? money(S, t.costs) : '—')}
+    ${row('Costs', t.hasPL ? money(S, t.costs) : '—', 'biz-list', 'costs')}
     ${row('Tax', t.hasPL ? money(S, t.tax) : '—')}
     ${row('Cash', money(S, rw.equity))}
     ${row('Customers', cust ? cust.toLocaleString() : '—', 'biz-tab', 'branches')}
+    ${row('Loans', loan ? money(S, loan.balance) : `from ${money(S, businessLoanTerms(S, 0, { typeId: biz.typeId }).minAmount)}`, 'biz-list', 'loans')}
+    ${eq === null ? '' : row('Equipment', money(S, eq), 'biz-list', 'equipment')}
+    ${row('Operations', stockOnHand === null ? '—' : `${stockOnHand.toLocaleString()} units`, 'biz-list', 'operations')}
+    ${row('Sell this business', valuation === null ? '—' : money(S, valuation), 'biz-list', 'exit')}
   </div>`;
 }
 
 function branchesTab(S, biz, uiState) {
   const branches = listBranches(S, biz);
-  const home = businessLastMonthNet(S, biz);
   const homeCust = customersOf(biz.lastPL);
-  const homeRow = `<button class="biz-row" data-action="biz-open" data-biz="${esc(biz.id)}">
-      <span class="biz-row-main"><span class="biz-row-title biz-row-title-wrap">${esc(biz.premises?.kind === 'home' ? 'Home' : (biz.city || 'Main'))}</span><span class="biz-tag">${esc(businessStatusWord(S, biz))}</span></span>
-      <span class="biz-row-figs"><small>${homeCust === null ? '—' : `${homeCust.toLocaleString()} customers`}</small><small class="${(home.net || 0) < 0 ? 'text-bad' : 'text-good'}">profit ${home.hasPL ? signed(S, home.net) : '—'}</small></span>
+  const home = unitLine(S, biz);
+  const homeRow = `<button class="biz-row" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(biz.id)}">
+      <span class="biz-row-main"><span class="biz-row-title biz-row-title-wrap">${esc(biz.premises?.kind === 'home' ? 'Home' : (biz.city || 'Main'))}</span><span class="biz-tag">${esc(home.word)}</span></span>
+      <span class="biz-row-figs"><small>${homeCust === null ? '—' : `${homeCust.toLocaleString()} customers`}</small><small class="${(home.net.net || 0) < 0 ? 'text-bad' : 'text-good'}">profit ${home.net.hasPL ? signed(S, home.net.net) : '—'}</small></span><span class="biz-row-go" aria-hidden="true">›</span>
     </button>`;
   const rows = branches.map(br => {
-    const net = businessLastMonthNet(S, br);
+    const line = unitLine(S, br);
     const cust = customersOf(br.lastPL);
-    const word = br.dead ? 'Closed' : (br.manager ? businessStatusWord(S, br) : 'Unmanaged');
     return `<button class="biz-row" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}">
-      <span class="biz-row-main"><span class="biz-row-title biz-row-title-wrap">${esc(br.name)}</span><span class="biz-tag">${esc(word)}</span></span>
-      <span class="biz-row-figs"><small>${cust === null ? '—' : `${cust.toLocaleString()} customers`}</small><small class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">profit ${net.hasPL ? signed(S, net.net) : '—'}</small></span>
+      <span class="biz-row-main"><span class="biz-row-title biz-row-title-wrap">${esc(br.name)}</span><span class="biz-tag">${esc(line.word)}</span></span>
+      <span class="biz-row-figs"><small>${cust === null ? '—' : `${cust.toLocaleString()} customers`}</small><small class="${(line.net.net || 0) < 0 ? 'text-bad' : 'text-good'}">profit ${line.net.hasPL ? signed(S, line.net.net) : '—'}</small></span><span class="biz-row-go" aria-hidden="true">›</span>
     </button>`;
   }).join('');
   /* Add branch: the city and what it costs, chosen here. The price is branchSetupCost, the same function the opening charges. */
@@ -167,9 +195,11 @@ export function renderBusinessHomeScreen(S, biz, tab = 'overview', uiState = nul
   /* One primary button, and it is the one that changes the next month's money. */
   /* One primary button per tab, and it acts in the tab: add a branch, hire, or set prices. */
   const primary = tab === 'branches' ? `<button class="btn btn-primary" data-action="biz-add-branch">Add branch</button>`
-    : tab === 'staff' ? `<button class="btn btn-primary" data-action="biz-more" data-area="team">Hire manager</button>`
-      : tab === 'products' ? `<button class="btn btn-primary" data-action="biz-more" data-area="products">Product list</button>`
-        : `<button class="btn btn-primary" data-action="biz-more" data-area="money">All figures</button>`;
+    : tab === 'staff' ? `<button class="btn btn-primary" data-action="biz-list" data-area="hire">Hire</button>`
+      : tab === 'products' ? (hasEquipment(biz)
+        ? `<button class="btn btn-primary" data-action="biz-area" data-area="products">Build and release</button>`
+        : `<button class="btn btn-primary" data-action="biz-list" data-area="stock">Order stock</button>`)
+        : '';
   return `<div class="biz-home">
     <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ Businesses</button><h3>${esc(biz.name)}</h3></div>
     <div class="biz-headline"><small>Profit${monthLabel ? `, ${esc(monthLabel)}` : ''}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></div>
@@ -181,7 +211,8 @@ export function renderBusinessHomeScreen(S, biz, tab = 'overview', uiState = nul
 
 /* ---------------------------------------------------------------- 3. a branch */
 export function renderBranchScreen(S, parent, branch) {
-  const net = businessLastMonthNet(S, branch);
+  const line = unitLine(S, branch);
+  const net = line.net;
   const pl = branch.lastPL || null;
   const rw = businessRunway(S, branch);
   const staff = (branch.staff || []).length;
@@ -199,7 +230,7 @@ export function renderBranchScreen(S, parent, branch) {
   return `<div class="biz-home">
     <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-branch-back">‹ ${esc(parent.name)}</button><h3>${esc(branch.name)}</h3></div>
     <div class="biz-pl">${rows}</div>
-    <div class="biz-actions"><button class="btn btn-primary" data-action="biz-more" data-area="operations">Move</button></div>
+    <div class="biz-actions"><button class="btn btn-primary" data-action="biz-area" data-area="operations">Move</button></div>
   </div>`;
 }
 
@@ -239,6 +270,167 @@ export function projectBusiness(S, typeId, opts = {}) {
     monthsToZero: net < 0 && setup > 0 ? Math.floor(setup / Math.abs(net)) : null,
     mode: opts.mode || 'full_time', runBy: opts.runBy || 'self',
   };
+}
+
+/* ---------------------------------------------------------------- 4b. the row lists
+   Every one of these is a list of rows. A row either is a figure, or it does the thing and comes back with one line.
+   Nothing here explains itself, and no figure is invented: each one is read from the function that owns it. */
+function hasEquipment(biz) { return !!(biz && (biz.tech || biz.enterprise)); }
+
+const flatRow = (label, value, action = '', attrs = '', sub = '') => {
+  const inner = `<span class="biz-row-main"><span class="biz-row-title">${esc(label)}</span>${sub ? `<span class="biz-row-sub">${esc(sub)}</span>` : ''}</span>
+      <span class="biz-row-figs"><strong>${value}</strong></span>`;
+  return action
+    ? `<button class="biz-row biz-row-flat" data-action="${action}"${attrs}>${inner}<span class="biz-row-go" aria-hidden="true">›</span></button>`
+    : `<div class="biz-row biz-row-flat">${inner}</div>`;
+};
+
+/* Costs, split the way last month's P&L split them, and they add up to the printed total. */
+function costsList(S, biz) {
+  const units = [biz, ...listBranches(S, biz)].filter(u => u.lastPL);
+  if (!units.length) return `<div class="biz-list">${flatRow('Last month', '—')}</div>`;
+  const sum = key => units.reduce((n, u) => n + Math.round(Number(u.lastPL[key]) || 0), 0);
+  const wages = sum('wages'), rent = sum('rent'), other = sum('other'), safety = sum('safetyCost');
+  const total = businessTotals(S, biz);
+  return `<div class="biz-list">
+    ${flatRow('Wages', money(S, wages))}
+    ${flatRow('Rent', money(S, rent))}
+    ${flatRow('Stock and other', money(S, other))}
+    ${safety ? flatRow('Safety', money(S, safety)) : ''}
+    ${flatRow('All costs', money(S, total.costs))}
+  </div>`;
+}
+
+/* One loan at a time, the same record the loan engine services. No loan yet: the three amounts the lender offers. */
+function loansList(S, biz) {
+  const loan = getBusinessLoan(S, biz);
+  if (loan) {
+    const one = Math.min(loan.balance, Math.round(loan.monthlyPayment));
+    const ten = Math.min(loan.balance, Math.max(one, Math.round(loan.balance * 0.1)));
+    return `<div class="biz-list">
+      ${flatRow('Balance', money(S, loan.balance))}
+      ${flatRow('Payment', `${money(S, loan.monthlyPayment)}/mo`)}
+      ${flatRow('Rate', `${(Number(loan.annualRate) * 100).toFixed(1)}% APR`)}
+      ${flatRow('Months left', String(Math.round(Number(loan.remainingMonths) || 0)))}
+      ${flatRow(`Pay extra ${money(S, one)}`, money(S, one), 'biz-loan-extra', ` data-biz="${esc(biz.id)}" data-amount="${one}"`)}
+      ${ten > one ? flatRow(`Pay extra ${money(S, ten)}`, money(S, ten), 'biz-loan-extra', ` data-biz="${esc(biz.id)}" data-amount="${ten}"`) : ''}
+    </div>`;
+  }
+  const terms = businessLoanTerms(S, 0, { typeId: biz.typeId });
+  if (!(terms.maxAmount > 0)) return `<div class="biz-list">${flatRow('No loan offered', '—')}</div>`;
+  const amounts = [terms.minAmount, Math.round((terms.minAmount + terms.maxAmount) / 2), terms.maxAmount];
+  return `<div class="biz-list">${amounts.map(a => {
+    const t = businessLoanTerms(S, a, { typeId: biz.typeId });
+    return flatRow(`Borrow ${money(S, a)}`, `${money(S, t.monthlyPayment)}/mo`, 'biz-loan-take', ` data-biz="${esc(biz.id)}" data-type="${esc(biz.typeId)}" data-amount="${a}"`);
+  }).join('')}</div>`;
+}
+
+/* Gear: what it is worth, what is short, and the one tap that fills the shortage at the standard grade. */
+function equipmentList(S, biz) {
+  const base = operatingBase(S, biz);
+  const plan = equipmentPlan(biz);
+  const rows = [flatRow('Resale value', money(S, equipmentAssetValue(biz)))];
+  if (!biz.equipment) {
+    rows.push(flatRow('Track equipment', '—', 'equipment-choice', ` data-biz="${esc(biz.id)}" data-kind="enable"`));
+    return `<div class="biz-list">${rows.join('')}</div>`;
+  }
+  for (const r of (plan.rows || []).filter(x => x.needed)) {
+    const qty = Math.max(1, r.short || Math.ceil(r.needed / 2));
+    rows.push(flatRow(ASSET_TYPES[r.type].name, `need ${r.needed} · own ${r.count}`));
+    for (const tier of ['standard']) {
+      const q = equipmentQuote(base, r.type, tier, qty);
+      if (!q) continue;
+      rows.push(flatRow(`Buy ${qty} ${ASSET_TIERS[tier].name.toLowerCase()}`, money(S, q.cost), 'equipment-choice', ` data-biz="${esc(biz.id)}" data-kind="buy" data-type="${esc(r.type)}" data-tier="${tier}"`));
+      const l = equipmentQuote(base, r.type, tier, qty, true);
+      if (l) rows.push(flatRow(`Lease ${qty} ${ASSET_TIERS[tier].name.toLowerCase()}`, `${money(S, l.monthly)}/mo`, 'equipment-choice', ` data-biz="${esc(biz.id)}" data-kind="lease" data-type="${esc(r.type)}" data-tier="${tier}"`));
+    }
+  }
+  return `<div class="biz-list">${rows.join('')}</div>`;
+}
+
+/* Selling out. The valuation is the same number the exit engine pays against. */
+function exitList(S, biz) {
+  const b = ensureExitState(S, biz);
+  if (!b) return `<div class="biz-list">${flatRow('Valuation', '—')}</div>`;
+  const valuation = businessValuation(b);
+  const offer = b.exitOffer && b.exitOffer.kind === 'trade' ? b.exitOffer : null;
+  const rows = [flatRow('Valuation', money(S, valuation))];
+  if (offer) {
+    rows.push(flatRow('Sell to a buyer', money(S, offer.counter ?? offer.offer), 'biz-trade-accept', ` data-biz="${esc(b.id)}"`));
+    if (!offer.negotiated) rows.push(flatRow('Ask for more', '—', 'biz-trade-negotiate', ` data-biz="${esc(b.id)}"`));
+  } else {
+    rows.push(flatRow('Ask a buyer', '—', 'biz-trade-offer', ` data-biz="${esc(b.id)}"`));
+  }
+  if (b.manager) rows.push(flatRow(`Sell to ${b.manager.name}`, money(S, Math.round(valuation * MBO_DISCOUNT)), 'biz-mbo', ` data-biz="${esc(b.id)}"`));
+  const ipo = ipoThreshold(S, b);
+  if (ipo.ok && !b.publicFloat) rows.push(flatRow('List it on the market', money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE))), 'biz-ipo', ` data-biz="${esc(b.id)}"`));
+  const fran = franchiseThreshold(S, b);
+  const franchisees = b.franchisees || [];
+  if (fran.ok && franchisees.length < FRANCHISE_MAX) {
+    rows.push(flatRow('Add a franchisee', `+${money(S, Math.round((Number(b.monthlyRev) || 0) * FRANCHISE_ROYALTY_RATE))}/mo`, 'biz-franchise', ` data-biz="${esc(b.id)}"`));
+  }
+  for (const f of franchisees) {
+    rows.push(flatRow(f.name, `${money(S, f.monthlyRoyalty)}/mo`, 'biz-revoke-franchise', ` data-biz="${esc(b.id)}" data-franchisee="${esc(f.id)}"`, f.status === 'bad' ? 'damaging the brand' : 'in good standing'));
+  }
+  return `<div class="biz-list">${rows.join('')}</div>`;
+}
+
+/* Hiring: one row per role, at the wage the hire actually charges. */
+function hireList(S, biz) {
+  const countryId = S.country;
+  const book = biz.country || S.country;
+  const rows = [flatRow('Manager', businessIsManaged(S, biz) ? 'hired' : 'none', 'biz-area', ` data-area="team"`)];
+  for (const role of staffRolesForType(biz.typeId)) {
+    const wage = Math.round(convertCurrency(roleWageLocal(S, role, book, biz), book, countryId, S.year));
+    rows.push(flatRow(role, `${money(S, wage)}/mo`, 'biz-hire', ` data-biz="${esc(biz.id)}" data-role="${esc(role)}"`));
+  }
+  return `<div class="biz-list">${rows.join('')}</div>`;
+}
+
+/* Stock: what is on the shelf, then the three orders, priced at the unit cost the stock engine charges. */
+function stockList(S, biz) {
+  if (!usesPhysicalStock(biz)) {
+    return `<div class="biz-list">${flatRow('Stock', 'not used', 'biz-area', ` data-area="operations"`)}</div>`;
+  }
+  ensureOpsState(S, biz);
+  const demand = opsMonthlyUnits(biz);
+  const unitCost = opsUnitCost(S, biz);
+  const rows = [flatRow('On the shelf', `${Math.round(Number(biz.stockLevel) || 0).toLocaleString()} units`)];
+  for (const pack of OPS_STOCK_PACKS) {
+    const qty = Math.round(demand * pack.frac);
+    rows.push(flatRow(pack.label, money(S, qty * unitCost), 'biz-ops-stock-order', ` data-biz="${esc(biz.id)}" data-qty="${qty}"`, `${qty} units`));
+  }
+  return `<div class="biz-list">${rows.join('')}</div>`;
+}
+
+/* The hub the old card used to be: every flow it held, one row each, one list behind each row. */
+function operationsList(S, biz) {
+  if (usesPhysicalStock(biz)) ensureOpsState(S, biz);
+  const rows = [];
+  if (usesPhysicalStock(biz)) rows.push(flatRow('Stock', `${Math.round(Number(biz.stockLevel) || 0).toLocaleString()} units`, 'biz-list', ' data-area="stock"'));
+  if (hasEquipment(biz)) rows.push(flatRow('Equipment', money(S, equipmentAssetValue(biz)), 'biz-list', ' data-area="equipment"'));
+  rows.push(flatRow('Premises', biz.premises ? 'held' : 'none', 'biz-area', ' data-area="operations"'));
+  rows.push(flatRow('Marketing', '—', 'biz-area', ' data-area="growth"'));
+  rows.push(flatRow('Ownership', '—', 'biz-area', ' data-area="ownership"'));
+  return `<div class="biz-list">${rows.join('')}</div>`;
+}
+
+const LIST_TITLES = { costs: 'Costs', loans: 'Loans', equipment: 'Equipment', exit: 'Sell this business', hire: 'Hire', stock: 'Stock', operations: 'Operations' };
+
+export function renderBizListScreen(S, biz, listId) {
+  if (!biz) return '';
+  const body = listId === 'costs' ? costsList(S, biz)
+    : listId === 'loans' ? loansList(S, biz)
+      : listId === 'equipment' ? equipmentList(S, biz)
+        : listId === 'exit' ? exitList(S, biz)
+          : listId === 'hire' ? hireList(S, biz)
+            : listId === 'stock' ? stockList(S, biz)
+              : listId === 'operations' ? operationsList(S, biz)
+                : '';
+  return `<div class="biz-home">
+    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-list-back">‹ ${esc(biz.name)}</button><h3>${esc(LIST_TITLES[listId] || '')}</h3></div>
+    ${body}
+  </div>`;
 }
 
 export function renderBusinessPlanScreen(S, bp) {
