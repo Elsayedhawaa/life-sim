@@ -3589,7 +3589,35 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
        losing). Capital left is the equity: capital in plus retained
        earnings. */
     const capitalLeft = Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
-    /* v532 — the countdown in plain words, and, for a closed business, what the exit actually paid and left owed. Both read
+    /* v532 — ONE PANEL FOR EVERY MOVE. A city move and a district change both re-price a shop, and both are confirmed here with
+   their own numbers before anything changes. The premises panel handles a unit move in the same shape. Nothing moves a
+   shop that has traded without this. */
+function businessMoveConfirmHtml(S, biz) {
+  const mv = S.career && S.career._movePreview;
+  if (!mv || mv.bizId !== biz.id || mv.kind === 'unit') return '';
+  const f = v => esc(formatMoney(Math.round(Number(v) || 0), S.country));
+  const pv = mv.preview || {};
+  if (mv.kind === 'city') {
+    return `<div class="card" style="margin:8px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
+      <strong>Move ${esc(biz.name)} from ${esc(pv.from || biz.city)} to ${esc(pv.to || mv.city)}?</strong>
+      <div class="muted" style="margin:4px 0">It costs ${f(pv.cost)} now, it goes back to trading from home (no rent), and in ${esc(pv.to || mv.city)} nobody knows it: repeat customers fall from ${Math.round((pv.curRepeat ?? 0.5) * 100)}% to 30%.</div>
+      <div class="muted" style="margin:4px 0">Last month it sold ${f(pv.rev)}${pv.net === null ? '' : ` and made ${f(pv.net)}`}. At the same trade in the new city it would sell about ${f(pv.revThen)}${pv.netThen === null ? '' : ` and make about ${f(pv.netThen)}`}.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+        <button class="btn btn-sm" data-action="biz-move-confirm" data-biz="${esc(biz.id)}" style="white-space:nowrap">Move it anyway</button>
+        <button class="btn btn-sm btn-primary" data-action="biz-move-cancel" style="white-space:nowrap">Keep it where it is</button>
+      </div></div>`;
+  }
+  return `<div class="card" style="margin:8px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
+    <strong>Place ${esc(biz.name)} in ${esc(pv.to || 'no district')}?</strong>
+    <div class="muted" style="margin:4px 0">What this district can give it: ${f(pv.ceilNow)} a month now, ${f(pv.ceilThen)} a month there.</div>
+    <div class="muted" style="margin:4px 0">At its current trade it would sell about ${f(pv.revThen)}${pv.netThen === null ? '' : ` and make about ${f(pv.netThen)}`} instead of ${f(pv.revNow)}${pv.net === null ? '' : ` and ${f(pv.net)}`}.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+      <button class="btn btn-sm" data-action="biz-move-confirm" data-biz="${esc(biz.id)}" style="white-space:nowrap">Place it there</button>
+      <button class="btn btn-sm btn-primary" data-action="biz-move-cancel" style="white-space:nowrap">Leave it as it is</button>
+    </div></div>`;
+}
+
+/* v532 — the countdown in plain words, and, for a closed business, what the exit actually paid and left owed. Both read
        businessRunway / biz.lastExitWaterfall, the same figures the closure notice and the ledger use. */
     const rw = businessRunway(S, biz);
     const runwayHtml = (!biz.dead && rw.losing && rw.months !== null)
@@ -3635,6 +3663,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
         ${!canLegallyEarnSalary(S)?'<span class="biz-alert">Frozen, no valid work status: no trading until your papers are fixed</span>':''}
       </div>
       <div class="biz-subtitle">${esc(getCountry(biz.country||S.country).name)} · ${esc(biz.premises?.label||'Home based')} · ${staffCount} ${staffCount===1?'employee':'employees'}</div>
+      ${businessMoveConfirmHtml(S, biz)}
       ${isPropertyCompany(biz)?`<button class="btn btn-sm" data-action="show-realestate-companies" data-biz="${biz.id}">Also on the Real Estate tab</button>`:''}
       <nav class="biz-work-tabs" aria-label="Company area">${[['overview','Overview'],['products','Products'],['team','Team'],['operations','Operations'],['growth','Growth'],['money','Money'],...(isConstructionCompany(biz)?[['site','Site']]:[])].map(([id,label])=>`<button class="${businessTab===id?'active':''}" aria-pressed="${businessTab===id}" data-action="biz-tab" data-area="${id}">${label}</button>`).join('')}</nav>
       ${renderBranches(S,biz,businessTab)}${renderMigration(S,biz,businessTab)}${biz.enterprise?renderCompany(S,biz,businessTab):biz.tech?renderTech(S,biz,businessTab):''}

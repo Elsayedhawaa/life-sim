@@ -614,12 +614,32 @@ export function districtsForCity(city, country = 'egy') {
 }
 
 /* The player says which district the shop stands in. Rent does not change with it: rents here are by unit, not by district. */
-export function setBusinessDistrict(S, biz, district) {
+/* v532 — placing a traded shop in another district re-prices what that district can give it, so the change is previewed and
+   confirmed like a move. A shop with no settled month is placed freely: nothing has traded there yet. */
+export function districtChangePreview(S, biz, district) {
+  const cur = (biz.premises && biz.premises.district) || null;
+  const now = shopDemand({ typeId: biz.typeId, district: cur, year: S.year, country: biz.country || S.country });
+  const then = shopDemand({ typeId: biz.typeId, district: district || null, year: S.year, country: biz.country || S.country });
+  const last = biz.lastPL || null;
+  const rev = last ? Math.round(Number(last.revenue) || 0) : 0;
+  const ceilNow = now.ok ? Math.round(now.ceilingMonthly) : 0;
+  const ceilThen = then.ok ? Math.round(then.ceilingMonthly) : 0;
+  const revNow = ceilNow > 0 ? Math.min(rev, ceilNow) : rev;
+  const revThen = ceilThen > 0 ? Math.min(rev, ceilThen) : rev;
+  const net = last ? Math.round(Number(last.net) || 0) : null;
+  return { ok: true, from: cur, to: district || null, ceilNow, ceilThen, revNow, revThen, net, netThen: net === null ? null : net - (revNow - revThen) };
+}
+
+export function setBusinessDistrict(S, biz, district, opts = {}) {
   if (!biz) return { ok: false, msg: 'No such business.' };
   if (!biz.premises) return { ok: false, msg: 'Give the shop premises first, then say which district they are in.' };
   if (biz.premises.districtFromUnit) return { ok: false, msg: `${biz.name} stands in ${biz.premises.district}: it trades from a unit in your own building there.` };
   const list = districtsForCity(biz.city || S.city, biz.country || S.country);
   if (district && !list.includes(district)) return { ok: false, msg: `${district} is not a district with a population figure in ${biz.city || S.city}.` };
+  if ((biz.history || []).length > 0 && opts.confirmedMove !== true) {
+    const preview = districtChangePreview(S, biz, district);
+    if (preview.ceilNow !== preview.ceilThen) return { ok: false, needsMoveConfirm: true, kind: 'district', preview, msg: `This changes what ${biz.name}'s district can give it. Check the numbers before you agree.` };
+  }
   biz.premises.district = district || null;
   return { ok: true, msg: district ? `${biz.name} is now placed in ${district}.` : `${biz.name} is no longer placed in a district.` };
 }

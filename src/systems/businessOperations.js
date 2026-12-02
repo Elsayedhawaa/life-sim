@@ -541,7 +541,32 @@ export function opsMoveCost(S, biz) {
   return Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * 0.25 + (Number(biz.premises?.monthlyRentLocal) || 0)));
 }
 
-export function moveBusiness(S, biz, newCity) {
+/* v532 — THE SAME RULE FOR A CITY MOVE. Moving a shop to another city costs money, resets its repeat customers to 30% and
+   puts it back on home premises: three things a player must see before the tap. This preview returns them in numbers, and
+   moveBusiness refuses without opts.confirmedMove so no button can relocate a shop on one tap. */
+export function businessCityMovePreview(S, biz, newCity) {
+  if (!biz) return { ok: false, msg: 'No business to move.' };
+  const countryId = biz.country || S.country;
+  const cities = getCountry(countryId).cities || [];
+  if (!newCity || !cities.includes(newCity)) return { ok: false, msg: 'Move where? Pick a city in the same country.' };
+  if (newCity === biz.city) return { ok: false, msg: `${biz.name} is already in ${newCity}.` };
+  const cost = opsMoveCost(S, biz);
+  const last = biz.lastPL || null;
+  const rev = last ? Math.round(Number(last.revenue) || 0) : 0;
+  const curRepeat = Number(biz.repeatRate ?? 0.5);
+  /* the repeat effect is the one the P&L already uses: revenue multiplier moves by (repeat - 0.5) x 0.4 */
+  const repeatFactorNow = 1 + (curRepeat - 0.5) * 0.4;
+  const repeatFactorThen = 1 + (0.30 - 0.5) * 0.4;
+  const revThen = Math.round(rev * (repeatFactorThen / Math.max(0.01, repeatFactorNow)));
+  const net = last ? Math.round(Number(last.net) || 0) : null;
+  return {
+    ok: true, from: biz.city, to: newCity, cost, rev, revThen, curRepeat, newRepeat: 0.30, net,
+    netThen: net === null ? null : net - (rev - revThen),
+    sameCity: false
+  };
+}
+
+export function moveBusiness(S, biz, newCity, opts = {}) {
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
@@ -552,6 +577,12 @@ export function moveBusiness(S, biz, newCity) {
   }
   if (newCity === biz.city) return { ok: false, msg: `${biz.name} is already in ${newCity}.` };
   const cost = opsMoveCost(S, biz);
+  /* v532 — a shop that has traded is never relocated on one tap: the screen shows the cost, the customer reset and the
+     takings before and after, and calls back with confirmedMove. */
+  if ((biz.history || []).length > 0 && opts.confirmedMove !== true) {
+    const preview = businessCityMovePreview(S, biz, newCity);
+    if (preview.ok) return { ok: false, needsMoveConfirm: true, kind: 'city', preview, msg: `This moves ${biz.name} to ${newCity}. Check what it costs and what it does to its customers first.` };
+  }
   if ((Number(S.money?.cash) || 0) < cost) {
     return { ok: false, msg: `Moving ${biz.name} to ${newCity} costs ${fmt(S, cost)}. You have ${fmt(S, S.money?.cash || 0)} in cash.` };
   }

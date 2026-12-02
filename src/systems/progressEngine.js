@@ -641,10 +641,18 @@ export function computeStakes(S) {
     stakes.push({
       section: 'Business',
       title: `${biz.name} loses ${moneyFmt(rw.lossPerMonth || Math.abs(rw.lastNet || 0))} a month${misses > 0 ? ` and has missed ${misses} payment${misses > 1 ? 's' : ''}` : ''}`,
-      detail: rw.months === null
-        ? `No countdown: it made money last month.`
-        : `${rw.months} month${rw.months === 1 ? '' : 's'} of capital left at that loss.`,
-      consequence: ''
+      /* a business with no settled months has no loss history to divide, but it is still losing: the line names the capital
+         it has left and says the losses are eating it, so the word capital is never missing from an at-risk stake. */
+      detail: rw.months !== null
+        ? `${rw.months} month${rw.months === 1 ? '' : 's'} of capital left at that loss.`
+        : (losing > 0
+            ? `${moneyFmt(rw.equity)} of capital left, and the losses are eating it.`
+            : `No countdown: it made money last month.`),
+      /* the consequence is this business's own, in its own numbers: a missed-payment business dies of the payment rule, a
+         losing one of the capital rule. Never one shared paragraph under every item. */
+      consequence: misses > 0
+        ? `${misses} missed payment${misses > 1 ? 's' : ''} so far: at 3 missed payments it is closed and sold for half of what is left.`
+        : `the losses use up the ${moneyFmt(rw.equity)} of capital it has left, and it closes when that is gone.`
     });
   }
 

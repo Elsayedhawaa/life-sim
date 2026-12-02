@@ -1079,7 +1079,11 @@ if (typeof document !== 'undefined') {
     /* v2.11 W3: business premises handlers */
     if (action === 'biz-set-district') {
       const sel = document.getElementById('biz-district-' + btn.dataset.biz);
-      handleActionResult(setBusinessDistrict(S, findBusiness(S, btn.dataset.biz), sel ? sel.value : ''));
+      const dBiz = findBusiness(S, btn.dataset.biz);
+      const dRes = setBusinessDistrict(S, dBiz, sel ? sel.value : '');
+      if (dRes && dRes.needsMoveConfirm) { S.career._movePreview = { bizId: dBiz.id, kind: 'district', to: sel ? sel.value : '', preview: dRes.preview }; }
+      else if (dRes && dRes.ok) { S.career._movePreview = null; }
+      handleActionResult(dRes);
       return;
     }
     if (action === 'biz-premises-rent') {
@@ -1364,9 +1368,28 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'biz-ops-move') {
-      handleActionResult(moveBusiness(S, findBusiness(S, btn.dataset.biz), btn.dataset.city));
+      const cBiz = findBusiness(S, btn.dataset.biz);
+      const cRes = moveBusiness(S, cBiz, btn.dataset.city);
+      if (cRes && cRes.needsMoveConfirm) { S.career._movePreview = { bizId: cBiz.id, kind: 'city', city: btn.dataset.city, preview: cRes.preview }; }
+      else if (cRes && cRes.ok) { S.career._movePreview = null; }
+      handleActionResult(cRes);
       return;
     }
+    /* v532 — one confirm for every move: the panel that showed the numbers is the only way through */
+    if (action === 'biz-move-confirm') {
+      const cBiz = findBusiness(S, btn.dataset.biz);
+      const mv = S.career._movePreview;
+      if (!cBiz || !mv || mv.bizId !== cBiz.id) { S.career._movePreview = null; renderApp(); return; }
+      S.career._movePreview = null;
+      const res = mv.kind === 'city'
+        ? moveBusiness(S, cBiz, mv.city, { confirmedMove: true })
+        : mv.kind === 'district'
+          ? setBusinessDistrict(S, cBiz, mv.to, { confirmedMove: true })
+          : rentBusinessPremises(S, cBiz, mv.unitId, { confirmedMove: true });
+      handleActionResult(res);
+      return;
+    }
+    if (action === 'biz-move-cancel') { S.career._movePreview = null; renderApp(); return; }
     if (action === 'biz-ops-withdraw') {
       const menu = btn.closest('.biz-ops-menu');
       const inp = menu ? menu.querySelector('input[data-ops-cash="withdraw"]') : null;

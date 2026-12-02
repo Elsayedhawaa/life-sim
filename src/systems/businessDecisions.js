@@ -599,9 +599,9 @@ const DEFS = [
     }
   },
   {
-    id: 'fruit_better_corner', group: 'food', label: () => 'Move to a better corner',
+    id: 'fruit_better_corner', group: 'food', label: () => 'A better spot on the same street',
     cost: (S, biz) => fruitCost(S, biz, 4000),
-    effectText: (S, biz) => `A corner with real foot traffic. Near the mosque gate, the school, the market entrance: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months.`,
+    effectText: (S, biz) => `A better spot on the same street, near the mosque gate, the school, the market entrance: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months. The shop does not change premises: this is where its customers walk, not where it stands.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'fruit_better_corner')) return { ok: false, reason: 'You just moved the stall. The new corner is still paying off.' };
       const cd = cooldownLeft(S, biz, 'fruit_better_corner', 12);
@@ -614,8 +614,8 @@ const DEFS = [
       markUsed(S, biz, 'fruit_better_corner');
       addSlice(S, biz, 'fruit_better_corner', 'Better corner', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.15) });
       const promised = `+${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months.`;
-      logDecision(S, biz, 'fruit_better_corner', 'Move to a better corner', `Moved ${biz.name} to a better corner for ${fmt(S, c)}, ${promised}`);
-      return { ok: true, msg: `${biz.name} moved to a better corner. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0, months: 6 } };
+      logDecision(S, biz, 'fruit_better_corner', 'A better spot on the same street', `Took a better spot on the same street for ${biz.name} for ${fmt(S, c)}, ${promised}`);
+      return { ok: true, msg: `${biz.name} now sells from a better spot on the same street. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0, months: 6 } };
     }
   },
   {
