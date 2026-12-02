@@ -8,6 +8,7 @@ import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
 import{licenceNumberFor,renderVehicleRegistrationHtml,birthDateText}from'./carDocuments.js';
+import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -5872,6 +5873,8 @@ export function renderGarageHtml(S) {
       <div class="grg-grid">
         ${cars.map(c => {
           const line = journalLineFor(c);
+          /* v494: the resale figure comes off the published Egyptian asking-price curve for this exact model year. */
+          const resale = carResaleLocal(S, c);
           /* v493: the catalogue's trim label is written for the showroom ("Base (1×)", "Sport (1.35×)"). On the bay it
              is said in plain words instead, so the line reads as a fact about the car and not as catalogue code. */
           const trimWord = (t) => {
@@ -5891,12 +5894,16 @@ export function renderGarageHtml(S) {
             <figcaption>
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
-              <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(c.valueLocal, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              ${resale.ok
+                ? `<span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(resale.value, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo${carResaleNote(resale) ? ` · ${esc(carResaleNote(resale))}` : ''}</span>`
+                : `<span class="grg-facts">Resale not shown: ${esc(resale.msg)}</span><span class="grg-facts">Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>`}
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
               ${c.ledger ? `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Fuel, upkeep and repairs so far: ${esc(formatMoney(Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0)), S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.` : 'No running costs yet.'}</span>` : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
               ${renderVehicleRegistrationHtml(S, c)}
-              <span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
+              ${resale.ok
+                ? `<span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>`
+                : `<span class="grg-actions"><button class="btn btn-sm" disabled>Sell</button>${lockReason('No sourced resale figure for this car', 'A published curve for its model year')}</span>`}
             </figcaption>
           </figure>`;
         }).join('')}

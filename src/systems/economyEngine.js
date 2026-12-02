@@ -1,3 +1,4 @@
+import { carResaleLocal } from './carResale.js';
 import { plateFor } from '../ui/carDocuments.js';
 import { lenderCreditScore } from './familyName.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
@@ -2423,8 +2424,12 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
 export function sellVehicle(S, carId) {
   const idx = S.cars.findIndex(c => c.id === carId);
   if (idx < 0) return { ok: false, msg: 'Vehicle not found.' };
+  /* v494: the sale pays the published Egyptian asking-price median for the car's model year, not a percentage of what
+     it cost. Where the curve has no usable cell there is no price, so the sale is refused with the reason. */
+  const resale = carResaleLocal(S, S.cars[idx]);
+  if (!resale.ok) return { ok: false, msg: resale.msg };
   const [car] = S.cars.splice(idx, 1);
-  const proceeds = Math.max(1, Math.round(car.valueLocal));
+  const proceeds = Math.max(1, Math.round(resale.value));
   walletMove(S, proceeds, `Sold ${car.name}`, 'lifestyle');
   const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
   recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, upkeep and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');

@@ -33,7 +33,9 @@ export const EGY_USED_CURVES = {
   "Hyundai Elantra": [[2027, 1200000, 6], [2026, 1155000, 49], [2025, 1107000, 62], [2024, 1300000, 15], [2023, 990000, 15], [2022, 1125000, 53], [2021, 1000000, 114], [2020, 750000, 48], [2019, 800000, 53], [2018, 700000, 32], [2017, 720000, 66], [2016, 740000, 43], [2015, 720000, 36], [2014, 704000, 15], [2013, 650000, 34], [2012, 650000, 42], [2011, 595000, 18], [2010, 550000, 17], [2009, 480000, 7], [2008, 520000, 29], [2007, 525000, 15], [2006, 420000, 17], [2005, 410000, 11], [2004, 435000, 6], [2003, 490000, 1], [2002, 460000, 1], [2001, 300000, 3], [2000, 370000, 4], [1998, 205000, 2], [1997, 230000, 12], [1996, 195000, 6], [1995, 160000, 1], [1994, 170000, 5], [1993, 145000, 4], [1992, 150000, 4]]
 };
 
-const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/* Fold accents before stripping: the sheet writes "Škoda Octavia" and the catalogue writes "Skoda Octavia", and the two
+   have to meet on the same key. */
+const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /* The curve for a model name as the catalogue writes it ("Toyota Corolla", "Corolla"), or null when no curve exists. */
 export function curveForModel(modelName) {
