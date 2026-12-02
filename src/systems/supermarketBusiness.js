@@ -422,6 +422,29 @@ export function buildNewFloor(S, unit) {
   return { ok: true, msg: `${biz.name} built a ${pv.plate} m² floor for ${pv.buildCost.toLocaleString('en-US')} and is now ${pv.area} m². Gear ${pv.gearCost.toLocaleString('en-US')}.`, ...pv };
 }
 
+/* v526f THE ROTA A PLAYER CAN ACTUALLY REACH. Every post that can be hired is filled in a copy of the staff; a post the game
+   can never fill (a butcher has no sourced wage) stays empty, and is named. Every "full rota" figure on the card is run on
+   this, never on a rota that counts a post nobody can hire. */
+function reachableRota(S, unit, biz, floorSqm, level) {
+  const country = unit.country || S.country;
+  const refused = r => country === 'egy' && !!refusedWage(r);
+  const copy = { ...biz, floorSqm, level, staff: [...(biz.staff || [])] };
+  const hires = {};
+  for (let i = 0; i < 200; i++) {
+    const c = supermarketCoverage(copy);
+    const p = c.posts.find(x => x.short > 0 && !refused(x.role));
+    if (!p) break;
+    copy.staff.push({ role: p.role });
+    hires[p.role] = (hires[p.role] || 0) + 1;
+  }
+  const cov = supermarketCoverage(copy);
+  const people = Object.values(hires).reduce((n, c) => n + c, 0);
+  const wages = Object.entries(hires).reduce((n, [r, c]) => n + c * roleWageLocal(S, r, country, biz), 0);
+  const upfront = Object.entries(hires).reduce((n, [r, c]) => n + c * hireCostNow(S, unit, biz, r), 0);
+  const unfillable = cov.posts.filter(p => p.short > 0 && refused(p.role)).map(p => ({ role: p.role, count: p.short }));
+  return { cov, hires, people, wages, upfront, unfillable };
+}
+
 /* v526 WHAT IS HOLDING THE FLOOR BACK. One function, read by the card line and the buttons. It prices each cause with the
    same calculations the settlement uses (coverage, gear loss, demand against floor capacity) and names the one that costs
    the most a month, with the fix and what the fix costs: a hire is the sourced wage, a till is the dated till price moved to
@@ -433,14 +456,14 @@ export function floorHoldBack(S, unit, biz) {
   const args = { rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unitDistrict(S, unit), year: S.year, country, wageBillMonthly: totalStaffWages(biz) };
   const now = supermarketRunMonthly({ ...args, tradingShare: cov.tradingShare * gearWorking(biz, S.year * 12 + S.month + 1).factor });
   const causes = [];
-  const hireable = cov.posts.filter(p => p.short > 0 && !(country === 'egy' && refusedWage(p.role)));
-  if (hireable.length) {
-    const people = hireable.reduce((n, p) => n + p.short, 0);
-    const wages = hireable.reduce((n, p) => n + p.short * roleWageLocal(S, p.role, country, biz), 0);
-    const full = supermarketRunMonthly({ ...args, wageBillMonthly: args.wageBillMonthly + wages, tradingShare: 1 * gearWorking(biz, S.year * 12 + S.month + 1).factor });
+  const reach = reachableRota(S, unit, biz, unit.sizeSqm, cov.level);
+  if (reach.people > 0) {
+    const people = reach.people;
+    const wages = reach.wages;
+    const full = supermarketRunMonthly({ ...args, wageBillMonthly: args.wageBillMonthly + wages, tradingShare: reach.cov.tradingShare * gearWorking(biz, S.year * 12 + S.month + 1).factor });
     const gain = Math.round(full.afterWages - now.afterWages);
     const tills = cov.tillsShut;
-    causes.push({ kind: 'hire', lostMonthly: Math.max(0, gain), costMonthly: Math.round(wages), people, text: tills > 0 ? `${tills} till${tills === 1 ? ' is' : 's are'} shut for want of cashiers` : `${people} post${people === 1 ? ' is' : 's are'} empty` });
+    causes.push({ kind: 'hire', lostMonthly: Math.max(0, gain), costMonthly: Math.round(wages), people, unfillable: reach.unfillable, text: tills > 0 ? `${tills} till${tills === 1 ? ' is' : 's are'} shut for want of cashiers` : `${people} post${people === 1 ? ' is' : 's are'} empty` });
   }
   const g = gearLoss(S, unit, biz);
   if (g && g.lost > 0) causes.push({ kind: 'gear', lostMonthly: g.lost, text: 'gear is down' });
@@ -449,7 +472,6 @@ export function floorHoldBack(S, unit, biz) {
      same calculation again on the bigger floor: full rota both sides, rent given up for the added area, the added wages. */
   const d = now.econ.demand;
   if (d && d.ok) {
-    const wagesFull = c => c.posts.reduce((n, p) => n + p.need * (refusedWage(p.role) && country === 'egy' ? 0 : roleWageLocal(S, p.role, country, biz)), 0);
     const nf = newFloorPreview(S, unit);
     const c = growCandidates(S, unit)[0] || null;
     const pvN = c ? growPreview(S, unit, c) : null;
@@ -457,22 +479,26 @@ export function floorHoldBack(S, unit, biz) {
     const rentAdd = pvN ? pvN.rentAdded : (nf.ok ? nf.rentAdded : 0);
     if (area) {
       const covAfter = supermarketCoverage({ ...biz, floorSqm: area, level: levelForArea(area) });
-      const before = supermarketRunMonthly({ ...args, wageBillMonthly: wagesFull(cov), tradingShare: 1 });
-      const after = supermarketRunMonthly({ ...args, floorSqm: area, rentMonthly: args.rentMonthly + rentAdd, wageBillMonthly: wagesFull(covAfter), tradingShare: 1 });
+      const reachNow = reachableRota(S, unit, biz, unit.sizeSqm, cov.level);
+      const reachAfter = reachableRota(S, unit, biz, area, levelForArea(area));
+      const before = supermarketRunMonthly({ ...args, wageBillMonthly: args.wageBillMonthly + reachNow.wages, tradingShare: reachNow.cov.tradingShare });
+      const after = supermarketRunMonthly({ ...args, floorSqm: area, rentMonthly: args.rentMonthly + rentAdd, wageBillMonthly: args.wageBillMonthly + reachAfter.wages, tradingShare: reachAfter.cov.tradingShare });
       const gain = Math.round(after.afterWages - before.afterWages);
+      /* what the posts nobody can fill cost against a floor that had them: the same run with the share at 1 */
+      const ideal = supermarketRunMonthly({ ...args, floorSqm: area, rentMonthly: args.rentMonthly + rentAdd, wageBillMonthly: args.wageBillMonthly + reachAfter.wages, tradingShare: 1 });
+      const unfillableCost = Math.round(ideal.afterWages - after.afterWages);
       const dAfter = after.econ.demand;
       const cost = pvN ? pvN.gearCost : (nf.ok ? nf.total : null);
       /* THE GAIN IS FOR A FULL ROTA, AND THE MONTH AFTER THE BUILD IS NOT: the bigger floor needs more people than the floor
          has, and a till with no cashier is shut. So the same run is made again with the people he has today on the bigger floor
          (and its gear, which is bought with it), and the difference is what the month does until he hires. */
-      const hireMore = covAfter.posts.filter(p => p.short > 0 && !(country === 'egy' && refusedWage(p.role)));
-      const hireN = hireMore.reduce((n, p) => n + p.short, 0);
-      const hireUpfront = hireMore.reduce((n, p) => n + p.short * hireCostNow(S, unit, biz, p.role), 0);
-      const hireWages = hireMore.reduce((n, p) => n + p.short * roleWageLocal(S, p.role, country, biz), 0);
+      const hireN = reachAfter.people;
+      const hireUpfront = reachAfter.upfront;
+      const hireWages = reachAfter.wages;
       const nowRun = supermarketRunMonthly({ ...args, tradingShare: cov.tradingShare * gearWorking(biz, S.year * 12 + S.month + 1).factor });
       const stopgap = supermarketRunMonthly({ ...args, floorSqm: area, rentMonthly: args.rentMonthly + rentAdd, wageBillMonthly: args.wageBillMonthly, tradingShare: covAfter.tradingShare });
       const untilHired = Math.round(stopgap.afterWages - nowRun.afterWages);
-      if (gain > 0 && dAfter && dAfter.ok) causes.push({ kind: 'floor', hireN, hireUpfront: Math.round(hireUpfront), hireWages: Math.round(hireWages), untilHired, lostMonthly: gain, takingsAddMonthly: Math.round((dAfter.soldYear - d.soldYear) / 12), shareNow: d.capture, shareAfter: dAfter.capture, walkOutMonthly: Math.round(d.walkOutMonthly), neighbourId: c ? c.id : null, area, gearCost: pvN ? pvN.gearCost : null, rentAdded: rentAdd, cost, paybackMonths: cost && gain > 0 ? Math.ceil((cost + hireUpfront) / gain) : null, newFloor: c ? null : nf, text: 'the floor wins only a small share of what people nearby spend on supermarkets' });
+      if (gain > 0 && dAfter && dAfter.ok) causes.push({ kind: 'floor', unfillable: reachAfter.unfillable, unfillableCost, hireN, hireUpfront: Math.round(hireUpfront), hireWages: Math.round(hireWages), untilHired, lostMonthly: gain, takingsAddMonthly: Math.round((dAfter.soldYear - d.soldYear) / 12), shareNow: d.capture, shareAfter: dAfter.capture, walkOutMonthly: Math.round(d.walkOutMonthly), neighbourId: c ? c.id : null, area, gearCost: pvN ? pvN.gearCost : null, rentAdded: rentAdd, cost, paybackMonths: cost && gain > 0 ? Math.ceil((cost + hireUpfront) / gain) : null, newFloor: c ? null : nf, text: 'the floor wins only a small share of what people nearby spend on supermarkets' });
     }
   }
   /* what the floor is losing now (a shut till, down gear) is fixed before a bigger floor is offered: the floor is an
