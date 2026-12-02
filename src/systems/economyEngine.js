@@ -1,3 +1,8 @@
+import { carResaleLocal } from './carResale.js';
+import { engineCcForCar } from '../data/carEngineCc.js';
+import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
+import { repairQuoteFor, repairBandFor } from '../data/egyptRepairCosts.js';
+import { registrationRenewalFor } from '../data/egyptCarFees.js';
 import { plateFor } from '../ui/carDocuments.js';
 import { lenderCreditScore } from './familyName.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
@@ -2420,11 +2425,100 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
   }, { useAutoLoan: !!opts.useAutoLoan });
 }
 
+/* v494 RENEW THE REGISTRATION. Egypt charges one bundled receipt: three statutory layers by engine capacity plus compulsory
+   insurance. The figure is the sourced sheet's, worked from this car's own capacity; where the catalogue row has no Egyptian
+   engine figure the renewal is refused rather than priced off a guessed capacity. The money leaves cash and is recorded on
+   the car so the running total can say what registration has cost. */
+/* v494 THE YEARLY BILLS. Comprehensive cover is 2.5% of what the car cost, and the dealer service is the sheet's class figure;
+   each is paid once a year per car, refuses when cash is short, and records the year it covers so the card can say so. */
+/* v494 REPAIR A CAR. The price is the sourced parts midpoint for this car's band plus the disclosed labour allowance; the days
+   out of use are the game's assumption. A repair refuses when cash is short, when the band has no row, and while the car is
+   already in the workshop. Condition moves up a fixed step, which the message states. */
+export function repairCar(S, carId, repair) {
+  const car = (S.cars || []).find(c => c.id === carId);
+  if (!car) return { ok: false, msg: 'Vehicle not found.' };
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Repair prices here are the Egyptian parts sheet only.' };
+  const classId = String(car.class || '').toLowerCase();
+  const quote = repairQuoteFor(repair, repairBandFor(classId));
+  if (!quote) return { ok: false, msg: `No Egyptian parts row for ${repair} on this class of car, so there is no figure to charge.` };
+  if (car.workshopUntil && Number(car.workshopUntil.year) >= Number(S.year) && Number(car.workshopUntil.month) >= Number(S.month || 1)) {
+    return { ok: false, msg: `The ${car.name} is already in the workshop.` };
+  }
+  const cash = Number(S.money?.cash) || 0;
+  if (cash < quote.total) return { ok: false, msg: `${repair} on the ${car.name} costs ${formatMoney(quote.total, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -quote.total, `${repair}, ${car.name}`, 'lifestyle');
+  car.ledger = car.ledger || { fuel: 0, upkeep: 0, repairs: 0, months: 0, price: 0 };
+  car.ledger.repairs = Math.round((car.ledger.repairs || 0) + quote.total);
+  car.condition = Math.min(100, Math.round((Number(car.condition) || 0) + 15));
+  const days = Number(quote.waitDays) || 0;
+  car.workshopUntil = days >= 7
+    ? { year: S.year, month: Math.min(12, Number(S.month || 1) + 1) }
+    : { year: S.year, month: Number(S.month || 1) };
+  recordJournal(S, `${repair} done on your ${car.name} for ${formatMoney(quote.total, S.country)}: parts ${formatMoney(quote.partsMid, S.country)} and a labour allowance of ${formatMoney(quote.labour, S.country)}.`, 'money');
+  return { ok: true, msg: `${repair} done on the ${car.name}: ${formatMoney(quote.total, S.country)}, out of use ${days} day${days === 1 ? '' : 's'}.` };
+}
+
+export function payCarInsurance(S, carId) {
+  const car = (S.cars || []).find(c => c.id === carId);
+  if (!car) return { ok: false, msg: 'Vehicle not found.' };
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Comprehensive cover here is priced for Egypt only.' };
+  const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
+  if (!value) return { ok: false, msg: `No price recorded for the ${car.name}, so its premium cannot be worked out.` };
+  if (Number(car.insurance && car.insurance.paidYear) === Number(S.year)) return { ok: false, msg: `Cover for the ${car.name} is already paid for ${S.year}.` };
+  const prem = comprehensivePremiumFor(value);
+  const cash = Number(S.money?.cash) || 0;
+  if (cash < prem.premium) return { ok: false, msg: `Comprehensive cover on the ${car.name} costs ${formatMoney(prem.premium, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -prem.premium, `Comprehensive cover, ${car.name}`, 'lifestyle');
+  car.insurance = { comprehensive: true, paidYear: S.year, premium: prem.premium };
+  recordJournal(S, `Paid ${formatMoney(prem.premium, S.country)} for comprehensive cover on your ${car.name} for ${S.year}.`, 'money');
+  return { ok: true, msg: `Comprehensive cover paid on the ${car.name}: ${formatMoney(prem.premium, S.country)}.` };
+}
+
+export function payCarService(S, carId) {
+  const car = (S.cars || []).find(c => c.id === carId);
+  if (!car) return { ok: false, msg: 'Vehicle not found.' };
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Service prices here are the Egyptian dealer sheet only.' };
+  const svc = serviceCostPerYear(String(car.class || '').toLowerCase());
+  if (!svc) return { ok: false, msg: 'No Egyptian service row for this class of car, so there is no figure to charge.' };
+  if (Number(car.servicedYear) === Number(S.year)) return { ok: false, msg: `The ${car.name} has already been serviced in ${S.year}.` };
+  const cash = Number(S.money?.cash) || 0;
+  if (cash < svc.yearly) return { ok: false, msg: `The service on the ${car.name} costs ${formatMoney(svc.yearly, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -svc.yearly, `Scheduled service, ${car.name}`, 'lifestyle');
+  car.servicedYear = S.year;
+  car.ledger = car.ledger || { fuel: 0, upkeep: 0, repairs: 0, months: 0, price: 0 };
+  car.ledger.servicePaid = Math.round((car.ledger.servicePaid || 0) + svc.yearly);
+  recordJournal(S, `Serviced your ${car.name} at the dealer for ${formatMoney(svc.yearly, S.country)}.`, 'money');
+  return { ok: true, msg: `Service done on the ${car.name}: ${formatMoney(svc.yearly, S.country)}.` };
+}
+
+export function renewCarRegistration(S, carId) {
+  const car = (S.cars || []).find(c => c.id === carId);
+  if (!car) return { ok: false, msg: 'Vehicle not found.' };
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Registration charges are only sourced for Egypt.' };
+  const ccRow = engineCcForCar(car);
+  if (!ccRow) return { ok: false, msg: `No Egyptian engine figure for the ${car.name}, so the registration charge cannot be worked out.` };
+  const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
+  if (!renewal.complete || renewal.total == null) return { ok: false, msg: 'One registration layer has no published figure for this car, so it cannot be charged.' };
+  const cash = Number(S.money?.cash) || 0;
+  if (cash < renewal.total) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(renewal.total, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -renewal.total, `Registration renewal, ${car.name}`, 'lifestyle');
+  car.registration = car.registration || { totalPaid: 0, renewals: 0 };
+  car.registration.totalPaid = Math.round((car.registration.totalPaid || 0) + renewal.total);
+  car.registration.renewals = (car.registration.renewals || 0) + 1;
+  car.registration.paidYear = S.year;
+  recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(renewal.total, S.country)}: ${renewal.lines.map(l => `${l.label} ${formatMoney(l.amount, S.country)}`).join(', ')}.`, 'money');
+  return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(renewal.total, S.country)}.` };
+}
+
 export function sellVehicle(S, carId) {
   const idx = S.cars.findIndex(c => c.id === carId);
   if (idx < 0) return { ok: false, msg: 'Vehicle not found.' };
+  /* v494: the sale pays the published Egyptian asking-price median for the car's model year. Where the curve has no
+     usable cell the car sells for its own book value, which the card labels as a book value and not a market price. */
+  const resale = carResaleLocal(S, S.cars[idx]);
+  if (!resale.ok) return { ok: false, msg: resale.msg };
   const [car] = S.cars.splice(idx, 1);
-  const proceeds = Math.max(1, Math.round(car.valueLocal));
+  const proceeds = Math.max(1, Math.round(resale.value));
   walletMove(S, proceeds, `Sold ${car.name}`, 'lifestyle');
   const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
   recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, upkeep and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');

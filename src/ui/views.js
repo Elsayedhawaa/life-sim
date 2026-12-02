@@ -7,7 +7,11 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
-import{licenceNumberFor,renderVehicleRegistrationHtml,birthDateText}from'./carDocuments.js';
+import{licenceNumberFor,renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
+import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
+import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
+import{isTrimRow,variantsForBase}from'../data/carVariants.js';
+import{egyPriceFor,egyPriceEgp,egyPriceLabel}from'../data/egyCarListPrices.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -5735,11 +5739,12 @@ export function renderLicenceCardHtml(S) {
         <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${val};${ink}">${esc(tests)}</strong></div>
         <div><span style="${lab}">ISSUED</span><strong class="mono" style="${val};${ink}">${L.issuedYear || 'n/a'}</strong></div>
         <div><span style="${lab}">EXPIRES</span><strong class="mono" style="${val};${ink}">${L.expiresYear || 'n/a'}</strong></div>
-        <div><span style="${lab}">${valid ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong class="mono" style="${val};${ink}">${fee ? esc(fee) : 'n/a'}</strong></div>
+        <div><span style="${lab}">${valid || expired ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong style="font-size:0.72rem;${ink}">${valid || expired ? (S.country === 'egy' ? '900 EGP service fee' : 'not yet sourced') : (fee ? esc(fee) : 'n/a')}</strong></div>
         <div><span style="${lab}">ISSUING AUTHORITY</span><strong style="font-size:0.72rem;${ink}">${esc(cn)} traffic authority</strong></div>
       </div>
     </div>
-    ${valid ? '' : `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">${S.player.age < ageMin ? `You can sit the test from age ${ageMin}.` : expired ? 'The licence ran out. Renewing means sitting the test again.' : 'No licence yet. You can sit the test whenever you have the fee.'}</div>`}
+    ${valid || expired ? renderLicenceRenewalHtml(S) : ''}
+    ${valid || expired ? `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">Renewing this licence is required once it expires. Nothing on this card charges for it yet.</div>` : `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">${S.player.age < ageMin ? `You can sit the test from age ${ageMin}.` : 'No licence yet. You can sit the test whenever you have the fee.'}</div>`}
   </div>`;
 }
 
@@ -5873,6 +5878,8 @@ export function renderGarageHtml(S) {
       <div class="grg-grid">
         ${cars.map(c => {
           const line = journalLineFor(c);
+          /* v494: the resale figure comes off the published Egyptian asking-price curve for this exact model year. */
+          const resale = carResaleLocal(S, c);
           /* v493: the catalogue's trim label is written for the showroom ("Base (1×)", "Sport (1.35×)"). On the bay it
              is said in plain words instead, so the line reads as a fact about the car and not as catalogue code. */
           const trimWord = (t) => {
@@ -5892,12 +5899,22 @@ export function renderGarageHtml(S) {
             <figcaption>
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
-              <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(c.valueLocal, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              <span class="grg-facts">Resale <strong class="mono">${esc(formatMoney(resale.value, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo · ${esc(carResaleNote(resale))}</span>
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
-              ${c.ledger ? `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Fuel, upkeep and repairs so far: ${esc(formatMoney(Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0)), S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.` : 'No running costs yet.'}</span>` : ''}
+              ${c.ledger ? (() => {
+                /* v494: the running total now carries registration money as well as fuel, upkeep and repairs, and says what
+                   it leaves out. Insurance is charged on the household, not on one car, so it is named as excluded. */
+                const regPaid = Math.round(Number(c.registration && c.registration.totalPaid) || 0);
+                const running = Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0) + regPaid);
+                const regWord = regPaid > 0 ? `, including ${esc(formatMoney(regPaid, S.country))} of registration` : ', with no registration renewal paid yet';
+                return `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Running total ${esc(formatMoney(running, S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'} for fuel, upkeep, repairs and registration${regWord}. Insurance is charged on the household, not on this car.` : 'No running costs yet.'}</span>`;
+              })() : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
               ${renderVehicleRegistrationHtml(S, c)}
-              <span class="grg-actions"><button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
+              ${renderRegistrationCostsHtml(S, c)}
+              ${renderRunningCostsHtml(S, c)}
+              ${renderRepairsHtml(S, c)}
+              <span class="grg-actions">${(c.country || S.country) === 'egy' && canRenewRegistration(S, c) ? `<button class="btn btn-sm" data-action="renew-car-registration" data-id="${c.id}">Renew registration</button>` : ''}<button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
             </figcaption>
           </figure>`;
         }).join('')}
@@ -6211,7 +6228,13 @@ ${renderPetCornerHtml(S)}
 }
 
 export function renderCarShowroomSubtabHtml(S, uiState) {
-  const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year);
+  /* v494: Egypt is the one showroom checked against the distributor lineups, so a model absent from every Egyptian lineup
+     is not offered there. Rows the check could not settle stay, and no other country's list is touched. */
+  const egyListed = (c) => { const a = egyAvailabilityFor(c.brandName, c.model); return !a || a.status !== 'not_sold'; };
+  const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year
+    && (S.country !== 'egy' || egyListed(c))
+    /* a trim is offered as a variant of its base model, not as a car of its own */
+    && !isTrimRow(c));
   const q = String(uiState.carQuery || '').trim().toLowerCase();
   const clsFilter = uiState.carClass || 'all';
   const filtered = eraCars.filter(c => {
@@ -6236,6 +6259,9 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         </button>
       </div>
 
+      <p class="muted" style="margin:2px 0 8px">${S.country === 'egy'
+        ? 'These are the models Egyptian distributors list, checked against their lineups on 2 December 2026. A model with no Egyptian lineup is not offered here; where a lineup could not be found the model is kept and not claimed.'
+        : 'Availability in this country has not been checked against distributor lineups. Only the Egyptian showroom has been.'}</p>
       ${renderLicenceCardHtml(S)}
       ${renderGettingAroundHtml(S)}
       ${renderCarInsuranceHtml(S)}
@@ -6267,15 +6293,30 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       </div>
 
       ${filtered.slice(0, 26).map(car => {
-        const dutyMult = (S.country === 'egy' && !car.ev && ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) ? 1.75 : 1.0;
-        const pLocal = Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult * dutyMult, 'usa', S.country, S.year));
+        /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
+           so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
+        const egyRow = S.country === 'egy' ? egyPriceFor(car.id) : null;
+        const egyEgp = egyPriceEgp(egyRow);
+        const pLocal = egyEgp != null ? egyEgp : Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult, 'usa', S.country, S.year));
         const down25 = Math.round(pLocal * 0.25);
         return `
           <div class="item-row">
             <div class="car-row-flex">
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
-              <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${dutyMult > 1 ? ' · [Customs Tariff]' : ''}</span>
+              <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
+              ${(() => {
+                /* a trim removed from this country's showroom must not survive as a variant of a base that stayed */
+                const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || !((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold'));
+                if (!vs.length) return '';
+                return `<span class="muted">Also sold as: ${vs.map(v => {
+                  const vRow = S.country === 'egy' ? egyPriceFor(v.id) : null;
+                  const vEgp = egyPriceEgp(vRow);
+                  const vLocal = vEgp != null ? vEgp : Math.round(convertCurrency(v.priceUsd2026, 'usa', S.country, S.year));
+                  const vKind = S.country === 'egy' ? (vEgp != null ? 'Egyptian list price' : 'converted price') : '';
+                  return `${esc(v.label)} <strong class="mono">${esc(formatMoney(vLocal, S.country, true))}</strong> <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= vLocal) ? '' : 'disabled'}>Buy</button>${vKind ? ' <span class="muted">' + esc(vKind) + '</span>' : ''}${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
+                }).join(' · ')}</span>`;
+              })()}
               </div>
             </div>
             <div style="display:flex;gap:5px">

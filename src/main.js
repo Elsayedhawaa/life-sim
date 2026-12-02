@@ -81,6 +81,10 @@ import {
   togglePropertyRental,
   buyVehicle,
   sellVehicle,
+  renewCarRegistration,
+  payCarInsurance,
+  payCarService,
+  repairCar,
   setAutoInsuranceTier
 } from './systems/economyEngine.js';
 import {
@@ -2409,6 +2413,26 @@ if (typeof document !== 'undefined') {
 
     if (action === 'buy-car') {
       handleActionResult(buyVehicle(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'repair-car') {
+      handleActionResult(repairCar(S, btn.dataset.id, btn.dataset.repair));
+      return;
+    }
+
+    if (action === 'pay-car-insurance') {
+      handleActionResult(payCarInsurance(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'pay-car-service') {
+      handleActionResult(payCarService(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'renew-car-registration') {
+      handleActionResult(renewCarRegistration(S, btn.dataset.id));
       return;
     }
 

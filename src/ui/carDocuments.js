@@ -1,7 +1,12 @@
+import { EGY_LICENCE_RENEWAL, egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 /* v493: the driving licence and the vehicle registration, drawn in the same document language as the passport.
    The plate is stored on the car when it is first registered and travels with the car: it is not regenerated on
    every render, and a car sold on keeps the plate it was issued. */
 import { getCountry } from '../data/countries.js';
+import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
+import { registrationRenewalFor, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
+import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
+import { repairsForBand, repairBandFor, tyreSetFor, EGY_LABOUR_NOTE, EGY_LABOUR_SHARE, EGY_TYRE_SOURCE } from '../data/egyptRepairCosts.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -82,6 +87,110 @@ const CARD = 'border:1.5px solid rgba(20,20,19,0.34);border-radius:12px;overflow
 const LABEL = 'display:block;font-size:0.6rem;font-weight:800;color:#7D7569;letter-spacing:0.08em';
 const FIELD = 'font-size:0.8rem';
 
+/* v494 REGISTRATION CHARGE, EGYPT. Three statutory layers by engine capacity plus compulsory insurance, each priced from the
+   sourced fee sheet. The engine capacity comes from the model's own Egyptian page where it has one. Where the page lists no
+   standard engine the cc is the first engine it lists and the card says that it is an inference. Where there is no Egyptian
+   engine figure at all the card says so and prices nothing: a fee invented off a guessed capacity would be a wrong number. */
+/* The renewal button only exists where the receipt can actually be worked out: no engine figure, no recorded price for the
+   top band, or a layer with no published amount all mean no button, rather than a button that refuses when pressed. */
+/* v494 THE OTHER INSURANCE LINE AND THE YEARLY BILLS. Compulsory third-party cover sits inside the renewal above; this is the
+   voluntary comprehensive cover, the dealer service and the fuel price in force this month, each with its own price and reason.
+   Every figure is the sourced sheet's, and where a class has no service row the card says so instead of inventing one. */
+export function renderRunningCostsHtml(S, car) {
+  if ((car.country || S.country) !== 'egy') return '';
+  const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
+  const prem = comprehensivePremiumFor(value);
+  const classId = String(car.class || (catalogueRowForCar(car) || {}).class || '').toLowerCase();
+  const svc = serviceCostPerYear(classId);
+  const fuel = fuelPriceFor(S.year, S.month || 1, 'octane92');
+  const paidIns = Number(car.insurance && car.insurance.paidYear) === Number(S.year);
+  const paidSvc = Number(car.servicedYear) === Number(S.year);
+  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  const row = (label, body) => `<div style="${FIELD};margin-bottom:4px">${label}${body}</div>`;
+  return `
+    <div style="${CARD};margin-bottom:8px;padding:10px 12px">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">THE YEARLY BILLS - EGYPT ${esc(String(S.year))}</div>
+      ${row('<strong>Comprehensive insurance</strong> ', value > 0 ? `${esc(money(prem.premium))} a year, ${esc(String((prem.rate * 100).toFixed(1)))}% of what you paid. Covers damage to this car; compulsory third-party cover is in the renewal above.` : 'No price recorded for this car, so no premium can be worked out.')}
+      ${row('', paidIns ? `<span class="muted">Cover paid for ${esc(String(S.year))}.</span>` : value > 0 ? `<button class="btn btn-sm" data-action="pay-car-insurance" data-id="${esc(car.id)}">Pay ${esc(String(S.year))} cover</button>` : '')}
+      ${row('<strong>Scheduled service</strong> ', svc ? `${esc(money(svc.yearly))} a year, dealer scheduled service for a ${esc(svc.model)}, taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.')}
+      ${row('', svc ? (paidSvc ? `<span class="muted">Serviced in ${esc(String(S.year))}.</span>` : `<button class="btn btn-sm" data-action="pay-car-service" data-id="${esc(car.id)}">Service now</button>`) : '')}
+      ${fuel ? row('<strong>Fuel</strong> ', `92 octane ${esc(String(fuel.price))} EGP a litre, ${esc(fuel.note)}.`) : row('<strong>Fuel</strong> ', 'No published price for this month.')}
+    </div>`;
+}
+
+/* v494 REPAIRS. Parts are sourced and dated; labour is not published anywhere in Egypt, so it is a disclosed allowance of
+   40 percent of the parts midpoint. Each repair shows the two halves and the total, and the days out of use are our assumption.
+   Where the band has no row for a repair, no price and no button: a borrowed figure would be a wrong number. */
+export function renderRepairsHtml(S, car) {
+  if ((car.country || S.country) !== 'egy') return '';
+  const classId = String(car.class || (catalogueRowForCar(car) || {}).class || '').toLowerCase();
+  const band = repairBandFor(classId);
+  const list = repairsForBand(band);
+  const tyreSize = car.tyreSize || null;
+  const tyres = tyreSize ? tyreSetFor(tyreSize) : null;
+  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  const inWorkshop = car.workshopUntil && Number(car.workshopUntil.year) >= Number(S.year);
+  const rows = list.map(({ repair, quote }) => `
+      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA">
+        <span>${esc(repair)}<br><span style="font-size:0.62rem;color:#7D7569">parts ${esc(money(quote.partsLow))} to ${esc(money(quote.partsHigh))}, labour allowance ${esc(money(quote.labour))}, out of use ${esc(String(quote.waitDays))} day${quote.waitDays === 1 ? '' : 's'}</span></span>
+        <span style="white-space:nowrap"><strong class="mono">${esc(money(quote.total))}</strong>${inWorkshop ? '' : ` <button class="btn btn-sm" data-action="repair-car" data-id="${esc(car.id)}" data-repair="${esc(repair)}">Repair</button>`}</span>
+      </div>`).join('');
+  return `
+    <div style="${CARD};margin-bottom:8px;padding:10px 12px">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REPAIRS - PARTS AND LABOUR</div>
+      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts prices are from Egyptian parts retailers, read 2 Dec 2026. ${esc(EGY_LABOUR_NOTE)} The same flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% of the parts midpoint is used on every row below, so it never varies by repair. Days out of use are our assumption, not a published turnaround.</div>
+      <details><summary style="cursor:pointer;font-size:0.78rem;font-weight:700">${esc(String(list.length))} repairs, each with parts, labour and days out of use</summary>
+      ${rows || `<div style="${FIELD}">No repair row for this class of car, so no price is shown.</div>`}
+      </details>
+      <div style="${FIELD};margin-top:6px">Tyres: ${tyres ? `${esc(tyres.size)} at ${esc(money(tyres.low))} to ${esc(money(tyres.high))} each, fitting ${esc(money(tyres.fitting))} a tyre, a fitted set ${esc(money(tyres.fittedSetLow))} to ${esc(money(tyres.fittedSetHigh))}. ${esc(EGY_TYRE_SOURCE)}.` : 'no tyre size recorded for this car, so no tyre price is shown.'}</div>
+      ${inWorkshop ? `<div style="${FIELD};margin-top:4px">In the workshop until ${esc(String(car.workshopUntil.month))}/${esc(String(car.workshopUntil.year))}.</div>` : ''}
+    </div>`;
+}
+
+export function canRenewRegistration(S, car) {
+  if ((car.country || S.country) !== 'egy') return false;
+  const ccRow = engineCcForCar(car);
+  if (!ccRow) return false;
+  const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
+  return !!(renewal.complete && renewal.total != null);
+}
+
+export function renderRegistrationCostsHtml(S, car) {
+  if ((car.country || S.country) !== 'egy') return '';
+  const ccRow = engineCcForCar(car);
+  const wrap = (inner) => `
+    <div style="${CARD};margin-bottom:8px;padding:10px 12px">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REGISTRATION RENEWAL - EGYPT ${esc(String(S.year))}</div>
+      ${inner}
+    </div>`;
+  if (!ccRow) {
+    return wrap(`<div style="${FIELD}">No Egyptian engine figure for this model, so the registration layers cannot be worked out. The charge is not shown rather than guessed.</div>`);
+  }
+  const priceLocal = Math.max(0, Number(car.ledger?.price) || 0);
+  const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal, modelYear: car.boughtYear || S.year, year: S.year });
+  const ccLine = ccRow.inferred
+    ? `Engine ${ccRow.cc} cc, the first engine the maker's page lists for this model, not confirmed as its standard engine`
+    : `Engine ${ccRow.cc} cc, the maker's standard engine for this model`;
+  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  const rows = renewal.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="mono" style="float:right">${esc(Number.isFinite(l.amount) ? money(l.amount) : 'not published')}</strong></div>`).join('');
+  const total = renewal.complete && renewal.total != null
+    ? `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal<strong class="mono" style="float:right">${esc(money(renewal.total))}</strong></div>`
+    : `<div style="${FIELD}">One layer has no published figure for this car, so no total is shown.</div>`;
+  /* v494: three charges, three different clocks. The annual renewal is yearly; the plate fee is paid once when the car is
+     first registered; the inspection runs every three years. Each gets its own line and its own next-due year, so a first
+     year that costs more than a renewal is explained rather than mysterious. */
+  const paidYear = Number(car.registration && car.registration.paidYear) || null;
+  const renewalDue = paidYear ? paidYear + 1 : S.year;
+  const inspectionDue = (Number(car.boughtYear) || S.year) + EGY_INSPECTION.everyYears;
+  const plate = plateFeeFor(S.year, 1);
+  const plateLine = plate
+    ? `Plate fee ${esc(money(plate.amount))}, charged once when the car was first registered, not again on renewal.`
+    : 'Plate fee not published for this year.';
+  const inspectionLine = `Inspection ${esc(`${EGY_INSPECTION.min} to ${EGY_INSPECTION.max} EGP depending on the car`)}, due every ${EGY_INSPECTION.everyYears} years and paid separately from the renewal${inspectionDue >= S.year ? `, next due ${esc(String(inspectionDue))}` : `, overdue since ${esc(String(inspectionDue))}`}.`;
+  const dueLine = `Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}, next due ${esc(String(renewalDue))}` : ', not paid yet this ownership'}.`;
+  return wrap(`${dueLine}${rows}${total}<div style="${FIELD};margin-top:6px">${plateLine}</div><div style="${FIELD}">${inspectionLine}</div><div style="font-size:0.62rem;color:#7D7569;margin-top:4px">${esc(ccLine)}. Development resource fee is charged on the price you paid where the top band applies.</div>`);
+}
+
 export function renderVehicleRegistrationHtml(S, car) {
   const country = getCountry(car.country || S.country);
   const plate = car.plate || plateFor(car.country || S.country, car.id);
@@ -111,4 +220,27 @@ export function renderVehicleRegistrationHtml(S, car) {
       </div>
     </div>
   `;
+}
+
+/* v494: the Egyptian renewal block on the licence card. Parts split, each with its own date, and the counter total that
+   carries only the service fee and the taxes. The medical exam is its own line with its last published price dated, and the
+   card says in words that it is not inside the total. No late fee line carries a number because no late fee exists. */
+export function renderLicenceRenewalHtml(S) {
+  if (S.country !== 'egy') return '';
+  const R = EGY_LICENCE_RENEWAL;
+  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  const FIELD = 'font-size:0.7rem;color:#524C43;line-height:1.5';
+  const LINE = 'display:flex;justify-content:space-between;gap:10px;padding:2px 0';
+  return `
+    <div style="border:1px solid #E3DACA;border-radius:10px;background:#F7F1E4;padding:9px 11px;margin:0 14px 12px;color:#141413">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:5px">LICENCE RENEWAL - EGYPT</div>
+      <div style="${FIELD}">A private licence runs ten years. ${esc(R.validityBasis)} Renew within ${esc(String(R.renewWithinDays))} days after it expires. The renewal is exempt from the technical test but not from the medical exam.</div>
+      <div style="${FIELD};margin-top:6px">
+        <div style="${LINE}"><span>Service fee, in force since ${esc(R.serviceFeeFrom)}</span><strong class="mono" style="white-space:nowrap">${esc(money(R.serviceFee))}</strong></div>
+        <div style="${LINE}"><span>Taxes, ${esc(R.taxesBasis)}</span><strong class="mono" style="white-space:nowrap">${esc(money(R.taxes))}</strong></div>
+        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Paid at the counter</strong>, service fee and taxes only</span><strong class="mono" style="white-space:nowrap">${esc(money(egyLicenceCounterTotal()))}</strong></div>
+      </div>
+      <div style="${FIELD};margin-top:6px">Medical exam, required at every renewal: ${esc(money(R.medicalLastPublished))}, ${esc(R.medicalLastPublishedBasis)}. It is charged as its own line and is not inside the counter total above.</div>
+      <div style="${FIELD};margin-top:6px">There is no late fee. The 40 EGP a day figure that circulates was denied officially. What is real is that ${esc(R.lapseConsequence)}. Fees are central and posted at the unit, with no governorate difference.</div>
+    </div>`;
 }
