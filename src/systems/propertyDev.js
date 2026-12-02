@@ -806,8 +806,22 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || country, era) ?? buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || country, era)) : buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || country, era);
   const months = buildMonths(plot.floors);
   const upfront = Math.round(total * 0.1);
-  if (S.money.cash < upfront) return { ok: false, msg: 'Not enough cash for the 10% on start.' };
-  if (company) {
+  /* v527 — THE ACCOUNT THAT OWNS THE PLOT PAYS FOR THE BUILD. A plot the company bought is built with the company's money;
+     a plot the player bought as a developer is built with his, paid to his contractor. One rule, said on the card. */
+  const ownerPays = !!(company && plot.ownerCompanyId && plot.ownerCompanyId === company.id);
+  if (ownerPays) {
+    const book = companyBookCurrency(S, company);
+    const upBook = Math.round(convertCurrency(upfront, S.country, book, S.year));
+    if (accountBalance(company) < upBook) return { ok: false, msg: `The 10% on start costs ${formatMoney(upBook, book)} and the ${company.name} account holds ${formatMoney(accountBalance(company), book)}. Move money in first; your own cash is not used for a plot the company owns.` };
+  } else if (S.money.cash < upfront) return { ok: false, msg: 'Not enough cash for the 10% on start.' };
+  if (ownerPays) {
+    const c = ensureConstruction(S, company);
+    const book = companyBookCurrency(S, company);
+    const upBook = Math.round(convertCurrency(upfront, S.country, book, S.year));
+    c.treasury.balance = accountBalance(company) - upBook;
+    c.log = [{ year: S.year, month: S.month, text: `Paid the 10% on start, ${formatMoney(upBook, book)}, from the company account.` }].concat(c.log || []).slice(0, 40);
+    recordJournal(S, `${company.name}: the 10% on start of the build, ${formatMoney(upBook, book)}, paid from the company account, not your cash.`, 'career');
+  } else if (company) {
     /* the 10% on start is the developer's first payment to the builder: with the player's own company it lands in the
        company account, the same as every later instalment */
     walletMove(S, -upfront, `${company.name}: construction instalment on start`, 'housing');
@@ -820,6 +834,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   const project = {
     id: nextId(S, 'dev'), plotId, country: plot.country, era: plot.era, city: plot.city, cityId: plot.cityId,
     companyId: company ? company.id : null,
+    ownerPays,
     companyName: company ? company.name : null,
     supplierId: company ? companySupplier : null,
     crewId: builder?.crewId || null,
@@ -887,21 +902,22 @@ export function advancePropertyDevelopment(S) {
     const finCash = Math.round(finDue * r);
     if (awaitingSoft) {
       /* the build is paid and handed over once the soft costs are paid, below */
-    } else if (finDue > 0 && S.money.cash < drawCash + finCash) {
+    } else if (!p.ownerPays && finDue > 0 && S.money.cash < drawCash + finCash) {
       p.stalled = { month: p.monthsLeft, amountDue: drawCash + finCash, shortfall: Math.round(drawCash + finCash - S.money.cash), reason: `Not enough cash for this month: the instalment ${Math.round(draw).toLocaleString('en-US')} plus ${Math.round(finDue).toLocaleString('en-US')} of finance interest` };
     } else if (p.companyId) {
       /* v493 — the company's own site: the instalment leaves the player's cash into the company account, the company
          pays that month's materials from it, and a missing crew, a short account or a late delivery stops the month
          with the reason written on the project. */
       const company = companyById(S, p.companyId);
-      const run = payContractMonth(S, p, drawCash);
+      const run = payContractMonth(S, p, drawCash, p.ownerPays ? { ownerPays: true, extra: finCash } : {});
       if (run.ok) {
-        walletMove(S, -drawCash, `${company ? company.name : 'Your company'}: construction instalment`, 'housing');
+        if (!p.ownerPays) walletMove(S, -drawCash, `${company ? company.name : 'Your company'}: construction instalment`, 'housing');
         p.cashOut = (p.cashOut || 0) + drawCash;
         p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
         p.companyPaid = Math.round((Number(p.companyPaid) || 0) + drawCash);
         p.materialsPaid = Math.round((Number(p.materialsPaid) || 0) + (run.materials || 0));
-        if (finDue > 0) { walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
+        if (finDue > 0) { if (!p.ownerPays) walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
+        if (p.ownerPays) recordJournal(S, `${company ? company.name : 'Your company'}: this month's build instalment, ${Math.round(drawCash + finCash).toLocaleString('en-US')}, paid from the company account, not your cash.`, 'career');
       } else {
         p.stalled = { month: p.monthsLeft, amountDue: drawCash, reason: run.msg, code: run.reason, shortfall: run.shortfall || 0 };
       }
@@ -920,12 +936,14 @@ export function advancePropertyDevelopment(S) {
     }
     if (p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal && p.softTotal > 0 && !p.softPaid) {
       const softCash = Math.round(p.softTotal * r);
-      if (S.money.cash >= softCash) {
-        walletMove(S, -softCash, `${p.name || 'The build'}: soft costs at handover`, 'housing');
+      const softCo = p.ownerPays ? companyById(S, p.companyId) : null;
+      if (p.ownerPays ? (softCo && accountBalance(softCo) >= softCash) : S.money.cash >= softCash) {
+        if (softCo) { ensureConstruction(S, softCo).treasury.balance = accountBalance(softCo) - softCash; recordJournal(S, `${softCo.name}: soft costs at handover, ${softCash.toLocaleString('en-US')}, paid from the company account, not your cash.`, 'career'); }
+        else walletMove(S, -softCash, `${p.name || 'The build'}: soft costs at handover`, 'housing');
         p.cashOut = (p.cashOut || 0) + softCash;
         p.softPaid = true; p.stalled = null;
       } else {
-        p.stalled = { month: 0, amountDue: softCash, shortfall: Math.round(softCash - S.money.cash), reason: `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
+        p.stalled = { month: 0, amountDue: softCash, shortfall: Math.round(softCash - (p.ownerPays && softCo ? accountBalance(softCo) : S.money.cash)), reason: p.ownerPays ? `Built, but the soft costs of ${softCash.toLocaleString('en-US')} are due before hand-over and the company account holds ${(softCo ? accountBalance(softCo) : 0).toLocaleString('en-US')}. Move money in; nothing was taken.` : `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
         continue;
       }
     }

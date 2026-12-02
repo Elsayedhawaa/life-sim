@@ -506,7 +506,7 @@ export function projectBlocker(S, b, plot) {
 
 /* One month of a company-run build: the developer's instalment lands in the company account, then the company pays
    that month's materials out of it. A short account stops the build with the reason and the amount. */
-export function payContractMonth(S, project, amount) {
+export function payContractMonth(S, project, amount, opts = {}) {
   const b = companyById(S, project.companyId);
   if (!b || b.dead) return { ok: false, reason: 'company', msg: 'The company that took this project is gone.' };
   const c = ensureConstruction(S, b);
@@ -526,6 +526,22 @@ export function payContractMonth(S, project, amount) {
      figure is already in the company's own money: no currency conversion here */
   const due = Math.round(Number(mats.perMonth) || 0);
   const incoming = Math.round(Number(amount) || 0);
+  /* v527 — A COMPANY-OWNED PLOT. The company is both the developer and the builder, so the instalment (and any finance
+     interest due with it) leaves its own account and nothing comes in; the materials are part of that instalment and are
+     not charged a second time. A short account stops the month in words, before anything moves. */
+  if (opts.ownerPays) {
+    const extra = Math.round(Number(opts.extra) || 0);
+    const need = incoming + extra;
+    if (accountBalance(b) < need) {
+      return { ok: false, reason: 'account', shortfall: need - accountBalance(b), msg: `This month's instalment costs ${formatMoney(need, book)} and the ${b.name} account holds ${formatMoney(accountBalance(b), book)}. Move money in; nothing was taken and the build waits.` };
+    }
+    const nowO = S.year * 12 + S.month;
+    c.treasury.balance = accountBalance(b) - need;
+    c.treasury.materialsPaid = Math.round((Number(c.treasury.materialsPaid) || 0) + due);
+    addMonthTotal(c.treasury, 'materialsThisMonth', nowO, due);
+    c.log = [{ year: S.year, month: S.month, text: `Paid this month's build instalment of ${formatMoney(need, book)} from the company account (${formatMoney(due, book)} of it is materials from ${mats.supplierLabel}).` }].concat(c.log || []).slice(0, 40);
+    return { ok: true, banked: 0, materials: due, supplier: mats.supplierLabel, paidFromAccount: need };
+  }
   if (accountBalance(b) + incoming < due) {
     const shortfall = due - (accountBalance(b) + incoming);
     return { ok: false, reason: 'materials', msg: `${b.name} cannot pay ${formatMoney(due, book)} for this month's materials: the account holds ${formatMoney(accountBalance(b), book)} and this month's instalment is ${formatMoney(incoming, book)}, ${formatMoney(shortfall, book)} short. Move money in, or switch to a cheaper supplier.`, shortfall };

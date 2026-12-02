@@ -604,6 +604,11 @@ function landCard(S, biz) {
        The land-plus-build split, the kinds that cannot be priced and the smaller plot that fits all live in one tap. */
     const held = accountBalance(biz);
     const funds = held + Math.round(Number(S.money.cash) || 0);
+    /* v527 — whose money builds this plot: the account that owns the plot pays for the build. A plot the company bought is
+       built from the company account alone; a plot you bought as a developer is built from your own cash, paid to the
+       company as its contractor. The Build buttons judge the money that will actually leave. */
+    const ownPlot = p.ownerCompanyId === biz.id;
+    const payerMoney = ownPlot ? held : Math.round(Number(S.money.cash) || 0);
     const notes = [];
     const blocked = [];
     /* The row has to fit one line at 390 with the Build button beside it, so the figure is compact there ("44.55M EGP")
@@ -628,8 +633,10 @@ function landCard(S, biz) {
       const dcSm = (k.id === 'supermarket' || k.id === 'mall') ? null : siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
       const devSoft = dcSm && dcSm.marginPct != null ? (dcSm.softTotal || 0) : 0;
       const devFin = dcSm && dcSm.marginPct != null ? (dcSm.financeTotal || 0) : 0;
-      const total = build + (Number(p.landCost) || 0) + devSoft + devFin;
-      const short = total - held;
+      const allIn = build + (Number(p.landCost) || 0) + devSoft + devFin;
+      /* the plot is already bought, so what the build still takes is the build, the soft costs and the finance */
+      const total = build + devSoft + devFin;
+      const short = total - payerMoney;
       const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
       /* One line a kind in the tap: the kind, its margin and the total, which is the number a player acts on. The
          land-plus-build split, the per-sqm arithmetic and the sources are one tap deeper, inside the line. */
@@ -657,7 +664,7 @@ function landCard(S, biz) {
         : '';
       lines.push(`<details class="why" style="border-bottom:1px solid #EDE7DA">
         <summary style="padding:4px 0"><span style="display:flex;justify-content:space-between;gap:8px"><span>${esc(rowLabel(k))} · ${marginCell}</span><span class="mono">${esc(rowMoney(total))}${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span></span></summary>
-        <p class="muted">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build${devSoft + devFin > 0 ? ` + ${esc(money(S, biz, devSoft))} soft costs at hand-over + ${esc(money(S, biz, devFin))} finance interest over the build = ${esc(money(S, biz, total))} paid in all. Margin at start-year prices. Prices rise with the years a build takes, so a finished building can sell for more.` : ''}${smaller ? ` · ${esc(smaller.text)}` : ''}</p>
+        <p class="muted">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build${devSoft + devFin > 0 ? ` + ${esc(money(S, biz, devSoft))} soft costs at hand-over + ${esc(money(S, biz, devFin))} finance interest over the build = ${esc(money(S, biz, allIn))} paid in all. Margin at start-year prices. Prices rise with the years a build takes, so a finished building can sell for more.` : ''}${smaller ? ` · ${esc(smaller.text)}` : ''}</p>
         ${arithmetic}
         ${components}
       </details>`);
@@ -668,17 +675,20 @@ function landCard(S, biz) {
     }).join('');
     const unbuildable = blocked.length ? `<p class="muted" style="font-size:11px">${blocked.length} kind${blocked.length === 1 ? '' : 's'} cannot be priced here · see why below</p>` : '';
     /* Only in the dead state: four rows that say "short" with a dead button need the next move on the face of the card. */
-    const emptyNote = held <= 0 ? `<p class="muted" style="font-size:11px">The company holds 0. Move money in from your own cash, under the company card above, and the kinds it can pay for come alive.</p>` : '';
+    const emptyNote = ownPlot && held <= 0 ? `<p class="muted" style="font-size:11px">The company holds 0. Move money in from your own cash, under the company card above, and the kinds it can pay for come alive.</p>` : '';
     const kindReasons = `<details class="why"><summary>What each kind makes here, and what cannot be priced</summary>
       ${lines.join('')}
       ${blockedLines.length ? `<p class="muted" style="margin-top:6px;font-size:11px;font-weight:800;letter-spacing:0.08em;color:#7D7569">WHAT CANNOT BE PRICED HERE</p>
       ${blockedLines.map(b => `<p class="muted" style="margin:2px 0"><strong>${esc(b.label)}</strong>: ${esc(b.text)}</p>`).join('')}` : ''}
-      ${held <= 0 ? `<p class="muted">The company account is empty, so nothing can be built from it. Move money in from your own cash under the company card above, then the kinds it can pay for come alive.</p>` : ''}
-      ${held > 0 && held < (funds) ? `<p class="muted">The company holds ${esc(money(S, biz, held))} and you hold ${esc(money(S, biz, funds - held))} outside it. Moving money in makes the bigger kinds reachable.</p>` : ''}
+      ${ownPlot && held <= 0 ? `<p class="muted">The company account is empty, so nothing can be built from it. Move money in from your own cash under the company card above, then the kinds it can pay for come alive.</p>` : ''}
+      ${ownPlot && held > 0 && held < (funds) ? `<p class="muted">The company holds ${esc(money(S, biz, held))} and you hold ${esc(money(S, biz, funds - held))} outside it. Moving money in makes the bigger kinds reachable.</p>` : ''}
     </details>`;
     return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
       <div><strong>${esc(district || cityLabel(p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} ${Number(p.floors) === 1 ? 'floor' : 'floors'}, the plot's own limit</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
       ${district ? districtFactsHtml(S, district, p.sizeSqm, 'plot-' + p.id) : ''}
+      <p class="muted" style="margin:2px 0" data-build-payer="${ownPlot ? 'company' : 'player'}">${ownPlot
+        ? `The build is paid from the company account, which holds <strong>${esc(money(S, biz, held))}</strong>: the 10% on start, then each month. Your own cash is not touched.`
+        : `You bought this plot yourself as a developer, so the build is paid from your own cash, into the company as its contractor.`} The figure on each Build is what is still to pay on the build, the land is already bought.</p>
       <div style="margin-top:4px">${kinds}${emptyNote}${unbuildable}${kindReasons}</div>
     </div>`;
   }).join('');
