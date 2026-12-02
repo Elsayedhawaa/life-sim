@@ -95,7 +95,7 @@ export function supermarketCoverage(biz) {
 /* The one line the card puts under the run-it line. Numbers, never adjectives. */
 export function supermarketCoverageLine(cov) {
   if (!cov) return '';
-  const parts = [`tills ${cov.tillsOpen} of ${cov.tillsNeeded} open`];
+  const parts = [`${cov.shortByRole.length ? 'Understaffed: ' : ''}tills ${cov.tillsOpen} of ${cov.tillsNeeded} open`];
   const shortCashiers = (cov.shortByRole.find(x => x.role === 'cashier') || {}).short || 0;
   if (shortCashiers > 0) parts.push(`short ${shortCashiers} cashier${shortCashiers === 1 ? '' : 's'}`);
   if (cov.shutDepartments > 0) parts.push(`${cov.shutDepartments} department${cov.shutDepartments === 1 ? '' : 's'} shut`);

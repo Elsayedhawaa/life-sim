@@ -51,6 +51,8 @@ import{employeePerson,tickEmployeeChoice}from './businessPeople.js';
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
+import { sourcedWage } from '../data/supermarketWages.js';
+import { wageFactor } from '../data/economy.js';
 import { eraSalary, noticeAndSeveranceFor, convertCurrency } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
@@ -221,6 +223,10 @@ export function monthlyMidSalary(S, countryId) {
 }
 
 export function roleWageLocal(S, role, countryId) {
+  /* an Egyptian supermarket role with a dated posting is paid that posting, moved to the year played on the same wage
+     index as everything else; every other role keeps the calibrated factor below */
+  const sw = (countryId || S.country) === 'egy' ? sourcedWage(role) : null;
+  if (sw) return Math.round(sw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026));
   const base = monthlyMidSalary(S, countryId);
   return Math.max(1, Math.round(base * roleWageFactor(role)));
 }

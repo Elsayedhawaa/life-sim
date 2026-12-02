@@ -11,6 +11,7 @@
    The wage bill is not charged on top of the trading profit: the operator's margin is after wages (see
    supermarketStaff.js), so wages are shown beside the staffing line as information and are never subtracted twice. */
 
+import { refusedWage } from '../data/supermarketWages.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary } from './businessStaff.js';
 import { seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
@@ -76,6 +77,7 @@ export function hireSupermarketStaff(S, unit, roleId) {
   const cov = supermarketCoverage(biz);
   const post = cov.posts.find(p => p.role === roleId);
   if (!post) return { ok: false, msg: `This floor does not staff a ${roleId}.` };
+  if ((unit.country || S.country) === 'egy' && refusedWage(roleId)) return { ok: false, msg: refusedWage(roleId) };
   if (post.short <= 0) return { ok: false, msg: `The floor already has all the ${roleId}${post.need === 1 ? '' : 's'} it needs.` };
   const res = hireBusinessEmployee(S, biz, roleId);
   if (!res.ok) return res;

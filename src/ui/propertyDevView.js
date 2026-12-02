@@ -8,6 +8,7 @@ import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } fr
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
+import { sourcedWage, refusedWage } from '../data/supermarketWages.js';
 import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
 import { onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
@@ -33,7 +34,7 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
     if (q) {
       const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + (q.offer.listings || 1) + ' listing' + ((q.offer.listings || 1) === 1 ? '' : 's') + ', asking).';
       if (q.blocker) return head + ' Not offered: ' + q.blocker;
-      if (q.margin) return head + ' Margin ' + q.margin.marginPct + '% on the district street sale of ' + money(S, Math.round(q.margin.salePerSqm)) + ' a m² (asking; soft costs and finance are estimates).';
+      if (q.margin) return head + ' Margin ' + q.margin.marginPct + '% at today\'s prices, on the district street sale of ' + money(S, Math.round(q.margin.salePerSqm)) + ' a m² (asking; soft costs and finance are estimates).';
       return head;
     }
   }
@@ -163,6 +164,16 @@ function ceilingBlock(S, u, biz) {
   return `<p class="muted" style="margin:4px 0">Above 8,000 m² (Carrefour, Hyper One scale): refused. No dated Egyptian store size, turnover or rent per m² was found; the only 2026 figure is the whole hypermarket channel, EGP 60.7 billion in 2025 (Euromonitor, 25 Jun 2026).</p>`;
 }
 
+function wageRowsHtml(S, u, byRole) {
+  const country = u.country || S.country;
+  return Object.keys(byRole).map(role => {
+    const row = byRole[role];
+    const sw = country === 'egy' ? sourcedWage(role) : null;
+    const src = sw ? `<a href="${esc(sw.url)}" target="_blank" rel="noopener">${esc(sw.source)}, ${esc(sw.date)}</a>` : 'calibrated from the country mid salary, not a posting: unsourced';
+    return `<p class="muted" style="margin:1px 0 1px 10px">${esc(role)} · ${row.count} × ${money(S, row.wage)} · ${src}</p>`;
+  }).join('') + (country === 'egy' ? `<p class="muted" style="margin:1px 0 1px 10px">butcher · refused: ${esc(refusedWage('butcher'))}</p>` : '');
+}
+
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
@@ -182,7 +193,7 @@ function supermarketRunBlock(S, u, biz) {
     const row = byRole[role];
     return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">
       <span>${esc(role)} · ${row.count} on the rota · ${money(S, row.wage).replace(/\s+[A-Z]{3}$/, '')}/mo</span>
-      <button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-fire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">Let one go</button>
+      <span style="white-space:nowrap;flex:none"><button class="btn btn-sm" aria-label="One fewer ${esc(role)}" data-action="dev-fire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">-</button> <strong>${row.count}</strong> <button class="btn btn-sm" aria-label="One more ${esc(role)}" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">+</button></span>
     </div>`;
   }).join('');
   /* The gear, one line a kind on the face and the detail here: condition, what is working, and the service button at the
@@ -208,22 +219,34 @@ function supermarketRunBlock(S, u, biz) {
       ${replaceRow}
     </div>`;
   }).join('');
-  const hires = cov.posts.filter(p => p.short > 0).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country))}/mo</button>`).join('');
+  const hires = cov.posts.filter(p => p.short > 0 && !((u.country || S.country) === 'egy' && refusedWage(p.role))).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country))}/mo</button>`).join('');
   /* What to do next comes first, and the fix is the button itself: a short rota opens on the hire, a full one opens on
      the rota. Every gate says what it wants beside what the floor has. */
-  const shortTotal = cov.posts.reduce((n, p) => n + p.short, 0);
+  const isRefused = r => (u.country || S.country) === 'egy' && !!refusedWage(r);
+  const refusedShort = cov.posts.filter(p => p.short > 0 && isRefused(p.role)).reduce((n, p) => n + p.short, 0);
+  const shortTotal = cov.posts.filter(p => !isRefused(p.role)).reduce((n, p) => n + p.short, 0);
   const extra = Math.max(0, cov.staffHave - cov.staffNeeded);
   const next = shortTotal > 0
     ? `<p style="margin:2px 0"><strong>Next: hire ${shortTotal} more ${shortTotal === 1 ? 'person' : 'people'}.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}.</p>`
     : extra > 0
       ? `<p style="margin:2px 0"><strong>Next: let ${extra} go.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, so the wages of ${extra} ${extra === 1 ? 'person' : 'people'} are paid for nothing. Use Let one go below.</p>`
-      : `<p style="margin:2px 0"><strong>Next: nothing to hire.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, so the floor trades its whole day.</p>`;
+      : `<p style="margin:2px 0"><strong>Next: nothing more to hire.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, ${refusedShort > 0 ? 'so every post that can be filled is filled.' : 'so the floor trades its whole day.'}</p>`;
   return `<div style="padding:0 0 6px">
     <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
     ${next}
+    ${refusedShort > 0 ? `<p class="muted" style="margin:2px 0">${refusedShort} butcher post${refusedShort === 1 ? '' : 's'} stay empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>` : ''}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
+    <details class="why"><summary class="muted">What the run costs and how short staff cuts sales</summary>
+      <p class="muted" style="margin:2px 0"><strong>Staff</strong> ${money(S, wages)} a month, one wage per role from a dated posting, moved from the posting's 2026 money to the year played on the game's wage index:</p>
+      ${wageRowsHtml(S, u, byRole)}
+      <p class="muted" style="margin:2px 0"><strong>Rent given up</strong> ${money(S, unitRentNow(S, u))} a month, what the floor would earn let.</p>
+      <p class="muted" style="margin:2px 0"><strong>Utilities</strong> no sourced figure for an Egyptian supermarket's power and water bill, so none is charged or shown. The sourced ${(SUPERMARKET_TRADING.preRentOperatingMargin * 100).toFixed(2)}% operating margin is an operator's margin after its running costs, which I take to include utilities; the source does not itemise them.</p>
+      <p class="muted" style="margin:2px 0"><strong>Spoilage</strong> is its own line below where a figure is sourced; where it is not, it is refused there by name.</p>
+      <p class="muted" style="margin:2px 0">Wages sit inside that operating margin (the operator's adjusted EBITDA is after wages), so they are shown, not charged twice; only wages above the margin come off your profit.</p>
+      <p class="muted" style="margin:2px 0"><strong>Short staff.</strong> A shift is one person per post. A till with no cashier is shut. A department with half its people trades half the day. Takings follow the average of the share of departments staffed and the share of tills open, now ${Math.round(cov.tradingShare * 100)}%, and the margin is cut by that share.</p>
+    </details>
     ${onlineBlock(S, u, biz)}
     ${adsBlock(S, u, biz)}
     ${scoBlock(S, u, biz)}
