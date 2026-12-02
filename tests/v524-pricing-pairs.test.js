@@ -31,3 +31,10 @@ test('v524: a district with an ordinary land row is still priced', () => {
   assert.equal(apartmentsAllowed('Fifth Settlement').allowed, true);
   assert.ok(marginForDistrict('Heliopolis', 8) != null);
 });
+
+test('v524: Miami is refused by name: its Jadida row sits with the villa street and the other is a single large block', () => {
+  assert.equal(pairableLandRow('Miami'), null);
+  assert.equal(marginForDistrict('Miami', 5), null);
+  assert.equal(apartmentsAllowed('Miami').allowed, false);
+  assert.match(apartmentsAllowed('Miami').reason, /no ordinary street land listing/);
+});

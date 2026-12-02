@@ -1468,7 +1468,7 @@ export function bestLandRow(name) {
 /* v524 - the land a district's sale can honestly be paired with. A row whose own note says it is a fringe listing or
    not a district price is shown on the plot screen as what it is, but it is never the land under a district sale price:
    pairing Smouha's 4,500 fringe row with the 45,200 flats ask printed 52.9%, two markets added together. */
-export const DISOWNED_LAND = /not ordinary|not a district price/i;
+export const DISOWNED_LAND = /not ordinary|not a district price|villa street|partnership/i;
 export function pairableLandRow(name) {
   const rows = landRowsForDistrict(name).filter(r => r.use === 'residential' && !DISOWNED_LAND.test(String(r.note || '')));
   if (!rows.length) return null;
