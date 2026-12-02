@@ -3,7 +3,7 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
+import { getMarket, cityForDistrict, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow } from '../data/egyptDevelopmentCosts.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
@@ -155,7 +155,17 @@ export function siteFigures(plot, market, kindId = 'apartments') {
      money already spent. A plot held three years must not build at three-year-old prices. */
   const era = (market && market.era) || plot?.era || 2026;
   const land = district ? landFor(district, country, era) : null;
-  const sale = district ? saleForDistrict(district, country, era) : null;
+  /* v498 EACH USE ON ITS OWN SALE. Flats are valued on the district's published street asks; offices on the city's
+     office sale; shops and supermarkets on the city's shop sale. One sale price for every use is what made offices and
+     shops print the flat margin on the same plot. */
+  /* the city a district sits in, so an office or a shop is valued on its own city's sale figures */
+  const cityMarket = district ? (getMarket(country, era, cityForDistrict(district, country, era)) || market) : market;
+  const saleForKind = (id) => {
+    if (id === 'offices') return cityMarket && cityMarket.officeSalePerSqm != null ? { perSqm: cityMarket.officeSalePerSqm, basis: 'city office sale', source: cityMarket.officeSource || cityMarket.source || 'city office sale figure' } : null;
+    if (id === 'shops' || id === 'supermarket' || id === 'mall') return cityMarket && cityMarket.shopSalePerSqm != null ? { perSqm: cityMarket.shopSalePerSqm, basis: 'city shop sale', source: cityMarket.shopSource || cityMarket.source || 'city shop sale figure' } : null;
+    return district ? saleForDistrict(district, country, era) : null;
+  };
+  const sale = saleForKind(kindId);
   const build = buildKindCost(district, kindId, country, era);
   /* the land is what this plot was actually bought at, recorded on the plot; a plot with no record falls back to its
      district row, then the city figure. Nothing else is a land price for this site. */
@@ -172,7 +182,9 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     land: land || null,
     buildPerSqm: build ? build.perSqm : null,
     build: build || null,
-    salePerSqm: sale ? sale.perSqm : (market ? market.newBuildPricePerSqm : null),
+    /* the residential index is a fallback for flats only; an office or a shop with no sourced sale is refused rather
+       than valued on the flat price */
+    salePerSqm: sale ? sale.perSqm : ((kindId === 'apartments' || kindId === 'mixed') && market ? market.newBuildPricePerSqm : null),
     sale: sale || null,
     saleFromDistrict: !!sale
   };
@@ -184,7 +196,7 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
   const fig = siteFigures(plot, market, kindId);
   const n = Number(floors) || Number(plot?.floors) || 0;
   if (fig.landPerPlotSqm == null || fig.buildPerSqm == null || fig.salePerSqm == null || !(n > 0)) {
-    return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? 'no published street sale price' : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
+    return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? (kindId === 'offices' ? 'no sourced office sale price for this city' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'no sourced shop sale price for this city' : 'no published street sale price for flats') : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
   }
   const landPerBuildable = fig.landPerPlotSqm / n;
   const revenuePerGross = fig.salePerSqm * MARGIN_ASSUMPTIONS.netToGross;

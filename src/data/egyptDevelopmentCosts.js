@@ -1377,8 +1377,11 @@ export function buildCostForGrade(grade) {
 
 /* What one building earns and costs, per gross sqm, at a district, a grade and a floor count. The caller multiplies by
    plot sqm times floors. Returns null when the district has no sourced sale price or no sourced land price. */
-export function marginForDistrict(name, floors, grade = 'mid') {
-  const sale = ordinarySaleFor(name);
+export function marginForDistrict(name, floors, grade = 'mid', salePerSqm = null) {
+  /* v498 — the sale side belongs to the use being priced: flats read the district's street asks, offices and shops read
+     the city's own office and shop sale prices. Passing salePerSqm lets a caller price a non-residential use on its own
+     market instead of on the flat price. */
+  const sale = Number(salePerSqm) > 0 ? { perSqm: Number(salePerSqm), basis: 'use sale', source: 'the use\'s own city sale figure', date: null } : ordinarySaleFor(name);
   const build = buildCostForGrade(grade);
   const land = bestLandRow(name);
   const n = Number(floors);
