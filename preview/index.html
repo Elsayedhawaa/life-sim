@@ -16,10 +16,10 @@
     var K=P+'world_life_2_save_v1';
     try{if(!g.call(window.localStorage,K)||/[?&]reset/.test(location.search)){var x=new XMLHttpRequest();x.open('GET','preview/seed.json?'+Date.now(),false);x.send();if(x.status===200){window.__demoSeeded=true;s.call(window.localStorage,K,x.responseText);}}}catch(e){}
     window.addEventListener('load',function(){var n=0,t=setInterval(function(){n++;var q=function(re){return Array.prototype.find.call(document.querySelectorAll('button,[data-action]'),function(e){return e.offsetParent&&re.test(e.textContent);});},w=document.querySelector('[data-action="switch-tab"][data-tab="work"]');if(w&&!window.__s1){w.click();window.__s1=1;return;}var e=q(/Enterprises \(/);if(e&&!window.__s2){e.click();window.__s2=1;return;}var m=q(/^\s*My business\s*$/);if(m&&!window.__s3){m.click();window.__s3=1;}if(window.__s3||n>40)clearInterval(t);},400);});
-    window.addEventListener('DOMContentLoaded',function(){var b=document.createElement('div');b.textContent='PREVIEW 718a51b1: DEMO DATA, separate save, not the live game';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#b42318;color:#fff;font:600 11px sans-serif;text-align:center;padding:2px;pointer-events:none';document.body.appendChild(b);});
+    window.addEventListener('DOMContentLoaded',function(){var b=document.createElement('div');b.textContent='PREVIEW 23f127e4: DEMO DATA, separate save, not the live game';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#b42318;color:#fff;font:600 11px sans-serif;text-align:center;padding:2px;pointer-events:none';document.body.appendChild(b);});
   })();
   </script>
-  <link rel="stylesheet" href="preview/main.css?v=mx6qpbjj">
+  <link rel="stylesheet" href="preview/main.css?v=mx6qxznl">
 </head>
 <body>
   <div id="toast-mount" aria-live="polite"></div>
@@ -43,6 +43,6 @@
   </script>
   <!-- Bundled classic script (built by scripts/build.mjs from src/).
        Loads over file:// — double-click index.html, no server needed. -->
-  <script src="preview/bundle.js?v=mx6qpbjj"></script>
+  <script src="preview/bundle.js?v=mx6qxznl"></script>
 </body>
 </html>
