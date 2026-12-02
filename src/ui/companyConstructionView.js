@@ -18,7 +18,7 @@ import {
   ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
-import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, siteMargin } from '../systems/propertyDev.js';
+import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, siteMargin, supermarketValuation, mixSeedFor } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { moraleWord, skillWord } from '../systems/businessRoles.js';
 import { getMarket, saleForDistrict, shopRentFor } from '../data/propertyMarket.js';
@@ -613,19 +613,20 @@ function landCard(S, biz) {
          land-plus-build split, the per-sqm arithmetic and the sources are one tap deeper, inside the line. */
       const sm = siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
       const costRow = buildKindCost(district, k.id, S.country || 'egy', S.year);
-      /* a supermarket is a rent asset: its foot reads the yield on what it costs, not a sale margin */
-      const shopRentRow = k.id === 'supermarket' ? shopRentFor(p.district || p.city || '', S.country || 'egy', S.year) : null;
-      const supermarketYield = k.id === 'supermarket' && shopRentRow && sm.buildPerSqm != null && sm.landPerBuildable != null
-        ? Math.round(((shopRentRow.perSqmMonth * 12) / (sm.buildPerSqm + sm.landPerBuildable)) * 1000) / 10
+      /* v498 — a supermarket is a rent asset, and its foot reads the yield the finished building will actually earn:
+         the same plan, the same units, the same rents and the same sale prices the hand-over will carry. */
+      const superVal = k.id === 'supermarket'
+        ? supermarketValuation({ district: p.district || null, city: p.city || p.cityId || S.city, sizeSqm: p.sizeSqm, floors: p.floors, country: S.country || 'egy', era: 2026, year: S.year, landCost: Number(p.landCost) || null, mixSeed: mixSeedFor(S, p.id, (dev.projects || []).length) })
         : null;
+      const supermarketYield = superVal ? superVal.yieldPct : null;
       const marginCell = k.id === 'supermarket'
         ? (supermarketYield == null ? `<span class="muted">no yield</span>` : `<strong>${supermarketYield}% yield</strong>`)
         : (sm.marginPct == null ? `<span class="muted">no margin</span>` : `<strong>${sm.marginPct}%</strong>`);
       const bandNote = sm.marginPct != null && sm.marginPct > 40
         ? ` Above the framework's own ordinary-street cases (14.4% on a cheap build and 15.7% on a mid build in New Cairo), because the land here is an asking price with a thin listing count: read it as an upper bound, not a target.`
         : '';
-      const arithmetic = k.id === 'supermarket' && supermarketYield != null
-        ? `<p class="muted">Yield ${supermarketYield}%: the rent this floor earns is ${esc(money(S, biz, shopRentRow.perSqmMonth * 12))} a m² a year (${esc(money(S, biz, shopRentRow.perSqmMonth))} a m² a month, ${esc(shopRentRow.source || 'the district retail pair')}) against ${esc(money(S, biz, (sm.buildPerSqm || 0) + (sm.landPerBuildable || 0)))} a m² all-in. A rent asset has to clear 3% a year to pay for itself, so that is the only band applied here; the sale side of a supermarket floor is not how it is judged, because a fitted floor sells below what it cost to fit.</p>`
+      const arithmetic = k.id === 'supermarket' && superVal && supermarketYield != null
+        ? `<p class="muted">Yield ${supermarketYield}%: the building earns ${esc(money(S, biz, superVal.annualRent))} a year (${esc(money(S, biz, superVal.rentMonthly))} a month) with the ground floor trading as the store and the ${superVal.flats} floor${superVal.flats === 1 ? '' : 's'} above let as flats, against ${esc(money(S, biz, superVal.allIn))} all-in (${esc(money(S, biz, superVal.land))} land plus ${esc(money(S, biz, superVal.build))} build). A rent asset has to clear 3% a year to pay for itself and 20% is the top of anything these sources support, so that is the band. ${superVal.saleMarginPct == null ? '' : superVal.saleMarginPct > 40 ? `Selling it would ask ${esc(money(S, biz, superVal.saleValue))} against that cost, ${superVal.saleMarginPct}% over it, which is above anything the sources support, so no sale price is shown.` : `Selling it would ask ${esc(money(S, biz, superVal.saleValue))}, ${superVal.saleMarginPct}% over what it cost.`}</p>`
         : sm.marginPct == null
         ? `<p class="muted">No margin is shown because ${esc(sm.reason)}${sm.base === 'district' ? '' : ` for ${esc(p.city || S.city || 'this city')}`}. The figures here are this plot's own, and the missing piece is named rather than filled with a figure from another base.</p>`
         : `<p class="muted">${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row. Land ${esc(money(S, biz, sm.landPerPlotSqm))} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, over ${sm.floors} floors that is ${esc(money(S, biz, sm.landPerBuildable))} a buildable m². Build ${esc(money(S, biz, sm.buildPerSqm))} a m². Sale ${esc(money(S, biz, sm.salePerSqm))} a m², ${sm.base === 'district' ? "the district's own published street asks" : 'the city new-build index'}. Soft costs ${esc(money(S, biz, sm.soft))} and finance ${esc(money(S, biz, sm.finance))} a m² come off on top, on the framework's assumptions: soft costs are 8% of revenue, finance is 22% a year over 30 months on land plus 60% of build.${bandNote}</p>`;

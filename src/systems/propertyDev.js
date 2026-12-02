@@ -147,17 +147,13 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
      all-in, with its own band, because the sale side of a supermarket floor flips below cost by design and a sale margin
      would refuse every one of them. Band: 3% to 20% gross yield, stated on the card. */
   if (kindId === 'supermarket') {
-    const city = cityName;
-    const rentRow = shopRentFor(districtName || city || '', country, era) || (city ? shopRentFor(city, country, era) : null);
-    const land = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (bestLandRow(districtName)?.low ?? null);
-    const buildRow = buildKindCost(districtName, 'supermarket', country, era);
-    if (!rentRow || land == null || !buildRow) return `No sourced shop rent or build cost for ${where}, so a supermarket cannot be valued there.`;
-    const fl = Math.max(1, Number(floors) || 1);
-    const allIn = buildRow.perSqm + land / fl;
-    const rentYearPerSqm = rentRow.perSqmMonth * 12;
-    const yieldPct = Math.round((rentYearPerSqm / allIn) * 1000) / 10;
-    if (yieldPct < 3) {
-      return `The rent this floor earns is ${Math.round(rentYearPerSqm).toLocaleString('en-US')} a m² a year against ${Math.round(allIn).toLocaleString('en-US')} a m² all-in: a ${yieldPct}% yield, below the 3% floor a rent asset has to clear to pay for itself, so no supermarket is built here.`;
+    /* v498 — judged on the rent the building actually earns, from the same plan that will be built, against what it
+       costs all-in. The band is the one a rent asset lives in here: 3% is the floor where it stops paying for itself,
+       20% is the top of anything the sources support, and either side of it is refused in words with the numbers. */
+    const v = supermarketValuation({ district: districtName, city: cityName, sizeSqm: STANDARD_PLOT.sizeSqm, floors: Number(floors) || 1, country, era, landPerPlotSqm });
+    if (!v || v.yieldPct == null) return `No sourced shop rent or build cost for ${where}, so a supermarket cannot be valued there.`;
+    if (v.yieldPct < 3 || v.yieldPct > 20) {
+      return `The building earns ${Math.round(v.annualRent).toLocaleString('en-US')} a year against ${Math.round(v.allIn).toLocaleString('en-US')} all-in: a ${v.yieldPct}% yield, ${v.yieldPct < 3 ? 'below the 3% floor a rent asset has to clear to pay for itself' : 'above the 20% ceiling a rent asset reaches in this market, so the rent and the cost here are not a pair the sources support'}, so no supermarket is built here.`;
     }
   }
   /* v498 THE 40% CEILING. A margin above 40% is not a good deal, it is a pairing the sources do not support: the sale
@@ -494,33 +490,86 @@ export function planUnits(project, market) {
   return rows.map((x, i) => {
     const sizeSqm = sizes[i];
     const number = x.floor * 100 + x.pos;
+    /* v498 — A SUPERMARKET IS ONE TRADING FLOOR, NOT A STACK OF THEM. Nobody puts a supermarket on the third floor: the
+       ground floor trades and the floors above are flats, which is how a building on a Smouha plot is actually put up.
+       Until this, every floor carried the supermarket label while the rent code priced floors 2 and up on the flat rent,
+       so the card said four supermarket floors and paid for one. One plan, one set of kinds, one set of rents. */
+    const isSuper = project.buildKind === 'supermarket';
+    const unitCommercial = isSuper ? x.floor === 1 : (x.commercial || project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall');
+    const unitKind = (project.buildKind === 'offices') ? 'office'
+      : isSuper ? (x.floor === 1 ? 'supermarket' : 'flat')
+      : ((project.buildKind === 'shops' || project.buildKind === 'mall') ? 'shop' : (x.commercial ? groundKind : 'flat'));
     return {
       number, floor: x.floor, pos: x.pos, corner: x.corner,
-      commercial: x.commercial || project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall' || project.buildKind === 'supermarket',
-      kind: (project.buildKind === 'offices') ? 'office'
-        : (project.buildKind === 'supermarket') ? 'supermarket'
-        : ((project.buildKind === 'shops' || project.buildKind === 'mall') ? 'shop' : (x.commercial ? groundKind : 'flat')),
+      commercial: unitCommercial,
+      kind: unitKind,
       sizeSqm,
-      beds: x.commercial ? null : bedsFor(sizeSqm),
+      beds: unitKind === 'flat' ? bedsFor(sizeSqm) : null,
       /* A ground-floor shop inside a residential build is let and sold at the district's own sourced retail pair. Where
          the district has no retail row of its own the publisher's city pair stands in and the unit says "city pair", so
          a city figure is never passed off as a district one. A district with neither keeps the refusal line. */
       monthlyRent: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeRentPerSqm : market.shopRentPerSqm) * sizeSqm * floorFactor(x.floor))
-        : (x.commercial ? (() => {
+        : (unitCommercial ? (() => {
             const shop = shopRentFor(project.district || project.city || '', project.country || country, project.era || era);
             return shop ? Math.round(shop.perSqmMonth * sizeSqm * floorFactor(x.floor)) : null;
           })() : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor))),
-      shopRentFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
-      shopSaleFallback: x.commercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
+      shopRentFallback: unitCommercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
+      shopSaleFallback: unitCommercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
       salePrice: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeSalePerSqm : market.shopSalePerSqm) * sizeSqm * floorFactor(x.floor))
-        : (x.commercial ? (() => {
+        : (isSuper && x.floor === 1 ? (() => {
+            /* v498 — a supermarket floor's sale follows the rent it actually earns, capitalised at the yield the market
+               itself implies (the city pair's annual rent over its sale price). Pricing it on the city shop ask while
+               crediting the district's higher rent is what printed a sale worth twice what the building cost. */
+            const shop = shopRentFor(project.district || project.city || '', project.country || country, project.era || era);
+            const pair = shopSaleFor(project.city || project.district || '', project.country || country, project.era || era);
+            const capRate = shop && pair && pair.perSqm > 0 ? (shop.perSqmMonth * 12) / pair.perSqm : null;
+            if (!shop || !capRate) return null;
+            return Math.round(((shop.perSqmMonth * 12) / capRate) * sizeSqm * floorFactor(x.floor));
+          })()
+        : (unitCommercial ? (() => {
             const shop = shopSaleFor(project.district || project.city || '', project.country || country, project.era || era);
             return shop ? Math.round(shop.perSqm * sizeSqm * floorFactor(x.floor)) : null;
-          })() : Math.round(((siteFigures(project, market).salePerSqm) ?? market.newBuildPricePerSqm) * sizeSqm * floorFactor(x.floor)))
+          })() : Math.round(((siteFigures(project, market).salePerSqm) ?? market.newBuildPricePerSqm) * sizeSqm * floorFactor(x.floor))))
     };
   });
+}
+
+/* v498 — ONE VALUATION FOR A SUPERMARKET, BEFORE AND AFTER IT IS BUILT. The land card used to price a yield on a
+   per-square-metre hypothetical while the finished card summed the rents of the units it actually planned, so the two
+   read 42% and 15% for the same building. This runs the real plan: the same units, the same kinds, the same rents and
+   the same sale prices startProject will hand over, so the card and the building cannot disagree. */
+export function mixSeedFor(S, plotId, projectCount) {
+  return hash32(String(S.seed) + '|' + String(plotId) + '|' + String(projectCount));
+}
+
+export function supermarketValuation({ district = null, city = null, sizeSqm = 600, floors = 5, country = 'egy', era = 2026, year = null, landPerPlotSqm = null, landCost = null, mixSeed = 1 }) {
+  const cityName = city || cityForDistrict(district, country, era) || null;
+  const market = getMarket(country, era, cityName);
+  if (!market) return null;
+  const buildArea = sizeSqm * floors;
+  const unitSizeSqm = sizeSqm;
+  const unitsPlanned = Math.max(1, Math.floor((buildArea * NET_TO_GROSS) / unitSizeSqm));
+  const stub = { unitsPlanned, floors, unitSizeSqm, buildKind: 'supermarket', district, city: cityName, country, era, mixSeed, buildArea };
+  const units = planUnits(stub, market);
+  /* the plan is priced in the sheet's own year; the card has to read it in the year being played, by the same wage
+     index unitRentNow and unitSaleNow use, or the land card and the finished building are a year apart */
+  const toYear = Number(year) || Number(era) || 2026;
+  const yearFactor = Number(era) && toYear !== Number(era) ? wageFactor(country, toYear) / wageFactor(country, Number(era)) : 1;
+  const rentMonthly = Math.round(units.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0) * yearFactor);
+  const saleValue = Math.round(units.reduce((n, u) => n + (Number(u.salePrice) || 0), 0) * yearFactor);
+  const build = buildCostForKind(district, sizeSqm, floors, 'supermarket', country, era);
+  const land = landCost != null ? Number(landCost) : (Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) * sizeSqm : (landFor(district, country, era)?.perPlotSqm || 0) * sizeSqm);
+  const allIn = (Number(build) || 0) + (Number(land) || 0);
+  const annualRent = rentMonthly * 12;
+  return {
+    units, rentMonthly, annualRent, build: Number(build) || 0, land: Number(land) || 0, allIn,
+    yieldPct: allIn > 0 ? Math.round((annualRent / allIn) * 1000) / 10 : null,
+    saleValue, saleMarginPct: allIn > 0 ? Math.round((saleValue / allIn - 1) * 1000) / 10 : null,
+    tradingFloors: units.filter(u => u.kind === 'supermarket').length,
+    flats: units.filter(u => u.kind === 'flat').length
+  };
 }
 
 /* A project is named for its district plus a development name, the way a block is actually named, and no two

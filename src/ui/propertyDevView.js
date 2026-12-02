@@ -236,7 +236,10 @@ export function renderDevelopSubtabHtml(S) {
     const shops = group.filter(u => u.commercial).length;
     const supermarkets = group.filter(u => u.kind === 'supermarket').length;
     const flats = group.length - shops;
-    const mix = supermarkets ? `${supermarkets} supermarket floor${supermarkets === 1 ? '' : 's'}`
+    /* v498 — a supermarket is one trading floor; the floors above it are flats, and the card says so rather than
+       calling four floors four supermarkets. */
+    const mix = supermarkets && flats ? `${supermarkets} supermarket floor${supermarkets === 1 ? '' : 's'} and ${flats} flat${flats === 1 ? '' : 's'} above`
+      : supermarkets ? `${supermarkets} supermarket floor${supermarkets === 1 ? '' : 's'}`
       : shops && flats ? `${shops} shop${shops === 1 ? '' : 's'} on the ground floor, ${flats} flat${flats === 1 ? '' : 's'} above`
       : shops ? `${shops} commercial unit${shops === 1 ? '' : 's'}` : `${flats} flat${flats === 1 ? '' : 's'}`;
     const district = group[0].district || group[0].city || city;
@@ -300,10 +303,10 @@ export function renderDevelopSubtabHtml(S) {
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>
       </details>
-      <details class="why" style="margin-bottom:8px">
+      ${supermarkets && allIn > 0 && saleTotal / allIn - 1 > 0.4 ? `<p class="muted" style="margin:0 0 8px">No sale price is shown for the supermarket floor: it would ask ${money(S, saleTotal)} against ${money(S, allIn)} all-in, ${Math.round((saleTotal / allIn - 1) * 1000) / 10}% over what it cost, which is above anything the sources support. It is a rent asset here.</p>` : `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Sell the ${vacant.length} vacant · ${money(S, saleTotal)} total</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for ${money(S, saleTotal)}</button>
-      </details>` : `<p class="muted" style="margin:0 0 8px">Everything here is let, so there is nothing vacant to rent or sell.</p>`}
+      </details>`}` : `<p class="muted" style="margin:0 0 8px">Everything here is let, so there is nothing vacant to rent or sell.</p>`}
       <details class="why">
         <summary style="cursor:pointer">All ${group.length} unit${group.length === 1 ? '' : 's'}</summary>
         <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>
