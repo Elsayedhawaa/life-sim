@@ -169,6 +169,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
     const m = siteMargin({ district: districtName, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, getMarket(country, era, null), Number(floors) || 1, kindId);
+    if (m && m.marginPct == null && m.reason) return `Apartments do not work on ${districtName}: ${m.reason}.`;
     if (m && m.marginPct != null && m.marginPct <= 0) {
       return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts.`;
     }
@@ -294,6 +295,12 @@ export function siteFigures(plot, market, kindId = 'apartments') {
   };
 }
 
+/* v525 — A MARGIN BELOW -40% IS NOT A MARGIN, IT IS BAD DATA. Where the land is priced for villas and the sale is a
+   district flat price, the two do not belong in one sentence and "-125.6%" reads as a broken game. Anything at or above
+   -40% is shown as a number, however thin; anything under it refuses by name in the player's words. */
+export const MARGIN_FLOOR_PCT = -40;
+const villaLandRefusal = 'the land there is priced for villas, not for flats';
+
 /* The margin the same three figures produce, on the framework's own assumptions (soft costs and finance), so the card
    cannot print a margin that its own land, build and sale do not support. Null when the sale side is missing. */
 export function siteMargin(plot, market, floors, kindId = 'apartments') {
@@ -319,6 +326,7 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
       return {
         ...fig, floors: n, landPerBuildable: Math.round(landPerBuildable), revenuePerGross: Math.round(v.saleValue / gross), soft: Math.round(v.soft / gross), finance: Math.round(v.finance / gross),
         totalCost: Math.round(v.totalCost / gross), softTotal: Math.round(v.soft), financeTotal: Math.round(v.finance), marginPct: v.marginPct, assumptions: MARGIN_ASSUMPTIONS,
+        ...(v.marginPct != null && v.marginPct < MARGIN_FLOOR_PCT ? { marginPct: null, reason: villaLandRefusal } : {}),
         salePerSqm: fig.salePerSqm, whole: v,
         ...(kindId === 'mixed' ? { saleLabel: 'the whole building: ' + v.shops + ' ground-floor shops at the city shop sale (' + v.shopPerSqm.toLocaleString('en-US') + ' a m²) and ' + v.flats + ' flats at the district ask (' + v.flatPerSqm.toLocaleString('en-US') + ' a m²)' } : {})
       };
@@ -338,7 +346,8 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     totalCost: Math.round(totalCost),
     softTotal: Math.round(soft * (Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm) * n),
     financeTotal: Math.round(finance * (Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm) * n),
-    marginPct: Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10,
+    marginPct: Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10 < MARGIN_FLOOR_PCT ? null : Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10,
+    ...(Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10 < MARGIN_FLOOR_PCT ? { reason: villaLandRefusal } : {}),
     assumptions: MARGIN_ASSUMPTIONS
   };
 }

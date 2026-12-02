@@ -1469,13 +1469,15 @@ export function bestLandRow(name) {
    not a district price is shown on the plot screen as what it is, but it is never the land under a district sale price:
    pairing Smouha's 4,500 fringe row with the 45,200 flats ask printed 52.9%, two markets added together. */
 export const DISOWNED_LAND = /not ordinary|not a district price|villa street|partnership/i;
-/* v525 - a price needs a count behind it. A land row or a sale basis is a district price only where at least this many
-   listings stand behind it; one listing is one plot or one flat, not what the district costs. A row that carries no count
-   at all has nothing to count, so it does not pass either. */
+/* v525 - A DISTRICT PRICE IS A PUBLISHED FIGURE, NOT ONE SELLER'S ASKING. A land row or a sale basis can carry a district
+   price when it is a published district index or asking figure, or a median of at least this many listings. What fails is
+   a single listing, a handful of listings on a fringe or villa street, and a partnership listing; those are disowned by
+   their own notes, and a single listing fails by its count. A row with no count at all is a published district figure,
+   so it passes: the count is what the source publishes, not a condition on being a district. */
 export const MIN_LISTINGS = 3;
 export const listingsOfLand = (r) => Number(r && r.listings) || 0;
 export function pairableLandRow(name) {
-  const rows = landRowsForDistrict(name).filter(r => r.use === 'residential' && !DISOWNED_LAND.test(String(r.note || '')) && listingsOfLand(r) >= MIN_LISTINGS);
+  const rows = landRowsForDistrict(name).filter(r => r.use === 'residential' && !DISOWNED_LAND.test(String(r.note || '')) && listingsOfLand(r) !== 1);
   if (!rows.length) return null;
   return rows.slice().sort((a, b) =>
     (b.listings || 0) - (a.listings || 0) ||
@@ -1538,22 +1540,20 @@ export function buildCostForGrade(grade) {
   return { perSqm: Math.round((g.low + g.high) / 2), low: g.low, high: g.high, basis: g.basis, source: g.source, date: g.date };
 }
 
-/* v525 — ONE RULE FOR A DISTRICT PRICE, IN THE PLAYER'S WORDS. A district price needs at least three listings behind
-   it: one seller's asking figure is not what a district costs, and pairing it with a sale invents a margin. The rule is
-   set by count, never by a note on the row, and the refusal says how many listings stood behind the best price. Null
-   means the district has land that can carry a district price. */
+/* v525 — WHY A DISTRICT HAS NO LAND PRICE, IN THE PLAYER'S WORDS. A published district figure is a price; one seller's
+   single listing is not, and neither is a handful on a fringe or villa street nor a partnership listing. Null means the
+   district has land that can carry a district price. */
 export function landPriceRefusal(name) {
   const rows = landRowsForDistrict(name).filter(r => r.use === 'residential');
   if (!rows.length) return 'there is no land for sale there at all, so there is no district land price';
   if (pairableLandRow(name)) return null;
   const best = Math.max(...rows.map(listingsOfLand));
-  if (best >= MIN_LISTINGS) return 'the plots for sale there are a villa street or a single large block, not ordinary building land';
-  if (best === 0) return 'no count of plots for sale there is published, and a district land price needs at least three listings';
-  return 'no price there has more than ' + (best === 1 ? 'one listing' : 'two listings') + ' behind it, and a district land price needs at least three';
+  if (best > 1) return 'the land for sale there is a handful on a fringe or a villa street, not ordinary building land';
+  return 'every plot for sale there is a single listing, and one seller\'s asking figure is not a district land price';
 }
 
-/* Apartments are refused where the district has no price with three listings behind it, on the land side or the sale
-   side. The reason is a player sentence: it names what is missing and how many listings there were. */
+/* Apartments are refused where the district has no published price, on the land side or the sale side. The reason is a
+   player sentence: it names what is missing. */
 export function apartmentsAllowed(name, maxFloors = 12) {
   const sale = ordinarySaleFor(name);
   const landRows = landRowsForDistrict(name).filter(r => r.use === 'residential');
@@ -1561,12 +1561,7 @@ export function apartmentsAllowed(name, maxFloors = 12) {
   const landRefusal = landPriceRefusal(name);
   if (landRefusal) return { allowed: false, reason: landRefusal };
   if (!sale) return { allowed: false, reason: 'there is no price for flats in this district, so nothing can be worked out against land at ' + Math.round(landPriceOf(pairableLandRow(name))).toLocaleString('en-US') + ' a plot m²' };
-  if ((sale.listings || 0) < MIN_LISTINGS) {
-    const why = (sale.listings || 0) > 0
-      ? 'only ' + (sale.listings === 1 ? 'one flat is' : Number(sale.listings).toLocaleString('en-US') + ' flats are') + ' listed there'
-      : 'no count of flats for sale there is published';
-    return { allowed: false, reason: why + ', and a district price for flats needs at least three listings' };
-  }
+  if ((sale.listings || 0) === 1) return { allowed: false, reason: 'the only flat price there is a single listing, and one seller\'s asking figure is not a district price for flats' };
   return { allowed: true, listings: sale.listings, landListings: listingsOfLand(pairableLandRow(name)) };
 }
 
