@@ -385,7 +385,10 @@ if (typeof document !== 'undefined') document.addEventListener('error', event =>
   if (banner) banner.classList.add('art-unavailable');
 }, true);
 
+import { backupCurrent, getSaveStatus } from './core/saveSafety.js';
+import { initSaveUi, renderSaveNotice } from './ui/saveUi.js';
 let S = loadGameFromStorage();
+let _initSaveUiDone = false;
 /* Recovery: the old build saved a placeholder life (fixed seed 20261118, never advanced) on first visit. Real lives use a random seed, so that exact seed at age 0 is only ever the placeholder: show the setup screen again instead of treating it as the player's life. */
 const PLACEHOLDER_SEED = 20261118;
 const firstSession = !S || (S.seed === PLACEHOLDER_SEED && (S.player?.age ?? 0) === 0);
@@ -625,6 +628,7 @@ function handleActionResult(res) {
   renderApp();
 }
 
+if (typeof document !== 'undefined' && !_initSaveUiDone) { _initSaveUiDone = true; initSaveUi(() => S); }
 if (typeof document !== 'undefined') {
   /* New-life form: typing only updates the in-memory draft and a debounced save (so each keystroke does no storage write and no image rebuild);
      the preview is rebuilt only when country / birth year / family tier really changed. A change event, a hidden page or a refresh flushes the save at once. Mitigation, not a diagnosed fix. */
@@ -2787,6 +2791,8 @@ if (typeof document !== 'undefined') {
       // whole life runs on the seeded RNG from that seed — the only
       // unseeded draw in the game. The seed is stored on the save, so a
       // life is reproducible from its save file.
+      /* v530: whatever is stored is copied aside before a new life can take the key; if it cannot be kept, no new life starts. */
+      if (!backupCurrent(localStorage)) { showToast('Your current life could not be copied aside, so a new life was not started.'); return; }
       const seedDraw = new Uint32Array(1);
       globalThis.crypto.getRandomValues(seedDraw);
       S = createNewLifeState({

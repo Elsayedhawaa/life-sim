@@ -648,6 +648,7 @@ export function renderHudHtml(S, flashKeys) {
               ${macro.generic ? '' : `<span class="hud-pill" style="font-size:0.71rem;background:#FAF4EA;color:#141413">Macro: ${esc(macro.label)}</span>`}
               <button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:0.71rem" data-action="open-appearance-studio">✎ Face &amp; Tailor</button>
               ${/* v2.16 W1, light/dark toggle, in the header so it is on the main page on every tab. */ renderThemeToggleHtml()}
+              <button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:0.71rem" data-save="open">Save &amp; export</button>
             </div>
           </div>
         </div>
@@ -7298,7 +7299,7 @@ export function renderNewLifeModalHtml(defaults = {}) {
           </div>
 
           <div class="nl-nav">
-            ${step > 1 ? `<button type="button" class="btn" data-action="nl-step-back">Back</button>` : `<span style="display:flex;align-items:center;flex-wrap:wrap;gap:8px"><span style="font-size:0.85rem"><strong>Theme:</strong></span>${renderThemeToggleHtml()}</span>`}
+            ${step > 1 ? `<button type="button" class="btn" data-action="nl-step-back">Back</button>` : `<span style="display:flex;align-items:center;flex-wrap:wrap;gap:8px"><span style="font-size:0.85rem"><strong>Theme:</strong></span>${renderThemeToggleHtml()}<button type="button" class="btn btn-sm" data-save="open">Import a saved life</button></span>`}
             ${step < 3
               ? `<button type="button" class="btn btn-primary nl-continue" data-action="nl-step-next">Continue</button>`
               : `<button type="submit" class="btn btn-primary nl-continue">Start This Life</button>`}

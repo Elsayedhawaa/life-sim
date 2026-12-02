@@ -3556,3 +3556,16 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 /* v487: the Next review primary button keeps its dark green look in Dark (it was picking up a pale fill). */
 #app[data-theme="dark"] .biz-next .btn-primary{background:#274f3c;border-color:#274f3c;color:#fff}
 #app[data-theme="dark"] .biz-next .btn-primary:hover:not(:disabled){background:#1f4130;border-color:#1f4130}
+
+/* v530 save notice and Save & export panel */
+#save-notice{position:relative;z-index:10000}
+.save-banner{position:sticky;top:0;padding:10px 12px;font-size:.85rem;line-height:1.35;background:#fff3cd;color:#3a2a00;border-bottom:2px solid #c98a00}
+.save-banner.bad{background:#fde8e4;color:#5a1408;border-bottom-color:#c84b31}
+.save-panel{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+.save-card{background:#fffdf9;color:#141413;border-radius:12px;padding:16px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.save-card h3{margin:0 0 6px}
+.save-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.save-row .btn{white-space:nowrap}
+.save-bad{color:#a12a12}.save-ok{color:#186a47}
+[data-theme="dark"] .save-card{background:#232220;color:#f2efe8}
+[data-theme="dark"] .save-banner{background:#3a1c16;color:#ffd9d0}

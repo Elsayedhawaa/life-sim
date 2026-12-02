@@ -68,7 +68,7 @@ import { buildCommuteScene, buildSettleScene } from '../systems/commute.js';
 import { buildBreakdownScene } from '../systems/carBreakdowns.js';
 import { snapshotMajor, announceMajorChanges, tickCarCrashes, restoreMajorScene } from '../systems/majorLifeEvents.js';
 
-const PERSIST_KEY = 'world_life_2_save_v1';
+import { readSave, writeSave } from './saveSafety.js';
 
 /* A career review or warning is about one job. Once that job is gone it is a no-op that would keep blocking the turn. */
 function careerSnapshotSceneStale(S,scene){
@@ -91,9 +91,7 @@ export function saveGameToStorage(S) {
        no persisted state ever carries a stale copy. Guarded so a mirror
        fault can never break persistence. */
     try { syncPlayerCareerMirror(S); } catch (_) {}
-    if (typeof localStorage !== 'undefined' && S) {
-      localStorage.setItem(PERSIST_KEY, JSON.stringify(S));
-    }
+    if (typeof localStorage !== 'undefined' && S) writeSave(localStorage, S); /* v530: a failed write is recorded and shown, not swallowed */
   } catch (_) {}
 }
 
@@ -211,12 +209,10 @@ function migrateV247Companies(S) {
 }
 
 export function loadGameFromStorage() {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(PERSIST_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.version && parsed.player) {
+  if (typeof localStorage === 'undefined') return null;
+  /* v530: readSave keeps the stored text and says why when a life cannot be opened, instead of returning null silently */
+  return readSave(localStorage, parsed => {
+    {
       ensureExtendedState(parsed);
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
@@ -241,8 +237,7 @@ export function loadGameFromStorage() {
       }
       return parsed;
     }
-  } catch (_) {}
-  return null;
+  });
 }
 
 /* v2.13 Worker 4 — REAL net-worth history, going forward only.
