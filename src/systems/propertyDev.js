@@ -3,12 +3,15 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor } from '../data/propertyMarket.js';
+import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId } from '../data/propertyMarket.js';
 import { nextId, walletMove } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 
 export function ensurePropertyDev(S) {
   if (!S.propertyDev) S.propertyDev = { plots: [], projects: [], units: [] };
+  /* the save keeps the city as a display label; the id is what the market is keyed by, and it is stored beside the
+     label on the save so nothing downstream has to guess */
+  if (!S.propertyDev.cityId && S.city) S.propertyDev.cityId = cityId(S.city);
   return S.propertyDev;
 }
 
@@ -73,7 +76,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} floors`, 'cash', { category: 'housing' });
   if (!paid.ok) return paid;
   const plot = {
-    id: nextId(S, 'plot'), country, era, city: city || null, sizeSqm, floors,
+    id: nextId(S, 'plot'), country, era, city: city || null, cityId: cityId(city), sizeSqm, floors,
     landCost: cost, landPerSqm: landPricePerSqm(market), currency: market.currency,
     boughtYear: S.year, boughtMonth: S.month
   };
@@ -86,12 +89,12 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
   const plot = S.propertyDev.plots.find(p => p.id === plotId);
   if (!plot) return { ok: false, msg: 'Plot not found.' };
   if (S.propertyDev.projects.some(p => p.plotId === plotId && !p.done)) return { ok: false, msg: 'A build is already running on this plot.' };
-  const market = getMarket(plot.country, plot.era, plot.city);
+  const market = getMarket(plot.country, plot.era, plot.cityId || plot.city);
   if (!market) return { ok: false, msg: 'No sourced property figures for this plot.' };
   if (market.buildRefused) return { ok: false, msg: market.buildRefused };
   if (!constructionFor(market)) return { ok: false, msg: 'No construction cost for this city, so the build cannot be priced.' };
   const unitType = UNIT_TYPES.find(u => u.id === unitTypeId) || UNIT_TYPES[0];
-  const unitSizeSqm = unitSizeFor(plot.city, unitType.id, market);
+  const unitSizeSqm = unitSizeFor(plot.cityId || plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
   const total = buildCostTotal(market, plot.sizeSqm, plot.floors);
   const months = buildMonths(plot.floors);
@@ -100,7 +103,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
   const paid = purchase(S, upfront, `Broke ground on an apartment block`, 'cash', { category: 'housing' });
   if (!paid.ok) return paid;
   const project = {
-    id: nextId(S, 'dev'), plotId, country: plot.country, era: plot.era, city: plot.city,
+    id: nextId(S, 'dev'), plotId, country: plot.country, era: plot.era, city: plot.city, cityId: plot.cityId,
     unitTypeId: unitType.id, unitSizeSqm,
     buildArea, buildCostTotal: total, paidSoFar: upfront,
     totalMonths: months, monthsLeft: months, done: false,
@@ -134,10 +137,10 @@ export function advancePropertyDevelopment(S) {
     if (p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal) {
       p.done = true;
       p.doneYear = S.year; p.doneMonth = S.month;
-      const market = getMarket(p.country, p.era, p.city);
+      const market = getMarket(p.country, p.era, p.cityId || p.city);
       for (let i = 0; i < p.unitsPlanned; i++) {
         dev.units.push({
-          id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city,
+          id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
           sizeSqm: p.unitSizeSqm,
           monthlyRent: Math.round(market.referenceUnit.rentPerMonth * (p.unitSizeSqm / market.referenceUnit.sizeSqm)),
           salePrice: Math.round(market.newBuildPricePerSqm * p.unitSizeSqm),

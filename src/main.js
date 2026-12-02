@@ -307,7 +307,9 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
-import { buyPlot, startProject, rentUnit, sellUnit } from './systems/propertyDev.js';
+import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev } from './systems/propertyDev.js';
+import { devQuoteText } from './ui/propertyDevView.js';
+import { getMarket } from './data/propertyMarket.js';
 import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
 import { buyUsedCar } from './systems/usedCars.js';;
 /* v2.15 W2 — career market: headhunter offers, pension opt-out/in,
@@ -625,6 +627,17 @@ if (typeof document !== 'undefined') {
   document.addEventListener('input', (e) => {
     if (syncNewLifeDraft(e.target)) return;
     const el = e.target;
+    /* the plot form: keep what was typed on the save and re-quote the price for it, without a re-render that would
+       take the caret out of the field the player is typing in */
+    if (el && (el.id === 'dev-size' || el.id === 'dev-floors')) {
+      const pd = ensurePropertyDev(S);
+      const size = Number(document.getElementById('dev-size')?.value) || 0;
+      const floors = Number(document.getElementById('dev-floors')?.value) || 0;
+      pd.form = { size, floors };
+      const q = document.getElementById('dev-quote');
+      if (q) q.textContent = devQuoteText(S, getMarket(S.country, S.year, S.city), size, floors);
+      return;
+    }
     if(el?.dataset?.resource){const panel=el.closest('.custom-cloud'),values=['cpu','storage','bandwidth'].map(key=>panel.querySelector('[data-resource='+key+']').value),q=customCloudQuote(Number(panel.dataset.base),...values);panel.querySelector('[data-cloud-quote]').textContent=q?formatMoney(q.monthly,panel.dataset.currency):'Enter valid whole units';return;}
     if (!el || !el.dataset || !el.dataset.filter) return;
     if (el.tagName !== 'INPUT') return;
@@ -2089,6 +2102,7 @@ if (typeof document !== 'undefined') {
     if (action === 'dev-buy-plot') {
       const size = Number(document.getElementById('dev-size')?.value) || 0;
       const floors = Number(document.getElementById('dev-floors')?.value) || 0;
+      ensurePropertyDev(S).form = { size, floors };
       const city = S.city || getCountry(S.country).cities[0];
       handleActionResult(buyPlot(S, { country: S.country, era: S.year, city, sizeSqm: size, floors }));
       return;
