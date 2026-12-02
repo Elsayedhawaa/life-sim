@@ -282,16 +282,16 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? (kindId === 'offices' ? 'no sourced office sale price for this city' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'no sourced shop sale price for this city' : 'no published street sale price for flats') : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
   }
   const landPerBuildable = fig.landPerPlotSqm / n;
-  if (kindId === 'mixed' && fig.district && n >= 2 && (plot?.country || 'egy') === 'egy') {
+  if ((kindId === 'mixed' || kindId === 'apartments') && fig.district && n >= 2 && (plot?.country || 'egy') === 'egy') {
     const plotSqm = Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm;
-    const v = buildingValuation({ district: fig.district, sizeSqm: plotSqm, floors: n, country: 'egy', era: (market && market.era) || plot?.era || 2026, landPerPlotSqm: fig.landPerPlotSqm, buildKind: 'mixed' });
-    if (v && v.shops > 0) {
+    const v = buildingValuation({ district: fig.district, sizeSqm: plotSqm, floors: n, country: 'egy', era: (market && market.era) || plot?.era || 2026, landPerPlotSqm: fig.landPerPlotSqm, buildKind: kindId });
+    if (v && (kindId === 'apartments' || v.shops > 0)) {
       const gross = plotSqm * n;
       return {
         ...fig, floors: n, landPerBuildable: Math.round(landPerBuildable), revenuePerGross: Math.round(v.saleValue / gross), soft: Math.round(v.soft / gross), finance: Math.round(v.finance / gross),
         totalCost: Math.round(v.totalCost / gross), marginPct: v.marginPct, assumptions: MARGIN_ASSUMPTIONS,
         salePerSqm: Math.round(v.saleValue / v.netArea), whole: v,
-        saleLabel: 'the whole building: ' + v.shops + ' ground-floor shops at the city shop sale (' + v.shopPerSqm.toLocaleString('en-US') + ' a m²) and ' + v.flats + ' flats at the district ask (' + v.flatPerSqm.toLocaleString('en-US') + ' a m²)'
+        ...(kindId === 'mixed' ? { saleLabel: 'the whole building: ' + v.shops + ' ground-floor shops at the city shop sale (' + v.shopPerSqm.toLocaleString('en-US') + ' a m²) and ' + v.flats + ' flats at the district ask (' + v.flatPerSqm.toLocaleString('en-US') + ' a m²)' } : {})
       };
     }
   }
