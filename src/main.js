@@ -307,6 +307,7 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
+import { buyPlot, startProject, rentUnit, sellUnit } from './systems/propertyDev.js';
 import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
 import { buyUsedCar } from './systems/usedCars.js';;
 /* v2.15 W2 — career market: headhunter offers, pension opt-out/in,
@@ -2085,6 +2086,25 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'dev-buy-plot') {
+      const size = Number(document.getElementById('dev-size')?.value) || 0;
+      const floors = Number(document.getElementById('dev-floors')?.value) || 0;
+      const city = S.city || getCountry(S.country).cities[0];
+      handleActionResult(buyPlot(S, { country: S.country, era: S.year, city, sizeSqm: size, floors }));
+      return;
+    }
+    if (action === 'dev-start') {
+      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment' }));
+      return;
+    }
+    if (action === 'dev-rent') {
+      handleActionResult(rentUnit(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'dev-sell') {
+      handleActionResult(sellUnit(S, btn.dataset.id));
+      return;
+    }
     if (action === 'start-land-build') {
       handleActionResult(startCustomConstructionOnLand(S, btn.dataset.lid, btn.dataset.ptype || 'villa', 'super_lux'));
       return;

@@ -1,0 +1,170 @@
+// w492: the Phase A slice. Buy a plot in Alexandria, build one apartment block on a month timeline with staged
+// payments, and get units with a size, rent and sale price that can be rented out or sold. Sourced figures only.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { getMarket } from '../src/data/propertyMarket.js';
+import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary } from '../src/systems/propertyDev.js';
+import { unitSizeFor, constructionFor } from '../src/data/propertyMarket.js';
+const egy = getMarket('egy', 2026, 'alexandria');
+assert.equal(landPricePerSqm(egy), 5000, 'Alexandria land is the sourced median of the plot listings');
+assert.equal(landPricePerSqm(getMarket('egy', 2026, 'cairo')), 25000, 'Cairo uses the sourced land figure');
+assert.equal(plotPrice(egy, 600, 5), 5000 * 600 * 5, 'plot price is land per sqm x size x floors');
+assert.equal(buildMonths(5), 11, 'six months plus one per floor');
+function fresh(country = 'egy') {
+  const S = createNewLifeState({ country, seed: 5 }); ensureExtendedState(S);
+  S.year = 2026; S.month = 3; S.player.age = 30; S.money.cash = 1e10; return S;
+}
+const S = fresh();
+const bought = buyPlot(S, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
+assert.ok(bought.ok, bought.msg);
+assert.equal(S.propertyDev.plots.length, 1);
+const started = startProject(S, bought.plot.id, { unitTypeId: 'apartment' });
+assert.ok(started.ok, started.msg);
+const p = S.propertyDev.projects[0];
+assert.equal(p.buildCostTotal, 15000 * 600 * 5, 'build cost is the sourced E£15,000 per sqm x buildable area');
+assert.equal(p.sellableArea, 2460, 'net-to-gross 0.82 of the 3,000 sqm build');
+assert.equal(p.unitsPlanned, 16, '2,460 sellable sqm at the 150 sqm Alexandria unit');
+assert.equal(p.totalMonths, 11);
+let months = 0;
+while (!p.done && months < 30) { advancePropertyDevelopment(S); months++; }
+assert.ok(p.done, 'the build finishes');
+assert.equal(months, 11, 'it takes the stated months');
+assert.equal(S.propertyDev.units.length, 16, 'every unit lands in the portfolio');
+const u = S.propertyDev.units[0];
+assert.equal(u.sizeSqm, 150);
+assert.equal(u.monthlyRent, 22750, 'a 150 sqm unit rents at the Alexandria reference figure');
+assert.equal(u.salePrice, Math.round(egy.newBuildPricePerSqm * 150), 'sale price is the sourced price per sqm x size');
+assert.ok(Math.abs(p.paidSoFar - p.buildCostTotal) < 1e-6, 'the whole build cost is paid by completion');
+assert.ok(rentUnit(S, u.id).ok);
+const beforeRent = S.money.cash;
+advancePropertyDevelopment(S);
+assert.equal(S.money.cash, beforeRent + 22750, 'a rented unit pays its rent each month');
+const saleBefore = S.money.cash;
+assert.ok(sellUnit(S, u.id).ok);
+assert.equal(S.money.cash, saleBefore + u.salePrice, 'selling a unit pays its sale price');
+assert.equal(propertyDevSummary(S).units, 15, 'a sold unit leaves the portfolio');
+/* a plot in a country with no sourced figures cannot be bought */
+const S2 = fresh();
+const noMarket = buyPlot(S2, { country: 'uk', era: 2010, city: 'london', sizeSqm: 400, floors: 4 });
+assert.equal(noMarket.ok, false, 'uk 2010 has no sourced market, so the buy is refused rather than priced');
+/* a market with no land price refuses readably instead of failing on a missing number */
+for (const [country, era, city] of [['ind', 2026, null], ['gbr', 2010, 'london']]) {
+  const Sx = fresh(country);
+  const r = buyPlot(Sx, { country, era, city, sizeSqm: 400, floors: 3 });
+  assert.equal(r.ok, false, country + ' ' + era + ' refuses without a land price');
+  assert.ok(/land/i.test(r.msg), country + ' ' + era + ' explains the land price gap: ' + r.msg);
+  if (country === 'ind') assert.ok(/valuation floor/i.test(r.msg), 'India says why it refuses, not just that it refuses');
+}
+/* the reviewer's case: 1,000 sqm plot, five floors, Alexandria, 27 units at 0.82 */
+{
+  const S4 = fresh();
+  const b4 = buyPlot(S4, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 1000, floors: 5 });
+  assert.ok(b4.ok, b4.msg);
+  assert.ok(startProject(S4, b4.plot.id, { unitTypeId: 'apartment' }).ok);
+  const p4 = S4.propertyDev.projects[0];
+  assert.equal(p4.buildArea, 5000);
+  assert.equal(p4.sellableArea, 4100);
+  assert.equal(p4.unitsPlanned, 27, '5,000 sqm gross at 0.82 gives 27 units of 150 sqm, not 33');
+}
+/* the reviewer's stall case: 40,000,000 cash against a 45,000,000 build */
+{
+  const S5 = fresh();
+  const b5 = buyPlot(S5, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
+  assert.ok(b5.ok, b5.msg);
+  assert.ok(startProject(S5, b5.plot.id, { unitTypeId: 'apartment' }).ok);
+  S5.money.cash = 40000000;
+  let stalledSeen = null;
+  for (let m = 0; m < 20 && !S5.propertyDev.projects[0].done; m++) {
+    advancePropertyDevelopment(S5);
+    const st = S5.propertyDev.projects[0].stalled;
+    if (st && !stalledSeen) stalledSeen = st;
+  }
+  assert.ok(stalledSeen, 'a 40M cash build shows a stall rather than freezing');
+  assert.ok(stalledSeen.amountDue > 0 && stalledSeen.shortfall > 0, 'the stall carries the amount due and the shortfall');
+  assert.ok(!S5.propertyDev.projects[0].done, 'and the build has not silently finished');
+}
+/* a shortfall stalls the build visibly instead of skipping the month in silence */
+const S3 = fresh();
+const b3 = buyPlot(S3, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
+assert.ok(b3.ok, b3.msg);
+assert.ok(startProject(S3, b3.plot.id, { unitTypeId: 'apartment' }).ok);
+S3.money.cash = 0;
+advancePropertyDevelopment(S3);
+const stalled = S3.propertyDev.projects[0];
+assert.ok(stalled.stalled, 'a build with no cash reports a stall');
+assert.ok(stalled.stalled.shortfall > 0, 'the stall says how much is short');
+assert.equal(stalled.monthsLeft, stalled.totalMonths, 'a stalled month does not advance');
+S3.money.cash = 1e9;
+advancePropertyDevelopment(S3);
+assert.equal(stalled.stalled, null, 'paying clears the stall');
+assert.equal(stalled.monthsLeft, stalled.totalMonths - 1, 'and the build moves again');
+/* full build cycles: buy, build, sell every unit, and measure the margin on the money that actually moved */
+function fullCycle(country, city, sizeSqm, floors) {
+  const Sx = fresh(country);
+  const b = buyPlot(Sx, { country, era: 2026, city, sizeSqm, floors });
+  assert.ok(b.ok, country + ' ' + city + ' plot: ' + b.msg);
+  const st = startProject(Sx, b.plot.id, { unitTypeId: 'apartment' });
+  assert.ok(st.ok, country + ' ' + city + ' build: ' + st.msg);
+  const px = Sx.propertyDev.projects[0];
+  let m = 0;
+  while (!px.done && m < 60) { advancePropertyDevelopment(Sx); m++; }
+  assert.ok(px.done, country + ' ' + city + ' finishes');
+  const units = Sx.propertyDev.units;
+  const revenue = units.reduce((n, u) => n + u.salePrice, 0);
+  const spent = b.plot.landCost + px.buildCostTotal;
+  return { units, revenue, spent, marginPct: (revenue - spent) / spent * 100, project: px };
+}
+for (const [country, city, sizeSqm, floors, expectMargin] of [
+  ['egy', 'alexandria', 600, 5, 21.2],
+  ['egy', 'cairo', 600, 5, 35.2],
+  ['jpn', 'tokyo', 500, 4, 19.1]
+]) {
+  const c = fullCycle(country, city, sizeSqm, floors);
+  assert.ok(Math.abs(c.marginPct - expectMargin) < 0.5,
+    country + ' ' + city + ' full-cycle margin ' + c.marginPct.toFixed(1) + '% against the expected ' + expectMargin + '%');
+}
+/* unit sizes: the city's measured size wins, then the country's measured size, and only then the invented default */
+assert.equal(unitSizeFor('tokyo', 'apartment', getMarket('jpn', 2026, 'tokyo')), 75.05, 'Tokyo uses its measured 75.05 sqm unit');
+assert.equal(unitSizeFor(null, 'apartment', getMarket('usa', 2026)), 105.4, 'no city falls to the country measured size, not the invented 120');
+assert.equal(unitSizeFor(null, 'apartment', { countryUnitSizeSqm: 150 }), 150, 'a country-level size beats the default');
+assert.equal(unitSizeFor('nowhere', 'apartment', {}), 120, 'only a market with no measured size falls back to the default');
+{
+  const tok = fullCycle('jpn', 'tokyo', 500, 4);
+  assert.equal(tok.project.unitSizeSqm, 75.05, 'the Tokyo build is measured in Tokyo units');
+  assert.equal(tok.units[0].sizeSqm, 75.05);
+}
+/* construction cost is per city, with the country only a fallback, and no figure at all refuses the build */
+{
+  const noCost = { currency: 'USD', constructionCostPerSqm: null, landPricePerSqm: 100, newBuildPricePerSqm: 1000, referenceUnit: { sizeSqm: 100, rentPerMonth: 100 } };
+  assert.equal(constructionFor(noCost), null, 'no construction figure means none');
+  assert.equal(buildCostTotal(noCost, 100, 2), null, 'and no build cost can be made up');
+  const Sy = fresh('egy');
+  const r = buyPlot(Sy, { country: 'egy', era: 2026, city: 'giza', sizeSqm: 400, floors: 3 });
+  assert.equal(r.ok, false, 'a city with no sourced figures refuses');
+  assert.equal(Sy.propertyDev.plots.length, 0, 'and no plot is bought against a number that is not this market\'s');
+}
+/* the USA refuses: its land, construction and sale price describe different products */
+for (const city of [null, 'new_york']) {
+  const Su = fresh('usa');
+  const r = buyPlot(Su, { country: 'usa', era: 2026, city, sizeSqm: 500, floors: 4 });
+  assert.equal(r.ok, false, 'the USA refuses a build');
+  assert.ok(/same product/i.test(r.msg), 'the USA says the numbers describe different products: ' + r.msg);
+  assert.equal(Su.propertyDev.plots.length, 0, 'and nothing is bought');
+  /* a plot already on the books cannot start a project either: the refusal holds at both doors */
+  Su.propertyDev.plots.push({ id: 'plotx', country: 'usa', era: 2026, city: 'new_york', sizeSqm: 500, floors: 4, landCost: 1, currency: 'USD' });
+  const st = startProject(Su, 'plotx', { unitTypeId: 'apartment' });
+  assert.equal(st.ok, false, 'starting a project in the USA refuses too');
+  assert.ok(/same product/i.test(st.msg), 'with the same reason: ' + st.msg);
+}
+/* an era with no land index refuses: land is never scaled off the house price index */
+{
+  const j99 = getMarket('jpn', 1999, 'tokyo');
+  assert.equal(j99.landPricePerSqm, null, 'Japan 1999 has no land price, because there is no land index');
+  assert.ok(j99.newBuildPricePerSqm > 0, 'while the house index still prices the new build');
+  const Sj = fresh('jpn');
+  Sj.year = 1999;
+  const r = buyPlot(Sj, { country: 'jpn', era: 1999, city: 'tokyo', sizeSqm: 500, floors: 4 });
+  assert.equal(r.ok, false, 'building in Japan 1999 refuses');
+  assert.ok(/land price index/i.test(r.msg), 'and says the land index is what is missing: ' + r.msg);
+}
+console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 16, 'rent', u.monthlyRent, 'sale', u.salePrice);

@@ -1,7 +1,7 @@
 // w491: the property market data. City before country, rent stored per unit and derived per sqm, sourced figures
 // only, and a null market for eras the sheet has no sourced figures for.
 import assert from 'node:assert/strict';
-import { PROPERTY_MARKET, UNIT_TYPES, PROJECT_TYPES, AMENITY_SETS, getMarket, unitRentPerMonth, unitSizeFor, rentPerSqm } from '../src/data/propertyMarket.js';
+import { PROPERTY_MARKET, UNIT_TYPES, PROJECT_TYPES, AMENITY_SETS, getMarket, unitRentPerMonth, unitSizeFor, rentPerSqm, constructionFor, landIndexFor, marketPrices } from '../src/data/propertyMarket.js';
 const egy = getMarket('egy', 2026, 'alexandria');
 assert.equal(egy.newBuildPricePerSqm, 30300, 'Alexandria new-build price per sqm');
 assert.equal(egy.landPricePerSqm, 5000, 'Alexandria land per sqm, median of the plot listings');
@@ -45,10 +45,40 @@ for (const [key, m] of Object.entries(PROPERTY_MARKET)) {
     }
   }
 }
-assert.equal(getMarket('uk', 2010), null, 'no sourced UK 2010 figures, so it stays unwired');
-assert.equal(getMarket('jpn', 1999), null, 'no sourced Japan 1999 figures, so it stays unwired');
+/* years other than the anchor come from the price index, and gaps stay gaps */
+const j99 = getMarket('jpn', 1999, 'tokyo');
+assert.ok(j99 && j99.fromIndex, 'Japan 1999 is priced from the index');
+assert.ok(j99.indexRatio > 0.9 && j99.indexRatio < 1.2, 'Japan 1999 sits near the 2025 basis, not smoothed');
+assert.ok(j99.referenceUnit.rentPerMonth > 0, 'Japan 1999 carries a rent');
+assert.equal(getMarket('egy', 2010), null, 'Egypt has no series, so 2010 is null');
+assert.equal(getMarket('usa', 1960), null, 'USA before 1970 is null');
+assert.equal(getMarket('ind', 2005), null, 'India before 2009 is null');
+assert.equal(getMarket('uk', 2010), null, 'no UK anchor block in the table yet, so UK stays unwired');
 for (const m of Object.values(PROPERTY_MARKET)) for (const c of Object.values(m.cities)) assert.ok(c.source, 'city carries its source');
-/* unit sizes are per city where measured, global default elsewhere */
+/* a market record holds a local price, a dollar price and the rate between them, per year */
+{
+  const mp = marketPrices(egy);
+  assert.equal(mp.currency, 'EGP', 'the currency sits on the market record');
+  assert.equal(mp.localPerSqm, 30300, 'the local price is the new-build figure');
+  assert.equal(mp.usdPerSqm, null, 'no dollar price is filled until a rate is wired');
+  assert.equal(mp.fxLocalPerUsd, null, 'and no rate is invented');
+  assert.equal(marketPrices(getMarket('jpn', 2026, 'tokyo')).currency, 'JPY', 'each market carries its own currency');
+}
+/* construction cost belongs to the place: the city carries its own figure, band and source */
+{
+  const c = constructionFor(egy);
+  assert.equal(c.perSqm, 15000, 'Alexandria carries the construction cost on the city block');
+  assert.equal(c.fromCity, true);
+  assert.ok(c.range && c.range.low < c.range.high, 'the city carries its construction band');
+  assert.ok(/egy_cc/.test(c.source), 'and the sheet row it came from');
+  const tok = constructionFor(getMarket('jpn', 2026, 'tokyo'));
+  assert.equal(tok.perSqm, 391434, 'Tokyo carries its own construction cost');
+  assert.equal(constructionFor({ currency: 'X' }), null, 'a market with no construction figure has none');
+}
+/* no land index exists, so no era but the anchor has a land price */
+assert.equal(landIndexFor('jpn', 1999), null, 'there is no sourced land index to carry land back with');
+/* unit sizes are per city where measured, the country size next, the global default last */
+assert.equal(unitSizeFor(null, 'apartment', getMarket('jpn', 2026, 'tokyo')), 75.05, 'the country measured size carries a build with no city');
 assert.equal(unitSizeFor('tokyo', 'apartment'), 75.05);
 assert.equal(unitSizeFor('new_york', 'apartment'), 105.4);
 assert.equal(unitSizeFor('london', 'apartment'), 96.1);
