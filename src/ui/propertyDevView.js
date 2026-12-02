@@ -3,7 +3,7 @@
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor } from '../data/propertyMarket.js';
-import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths } from '../systems/propertyDev.js';
+import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel } from '../systems/propertyDev.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -37,7 +37,7 @@ export function renderDevelopSubtabHtml(S) {
   if (market && market.buildRefused) {
     buy = `<div class="card"><h3>Build in ${esc(getCountry(S.country).name)}</h3><p class="muted">${esc(market.buildRefused)}</p></div>`;
   } else if (market && land == null) {
-    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">${esc(market.landNote || 'No sourced land price for this city in this year yet, so a project cannot be priced here.')}</p></div>`;
+    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No sourced land price for ${esc(city)} in ${esc(S.year)}, so a project cannot be priced here.${market.landNote ? ' ' + esc(market.landNote) : ''}</p></div>`;
   } else if (market && !construction) {
     buy = `<div class="card"><h3>Build in ${esc(city)}</h3><p class="muted">No construction cost for ${esc(city)} yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.</p></div>`;
   } else if (market) {
@@ -52,7 +52,7 @@ export function renderDevelopSubtabHtml(S) {
         <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm${construction.range ? ` (band ${money(S, construction.range.low)} to ${money(S, construction.range.high)})` : ''}, paid 10% on start and the rest in monthly instalments.</p>
       </div>`;
   } else {
-    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No land price for ${esc(getCountry(S.country).name)} in ${esc(S.year)} yet, so a project cannot be priced here.</p></div>`;
+    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No sourced prices for ${esc(getCountry(S.country).name)} in ${esc(S.year)}, so a project cannot be priced here.</p></div>`;
   }
 
   const plots = dev.plots.filter(p => !dev.projects.some(pr => pr.plotId === p.id));
@@ -68,7 +68,11 @@ export function renderDevelopSubtabHtml(S) {
       const pct = Math.round(((p.totalMonths - p.monthsLeft) / p.totalMonths) * 100);
       const stall = p.stalled ? `<p style="color:var(--warn-ink,#B67D1E)">Stalled: ${esc(p.stalled.reason)}. Amount due ${money(S, p.stalled.amountDue)}, short ${money(S, p.stalled.shortfall)}. The build waits until the cash is there.</p>` : '';
       return `<div style="margin-bottom:10px">
-        <div style="display:flex;justify-content:space-between"><strong>Apartment block, ${esc(p.city || city)}</strong><span>${pct}%</span></div>
+        <div style="display:flex;justify-content:space-between"><strong>${esc(p.name || 'Apartment block, ' + (p.city || city))}</strong><span>${pct}%</span></div>
+        <div style="display:flex;gap:6px;align-items:center;margin:4px 0">
+          <input type="text" id="dev-name-${esc(p.id)}" value="${esc(p.name || '')}" maxlength="60" style="flex:1;min-width:0" aria-label="Project name">
+          <button class="btn btn-sm" data-action="dev-rename-project" data-id="${esc(p.id)}">Rename</button>
+        </div>
         <div class="bar"><span style="width:${pct}%"></span></div>
         <p class="muted">${p.monthsLeft} of ${p.totalMonths} months left. Paid ${money(S, p.paidSoFar)} of ${money(S, p.buildCostTotal)}. ${p.unitsPlanned} units planned from ${esc(p.sellableArea)} m² sellable.</p>
         ${stall}
@@ -76,29 +80,27 @@ export function renderDevelopSubtabHtml(S) {
     }).join('')}</div>` : '';
 
   const units = dev.units.filter(u => !u.sold);
-  /* Identical units are one row with a count: sixteen rows saying 150 m² in alexandria is noise, not information.
-     Rented and vacant units stay separate rows because the buttons differ. */
-  const groups = [];
-  for (const u of units) {
-    const key = [u.sizeSqm, u.city || city, u.monthlyRent, u.salePrice, u.rented ? 'rented' : 'vacant'].join('|');
-    const g = groups.find(x => x.key === key);
-    if (g) g.units.push(u);
-    else groups.push({ key, units: [u], sizeSqm: u.sizeSqm, city: u.city || city, monthlyRent: u.monthlyRent, salePrice: u.salePrice, rented: u.rented });
-  }
-  const unitList = units.length ? `<div class="card"><h3>Your units (${units.length})</h3>
-    <p class="muted">${summary.rented} rented, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price in this city.</p>
-    ${groups.map(g => {
-      const n = g.units.length;
-      const first = g.units[0];
+  const unitLine = u => {
+    const floorText = u.floor === 1 ? 'ground floor' : 'floor ' + (u.floor ?? '—');
+    if (u.commercial) {
+      const kind = u.kind === 'office' ? 'Office' : 'Shop';
       return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span>${n > 1 ? `${n} × ` : ''}${esc(g.sizeSqm)} m² in ${esc(g.city)}${g.rented ? ' · rented' : ''}</span>
-      <span class="muted">${money(S, g.monthlyRent)}/mo · sell ${money(S, g.salePrice)}${n > 1 ? ' each' : ''}</span>
+        <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${esc(u.kind)}: no sourced rent or sale price, so it is not let or sold</span>
+      </div>`;
+    }
+    const status = u.rented ? 'rented' : 'vacant';
+    return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span>Apt ${esc(u.number)} · ${bedLabel(u.sizeSqm)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${status}</span>
+      <span class="muted">${money(S, u.monthlyRent)}/mo · sell ${money(S, u.salePrice)}</span>
       <span style="display:flex;gap:6px">
-        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(first.id)}" ${g.rented ? 'disabled' : ''}>${n > 1 ? 'Rent one' : 'Rent'}</button>
-        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(first.id)}">${n > 1 ? 'Sell one' : 'Sell'}</button>
+        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented ? 'disabled' : ''}>Rent</button>
+        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}">Sell</button>
       </span>
     </div>`;
-    }).join('')}</div>` : '';
+  };
+  const unitList = units.length ? `<div class="card"><h3>Your units (${units.length})</h3>
+    <p class="muted">${summary.rented} rented, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price in this city.</p>
+    ${[...new Set(units.map(u => u.projectName || ''))].map(pn => (pn ? `<p class="muted" style="margin:8px 0 2px"><strong>${esc(pn)}</strong></p>` : '') + units.filter(u => (u.projectName || '') === pn).map(unitLine).join('')).join('')}</div>` : '';
 
   return `
     <div class="card">

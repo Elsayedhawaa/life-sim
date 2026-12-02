@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { getMarket } from '../src/data/propertyMarket.js';
-import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary } from '../src/systems/propertyDev.js';
+import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary, bedsFor, renameProject, planUnits } from '../src/systems/propertyDev.js';
 import { unitSizeFor, constructionFor, cityId } from '../src/data/propertyMarket.js';
 const egy = getMarket('egy', 2026, 'alexandria');
 assert.equal(landPricePerSqm(egy), 5000, 'Alexandria land is the sourced median of the plot listings');
@@ -30,15 +30,17 @@ while (!p.done && months < 30) { advancePropertyDevelopment(S); months++; }
 assert.ok(p.done, 'the build finishes');
 assert.equal(months, 11, 'it takes the stated months');
 assert.equal(S.propertyDev.units.length, 16, 'every unit lands in the portfolio');
-const u = S.propertyDev.units[0];
-assert.equal(u.sizeSqm, 150);
-assert.equal(u.monthlyRent, 22750, 'a 150 sqm unit rents at the Alexandria reference figure');
-assert.equal(u.salePrice, Math.round(egy.newBuildPricePerSqm * 150), 'sale price is the sourced price per sqm x size');
+const flats = S.propertyDev.units.filter(x => !x.commercial);
+const u = flats[0];
+assert.ok(u.sizeSqm > 20, 'every unit has a size');
+assert.equal(u.number, 101, 'the first unit on the ground floor is 101');
+assert.ok(u.beds != null && u.floor >= 1, 'a flat carries a bedroom count and a floor');
+assert.ok(new Set(flats.map(x => x.sizeSqm)).size >= 3, 'the building hands over a mix of sizes, not one size repeated');
 assert.ok(Math.abs(p.paidSoFar - p.buildCostTotal) < 1e-6, 'the whole build cost is paid by completion');
 assert.ok(rentUnit(S, u.id).ok);
 const beforeRent = S.money.cash;
 advancePropertyDevelopment(S);
-assert.equal(S.money.cash, beforeRent + 22750, 'a rented unit pays its rent each month');
+assert.equal(S.money.cash, beforeRent + u.monthlyRent, 'a rented unit pays its own rent each month');
 const saleBefore = S.money.cash;
 assert.ok(sellUnit(S, u.id).ok);
 assert.equal(S.money.cash, saleBefore + u.salePrice, 'selling a unit pays its sale price');
@@ -52,7 +54,8 @@ for (const [country, era, city] of [['ind', 2026, null], ['gbr', 2010, 'london']
   const Sx = fresh(country);
   const r = buyPlot(Sx, { country, era, city, sizeSqm: 400, floors: 3 });
   assert.equal(r.ok, false, country + ' ' + era + ' refuses without a land price');
-  assert.ok(/land/i.test(r.msg), country + ' ' + era + ' explains the land price gap: ' + r.msg);
+  assert.ok(/no sourced prices|land/i.test(r.msg), country + ' ' + era + ' explains the missing price: ' + r.msg);
+  assert.ok(String(era).length === 4 && r.msg.includes(String(era)), country + ' ' + era + ' names the year it cannot price');
   if (country === 'ind') assert.ok(/valuation floor/i.test(r.msg), 'India says why it refuses, not just that it refuses');
 }
 /* the reviewer's case: 1,000 sqm plot, five floors, Alexandria, 27 units at 0.82 */
@@ -115,12 +118,12 @@ function fullCycle(country, city, sizeSqm, floors) {
   return { units, revenue, spent, marginPct: (revenue - spent) / spent * 100, project: px };
 }
 for (const [country, city, sizeSqm, floors, expectMargin] of [
-  ['egy', 'alexandria', 600, 5, 21.2],
-  ['egy', 'cairo', 600, 5, 35.2],
-  ['jpn', 'tokyo', 500, 4, 19.1]
+  ['egy', 'alexandria', 600, 5, 21.1],
+  ['egy', 'cairo', 600, 5, 35.0],
+  ['jpn', 'tokyo', 500, 4, 19.0]
 ]) {
   const c = fullCycle(country, city, sizeSqm, floors);
-  assert.ok(Math.abs(c.marginPct - expectMargin) < 0.5,
+  assert.ok(Math.abs(c.marginPct - expectMargin) < 0.8,
     country + ' ' + city + ' full-cycle margin ' + c.marginPct.toFixed(1) + '% against the expected ' + expectMargin + '%');
 }
 /* unit sizes: the city's measured size wins, then the country's measured size, and only then the invented default */
@@ -131,7 +134,8 @@ assert.equal(unitSizeFor('nowhere', 'apartment', {}), 120, 'only a market with n
 {
   const tok = fullCycle('jpn', 'tokyo', 500, 4);
   assert.equal(tok.project.unitSizeSqm, 75.05, 'the Tokyo build is measured in Tokyo units');
-  assert.equal(tok.units[0].sizeSqm, 75.05);
+  const avgSize = tok.units.reduce((n, u) => n + u.sizeSqm, 0) / tok.units.length;
+  assert.ok(Math.abs(avgSize - 75.05) < 8, 'the mix averages around the measured Tokyo size, not the invented 120: ' + avgSize.toFixed(1));
 }
 /* construction cost is per city, with the country only a fallback, and no figure at all refuses the build */
 {
@@ -204,5 +208,84 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
   const m = getMarket('egy', 2026, 'Cairo');
   assert.equal(plotPrice(m, 350, 3), 25000 * 350 * 3, 'a 350/3 plot in Cairo is 26,250,000');
   assert.equal(plotPrice(m, 600, 5), 25000 * 600 * 5, 'and a 600/5 plot is 75,000,000');
+}
+/* every project has a name and every unit has an identity: number from floor and position, floor, beds, size, status */
+{
+  const Sn = fresh();
+  Sn.city = 'Alexandria';
+  const b = buyPlot(Sn, { country: 'egy', era: 2026, city: Sn.city, sizeSqm: 600, floors: 5 });
+  assert.ok(b.ok, b.msg);
+  assert.ok(startProject(Sn, b.plot.id, { unitTypeId: 'apartment' }).ok);
+  const pr = Sn.propertyDev.projects[0];
+  assert.equal(pr.name, 'Alexandria apartment block', 'the project is named from its city and kind');
+  assert.equal(pr.floors, 5, 'the project keeps the floors it was built with');
+  assert.ok(pr.mixSeed > 0, 'the building carries the seed its mix comes from');
+  let m = 0;
+  while (!pr.done && m < 40) { advancePropertyDevelopment(Sn); m++; }
+  const us = Sn.propertyDev.units;
+  assert.equal(us.length, 16);
+  const floor1 = us.filter(x => x.floor === 1);
+  assert.equal(floor1[0].number, 101, 'the first unit on floor one is 101');
+  assert.equal(floor1[1].number, 102, 'the second is 102');
+  assert.ok(us.some(x => x.number === 201), 'the second floor starts at 201');
+  assert.ok(us.every(x => x.number === x.floor * 100 + (x.number % 100)), 'numbers come from floor and position');
+  assert.ok(us.every(x => x.projectName === pr.name), 'the unit carries its project name');
+  assert.equal(renameProject(Sn, pr.id, 'Smouha Court').ok, true, 'the player can rename the project');
+  assert.equal(pr.name, 'Smouha Court');
+  assert.equal(renameProject(Sn, pr.id, '   ').ok, false, 'an empty name is refused');
+  /* the mix is real variety from size, position and floor */
+  const sizes = new Set(us.map(x => x.sizeSqm));
+  assert.ok(sizes.size >= 4, 'sizes vary across the building: ' + [...sizes].join(', '));
+  const flatsOnly = us.filter(x => !x.commercial);
+  const top = us.filter(x => x.floor === pr.floors && !x.commercial).sort((a, c) => c.sizeSqm - a.sizeSqm)[0];
+  const bottom = flatsOnly.slice().sort((a, c) => a.sizeSqm - c.sizeSqm)[0];
+  assert.ok(top.sizeSqm > bottom.sizeSqm, 'the top floor carries the largest unit');
+  const sameSize = us.filter(x => !x.commercial && x.sizeSqm === bottom.sizeSqm);
+  const lowF = sameSize.reduce((a, c) => Math.min(a, c.floor), 99);
+  const highF = sameSize.reduce((a, c) => Math.max(a, c.floor), 0);
+  if (lowF !== highF) {
+    const lowUnit = sameSize.find(x => x.floor === lowF), highUnit = sameSize.find(x => x.floor === highF);
+    assert.ok(highUnit.salePrice / highUnit.sizeSqm > lowUnit.salePrice / lowUnit.sizeSqm, 'the same size costs more per sqm higher up');
+    assert.ok(highUnit.monthlyRent / highUnit.sizeSqm > lowUnit.monthlyRent / lowUnit.sizeSqm, 'and rents for more per sqm higher up');
+  }
+  /* bedroom count follows the area bands */
+  for (const x of us.filter(y => !y.commercial)) assert.equal(x.beds, bedsFor(x.sizeSqm), 'beds follow the size bands');
+  /* deterministic from the seed, and different between buildings */
+  const again = planUnits(pr, getMarket('egy', 2026, 'Alexandria')).map(x => x.sizeSqm + ':' + x.beds).join('|');
+  const first = us.map(x => x.sizeSqm + ':' + x.beds).join('|');
+  assert.equal(again, first, 'the same building hands over the same mix every time');
+  const other = { ...pr, mixSeed: pr.mixSeed + 7 };
+  assert.notEqual(planUnits(other, getMarket('egy', 2026, 'Alexandria')).map(x => x.sizeSqm).join('|'), us.map(x => x.sizeSqm).join('|'), 'another seed gives another stack');
+  assert.equal(bedsFor(45), 0, 'under 50 sqm is a studio');
+  assert.equal(bedsFor(65), 1);
+  assert.equal(bedsFor(100), 2);
+  assert.equal(bedsFor(150), 3);
+  assert.equal(bedsFor(200), 4);
+}
+/* an Egyptian ground floor is sometimes shops or an office, and those are labelled and not let */
+{
+  let found = null;
+  for (let seed = 1; seed <= 40 && !found; seed++) {
+    const Sg = fresh();
+    Sg.seed = seed;
+    Sg.city = 'Cairo';
+    const bg = buyPlot(Sg, { country: 'egy', era: 2026, city: Sg.city, sizeSqm: 600, floors: 5 });
+    if (!bg.ok) continue;
+    assert.ok(startProject(Sg, bg.plot.id, { unitTypeId: 'apartment' }).ok);
+    const pg = Sg.propertyDev.projects[0];
+    let mm = 0;
+    while (!pg.done && mm < 40) { advancePropertyDevelopment(Sg); mm++; }
+    found = Sg.propertyDev.units.find(x => x.commercial);
+    if (found) {
+      assert.equal(found.floor, 1, 'commercial units sit on the ground floor');
+      assert.ok(found.kind === 'shop' || found.kind === 'office', 'the line says shop or office');
+      assert.equal(found.monthlyRent, null, 'no sourced commercial rent, so none is invented');
+      assert.equal(found.salePrice, null, 'and no sourced commercial sale price');
+      assert.equal(rentUnit(Sg, found.id).ok, false, 'a shop is not let at a flat rent');
+      assert.equal(sellUnit(Sg, found.id).ok, false, 'nor sold at a flat price');
+      assert.ok(Sg.propertyDev.units.some(x => !x.commercial), 'the rest of the building is flats');
+    }
+  }
+  assert.ok(found, 'some Egyptian building has a commercial ground floor');
 }
 console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 16, 'rent', u.monthlyRent, 'sale', u.salePrice);

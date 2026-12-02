@@ -52,7 +52,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
      second cash book, so it refuses in words instead of charging one currency's price against another's cash */
   if (country !== S.country) return { ok: false, msg: 'You can only build in the country you live in for now.' };
   const market = getMarket(country, era, city);
-  if (!market) return { ok: false, msg: 'No land price for this city yet: this country and era has no sourced property figures.' };
+  if (!market) return { ok: false, msg: 'No sourced prices for ' + (city || country) + ' in ' + era + ', so a plot cannot be priced here.' };
   if (!(sizeSqm > 0) || !(floors > 0)) return { ok: false, msg: 'Give the plot a size and at least one floor.' };
   /* a market whose land, construction and sale price describe different products refuses in words */
   if (market.buildRefused) return { ok: false, msg: market.buildRefused };
@@ -66,7 +66,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
     /* India's only land figure is a Ready Reckoner floor, a government valuation, so it would show a margin that is
        not real; the market exists but is deliberately left refusing until a market price lands. */
     let msg;
-    if (country === 'ind') msg = 'No matched land and new-build price for India yet: the only land figure is a government valuation floor, and it would show a margin that is not real.';
+    if (country === 'ind') msg = 'No matched land and new-build price for India in ' + era + ' yet: the only land figure is a government valuation floor, and it would show a margin that is not real.';
     /* an era other than the anchor has no land price, because land is not scaled off the house price index */
     else if (landIndexFor(country, era) == null && market.fromIndex) msg = 'No land price for ' + era + ': there is no sourced land price index, so land cannot be carried back from 2026. Building here refuses rather than guess.';
     else msg = 'No land price for this city yet, so a project cannot be priced here.';
@@ -82,6 +82,108 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   };
   S.propertyDev.plots.push(plot);
   return { ok: true, msg: `Plot bought for ${cost}.`, plot };
+}
+
+/* Bedrooms come from the size, in plain bands: studio under 60 sqm, then one to four bedrooms. */
+export function bedsFor(sizeSqm) {
+  if (!(sizeSqm > 0)) return null;
+  if (sizeSqm < 60) return 0;
+  if (sizeSqm < 90) return 1;
+  if (sizeSqm < 130) return 2;
+  if (sizeSqm < 180) return 3;
+  return 4;
+}
+
+export function bedLabel(sizeSqm) {
+  const b = bedsFor(sizeSqm);
+  return b === 0 ? 'studio' : b + ' bed';
+}
+
+/* A building's mix is fixed by its own seed, so the same building always hands over the same units and two
+   buildings in the same city do not hand over the same stack. */
+function hash32(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < String(str).length; i++) { h ^= String(str).charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* A project is named for its city and its kind, and the player can rename it. Nothing decorative. */
+function projectName(S, cityLabel, kindLabel) {
+  const base = (cityLabel || 'City') + ' ' + kindLabel;
+  const taken = new Set((S.propertyDev.projects || []).map(p => p.name));
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(base + ' ' + n)) n++;
+  return base + ' ' + n;
+}
+
+/* The units a building hands over: one per planned unit, with the total sellable area shared out by position and
+   floor rather than every unit being the same size. Ground floor can be shops or an office in Egypt; those carry no
+   sourced rent or sale price here, so they are labelled and left unlet rather than priced off a flat's numbers. */
+export function planUnits(project, market) {
+  const total = Math.max(1, project.unitsPlanned);
+  const floors = Math.max(1, project.floors || 1);
+  const perFloor = Math.max(1, Math.ceil(total / floors));
+  const rand = rng(project.mixSeed || 1);
+  /* the units share the area the planned unit count covers, so a building still sells the same total area it did
+     before the mix existed; the leftover above the unit count is not a unit and is not sold */
+  const targetArea = total * project.unitSizeSqm;
+  const isEgypt = Boolean(market && market.currency === 'EGP');
+  const groundCommercial = isEgypt && floors >= 2 && rand() < 0.5;
+  const groundKind = rand() < 0.5 ? 'shop' : 'office';
+  /* units are spread over every floor the building has, so a five-floor block does not leave its top floor empty */
+  const perFloorCount = [];
+  const floorOf = i => Math.min(floors, Math.floor(i * floors / total) + 1);
+  for (let i = 0; i < total; i++) perFloorCount[floorOf(i)] = (perFloorCount[floorOf(i)] || 0) + 1;
+  const rows = [];
+  for (let i = 0; i < total; i++) {
+    const floor = floorOf(i);
+    const pos = rows.filter(x => x.floor === floor).length + 1;
+    const onFloor = perFloorCount[floor];
+    const corner = pos === 1 || pos === onFloor;
+    const r = rand();
+    let w = r < 0.18 ? 0.55 : r < 0.42 ? 0.78 : r < 0.72 ? 1.0 : r < 0.9 ? 1.22 : 1.45;
+    if (corner) w *= 1.08;
+    if (floor === floors && onFloor > 1) w = Math.max(w, 1.6);
+    rows.push({ floor, pos, corner, w, commercial: groundCommercial && floor === 1 });
+  }
+  const sumW = rows.reduce((n, x) => n + x.w, 0);
+  /* Floors differ in price per sqm, but the building as a whole still sells at the sourced price for its area: the
+     floor premium is centred on the building, not added on top of the market figure. */
+  const rawFactor = f => 1 + 0.005 * (f - 1);
+  const avgFactor = rows.reduce((n, x) => n + rawFactor(x.floor), 0) / rows.length;
+  const floorFactor = f => rawFactor(f) / avgFactor;
+  return rows.map(x => {
+    const sizeSqm = Math.max(20, Math.round((x.w / sumW) * targetArea));
+    const number = x.floor === 1 ? 100 + x.pos : x.floor * 100 + x.pos;
+    return {
+      number, floor: x.floor, pos: x.pos, corner: x.corner, commercial: x.commercial,
+      kind: x.commercial ? groundKind : 'flat',
+      sizeSqm,
+      beds: x.commercial ? null : bedsFor(sizeSqm),
+      monthlyRent: x.commercial ? null : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor)),
+      salePrice: x.commercial ? null : Math.round(market.newBuildPricePerSqm * sizeSqm * floorFactor(x.floor))
+    };
+  });
+}
+
+export function renameProject(S, projectId, name) {
+  const dev = ensurePropertyDev(S);
+  const p = dev.projects.find(x => x.id === projectId);
+  if (!p) return { ok: false, msg: 'Project not found.' };
+  const clean = String(name || '').trim().slice(0, 60);
+  if (!clean) return { ok: false, msg: 'Give the project a name.' };
+  p.name = clean;
+  return { ok: true, msg: 'Renamed to ' + clean + '.' };
 }
 
 export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
@@ -104,6 +206,8 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
   if (!paid.ok) return paid;
   const project = {
     id: nextId(S, 'dev'), plotId, country: plot.country, era: plot.era, city: plot.city, cityId: plot.cityId,
+    floors: plot.floors, name: projectName(S, plot.city, 'apartment block'),
+    mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
     unitTypeId: unitType.id, unitSizeSqm,
     buildArea, buildCostTotal: total, paidSoFar: upfront,
     totalMonths: months, monthsLeft: months, done: false,
@@ -138,12 +242,12 @@ export function advancePropertyDevelopment(S) {
       p.done = true;
       p.doneYear = S.year; p.doneMonth = S.month;
       const market = getMarket(p.country, p.era, p.cityId || p.city);
-      for (let i = 0; i < p.unitsPlanned; i++) {
+      for (const u of planUnits(p, market)) {
         dev.units.push({
           id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
-          sizeSqm: p.unitSizeSqm,
-          monthlyRent: Math.round(market.referenceUnit.rentPerMonth * (p.unitSizeSqm / market.referenceUnit.sizeSqm)),
-          salePrice: Math.round(market.newBuildPricePerSqm * p.unitSizeSqm),
+          projectName: p.name, number: u.number, floor: u.floor, beds: u.beds, kind: u.kind, corner: u.corner,
+          commercial: u.commercial, sizeSqm: u.sizeSqm,
+          monthlyRent: u.monthlyRent, salePrice: u.salePrice,
           rented: false, sold: false
         });
       }
@@ -162,6 +266,7 @@ export function rentUnit(S, unitId) {
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'That unit is sold.' };
   if (u.rented) return { ok: false, msg: 'Already rented.' };
+  if (u.commercial) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'commercial') + ' here yet, so it is not let.' };
   u.rented = true;
   return { ok: true, msg: `Rented for ${u.monthlyRent} a month.` };
 }
@@ -171,6 +276,7 @@ export function sellUnit(S, unitId) {
   const u = dev.units.find(x => x.id === unitId);
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'Already sold.' };
+  if (u.commercial) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'commercial') + ' here yet, so it is not sold.' };
   u.sold = true; u.rented = false;
   walletMove(S, u.salePrice, `Sold a ${u.sizeSqm} m² unit`, 'housing');
   return { ok: true, msg: `Sold for ${u.salePrice}.` };
