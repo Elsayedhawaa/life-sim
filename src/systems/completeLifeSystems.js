@@ -1,3 +1,4 @@
+import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { lenderCreditScore } from './familyName.js';
 import {closePlayerLease} from './playerTenancy.js';
@@ -764,45 +765,51 @@ export function purchaseLandPlot(S, landId) {
   return { ok: true, msg: `Purchased ${rec.name}!` };
 }
 
-export function startCustomConstructionOnLand(S, ownedLandId, projectTypeId = 'villa', finishId = 'super_lux') {
+/* v531 — A CUSTOM BUILD STARTS FROM A SPEC THE PLAYER CHOSE. landBuildQuote is the one function the screen, the ledger and
+   the settlement read (specQuote does the arithmetic). The old call with a project id and a finish id still works: it is
+   turned into a spec, so no path starts a build without one. */
+const specMoney = (S, land) => usd => convertCurrency(usd, 'usa', S.country, S.year);
+export function landBuildQuote(S, landId, spec) {
+  const land = S.housing.lands.find(l => l.id === landId);
+  if (!land) return null;
+  return specQuote(spec, Number(land.areaM2) || 0, specMoney(S, land));
+}
+export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   ensureExtendedState(S);
   const land = S.housing.lands.find(l => l.id === ownedLandId);
   if (!land) return { ok: false, msg: 'Land plot not found.' };
   if (land.buildProject) return { ok: false, msg: 'Construction is already underway on this plot.' };
-
-  const pTypes = PROPERTY_DEV_SPECS?.PROJECT_TYPES || [];
-  const pSpec = pTypes.find(t => t.id === projectTypeId) || { id: 'villa', label: 'Custom Standalone Villa', buildMonths: 10, maxFloors: 2 };
-  const finish = FINISHING_TIERS.find(f => f.id === finishId) || FINISHING_TIERS[3];
-
-  const buildUsdPerM2 = projectTypeId === 'villa' ? 780 : projectTypeId === 'building' ? 950 : 650;
-  const builtArea = Math.round(land.areaM2 * 0.65 * (projectTypeId === 'building' ? 3 : 1.5));
-  const buildCostPlayer = Math.round(convertCurrency(builtArea * buildUsdPerM2 * finish.costMult, 'usa', S.country, S.year));
-
-  if (S.money.cash < Math.round(buildCostPlayer * 0.35)) {
-    return { ok: false, msg: `Need 35% contractor mobilization (${formatMoney(Math.round(buildCostPlayer * 0.35), S.country)}) to break ground.` };
-  }
-
-  const upfront = Math.round(buildCostPlayer * 0.35);
-  const totalMos = Math.max(6, Number(pSpec.buildMonths || 10));
-  const monthlyDraw = Math.ceil((buildCostPlayer - upfront) / totalMos);
-
-  { const paid = purchase(S, upfront, `Broke ground on ${pSpec.label} at ${land.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
+  if (!spec || typeof spec !== 'object') return { ok: false, msg: 'Choose the spec for this build first.' };
+  const q = landBuildQuote(S, ownedLandId, spec);
+  if (S.money.cash < q.upfront) return { ok: false, msg: `Need ${formatMoney(q.upfront, S.country)} (35% to the contractor) to break ground.` };
+  { const paid = purchase(S, q.upfront, `Broke ground on ${q.type.label} at ${land.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   land.buildProject = {
-    typeId: pSpec.id,
-    label: pSpec.label,
-    shape: projectTypeId === 'building' ? 'apartment' : 'villa',
-    finishId: finish.id,
-    builtArea,
-    monthsLeft: totalMos,
-    totalMonths: totalMos,
-    monthlyDrawPlayer: monthlyDraw,
-    remainingDrawPlayer:buildCostPlayer-upfront,
-    totalInvestedNative: Math.round(convertCurrency(buildCostPlayer, S.country, land.country, S.year)),
-    progressPct: 8
+    typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec,
+    builtArea: q.builtArea, monthsLeft: q.months, totalMonths: q.months, monthlyDrawPlayer: q.monthly,
+    totalCostPlayer: q.total, paidPlayer: q.upfront, remainingDrawPlayer: q.total - q.upfront,
+    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8
   };
-
-  recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${builtArea} m² ${pSpec.label} (${totalMos} months).`, 'milestone');
-  return { ok: true, msg: `Construction started (${totalMos} months)!` };
+  recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).`, 'milestone');
+  return { ok: true, msg: `Construction started (${q.months} months)!`, quote: q };
+}
+/* A build already under way takes its spec here: what is paid stays paid, the rest is re-priced. */
+export function respecLandBuild(S, ownedLandId, spec) {
+  ensureExtendedState(S);
+  const land = S.housing.lands.find(l => l.id === ownedLandId);
+  const bp = land && land.buildProject;
+  if (!bp) return { ok: false, msg: 'No build is under way on this plot.' };
+  const old = landBuildQuote(S, ownedLandId, bp.spec || { typeId: bp.typeId === 'building' ? 'apartment_building' : 'detached_villa', floors: 2, coverage: 65 > 60 ? 60 : 60, finishId: bp.finishId });
+  const paid = Number(bp.paidPlayer) || Math.max(0, (bp.totalCostPlayer || 0) - (bp.remainingDrawPlayer || 0));
+  const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specMoney(S, land), bp.progressPct || 0, paid);
+  const q = r.quote;
+  Object.assign(bp, {
+    typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec, builtArea: q.builtArea,
+    totalCostPlayer: q.total, paidPlayer: paid, remainingDrawPlayer: r.remaining, monthsLeft: r.monthsLeft,
+    totalMonths: Math.max(bp.totalMonths || 0, q.months), monthlyDrawPlayer: r.monthly,
+    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year))
+  });
+  recordJournal(S, `Spec set on the ${q.type.label} at ${land.name}: ${q.builtArea} m², ${q.finish.label}.`, 'milestone');
+  return { ok: true, msg: 'Spec saved.', quote: q, locked: r.locked };
 }
 
 /* ============================================================================
@@ -2998,7 +3005,12 @@ export function tickMegaSystemsMonthly(S) {
       bp.progressPct = Math.min(100, Math.round(((bp.totalMonths - bp.monthsLeft) / bp.totalMonths) * 100));
       if (bp.monthsLeft <= 0 && bp.remainingDrawPlayer<=0) {
         /* Construction Completed -> Converts into high-equity finished Property! */
-        const finishedNativeVal = Math.round((land.nativeValue + bp.totalInvestedNative) * 1.28);
+        /* v531: the development equity is the old 28% scaled by the contractor's quality, and the cost already carries the finish, the floors and the coverage */
+        const sp = bp.spec || null;
+        const qual = sp ? (CONTRACTORS.find(c => c.id === sp.contractorId) || { quality: 1 }).quality : 1;
+        const fin = FINISHING_TIERS.find(f => f.id === bp.finishId) || { rentMult: 1, canLive: true };
+        const footprintBuilt = sp ? Math.round(land.areaM2 * sp.coverage / 100) : Math.round(land.areaM2 * .65);
+        const finishedNativeVal = Math.round((land.nativeValue + bp.totalInvestedNative) * (1 + 0.28 * qual));
         const newProp = {
           id: nextId(S, 'prop'),
           catalogId: land.catalogId,
@@ -3009,17 +3021,17 @@ export function tickMegaSystemsMonthly(S) {
           upgrades: [],
           country: land.country,
           city: land.city,
-          rooms: bp.shape === 'apartment' ? 8 : 5,
+          rooms: sp ? sp.bedrooms + 2 : (bp.shape === 'apartment' ? 8 : 5), spec: sp, bedrooms: sp ? sp.bedrooms : undefined, bathrooms: sp ? sp.bathrooms : undefined, floors: sp ? sp.floors : undefined,
           areaM2: bp.builtArea,
           indoorM2:bp.builtArea,
           plotM2:land.areaM2,
-          footprintM2:Math.round(land.areaM2*.65),
-          gardenM2:Math.max(0,land.areaM2-Math.round(land.areaM2*.65)),
-          hasGarden:true,poolM2:0,terraceM2:0,courtyardM2:0,parkingM2:0,
-          outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-Math.round(land.areaM2*.65))*.001),
+          footprintM2:footprintBuilt,
+          gardenM2:Math.max(0,land.areaM2-footprintBuilt),
+          hasGarden:land.areaM2-footprintBuilt>0,poolM2:0,terraceM2:0,courtyardM2:0,parkingM2:0,
+          outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
           nativeValue: finishedNativeVal,
           valueLocal: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
-          nativeMonthlyRent: Math.round((finishedNativeVal * 0.075) / 12),
+          nativeMonthlyRent: Math.round((finishedNativeVal * 0.075 * (fin.rentMult || 0)) / 12), canLive: !!fin.canLive,
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,
           installmentRemaining: 0,

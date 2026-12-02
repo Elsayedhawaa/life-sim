@@ -261,6 +261,7 @@ import {
   toggleHouseholdStaff,
   purchaseLandPlot,
   startCustomConstructionOnLand,
+  respecLandBuild,
   obtainOrRenewDrivingLicence,
   buyShowroomCar,
   purchaseShopCatalogItem,
@@ -385,6 +386,7 @@ if (typeof document !== 'undefined') document.addEventListener('error', event =>
   if (banner) banner.classList.add('art-unavailable');
 }, true);
 
+import { normaliseSpec, defaultSpec } from './systems/landSpec.js';
 import { backupCurrent, getSaveStatus } from './core/saveSafety.js';
 import { initSaveUi, renderSaveNotice } from './ui/saveUi.js';
 let S = loadGameFromStorage();
@@ -2362,8 +2364,30 @@ if (typeof document !== 'undefined') {
       handleActionResult(sellVacantIn(S, btn.dataset.project || ''));
       return;
     }
-    if (action === 'start-land-build') {
-      handleActionResult(startCustomConstructionOnLand(S, btn.dataset.lid, btn.dataset.ptype || 'villa', 'super_lux'));
+    /* v531 — the spec screen: open, change a field, confirm (start or set on a build under way), cancel */
+    if (action === 'open-land-spec') {
+      const land = S.housing.lands.find(l => l.id === btn.dataset.lid);
+      const bp = land && land.buildProject;
+      const spec = bp && bp.spec ? { ...bp.spec } : bp ? { ...defaultSpec(), typeId: bp.typeId === 'building' ? 'apartment_building' : 'detached_villa', finishId: bp.finishId || 'standard', coverage: 60, floors: 2 } : defaultSpec();
+      uiState.landSpec = { lid: btn.dataset.lid, spec };
+      renderApp();
+      return;
+    }
+    if (action === 'land-spec-set') {
+      if (uiState.landSpec) {
+        const f = btn.dataset.field, v = btn.dataset.value;
+        uiState.landSpec.spec = normaliseSpec({ ...uiState.landSpec.spec, [f]: ['floors', 'coverage', 'bedrooms', 'bathrooms'].includes(f) ? Number(v) : v });
+      }
+      renderApp();
+      return;
+    }
+    if (action === 'land-spec-cancel') { uiState.landSpec = null; renderApp(); return; }
+    if (action === 'land-spec-confirm') {
+      const ls = uiState.landSpec; if (!ls) return;
+      const land = S.housing.lands.find(l => l.id === ls.lid);
+      const res = land && land.buildProject ? respecLandBuild(S, ls.lid, ls.spec) : startCustomConstructionOnLand(S, ls.lid, ls.spec);
+      if (res && res.ok) uiState.landSpec = null;
+      handleActionResult(res);
       return;
     }
 

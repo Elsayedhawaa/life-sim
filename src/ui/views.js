@@ -190,7 +190,8 @@ import { homeSaleQuote } from '../systems/propertyLandlord.js';
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote } from '../systems/completeLifeSystems.js';
+import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection } from '../systems/businessLoans.js';
 import { renderBusinessWillSection, renderWillHeirSection } from '../systems/businessLegacy.js';
@@ -4622,6 +4623,34 @@ function renderCompoundsSubtabHtml(S, uiState) {
   `;
 }
 
+/* v531 — the spec screen for a custom build, one screen before ground is broken (or on a build already under way). Every
+   figure is landBuildQuote, the same call the ledger and the settlement use. */
+function landSpecScreenHtml(S, uiState, lnd) {
+  const ls = uiState.landSpec; if (!ls || ls.lid !== lnd.id) return '';
+  const spec = normaliseSpec(ls.spec), q = landBuildQuote(S, lnd.id, spec); if (!q) return '';
+  const inProgress = !!lnd.buildProject, locked = inProgress ? lockedFields(lnd.buildProject.progressPct) : [];
+  const chip = (field, value, label, on, dis) => `<button type="button" class="btn btn-sm ${on ? 'btn-primary' : ''}" ${dis ? 'disabled' : ''} data-action="land-spec-set" data-field="${field}" data-value="${value}" style="white-space:nowrap">${esc(label)}</button>`;
+  const row = (title, chips) => `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div><div style="display:flex;flex-wrap:wrap;gap:5px">${chips}</div></div>`;
+  const f = x => esc(formatMoney(x, S.country));
+  const fin = SPEC_FINISH_IDS.map(id => chip('finishId', id, SPEC_FINISH_LABELS[id], spec.finishId === id)).join('');
+  return `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)" data-panel="land-spec">
+    <strong>${inProgress ? 'Set the spec of this build' : 'Choose the spec before ground is broken'}</strong>
+    ${locked.length ? `<p class="muted" style="margin:3px 0">Floors and plot coverage are locked: the structure is already up.</p>` : ''}
+    ${row('Building type', SPEC_TYPES.map(t => chip('typeId', t.id, t.label, spec.typeId === t.id)).join(''))}
+    ${row('Floors', [1, 2, 3, 4].map(n => chip('floors', n, n, spec.floors === n, locked.includes('floors'))).join(''))}
+    ${row('Plot coverage', COVERAGES.map(c => chip('coverage', c, c + '%', spec.coverage === c, locked.includes('coverage'))).join(''))}
+    ${row('Bedrooms', [3, 4, 5, 6].map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join(''))}
+    ${row('Bathrooms', [2, 3, 4].map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join(''))}
+    ${row('Finish', fin)}
+    ${row('Contractor', CONTRACTORS.map(c => chip('contractorId', c.id, c.label, spec.contractorId === c.id)).join(''))}
+    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${q.builtArea} m² built (${q.footprintM2} m² footprint × ${spec.floors} floor${spec.floors === 1 ? '' : 's'}), about ${q.months} months <span class="muted">(an estimate: ${6 + spec.floors} months for the floors plus the area, then the contractor's pace)</span>.</p>
+    <p class="muted" style="margin:2px 0">${q.canLive ? 'It can be lived in when finished.' : 'At this finish it cannot be lived in: finish it later or rent it out unfinished.'} The ${esc(q.contractor.label.toLowerCase())} costs ${Math.round((q.contractor.cost - 1) * 100)}% against the standard one, takes ${Math.round((q.contractor.time - 1) * 100)}% longer and finishes ${Math.round((q.contractor.quality - 1) * 100)}% in value (estimates). Extras are not offered yet.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+      ${inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
+      <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
+    </div></div>`;
+}
+
 function renderLandAndBuildSubtabHtml(S, uiState) {
   const propMarket = (uiState.propMarket === 'home' && S.country !== S.homeCountry) ? S.homeCountry : S.country;
   const plots = LAND_PLOTS.filter(l => l.country === propMarket && (!l.launchYear || l.launchYear <= S.year));
@@ -4660,16 +4689,14 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
               </div>
               ${lnd.buildProject ? `
                 <span class="hud-pill" style="background:#FEF7E6;color:#B67D1E">Building ${esc(lnd.buildProject.label)}: ${lnd.buildProject.progressPct}% (${lnd.buildProject.monthsLeft}m left)</span>
+                <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">${lnd.buildProject.spec ? 'Change the spec' : 'Set the spec'}</button>
               ` : `
                 <div style="display:flex;flex-wrap:wrap;gap:6px">
-                  ${pTypes.slice(0, 3).map(pt => `
-                    <button class="btn btn-primary btn-sm" data-action="start-land-build" data-lid="${lnd.id}" data-ptype="${pt.id}">
-                      Build ${esc(pt.label)} (${pt.buildMonths}m)
-                    </button>
-                  `).join('')}
+                  <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">Choose the spec and build</button>
                 </div>
               `}
             </div>
+            ${landSpecScreenHtml(S, uiState, lnd)}
             ${/* v498: illustration in place of the 3D block, same art the property rows use */ ''}
             ${lnd.buildProject ? `<div style="display:flex;justify-content:center;padding:4px 0 2px">${renderHomeTypeArt(lnd.buildProject.shape, propMarket, 200, lnd.id + '_build')}</div>` : ''}
           </div>
