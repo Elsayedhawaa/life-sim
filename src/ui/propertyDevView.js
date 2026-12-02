@@ -276,13 +276,6 @@ export function renderDevelopSubtabHtml(S) {
     const runWages = runUnits.reduce((n, u) => n + totalStaffWages(u.business), 0);
     const runRentGivenUp = runUnits.reduce((n, u) => n + unitRentNow(S, u), 0);
     const runCoverage = runUnits.map(u => supermarketCoverageLine(supermarketCoverage(u.business))).join(' · ');
-    /* The face of a floor you have not taken over yet has to read the same floor as the face of the one you run, so it
-       takes the supermarket floors' own rent and area. The working tap below is a different question (what the whole
-       building would do as one grocer) and keeps the whole building's rent and cost. */
-    const superFloors = group.filter(u => u.kind === 'supermarket');
-    const superRent = superFloors.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
-    const superArea = superFloors.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0);
-    const superFaceEcon = supermarkets ? supermarketEconomics({ rentMonthly: superRent, floorSqm: superArea, buildCost: 0 }) : null;
     const superEcon = supermarkets ? supermarketEconomics({
       rentMonthly: allRent,
       floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0),
@@ -298,7 +291,7 @@ export function renderDevelopSubtabHtml(S) {
       ${runUnits.length ? `<p style="margin:0 0 4px"><span style="white-space:nowrap"><strong>Run ${runUnits.length === 1 ? 'floor ' + esc(runUnits[0].number) : 'the ' + runUnits.length + ' you staff'}</strong> ${money(S, runMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Let ${runUnits.length === 1 ? 'it' : 'them'}</strong> ${money(S, runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</span></p>
       <p class="muted" style="margin:0 0 4px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>
       <p class="muted" style="margin:0 0 8px">${esc(runUnits.map(u => gearLine(u.business)).filter(Boolean).join(' · '))}</p>`
-      : superEcon ? `<p style="margin:0 0 8px"><span style="white-space:nowrap"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Run it</strong> ${money(S, superFaceEcon.tradingMonthly)} a month</span></p>` : ''}
+      : superEcon ? `<p style="margin:0 0 8px"><span style="white-space:nowrap"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</span></p>` : ''}
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>
