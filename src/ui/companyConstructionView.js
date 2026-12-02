@@ -12,12 +12,14 @@ import {
   ensureConstruction, siteBase, BASE_LABELS, BASE_CREWS, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
   SITE_ROLES, SITE_ROLE_LABELS, CREW_SPEC, CREWS_PER_SUPERVISOR, supervisorNeed, staffCap,
   SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
+  staffingBrief, hireApplicant,
   bidOdds, rollTenders, TENDER_SCOPES, tenderRequirement, ASSET_TYPE_LABELS,
   companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, SITE_ROLE_DUTIES,
   ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
 import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev } from '../systems/propertyDev.js';
+import { plotPriceFor } from '../data/propertyMarket.js';
 import { getMarket } from '../data/propertyMarket.js';
 
 function esc(str) {
@@ -377,6 +379,39 @@ function crewCard(S, biz) {
 }
 
 /* 5. PEOPLE — every engineer and worker by name, what the job is, and who is asking for it. */
+/* v498 THE STAFFING BRIEF. The player says how many of each role he wants and what he will spend a month; the manager
+   fills it from the month's applicants and reports only what he could not fill. One line per role, one line for the
+   budget, one line for each exception. */
+function briefCard(S, biz) {
+  const brief = staffingBrief(S, biz);
+  const staff = biz.staff || [];
+  const rows = SITE_ROLES.map(role => {
+    const have = staff.filter(e => e.role === role).length;
+    const want = brief.headcount[role] || 0;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span>${esc(SITE_ROLE_LABELS[role] || role)} · ${have} on the books${want ? ` of ${want}` : ''}</span>
+      <input type="number" min="0" step="1" value="${want}" id="cc-brief-${esc(role)}-${esc(biz.id)}" style="width:70px" aria-label="How many ${esc(SITE_ROLE_LABELS[role] || role)} the manager should keep">
+    </div>`;
+  }).join('');
+  const exceptions = (brief.exceptions || []).map(x => `<p class="muted" style="margin:2px 0">${esc(x.text)}</p>`).join('');
+  return `<div class="card" id="cc-brief">
+    <h3>Staffing brief</h3>
+    <p class="muted">The manager fills these roles from the month's applicants and reports only what he could not fill.</p>
+    ${rows}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
+      <span>Wage budget a month</span>
+      <input type="number" min="0" step="100" value="${brief.budgetLocal || 0}" id="cc-brief-budget-${esc(biz.id)}" style="width:110px" aria-label="Monthly wage budget">
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn btn-sm btn-primary" data-action="cc-brief" data-biz="${esc(biz.id)}" data-on="1">${brief.on ? 'Save the brief' : 'Let the manager hire'}</button>
+      ${brief.on ? `<button class="btn btn-sm" data-action="cc-brief" data-biz="${esc(biz.id)}" data-on="0">Stop the manager</button>` : ''}
+    </div>
+    <p class="muted" style="margin-top:6px">${brief.on ? `On · hiring to the brief inside ${esc(money(S, biz, brief.budgetLocal))} a month.` : 'Off · you hire each person yourself below.'}</p>
+    ${exceptions ? `<div style="margin-top:6px"><strong style="font-size:0.85rem">What the manager could not do</strong>${exceptions}</div>` : ''}
+    ${why('How the brief hires', `<p>Each month the manager takes the cheapest applicant for a role that is short, while the wage budget and the base's staff limit allow. Onboarding is one month's wage out of the company account, the same as hiring by hand.</p><p>A role nobody applied for, a wage over what is left of the budget, or a full base is reported above and nothing is hired for that role. He never goes over the budget to fill a post.</p>`)}
+  </div>`;
+}
+
 function peopleCard(S, biz) {
   const staff = biz.staff || [];
   const pool = rollApplicants(S, biz);
@@ -408,7 +443,8 @@ function peopleCard(S, biz) {
   return `<div class="card">
     <h3>People</h3>
     ${rows || '<p class="muted">Nobody on the payroll yet.</p>'}
-    <h4 style="margin-top:12px">Hiring</h4>
+    ${briefCard(S, biz)}
+    <h4 style="margin-top:12px">Hiring, one at a time</h4>
     ${openings}
     <p class="muted">${staff.length} of ${staffCap(biz)} places used.</p>
     ${why('What hiring costs', `<p>Onboarding is one month's wage and severance follows the country's notice rules. Both come out of the company account, not your own cash.</p>`)}
@@ -543,13 +579,28 @@ function landCard(S, biz) {
 
   const plotRows = myPlots.map(p => {
     const district = p.district || null;
+    /* v498 THE FULL COMMITMENT. A build button used to quote the build alone, so a 600 m² five-floor block looked like
+       a number he could reach and then stopped at the account. Every kind now carries land plus build, says what the
+       account holds, and where a smaller plot and fewer floors would fit that money, says so in one line. */
+    const held = accountBalance(biz);
+    const funds = held + Math.round(Number(S.money.cash) || 0);
     const kinds = BUILD_KINDS.map(k => {
-      const blocker = buildKindBlocker(district, k.id, p.floors);
+      const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year);
       if (blocker) return `<div class="muted" style="font-size:12px">${esc(k.label)}: ${esc(blocker)}</div>`;
-      const total = buildCostForKind(district, p.sizeSqm, p.floors, k.id);
-      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="muted" style="font-size:12px">${esc(k.label)} · build ${esc(money(S, biz, total))}</span>
-        <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">Build</button>
+      const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
+      const total = build + (Number(p.landCost) || 0);
+      const short = total - held;
+      const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
+      const fitLine = short > 0
+        ? `<div class="muted" style="font-size:11px">The company holds ${esc(money(S, biz, held))}, ${esc(money(S, biz, short))} short. Move money in from your own cash.${smaller ? ` · ${esc(smaller.text)}` : ''}</div>`
+        : `<div class="muted" style="font-size:11px">The company holds ${esc(money(S, biz, held))} · fits</div>`;
+      return `<div style="padding:3px 0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span class="muted" style="font-size:12px">${esc(k.label)} · ${esc(money(S, biz, total))} total</span>
+          <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">Build</button>
+        </div>
+        <div class="muted" style="font-size:11px">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build</div>
+        ${fitLine}
       </div>`;
     }).join('');
     return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
@@ -572,6 +623,21 @@ function landCard(S, biz) {
     ${body}
     ${why('Where these prices come from', `<p>One land price per plot: the district's own asking price per plot m² times the plot, never multiplied by the floors. The plot size on offer here is ${esc(String(STANDARD_PLOT.sizeSqm))} m² and the build runs ${esc(String(STANDARD_PLOT.floors))} floors.</p><p>The district sheet is a 2026 asking-price sheet. In ${esc(String(S.year))} every row is that price scaled by the general price index for the year, so the plot quotes in the money of the life being played; the row still names the source and the date of the sheet it came from.</p><p>Every district row carries its own basis, source and date, and they are shown on the row. Prices marked asking are what sellers are asking, not what sold; a row with one listing is one listing, not a district price.</p><p>Smouha is two choices: its ordinary streets at 4,500 to 5,300 a plot m² across two listings, and one villa-street plot at 87,719. The villa street is a single premium listing and is never used as the district price.</p><p>Build costs are the sourced all-in Egyptian bands: economy 7,000-10,200, mid 8,200-11,500, super lux 9,500-13,500, offices 9,000-16,000 per gross m². Apartments and mixed use the mid residential band, offices and shops the office band. A mall has no dated Egyptian construction figure, so it refuses rather than borrow a number. Apartments are refused where land costs more per plot m² than flats repay at any floor count the game allows, which is Miami.</p>`)}
   </div>`;
+}
+
+/* The largest smaller plot and floor count whose land plus build fits the money the company holds, so a player who
+   cannot afford this block is offered a real one instead of a dead end. */
+function smallerFit(district, kindId, held, country, era) {
+  for (const sizeSqm of [400, 300, 200]) {
+    for (const floors of [3, 2, 1]) {
+      const land = plotPriceFor(district, sizeSqm, country, era);
+      const build = buildCostForKind(district, sizeSqm, floors, kindId, country, era);
+      if (!land || build == null) continue;
+      const total = land.total + build;
+      if (total <= held) return { sizeSqm, floors, total, text: `${sizeSqm} m² at ${floors} floor${floors === 1 ? '' : 's'} is ${Math.round(total).toLocaleString('en-US')} in this year's money and fits your cash` };
+    }
+  }
+  return null;
 }
 
 /* The company card's Site tab, in reading order: the next move, the money, work, tenders, crews, people, gear, suppliers, base, log. */

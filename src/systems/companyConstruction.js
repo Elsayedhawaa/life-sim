@@ -902,9 +902,89 @@ export function tickCompanyMonth(S, b, pl) {
   tickSiteGear(S, b);
   tickJobs(S, b);
   const settled = settleCompanyAccountMonth(S, b, pl);
+  runStaffingBrief(S, b);
   rollTenders(S, b);
   rollCompanyBuyer(S, b);
   return settled;
+}
+
+/* ---------------------------------------------------------------- hiring is the manager's job
+
+   v498. The player sets a headcount per role and a monthly wage budget, once. The manager fills the roles from the
+   people who actually applied that month, cheapest first, and stops when the budget or the base is used up. Nothing is
+   hired one person at a time, and nothing is silent: a role that cannot be filled is an exception with the reason, and
+   the card shows only those exceptions. */
+
+export function staffingBrief(S, b) {
+  const c = ensureConstruction(S, b);
+  if (!c.brief || typeof c.brief !== 'object') c.brief = {};
+  const brief = c.brief;
+  if (typeof brief.on !== 'boolean') brief.on = false;
+  brief.budgetLocal = Math.max(0, Math.round(Number(brief.budgetLocal) || 0));
+  if (!brief.headcount || typeof brief.headcount !== 'object') brief.headcount = {};
+  for (const role of SITE_ROLES) brief.headcount[role] = Math.max(0, Math.round(Number(brief.headcount[role]) || 0));
+  if (!Array.isArray(brief.exceptions)) brief.exceptions = [];
+  return brief;
+}
+
+export function setStaffingBrief(S, b, { on, budgetLocal, headcount } = {}) {
+  if (!isConstructionCompany(b)) return { ok: false, msg: 'This company does not run a site.' };
+  const brief = staffingBrief(S, b);
+  if (on !== undefined) brief.on = Boolean(on);
+  if (budgetLocal !== undefined) brief.budgetLocal = Math.max(0, Math.round(Number(budgetLocal) || 0));
+  if (headcount) for (const role of SITE_ROLES) {
+    if (headcount[role] !== undefined) brief.headcount[role] = Math.max(0, Math.round(Number(headcount[role]) || 0));
+  }
+  const book = companyBookCurrency(S, b);
+  const total = SITE_ROLES.reduce((n, r) => n + brief.headcount[r], 0);
+  if (brief.on && total === 0) { brief.on = false; return { ok: false, msg: 'A brief with no headcount does nothing, so it is off. Set how many of each role you want.' }; }
+  if (brief.on && brief.budgetLocal <= 0) { brief.on = false; return { ok: false, msg: 'A brief needs a monthly wage budget. Set one and the manager will hire inside it.' }; }
+  return { ok: true, msg: brief.on ? `The manager hires to ${total} staff inside ${formatMoney(brief.budgetLocal, book)} a month of wages.` : 'The staffing brief is off. The manager hires nobody.' };
+}
+
+/* One month of the brief. Called from the company's month tick, after the account has been settled, so a hire is paid
+   for out of money the company actually has. */
+export function runStaffingBrief(S, b) {
+  const c = ensureConstruction(S, b);
+  const brief = staffingBrief(S, b);
+  brief.exceptions = [];
+  if (!brief.on) return { hired: [], exceptions: [] };
+  const now = Number(S.year) * 12 + Number(S.month);
+  if (brief.lastRun === now) return { hired: [], exceptions: brief.exceptions };
+  brief.lastRun = now;
+  rollApplicants(S, b);
+  const book = companyBookCurrency(S, b);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  let budget = brief.budgetLocal;
+  const hired = [];
+  for (const role of SITE_ROLES) {
+    const want = brief.headcount[role];
+    if (!want) continue;
+    const label = (SITE_ROLE_LABELS[role] || role).toLowerCase();
+    let have = (b.staff || []).filter(e => e && e.role === role).length;
+    while (have < want) {
+      if ((b.staff || []).length >= staffCap(b)) {
+        brief.exceptions.push({ role, code: 'space', text: `The base holds ${staffCap(b)} staff and it is full, so the ${label} the brief asks for cannot be hired. Rent a bigger base.` });
+        break;
+      }
+      const pool = ((c.applicants && c.applicants[role]) || []).slice().sort((x, y) => (x.wageLocal || 0) - (y.wageLocal || 0));
+      if (!pool.length) {
+        brief.exceptions.push({ role, code: 'none', text: `Nobody applied for the ${label} job this month. The brief asks for ${want} and ${have} are on the books.` });
+        break;
+      }
+      const app = pool[0];
+      if ((app.wageLocal || 0) > budget) {
+        brief.exceptions.push({ role, code: 'budget', text: `The cheapest ${label} this month asks ${money(app.wageLocal)} a month and the brief has ${money(budget)} of wage budget left.` });
+        break;
+      }
+      const res = hireApplicant(S, b, role, app.id);
+      if (!res.ok) { brief.exceptions.push({ role, code: 'refused', text: res.msg }); break; }
+      budget -= Number(app.wageLocal) || 0;
+      have += 1;
+      hired.push(res.employee);
+    }
+  }
+  return { hired, exceptions: brief.exceptions };
 }
 
 /* ---------------------------------------------------------------- how the company is doing, and what to do next */
