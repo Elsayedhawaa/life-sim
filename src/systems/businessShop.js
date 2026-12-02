@@ -60,12 +60,17 @@ export function fitOwnRoom(S, biz, { seats, spend } = {}) {
   const cost = Math.max(0, Math.round(Number(spend) || 0));
   if (!(n > 0)) return { ok: false, msg: 'Give the room at least one seat.' };
   if (n > MAX_SEATS) return { ok: false, msg: `${MAX_SEATS} seats is as many as a room takes.` };
-  /* A seat costs what the Add seats button charges for one, so the room can never be had for nothing. */
-  const seatPrice = seatUpgradeCost(S, biz, 1);
-  const floor = n * seatPrice;
-  if (cost < floor) return { ok: false, msg: `${n} seats cost ${f(S, floor)} at ${f(S, seatPrice)} a seat. Put at least that much into the room.` };
+  /* The lift is keyed to money per seat exactly as the two presets are: the Café tables rate a seat is the low anchor,
+     the Lounge rate a seat is the high one, whatever those cost in his money this year. A seat therefore costs at least
+     the tables rate, which is what stops a room of 80 seats being had for nothing, and money above it buys the fittings. */
+  const tables = CAFE_LOOKS.find(l => l.id === 'tables');
+  const lounge = CAFE_LOOKS.find(l => l.id === 'lounge');
+  const lowAt = Math.max(1, shopLookCost(S, biz, tables.id) / tables.seats);
+  const highAt = Math.max(lowAt, shopLookCost(S, biz, lounge.id) / lounge.seats);
+  const floor = Math.round(n * lowAt);
+  if (cost < floor) return { ok: false, msg: `${n} seats need ${f(S, floor)} in the room, the same ${f(S, Math.round(lowAt))} a seat the Café tables take.` };
   if ((Number(S.money && S.money.cash) || 0) < cost) return { ok: false, msg: `Fitting this room costs ${f(S, cost)}. You have ${f(S, S.money && S.money.cash || 0)}.` };
-  const lift = customRoomLift(n, cost, seatPrice);
+  const lift = customRoomLift(n, cost, lowAt, highAt);
   if (cost > 0) walletMove(S, -cost, 'Fitting out the room', 'business');
   biz.capitalInvested = Math.round((Number(biz.capitalInvested) || 0) + cost);
   if (!biz.shop) biz.shop = {};
@@ -126,11 +131,14 @@ export function menuLines(S, biz) {
       soldLast: last ? last.units : null,
       margin: Math.round((i.price - i.unitCost) * 100) / 100,
       revenue: i.revenue,
-      /* What this line sells for next month at its own price, and what it sold for last month at the same price. Both
+      /* The price it sold at last month, so a row labelled last month is last month's money and does not move when he
+         types a new price today. */
+      priceLast: last && Number.isFinite(Number(last.price)) ? Math.round(Number(last.price) * 100) / 100 : null,
+      /* What this line sells for next month at its own price, and what it sold for last month at last month's price. Both
          figures are the ones the row prints, so the multiplication a player does on the screen is the one the screen did. */
       takings: Math.round(Math.round(i.units) * (Math.round(i.price * 100) / 100)),
       soldTakings: last && Number.isFinite(Number(last.units))
-        ? Math.round(Math.round(Number(last.units)) * (Math.round(i.price * 100) / 100))
+        ? Math.round(Math.round(Number(last.units)) * (Math.round((last.price ?? i.price) * 100) / 100))
         : null
     };
   });
@@ -209,9 +217,9 @@ export function menuTotals(S, biz) {
 export function menuReconciliation(S, biz, lines = null) {
   const pl = biz && biz.lastPL;
   if (!pl || !Array.isArray(pl.items) || !pl.items.length) return null;
-  /* The menu lines row is the sum of the printed lines: each line's own sold count times its own printed price. A
-     player adding the column gets this figure, and the takings line is the settled figure, so the two rows and the
-     difference between them trace every pound. */
+  /* The menu lines row is the sum of the printed last-month lines: each line's own sold count times the price it sold at
+     last month. A player adding the column gets this figure, and the takings line is the settled figure, so the rows and
+     the difference between them trace every pound. It does not move when he changes a price today. */
   const printed = lines || menuLines(S, biz);
   const menuLast = printed.reduce((n, l) => n + (l.soldTakings === null ? 0 : l.soldTakings), 0);
   const takings = Math.round(Number(pl.revenue) || 0);
@@ -298,14 +306,20 @@ export function managerBudget(S, biz) {
 }
 
 /* One word on whether the shop is staffed, short, or paying more than its budget. */
+/* The word comes from the same month as the sentence beside it: the month he ran stored its own state. */
 export function managerRosterState(S, biz) {
-  const pl = biz.lastPL || null;
+  const r = biz.managerReport;
+  if (r && r.state) return { word: r.state, good: !!r.stateGood };
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   if (!staff.length) return { word: 'Nobody on the roster', good: false };
-  const short = pl && Array.isArray(pl.capacity) ? pl.capacity.map(x => x.role) : [];
-  if (short.length) return { word: `Short a ${short.join(' and a ')}`, good: false };
-  if (staffWageBill(S, biz) > managerBudget(S, biz)) return { word: 'Over budget', good: false };
-  return { word: 'Staffed', good: true };
+  return { word: 'Not run yet', good: true };
+}
+
+/* What the screen shows for the budget and the spend: the month he ran, when there is one. */
+export function managerBudgetShown(S, biz) {
+  const r = biz.managerReport;
+  if (r && Number.isFinite(Number(r.budget))) return { budget: Math.round(Number(r.budget)), spent: Math.round(Number(r.spent) || 0), settled: true };
+  return { budget: managerBudget(S, biz), spent: staffWageBill(S, biz), settled: false };
 }
 
 export function setManagerBudget(S, biz, amount) {

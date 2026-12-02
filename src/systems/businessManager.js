@@ -1029,26 +1029,33 @@ export function runManagerMonth(S, biz, pl = null) {
       else if (res && res.msg) refusal = res.msg;
     }
   }
-  let fired = null;
+  /* Over his budget: he keeps letting the newest person in a role the menu is not short of go until the roster fits, in
+     the one month, and the line names everyone who went and the total severance. */
+  const letGo = [];
+  let severanceTotal = 0;
   let after = staffWageBill(S, biz);
-  /* Over his budget: he lets the newest person in a role the menu is not short of go, with the severance the law sets. */
-  if (after > budget) {
-    const needed = new Set(shortages.map(x => String(x.role).toLowerCase()));
+  const needed = new Set(shortages.map(x => String(x.role).toLowerCase()));
+  let guard = 0;
+  while (after > budget && guard < 12) {
+    guard += 1;
     const staffArr = Array.isArray(biz.staff) ? biz.staff : [];
     const spare = staffArr
       .filter(e => !needed.has(String(e.role || '').toLowerCase()))
       .sort((a, b) => ((Number(b.hiredYear) || 0) * 12 + (Number(b.hiredMonth) || 0)) - ((Number(a.hiredYear) || 0) * 12 + (Number(a.hiredMonth) || 0)));
     const target = spare[0];
-    if (target) {
-      const res = fireBusinessEmployee(S, biz, target.id);
-      if (res && res.ok) { fired = { name: target.name, role: target.role, severance: res.severance }; after = staffWageBill(S, biz); }
-    }
+    if (!target) break;
+    const res = fireBusinessEmployee(S, biz, target.id);
+    if (!res || !res.ok) break;
+    letGo.push({ name: target.name, role: target.role });
+    severanceTotal += Math.round(Number(res.severance) || 0);
+    after = staffWageBill(S, biz);
   }
   const stillShort = hired ? shortages.slice(1).map(x => x.role) : [];
   /* One line, read at a glance: what he did, then where the roster sits. */
   const roster = `Roster ${formatMoney(after, book)} of ${formatMoney(budget, book)}.`;
-  const line = fired
-    ? `He let ${fired.name} go (${fired.role}), severance ${formatMoney(fired.severance, book)}. ${roster}`
+  const gone = letGo.map(p => `${p.name} (${p.role})`).join(', ');
+  const line = letGo.length
+    ? `He let ${gone} go, severance ${formatMoney(severanceTotal, book)}. ${roster}`
     : hired
       ? `He hired a ${hired.role} at ${formatMoney(hired.wage, book)}. ${roster}${stillShort.length ? ` Still short: ${stillShort.join(', ')}.` : ''}`
       : refusal
@@ -1056,6 +1063,14 @@ export function runManagerMonth(S, biz, pl = null) {
         : shortages.length
           ? `Short a ${shortages[0].role} and he could not fill it. ${roster}`
           : `Nothing short. ${roster}`;
-  biz.managerReport = { year: S.year, month: S.month, line, spent: after, budget, hired: hired ? hired.role : null, fired: fired ? fired.role : null };
+  /* The state word for the month he just ran, so the word and the sentence come from the same month. */
+  const staffNow = Array.isArray(biz.staff) ? biz.staff : [];
+  const state = !staffNow.length ? 'Nobody on the roster'
+    : stillShort.length ? `Short a ${stillShort.join(' and a ')}`
+      : shortages.length && !hired ? `Short a ${shortages[0].role}`
+        : after > budget ? 'Over budget'
+          : 'Staffed';
+  const stateGood = state === 'Staffed';
+  biz.managerReport = { year: S.year, month: S.month, line, spent: after, budget, hired: hired ? hired.role : null, fired: letGo.map(p => p.role), state, stateGood };
   return biz.managerReport;
 }

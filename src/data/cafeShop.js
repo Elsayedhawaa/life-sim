@@ -61,18 +61,17 @@ export const ROOM_CURVE = {
   priceHigh: 0.12,
   customLow: 0.08,
   customHigh: 0.15,
-  richPerSeatMultiple: 2.5,
   maxPrice: 0.25,
   maxCustom: 0.30
 };
 
 /* seats, the money he put into the room in his own money, and where the two presets sit in that same money. */
-/* seats, the money he put into the room, and what one seat costs at the Add seats price. */
-export function customRoomLift(seats, spendLocal, seatPriceLocal) {
+/* seats, the money he put into the room, and the two preset rates a seat in his own money. */
+export function customRoomLift(seats, spendLocal, lowPerSeatLocal, highPerSeatLocal) {
   const n = Math.max(1, Number(seats) || 0);
   const perSeat = Math.max(0, Number(spendLocal) || 0) / n;
-  const lowAt = Math.max(1, Number(seatPriceLocal) || 1);
-  const highAt = lowAt * ROOM_CURVE.richPerSeatMultiple;
+  const lowAt = Math.max(1, Number(lowPerSeatLocal) || 1);
+  const highAt = Math.max(lowAt, Number(highPerSeatLocal) || lowAt);
   const { priceLow, priceHigh, customLow, customHigh, maxPrice, maxCustom } = ROOM_CURVE;
   const part = (atLow, atHigh) => {
     if (perSeat <= lowAt) return atLow * (perSeat / lowAt);

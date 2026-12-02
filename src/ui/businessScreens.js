@@ -19,7 +19,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
 import { businessIsManaged } from '../systems/businessCapacity.js';
 import { managerWageForBusiness, managerShortlist } from '../systems/businessManager.js';
-import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, fitOwnRoom, shopItemPrice, shopWebState, shopWebPanel, managerBudget, staffWageBill, managerRosterState, CAFE_LOOKS } from '../systems/businessShop.js';
+import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, fitOwnRoom, shopItemPrice, shopWebState, shopWebPanel, managerBudget, staffWageBill, managerRosterState, managerBudgetShown, CAFE_LOOKS } from '../systems/businessShop.js';
 import { hasCatalog } from '../systems/businessCatalog.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { convertCurrency } from '../data/economy.js';
@@ -177,11 +177,15 @@ function productsTab(S, biz) {
      opens its own screen where the price moves. */
   const lines = menuLines(S, biz);
   if (!lines.length) return `<div class="biz-list">${flatRow('Menu', 'not set')}</div>`;
-  const rows = lines.map(l => `<button class="biz-row biz-row-flat" data-action="biz-item" data-biz="${esc(biz.id)}" data-item="${esc(l.id)}">
-      <span class="biz-row-main"><span class="biz-row-title">${esc(l.label)}</span><span class="biz-row-sub">${priceText(S, l.price)} · margin ${priceText(S, l.margin)}</span></span>
+  const rows = lines.map(l => {
+    const moved = l.priceLast !== null && Math.abs(l.priceLast - l.price) > 0.004;
+    const subs = `${priceText(S, l.price)} · margin ${priceText(S, l.margin)}${moved ? `\nsold at ${priceText(S, l.priceLast)} last month` : ''}`;
+    return `<button class="biz-row biz-row-flat" data-action="biz-item" data-biz="${esc(biz.id)}" data-item="${esc(l.id)}">
+      <span class="biz-row-main"><span class="biz-row-title">${esc(l.label)}</span>${subs.split('\n').map(x => `<span class="biz-row-sub">${esc(x)}</span>`).join('')}</span>
       <span class="biz-row-figs"><small>${l.soldLast === null ? '—' : `${Math.round(l.soldLast).toLocaleString()} sold`}</small></span>
       <span class="biz-row-go" aria-hidden="true">›</span>
-    </button>`).join('');
+    </button>`;
+  }).join('');
   const rec = menuReconciliation(S, biz, lines);
   const seat = shopSeatLine(S, biz);
   return `<div class="biz-list">${rows}
@@ -424,7 +428,8 @@ function managerList(S, biz) {
       ${chips}
     </div>`;
   }
-  const budget = managerBudget(S, biz);
+  const shown = managerBudgetShown(S, biz);
+  const budget = shown.budget;
   const state = managerRosterState(S, biz);
   const form = `<div class="biz-newitem">
       <div class="biz-newitem-title">His wage budget, a month</div>
@@ -434,7 +439,7 @@ function managerList(S, biz) {
   return `<div class="biz-list">
     ${flatRow('Manager', esc(mgr.name), '', '', `runs the shifts · ${money(S, Math.round(Number(mgr.wage) || 0))} a month`)}
     ${flatRow('Where the roster stands', `<span class="${state.good ? 'text-good' : 'text-bad'}">${esc(state.word)}</span>`)}
-    ${flatRow('The roster takes', `${money(S, bill)} a month`, '', '', `of his ${money(S, budget)} budget`)}
+    ${flatRow('The roster takes', `${money(S, shown.spent)} a month`, '', '', `of his ${money(S, budget)} budget`)}
     ${flatRow('Last month', '', '', '', biz.managerReport ? biz.managerReport.line : 'He has not run a month yet.')}
     ${flatRow('Run it myself', '', 'biz-take-over', data)}
   </div>${form}`;
@@ -530,7 +535,10 @@ function addItemList(S, biz) {
 /* The look of the place: three styles, each with its fit-out and its seats, and the room he can add to. */
 function lookList(S, biz) {
   const now = shopLook(biz);
-  const rows = CAFE_LOOKS.map(l => {
+  const ownRow = now.customRoom
+    ? flatRow('Your own fit-out', `${now.seats} seats`, '', '', `fitted for ${money(S, biz.shop && biz.shop.fitOut ? biz.shop.fitOut : 0)}\n+${Math.round((now.priceMult - 1) * 100)}% price · +${Math.round((now.trafficMult - 1) * 100)}% custom`)
+    : '';
+  const rows = ownRow + CAFE_LOOKS.map(l => {
     const cost = shopLookCost(S, biz, l.id);
     const chosen = now.id === l.id;
     const fitted = money(S, biz.shop && biz.shop.fitOut ? biz.shop.fitOut : 0);
@@ -540,9 +548,7 @@ function lookList(S, biz) {
       : flatRow(l.label, money(S, cost), 'biz-look-pick', ` data-biz="${esc(biz.id)}" data-look="${esc(l.id)}"`, effects);
   }).join('');
   const seat = shopSeatLine(S, biz);
-  const own = now.customRoom ? flatRow('Your own fit-out', `${seat.seats} seats`, '', '', `fitted for ${money(S, biz.shop && biz.shop.fitOut ? biz.shop.fitOut : 0)}`) : '';
   return `<div class="biz-list">${rows}
-    ${own}
     ${flatRow('Seats now', `${seat.seats}`)}
     ${flatRow('Add 4 seats', money(S, seatUpgradeCost(S, biz, 4)), 'biz-look-seats', ` data-biz="${esc(biz.id)}" data-seats="4"`)}
     ${flatRow('Room a day', '', '', '', `${seat.seats} seats serve ${seat.perDay} customers a day, the menu asks for ${seat.askPerDay}${seat.full ? (seat.askPerDay > seat.perDay ? ', more than the room serves' : ', as much as the room serves') : ''}`)}
