@@ -7,7 +7,7 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
-import{licenceNumberFor,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
+import{licenceNumberFor,renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import{isTrimRow,variantsForBase}from'../data/carVariants.js';
@@ -5739,11 +5739,12 @@ export function renderLicenceCardHtml(S) {
         <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${val};${ink}">${esc(tests)}</strong></div>
         <div><span style="${lab}">ISSUED</span><strong class="mono" style="${val};${ink}">${L.issuedYear || 'n/a'}</strong></div>
         <div><span style="${lab}">EXPIRES</span><strong class="mono" style="${val};${ink}">${L.expiresYear || 'n/a'}</strong></div>
-        <div><span style="${lab}">${valid ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong class="mono" style="${val};${ink}">${fee ? esc(fee) : 'n/a'}</strong></div>
+        <div><span style="${lab}">${valid || expired ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong style="font-size:0.72rem;${ink}">${valid || expired ? (S.country === 'egy' ? '900 EGP service fee' : 'not yet sourced') : (fee ? esc(fee) : 'n/a')}</strong></div>
         <div><span style="${lab}">ISSUING AUTHORITY</span><strong style="font-size:0.72rem;${ink}">${esc(cn)} traffic authority</strong></div>
       </div>
     </div>
-    ${valid ? '' : `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">${S.player.age < ageMin ? `You can sit the test from age ${ageMin}.` : expired ? 'The licence ran out. Renewing means sitting the test again.' : 'No licence yet. You can sit the test whenever you have the fee.'}</div>`}
+    ${valid || expired ? renderLicenceRenewalHtml(S) : ''}
+    ${valid || expired ? `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">Renewing this licence is required once it expires. Nothing on this card charges for it yet.</div>` : `<div style="padding:0 14px 12px;font-size:0.8rem;color:#524C43">${S.player.age < ageMin ? `You can sit the test from age ${ageMin}.` : 'No licence yet. You can sit the test whenever you have the fee.'}</div>`}
   </div>`;
 }
 

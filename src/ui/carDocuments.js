@@ -1,3 +1,4 @@
+import { EGY_LICENCE_RENEWAL, egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 /* v493: the driving licence and the vehicle registration, drawn in the same document language as the passport.
    The plate is stored on the car when it is first registered and travels with the car: it is not regenerated on
    every render, and a car sold on keeps the plate it was issued. */
@@ -137,7 +138,7 @@ export function renderRepairsHtml(S, car) {
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REPAIRS - PARTS AND LABOUR</div>
-      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts prices are from Egyptian parts retailers, read 2 Dec 2026. ${esc(EGY_LABOUR_NOTE)} The allowance here is ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% of the parts midpoint. Days out of use are our assumption, not a published turnaround.</div>
+      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts prices are from Egyptian parts retailers, read 2 Dec 2026. ${esc(EGY_LABOUR_NOTE)} The same flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% of the parts midpoint is used on every row below, so it never varies by repair. Days out of use are our assumption, not a published turnaround.</div>
       <details><summary style="cursor:pointer;font-size:0.78rem;font-weight:700">${esc(String(list.length))} repairs, each with parts, labour and days out of use</summary>
       ${rows || `<div style="${FIELD}">No repair row for this class of car, so no price is shown.</div>`}
       </details>
@@ -219,4 +220,27 @@ export function renderVehicleRegistrationHtml(S, car) {
       </div>
     </div>
   `;
+}
+
+/* v494: the Egyptian renewal block on the licence card. Parts split, each with its own date, and the counter total that
+   carries only the service fee and the taxes. The medical exam is its own line with its last published price dated, and the
+   card says in words that it is not inside the total. No late fee line carries a number because no late fee exists. */
+export function renderLicenceRenewalHtml(S) {
+  if (S.country !== 'egy') return '';
+  const R = EGY_LICENCE_RENEWAL;
+  const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
+  const FIELD = 'font-size:0.7rem;color:#524C43;line-height:1.5';
+  const LINE = 'display:flex;justify-content:space-between;gap:10px;padding:2px 0';
+  return `
+    <div style="border:1px solid #E3DACA;border-radius:10px;background:#F7F1E4;padding:9px 11px;margin:0 14px 12px;color:#141413">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:5px">LICENCE RENEWAL - EGYPT</div>
+      <div style="${FIELD}">A private licence runs ten years. ${esc(R.validityBasis)} Renew within ${esc(String(R.renewWithinDays))} days after it expires. The renewal is exempt from the technical test but not from the medical exam.</div>
+      <div style="${FIELD};margin-top:6px">
+        <div style="${LINE}"><span>Service fee, in force since ${esc(R.serviceFeeFrom)}</span><strong class="mono" style="white-space:nowrap">${esc(money(R.serviceFee))}</strong></div>
+        <div style="${LINE}"><span>Taxes, ${esc(R.taxesBasis)}</span><strong class="mono" style="white-space:nowrap">${esc(money(R.taxes))}</strong></div>
+        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Paid at the counter</strong>, service fee and taxes only</span><strong class="mono" style="white-space:nowrap">${esc(money(egyLicenceCounterTotal()))}</strong></div>
+      </div>
+      <div style="${FIELD};margin-top:6px">Medical exam, required at every renewal: ${esc(money(R.medicalLastPublished))}, ${esc(R.medicalLastPublishedBasis)}. It is charged as its own line and is not inside the counter total above.</div>
+      <div style="${FIELD};margin-top:6px">There is no late fee. The 40 EGP a day figure that circulates was denied officially. What is real is that ${esc(R.lapseConsequence)}. Fees are central and posted at the unit, with no governorate difference.</div>
+    </div>`;
 }

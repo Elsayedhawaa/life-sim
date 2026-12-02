@@ -6,7 +6,7 @@
    Bodywork and paint are the 2025 independent-workshop figures and are dated as such on the card. */
 
 export const EGY_REPAIR_SOURCE = 'Egyptian parts retailers (Auto Spare, Beringy, Agyad, Tawfikia, Yourparts, Garagila), read 2 Dec 2026';
-export const EGY_LABOUR_NOTE = 'No Egyptian dealer or workshop chain publishes a labour rate, so the labour part here is an allowance we assume, not a sourced figure.';
+export const EGY_LABOUR_NOTE = 'No Egyptian dealer or workshop chain publishes a labour rate, so the labour part here is one flat allowance we assume, not a sourced figure and not a per-repair estimate.';
 export const EGY_LABOUR_SHARE = 0.4;
 
 export const EGY_REPAIR_ROWS = [
