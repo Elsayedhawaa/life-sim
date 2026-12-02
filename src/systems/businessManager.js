@@ -53,7 +53,8 @@ import { nextId, recordJournal, walletMove, queueScene, ensureExtendedState } fr
 import { getCountry, formatMoney } from '../data/countries.js';
 import { noticeAndSeveranceFor } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
-import { monthlyMidSalary } from './businessStaff.js';
+import { monthlyMidSalary, hireBusinessEmployee, roleWageLocal } from './businessStaff.js';
+import { managerBudget, staffWageBill } from './businessShop.js';
 /* v2.14 merge: takeOverBusiness checks free hours against the capacity
    rule (businessCapacity.js owns the 70h week). Importing it here is
    cycle-free: businessCapacity imports only core/data, never this file. */
@@ -1002,4 +1003,41 @@ export function renderManagerSectionHtml(S, biz) {
     </div>
     <div style="margin-top:8px;"><strong>Requests</strong>${askRows}</div>
     ${clueRows}${sueRow}</div>`;
+}
+
+/* The manager's month: he reads the roster against the hours the menu needs, and he hires only what his wage budget
+   covers. One line a month says what he did and, when he could not do it, what the budget would have to be.
+   He never hires past the budget: the check is the wage bill plus the new wage against the budget, before the hire. */
+export function runManagerMonth(S, biz, pl = null) {
+  if (!biz || biz.dead || !biz.manager) return null;
+  const budget = managerBudget(S, biz);
+  const before = staffWageBill(S, biz);
+  const shortages = (pl && Array.isArray(pl.capacity)) ? pl.capacity : [];
+  const book = biz.figuresCurrency || biz.country || S.country;
+  let hired = null, refusal = null;
+  if (shortages.length) {
+    const role = shortages[0].role;
+    let wage = 0;
+    try { wage = Math.round(roleWageLocal(S, role, biz.country || S.country, biz)); } catch { wage = 0; }
+    if (before + wage > budget) {
+      const short = Math.max(0, Math.round(shortages[0].neededHours - shortages[0].availableHours));
+      const already = before > 0 ? ` and the roster already takes ${formatMoney(before, book)}` : '';
+      refusal = `The budget is ${formatMoney(budget, book)} a month${already}, so he hired nobody: a ${role} is ${formatMoney(wage, book)} and the ${role} hours are ${short} short.`;
+    } else {
+      const res = hireBusinessEmployee(S, biz, role);
+      if (res && res.ok) hired = { role, wage };
+      else if (res && res.msg) refusal = res.msg;
+    }
+  }
+  const after = staffWageBill(S, biz);
+  const stillShort = hired ? shortages.slice(1).map(x => x.role) : [];
+  const line = hired
+    ? `He hired a ${hired.role} at ${formatMoney(hired.wage, book)}; the roster now takes ${formatMoney(after, book)} of his ${formatMoney(budget, book)} budget.${stillShort.length ? ` Still short: ${stillShort.join(', ')}.` : ''}`
+    : refusal
+      ? refusal
+      : shortages.length
+        ? `The ${shortages[0].role} hours are short and he could not fill them this month.`
+        : `Nothing was short: the roster takes ${formatMoney(after, book)} of his ${formatMoney(budget, book)} budget.`;
+  biz.managerReport = { year: S.year, month: S.month, line, spent: after, budget, hired: hired ? hired.role : null };
+  return biz.managerReport;
 }

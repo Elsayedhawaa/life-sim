@@ -247,6 +247,42 @@ export function closeShopWeb(S, biz) {
   return { ok: true, msg: 'Online ordering is off. The room serves walk-ins only again.' };
 }
 
+
+/* ---------------------------------------------------------------- the manager and his wage budget */
+/* What the roster costs him a month, in the book's own currency. */
+export function staffWageBill(S, biz) {
+  const staff = Array.isArray(biz.staff) ? biz.staff : [];
+  return Math.round(staff.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0));
+}
+
+/* His budget: what he may spend on the roster each month. Default is the bill he inherits, with a little room. */
+export function managerBudget(S, biz) {
+  const set = Math.round(Number(biz.managerBudget) || 0);
+  if (set > 0) return set;
+  const bill = staffWageBill(S, biz);
+  return Math.max(0, Math.round(bill * 1.15 / 100) * 100);
+}
+
+export function setManagerBudget(S, biz, amount) {
+  if (!biz.manager) return { ok: false, msg: 'There is no manager to budget for.' };
+  const v = Math.max(0, Math.round(Number(amount) || 0));
+  biz.managerBudget = v;
+  return { ok: true, msg: `His wage budget is ${f(S, v)} a month.` };
+}
+
+export function stepManagerBudget(S, biz, dir) {
+  const now = managerBudget(S, biz);
+  const next = Math.max(0, Math.round((dir === 'down' ? now / 1.1 : now * 1.1) / 10) * 10);
+  return setManagerBudget(S, biz, next);
+}
+
+/* One line a month: what he did with the roster and what the budget allowed. */
+export function managerReportLine(S, biz) {
+  const r = biz.managerReport;
+  if (!r) return biz.manager ? 'He has not run a month yet.' : 'Nobody runs the shifts.';
+  return r.line;
+}
+
 /* What an item that is not on the menu yet would cost and sell for, from the catalogue's own conversion. */
 export function shopItemPrice(S, biz, item) {
   return itemLocalPrices(S, biz, item) || { price: 0, cost: 0 };

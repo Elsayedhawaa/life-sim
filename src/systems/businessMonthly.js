@@ -100,7 +100,7 @@ import{tickBusinessSafety}from './businessSafety.js';
 import { rand, clamp } from '../core/rng.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
-import { applyManagerEffects } from './businessManager.js';
+import { applyManagerEffects, runManagerMonth } from './businessManager.js';
 import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecisions.js';
 import { applyOperationsEffects } from './businessOperations.js';
 import { franchiseIncome, reinvestBoost, consumeReinvestBoost } from './businessExits.js';
@@ -155,6 +155,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
 
   /* 2. Base P&L. */
   const pl = computeBusinessMonth(S, biz);
+  /* v546 — the manager runs the roster once a month, inside his wage budget, and leaves one line about it. */
+  if (biz.manager && biz._managerMonth !== monthIdx) {
+    biz._managerMonth = monthIdx;
+    runManagerMonth(S, biz, pl);
+  }
   const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:

@@ -18,8 +18,8 @@ import { OPS_STOCK_PACKS, usesPhysicalStock, opsMonthlyUnits, opsUnitCost, ensur
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
 import { businessIsManaged } from '../systems/businessCapacity.js';
-import { managerWageForBusiness } from '../systems/businessManager.js';
-import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, shopWebState, shopWebPanel, CAFE_LOOKS } from '../systems/businessShop.js';
+import { managerWageForBusiness, managerShortlist } from '../systems/businessManager.js';
+import { menuLines, menuExtrasAvailable, menuTotals, menuReconciliation, shopLook, shopLookCost, seatUpgradeCost, shopSeatLine, shopItemPrice, shopWebState, shopWebPanel, managerBudget, staffWageBill, CAFE_LOOKS } from '../systems/businessShop.js';
 import { hasCatalog } from '../systems/businessCatalog.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { convertCurrency } from '../data/economy.js';
@@ -395,8 +395,8 @@ function hireList(S, biz) {
   const mgr = biz.manager;
   /* The manager is one row, not a row plus a role: his own wage, and the one thing he does for the shop. */
   const mgrWage = mgr ? Math.round(Number(mgr.wage) || 0) : Math.round(managerWageForBusiness(S, biz, 50));
-  const mgrRow = flatRow('Manager', `${money(S, mgrWage)}/mo`, 'biz-area', ' data-area="team"',
-    mgr ? `${mgr.name} runs the shifts` : 'not hired');
+  const mgrRow = flatRow('Manager', `${money(S, mgrWage)}/mo`, 'biz-manager', ` data-biz="${esc(biz.id)}"`,
+    mgr ? `${mgr.name} runs the shifts` : 'not hired · going rate');
   const roles = staffRolesForType(biz.typeId).filter(r => String(r).toLowerCase() !== 'manager');
   const rows = [mgrRow];
   for (const role of roles) {
@@ -405,6 +405,37 @@ function hireList(S, biz) {
     rows.push(flatRow(label, `${money(S, wage)}/mo`, 'biz-hire', ` data-biz="${esc(biz.id)}" data-role="${esc(role)}"`));
   }
   return `<div class="biz-list">${rows.join('')}</div>`;
+}
+
+/* The manager: his wage budget, what the roster takes out of it, the one line he left last month, and the switch that
+   puts the shop back in the owner's hands. He hires only what the budget covers; when it does not cover it, he says so. */
+function managerList(S, biz) {
+  const mgr = biz.manager;
+  const data = ` data-biz="${esc(biz.id)}"`;
+  const bill = staffWageBill(S, biz);
+  if (!mgr) {
+    const short = managerShortlist(S, biz);
+    const chips = short.length
+      ? `<div class="biz-picks">${short.map(c => `<button class="btn btn-sm" data-action="biz-hire-manager" data-biz="${esc(biz.id)}" data-person="${esc(c.personId || '')}" data-name="${esc(c.name)}" data-skill="${c.skill}" data-wage="${c.wage}" data-loyalty="${c.loyalty}">${esc(String(c.name).split(' ')[0])} · ${money(S, c.wage)}/mo</button>`).join('')}</div>`
+      : '';
+    return `<div class="biz-list">
+      ${flatRow('Manager', 'Not hired')}
+      ${flatRow('The roster takes', `${money(S, bill)} a month`)}
+      ${chips}
+    </div>`;
+  }
+  const budget = managerBudget(S, biz);
+  const up = Math.max(0, Math.round(budget * 1.1 / 10) * 10);
+  const down = Math.max(0, Math.round(budget / 1.1 / 10) * 10);
+  return `<div class="biz-list">
+    ${flatRow('Manager', esc(mgr.name), '', '', `runs the shifts · ${money(S, Math.round(Number(mgr.wage) || 0))} a month`)}
+    ${flatRow('His wage budget', `${money(S, budget)} a month`)}
+    ${flatRow('Raise it 10%', money(S, up), 'biz-manager-budget', `${data} data-dir="up"`)}
+    ${flatRow('Cut it 10%', money(S, down), 'biz-manager-budget', `${data} data-dir="down"`)}
+    ${flatRow('The roster takes', `${money(S, bill)} a month`, '', '', `of his ${money(S, budget)} budget`)}
+    ${flatRow('Last month', '', '', '', biz.managerReport ? biz.managerReport.line : 'He has not run a month yet.')}
+    ${flatRow('Run it myself', '', 'biz-take-over', data)}
+  </div>`;
 }
 
 /* Stock: what is on the shelf, then the three orders, priced at the unit cost the stock engine charges. */
@@ -514,7 +545,7 @@ function lookList(S, biz) {
   </div>`;
 }
 
-const LIST_TITLES = { costs: 'Costs', loans: 'Loans', equipment: 'Equipment', exit: 'Sell this business', hire: 'Hire', stock: 'Stock', operations: 'Operations', item: 'Menu line', additem: 'Add to the menu', look: 'The look of the place', web: 'Website and online ordering' };
+const LIST_TITLES = { costs: 'Costs', loans: 'Loans', equipment: 'Equipment', exit: 'Sell this business', hire: 'Hire', stock: 'Stock', operations: 'Operations', item: 'Menu line', additem: 'Add to the menu', look: 'The look of the place', web: 'Website and online ordering', manager: 'Manager' };
 
 export function renderBizListScreen(S, biz, listId, uiState = null) {
   if (!biz) return '';
@@ -523,6 +554,7 @@ export function renderBizListScreen(S, biz, listId, uiState = null) {
     : listId === 'additem' ? addItemList(S, biz)
       : listId === 'look' ? lookList(S, biz)
         : listId === 'web' ? webList(S, biz)
+          : listId === 'manager' ? managerList(S, biz)
         : listId === 'costs' ? costsList(S, biz)
     : listId === 'loans' ? loansList(S, biz)
       : listId === 'equipment' ? equipmentList(S, biz)
