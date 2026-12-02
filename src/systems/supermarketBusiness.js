@@ -13,7 +13,7 @@
 
 import { refusedWage } from '../data/supermarketWages.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
-import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary, roleWageLocal } from './businessStaff.js';
+import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary, roleWageLocal, severanceFor } from './businessStaff.js';
 import { gearQuote, seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
 import { equipmentQuote } from './companyEquipment.js';
 import { ensurePropertyDev, unitRentNow, unitDistrict, unitHeldBy, buildKindCost } from './propertyDev.js';
@@ -22,7 +22,7 @@ import { supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } f
 import { levelForArea, postsForLevel } from '../data/supermarket.js';
 import { adsMonth, AD_LEVELS } from '../data/supermarketAds.js';
 import { onlineMonth, onlineShareFor, ONLINE_APP } from '../data/supermarketOnline.js';
-import { wageFactor, usdRate } from '../data/economy.js';
+import { wageFactor, usdRate, convertCurrency } from '../data/economy.js';
 import { SCO_LANE, SCO_FROM_LEVEL, scoMonth } from '../data/supermarketSco.js';
 import { ONLINE_BASKET } from '../data/supermarketOnline.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -108,8 +108,8 @@ export function stopRunningSupermarket(S, unit) {
   const severance = Math.round(Number(out.totalSeverance) || 0);
   unit.business = null;
   unit.businessId = null;
-  recordJournal(S, `You stopped running ${biz.name} and let the floor go. Severance ${severance} came out of your own cash.`, 'career');
-  return { ok: true, msg: `You stopped running ${biz.name}. Severance ${severance} paid from your own cash. The floor is vacant again.`, severance };
+  recordJournal(S, `You stopped running ${biz.name} and let the floor go. Severance ${severance.toLocaleString('en-US')} came out of your own cash.`, 'career');
+  return { ok: true, msg: `You stopped running ${biz.name}. Severance ${severance.toLocaleString('en-US')} paid from your own cash. The floor is vacant again.`, severance };
 }
 
 /* v521 - what a worn or failed piece of gear is costing this month: the same monthly run with the working gear and with all
@@ -469,4 +469,24 @@ export function floorHoldBack(S, unit, biz) {
      opportunity, not a loss, and a bigger floor with shut tills only widens them */
   causes.sort((a, b) => (a.kind === 'floor') - (b.kind === 'floor') || b.lostMonthly - a.lostMonthly);
   return { top: causes[0] || null, causes };
+}
+
+/* v526c THE MONEY A CLICK MOVES, printed on the button. Each of these is the same sum the action charges: a hire costs one
+   month's wage up front (hireBusinessEmployee), letting one go pays severance on the person fired (fireBusinessEmployee,
+   the most recent hire in the role, the one fireSupermarketStaff picks), stopping pays severance on everyone. */
+export function hireCostNow(S, unit, biz, role) {
+  const country = unit.country || S.country;
+  const wage = Math.round(convertCurrency(roleWageLocal(S, role, biz.country || country, biz), biz.country || country, biz.figuresCurrency || biz.country || S.country, S.year));
+  return Math.round(convertCurrency(wage, biz.figuresCurrency || biz.country || S.country, S.country, S.year));
+}
+function severanceCharge(S, biz, emp) {
+  const sev = severanceFor(S, biz, emp);
+  return { amount: Math.round(convertCurrency(sev.amount, biz.figuresCurrency || biz.country || S.country, S.country, S.year)), months: sev.months };
+}
+export function letGoCostNow(S, unit, biz, role) {
+  const emp = [...(biz.staff || [])].reverse().find(e => String(e.role || '').toLowerCase() === String(role || '').toLowerCase());
+  return emp ? severanceCharge(S, biz, emp) : null;
+}
+export function stopCostNow(S, unit, biz) {
+  return (biz.staff || []).reduce((n, e) => n + severanceCharge(S, biz, e).amount, 0);
 }

@@ -20,7 +20,7 @@ import { sourcedWage, refusedWage } from '../data/supermarketWages.js';
 import { gearWorking, gearLine, replaceQuotes, serviceCost, gearShortKinds, gearFactorAfterService, SERVICE_SHARE } from '../systems/supermarketGear.js';
 import { GEAR_PRICES, UNSOURCED_GEAR } from '../data/supermarketGearPrices.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
-import { gearLoss, gearLossAt, onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, floorHoldBack, newFloorPreview, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { gearLoss, gearLossAt, onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, floorHoldBack, newFloorPreview, hireCostNow, letGoCostNow, stopCostNow, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
 import { SCO_LANE, SCO_ATTENDANT, SCO_LOSS, SCO_FROM_LEVEL } from '../data/supermarketSco.js';
 import { SPOILAGE_BENCH } from '../data/supermarketSpoilage.js';
 import { AD_LEVELS, AD_NORM, AD_CPM, AD_ELASTICITY } from '../data/supermarketAds.js';
@@ -100,7 +100,7 @@ function onlineBlock(S, u, biz) {
       <p class="muted" style="margin:2px 0">This month, projected: ${proj.orders} orders, ${proj.couriersNeeded} courier${proj.couriersNeeded === 1 ? '' : 's'}, margin ${bare(Math.round(proj.gross))} + delivery fees ${bare(Math.round(proj.fees))} - couriers ${bare(Math.round(proj.courierCost))}${proj.maintenance ? ` - app upkeep ${bare(Math.round(proj.maintenance))}` : ''} = ${bare(Math.round(proj.net))}.</p>
     </details>`;
   return `<div style="margin:4px 0">
-    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${on ? `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-offline-super" data-id="${esc(u.id)}">Take it down</button>` : `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app</button>`}</div>
+    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${on ? `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-offline-super" data-id="${esc(u.id)}">Take it down</button>` : `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app · ${bare(appCost)}</button>`}</div>
     ${detail}
   </div>`;
 }
@@ -150,7 +150,7 @@ function scoBlock(S, u, biz) {
       <p class="muted" style="margin:2px 0">Bought so far: ${lanes} lane${lanes === 1 ? '' : 's'} for ${bare((biz.sco && biz.sco.paid) || 0)}. Lanes cannot be sold back; no dated resale figure exists.</p>
     </details>`;
   return `<div style="margin:4px 0">
-    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${can ? `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-sco-super" data-id="${esc(u.id)}">Add a lane</button>` : ''}</div>
+    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${can ? `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-sco-super" data-id="${esc(u.id)}">Add a lane · ${bare(price)}</button>` : ''}</div>
     ${detail}
   </div>`;
 }
@@ -174,7 +174,7 @@ function growBlock(S, u, biz) {
   const c = growCandidates(S, u);
   if (!c.length) return '';
   const pvs = c.slice(0, 3).map(n => ({ n, pv: growPreview(S, u, n) }));
-  const rows = pvs.map(({ n, pv }) => `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant, makes <span style="white-space:nowrap">${pv.area} m²</span></span><button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in</button></div>`).join('');
+  const rows = pvs.map(({ n, pv }) => `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² vacant, makes <span style="white-space:nowrap">${pv.area} m²</span></span><button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in · gear ${bare(pv.gearCost)}</button></div>`).join('');
   const figs = pvs.map(({ n, pv }) => `<p class="muted" style="margin:2px 0">Unit ${esc(String(n.number))}: rent given up +${bare(pv.rentAdded)}, gear ${bare(pv.gearCost)}, rota ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people (an estimate)</p>`).join('');
   return `<div style="margin:4px 0">${rows}
     <details class="why"><summary>How taking a unit in works</summary>
@@ -190,7 +190,7 @@ function holdBackHtml(S, u, biz) {
   const t = hb && hb.top;
   if (!t) return '';
   const lost = money(S, t.lostMonthly);
-  if (t.kind === 'hire') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Hiring ${t.people} costs ${money(S, t.costMonthly)} a month in wages (buttons above).</p>`;
+  if (t.kind === 'hire') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Hiring ${t.people} costs ${money(S, t.costMonthly)} up front (one month's wage each, on the buttons above), then the same each month.</p>`;
   if (t.kind === 'gear') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Service or replace it, below.</p>`;
   const share = `${esc(t.text)}: ${(t.shareNow * 100).toFixed(1)}% now, ${(t.shareAfter * 100).toFixed(1)}% on ${t.area} m².`;
   const fig = `Takings +${money(S, t.takingsAddMonthly)} a month, and ${money(S, t.lostMonthly)} a month more after the extra rent (${money(S, t.rentAdded)}) and wages (an estimate: the share rests on an assumed 30 m² of competing supermarket per 1,000 people, which no source gives; the tap below says more).`;
@@ -260,7 +260,7 @@ function supermarketRunBlock(S, u, biz) {
   const staffRows = Object.keys(byRole).map(role => {
     const row = byRole[role];
     return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">
-      <span>${esc(role)} · ${row.count} on the rota · ${money(S, row.wage).replace(/\s+[A-Z]{3}$/, '')}/mo</span>
+      <span>${esc(role)} · ${row.count} on the rota · ${money(S, row.wage).replace(/\s+[A-Z]{3}$/, '')}/mo<br><span class="muted">+ costs ${money(S, hireCostNow(S, u, biz, role)).replace(/\s+[A-Z]{3}$/, '')} now (one month's wage); - pays ${(() => { const g = letGoCostNow(S, u, biz, role); return g ? money(S, g.amount).replace(/\s+[A-Z]{3}$/, '') + ' severance (' + g.months + ' month' + (g.months === 1 ? '' : 's') + ')' : 'nothing'; })()}</span></span>
       <span style="white-space:nowrap;flex:none"><button class="btn btn-sm" aria-label="One fewer ${esc(role)}" data-action="dev-fire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">-</button> <strong>${row.count}</strong> <button class="btn btn-sm" aria-label="One more ${esc(role)}" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(role)}">+</button></span>
     </div>`;
   }).join('');
@@ -310,7 +310,8 @@ function supermarketRunBlock(S, u, biz) {
       ${replaceRow}
     </div>`;
   }).join('');
-  const hires = cov.posts.filter(p => p.short > 0 && !((u.country || S.country) === 'egy' && refusedWage(p.role))).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${money(S, roleWageLocal(S, p.role, u.country || S.country, biz))}/mo</button>`).join('');
+  const bare0 = v => v.replace(/\s+[A-Z]{3}$/, '');
+  const hires = cov.posts.filter(p => p.short > 0 && !((u.country || S.country) === 'egy' && refusedWage(p.role))).map(p => `<button class="btn btn-sm" style="margin:2px 4px 2px 0;white-space:nowrap" data-action="dev-hire-super" data-id="${esc(u.id)}" data-role="${esc(p.role)}">Hire a ${esc(p.role)} · ${bare0(money(S, hireCostNow(S, u, biz, p.role)))} now, then ${bare0(money(S, roleWageLocal(S, p.role, u.country || S.country, biz)))}/mo</button>`).join('');
   /* What to do next comes first, and the fix is the button itself: a short rota opens on the hire, a full one opens on
      the rota. Every gate says what it wants beside what the floor has. */
   const isRefused = r => (u.country || S.country) === 'egy' && !!refusedWage(r);
@@ -366,7 +367,7 @@ function supermarketRunBlock(S, u, biz) {
       ${Object.entries(GEAR_PRICES).map(([t, g]) => `<p class="muted" style="margin:2px 0"><strong>${esc(g.kind)}</strong> ${esc(g.unit)}: <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.source)}, ${esc(g.date)}</a>. Moved from 2026 money to the year played on the wage index. The refurbished and durable steps are estimates, not postings.</p>`).join('')}
       ${Object.values(UNSOURCED_GEAR).map(t => `<p class="muted" style="margin:2px 0">${esc(t)} The price shown is an estimate, with no source.</p>`).join('')}</details>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
-    <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
+    <button class="btn btn-sm" style="white-space:nowrap" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it · ${money(S, stopCostNow(S, u, biz)).replace(/\s+[A-Z]{3}$/, '')} severance</button>
   </div>`;
 }
 
