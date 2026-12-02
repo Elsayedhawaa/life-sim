@@ -6292,9 +6292,10 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
             <div class="car-row-flex">
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
-              <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
+              <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
               ${(() => {
-                const vs = variantsForBase(car.id);
+                /* a trim removed from this country's showroom must not survive as a variant of a base that stayed */
+                const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || !((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold'));
                 if (!vs.length) return '';
                 return `<span class="muted">Also sold as: ${vs.map(v => {
                   const vRow = S.country === 'egy' ? egyPriceFor(v.id) : null;

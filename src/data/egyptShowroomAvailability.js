@@ -511,11 +511,39 @@ export const EGY_TRIM_OF = {
 };
 
 /* The status for a catalogue row, and the evidence line that goes with it. */
+/* v494 BRAND-SITE PASS (2 Dec 2026). Four manufacturers publish a complete Egyptian lineup on their own site, and a model
+   missing from that lineup is absent, not unconfirmed: Kia, Renault, Honda and Chevrolet. Hyundai is deliberately not here:
+   its models page omits Creta, one of Egypt's biggest sellers, and unknown model URLs answer with a block page rather than a
+   404, so its silence proves nothing. A row removed here leaves the Egypt showroom; a row that stays keeps its converted
+   price and says its availability is unconfirmed. */
+export const EGY_BRAND_SITE_LINEUPS = {
+  "Kia": { url: "https://kia.com.eg/", models: ["K4", "Seltos", "Sportage", "Sorento", "Carnival", "PV5 Cargo"] },
+  "Renault": { url: "https://renault.com.eg/", models: ["Duster", "Boreal", "Austral", "Taliant", "Megane", "Kardian"] },
+  "Honda": { url: "https://hondaegypt.com.eg/", models: ["CR-V", "ZR-V"] },
+  "Chevrolet": { url: "https://www.chevroletarabia.com/eg-en", models: ["Optra", "Captiva", "Move N300"] }
+};
+
+const brandSiteNorm = (v) => String(v || '').toLowerCase().replace(/hybrid touring/g, '').replace(/\s+/g, ' ').trim();
+
+export function egyBrandSiteVerdict(brand, model) {
+  const site = EGY_BRAND_SITE_LINEUPS[brand];
+  if (!site) return null;
+  const m = brandSiteNorm(model);
+  const listed = site.models.some((entry) => {
+    const e = brandSiteNorm(entry);
+    return m === e || m.startsWith(e + ' ') || e.startsWith(m + ' ');
+  });
+  if (listed) return { status: 'sold', evidence: brand + "'s own Egyptian site lists this model (" + site.url + ")" };
+  return { status: 'not_sold', evidence: brand + "'s own Egyptian site publishes a complete lineup and does not list this model (" + site.url + ")" };
+}
+
 export function egyAvailabilityFor(brand, model) {
   const key = `${brand}|${model}`;
   if (EGY_SOLD_NEW[key]) return { status: 'sold', evidence: EGY_SOLD_NEW[key] };
   if (EGY_SOLD_WEAK[key]) return { status: 'sold_weak', evidence: EGY_SOLD_WEAK[key] };
   if (EGY_TRIM_OF[key]) return { status: 'trim', base: EGY_TRIM_OF[key], evidence: 'trim of ' + EGY_TRIM_OF[key] };
+  const site = egyBrandSiteVerdict(brand, model);
+  if (site) return site;
   if (EGY_CANNOT_ESTABLISH[key]) return { status: 'cannot', evidence: EGY_CANNOT_ESTABLISH[key] };
   if (EGY_NOT_SOLD[key]) return { status: 'not_sold', evidence: EGY_NOT_SOLD[key] };
   return null;
