@@ -146,6 +146,12 @@ function growBlock(S, u, biz) {
     </details></div>`;
 }
 
+/* v506 — the top of the ladder: one line that names what is not built and why. */
+function ceilingBlock(S, u, biz) {
+  if ((u.country || S.country) !== 'egy' || (Number(biz.level) || 1) < 5) return '';
+  return `<p class="muted" style="margin:4px 0">Above 8,000 m² (Carrefour, Hyper One scale): refused. No dated Egyptian store size, turnover or rent per m² was found; the only 2026 figure is the whole hypermarket channel, EGP 60.7 billion in 2025 (Euromonitor, 25 Jun 2026).</p>`;
+}
+
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
@@ -212,6 +218,7 @@ function supermarketRunBlock(S, u, biz) {
     ${scoBlock(S, u, biz)}
     ${spoilageBlock(S, u, biz)}
     ${growBlock(S, u, biz)}
+    ${ceilingBlock(S, u, biz)}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
     <p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
