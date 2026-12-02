@@ -12,6 +12,7 @@ import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear
 import { renderHomeTypeArt } from './homeTypeArt.js';
 import { onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
 import { SCO_LANE, SCO_ATTENDANT, SCO_LOSS, SCO_FROM_LEVEL } from '../data/supermarketSco.js';
+import { SPOILAGE_BENCH } from '../data/supermarketSpoilage.js';
 import { AD_LEVELS, AD_NORM, AD_CPM, AD_ELASTICITY } from '../data/supermarketAds.js';
 import { ONLINE_SHARE, ONLINE_ACCURACY, ONLINE_BASKET, ONLINE_APP, ONLINE_COURIER, ONLINE_BIKE, ONLINE_FEE, onlineShareFor } from '../data/supermarketOnline.js';
 
@@ -117,6 +118,19 @@ function scoBlock(S, u, biz) {
   </div>`;
 }
 
+/* v504 — spoilage: one line, one tap. Read-only, because no source supports a stock lever. */
+function spoilageBlock(S, u, biz) {
+  if ((u.country || S.country) !== 'egy') return '';
+  const B = SPOILAGE_BENCH;
+  const rows = B.rows.map(r => `${esc(r.label)}: ${r.low}-${r.high}% of its sales`).join('<br>');
+  return `<div style="margin:4px 0"><div>Spoilage: fresh departments throw away 2-12% of their sales in US benchmarks, already inside your margin; no stock lever <span class="muted">(modelled)</span></div>
+    <details class="why"><summary>Why there is no stock lever</summary>
+      <p class="muted" style="margin:2px 0">${rows}</p>
+      <p class="muted" style="margin:2px 0">${esc(B.source)}. US figures; none for Egypt was found. ${esc(B.contrast)}. They sit inside the audited ${(SUPERMARKET_TRADING.preRentOperatingMargin * 100).toFixed(2)}% margin, so no money moves here.</p>
+      <p class="muted" style="margin:2px 0">Refused, no source: ${B.refused.map(esc).join(' ')}</p>
+    </details></div>`;
+}
+
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
@@ -181,6 +195,7 @@ function supermarketRunBlock(S, u, biz) {
     ${onlineBlock(S, u, biz)}
     ${adsBlock(S, u, biz)}
     ${scoBlock(S, u, biz)}
+    ${spoilageBlock(S, u, biz)}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
     <p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
