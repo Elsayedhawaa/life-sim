@@ -109,7 +109,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     const ordinary = bestLandRow(districtName);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? ordinary.low : null);
     if (ordinary && plotLand != null && plotLand > ordinary.low * 2) {
-      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the only published apartment sale for ${districtName} is ${sale.perSqm.toLocaleString('en-US')} a m² on ordinary streets. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy an ordinary-street plot for flats.`;
+      return `This plot is priced at ${Math.round(plotLand).toLocaleString('en-US')} a plot m², a premium single listing, while the apartment sale of ${sale.perSqm.toLocaleString('en-US')} a m² for ${districtName} is drawn from the district's other land market. Those are two markets, so a flat margin here would be invented rather than sourced. Build offices or shops on it, or buy a plot at the district's other land row for flats.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
@@ -215,8 +215,12 @@ export function districtLandOffers(country = 'egy', era = 2026) {
     const name = c.district || String(c.place).split(',')[0].trim();
     const land = landFor(name, country, era);
     if (!land) continue;
+    /* v498 — where a district holds more than one land market, the row is named by the market it is, not by the
+       district: Smouha's fringe and its villa street are two different places, and calling either one "Smouha" is how a
+       fringe price ends up read as the district's. */
+    const subMarket = (String(c.place || '').split(',').slice(1).join(',').trim()) || name;
     rows.push({
-      id: 'd_' + rows.length, district: name, place: c.place, short: name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
+      id: 'd_' + rows.length, district: name, place: c.place, short: (land.otherRows && land.otherRows.length) ? subMarket : name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
       perPlotSqm: land.perPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
       premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm, country, era)?.total ?? null
     });

@@ -244,7 +244,7 @@ export const LAND_ROWS = [
   "use": "residential"
  },
  {
-  "place": "Alexandria, Smouha, ordinary streets",
+  "place": "Alexandria, Smouha New and the agricultural road",
   "district": "Smouha",
   "low": 4500,
   "high": 5300,
@@ -254,7 +254,7 @@ export const LAND_ROWS = [
   "date": "undated, live 2026-12-02",
   "url": "https://www.beldo.com/عقارات-الإسكندرية/أرض-سكنية-للبيع-في-سموحة.html",
   "listings": 2,
-  "note": "two listings: 500 m2 agricultural road at 2,250,000 (4,500/m2) and 250 m2 Smouha new at 1,325,000 (5,300/m2). The 87,719 row is the villa street (حي الفيلات), a different market inside the same district",
+  "note": "two listings, both on the fringe of the district, not ordinary Smouha streets: 500 m2 on the agricultural road behind the compound at 2,250,000 (4,500/m2) and 250 m2 Smouha New at 1,325,000 (5,300/m2). The 87,719 row is the villa street (حي الفيلات), a different market inside the same district",
   "use": "residential"
  },
  {
