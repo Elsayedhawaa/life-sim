@@ -503,12 +503,12 @@ export function getMarket(country, era, city) {
   if (!base) return null;
   const r = priceRatioFor(country, era);
   if (!r) {
-    /* Past the last sourced year the market holds the last real figure and says so. Refusing outright left a player
-       in 2027 unable to price a plot at all, and growing the number would invent a price nobody sourced. */
-    if (Number(era) > 2026) {
-      const heldAnchor = getMarketExact(country, 2026, cityId(city)) || { ...base.country, currency: base.currency };
-      return { ...heldAnchor, era, held: true, heldAt: 2026, fromIndex: false };
-    }
+    /* v498 ONE FACTOR FOR BOTH SIDES OF A SITE. The house-price series ends at 2026 (2025 for Japan, which has none), so
+       a year past it used to hold the whole market at the 2026 figures. That froze the sale price while the build kept
+       scaling on the general index, and the same site read 54.4% in 2026 and 21.9% in 2035 with nothing having changed.
+       Now the sale, new-build, resale and construction figures scale with the general price index, the same deflator the
+       build uses, so a margin does not move with the clock. Land keeps its own rule: a general index is not a land index,
+       so past 2026 the city land figure is held at its 2026 value and the card says so. */
     /* v495 NO HOUSE-PRICE SERIES FOR THIS COUNTRY. The sourced ratio series covers the USA, the UK, Japan and India
        only, so every other country had no market before 2026 at all: no construction cost, therefore no materials bill,
        therefore an empty tender board for a 1987 player. Building costs are scaled here by the game's own general price
@@ -527,12 +527,15 @@ export function getMarket(country, era, city) {
     idx.resalePricePerSqm = sc(anchorNoIdx.resalePricePerSqm);
     idx.constructionCostPerSqm = sc(anchorNoIdx.constructionCostPerSqm);
     idx.officeCostPerSqm = sc(anchorNoIdx.officeCostPerSqm);
+    if (Number(era) > 2026) { idx.held = true; idx.heldAt = 2026; }
     if (anchorNoIdx.constructionRange) idx.constructionRange = { low: sc(anchorNoIdx.constructionRange.low), high: sc(anchorNoIdx.constructionRange.high) };
     if (anchorNoIdx.referenceUnit) idx.referenceUnit = { sizeSqm: anchorNoIdx.referenceUnit.sizeSqm, rentPerMonth: sc(anchorNoIdx.referenceUnit.rentPerMonth) };
     if (anchorNoIdx.hoaPerUnitMonth) idx.hoaPerUnitMonth = { low: sc(anchorNoIdx.hoaPerUnitMonth.low), high: sc(anchorNoIdx.hoaPerUnitMonth.high) };
-    /* Land: no general index is a land index, so this market still has no land price. */
-    idx.landPricePerSqm = null;
+    /* Land: no general index is a land index. Past 2026 the last sourced land figure is held and labelled; before 2026
+       there is no land price at all, because carrying one back would be inventing it. */
+    idx.landPricePerSqm = Number(era) > 2026 && anchorNoIdx.landPricePerSqm != null ? sc(anchorNoIdx.landPricePerSqm) : null;
     idx.landIndexed = false;
+    idx.landScaledByGeneralIndex = Number(era) > 2026 && idx.landPricePerSqm != null;
     return idx;
   }
   const anchor = getMarketExact(country, 2026, cityId(city)) || { ...base.country, currency: base.currency };

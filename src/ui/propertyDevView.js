@@ -22,7 +22,9 @@ const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '�
 export function devQuoteText(S, market, sizeSqm, floors) {
   const price = market ? plotPrice(market, sizeSqm) : null;
   const buildable = (sizeSqm * floors).toLocaleString('en-US');
-  const held = market && market.held ? ' No sourced price after ' + market.heldAt + ', held at the ' + market.heldAt + ' figure.' : '';
+  /* v498 — past the last sourced year every figure is the 2026 asking price in this year's money, by the general price
+     index, so the sentence says that rather than calling it held. */
+  const held = market && market.held ? ' Past the last sourced year, so these are the ' + market.heldAt + ' asking figures in ' + (market.era || 'this') + ' money, by the general price index, not a house-price or land index.' : '';
   return 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' is ' + buildable +
     ' m² buildable, so it costs ' + money(S, price) + '.' + held;
 }
