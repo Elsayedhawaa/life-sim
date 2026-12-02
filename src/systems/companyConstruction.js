@@ -1254,7 +1254,7 @@ export function recoveryOptions(S, b) {
   const last = lastResortTerms(S, Math.max(1, gap.needed));
   out.push({
     code: 'loan-last',
-    text: `Lender of last resort: ${money(gap.needed)} at ${(last.annualRate * 100).toFixed(1)}% APR over ${last.months} months — ${money(last.monthlyPayment)} a month, ${money(last.total)} back in all. No credit check, and it costs far more than the bank: ${last.source}.`,
+    text: `Lender of last resort: ${money(gap.needed)} at ${(last.annualRate * 100).toFixed(1)}% APR over ${last.months} months: ${money(last.monthlyPayment)} a month, ${money(last.total)} back in all. No credit check, and it costs far more than the bank: ${last.source}.`,
     label: `Borrow ${money(gap.needed)} at ${(last.annualRate * 100).toFixed(1)}%`,
     action: 'cc-loan-last'
   });
