@@ -10,7 +10,7 @@ const monthLabel = due => {
   return `${MONTH_NAMES[m - 1] || ''} ${y}`.trim();
 };
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
+import { nominalProjection, suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -59,7 +59,8 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
         const saleLine = m.saleCity
           ? 'Margin ' + m.marginPct + '% at today\'s prices, on ' + m.saleCity + '\'s asking median of flats of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (' + m.saleCityListings + ' listings, ' + m.saleCityDate + '; soft costs and finance are estimates).'
           : 'Margin ' + m.marginPct + '% at today\'s prices, on the district\'s own asking median of ' + money(S, Math.round(m.salePerSqm)) + ' a m² (' + (m.saleOwnListings > 0 ? m.saleOwnListings.toLocaleString('en-US') + ' listings' : 'number of listings not recorded') + (m.saleOwnDate ? ', ' + m.saleOwnDate : '') + '; soft costs and finance are estimates).';
-        return [head, landNote, saleLine].filter(Boolean).join(' ');
+        const nom = nominalLine(S, q.margin, sizeSqm, floors);
+        return [head, landNote, saleLine, nom].filter(Boolean).join(' ');
       }
       return [head, landNote].filter(Boolean).join(' ');
     }
@@ -236,6 +237,15 @@ function demandFaceHtml(S, econ) {
 /* v527 — THE DISTRICT BEHIND A FLOOR, read by the land card and the shop card from one function (districtFacts), so the
    four lines are the same numbers on both. One short line on the face, the sources behind a closed tap. */
 /* v528 — the buy card's margin, worked out line by line behind a closed tap. Empty when the district refuses. */
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/* v529 — the nominal figure under the margin, from nominalProjection, the same walk the project makes. Said only when
+   the build finishes in a later year, and it says plainly that the higher figure is in that year's money. */
+export function nominalLine(S, margin, size, floors) {
+  const x = marginDerivation(margin, size, floors);
+  const np = x && nominalProjection(S, x);
+  if (!np || !np.crossesYear) return '';
+  return 'This build finishes in ' + MONTHS_LONG[np.doneMonth - 1] + ' ' + np.doneYear + ', and at today\'s price path that is about ' + np.marginPct + '% in nominal money (an estimate). The higher figure is nominal: prices rise while it is built, so it is not extra buying power.';
+}
 export function devDerivationHtml(S, district, size, floors) {
   if (!district) return '';
   const q = developDistrictQuote(S, district, size, floors);

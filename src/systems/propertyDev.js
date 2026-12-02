@@ -5,7 +5,7 @@
    which carries the reviewer's sourced numbers; nothing here invents a price. */
 import { getMarket, cityForDistrict, typicalLandForCity, inGreaterCairo, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, pairableLandRow } from '../data/egyptDevelopmentCosts.js';
-import { wageFactor, convertCurrency } from '../data/economy.js';
+import { wageFactor, priceFactor, convertCurrency } from '../data/economy.js';
 import { formatMoney } from '../data/countries.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
@@ -470,7 +470,7 @@ export function unitRentNow(S, u) {
   return scaleUnitMoney(u.monthlyRent, u, S.year);
 }
 export function unitSaleNow(S, u) {
-  return scaleUnitMoney(u.salePrice, u, S.year);
+  return scaleUnitMoney(u.salePrice, u, S.year, 'sale');
 }
 /* A unit's rent and sale price are minted in one year's money and stored. Every reader scales that stored figure from
    the year it was minted (moneyYear, 2026 for units that predate this field, which is the year the sheet's figures are
@@ -479,7 +479,7 @@ export function unitSaleNow(S, u) {
    calls the same function the card calls. v517 was the bulk sale summing u.salePrice while the card summed unitSaleNow:
    identical in 2026, and the button paid less than the card said from 2027 on. A new sell or pay action that reads a
    stored price must go through unitSaleNow / unitRentNow (or its own *Now), never the raw field. */
-function scaleUnitMoney(value, u, year) {
+function scaleUnitMoney(value, u, year, kind = 'rent') {
   const base = Number(value);
   if (!(base > 0)) return 0;
   const country = u.country || 'egy';
@@ -489,7 +489,9 @@ function scaleUnitMoney(value, u, year) {
   /* v498 — the same index the wages on the card use, so rent, turnover and wages are one year's money and the wage bill
      is the same share of turnover in every year. The price index and the wage index are different series in this game;
      reading rent off one and wages off the other is what produced a card where wages were 0.02% of sales. */
-  const f = wageFactor(country, to) / wageFactor(country, from);
+  /* v529 — a flat's SALE moves with the price index, the one land, build and sale all use. Only what people are paid
+     (rent here, wages elsewhere) moves with the wage index. */
+  const f = kind === 'sale' ? priceFactor(country, to) / priceFactor(country, from) : wageFactor(country, to) / wageFactor(country, from);
   return Math.round(base * f);
 }
 export function buyPlot(S, { country, era, city, sizeSqm, floors, district = null, perPlotSqm = null, kind = null, payer = null }) {
@@ -736,8 +738,9 @@ export function supermarketValuation({ district = null, city = null, sizeSqm = 6
      index unitRentNow and unitSaleNow use, or the land card and the finished building are a year apart */
   const toYear = Number(year) || Number(era) || 2026;
   const yearFactor = Number(era) && toYear !== Number(era) ? wageFactor(country, toYear) / wageFactor(country, Number(era)) : 1;
+  const saleFactor = Number(era) && toYear !== Number(era) ? priceFactor(country, toYear) / priceFactor(country, Number(era)) : 1;
   const rentMonthly = Math.round(units.reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0) * yearFactor);
-  const saleValue = Math.round(units.reduce((n, u) => n + (Number(u.salePrice) || 0), 0) * yearFactor);
+  const saleValue = Math.round(units.reduce((n, u) => n + (Number(u.salePrice) || 0), 0) * saleFactor);
   const build = buildCostForKind(district, sizeSqm, floors, 'supermarket', country, era);
   const land = landCost != null ? Number(landCost) : (Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) * sizeSqm : (landFor(district, country, era)?.perPlotSqm || 0) * sizeSqm);
   const allIn = (Number(build) || 0) + (Number(land) || 0);
@@ -918,8 +921,39 @@ export function projectIndex(S, p) {
   const from = Number(p.startYear) || Number(p.era) || Number(S.year) || 2026;
   const to = Number(S.year) || from;
   if (from === to) return 1;
-  const r = wageFactor(country, to) / wageFactor(country, from);
+  const r = priceFactor(country, to) / priceFactor(country, from);
   return r > 0 ? r : 1;
+}
+
+/* v529 — WHAT A BUILD IS EXPECTED TO RETURN IN NOMINAL MONEY. The card's margin is at today's prices. A build that
+   crosses a year boundary pays its later instalments, finance and soft costs, and sells its flats, in a later year's
+   money, all by the one price index (projectIndex). This walks the same months the project walks, with the same
+   rounding, from the card's own lines (marginDerivation): the land and the 10% on start in the start month's money,
+   each month's instalment and finance at that month's year index, the soft costs at handover, the flats at the handover
+   year's index. */
+export function nominalProjection(S, x, startYear = null, startMonth = null) {
+  if (!x || !(x.revenue > 0)) return null;
+  const country = S.country || 'egy';
+  const sy = Number(startYear) || Number(S.year) || 2026;
+  const sm = Number(startMonth) || Number(S.month) || 1;
+  const months = buildMonths(x.floors);
+  const idx = y => { const r = priceFactor(country, y) / priceFactor(country, sy); return r > 0 ? r : 1; };
+  const total = x.build, upfront = Math.round(total * 0.1), inst = Math.ceil((total - upfront) / months);
+  const F = x.finance, SOFT = x.soft;
+  let paid = upfront, finPaid = 0, cost = x.land + upfront, left = months, k = 0, yr = sy, mo = sm;
+  while (left > 0 && k < 600) {
+    k++; mo += 1; if (mo > 12) { mo = 1; yr += 1; }
+    const r = idx(yr);
+    const remaining = total - paid;
+    const draw = left <= 1 ? remaining : Math.min(inst, remaining);
+    const finDue = F > 0 ? (left <= 1 ? Math.max(0, F - finPaid) : Math.min(Math.round(F / months), Math.max(0, F - finPaid))) : 0;
+    cost += Math.round(draw * r) + Math.round(finDue * r);
+    paid += draw; finPaid += finDue; left -= 1;
+    if (left <= 0) cost += Math.round(SOFT * r);
+  }
+  const revenue = Math.round(x.revenue * idx(yr));
+  const profit = revenue - cost;
+  return { startYear: sy, startMonth: sm, doneYear: yr, doneMonth: mo, months, crossesYear: yr !== sy, index: idx(yr), cost, revenue, profit, marginPct: Math.round((profit / revenue) * 1000) / 10 };
 }
 
 /* v527 — A COMPANY-OWNED BUILD THAT CANNOT PAY IS SUSPENDED, BY NAME, AND IT COSTS SOMETHING TO BE SHORT.
@@ -1088,13 +1122,16 @@ export function advancePropertyDevelopment(S) {
         if (company) releaseProjectCrew(S, company, p.id);
         recordJournal(S, `${p.name || 'The build'} handed over. ${company ? company.name : 'Your company'} finished it with its own crew.`, 'money');
       }
+      /* v529 — the plan is priced in the money of the year the plot was planned (p.era, the year the card was read), not the
+         sheet's 2026. Reading it as 2026 money scaled a 2030 plan up a second time. */
+      const planYear = Number(p.era) || Number(p.startYear) || 2026;
       for (const u of planUnits(p, market)) {
         dev.units.push({
           id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
           projectName: p.name, district: p.district || null, number: u.number, floor: u.floor, beds: u.beds, kind: u.kind, corner: u.corner,
           commercial: u.commercial, sizeSqm: u.sizeSqm,
           shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
-          monthlyRent: unitRentNow(S, u), salePrice: unitSaleNow(S, u),
+          monthlyRent: unitRentNow(S, { ...u, moneyYear: planYear }), salePrice: unitSaleNow(S, { ...u, moneyYear: planYear }),
           rented: false, sold: false,
           /* the rent and the sale above were scaled from the sheet's year to the year being played, so they are stored in
              THIS year's money. Stamping the plot's year on them made every reader scale them a second time. */
