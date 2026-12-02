@@ -9,7 +9,7 @@ import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, sup
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
-import { onlineProjection, onlineMoneyFactor } from '../systems/supermarketBusiness.js';
+import { onlineProjection, onlineMoneyFactor, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
 import { ONLINE_SHARE, ONLINE_ACCURACY, ONLINE_BASKET, ONLINE_APP, ONLINE_COURIER, ONLINE_BIKE, ONLINE_FEE, onlineShareFor } from '../data/supermarketOnline.js';
 
 function esc(str) {
@@ -41,13 +41,14 @@ function onlineBlock(S, u, biz) {
   if ((u.country || S.country) !== 'egy') return '';
   const share = onlineShareFor(S.year);
   if (share == null) return `<p class="muted" style="margin:4px 0">Online orders: no source puts a figure on online grocery before ${ONLINE_SHARE.baseYear}, so there is no ordering app in ${esc(String(S.year))}.</p>`;
+  if ((Number(biz.level) || 1) < ONLINE_FROM_LEVEL && !biz.online) return `<p class="muted" style="margin:4px 0">Online orders: a ${esc(String(biz.floorSqm || u.sizeSqm))} m² floor is a small shop. The ordering app opens at the supermarket rung, 800 m² with departments behind counters. A design choice: the apps in the Cairo study are all supermarket chains'.</p>`;
   const f = onlineMoneyFactor(S, u);
   const proj = onlineProjection(S, u, biz);
   const full = ONLINE_APP.tiers.find(t => t.fits);
   const appCost = Math.round(full.cost * f);
   const on = biz.online;
   const face = on
-    ? `Online: ${on.last ? `${on.last.orders} orders, ${on.last.couriers} courier${on.last.couriers === 1 ? '' : 's'}, ${bare(on.last.net)} last month` : `live, first month not run yet`} <span class="muted">(modelled)</span>`
+    ? `Online: ${on.last ? (on.last.capped ? `${on.last.orders} orders last month: no cash for a courier's motorbike, so orders waited` : `${on.last.orders} orders, ${on.last.couriers} courier${on.last.couriers === 1 ? '' : 's'}, ${bare(on.last.net)} last month`) : `live, first month not run yet`} <span class="muted">(modelled)</span>`
     : `Online: ordering app ${bare(appCost)}, about ${bare(Math.round(proj.net))} a month once couriers are paid <span class="muted">(modelled)</span>`;
   const detail = `<details class="why"><summary>Where the online figures come from</summary>
       <p class="muted" style="margin:2px 0">Share: ${(share * 100).toFixed(1)}% of this floor's turnover is ordered online in ${esc(String(S.year))}. Egypt was about ${(ONLINE_SHARE.base * 100)}% in ${ONLINE_SHARE.baseYear} (${esc(ONLINE_SHARE.source)}). Modelled: the source's 28% yearly growth is a three-country figure, applied to Egypt and stopped at ${(ONLINE_SHARE.cap * 100)}%, the UAE share in the same report.</p>
@@ -58,7 +59,7 @@ function onlineBlock(S, u, biz) {
       <p class="muted" style="margin:2px 0">This month, projected: ${proj.orders} orders, ${proj.couriersNeeded} courier${proj.couriersNeeded === 1 ? '' : 's'}, margin ${bare(Math.round(proj.gross))} + delivery fees ${bare(Math.round(proj.fees))} - couriers ${bare(Math.round(proj.courierCost))}${proj.maintenance ? ` - app upkeep ${bare(Math.round(proj.maintenance))}` : ''} = ${bare(Math.round(proj.net))}.</p>
     </details>`;
   return `<div style="margin:4px 0">
-    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${on ? '' : `<button class="btn btn-sm" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app</button>`}</div>
+    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${on ? `<button class="btn btn-sm" data-action="dev-offline-super" data-id="${esc(u.id)}">Take it down</button>` : `<button class="btn btn-sm" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app</button>`}</div>
     ${detail}
   </div>`;
 }

@@ -125,8 +125,9 @@ export function settleSupermarketMonth(S, unit, biz) {
     share: cov.tradingShare,
     gearFactor: gear.factor
   };
-  if (tradingMonthly !== 0) walletMove(S, tradingMonthly, `${biz.name}: what the floor made after wages and the rent you gave up`, 'business');
+  /* the online month runs on the cash in hand before the floor's own month is credited: a bike is bought with money he has */
   settleOnlineMonth(S, unit, biz, cov);
+  if (tradingMonthly !== 0) walletMove(S, tradingMonthly, `${biz.name}: what the floor made after wages and the rent you gave up`, 'business');
   recordJournal(S, `${biz.name} made ${tradingMonthly} this month after wages and the rent it gave up. ${biz.lastMonth.coverage}.`, 'career');
   return biz.lastMonth;
 }
@@ -156,10 +157,17 @@ export function onlineProjection(S, unit, biz) {
   });
 }
 
+/* v501 — the ordering app is for a floor that is a supermarket and not a corner shop: the apps in the 500-order Cairo study
+   are all supermarket chains' (Gourmet, Oscar, Seoudi, Spinneys), and the one package that lists a full range is the
+   250,000 one. This is a design choice, not a sourced threshold: the ladder's third rung, 800 m² with departments behind
+   counters, is where it opens. */
+export const ONLINE_FROM_LEVEL = 3;
+
 export function launchOnline(S, unit) {
   const biz = supermarketBusiness(unit);
   if (!biz) return { ok: false, msg: 'You do not run this floor.' };
   if (biz.online) return { ok: false, msg: 'The ordering app is already live.' };
+  if ((Number(biz.level) || levelForArea(biz.floorSqm)) < ONLINE_FROM_LEVEL) return { ok: false, msg: `A ${biz.floorSqm} m² floor is a small shop, and the ordering app opens at the supermarket rung, 800 m² with departments behind counters. That is a design choice.` };
   if ((unit.country || S.country) !== 'egy') return { ok: false, msg: 'The online and delivery figures are Egyptian, so there is no ordering app for this country yet.' };
   if (onlineShareFor(S.year) == null) return { ok: false, msg: 'No source puts a figure on online grocery before 2025, so there is no ordering app in ' + S.year + '.' };
   const tier = ONLINE_APP.tiers.find(t => t.fits);
@@ -193,4 +201,14 @@ export function settleOnlineMonth(S, unit, biz, cov) {
   if (net !== 0) walletMove(S, net, `${biz.name}: online orders after couriers and the app`, 'business');
   biz.online.last = { year: S.year, month: S.month, orders: m.orders, couriers: m.couriers, turnover: Math.round(m.turnover), net, capped: m.capped };
   return biz.online.last;
+}
+
+/* Take the app down: upkeep stops, the couriers go and the bikes are not resold (no dated resale figure). What was paid is not refunded. */
+export function takeOnlineDown(S, unit) {
+  const biz = supermarketBusiness(unit);
+  if (!biz || !biz.online) return { ok: false, msg: 'There is no ordering app to take down.' };
+  const c = biz.online.couriers || 0;
+  biz.online = null;
+  recordJournal(S, `${biz.name} took its ordering app down. ${c} courier${c === 1 ? '' : 's'} let go; the app and the bikes are not refunded.`, 'career');
+  return { ok: true, msg: `The ordering app is down. ${c} courier${c === 1 ? '' : 's'} let go. The app and bikes are not refunded.` };
 }

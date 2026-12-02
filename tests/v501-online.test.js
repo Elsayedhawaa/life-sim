@@ -13,5 +13,12 @@ ok(m.couriers === m.couriersNeeded && m.couriers >= 1, 'couriers follow orders')
 const c = onlineMonth({ turnoverMonthly: 8e6, marginPct: 0.2, year: 2026, couriersOwned: 0, bikesAffordable: 0 });
 ok(c.capped && c.orders === 0 && c.net <= 0, 'no bike, no orders served');
 ok(Math.abs(m.net - (m.gross + m.fees - m.courierCost - m.maintenance)) < 1e-6, 'net adds up');
+import { launchOnline, takeOnlineDown } from '../src/systems/supermarketBusiness.js';
+const S = { year: 2026, month: 1, country: 'egy', money: { cash: 1e9 }, journal: [] };
+const small = { country: 'egy', businessId: 'b1', business: { name: 'Corner', level: 2, floorSqm: 300 } };
+const r1 = launchOnline(S, small);
+ok(!r1.ok && /small shop/.test(r1.msg) && S.money.cash === 1e9 && !small.business.online, 'a 300 m2 floor is refused with a reason and nothing is charged');
+const r0 = takeOnlineDown(S, small);
+ok(!r0.ok, 'nothing to take down');
 console.log(fails ? fails + ' failure(s)' : 'v501 online ok');
 process.exit(fails ? 1 : 0);
