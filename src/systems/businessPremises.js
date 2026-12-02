@@ -33,7 +33,8 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict } from '../data/propertyMarket.js';
-import { shopDemand } from './shopDemand.js';
+import { shopDemand, sameDistrictShops } from './shopDemand.js';
+import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 
 /* --------------------------------------------------------------------------
@@ -172,6 +173,10 @@ export function applyPremisesYearlyDecay(S, biz) {
   if (years <= 0) return biz;
   biz.premises.conditionPct = Math.max(5, Math.round((biz.premises.conditionPct ?? 90) - 5 * years));
   biz.premises.lastDecayYear = S.year;
+  if (typeof biz.premises.unitId === 'string' && biz.premises.unitId.startsWith('dev:')) {
+    const du = ((S.propertyDev && S.propertyDev.units) || []).find((x) => 'dev:' + x.id === biz.premises.unitId);
+    if (du) du.conditionPct = biz.premises.conditionPct;
+  }
   return biz;
 }
 
@@ -259,7 +264,7 @@ function localiseUsd(S, usd2026, countryId) {
    Every unit carries the city it is in (cityId, or the player's city
    when none is given): a branch only ever offers units in its own
    city, and rentBusinessPremises refuses a unit from another city. */
-export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country) {
+export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country, forBiz=null) {
   const city = cityId || S.city;
   const units = COMMERCIAL_PREMISES_TYPES.map((t) => ({
     unitId: t.id,
@@ -291,6 +296,30 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
       propId: pr.id,
     });
   }
+  /* v516 the player's own shop floors from his own buildings. A floor that is let, sold, run as a supermarket, or already
+     holding another business is not offered. */
+  for (const u of ((S.propertyDev && S.propertyDev.units) || [])) {
+    if (u.kind !== 'shop' || u.sold || u.rented || u.businessId) continue;
+    if ((u.country || 'egy') !== countryId) continue;
+    const holder = unitHeldBy(S, u);
+    if (holder && !(forBiz && holder.id === forBiz.id)) continue;
+    if (cityId && u.city && u.city !== cityId) continue;
+    const letRent = unitRentNow(S, u);
+    units.push({
+      unitId: `dev:${u.id}`,
+      kind: 'owned',
+      typeKind: 'devunit',
+      city: u.city || S.city,
+      label: `${u.projectName || 'Your building'} ${u.number} (your building)`,
+      areaM2: u.sizeSqm || null,
+      monthlyRentLocal: 0,
+      valueLocal: Math.round(convertCurrency(unitSaleNow(S, u) || 0, u.country || S.country, figuresCurrency, S.year)),
+      conditionPct: Number(u.conditionPct ?? 90),
+      district: unitDistrict(S, u),
+      desc: letRent > 0 ? `A shop floor in a building you built. No rent. It could be let for ${formatMoney(letRent, u.country || S.country)} a month, which you give up while the shop is in it.` : 'A shop floor in a building you built. No rent.',
+      devUnitId: u.id,
+    });
+  }
   return units;
 }
 
@@ -310,12 +339,21 @@ export function rentBusinessPremises(S, biz, unitId) {
   /* Units are resolved in the BUSINESS's city, never the player's:
      a branch in Alexandria rents Alexandrian units, and a unit from
      another city is refused in plain words. */
-  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country).find((u) => u.unitId === unitId);
+  if (typeof unitId === 'string' && unitId.startsWith('dev:')) {
+    const du = ((S.propertyDev && S.propertyDev.units) || []).find((x) => 'dev:' + x.id === unitId);
+    if (!du || du.sold) return { ok: false, msg: 'That unit is not yours any more.' };
+    const holder = unitHeldBy(S, du);
+    if (holder && holder.id !== biz.id) return { ok: false, msg: `${holder.name} already trades from that unit. A unit holds one business.` };
+    if (du.businessId) return { ok: false, msg: 'You run that floor as a supermarket.' };
+    if (du.rented) return { ok: false, msg: 'That unit is let to a tenant. Letting it and trading from it are alternatives.' };
+    if (du.kind !== 'shop') return { ok: false, msg: 'Only a shop floor can hold a shop.' };
+  }
+  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country, biz).find((u) => u.unitId === unitId);
   if (!unit) return { ok: false, msg: 'That unit is not available here.' };
   if (unit.city && biz.city && unit.city !== biz.city) {
     return { ok: false, msg: `That unit is in ${unit.city}. ${biz.name} trades in ${biz.city}. A business rents premises in its own city.` };
   }
-  if (unit.kind === 'owned') {
+  if (unit.kind === 'owned' && unit.propId) {
     const prop = (S.housing.properties || []).find((p) => p.id === unit.propId);
     if (!prop) return { ok: false, msg: 'You no longer own that property.' };
     if (prop.country !== biz.country) {
@@ -330,9 +368,10 @@ export function rentBusinessPremises(S, biz, unitId) {
   if (unit.kind === 'rented') {
     walletMove(S, -rentCharge, `First month's rent, ${unit.label} for ${biz.name}`, 'business');
   }
-  const keepDistrict = biz.premises && biz.premises.district ? biz.premises.district : null;
+  const keepDistrict = unit.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
   biz.premises = {
     district: keepDistrict,
+    districtFromUnit: !!unit.district,
     kind: unit.kind,
     unitId: unit.unitId,
     label: unit.label,
@@ -421,7 +460,10 @@ export function repairBusinessPremises(S, biz) {
   biz.premises.conditionPct = 100;
   /* An owned property's own condition is the same condition — fixing
      the shop fixes the property record too. */
-  if (biz.premises.kind === 'owned' && biz.premises.unitId) {
+  if (biz.premises.kind === 'owned' && typeof biz.premises.unitId === 'string' && biz.premises.unitId.startsWith('dev:')) {
+    const du = ((S.propertyDev && S.propertyDev.units) || []).find((x) => 'dev:' + x.id === biz.premises.unitId);
+    if (du) du.conditionPct = 100;
+  } else if (biz.premises.kind === 'owned' && biz.premises.unitId) {
     const propId = biz.premises.unitId.replace(/^prop:/, '');
     const prop = (S.housing.properties || []).find((p) => p.id === propId);
     if (prop) prop.conditionPct = Math.max(Number(prop.conditionPct ?? 0), 100);
@@ -532,6 +574,7 @@ export function districtsForCity(city, country = 'egy') {
 export function setBusinessDistrict(S, biz, district) {
   if (!biz) return { ok: false, msg: 'No such business.' };
   if (!biz.premises) return { ok: false, msg: 'Give the shop premises first, then say which district they are in.' };
+  if (biz.premises.districtFromUnit) return { ok: false, msg: `${biz.name} stands in ${biz.premises.district}: it trades from a unit in your own building there.` };
   const list = districtsForCity(biz.city || S.city, biz.country || S.country);
   if (district && !list.includes(district)) return { ok: false, msg: `${district} is not a district with a population figure in ${biz.city || S.city}.` };
   biz.premises.district = district || null;
@@ -549,19 +592,21 @@ function districtDemandHtml(S, biz) {
       <option value="">Not placed</option>${list.map(x => `<option value="${esc(x)}"${biz.premises.district === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
       <button class="btn btn-sm" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place the shop here</button></div>` : '';
   if (!d.ok) return `<p class="muted" style="margin:4px 0"><strong>On the general business chain.</strong> ${esc(d.refusal)}</p>${sel}`;
+  const shops = sameDistrictShops(S, biz);
+  const shared = shops > 1 ? ` You have ${shops} cafes in ${esc(d.district)} and they share the room, so each gets ${money(d.ceilingMonthly / shops)}.` : '';
   const last = biz.lastPL && biz.lastPL.districtCeiling && biz.lastPL.districtCeiling.district === d.district ? biz.lastPL.districtCeiling : null;
   const line = last
     ? (last.limited
       ? `${esc(d.district)} held this shop to ${money(last.ceiling)} last month, the most it lets one cafe take. Left alone it would have taken ${money(last.beforeCeiling || last.chain)}`
       : `Takes ${(last.shareOfPool * 100).toFixed(1)}% of what ${esc(d.district)} spends in cafes a month, under the ${money(last.ceiling)} ceiling`)
-    : `The most ${esc(d.district)} lets one cafe take is ${money(d.ceilingMonthly)} a month`;
-  return `<p style="margin:4px 0;font-size:0.9rem"><strong>${line}.</strong></p>${sel}
-    <details class="why"><summary>How the district figure works</summary>
-      <p>People around the shop: ${Math.round(d.pop).toLocaleString('en-US')} in ${d.year}, the census count of ${d.census.toLocaleString('en-US')} for ${esc(d.row.unit)} brought forward at ${(( Math.pow(d.growth, 1 / ((d.year + 0.5) - (d.row.baseYear || 2017.24))) - 1) * 100).toFixed(2)}% a year. That is an estimate. ${d.row.basis ? esc(d.row.basis) + '.' : ''}</p>
-      <p>Spend on meals out per person: ${money(d.spendPerHead)} a year, from the 2021/22 household survey (catering services line), brought up to ${d.year} prices with the same wage index the staff wages use. Households that reported nothing count as spending nothing.</p>
-      <p>Cafes' share of that: 37%, which is what cafes were of Egypt's eating-out sales in 2016. District cafe spend: ${money(d.poolMonthly)} a month.</p>
-      <p>Ceiling for one shop: ${money(d.ceilingMonthly)} a month, a tenth of that. This tenth is an assumption, not a published figure: no cafe count per district was found. Staff, morale, repeat customers, price and premises still decide how much of the ceiling you reach.</p>
-    </details>`;
+    : `The most ${esc(d.district)} lets this cafe take is ${money(d.ceilingMonthly / shops)} a month`;
+  return `<p style="margin:4px 0;font-size:0.9rem"><strong>${line}.</strong>${shared}</p>${sel}
+    <details class="why"><summary>How the district figure works</summary><div style="line-height:1.45">
+      <p style="margin:6px 0">People around the shop: ${Math.round(d.pop).toLocaleString('en-US')} in ${d.year}, the census count of ${d.census.toLocaleString('en-US')} (${esc(d.row.unit)}) brought forward at ${(( Math.pow(d.growth, 1 / ((d.year + 0.5) - (d.row.baseYear || 2017.24))) - 1) * 100).toFixed(2)}% a year. That is an estimate. ${d.row.basis ? esc(d.row.basis) + '.' : ''}</p>
+      <p style="margin:6px 0">Spend on meals out per person: ${money(d.spendPerHead)} a year, from the 2021/22 household survey (catering services line), brought up to ${d.year} prices with the same wage index the staff wages use. Households that reported nothing count as spending nothing.</p>
+      <p style="margin:6px 0">Cafes' share of that: 37%, which is what cafes were of Egypt's eating-out sales in 2016. District cafe spend: ${money(d.poolMonthly)} a month.</p>
+      <p style="margin:6px 0">Ceiling for the district's cafes: ${money(d.ceilingMonthly)} a month, a tenth of that. Cafes of yours in the same district share it equally, so a second cafe there leaves each with less. This tenth is an assumption, not a published figure: no cafe count per district was found. Staff, morale, repeat customers, price and premises still decide how much of the ceiling you reach.</p>
+    </div></details>`;
 }
 
 export function renderBusinessPremisesSection(S, biz) {
@@ -572,7 +617,7 @@ export function renderBusinessPremisesSection(S, biz) {
      pill (views.js, from businessLevelCap). This section never
      restates it: no "Level cap" pill here, and the run-from-home line
      no longer repeats "Level capped at 2". */
-  const units = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country);
+  const units = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country, biz);
   const repairCost = p ? repairCostLocal(S, biz) : 0;
   const due = p ? rentReviewDue(S, biz) : false;
   const pending = p && p.pendingReview ? p.pendingReview : null;
@@ -582,6 +627,15 @@ export function renderBusinessPremisesSection(S, biz) {
       ? `<span><strong>Run from home</strong> · No rent · Revenue x0.8</span>`
       : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'Owned, no rent'} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
+  const ownUnits = units.filter((u) => u.typeKind === 'devunit');
+  const renderUnitRows = (list) => list.map((u) => `
+          <div class="item-row">
+            <div class="item-row-main">
+              <strong>${esc(u.label)}</strong>
+              <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(u.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
+            </div>
+            <button class="btn btn-sm ${(p && p.unitId === u.unitId) ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${(p && p.unitId === u.unitId) ? 'disabled' : ''}>${(p && p.unitId === u.unitId) ? '✓ In use' : (u.kind === 'rented' ? 'Rent this unit' : 'Use this property')}</button>
+          </div>`).join('');
   return `
     <div class="card" style="margin-top:8px">
       <div class="section-head"><h4>Premises, ${esc(biz.name)}</h4></div>
@@ -599,14 +653,8 @@ export function renderBusinessPremisesSection(S, biz) {
       ${districtDemandHtml(S, biz)}
       <div style="margin-top:6px">
         <strong style="font-size:0.82rem">Rent a unit in ${esc(biz.city || S.city)}:</strong>
-        ${units.map((u) => `
-          <div class="item-row">
-            <div class="item-row-main">
-              <strong>${esc(u.label)}</strong>
-              <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(u.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
-            </div>
-            <button class="btn btn-sm ${(p && p.unitId === u.unitId) ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${(p && p.unitId === u.unitId) ? 'disabled' : ''}>${(p && p.unitId === u.unitId) ? '✓ In use' : (u.kind === 'rented' ? 'Rent this unit' : 'Use this property')}</button>
-          </div>`).join('')}
+        ${renderUnitRows(units.filter((u) => u.typeKind !== 'devunit'))}
+        ${ownUnits.length ? `<details class="why"${p && typeof p.unitId === 'string' && p.unitId.startsWith('dev:') ? ' open' : ''}><summary>Shop floors in your own buildings (${ownUnits.length})</summary>${renderUnitRows(ownUnits)}</details>` : ''}
       </div>
     </div>
   `;

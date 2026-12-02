@@ -914,12 +914,22 @@ export function advancePropertyDevelopment(S) {
   return { finished };
 }
 
+/* v516 The business, if any, that trades from this unit. Read from the businesses themselves, so a business that closes
+   or moves out frees the unit with nothing to clean up. */
+export function unitHeldBy(S, u) {
+  if (!u || !S || !S.career) return null;
+  const key = 'dev:' + u.id;
+  return (S.career.businesses || []).find(b => b && !b.dead && b.premises && b.premises.unitId === key) || null;
+}
+const heldMsg = (b, what) => `${b.name} trades from this unit, so it is not ${what}. Move ${b.name} out first.`;
+
 export function rentUnit(S, unitId) {
   const dev = ensurePropertyDev(S);
   const u = dev.units.find(x => x.id === unitId);
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'That unit is sold.' };
   if (u.businessId) return { ok: false, msg: 'You run this floor yourself. Running it and letting it are alternatives: stop running it first.' };
+  { const h = unitHeldBy(S, u); if (h) return { ok: false, msg: heldMsg(h, 'let') }; }
   if (u.rented) return { ok: false, msg: 'Already rented.' };
   const rentNow = unitRentNow(S, u);
   if (!(rentNow > 0)) return { ok: false, msg: 'No sourced rent for a ' + (u.kind || 'unit') + ' here, so it is not let.' };
@@ -933,6 +943,7 @@ export function sellUnit(S, unitId) {
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'Already sold.' };
   if (u.businessId) return { ok: false, msg: 'You run this floor yourself, so it is not sold from under the staff. Stop running it first.' };
+  { const h = unitHeldBy(S, u); if (h) return { ok: false, msg: heldMsg(h, 'sold') }; }
   const saleNow = unitSaleNow(S, u);
   if (!(saleNow > 0)) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'unit') + ' here, so it is not sold.' };
   u.sold = true; u.rented = false;
@@ -944,7 +955,7 @@ export function sellUnit(S, unitId) {
    so these return what they would do when called with dry: true. */
 export function vacantUnitsIn(S, projectName) {
   const dev = ensurePropertyDev(S);
-  return dev.units.filter(u => !u.sold && !u.rented && !u.businessId && (u.projectName || '') === (projectName || '') && unitRentNow(S, u) > 0 && unitSaleNow(S, u) > 0);
+  return dev.units.filter(u => !u.sold && !u.rented && !u.businessId && !unitHeldBy(S, u) && (u.projectName || '') === (projectName || '') && unitRentNow(S, u) > 0 && unitSaleNow(S, u) > 0);
 }
 
 export function rentVacantIn(S, projectName, dry = false) {

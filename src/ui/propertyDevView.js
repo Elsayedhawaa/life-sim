@@ -3,7 +3,7 @@
    Read-only render: no button here moves money until it is pressed. */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict } from '../systems/propertyDev.js';
+import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -420,12 +420,14 @@ export function renderDevelopSubtabHtml(S) {
     const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
     const moneyLine = unitRentNow(S, u) > 0 ? `${bare(unitRentNow(S, u))}/mo` : 'no sourced rent';
     const biz = u.kind === 'supermarket' && u.businessId && u.business ? u.business : null;
+    const heldBy = unitHeldBy(S, u);
     return `<details class="why" style="border-bottom:1px solid rgba(28,25,23,0.08)">
       <summary style="cursor:pointer;padding:5px 0">${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText ? floorText + ' · ' : ''}${moneyLine}</summary>
+      ${heldBy ? `<p class="muted" style="margin:2px 0">${esc(heldBy.name)} trades from this unit, so it is not let or sold. Move it out from its Premises card first.</p>` : ''}
       <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
         <span style="flex:0 0 54px">${renderHomeTypeArt(unitShape(u, topFloor), u.country || S.country, 54, u.id)}</span>
-        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || biz || !(unitRentNow(S, u) > 0) ? 'disabled' : ''}>Rent this one · ${money(S, unitRentNow(S, u))}/mo</button>
-        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${biz || !(unitSaleNow(S, u) > 0) ? 'disabled' : ''}>Sell this one · ${money(S, unitSaleNow(S, u))}</button>
+        <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || biz || heldBy || !(unitRentNow(S, u) > 0) ? 'disabled' : ''}>Rent this one · ${money(S, unitRentNow(S, u))}/mo</button>
+        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${biz || heldBy || !(unitSaleNow(S, u) > 0) ? 'disabled' : ''}>Sell this one · ${money(S, unitSaleNow(S, u))}</button>
         ${u.kind === 'supermarket' && !biz ? `<button class="btn btn-sm" data-action="dev-run-super" data-id="${esc(u.id)}" ${u.rented || u.sold ? 'disabled' : ''}>Run this floor myself</button>` : ''}
       </div>
       ${biz ? `<p class="muted" style="margin:0 0 4px">Rent and sell are shut while you run this floor: needs a vacant floor, this one is run by you.</p>${supermarketRunBlock(S, u, biz)}` : ''}

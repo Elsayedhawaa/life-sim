@@ -1334,7 +1334,7 @@ export function computeBusinessMonth(S, biz) {
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
-  const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(biz, biz.monthlyRev * wave * revMult, S.year) : null;
+  const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
   const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz));
   if (cat) revenue = cat.revenue;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
@@ -1352,7 +1352,7 @@ export function computeBusinessMonth(S, biz) {
   };
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; }
-  if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.d.ceilingMonthly), pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
+  if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
   biz.lastPL = pl;
   biz.history.push(pl);
   if (biz.history.length > 24) biz.history = biz.history.slice(-24);

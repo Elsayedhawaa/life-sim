@@ -25,10 +25,22 @@ export function shopDemand({ typeId, district = null, year = 2026, country = 'eg
   };
 }
 
-/* Apply the ceiling to the chain's takings for one month. Returns the takings to settle and the record shown on screen. */
-export function applyShopCeiling(biz, rawMonthly, year) {
+/* How many of the player's own cafes stand in the same district and city. They share the district's cafe room. */
+export function sameDistrictShops(S, biz) {
+  const d = biz && biz.premises && biz.premises.district;
+  if (!d) return 1;
+  const list = (S && S.career && S.career.businesses) || [];
+  const n = list.filter(b => b && b.typeId === biz.typeId && !b.dead && b.premises && b.premises.district === d && (b.city || S.city) === (biz.city || S.city)).length;
+  return Math.max(1, n);
+}
+
+/* Apply the ceiling to the chain's takings for one month. The district's ceiling is split across the player's own cafes
+   in it, so a second cafe in the same place leaves each with less. Returns the takings and the record shown on screen. */
+export function applyShopCeiling(S, biz, rawMonthly, year) {
   const d = shopDemand({ typeId: biz && biz.typeId, district: biz && biz.premises && biz.premises.district, year, country: biz && biz.country });
   if (!d.ok) return { raw: rawMonthly, d };
-  const taken = Math.min(rawMonthly, d.ceilingMonthly);
-  return { raw: taken, d, limited: rawMonthly > d.ceilingMonthly, chainMonthly: rawMonthly, shareOfPool: d.poolMonthly > 0 ? taken / d.poolMonthly : 0 };
+  const shops = sameDistrictShops(S, biz);
+  const ceilingMonthly = d.ceilingMonthly / shops;
+  const taken = Math.min(rawMonthly, ceilingMonthly);
+  return { raw: taken, d, shops, ceilingMonthly, limited: rawMonthly > ceilingMonthly, chainMonthly: rawMonthly, shareOfPool: d.poolMonthly > 0 ? taken / d.poolMonthly : 0 };
 }

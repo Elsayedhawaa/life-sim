@@ -62,4 +62,23 @@ for (const id of ['bakery', 'mobile_shop']) {
     assert(/no district figure/.test(renderBusinessPremisesSection(x.s, x.biz)));
   }
 }
+// two and three cafes of his in one district share the room
+{
+  const a = setup('cafe'); rentBusinessPremises(a.s, a.biz, 'comm_shop'); setBusinessDistrict(a.s, a.biz, 'Borg El Arab');
+  const r1 = month(a.s, a.biz).districtCeiling;
+  createBusiness(a.s, 'cafe', 'Second', { allowDuplicate: true }); const b2 = a.s.career.businesses.filter(b => b.typeId === 'cafe').slice(-1)[0];
+  rentBusinessPremises(a.s, b2, 'comm_shop'); setBusinessDistrict(a.s, b2, 'Borg El Arab');
+  createBusiness(a.s, 'cafe', 'Third', { allowDuplicate: true }); const b3 = a.s.career.businesses.filter(b => b.typeId === 'cafe').slice(-1)[0];
+  rentBusinessPremises(a.s, b3, 'comm_shop'); setBusinessDistrict(a.s, b3, 'Borg El Arab');
+  a.s.month = 6; delete a.biz.receivables; delete b2.receivables; delete b3.receivables;
+  const c1 = computeBusinessMonth(a.s, a.biz), c2 = computeBusinessMonth(a.s, b2), c3 = computeBusinessMonth(a.s, b3);
+  assert.equal(c1.districtCeiling.shops, 3);
+  assert(Math.abs(c1.districtCeiling.ceiling * 3 - r1.ceiling) <= 3, 'a third each');
+  const total = c1.revenue + c2.revenue + c3.revenue;
+  assert(total <= r1.ceiling + 3, 'together never past the one district ceiling: ' + total + ' vs ' + r1.ceiling);
+  assert(c1.revenue < r1.ceiling, 'the first cafe earns less once there are three');
+  // a cafe in another district is not shared with
+  const o = setup('cafe'); rentBusinessPremises(o.s, o.biz, 'comm_shop'); setBusinessDistrict(o.s, o.biz, 'Smouha');
+  assert.equal(month(o.s, o.biz).districtCeiling.shops, 1);
+}
 console.log('v515 shop demand ok');
