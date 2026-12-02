@@ -23,6 +23,7 @@ import { employeePerson } from './businessPeople.js';
 import { equipmentQuote, ASSET_TYPES, ASSET_TIERS } from './companyEquipment.js';
 import { operatingBase } from './companyOperatingContent.js';
 import { businessLoanTerms, takeBusinessLoan } from './businessLoans.js';
+import { eraDepositRates } from '../data/economy.js';
 
 /* The three roles a site runs on. Labels are the plain words a player uses, not job titles. */
 export const SITE_ROLES = ['architect', 'technician', 'worker'];
@@ -1213,6 +1214,7 @@ export function closeCompany(S, b, reason = 'closed by the owner') {
   for (const e of b.staff || []) e.history = [{ year: S.year, month: S.month, text: `${b.name} closed; the post ended.` }].concat(e.history || []);
   b.staff = [];
   b.employees = 0;
+  c.closed = { year: S.year, month: S.month, gearSold: fromGear, severance, severancePaid: paid, writtenOff, reason };
   logLine(S, b, `Closed in ${MONTH_LABEL(S.month)} ${S.year}: gear sold for ${money(fromGear)}, ${money(paid)} of severance paid, ${money(writtenOff)} written off.`);
   recordJournal(S, `${b.name} closed: gear sold for ${money(fromGear)}, ${money(paid)} severance paid, ${money(writtenOff)} written off as a loss.`, 'career');
   return { ok: true, msg: `${b.name} is closed. Gear sold for ${money(fromGear)}; ${money(paid)} of severance went to the team; ${money(writtenOff)} was written off.` };
@@ -1240,7 +1242,22 @@ export function recoveryOptions(S, b) {
   }
   const terms = businessLoanTerms(S, Math.max(1, gap.needed), { typeId: b.typeId });
   const totalRepay = Math.round(terms.monthlyPayment * terms.months);
-  out.push({ code: 'loan', text: `Borrow ${money(gap.needed)}: ${money(terms.monthlyPayment)} a month for ${terms.months} months, ${money(totalRepay)} back in all at ${(terms.annualRate * 100).toFixed(1)}% APR (${terms.source}).`, label: `Borrow ${money(gap.needed)}`, action: 'cc-loan' });
+  const credit = Math.round(Number(S.money?.creditScore) || 0);
+  const creditOk = credit >= terms.reqScore;
+  out.push({
+    code: 'loan',
+    text: `Bank loan of ${money(gap.needed)}: ${money(terms.monthlyPayment)} a month for ${terms.months} months, ${money(totalRepay)} back in all at ${(terms.annualRate * 100).toFixed(1)}% APR (${terms.source}). It needs credit ${terms.reqScore}; yours is ${credit}.`,
+    label: `Borrow ${money(gap.needed)}`,
+    action: 'cc-loan',
+    requirement: { what: 'credit', need: terms.reqScore, have: credit, met: creditOk }
+  });
+  const last = lastResortTerms(S, Math.max(1, gap.needed));
+  out.push({
+    code: 'loan-last',
+    text: `Lender of last resort: ${money(gap.needed)} at ${(last.annualRate * 100).toFixed(1)}% APR over ${last.months} months: ${money(last.monthlyPayment)} a month, ${money(last.total)} back in all. No credit check, and it costs far more than the bank: ${last.source}.`,
+    label: `Borrow ${money(gap.needed)} at ${(last.annualRate * 100).toFixed(1)}%`,
+    action: 'cc-loan-last'
+  });
   const closing = closeCosts(S, b);
   out.push({ code: 'close', text: `Close the company: gear sold for ${money(closing.fromGear)}, ${money(closing.severance)} of severance, ${money(closing.writtenOff)} written off. It stops here and the record says so.`, label: 'Close the company', action: 'cc-close' });
   return out;
@@ -1253,6 +1270,61 @@ function closeCosts(S, b) {
   const severance = (b.staff || []).reduce((n, e) => n + Math.round((Number(severanceFor(S, b, e).amount) || 0)), 0);
   const paid = Math.min(accountBalance(b) + fromGear, severance);
   return { fromGear, severance, paid, writtenOff: Math.round(Number(c.treasury.arrears) || 0) + Math.round(Number(b.debtLocal) || 0) + Math.max(0, severance - paid) };
+}
+
+/* The lender of last resort: no credit check, a much higher rate and a shorter term, priced off the country's own
+   deposit rate plus 20 points. It is plainly worse than the bank loan and says so. */
+export const LAST_RESORT_SPREAD = 0.20;
+export const LAST_RESORT_MONTHS = 12;
+export function lastResortTerms(S, amountLocal) {
+  const countryId = S.country;
+  const rates = eraDepositRates(countryId, S.year);
+  const annualRate = Number((Number(rates.cd1Yr) + LAST_RESORT_SPREAD).toFixed(4));
+  const amt = Math.max(0, Math.round(Number(amountLocal) || 0));
+  const months = LAST_RESORT_MONTHS;
+  const r = annualRate / 12;
+  const monthlyPayment = r > 0 ? Math.round((amt * r) / (1 - Math.pow(1 + r, -months))) : Math.round(amt / months);
+  return {
+    annualRate, months, monthlyPayment, amount: amt,
+    total: Math.round(monthlyPayment * months),
+    source: `the ${(Number(rates.cd1Yr) * 100).toFixed(1)}% one-year deposit rate in ${S.year} plus 20 points`
+  };
+}
+
+export function takeLastResortLoan(S, b) {
+  const gap = companyShortfall(S, b);
+  if (gap.needed <= 0) return { ok: false, msg: 'Nothing is short in the company account this month.' };
+  const t = lastResortTerms(S, gap.needed);
+  const loan = {
+    id: nextId(S, 'loan'),
+    label: `Lender of last resort, ${b.name} (12m)`,
+    balance: t.amount,
+    monthlyPayment: t.monthlyPayment,
+    annualRate: t.annualRate,
+    remainingMonths: t.months,
+    country: S.country,
+    missedMonths: 0,
+    purpose: 'business',
+    businessId: b.id,
+    assetKind: 'business',
+    productId: null,
+    lastResort: true
+  };
+  S.money.loans = S.money.loans || [];
+  S.money.loans.push(loan);
+  const c = ensureConstruction(S, b);
+  const book = companyBookCurrency(S, b);
+  const owed = Math.round(Number(c.treasury.arrears) || 0);
+  const paid = Math.min(owed, t.amount);
+  if (paid > 0) {
+    c.treasury.arrears = Math.max(0, owed - paid);
+    if (c.treasury.arrears === 0) c.treasury.arrearsMonths = 0;
+  }
+  c.treasury.balance = accountBalance(b) + (t.amount - paid);
+  c.treasury.paidIn = Math.round((Number(c.treasury.paidIn) || 0) + t.amount);
+  logLine(S, b, `Borrowed ${formatMoney(t.amount, book)} from a lender of last resort at ${(t.annualRate * 100).toFixed(1)}% over ${t.months} months.`);
+  recordJournal(S, `${b.name} borrowed ${formatMoney(t.amount, book)} from a lender of last resort at ${(t.annualRate * 100).toFixed(1)}%: ${formatMoney(t.monthlyPayment, book)} a month for ${t.months} months.`, 'money');
+  return { ok: true, msg: `Borrowed ${formatMoney(t.amount, book)} at ${(t.annualRate * 100).toFixed(1)}%. ${formatMoney(t.monthlyPayment, book)} a month for ${t.months} months, ${formatMoney(t.total, book)} in all.`, terms: t };
 }
 
 /* A loan that goes straight to the shortfall: taken on the player's credit, moved into the company, arrears paid. */

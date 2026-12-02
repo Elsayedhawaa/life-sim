@@ -70,9 +70,33 @@ function ladderButton(biz, it) {
     'cc-cut-wages': `<button class="btn btn-sm" data-action="cc-cut-wages" data-biz="${esc(biz.id)}" data-percent="10">${esc(it.label)}</button>`,
     'cc-sell-gear': `<button class="btn btn-sm" data-action="cc-sell-gear" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
     'cc-loan': `<button class="btn btn-sm" data-action="cc-loan" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
-    'cc-close': `<button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`
+    'cc-close': `<button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
+    'cc-loan-last': `<button class="btn btn-sm" data-action="cc-loan-last" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`
   };
-  return map[it.action] || `<button class="btn btn-sm" data-action="${esc(it.action)}" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
+  const btn = map[it.action] || `<button class="btn btn-sm" data-action="${esc(it.action)}" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
+  if (it.requirement && !it.requirement.met) {
+    /* the sentence above already carries "needs credit 700; yours is 680", so the button is disabled without repeating it */
+    return `<button class="btn btn-sm" disabled>${esc(it.label)}</button>`;
+  }
+  return btn;
+}
+
+/* A closed company reads as closed: the month it closed and what it cost, and nothing that looks like trading. */
+function closedCard(S, biz) {
+  const c = ensureConstruction(S, biz);
+  const book = companyBookCurrency(S, biz);
+  const money = v => formatMoney(Math.round(Number(v) || 0), book);
+  const closed = c.closed || null;
+  const line = (c.log || []).find(l => /^Closed in /.test(l.text || ''));
+  /* The date is said once and the figures are said once. Where the closing line exists it carries both, so the card prints
+     that line alone; the fallback sentence covers a save whose log was trimmed, and never repeats what the line says. */
+  const figures = closed ? `Gear sold for ${esc(money(closed.gearSold))}; ${esc(money(closed.severancePaid))} of severance paid to the team; ${esc(money(closed.writtenOff))} written off as a loss.` : '';
+  const when = closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}.` : `Closed${biz.closedYear ? ` in ${esc(monthName(biz.closedMonth))} ${esc(String(biz.closedYear))}` : ''}.`;
+  return `<div class="card" id="cc-closed">
+    <h3>${esc(biz.name)} is closed</h3>
+    ${line ? `<p class="muted">${esc(line.text)}</p>` : `<p>${when}</p>${figures ? `<p class="muted">${figures}</p>` : ''}`}
+    <p class="muted">It does not trade: no staff, no account, no sites. The record keeps the closing line so the story is not lost.</p>
+  </div>`;
 }
 
 /* 1. THE COMPANY — value, revenue, profit with its margin, debt, cash, health, the executive, and this month's
@@ -408,6 +432,7 @@ function logCard(S, biz) {
 export function renderSiteTabHtml(S, biz) {
   if (!biz) return '';
   ensureConstruction(S, biz);
+  if (biz.dead) return `<section class="cc-site">${closedCard(S, biz)}</section>`;
   return `<section class="cc-site">
     ${nextCard(S, biz)}
     ${moneyCard(S, biz)}
@@ -426,8 +451,10 @@ export function renderSiteTabHtml(S, biz) {
 
 /* The Real Estate tab's company section: the same records, read again, with a way into the company's own desk. */
 export function renderPropertyCompaniesHtml(S) {
-  const companies = ((S.career && S.career.businesses) || []).filter(b => b && !b.dead && (b.enterprise?.sector === 'construction' || /construction|real_estate|realestate/i.test(String(b.typeId || ''))));
-  if (!companies.length) {
+  const all = ((S.career && S.career.businesses) || []).filter(b => b && (b.enterprise?.sector === 'construction' || /construction|real_estate|realestate/i.test(String(b.typeId || ''))));
+  const companies = all.filter(b => !b.dead);
+  const closedOnes = all.filter(b => b.dead);
+  if (!companies.length && !closedOnes.length) {
     return `<div class="card">
       <h3>My Companies</h3>
       <p class="muted">A construction company belongs here, with its plots, its sites and its own money. Start one under Career, Enterprises: the construction venture is listed there.</p>
@@ -456,5 +483,16 @@ export function renderPropertyCompaniesHtml(S) {
       <button class="btn btn-sm btn-primary" data-action="open-company" data-biz="${esc(biz.id)}" data-area="${isSite ? 'site' : 'overview'}">Open the company</button>
     </div>`;
   }).join('');
-  return `<div class="card"><h3>My Companies</h3><p class="muted">Construction and property companies, with their own accounts. The same company is listed under Career, Enterprises: one record, two doors.</p></div>${cards}`;
+  const closedCards = closedOnes.map(biz => {
+    const c = ensureConstruction(S, biz);
+    const closed = c.closed || null;
+    return `<div class="card" style="opacity:0.85">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">${esc(biz.name)}</h3>
+        <span class="hud-pill">Closed</span>
+      </div>
+      <p class="muted">${closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}: ${esc(money(S, biz, closed.writtenOff))} written off.` : 'Closed.'} It does not trade.</p>
+    </div>`;
+  }).join('');
+  return `<div class="card"><h3>My Companies</h3><p class="muted">Construction and property companies, with their own accounts. The same company is listed under Career, Enterprises: one record, two doors.</p></div>${cards}${closedCards}`;
 }

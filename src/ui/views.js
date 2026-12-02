@@ -194,6 +194,7 @@ import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability } from '../systems/
 import { renderBusinessLoanSection } from '../systems/businessLoans.js';
 import { renderBusinessWillSection, renderWillHeirSection } from '../systems/businessLegacy.js';
 import { isSeriousCondition, treatmentOptions, oddsInWords } from '../systems/mortalityModel.js';
+const monthNameOf = (m) => MONTH_NAMES[(Number(m) || 1) - 1] || '';
 import {
   surgeryEligibility, fertilityCostLocal, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
   activityCostLocal,
@@ -3612,7 +3613,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
     <div class="biz-workspace" style="margin-bottom:10px">
       <div class="section-head">
         <div class="biz-card-title">${businessIllustration(biz)}<h3>${esc(biz.name)}</h3></div>
-        <span class="hud-pill">${biz.enterprise?`${biz.enterprise.stage} · ${mgrName?esc(`Run by ${mgrName}`):biz.mode==='full_time'?'Full-time owner':'Part-time owner'}`:biz.tech?`${biz.tech.stage==='live'?'Trading':'Pre-launch'} · ${mgrName?esc(`Run by ${mgrName}`):biz.mode==='full_time'?'Full-time founder':'Part-time founder'}`:`${Number.isFinite(levelCap)?`Level ${biz.level}/${levelCap}`:`Level ${biz.level}`} · ${esc(modeLabel)}`}</span>
+        <span class="hud-pill">${(biz.dead || (biz.construction && biz.construction.closed)) ? `Closed${(biz.construction && biz.construction.closed) ? ` in ${esc(monthNameOf((biz.construction.closed.month)))} ${esc(String(biz.construction.closed.year))}` : (biz.closedYear ? ` in ${esc(monthNameOf(biz.closedMonth))} ${esc(String(biz.closedYear))}` : '')}` : biz.enterprise?`${biz.enterprise.stage} · ${mgrName?esc(`Run by ${mgrName}`):biz.mode==='full_time'?'Full-time owner':'Part-time owner'}`:biz.tech?`${biz.tech.stage==='live'?'Trading':'Pre-launch'} · ${mgrName?esc(`Run by ${mgrName}`):biz.mode==='full_time'?'Full-time founder':'Part-time founder'}`:`${Number.isFinite(levelCap)?`Level ${biz.level}/${levelCap}`:`Level ${biz.level}`} · ${esc(modeLabel)}`}</span>
         <span class="hud-pill">${managedBadge}</span>
         ${!businessIsManaged(S,biz)?'<span class="biz-alert">Management hours uncovered</span>':''}
         ${!canLegallyEarnSalary(S)?'<span class="biz-alert">Frozen, no valid work status: no trading until your papers are fixed</span>':''}
