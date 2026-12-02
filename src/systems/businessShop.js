@@ -123,6 +123,23 @@ export function addMenuItem(S, biz, id) {
   return { ok: true, msg: `${item.label} added to the menu.` };
 }
 
+/* His own item: a name, a price and a cost he typed. It sells like any other line from the next month on. */
+export function addCustomMenuItem(S, biz, { name, price, cost } = {}) {
+  if (biz.dead) return { ok: false, msg: 'This business is closed.' };
+  const label = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+  const p = Math.round((Number(price) || 0) * 100) / 100;
+  const c = Math.round((Number(cost) || 0) * 100) / 100;
+  if (!label) return { ok: false, msg: 'Give the item a name.' };
+  if (!(p > 0)) return { ok: false, msg: 'Set a price above zero.' };
+  if (c < 0) return { ok: false, msg: 'A cost to make cannot be below zero.' };
+  if (c >= p) return { ok: false, msg: `A cost of ${f(S, c)} on a price of ${f(S, p)} loses money on every one. Raise the price or lower the cost.` };
+  if (!Array.isArray(biz.menuCustom)) biz.menuCustom = [];
+  if (biz.menuCustom.some(i => String(i.label || '').toLowerCase() === label.toLowerCase())) return { ok: false, msg: `${label} is on the menu.` };
+  const id = `custom_${biz.menuCustom.length + 1}_${Date.now().toString(36).slice(-4)}`;
+  biz.menuCustom.push({ id, label, price: p, cost: c, units: 60 });
+  return { ok: true, msg: `${label} on the menu at ${f(S, p)}, ${f(S, c)} to make.` };
+}
+
 export function removeMenuItem(S, biz, id) {
   if (biz.dead) return { ok: false, msg: 'This business is closed.' };
   const line = menuLines(S, biz).find(l => l.id === id);

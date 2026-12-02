@@ -478,12 +478,19 @@ function webList(S, biz) {
 /* What else can go on the menu, at its own price and cost. */
 function addItemList(S, biz) {
   const extras = menuExtrasAvailable(S, biz);
-  if (!extras.length) return `<div class="biz-list">${flatRow('Nothing left to add', '—')}</div>`;
   const rows = extras.map(i => {
     const price = shopItemPrice(S, biz, i);
     return flatRow(i.label, `${priceText(S, price.price)} · cost ${priceText(S, price.cost)}`, 'biz-menu-add', ` data-biz="${esc(biz.id)}" data-item="${esc(i.id)}"`);
   }).join('');
-  return `<div class="biz-list">${rows}</div>`;
+  /* His own item, at the foot: a name, a price and a cost to make, and it goes on the menu. No explanation. */
+  const form = `<div class="biz-newitem">
+      <div class="biz-newitem-title">Make your own item</div>
+      <input class="text-input" type="text" data-custom="name" maxlength="24" placeholder="Name" aria-label="Name">
+      <input class="text-input" type="number" inputmode="decimal" min="0" step="0.5" data-custom="price" placeholder="Price, EGP" aria-label="Price">
+      <input class="text-input" type="number" inputmode="decimal" min="0" step="0.5" data-custom="cost" placeholder="Cost to make, EGP" aria-label="Cost to make">
+      <button type="button" class="btn btn-primary" data-action="biz-menu-custom" data-biz="${esc(biz.id)}">Put it on the menu</button>
+    </div>`;
+  return `<div class="biz-list">${rows || flatRow('Nothing left to add', '—')}</div>${form}`;
 }
 
 /* The look of the place: three styles, each with its fit-out and its seats, and the room he can add to. */

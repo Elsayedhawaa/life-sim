@@ -57,7 +57,11 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const demandIndex = baseRev > 0 ? Math.max(0, rawRevenueLocal) / baseRev : 0;
   const hidden = new Set(biz.menuHidden || []);
   const extras = (biz.menuExtra || []).map(id => EXTRAS_BY_ID[id]).filter(Boolean);
-  const menu = [...c.items, ...extras].filter(i => !hidden.has(i.id));
+  /* His own items: a name, a price and a cost he typed. His price is his price, so no look multiplier touches it, and the
+     demand is the model's own modest line for a dish nobody has ordered yet. */
+  const custom = (Array.isArray(biz.menuCustom) ? biz.menuCustom : []).filter(i => i && i.id && !hidden.has(i.id))
+    .map(i => ({ id: i.id, label: i.label, priceLocal: Number(i.price) || 0, costLocal: Number(i.cost) || 0, baselineUnitsPerMonth: Number(i.units) || 60, elasticity: -1.2, prepMinutes: 3, prepRole: i.role || 'barista', custom: true }));
+  const menu = [...c.items, ...extras, ...custom].filter(i => !hidden.has(i.id));
   /* The look of the place: what people pay for the same cup, and how many of them walk in. */
   const look = shopLook(biz);
   const priceMult = Number(look.priceMult) || 1;
@@ -73,18 +77,19 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   let revenueExact = 0, cogsExact = 0, cogsDefault = 0, unitsTotal = 0;
   const items = menu.map(i => {
     const m = itemPriceMult(biz, i.id);
-    const price0 = lp(i.priceUsd2026);
-    const price = price0 * m * priceMult;
+    const price0 = i.custom ? Math.max(0, i.priceLocal) : lp(i.priceUsd2026);
+    const price = i.custom ? price0 : price0 * m * priceMult;
+    const unitCost0 = i.custom ? Math.max(0, i.costLocal) : lp(i.unitCostUsd2026);
     const unitsRoom = i.baselineUnitsPerMonth * demandIndex * Math.pow(m, i.elasticity) * trafficMult;
     const unitsExact = unitsRoom * webMult;
     if (webOn) { const o = unitsRoom * SHOP_WEB_ORDER_SHARE; onlineUnits += o; onlineRevenue += o * price; }
     const rev = unitsExact * price;
     unitsTotal += unitsExact;
     revenueExact += rev;
-    cogsExact += unitsExact * lp(i.unitCostUsd2026);
-    cogsDefault += i.baselineUnitsPerMonth * demandIndex * lp(i.unitCostUsd2026);
-    return { id: i.id, label: i.label, role: i.prepRole || null, price: Math.round(price * 100) / 100, unitCost: Math.round(lp(i.unitCostUsd2026) * 100) / 100,
-      units: Math.round(unitsExact * 100) / 100, revenue: Math.round(rev), cogs: Math.round(unitsExact * lp(i.unitCostUsd2026)), prepMinutes: unitsExact * i.prepMinutes, priceMult: m };
+    cogsExact += unitsExact * unitCost0;
+    cogsDefault += i.baselineUnitsPerMonth * demandIndex * unitCost0;
+    return { id: i.id, label: i.label, role: i.prepRole || null, price: Math.round(price * 100) / 100, unitCost: Math.round(unitCost0 * 100) / 100,
+      units: Math.round(unitsExact * 100) / 100, revenue: Math.round(rev), cogs: Math.round(unitsExact * unitCost0), prepMinutes: unitsExact * i.prepMinutes, priceMult: m };
   });
   /* Seats: the room serves seats x turns a day. A menu that asks for more than the room can serve sells the room's
      worth and says it is full, instead of quietly making the shortfall invisible. */
