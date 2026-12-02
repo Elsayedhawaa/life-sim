@@ -4,7 +4,7 @@
 import {
   COMMERCIAL_MARKET, BUILD_COST_BY_TYPE, DEVELOPMENT_MEASURES, DISTRICTS,
   commercialFor, buildCostFor, finishedValuePerSqm, getMarket,
-  districtFor, yieldFor, landFor, plotPriceFor, mallRentFor, mallValuePerSqm
+  districtFor, yieldFor, landFor, plotPriceFor, mallRentFor, mallValuePerSqm, plotChoices, saleForDistrict, developMargin, apartmentsAllowedIn
 } from '../src/data/propertyMarket.js';
 
 let fail = 0;
@@ -15,21 +15,23 @@ for (const use of ['residential', 'office', 'shop', 'mall']) {
   const c = buildCostFor(use);
   ok(!!c, `${use} has no build cost sheet`);
   if (c) {
-    ok(c.perSqm > 0, `${use} build cost is not a number`);
+    ok(c.basis === 'unavailable' ? c.perSqm === null : c.perSqm > 0, `${use} build cost is not a number`);
     ok(typeof c.source === 'string' && c.source.length > 10, `${use} build cost has no source`);
     ok(typeof c.basis === 'string', `${use} build cost has no basis label`);
   }
 }
 ok(buildCostFor('office').perSqm !== buildCostFor('residential').perSqm, 'the office build cost is the residential one');
 ok(buildCostFor('shop').perSqm === buildCostFor('office').perSqm, 'shop and office commercial cost should match the commercial sheet');
-ok(buildCostFor('mall').basis === 'estimate', 'a mall with no sourced Egyptian figure must be labelled an estimate');
+ok(buildCostFor('mall').basis === 'unavailable' && buildCostFor('mall').perSqm === null, 'a mall with no sourced Egyptian construction figure must refuse rather than carry a number');
+ok(buildCostFor('residential').perSqm >= 8200 && buildCostFor('residential').perSqm <= 11500, 'the residential build cost must sit in the sourced mid band, not the old 15,000 luxury constant');
 ok(buildCostFor('spaceship') === null, 'an unknown build type must not borrow a cost sheet');
 
 /* 2. finished values: each use from its own sheet, never the other's */
 const officeNC = finishedValuePerSqm('egy', 2026, 'New Cairo', 'office');
 const resNC = finishedValuePerSqm('egy', 2026, 'New Cairo', 'residential');
 ok(officeNC && officeNC.perSqm === 158100, `New Cairo office value is ${officeNC && officeNC.perSqm}`);
-ok(resNC && resNC.perSqm === getMarket('egy', 2026, 'New Cairo').newBuildPricePerSqm, 'residential value is not the city new build');
+ok(resNC && resNC.perSqm === 35100, `New Cairo residential value is ${resNC && resNC.perSqm}, and the street median is 35,100`);
+ok(resNC.perSqm !== getMarket('egy', 2026, 'New Cairo').newBuildPricePerSqm, 'residential value must not be the compound project average');
 ok(officeNC.perSqm !== resNC.perSqm, 'the office value equals the residential value');
 const shopNC = finishedValuePerSqm('egy', 2026, 'New Cairo', 'shop');
 ok(shopNC && shopNC.perSqm === 229900, `New Cairo shop value is ${shopNC && shopNC.perSqm}`);
@@ -86,6 +88,26 @@ ok(p600.total === land.perPlotSqm * 600, `a 600 sqm plot priced at ${p600.total}
 ok(p600.total !== land.perPlotSqm * 600 * 5, 'the plot price is multiplying by the floors again');
 ok(plotPriceFor('Atlantis', 600) === null, 'a district with no sourced land must not price a plot');
 ok(landFor('') === null, 'a city-wide land price must not exist without a district');
+
+/* 6c. develop-and-sell: street sale, sourced build band, and a district that cannot pay for itself */
+const ncSale = saleForDistrict('New Cairo');
+ok(ncSale && ncSale.perSqm === 35100, 'the New Cairo street median is 35,100');
+ok(/street/.test(ncSale.basis), 'the street median must say it is derived from street asks');
+const nc8 = developMargin('New Cairo', 8);
+ok(nc8 && nc8.marginPct > 20 && nc8.marginPct < 40, `New Cairo at 8 floors returns ${nc8 && nc8.marginPct}%, expected 20 to 40`);
+ok(nc8.assumptions.softPctOfRevenue === 0.08 && nc8.assumptions.financeRatePct === 22 && nc8.assumptions.months === 30, 'the soft cost and finance assumptions are not exposed');
+const nc3 = developMargin('New Cairo', 3);
+ok(nc3.marginPct < nc8.marginPct, 'floors must move the margin');
+const miami = apartmentsAllowedIn('Miami');
+ok(miami.allowed === false, 'Miami must refuse apartments: land 95,000 a plot sqm against 19,950 apartments');
+ok(typeof miami.reason === 'string' && miami.reason.length > 10, 'a refusal must say why');
+ok(apartmentsAllowedIn('Smouha').allowed === true, 'Smouha apartments must be allowed');
+ok(developMargin('Atlantis', 5) === null, 'a district with no sourced sale price must not produce a margin');
+const choices = plotChoices();
+ok(choices.length >= 15, `the plot list has ${choices.length} districts, expected at least 15`);
+ok(choices[0].perPlotSqm <= 2000, 'the cheapest plot must be a real cheap district');
+ok(choices[choices.length - 1].perPlotSqm >= 90000, 'the list must reach a premium plot');
+ok(choices.every(c => c.basis && c.source && c.date), 'every plot in the list must carry basis, source and date');
 
 /* 7b. mall: a labelled stand-in rent with the measured direction beside it, and its own sale index */
 const mr = mallRentFor();
