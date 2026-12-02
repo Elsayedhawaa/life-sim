@@ -96,6 +96,10 @@ const FIELD = 'font-size:0.8rem';
 /* v494 THE OTHER INSURANCE LINE AND THE YEARLY BILLS. Compulsory third-party cover sits inside the renewal above; this is the
    voluntary comprehensive cover, the dealer service and the fuel price in force this month, each with its own price and reason.
    Every figure is the sourced sheet's, and where a class has no service row the card says so instead of inventing one. */
+/* v494: one tap holds every source note, so a card shows a short line per figure and keeps its reasoning behind it. */
+function whyPanel(lines) {
+  return `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:0.66rem;font-weight:700;color:#7D7569">Where these figures come from</summary><div style="font-size:0.66rem;color:#7D7569;line-height:1.5;margin-top:4px">${lines.filter(Boolean).map(l => `<div>${l}</div>`).join('')}</div></details>`;
+}
 export function renderRunningCostsHtml(S, car) {
   if ((car.country || S.country) !== 'egy') return '';
   const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
@@ -106,15 +110,19 @@ export function renderRunningCostsHtml(S, car) {
   const paidIns = Number(car.insurance && car.insurance.paidYear) === Number(S.year);
   const paidSvc = Number(car.servicedYear) === Number(S.year);
   const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
-  const row = (label, body) => `<div style="${FIELD};margin-bottom:4px">${label}${body}</div>`;
+  const insPaid = paidIns ? `<span class="muted" style="font-size:0.7rem">Cover paid for ${esc(String(S.year))}.</span>` : value > 0 ? `<button class="btn btn-sm" data-action="pay-car-insurance" data-id="${esc(car.id)}">Pay cover</button>` : '';
+  const svcPaid = svc ? (paidSvc ? `<span class="muted" style="font-size:0.7rem">Serviced in ${esc(String(S.year))}.</span>` : `<button class="btn btn-sm" data-action="pay-car-service" data-id="${esc(car.id)}">Service now</button>`) : '';
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">THE YEARLY BILLS - EGYPT ${esc(String(S.year))}</div>
-      ${row('<strong>Comprehensive insurance</strong> ', value > 0 ? `${esc(money(prem.premium))} a year, ${esc(String((prem.rate * 100).toFixed(1)))}% of what you paid. Covers damage to this car; compulsory third-party cover is in the renewal above.` : 'No price recorded for this car, so no premium can be worked out.')}
-      ${row('', paidIns ? `<span class="muted">Cover paid for ${esc(String(S.year))}.</span>` : value > 0 ? `<button class="btn btn-sm" data-action="pay-car-insurance" data-id="${esc(car.id)}">Pay ${esc(String(S.year))} cover</button>` : '')}
-      ${row('<strong>Scheduled service</strong> ', svc ? `${esc(money(svc.yearly))} a year, dealer scheduled service for a ${esc(svc.model)}, taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.')}
-      ${row('', svc ? (paidSvc ? `<span class="muted">Serviced in ${esc(String(S.year))}.</span>` : `<button class="btn btn-sm" data-action="pay-car-service" data-id="${esc(car.id)}">Service now</button>`) : '')}
-      ${fuel ? row('<strong>Fuel</strong> ', `92 octane ${esc(String(fuel.price))} EGP a litre, ${esc(fuel.note)}.`) : row('<strong>Fuel</strong> ', 'No published price for this month.')}
+      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Comprehensive cover</span><span style="white-space:nowrap">${value > 0 ? `<strong class="mono">${esc(money(prem.premium))}</strong> a year ${insPaid}` : '<span class="muted">no price recorded</span>'}</span></div>
+      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Dealer service</span><span style="white-space:nowrap">${svc ? `<strong class="mono">${esc(money(svc.yearly))}</strong> a year ${svcPaid}` : '<span class="muted">no row for this class</span>'}</span></div>
+      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0"><span>92 octane fuel</span><strong class="mono" style="white-space:nowrap">${fuel ? `${esc(String(fuel.price))} EGP a litre` : 'no price this month'}</strong></div>
+      ${whyPanel([
+        value > 0 ? `Comprehensive cover is ${esc(String((prem.rate * 100).toFixed(1)))}% of what you paid for the car. Compulsory third-party cover is in the renewal above.` : 'No price recorded for this car, so no premium can be worked out.',
+        svc ? `Dealer scheduled service for a ${esc(svc.model)}, taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.',
+        fuel ? `Fuel: ${esc(fuel.note)}.` : 'No published fuel price for this month.',
+      ])}
     </div>`;
 }
 
@@ -138,11 +146,18 @@ export function renderRepairsHtml(S, car) {
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REPAIRS - PARTS AND LABOUR</div>
-      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts prices are from Egyptian parts retailers, read 2 Dec 2026. ${esc(EGY_LABOUR_NOTE)} The same flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% of the parts midpoint is used on every row below, so it never varies by repair. Days out of use are our assumption, not a published turnaround.</div>
+      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts read 2 Dec 2026. Labour is our flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% allowance.</div>
       <details><summary style="cursor:pointer;font-size:0.78rem;font-weight:700">${esc(String(list.length))} repairs, each with parts, labour and days out of use</summary>
       ${rows || `<div style="${FIELD}">No repair row for this class of car, so no price is shown.</div>`}
       </details>
-      <div style="${FIELD};margin-top:6px">Tyres: ${tyres ? `${esc(tyres.size)} at ${esc(money(tyres.low))} to ${esc(money(tyres.high))} each, fitting ${esc(money(tyres.fitting))} a tyre, a fitted set ${esc(money(tyres.fittedSetLow))} to ${esc(money(tyres.fittedSetHigh))}. ${esc(EGY_TYRE_SOURCE)}.` : 'no tyre size recorded for this car, so no tyre price is shown.'}</div>
+      <div style="${FIELD};margin-top:6px">Tyres: ${tyres ? `${esc(tyres.size)} at ${esc(money(tyres.low))} to ${esc(money(tyres.high))} each, fitting ${esc(money(tyres.fitting))}, a set ${esc(money(tyres.fittedSetLow))} to ${esc(money(tyres.fittedSetHigh))}.` : 'no size recorded, so no price.'}</div>
+      ${whyPanel([
+        esc(EGY_LABOUR_NOTE),
+        `The same flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% of the parts midpoint is used on every row above, so it never varies by repair.`,
+        'Days out of use are our assumption, not a published turnaround.',
+        tyres ? esc(EGY_TYRE_SOURCE) + '.' : 'No tyre size is recorded for this car, so no tyre price is shown rather than a guess.',
+        'Exhaust is left out: no Egyptian price was found for it.',
+      ])}
       ${inWorkshop ? `<div style="${FIELD};margin-top:4px">In the workshop until ${esc(String(car.workshopUntil.month))}/${esc(String(car.workshopUntil.year))}.</div>` : ''}
     </div>`;
 }
@@ -175,7 +190,7 @@ export function renderRegistrationCostsHtml(S, car) {
   const rows = renewal.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="mono" style="float:right">${esc(Number.isFinite(l.amount) ? money(l.amount) : 'not published')}</strong></div>`).join('');
   const total = renewal.complete && renewal.total != null
     ? `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal<strong class="mono" style="float:right">${esc(money(renewal.total))}</strong></div>`
-    : `<div style="${FIELD}">One layer has no published figure for this car, so no total is shown.</div>`;
+    : `<div style="${FIELD}">No total: one layer is unpublished.</div>`;
   /* v494: three charges, three different clocks. The annual renewal is yearly; the plate fee is paid once when the car is
      first registered; the inspection runs every three years. Each gets its own line and its own next-due year, so a first
      year that costs more than a renewal is explained rather than mysterious. */
@@ -188,7 +203,17 @@ export function renderRegistrationCostsHtml(S, car) {
     : 'Plate fee not published for this year.';
   const inspectionLine = `Inspection ${esc(`${EGY_INSPECTION.min} to ${EGY_INSPECTION.max} EGP depending on the car`)}, due every ${EGY_INSPECTION.everyYears} years and paid separately from the renewal${inspectionDue >= S.year ? `, next due ${esc(String(inspectionDue))}` : `, overdue since ${esc(String(inspectionDue))}`}.`;
   const dueLine = `Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}, next due ${esc(String(renewalDue))}` : ', not paid yet this ownership'}.`;
-  return wrap(`${dueLine}${rows}${total}<div style="${FIELD};margin-top:6px">${plateLine}</div><div style="${FIELD}">${inspectionLine}</div><div style="font-size:0.62rem;color:#7D7569;margin-top:4px">${esc(ccLine)}. Development resource fee is charged on the price you paid where the top band applies.</div>`);
+  return wrap(`
+    <div style="${FIELD}">${esc(dueLine)}</div>
+    ${rows}${total}
+    <div style="${FIELD};margin-top:6px">Plate fee ${plate ? esc(money(plate.amount)) : 'not published'}, once, at first registration.</div>
+    <div style="${FIELD}">Inspection ${esc(`${EGY_INSPECTION.min} to ${EGY_INSPECTION.max} EGP`)}, every ${EGY_INSPECTION.everyYears} years, next due ${esc(String(inspectionDue))}.</div>
+    ${whyPanel([
+      esc(ccLine) + '.',
+      'The development resource fee is charged on the price you paid where the top band applies.',
+      plate ? 'The plate fee is charged once when the car is first registered, not again on renewal.' : 'No published plate fee for this year.',
+      `The inspection is due every ${EGY_INSPECTION.everyYears} years and is paid separately from the renewal${inspectionDue < S.year ? ', and it is overdue' : ''}.`,
+    ])}`);
 }
 
 export function renderVehicleRegistrationHtml(S, car) {
@@ -234,13 +259,21 @@ export function renderLicenceRenewalHtml(S) {
   return `
     <div style="border:1px solid #E3DACA;border-radius:10px;background:#F7F1E4;padding:9px 11px;margin:0 14px 12px;color:#141413">
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:5px">LICENCE RENEWAL - EGYPT</div>
-      <div style="${FIELD}">A private licence runs ten years. ${esc(R.validityBasis)} Renew within ${esc(String(R.renewWithinDays))} days after it expires. The renewal is exempt from the technical test but not from the medical exam.</div>
+      <div style="${FIELD}">Ten years. Renew within ${esc(String(R.renewWithinDays))} days of expiry.</div>
       <div style="${FIELD};margin-top:6px">
-        <div style="${LINE}"><span>Service fee, in force since ${esc(R.serviceFeeFrom)}</span><strong class="mono" style="white-space:nowrap">${esc(money(R.serviceFee))}</strong></div>
-        <div style="${LINE}"><span>Taxes, ${esc(R.taxesBasis)}</span><strong class="mono" style="white-space:nowrap">${esc(money(R.taxes))}</strong></div>
-        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Paid at the counter</strong>, service fee and taxes only</span><strong class="mono" style="white-space:nowrap">${esc(money(egyLicenceCounterTotal()))}</strong></div>
+        <div style="${LINE}"><span>Service fee</span><strong class="mono" style="white-space:nowrap">${esc(money(R.serviceFee))}</strong></div>
+        <div style="${LINE}"><span>Taxes</span><strong class="mono" style="white-space:nowrap">${esc(money(R.taxes))}</strong></div>
+        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Counter total</strong></span><strong class="mono" style="white-space:nowrap">${esc(money(egyLicenceCounterTotal()))}</strong></div>
       </div>
-      <div style="${FIELD};margin-top:6px">Medical exam, required at every renewal: ${esc(money(R.medicalLastPublished))}, ${esc(R.medicalLastPublishedBasis)}. It is charged as its own line and is not inside the counter total above.</div>
-      <div style="${FIELD};margin-top:6px">There is no late fee. The 40 EGP a day figure that circulates was denied officially. What is real is that ${esc(R.lapseConsequence)}. Fees are central and posted at the unit, with no governorate difference.</div>
+      <div style="${FIELD};margin-top:6px">Medical exam ${esc(money(R.medicalLastPublished))}, last published price. Not in the total.</div>
+      ${whyPanel([
+        esc(R.validityBasis),
+        'The renewal is exempt from the technical test, but not from the medical exam.',
+        `Service fee in force since ${esc(R.serviceFeeFrom)}, per ${esc(R.serviceFeeBasis)}.`,
+        `Taxes ${esc(money(R.taxes))} come from ${esc(R.taxesBasis)}.`,
+        `The medical exam is charged as its own line and is not inside the counter total above. ${esc(R.medicalLastPublishedBasis)}.`,
+        `There is no late fee. The 40 EGP a day figure that circulates was denied officially. What is real is that ${esc(R.lapseConsequence)}.`,
+        'Fees are central and posted at the unit, with no governorate difference.',
+      ])}
     </div>`;
 }

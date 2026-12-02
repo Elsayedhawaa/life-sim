@@ -2954,6 +2954,9 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .grg-facts { font-size: 0.78rem; color: #524C43; }
 .grg-line { font-size: 0.8rem; font-style: italic; color: #6B6459; border-top: 1px dashed rgba(20,20,19,0.18); padding-top: 5px; }
 .grg-actions { margin-top: 2px; }
+.grg-why { margin-top: 2px; }
+.grg-why > summary { font-size: 0.72rem; color: #7D7569; cursor: pointer; }
+.grg-why > summary:focus-visible { outline: 2px solid #1D3557; outline-offset: 2px; }
 @media (max-width: 480px) {
   .grg-grid { grid-template-columns: 1fr; }
 }
