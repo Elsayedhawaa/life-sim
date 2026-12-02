@@ -46,7 +46,7 @@
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
+import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
 import {
   evictionLawFor, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
@@ -313,12 +313,18 @@ export function tickLandlordMonth(S, prop) {
   prop.conditionPct = Math.max(25, Math.round(((prop.conditionPct ?? 100) - decay) * 10) / 10);
   L.monthsSinceMaintenance += 1;
 
-  /* The market moves the value: the converted native value times
-     this month's price index. */
+  /* v518 - the value of a home is money from the year it was bought, and only the market cycle moved it, so a home
+     bought in 2026 was still 2026 money in 2035 and sold for it. It now follows the country's own house-price curve
+     from the year the clock started on this holding (valueYear) to the year being played, times the cycle.
+     The base is captured once, with the cycle divided out, so loading this build never moves the number on the card:
+     a home with no recorded year starts its clock at the year it is first seen, and grows from there. */
   const market = marketStateFor(S, prop.country || S.country);
-  prop.valueLocal = Math.round(
-    convertCurrency(prop.nativeValue || 0, prop.country || S.country, S.country, S.year) * market.priceIndex
-  );
+  const cid = prop.country || S.country;
+  if (!Number(prop.valueYear)) prop.valueYear = S.year;
+  if (!(Number(prop.valueBaseLocal) > 0)) prop.valueBaseLocal = Math.round((Number(prop.valueLocal) || 0) / (market.priceIndex || 1));
+  const fromHouse = housePriceFactor(cid, prop.valueYear) || 1;
+  const toHouse = housePriceFactor(cid, S.year) || 1;
+  prop.valueLocal = Math.round(Number(prop.valueBaseLocal) * (toHouse / fromHouse) * market.priceIndex);
 
   if (!prop.rentedOut || prop.id === S.housing?.currentHomeId || prop.tenantMode === 'short_term') return;
 

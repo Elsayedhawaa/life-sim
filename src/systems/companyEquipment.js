@@ -1,8 +1,12 @@
+/* v518 - a lot's book value is money from the month it was bought, and nothing moved it, so gear bought in 2026 still
+   sold for 2026 money in 2035. This reads it in the played year's money, at the same wage index every other stored price
+   uses. A lot with no recorded purchase month keeps its stored figure rather than a year being invented for it. */
+export function gearBookNow(lot,S){const base=Number(lot?.bookValue)||Number(lot?.cost)||0;if(!(base>0)||!S)return base;const bought=Number(lot?.bought);const from=bought>0?Math.floor(bought/12):0;const to=Number(S.year)||0;if(!from||!to||to<=from)return base;const c=lot.country||S.country||'egy';const f=wageFactor(c,to)/(wageFactor(c,from)||1);return Number.isFinite(f)&&f>0?Math.round(base*f):base;}
 import{specialtyProfile}from'./companySpecialtyProfiles.js';
 /* Equipment is a game asset model, not market quotes or tax depreciation. */
 import{walletMove}from'../core/schema.js';
 import{formatMoney}from'../data/countries.js';
-import{convertCurrency}from'../data/economy.js';
+import{convertCurrency,wageFactor}from'../data/economy.js';
 export const ASSET_TYPES={desk:{name:'Desk / workbench',factor:.12,life:84},computer:{name:'Laptop / computer',factor:.5,life:48},tools:{name:'Role tools / service kit',factor:.4,life:60},machine:{name:'Production / handling machine',factor:1.2,life:96},fitout:{name:'Room / office fit-out',factor:.65,life:120}};
 export const ASSET_TIERS={used:{name:'Refurbished',price:.55,life:.6,condition:75},standard:{name:'Standard',price:1,life:1,condition:100},premium:{name:'Durable',price:1.7,life:1.5,condition:100}};
 export function equipmentNeeds(b){const sector=b.enterprise?.sector||(b.tech?'software':null);if(!sector)return{};const staff=b.staff||[],people=staff.length+1+(b.manager?1:0),admin=staff.filter(x=>['bookkeeper','accountant','receptionist','dispatcher','marketing','sales','cto','developer','designer','support','architect'].includes(x.role)).length+(b.manager?1:0)+1,production=staff.filter(x=>!['bookkeeper','accountant','receptionist','marketing','sales','cto','developer','designer','support'].includes(x.role)).length;const specialty=specialtyProfile(b);if(specialty)return Object.fromEntries(Object.entries(specialty.gear).map(([id,n])=>[id,Math.ceil(people*n)]));return{desk:people,computer:sector==='software'?people:admin,tools:Math.max(1,production),machine:['manufacturing','farming','logistics','food','construction','pharmacy','clinic'].includes(sector)?Math.max(1,Math.ceil(production/3)):0,fitout:Math.max(1,Math.ceil(people/4))};}

@@ -15,9 +15,10 @@ import {
   staffingBrief, hireApplicant,
   bidOdds, rollTenders, TENDER_SCOPES, tenderRequirement, ASSET_TYPE_LABELS,
   companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, SITE_ROLE_DUTIES,
-  ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
+  ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall, companyOfferNow,
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
+import { gearBookNow } from '../systems/companyEquipment.js';
 import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, cityLabel, siteMargin, supermarketValuation, mixSeedFor } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { moraleWord, skillWord } from '../systems/businessRoles.js';
@@ -140,7 +141,8 @@ function moneyCard(S, biz) {
   const exec = S.player || {};
   const traitWord = (val, high, low) => (Number(val) >= 55 ? high : low);
   const traits = [traitWord(exec.traits && exec.traits.ambition, 'ambitious', 'steady'), traitWord(exec.traits && exec.traits.reliability, 'dependable', 'unpredictable')];
-  const gearBook = (biz.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round((Number(l.bookValue) || Number(l.cost) || 0) * (Number(l.condition) || 0) / 100)), 0);
+  /* v518 - the gear on the card reads the same year the sale pays: gearSalePrice in the year being played */
+  const gearBook = (biz.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round(gearBookNow(l, S) * (Number(l.condition) || 0) / 100)), 0);
   const baseBook = Math.round(companyBase(S, biz) * [0, 2, 10, 50][siteBase(biz).level] || 0);
   const brand = Math.round(Number(biz.brandValue) || 0);
   const value = accountBalance(biz) + gearBook + baseBook + brand;
@@ -200,7 +202,7 @@ function exitCard(S, biz) {
     ${row('Sold for parts', money(S, biz, v.liquidation))}
     ${sale
       ? (sale.buyer
-        ? `<p>${esc(sale.buyer.name)} offers ${esc(money(S, biz, sale.buyer.price))}.</p>
+        ? `<p>${esc(sale.buyer.name)} offers ${esc(money(S, biz, companyOfferNow(S, biz, sale.buyer)))}.</p>
            <button class="btn btn-sm btn-primary" data-action="cc-sell-company" data-biz="${esc(biz.id)}">Sell to ${esc(sale.buyer.name)}</button>`
         : `<p class="muted">For sale at ${esc(money(S, biz, sale.ask))} since ${esc(monthName(sale.listedMonth))} ${esc(String(sale.listedYear))}. No buyer yet.</p>`)
       : `<button class="btn btn-sm" data-action="cc-list-sale" data-biz="${esc(biz.id)}">Put it up for sale at ${esc(money(S, biz, v.value))}</button>`}

@@ -20,10 +20,10 @@ import { getMarket, constructionFor } from '../data/propertyMarket.js';
 import { roleWageLocal, makeEmployee, severanceFor } from './businessStaff.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { employeePerson } from './businessPeople.js';
-import { equipmentQuote, ASSET_TYPES, ASSET_TIERS } from './companyEquipment.js';
+import { equipmentQuote, ASSET_TYPES, ASSET_TIERS, gearBookNow } from './companyEquipment.js';
 import { operatingBase } from './companyOperatingContent.js';
 import { businessLoanTerms, takeBusinessLoan } from './businessLoans.js';
-import { eraDepositRates } from '../data/economy.js';
+import { eraDepositRates, wageFactor } from '../data/economy.js';
 
 /* The three roles a site runs on. Labels are the plain words a player uses, not job titles. */
 export const SITE_ROLES = ['architect', 'technician', 'worker'];
@@ -1274,8 +1274,9 @@ export function companyRunway(S, b, extra = 0) {
 /* Gear sold on at what is left in it: a used price of 60% of the book value at its condition (a model, and plainly
    below what it cost). */
 export const USED_GEAR_SHARE = 0.6;
-export function gearSalePrice(lot) {
-  const book = Number(lot?.bookValue) || Number(lot?.cost) || 0;
+export function gearSalePrice(lot, S) {
+  /* v518 - the book value in the year being played, so the card and the sale read one figure */
+  const book = S ? gearBookNow(lot, S) : (Number(lot?.bookValue) || Number(lot?.cost) || 0);
   const cond = Number(lot?.condition);
   return Math.round(book * (Number.isFinite(cond) ? cond : 100) / 100 * USED_GEAR_SHARE);
 }
@@ -1286,7 +1287,7 @@ export function sellGearLot(S, b, lotId) {
   const lot = lots.find(l => l.id === lotId);
   if (!lot) return { ok: false, msg: 'That piece of gear is not on the books.' };
   if (lot.leased) return { ok: false, msg: 'Leased gear goes back to the lessor; there is nothing to sell.' };
-  const price = gearSalePrice(lot);
+  const price = gearSalePrice(lot, S);
   b.equipment.lots = lots.filter(l => l.id !== lotId);
   c.treasury.balance = accountBalance(b) + price;
   const book = companyBookCurrency(S, b);
@@ -1301,7 +1302,7 @@ export function sellAllGear(S, b) {
   const sellable = (b.equipment?.lots || []).filter(l => !l.leased);
   if (!sellable.length) return { ok: false, msg: 'There is no owned gear to sell.' };
   let total = 0;
-  for (const lot of sellable) total += gearSalePrice(lot);
+  for (const lot of sellable) total += gearSalePrice(lot, S);
   b.equipment.lots = (b.equipment.lots || []).filter(l => l.leased);
   c.treasury.balance = accountBalance(b) + total;
   const book = companyBookCurrency(S, b);
@@ -1334,11 +1335,12 @@ export function companyValuation(S, b) {
   const c = ensureConstruction(S, b);
   const h = (c.treasury.history || [])[0] || null;
   const kept = h ? Math.round((Number(h.net) || 0) + (Number(h.contractIn) || 0) - (Number(h.materials) || 0)) : 0;
-  const gear = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round((Number(l.bookValue) || Number(l.cost) || 0) * (Number(l.condition) || 0) / 100)), 0);
+  /* v518 - the gear reads in the played year's money here and in the liquidation below, so Value and Sold for parts agree */
+  const gear = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round(gearBookNow(l, S) * (Number(l.condition) || 0) / 100)), 0);
   const brand = Math.round(Number(b.brandValue) || 0);
   const multiple = kept > 0 ? 24 : 0;
   const goodwill = kept > 0 ? kept * multiple : 0;
-  const liquidation = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : gearSalePrice(l)), 0);
+  const liquidation = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : gearSalePrice(l, S)), 0);
   return { kept, gear, brand, multiple, goodwill, value: gear + brand + goodwill, liquidation };
 }
 
@@ -1374,12 +1376,26 @@ export function rollCompanyBuyer(S, b) {
   return c.forSale;
 }
 
+/* v518 - a buyer's offer is money from the month it was made, and the button used to pay it years later at that money.
+   The offer now reads in the year being played, and the card quotes the same figure the button pays. An offer with no
+   recorded year keeps its own figure. */
+export function companyOfferNow(S, b, offer) {
+  const price = Math.round(Number(offer && offer.price) || 0);
+  if (!(price > 0)) return 0;
+  const from = Number(offer && offer.year) || 0;
+  const to = Number(S && S.year) || 0;
+  if (!from || !to || to <= from) return price;
+  const c = (b && b.country) || (S && S.country) || 'egy';
+  const f = wageFactor(c, to) / (wageFactor(c, from) || 1);
+  return Number.isFinite(f) && f > 0 ? Math.round(price * f) : price;
+}
+
 export function sellCompany(S, b) {
   const c = ensureConstruction(S, b);
   const book = companyBookCurrency(S, b);
   if (!c.forSale) return { ok: false, msg: 'The company is not up for sale.' };
   if (!c.forSale.buyer) return { ok: false, msg: 'No buyer has come forward yet. The listing stands until one does.' };
-  const price = Math.round(Number(c.forSale.buyer.price) || 0);
+  const price = companyOfferNow(S, b, c.forSale.buyer);
   const local = Math.round(convertCurrency(price, book, S.country, S.year));
   b.dead = true;
   b.deathCause = 'sold';
@@ -1399,7 +1415,7 @@ export function closeCompany(S, b, reason = 'closed by the owner') {
   let fromGear = 0;
   for (const lot of [...(b.equipment?.lots || [])]) {
     if (lot.leased) continue;
-    fromGear += gearSalePrice(lot);
+    fromGear += gearSalePrice(lot, S);
   }
   const severance = (b.staff || []).reduce((n, e) => n + Math.round((Number(severanceFor(S, b, e).amount) || 0)), 0);
   const paid = Math.min(accountBalance(b) + fromGear, severance);
@@ -1448,7 +1464,7 @@ export function recoveryOptions(S, b) {
   }
   const sellable = (b.equipment?.lots || []).filter(l => !l.leased);
   if (sellable.length) {
-    const total = sellable.reduce((n, l) => n + gearSalePrice(l), 0);
+    const total = sellable.reduce((n, l) => n + gearSalePrice(l, S), 0);
     out.push({
       code: 'sell-gear',
       short: `${money(total)} for ${sellable.length} item${sellable.length === 1 ? '' : 's'} · nothing left to work with`,
@@ -1489,7 +1505,7 @@ export function recoveryOptions(S, b) {
 function closeCosts(S, b) {
   const c = ensureConstruction(S, b);
   let fromGear = 0;
-  for (const lot of (b.equipment?.lots || [])) if (!lot.leased) fromGear += gearSalePrice(lot);
+  for (const lot of (b.equipment?.lots || [])) if (!lot.leased) fromGear += gearSalePrice(lot, S);
   const severance = (b.staff || []).reduce((n, e) => n + Math.round((Number(severanceFor(S, b, e).amount) || 0)), 0);
   const paid = Math.min(accountBalance(b) + fromGear, severance);
   return { fromGear, severance, paid, writtenOff: Math.round(Number(c.treasury.arrears) || 0) + Math.round(Number(b.debtLocal) || 0) + Math.max(0, severance - paid) };

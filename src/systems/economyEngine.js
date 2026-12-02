@@ -487,6 +487,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     hasPool: spec.hasPool === true,
     nativeValue: spec.nativeValue,
     valueLocal: Math.round(convertCurrency(spec.nativeValue, spec.country, S.country, S.year)),
+    valueYear: S.year, /* v518 - the year this home's money is in, so its value follows the house-price curve from here */
     nativeMonthlyRent: spec.nativeMonthlyRent || 0,
     rentedOut: !(opts.moveIn !== false && spec.country === S.country),
     nativeInstallmentRemaining: plan ? plan.nativeRemaining : 0,
