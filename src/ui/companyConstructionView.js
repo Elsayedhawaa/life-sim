@@ -546,7 +546,7 @@ function landCard(S, biz) {
     const kinds = BUILD_KINDS.map(k => {
       const blocker = buildKindBlocker(district, k.id, p.floors);
       if (blocker) return `<div class="muted" style="font-size:12px">${esc(k.label)}: ${esc(blocker)}</div>`;
-      const total = buildCostForKind(district, p.sizeSqm, p.floors, k.id);
+      const total = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="muted" style="font-size:12px">${esc(k.label)} · build ${esc(money(S, biz, total))}</span>
         <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">Build</button>

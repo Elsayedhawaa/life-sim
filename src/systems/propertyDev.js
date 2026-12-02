@@ -3,7 +3,7 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor } from '../data/propertyMarket.js';
+import { getMarket, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, eraFactor, saleForDistrict, developMargin, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor } from '../data/propertyMarket.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract } from './companyConstruction.js';
@@ -58,12 +58,13 @@ export const BUILD_KINDS = [
 ];
 
 /* The sourced all-in band for a kind, or null when the sheet has no figure for it. */
-export function buildKindCost(districtName, kindId) {
+export function buildKindCost(districtName, kindId, country = 'egy', era = 2026) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return null;
   const row = BUILD_COST_BY_TYPE[kind.costKey];
   if (!row || row.perSqm == null) return null;
-  return { ...row, district: districtName || null };
+  const f = eraFactor(country, era);
+  return { ...row, perSqm: Math.round(row.perSqm * f), anchorPerSqm: row.perSqm, district: districtName || null, era, indexRatio: f };
 }
 
 /* A per-square-metre figure for a kind, kept for the older readers. Null means the build refuses. */
@@ -99,8 +100,8 @@ export function commercialValuesFor(market, kindId) {
   return { sale, rent };
 }
 
-export function buildCostForKind(districtName, sizeSqm, floors, kindId) {
-  const row = buildKindCost(districtName, kindId);
+export function buildCostForKind(districtName, sizeSqm, floors, kindId, country = 'egy', era = 2026) {
+  const row = buildKindCost(districtName, kindId, country, era);
   if (!row) return null;
   return Math.round(row.perSqm * Number(sizeSqm) * Number(floors));
 }
@@ -380,7 +381,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   const unitType = UNIT_TYPES.find(u => u.id === unitTypeId) || UNIT_TYPES[0];
   const unitSizeSqm = unitSizeFor(plot.cityId || plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
-  const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind) ?? buildCostTotal(market, plot.sizeSqm, plot.floors)) : buildCostTotal(market, plot.sizeSqm, plot.floors);
+  const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || S.country || 'egy', plot.era || S.year) ?? buildCostTotal(market, plot.sizeSqm, plot.floors)) : buildCostTotal(market, plot.sizeSqm, plot.floors);
   const months = buildMonths(plot.floors);
   const upfront = Math.round(total * 0.1);
   if (S.money.cash < upfront) return { ok: false, msg: 'Not enough cash for the 10% on start.' };
