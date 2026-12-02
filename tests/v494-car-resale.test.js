@@ -33,18 +33,20 @@ const octavia = egy({ name: 'Skoda Octavia', boughtYear: 2020, country: 'egy' })
 assert.equal(octavia.ok, true);
 assert.equal(octavia.model, 'Škoda Octavia');
 
-// 6) refusals: thin sample, no curve, no such year — no number in any of them
-const thin = egy({ name: 'Kia Picanto', boughtYear: 2024, country: 'egy' });
-assert.equal(thin.ok, false); assert.equal(thin.reason, 'thin_sample'); assert.equal(thin.value, undefined);
-assert.match(thin.msg, /Only 1 advert/);
-const none = egy({ name: 'BMW 320i', boughtYear: 2020, country: 'egy' });
-assert.equal(none.ok, false); assert.equal(none.reason, 'no_curve'); assert.equal(none.value, undefined);
-const old = egy({ name: 'Toyota Corolla', boughtYear: 1950, country: 'egy' });
-assert.equal(old.ok, false); assert.equal(old.reason, 'no_year');
+// 6) no usable curve: the car keeps its book value, and the label says so in the same line as the number
+const thin = egy({ name: 'Kia Picanto', boughtYear: 2024, valueLocal: 640000, country: 'egy' });
+assert.equal(thin.ok, true); assert.equal(thin.source, 'book'); assert.equal(thin.value, 640000);
+assert.match(carResaleNote(thin), /^book value, too few adverts to price this model year$/);
+const none = egy({ name: 'BMW 320i', boughtYear: 2020, valueLocal: 900000, country: 'egy' });
+assert.equal(none.ok, true); assert.equal(none.source, 'book'); assert.equal(none.value, 900000);
+assert.match(carResaleNote(none), /^book value, no Egyptian market figure for this model$/);
+const old = egy({ name: 'Toyota Corolla', boughtYear: 1950, valueLocal: 120000, country: 'egy' });
+assert.equal(old.ok, true); assert.equal(old.source, 'book');
+assert.match(carResaleNote(old), /no Egyptian market figure for this model year/);
 
-// 7) the one short line for the card, and nothing to say when the figure is a book value
+// 7) the one short line for the card: a curve figure is named as an asking price, a book value as a book value
 assert.match(carResaleNote(corolla), /^median asking price of 70 adverts, asking prices not completed sales$/);
-assert.equal(carResaleNote({ ok: true, value: 5, source: 'book', note: null }), '');
+assert.equal(carResaleNote({ ok: true, value: 5, source: 'book', label: 'book value', note: null }), 'book value');
 
 // 8) outside Egypt the Egyptian curve does not apply: the car keeps its own book value
 const abroad = carResaleLocal({ country: 'gbr' }, { name: 'Toyota Corolla', boughtYear: 2020, valueLocal: 4200, country: 'gbr' });
@@ -60,13 +62,12 @@ assert.ok(sold.ok, JSON.stringify(sold));
 assert.equal(S.money.cash - cash, 1050000, 'proceeds are the curve median, not valueLocal');
 assert.equal(S.cars.length, 0);
 
-// 10) a car with no usable curve is not sold, and stays in the garage
+// 10) a car with no usable curve still sells, for its book value, and the two are never blended
 S.cars = [{ id: 'car_2', name: 'BMW 320i', boughtYear: 2020, valueLocal: 900000, monthlyUpkeep: 1000, condition: 80, country: 'egy' }];
 const cash2 = S.money.cash;
-const refused = sellVehicle(S, 'car_2');
-assert.equal(refused.ok, false);
-assert.match(refused.msg, /No Egyptian used curve/);
-assert.equal(S.money.cash, cash2, 'no money moves on a refused sale');
-assert.ok(S.cars.some(c => c.id === 'car_2'), 'the car stays');
+const booked = sellVehicle(S, 'car_2');
+assert.ok(booked.ok, JSON.stringify(booked));
+assert.equal(S.money.cash - cash2, 900000, 'book value paid, no curve figure invented');
+assert.equal(S.cars.length, 0, 'the car is sold');
 
 console.log('v494-car-resale ok');

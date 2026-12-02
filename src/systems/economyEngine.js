@@ -2424,8 +2424,8 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
 export function sellVehicle(S, carId) {
   const idx = S.cars.findIndex(c => c.id === carId);
   if (idx < 0) return { ok: false, msg: 'Vehicle not found.' };
-  /* v494: the sale pays the published Egyptian asking-price median for the car's model year, not a percentage of what
-     it cost. Where the curve has no usable cell there is no price, so the sale is refused with the reason. */
+  /* v494: the sale pays the published Egyptian asking-price median for the car's model year. Where the curve has no
+     usable cell the car sells for its own book value, which the card labels as a book value and not a market price. */
   const resale = carResaleLocal(S, S.cars[idx]);
   if (!resale.ok) return { ok: false, msg: resale.msg };
   const [car] = S.cars.splice(idx, 1);

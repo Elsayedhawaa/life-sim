@@ -1,9 +1,10 @@
-/* v494 — WHAT A CAR IS WORTH TO SELL, from the published Egyptian asking-price curve.
-   The curve is Egyptian asking prices in EGP (3arabyat, 20 models, by model year), so it says nothing about a car held
-   outside Egypt: those keep their own book value and the card does not claim a market figure.
-   Inside Egypt there is no percentage rule, no drive-off haircut and no nearest-year stretch. The figure is the published
-   median for that exact model year, and where the curve has no row for the model or that year, or too few adverts behind
-   the cell, there is no resale figure at all — the caller says why instead of showing a number. */
+/* v494 — WHAT A CAR IS WORTH TO SELL.
+   Where a published Egyptian asking-price curve has a usable cell for the car's exact model and model year, that median is
+   the resale figure and the sale price, and the card names it as an asking price with the adverts behind it.
+   Where the curve has no usable cell (no curve for the model, no such year, too few adverts), the car keeps its own book
+   value: the card labels it plainly as a book value with no Egyptian market figure, in the same line as the number.
+   A book value is never blended with a curve figure and never dressed up as a market price. Outside Egypt the Egyptian
+   curve says nothing at all, so those cars keep their book value too. */
 import { usedResaleFor } from '../data/egyptUsedCurves.js';
 
 /* The car's model year: a used car carries the year it was made; a new one enters at the year it was bought. */
@@ -17,20 +18,34 @@ export function carModelName(car) {
   return String(car?.name || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/* {ok:true, value, source:'published', model, modelYear, listings, note} or {ok:false, reason, msg}. */
+const bookValue = (car) => Math.max(0, Math.round(Number(car?.valueLocal) || 0));
+
+/* Why there is no market figure, in the few words the card can carry next to the number. */
+function noMarketWords(reason) {
+  if (reason === 'thin_sample') return 'too few adverts to price this model year';
+  if (reason === 'no_year') return 'no Egyptian market figure for this model year';
+  return 'no Egyptian market figure for this model';
+}
+
+/* {ok:true, value, source:'published'|'book', model?, modelYear?, listings?, note?, label} — label is the short tail the
+   card prints next to the figure, so the number and what it is always travel together. */
 export function carResaleLocal(S, car) {
   if (!car) return { ok: false, reason: 'no_car', msg: 'There is no car to price.' };
   const country = car.country || S?.country || null;
   if (country !== 'egy') {
-    return { ok: true, value: Math.max(0, Math.round(Number(car.valueLocal) || 0)), source: 'book', note: null };
+    return { ok: true, value: bookValue(car), source: 'book', label: 'book value', note: null };
   }
   const modelYear = carModelYear(car);
-  if (!modelYear) return { ok: false, reason: 'no_year', msg: 'This car has no model year on record, so there is no Egyptian resale figure for it.' };
-  return usedResaleFor(carModelName(car), modelYear);
+  const curve = modelYear ? usedResaleFor(carModelName(car), modelYear) : { ok: false, reason: 'no_year' };
+  if (curve.ok) return curve;
+  return { ok: true, value: bookValue(car), source: 'book', label: `book value, ${noMarketWords(curve.reason)}`, note: null, noMarket: curve.reason };
 }
 
 /* One short line for the card, said once, wherever the figure is shown. */
 export function carResaleNote(resale) {
-  if (!resale || !resale.ok || !resale.note) return '';
-  return `median asking price of ${resale.listings} advert${resale.listings === 1 ? '' : 's'}, asking prices not completed sales`;
+  if (!resale || !resale.ok) return '';
+  if (resale.source === 'published' && resale.note) {
+    return `median asking price of ${resale.listings} advert${resale.listings === 1 ? '' : 's'}, asking prices not completed sales`;
+  }
+  return String(resale.label || 'book value');
 }
