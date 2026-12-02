@@ -586,6 +586,19 @@ function landCard(S, biz) {
     const funds = held + Math.round(Number(S.money.cash) || 0);
     const notes = [];
     const blocked = [];
+    /* The row has to fit one line at 390 with the Build button beside it, so the figure is compact there ("44.55M EGP")
+       and the full number stays in the tap. Every kind uses the same shape, including the widest label. */
+    const rowMoney = v => {
+      const n = Math.round(Number(v) || 0);
+      if (Math.abs(n) < 1_000_000) return money(S, biz, n);
+      const code = String(money(S, biz, n)).split(' ').pop();
+      const m = Math.abs(n) / 1e6;
+      const s2 = (Math.round(m * 100) / 100).toFixed(2).replace(/0$/, '').replace(/\.$/, '');
+      return `${n < 0 ? '−' : ''}${s2}M ${code}`;
+    };
+    /* At 390 the widest label plus two figures and the Build button do not fit on one line, so the mixed kind gets
+       its short name in this row only: "Shops + flats". The long name stays in the tap and everywhere else. */
+    const rowLabel = k => (k.id === 'mixed' ? 'Shops + flats' : k.label);
     const kinds = BUILD_KINDS.map(k => {
       const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year);
       if (blocker) { blocked.push({ label: k.label, text: blocker }); return ''; }
@@ -595,11 +608,13 @@ function landCard(S, biz) {
       const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
       notes.push({ label: k.label, text: `${money(S, biz, p.landCost)} land + ${money(S, biz, build)} build${smaller ? ` · ${smaller.text}` : ''}` });
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
-        <span style="font-size:12px">${esc(k.label)} · <strong class="mono">${esc(money(S, biz, total))}</strong>${short > 0 ? ` <span class="muted">· short ${esc(money(S, biz, short))}</span>` : ''}</span>
+        <span style="font-size:11px;white-space:nowrap">${esc(rowLabel(k))} · <strong class="mono">${esc(rowMoney(total))}</strong>${short > 0 ? ` <span class="muted">· short ${esc(String(rowMoney(short)).replace(' EGP', ''))}</span>` : ''}</span>
         <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}" ${short > 0 ? 'disabled' : ''}>Build</button>
       </div>`;
     }).join('');
     const unbuildable = blocked.length ? `<p class="muted" style="font-size:11px">${blocked.length} kind${blocked.length === 1 ? '' : 's'} cannot be priced here · see why below</p>` : '';
+    /* Only in the dead state: four rows that say "short" with a dead button need the next move on the face of the card. */
+    const emptyNote = held <= 0 ? `<p class="muted" style="font-size:11px">The company holds 0. Move money in from your own cash, under the company card above, and the kinds it can pay for come alive.</p>` : '';
     const kindReasons = `<details class="why"><summary>Land plus build, what cannot be priced, and what would fit</summary>
       ${notes.map(n => `<p class="muted"><strong>${esc(n.label)}</strong>: ${esc(n.text)}</p>`).join('')}
       ${blocked.map(b => `<p class="muted"><strong>${esc(b.label)}</strong>: ${esc(b.text)}</p>`).join('')}
@@ -608,7 +623,7 @@ function landCard(S, biz) {
     </details>`;
     return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
       <div><strong>${esc(district || (p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors, the plot's own limit</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
-      <div style="margin-top:4px">${kinds}${unbuildable}${kindReasons}</div>
+      <div style="margin-top:4px">${kinds}${emptyNote}${unbuildable}${kindReasons}</div>
     </div>`;
   }).join('');
 
