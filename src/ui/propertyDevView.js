@@ -5,6 +5,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { getMarket, constructionFor, landFor, plotChoices } from '../data/propertyMarket.js';
 import { ensurePropertyDev, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
+import { renderHomeTypeArt } from './homeTypeArt.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -111,7 +112,16 @@ export function renderDevelopSubtabHtml(S) {
 
   const units = dev.units.filter(u => !u.sold);
   /* One row per unit. The buttons sit behind the row, so the list reads as a list and a single unit is still reachable. */
-  const unitLine = u => {
+  /* v498: a unit the player owns shows the drawn home it actually is, from the game's own art set: a studio for a
+     bedsit, a two-level home for the top-floor flat, an apartment block for the rest, and the shop building for a
+     ground-floor commercial unit. No new art. */
+  const unitShape = (u, topFloor) => {
+    if (u.commercial) return 'commercial';
+    if ((Number(u.beds) || 0) === 0 || (Number(u.sizeSqm) || 0) < 60) return 'studio';
+    if (topFloor && u.floor === topFloor && (Number(u.beds) || 0) >= 3) return 'duplex';
+    return 'apartment';
+  };
+  const unitLine = (u, topFloor) => {
     const floorText = u.floor === 1 ? 'ground floor' : 'floor ' + (u.floor ?? '—');
     const kind = u.commercial ? (u.kind === 'office' ? 'Office' : 'Shop') : 'Apt';
     const status = u.rented ? 'let' : 'vacant';
@@ -123,7 +133,8 @@ export function renderDevelopSubtabHtml(S) {
         <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${status}</span>
         <span class="muted">${moneyLine}</span>
       </summary>
-      <div style="display:flex;gap:6px;padding:0 0 6px">
+      <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
+        <span style="flex:0 0 54px">${renderHomeTypeArt(unitShape(u, topFloor), u.country || S.country, 54, u.id)}</span>
         <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || !(u.monthlyRent > 0) ? 'disabled' : ''}>Rent this one · ${money(S, u.monthlyRent)}/mo</button>
         <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${!(u.salePrice > 0) ? 'disabled' : ''}>Sell this one · ${money(S, u.salePrice)}</button>
       </div>
@@ -143,6 +154,7 @@ export function renderDevelopSubtabHtml(S) {
     const mix = shops && flats ? `${shops} shop${shops === 1 ? '' : 's'} on the ground floor, ${flats} flat${flats === 1 ? '' : 's'} above`
       : shops ? `${shops} commercial unit${shops === 1 ? '' : 's'}` : `${flats} flat${flats === 1 ? '' : 's'}`;
     const district = group[0].district || group[0].city || city;
+    const topFloor = Math.max(...group.map(u => Number(u.floor) || 0));
     return `<div class="card" style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
         <h3 style="margin:0">${esc(pn || 'Your building')}</h3>
@@ -161,7 +173,7 @@ export function renderDevelopSubtabHtml(S) {
       </details>` : `<p class="muted" style="margin:0 0 8px">Everything here is let, so there is nothing vacant to rent or sell.</p>`}
       <details class="why">
         <summary style="cursor:pointer">All ${group.length} unit${group.length === 1 ? '' : 's'}</summary>
-        <div style="margin-top:6px">${group.map(unitLine).join('')}</div>
+        <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>
       </details>
     </div>`;
   }).join('');
