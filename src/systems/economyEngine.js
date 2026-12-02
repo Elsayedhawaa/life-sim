@@ -1820,7 +1820,7 @@ export function settleHouseholdMonth(S) {
       const hit = crowdTier === 'heavy' ? 2 : 1;
       S.player.vitals.happiness = clamp(S.player.vitals.happiness - hit);
       S.player.vitals.stress = clamp(S.player.vitals.stress + hit);
-      if (crowdTier !== prevCrowdTier) recordJournal(S, `${household} of you in ${rooms === 1 ? 'one room' : `${rooms} rooms`}. The crowding is wearing on the household (happiness −${hit}, stress +${hit} each month; simplified). A bigger place lifts it.`, 'housing');
+      if (crowdTier !== prevCrowdTier) recordJournal(S, `${household} of you in ${rooms === 1 ? 'one room' : `${rooms} rooms`}. The crowding is wearing on the household: happiness down ${hit} and stress up ${hit} a month. A bigger place lifts it.`, 'housing');
     } else if (prevCrowdTier !== 'none') {
       recordJournal(S, 'Room to breathe, the crowding on the household has lifted.', 'housing');
     }
