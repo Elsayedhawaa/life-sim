@@ -673,7 +673,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     </details>`;return`<div style="margin:4px 0">
     <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${y}</span>${l?`<button class="btn btn-sm" data-action="dev-sco-super" data-id="${ue(a.id)}">Add a lane</button>`:""}</div>
     ${f}
-  </div>`}function oV(e,a,t){if((a.country||e.country)!=="egy")return"";let r=kF;return`<div style="margin:4px 0"><div>Spoilage: fresh departments throw away 2-12% of their sales in US benchmarks; the audited margin is after costs and does not break spoilage out; no stock lever <span class="muted">(modelled)</span></div>
+  </div>`}function oV(e,a,t){if((a.country||e.country)!=="egy")return"";let r=kF;return`<div style="margin:4px 0"><div>Spoilage: fresh departments throw away 2-12% of their sales in US benchmarks; the audited margin is after costs and does not break spoilage out; no stock lever <span class="muted">(an estimate)</span></div>
     <details class="why"><summary>Why there is no stock lever</summary>
       <p class="muted" style="margin:2px 0">${r.rows.map(n=>`${ue(n.label)}: ${n.low}-${n.high}% of its sales`).join("<br>")}</p>
       <p class="muted" style="margin:2px 0">${ue(r.source)}. US figures; none for Egypt was found. ${ue(r.contrast)}. The audited ${(Ur.preRentOperatingMargin*100).toFixed(2)}% margin is after the operator's costs and its report does not break spoilage out, so no money moves here.</p>
