@@ -1171,20 +1171,36 @@ export function rollApplicants(S, b) {
   c.applicantMonth = now;
   const countryId = b.country || S.country;
   const book = companyBookCurrency(S, b);
+  /* v498 — the pool is people, not placeholders. Nobody already on the payroll applies to their own company, and the
+     wage a person asks follows what they can do: the role's own rate is the middle of the band, a strong applicant
+     asks above it and a beginner below it. A flat rate for every applicant made a 47 and a 70 look the same on the
+     card, which is exactly the kind of number that reads as invented. */
+  const taken = new Set((b.staff || []).map(e => String(e.name || '').trim().toLowerCase()).filter(Boolean));
   const out = {};
   for (const role of SITE_ROLES) {
     const seed = hashOf(String(b.id) + ':applicants:' + now + ':' + role);
     const rng = seededRng(seed);
     const count = Math.max(0, Math.min(4, Math.round(rng() * 4)));
-    out[role] = Array.from({ length: count }, (_, i) => {
-      const gender = rng() < 0.5 ? 'm' : 'f';
-      const first = pickFirstName(countryId, gender, rng);
-      const last = pickFamilyName(countryId, rng);
-      const skill = 38 + Math.floor(rng() * 44);
-      const morale = 45 + Math.floor(rng() * 40);
-      const wage = Math.round(convertCurrency(roleWageLocal(S, role, countryId), countryId, book, S.year));
-      return { id: 'app_' + now + '_' + role + '_' + i, name: `${first} ${last}`, role, skill, morale, wageLocal: wage, appliedYear: S.year, appliedMonth: S.month };
-    });
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      for (let tries = 0; tries < 8; tries++) {
+        const gender = rng() < 0.5 ? 'm' : 'f';
+        const first = pickFirstName(countryId, gender, rng);
+        const last = pickFamilyName(countryId, rng);
+        const name = `${first} ${last}`;
+        const key = name.trim().toLowerCase();
+        const skill = 38 + Math.floor(rng() * 44);
+        const morale = 45 + Math.floor(rng() * 40);
+        const rate = convertCurrency(roleWageLocal(S, role, countryId), countryId, book, S.year);
+        /* 38 skill asks about 0.78 of the role's rate, 82 asks about 1.30, and the middle lands on the rate itself */
+        const wage = Math.round(rate * (0.78 + ((skill - 38) / 44) * 0.52));
+        if (taken.has(key)) continue;
+        taken.add(key);
+        list.push({ id: 'app_' + now + '_' + role + '_' + i, name, role, skill, morale, wageLocal: wage, appliedYear: S.year, appliedMonth: S.month });
+        break;
+      }
+    }
+    out[role] = list;
   }
   c.applicants = out;
   return out;

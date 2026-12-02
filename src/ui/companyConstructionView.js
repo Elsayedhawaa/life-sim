@@ -434,7 +434,7 @@ function peopleCard(S, biz) {
     const list = pool[role] || [];
     const applicants = list.length
       ? list.slice(0, 3).map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0">
-          <span class="muted">${esc(a.name)} · skill ${Math.round(Number(a.skill) || 0)} · ${esc(money(S, biz, a.wageLocal))}/mo</span>
+          <span class="muted">${esc(a.name)} · ${esc(skillWord(a.skill))} · ${esc(money(S, biz, a.wageLocal))}/mo</span>
           <button class="btn btn-sm" data-action="cc-hire-applicant" data-biz="${esc(biz.id)}" data-role="${esc(role)}" data-applicant="${esc(a.id)}">Hire</button>
         </div>`).join('')
       : '<p class="muted">Nobody applied for this job this month.</p>';
