@@ -110,7 +110,7 @@ for (const p of PROJECT_TYPES) {
 }
 assert.ok(PROJECT_TYPES.find(p => p.id === 'office_building').units.includes('office'), 'an office building can hold offices');
 for (const set of Object.values(AMENITY_SETS)) assert.ok(!set.includes('retail_units'), 'retail units are a unit kind, not an amenity');
-assert.equal(getMarket('egy', 2026, 'cairo').landPricePerSqm, 25000, 'New Cairo land is the sourced figure');
+assert.equal(getMarket('egy', 2026, 'cairo').landPricePerSqm, 20176, 'New Cairo land is the sourced figure');
 assert.equal(unitRentPerMonth(egy, 'apartment', 'alexandria'), 22750, 'a 150 sqm flat rents at the reference figure');
 assert.ok(unitRentPerMonth(egy, 'villa', 'alexandria') > unitRentPerMonth(egy, 'apartment', 'alexandria'), 'a bigger unit rents higher');
 assert.equal(unitRentPerMonth(null, 'apartment'), null, 'a null market returns null rent rather than throwing');

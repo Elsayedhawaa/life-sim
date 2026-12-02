@@ -7,7 +7,7 @@ import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, start
 import { unitSizeFor, constructionFor, cityId, shopRentFor, shopSaleFor } from '../src/data/propertyMarket.js';
 const egy = getMarket('egy', 2026, 'alexandria');
 assert.equal(landPricePerSqm(egy), 5000, 'Alexandria land is the asking price per plot sqm from its two live listings');
-assert.equal(landPricePerSqm(getMarket('egy', 2026, 'cairo')), 25000, 'Cairo uses the sourced land figure');
+assert.equal(landPricePerSqm(getMarket('egy', 2026, 'cairo')), 20176, 'Cairo uses the sourced land figure');
 /* v498: every market source quotes land per PLOT sqm. The old rule multiplied by the floors and came out about 4.5x
    the market, which made land cost more than the build. One plot, one land price. */
 assert.equal(plotPrice(egy, 600), 5000 * 600, 'plot price is land per plot sqm x the plot size, and does not repeat per floor');
@@ -191,14 +191,14 @@ for (const city of [null, 'new_york']) {
   assert.equal(cityId('New Cairo'), 'new_cairo');
   assert.equal(cityId(' Alexandria '), 'alexandria');
   assert.equal(cityId(null), null);
-  assert.equal(getMarket('egy', 2026, 'Cairo').landPricePerSqm, 25000, 'a display label finds the Cairo market');
+  assert.equal(getMarket('egy', 2026, 'Cairo').landPricePerSqm, 20176, 'a display label finds the Cairo market');
   assert.equal(getMarket('egy', 2026, 'Alexandria').landPricePerSqm, 5000, 'a display label finds the Alexandria market');
-  assert.equal(getMarket('egy', 2026, 'New Cairo').landPricePerSqm, 25000, 'New Cairo carries the 25,000 land figure');
+  assert.equal(getMarket('egy', 2026, 'New Cairo').landPricePerSqm, 20176, 'New Cairo carries the 20,176 land figure');
   assert.equal(getMarket('egy', 2026, 'New Cairo').newBuildPricePerSqm, 67600, 'at the Cairo/New Cairo new build');
   assert.equal(unitSizeFor('Cairo', 'apartment', getMarket('egy', 2026, 'Cairo')), 150, 'the measured size is found by label too');
 }
 /* a real player save: the city is the label the game shows, and the plot is bought with that label */
-for (const [label, land] of [['Alexandria', 5000], ['Cairo', 25000], ['New Cairo', 25000]]) {
+for (const [label, land] of [['Alexandria', 5000], ['Cairo', 20176], ['New Cairo', 20176]]) {
   const Sx = fresh();
   Sx.city = label;
   const r = buyPlot(Sx, { country: 'egy', era: 2026, city: Sx.city, sizeSqm: 350, floors: 3 });
@@ -220,8 +220,8 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
 /* the quoted price is the price of the numbers on the form */
 {
   const m = getMarket('egy', 2026, 'Cairo');
-  assert.equal(plotPrice(m, 350, 3), 25000 * 350, 'a 350/3 plot in Cairo is 8,750,000: land is per plot sqm, once');
-  assert.equal(plotPrice(m, 600, 5), 25000 * 600, 'and a 600/5 plot is 15,000,000, the market figure');
+  assert.equal(plotPrice(m, 350, 3), 20176 * 350, 'a 350/3 plot in Cairo is 7,061,600: land is per plot sqm, once');
+  assert.equal(plotPrice(m, 600, 5), 20176 * 600, 'and a 600/5 plot is 12,105,600, the market figure');
 }
 /* every project has a name and every unit has an identity: number from floor and position, floor, beds, size, status */
 {
