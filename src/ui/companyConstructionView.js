@@ -9,7 +9,7 @@ import {
   ensureConstruction, siteBase, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
   SITE_ROLES, SITE_ROLE_LABELS, CREW_SPEC, CREWS_PER_SUPERVISOR, supervisorNeed, staffCap,
   SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
-  bidOdds, rollTenders, TENDER_SCOPES, ASSET_TYPE_LABELS,
+  bidOdds, rollTenders, TENDER_SCOPES, tenderRequirement, ASSET_TYPE_LABELS,
   companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, SITE_ROLE_DUTIES,
   ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall
 } from '../systems/companyConstruction.js';
@@ -59,7 +59,13 @@ function nextCard(S, biz) {
          ${ladder.map(it => `<div style="margin-bottom:10px"><p>${esc(it.text)}</p>${ladderButton(biz, it)}</div>`).join('')}`
       : items.length
       ? items.slice(0, 3).map(it => `<div style="margin-bottom:10px"><p>${esc(it.text)}</p>${button(it)}</div>`).join('')
-      : `<p>Nothing is short this month: the account covers its wages and bills, every crew has its gear, and no job is behind. ${(ensureConstruction(S, biz).crews || []).length ? 'The best next move is a tender or a build of your own.' : 'The next move is a base that can hold a crew.'}</p>`}
+      : `<p>Nothing is short this month: the account covers its wages and bills, every crew has its gear, and no job is behind. ${(() => {
+          const crews = ensureConstruction(S, biz).crews || [];
+          const free = crews.filter(x => !x.projectId).length;
+          if (!crews.length) return 'The next move is a base that can hold a crew.';
+          if (!free) return `Every crew is on a site. The next move is a bigger base or another crew, so the yard can take two jobs at once.`;
+          return 'The best next move is a tender, or a build of your own under Real Estate.';
+        })()}</p>`}
   </div>`;
 }
 
@@ -152,7 +158,7 @@ function moneyCard(S, biz) {
       <button class="btn btn-sm" data-action="cc-account-out" data-biz="${esc(biz.id)}">Take out</button>
     </div>
     <p class="muted">The company's own money, in ${esc(currencyName(book))}. Wages, materials and gear come out of it; what the company earns goes in. Your own cash is a separate book.</p>
-    <p class="muted">Reputation: <strong>${rep} of 100</strong> · ${esc(reputationBand(rep))}. It decides which jobs you are invited to bid for.</p>
+    <p class="muted">Reputation: <strong>${rep} of 100</strong> · ${esc(reputationBand(rep))}. Clients weigh it when they compare bids: it tilts your chance of winning, and it never stops you bidding.</p>
     ${(() => {
       const stake = ownerStake(S, biz);
       const runway = companyRunway(S, biz);
@@ -249,6 +255,7 @@ function tenderCard(S, biz) {
   const crewMonth = avgWage('technician') + CREW_SPEC.worker * avgWage('worker');
   const rows = tenders.map(t => {
     const odds = bidOdds(S, biz, t, 0);
+    const req = tenderRequirement(S, biz, t);
     const chance = Math.round(odds.chance * 100);
     const under5 = bidOdds(S, biz, t, 0.05);
     const under10 = bidOdds(S, biz, t, 0.1);
@@ -262,20 +269,23 @@ function tenderCard(S, biz) {
       <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(t.label)}</strong><span class="muted">${esc(money(S, biz, t.price))}</span></div>
       <p class="muted">${esc(String(t.area))} m² · ${esc(String(t.months))} months · closes in ${Math.max(0, t.closes - now)} month${t.closes - now === 1 ? '' : 's'} · ${chance}% chance at asking price</p>
       ${risk}
-      ${odds.crews === 0 ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap">
+      <p class="muted">${esc(req.line)}</p>
+      ${!req.met ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-sm" disabled>Bid ${esc(money(S, biz, t.price))} · ${chance}%</button>
+      </div>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-primary" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="0">Bid ${esc(money(S, biz, t.price))} · ${chance}%</button>
         <button class="btn btn-sm" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="5">5% under · ${Math.round(under5.chance * 100)}%</button>
         <button class="btn btn-sm" data-action="cc-bid" data-biz="${esc(biz.id)}" data-tender="${esc(t.id)}" data-discount="10">10% under · ${Math.round(under10.chance * 100)}%</button>
       </div>`}
     </div>`;
   }).join('');
-  const nextGate = TENDER_SCOPES.find(x => (Number(c.reputation) || 0) < x.rep);
-  const noCrew = bidOdds(S, biz, { area: 0, rep: 0 }, 0).crews === 0;
+  const noCrew = bidOdds(S, biz, { area: 0 }, 0).crews === 0;
+  const smallest = TENDER_SCOPES.slice().sort((a, b) => a.crews - b.crews)[0];
   return `<div class="card">
     <h3>Tenders</h3>
-    ${noCrew && tenders.length ? '<p class="muted">Every crew is on a site, so no bid can be taken until a job finishes.</p>' : ''}
-    ${rows || `<p class="muted">No open tender this month${nextGate ? `. ${esc(nextGate.label)} needs reputation ${nextGate.rep}; yours is ${Math.round(Number(c.reputation) || 0)}.` : '.'}</p>`}
-    <p class="muted">A bid needs a free crew. Winning a bigger job lifts reputation, and a bad month on it costs you. Prices are the city's construction cost per sqm times the area; the margin line is the supplier's bill and your own payroll, before anything goes wrong.</p>
+    ${noCrew && tenders.length ? `<p class="muted">Every crew is on a site, so no bid can be taken until a job finishes. The smallest job on the board is the ${esc(smallest.label.toLowerCase())}, which takes ${smallest.crews} crew.</p>` : ''}
+    ${rows || `<p class="muted">No tender this month: this market has no construction cost on file, so nothing can be priced.</p>`}
+    <p class="muted">Every job is on the board whatever the company's standing. Each one states the free crews and the working gear it takes, and a job the yard cannot staff says so instead of taking a bid. Winning lifts reputation and a bad month on a job costs it. Prices are the city's construction cost per sqm times the area; the margin line is the supplier's bill and your own payroll, before anything goes wrong.</p>
   </div>`;
 }
 

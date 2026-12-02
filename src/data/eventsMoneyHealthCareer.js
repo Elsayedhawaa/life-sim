@@ -6647,7 +6647,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: `Turn it into a real business plan${venture ? ` (needs ${formatMoney(capLocal, S.country)} to start)` : ` (needs reputation 58 to register a company, yours is ${Math.round(Number(S.reputation ?? 55))})`}`,
+            label: `Turn it into a real business plan${venture ? ` (needs ${formatMoney(capLocal, S.country)} to start)` : ' (no business is open to register here this year)'}`,
             effect: (st) => {
               /* v2.11 W3 — this choice CREATES a real business in
                  S.career.businesses (staff + P&L), via Worker 1's
@@ -6669,7 +6669,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               const sidePay = usdMonthlyPayToLocal(st.country, st.year, 6000);
               if (!v) {
                 walletMove(st, +sidePay, 'Take the side job carefully', 'career');
-                recordJournal(st, `You tried to turn the side job into a real business, but registering a company needs reputation 58 and yours is ${Math.round(Number(st.reputation ?? 55))}. No venture would take you yet. You took the paid job instead and kept building your name.`, 'career');
+                recordJournal(st, `You tried to turn the side job into a real business, but no business you could register was open in ${getCountry(st.country).name} that year. You took the paid job instead.`, 'career');
                 return;
               }
               /* v2.20 I1 — the event launch goes through the same

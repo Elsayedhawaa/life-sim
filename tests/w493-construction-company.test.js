@@ -9,7 +9,7 @@ import { companyAction } from '../src/systems/companyLifecycle.js';
 import { buyPlot, startProject, advancePropertyDevelopment } from '../src/systems/propertyDev.js';
 import {
   rollTenders, bidTender, bidOdds, tickJobs, tickSiteGear, tickCompanyMonth, companyStatement,
-  reputationBand, TENDER_SCOPES, companyShortfall, recoveryOptions, companyRunway, companyValuation, ownerStake,
+  reputationBand, TENDER_SCOPES, tenderRequirement, companyShortfall, recoveryOptions, companyRunway, companyValuation, ownerStake,
   sellAllGear, cutWages, closeCompany, gearSalePrice, lastResortTerms, takeLastResortLoan, coverCompanyShortfall, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
   ensureConstruction, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   crewFormBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
@@ -149,15 +149,19 @@ const engineer = b.staff.find(e => e.role === 'technician') || b.staff[0];
 assert.ok(Array.isArray(engineer.history) && engineer.history.length, 'a worker carries their own history');
 assert.match(engineer.history.map(h => h.text).join(' '), /Crew|Hired/, 'the history says what they did');
 
-/* Reputation gates which tenders the company is invited to, and every tender is a real area at the city price. */
+/* Every size of job is on the board whatever the company's standing, and every tender is a real area at the city
+   price. What a job asks for is crews and working gear, never reputation. */
 moveIntoCompany(S, b, 60e6);
 rollTenders(S, b);
 const board = b.construction.tenders;
-assert.ok(board.length > 0, 'there is work to bid for');
+assert.equal(board.length, TENDER_SCOPES.length, 'the whole board is offered, not a reputation slice of it');
 assert.ok(board.every(t => t.price > 0 && t.area > 0), 'a tender is priced off the city construction cost');
-const locked = TENDER_SCOPES.filter(sc => sc.rep > b.construction.reputation).map(sc => sc.id);
-assert.ok(board.every(t => !locked.includes(t.scope)), 'only jobs inside the company reputation are offered');
 assert.equal(reputationBand(10), 'New and unproven');
+const bigJob = board.find(t => t.scope === 'compound');
+const bigReq = tenderRequirement(S, b, bigJob);
+assert.equal(bigReq.met, false, 'a job that takes four crews is not biddable from a one-crew yard');
+assert.match(bigReq.line, /Needs 4 free crews/);
+assert.doesNotMatch(bigReq.line, /reputation/i, 'the requirement is crews and gear, not standing');
 
 /* Bidding needs a free crew and can be won or lost; a won job puts a crew on it and pays into the account. */
 const freeCrew = b.construction.crews.find(c => !c.projectId);
