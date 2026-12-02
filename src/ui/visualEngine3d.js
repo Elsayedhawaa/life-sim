@@ -1551,16 +1551,10 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
         </div>
       </details>
 
-      ${style ? `<div style="padding:8px;background:#f6efdf;border-radius:12px;margin-bottom:12px"><img decoding="async" src="assets/homes/${style.art}" alt="${escAttr(style.name)} fictional exterior illustration" style="width:100%;max-height:330px;object-fit:contain"><p class="muted" style="font-size:.8rem;margin:4px">${escAttr(style.name)} <span title="Fictional illustration, not an exact address." aria-label="Information">ⓘ</span></p></div>` : `<div class="vis3d-stage">
-        <canvas
-          data-canvas3d="home"
-          data-spec="${specJson}"
-          width="680"
-          height="284"
-          style="width:100%;height:284px;border-radius:10px;border:1.5px solid rgba(28,25,23,0.22);display:block"
-          aria-label="A picture of your home"
-        ></canvas>
-      </div>`}
+      <div class="home-art-panel" style="padding:8px 8px 4px;background:#f6efdf;border-radius:12px;margin-bottom:12px">
+        <div style="width:100%;display:flex;align-items:center;justify-content:center;height:284px;overflow:hidden">${renderHomeTypeArt(shape, country, 330, home?.styleId || home?.unitId || home?.id)}</div>
+        <p class="muted" style="font-size:.8rem;margin:2px 4px 4px;text-align:center">${style ? escAttr(style.name) : (shape === 'land' ? 'Your plot' : `Your ${shapeName}`)} <span title="Illustration, not an exact address." aria-label="Information">ⓘ</span></p>
+      </div>
 
       <!-- Floor plan heading: what it is, in plain words. The view, light,
            floor and style choices live in the single control above. -->
