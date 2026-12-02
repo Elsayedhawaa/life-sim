@@ -66,7 +66,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
 import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
-import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord } from '../data/countries.js';
+import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
 import { renderSiteTabHtml, renderPropertyCompaniesHtml } from './companyConstructionView.js';
 import { isConstructionCompany, isPropertyCompany } from '../systems/companyConstruction.js';
@@ -5305,7 +5305,7 @@ export function renderBankPassbookHeaderHtml(S) {
         <span class="pbk-kicker">Passbook</span>
         <span class="pbk-bank">${esc(S?.money?.bankName || 'National Bank')}</span>
         <span class="pbk-holder">${esc(S?.player?.fullName || 'Account holder')}</span>
-        <span class="pbk-meta">Kept at ${esc(S?.city || '')}${S?.city ? ' · ' : ''}${esc(S?.year ? String(S.year) : '')}</span>
+        <span class="pbk-meta">Kept at ${esc(cityLabel(S?.city, S?.country))}${S?.city ? ' · ' : ''}${esc(S?.year ? String(S.year) : '')}</span>
       </div>
       <div class="pbk-pages">
         <table class="pbk-ledger">
@@ -5739,7 +5739,7 @@ export function renderLicenceCardHtml(S) {
         <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${val};${ink}">${esc(tests)}</strong></div>
         <div><span style="${lab}">ISSUED</span><strong class="mono" style="${val};${ink}">${L.issuedYear || 'n/a'}</strong></div>
         <div><span style="${lab}">EXPIRES</span><strong class="mono" style="${val};${ink}">${L.expiresYear || 'n/a'}</strong></div>
-        <div><span style="${lab}">${valid || expired ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong style="font-size:0.72rem;${ink}">${valid || expired ? (S.country === 'egy' ? '900 EGP service fee' : 'not yet sourced') : (fee ? esc(fee) : 'n/a')}</strong></div>
+        <div><span style="${lab}">${valid || expired ? 'RENEWAL FEE' : 'LICENCE FEE'}</span><strong style="font-size:0.72rem;${ink}">${valid || expired ? (S.country === 'egy' ? 'see the renewal below' : 'not yet sourced') : (fee ? esc(fee) : 'n/a')}</strong></div>
         <div><span style="${lab}">ISSUING AUTHORITY</span><strong style="font-size:0.72rem;${ink}">${esc(cn)} traffic authority</strong></div>
       </div>
     </div>
@@ -5756,12 +5756,17 @@ export function renderLicenceCardHtml(S) {
    holds no commute data yet. */
 export function renderGettingAroundHtml(S) {
   const cur = n => esc(formatMoney(Math.round(n), S.country));
+  /* v495 The two columns sit side by side at 390, so a value with the currency code after every number overflowed its
+     column and was cut off at the card edge. The code is named once in each column heading and the cells carry the
+     number alone; the figures are the same ones, only the suffix moved. */
+  const num = n => esc(Math.round(n).toLocaleString('en-US'));
+  const unit = esc(String(getCountry(S.country)?.currency || 'EGP'));
   const basket = Number(getCountry(S.country)?.monthlyBasket2026?.transport) || 0;
   const noCar = Math.round(eraLocalCost(basket, S.country, S.year));
   const cars = S.cars || [];
   const ink = 'color:#141413', sub = 'color:#524C43';
-  const row = (l, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><span style="${sub}">${l}</span><strong class="mono" style="${ink};white-space:nowrap">${v}</strong></div>`;
-  let left = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITHOUT A CAR</div><div style="padding:4px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="${sub}">Buses, trains, taxis</div><strong class="mono" style="${ink}">${cur(noCar)} a month</strong></div><div style="font-size:0.78rem;${sub};margin-top:6px">The country's usual monthly transport spend, adjusted to ${S.year}.</div></div>`;
+  const row = (l, v, nowrap = true) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><span style="${sub}">${l}</span><strong class="mono" style="${ink};${nowrap ? 'white-space:nowrap' : 'white-space:normal;text-align:right'}">${v}</strong></div>`;
+  let left = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITHOUT A CAR · ${unit}</div><div style="padding:4px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="${sub}">Buses, trains, taxis</div><strong class="mono" style="${ink};font-size:0.82rem">${num(noCar)} a month</strong></div><div style="font-size:0.78rem;${sub};margin-top:6px">The country's usual monthly transport spend, adjusted to ${S.year}.</div></div>`;
   let right;
   if (cars.length) {
     const fuel = cars.reduce((t, c) => t + monthlyCarFuelCost(S, c), 0);
@@ -5769,7 +5774,7 @@ export function renderGettingAroundHtml(S) {
     const ins = monthlyAutoInsurancePremium(S);
     const dep = cars.reduce((t, c) => t + (Number(c.valueLocal) || 0) * carDepreciationPct(c) / 100, 0);
     const total = fuel + upkeep + ins;
-    right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'}</div>${row('Fuel', cur(fuel))}${row('Upkeep', cur(upkeep))}${row('Insurance', ins > 0 ? cur(ins) : 'none taken')}${row('Monthly total', cur(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${cur(dep)} in value a year, not counted above.</div></div>`;
+    right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Upkeep', num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${num(dep)} in value a year, not counted above.</div></div>`;
   } else {
     right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITH A CAR</div><div style="font-size:0.82rem;${sub};padding-top:4px">You do not own one. Once you buy one, its fuel, upkeep and insurance show here next to the cost of going without.</div></div>`;
   }
@@ -7330,7 +7335,7 @@ export function renderChapterOneHtml(S) {
         </div>
         <div class="chapter-one-kicker">Chapter One, ${esc(chapter.name)}</div>
         <h2 class="chapter-one-name">${esc(S.player.fullName)}</h2>
-        <div class="chapter-one-where">${esc(S.city)}, ${esc(cObj.name)} · ${S.year}</div>
+        <div class="chapter-one-where">${esc(cityLabel(S.city, S.country))}, ${esc(cObj.name)} · ${S.year}</div>
         ${birth ? `<p class="chapter-one-birth">${esc(birth.text)}</p>` : ''}
         <button type="button" class="btn btn-primary chapter-one-begin" data-action="close-chapter-one">Begin the Story</button>
       </div>

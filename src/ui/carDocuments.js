@@ -120,7 +120,7 @@ export function renderRunningCostsHtml(S, car) {
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0"><span>92 octane fuel</span><strong class="mono" style="white-space:nowrap">${fuel ? `${esc(String(fuel.price))} EGP a litre` : 'no price this month'}</strong></div>
       ${whyPanel([
         value > 0 ? `Comprehensive cover is ${esc(String((prem.rate * 100).toFixed(1)))}% of what you paid for the car. Compulsory third-party cover is in the renewal above.` : 'No price recorded for this car, so no premium can be worked out.',
-        svc ? `Dealer scheduled service for a ${esc(svc.model)}, taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.',
+        svc ? `Priced on the sheet's ${esc(svc.label)} row (${esc(svc.model)} is the model it prices), taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.',
         fuel ? `Fuel: ${esc(fuel.note)}.` : 'No published fuel price for this month.',
       ])}
     </div>`;
@@ -140,7 +140,7 @@ export function renderRepairsHtml(S, car) {
   const inWorkshop = car.workshopUntil && Number(car.workshopUntil.year) >= Number(S.year);
   const rows = list.map(({ repair, quote }) => `
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA">
-        <span>${esc(repair)}<br><span style="font-size:0.62rem;color:#7D7569">parts ${esc(money(quote.partsLow))} to ${esc(money(quote.partsHigh))}, labour allowance ${esc(money(quote.labour))}, out of use ${esc(String(quote.waitDays))} day${quote.waitDays === 1 ? '' : 's'}</span></span>
+        <span>${esc(repair)}<br><span style="font-size:0.62rem;color:#7D7569">charges for ${esc(quote.item)}, parts ${esc(money(quote.partsLow))} to ${esc(money(quote.partsHigh))}, labour allowance ${esc(money(quote.labour))}, out of use ${esc(String(quote.waitDays))} day${quote.waitDays === 1 ? '' : 's'}</span></span>
         <span style="white-space:nowrap"><strong class="mono">${esc(money(quote.total))}</strong>${inWorkshop ? '' : ` <button class="btn btn-sm" data-action="repair-car" data-id="${esc(car.id)}" data-repair="${esc(repair)}">Repair</button>`}</span>
       </div>`).join('');
   return `

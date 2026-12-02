@@ -646,6 +646,20 @@ export const COUNTRIES = {
 
 export const COUNTRY_IDS = Object.keys(COUNTRIES);
 
+/* The save can carry a city as a display label ("New Cairo") or as a slug ("new_cairo"). Prose reads the label:
+   this turns a slug into the country's own label where the country lists one, and title-cases anything else, so a
+   raw key never reaches a card. */
+export function cityLabel(city, countryId) {
+  if (!city) return '';
+  const raw = String(city).trim();
+  if (!raw) return '';
+  const c = COUNTRIES[countryId] || null;
+  const slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const hit = (c?.cities || []).find(n => n.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') === slug);
+  if (hit) return hit;
+  return raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, ch => ch.toUpperCase());
+}
+
 /* v459 UNKNOWN COUNTRY (design call, mine, disclosed).
    The lookup used to be `COUNTRIES[id] || COUNTRIES.egy`, so any unknown code
    priced, named and formatted as Egypt with nothing said. A typo in a listing's
