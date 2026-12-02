@@ -49,14 +49,14 @@ function onlineBlock(S, u, biz) {
   const appCost = Math.round(full.cost * f);
   const on = biz.online;
   const face = on
-    ? `Online: ${on.last ? (on.last.capped ? `${on.last.orders} orders last month: no cash for a courier's motorbike, so orders waited` : `${on.last.orders} orders, ${on.last.couriers} courier${on.last.couriers === 1 ? '' : 's'}, ${bare(on.last.net)} last month`) : `live, first month not run yet`} <span class="muted">(modelled)</span>`
-    : `Online: ordering app ${bare(appCost)}, about ${bare(Math.round(proj.net))} a month once couriers are paid <span class="muted">(modelled)</span>`;
+    ? `Online: ${on.last ? (on.last.capped ? `${on.last.orders} orders last month: no cash for a courier's motorbike, so orders waited` : `${on.last.orders} orders, ${on.last.couriers} courier${on.last.couriers === 1 ? '' : 's'}, ${bare(on.last.net)} last month`) : `live, first month not run yet`} <span class="muted">(an estimate)</span>`
+    : `Online: ordering app ${bare(appCost)}, about ${bare(Math.round(proj.net))} a month once couriers are paid <span class="muted">(an estimate)</span>`;
   const detail = `<details class="why"><summary>Where the online figures come from</summary>
       <p class="muted" style="margin:2px 0">Share: ${(share * 100).toFixed(1)}% of this floor's turnover is ordered online in ${esc(String(S.year))}. Egypt was about ${(ONLINE_SHARE.base * 100)}% in ${ONLINE_SHARE.baseYear} (${esc(ONLINE_SHARE.source)}). Modelled: the source's 28% yearly growth is a three-country figure, applied to Egypt and stopped at ${(ONLINE_SHARE.cap * 100)}%, the UAE share in the same report.</p>
       <p class="muted" style="margin:2px 0">Orders arrive complete ${(ONLINE_ACCURACY.value * 100)}% of the time, the median of the supermarkets' own apps (${esc(ONLINE_ACCURACY.rows)}; ${esc(ONLINE_ACCURACY.source)}). Basket ${bare(Math.round(ONLINE_BASKET.value * f))}, the midpoint of ${ONLINE_BASKET.low}-${ONLINE_BASKET.high} (${esc(ONLINE_BASKET.source)}; modelled to this floor).</p>
       <p class="muted" style="margin:2px 0">App: the full package, ${bare(appCost)}, for unlimited products with a year of upkeep, then ${bare(Math.round(ONLINE_APP.maintenanceMonthly * f))} a month (${esc(ONLINE_APP.source)}). The 120,000 and 180,000 packages list 10-20 and 50-100 products, which cannot carry a supermarket's range.</p>
       <p class="muted" style="margin:2px 0">Couriers: ${bare(Math.round(ONLINE_COURIER.monthly * f))} a month each, ${ONLINE_COURIER.hourly} an hour for ${ONLINE_COURIER.hoursPerDay} hours, ${ONLINE_COURIER.daysPerMonth} days (${esc(ONLINE_COURIER.source)}). Modelled: two orders an hour, so ${ONLINE_COURIER.ordersPerMonth} orders a courier a month. A motorbike each, ${bare(Math.round(ONLINE_BIKE.value * f))}, the median of eight listed (${esc(ONLINE_BIKE.source)}). Fuel and upkeep have no dated figure and are not charged.</p>
-      <p class="muted" style="margin:2px 0">Customers pay ${bare(Math.round(ONLINE_FEE.value * f * 100) / 100)} a delivery, the midpoint of ${ONLINE_FEE.low}-${ONLINE_FEE.high} (${esc(ONLINE_FEE.source)}; modelled). The floor's own pre-rent margin applies to what is sold.</p>
+      <p class="muted" style="margin:2px 0">Customers pay ${bare(Math.round(ONLINE_FEE.value * f * 100) / 100)} a delivery, the midpoint of ${ONLINE_FEE.low}-${ONLINE_FEE.high} (${esc(ONLINE_FEE.source)}; an estimate). The floor's own pre-rent margin applies to what is sold.</p>
       <p class="muted" style="margin:2px 0">This month, projected: ${proj.orders} orders, ${proj.couriersNeeded} courier${proj.couriersNeeded === 1 ? '' : 's'}, margin ${bare(Math.round(proj.gross))} + delivery fees ${bare(Math.round(proj.fees))} - couriers ${bare(Math.round(proj.courierCost))}${proj.maintenance ? ` - app upkeep ${bare(Math.round(proj.maintenance))}` : ''} = ${bare(Math.round(proj.net))}.</p>
     </details>`;
   return `<div style="margin:4px 0">
@@ -73,8 +73,8 @@ function adsBlock(S, u, biz) {
   const m = adsProjection(S, u, biz, cur);
   const f = onlineMoneyFactor(S, u);
   const face = cur === 'off'
-    ? `Advertising: off. The norm would cost ${bare(Math.round(adsProjection(S, u, biz, 'norm').spend))} a month <span class="muted">(modelled)</span>`
-    : `Advertising: ${esc(m.level.label.toLowerCase())}, ${bare(Math.round(m.spend))} a month for about ${bare(Math.round(m.extraMargin))} more margin, ${bare(Math.round(m.net))} net${biz.ads.last ? `, last month ${bare(biz.ads.last.net)}` : ''} <span class="muted">(modelled)</span>`;
+    ? `Advertising: off. The norm would cost ${bare(Math.round(adsProjection(S, u, biz, 'norm').spend))} a month <span class="muted">(an estimate)</span>`
+    : `Advertising: ${esc(m.level.label.toLowerCase())}, ${bare(Math.round(m.spend))} a month for about ${bare(Math.round(m.extraMargin))} more margin, ${bare(Math.round(m.net))} net${biz.ads.last ? `, last month ${bare(biz.ads.last.net)}` : ''} <span class="muted">(an estimate)</span>`;
   const btns = AD_LEVELS.map(l => `<button class="btn btn-sm${l.id === cur ? ' active' : ''}" ${l.id === cur ? 'disabled' : ''} data-action="dev-ads-super" data-id="${esc(u.id)}" data-level="${l.id}">${esc(l.label)}</button>`).join(' ');
   const rows = AD_LEVELS.filter(l => l.mult > 0).map(l => { const a = adsProjection(S, u, biz, l.id); return `${esc(l.label)}: ${bare(Math.round(a.spend))} buys ${Math.round(a.views / 1000).toLocaleString('en-US')}k views, +${(a.uplift * 100).toFixed(1)}% turnover, net ${bare(Math.round(a.net))}`; }).join('<br>');
   const detail = `<details class="why"><summary>Where the advertising figures come from</summary>

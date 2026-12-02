@@ -217,7 +217,7 @@ export function takeOnlineDown(S, unit) {
 
 
 /* v502 — advertising: a monthly spend sized on this floor's own turnover. The spend and the modelled extra margin are one
-   wallet line, so a month that does not pay shows as a loss. Wages are not raised by the extra sales (modelled). */
+   wallet line, so a month that does not pay shows as a loss. Wages are not raised by the extra sales (an estimate). */
 export function adsProjection(S, unit, biz, levelId) {
   const cov = supermarketCoverage(biz);
   const run = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, wageBillMonthly: 0, tradingShare: cov.tradingShare });
@@ -239,5 +239,5 @@ export function setAdsLevel(S, unit, levelId) {
   if (!AD_LEVELS.some(l => l.id === levelId)) return { ok: false, msg: 'No such advertising level.' };
   biz.ads = { ...(biz.ads || {}), levelId };
   const m = adsProjection(S, unit, biz, levelId);
-  return { ok: true, msg: levelId === 'off' ? 'Advertising is off. No spend, no lift.' : `Advertising set to ${m.level.label.toLowerCase()}: the spend is taken each month and the lift, modelled, lasts only while it runs.` };
+  return { ok: true, msg: levelId === 'off' ? 'Advertising is off. No spend, no lift.' : `Advertising set to ${m.level.label.toLowerCase()}: the spend is taken each month and the lift, an estimate, lasts only while it runs.` };
 }
