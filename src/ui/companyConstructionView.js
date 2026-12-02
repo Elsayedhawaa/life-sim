@@ -10,7 +10,8 @@ import {
   SITE_ROLES, SITE_ROLE_LABELS, CREW_SPEC, CREWS_PER_SUPERVISOR, supervisorNeed, staffCap,
   SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
   bidOdds, rollTenders, TENDER_SCOPES, ASSET_TYPE_LABELS,
-  companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, SITE_ROLE_DUTIES
+  companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, SITE_ROLE_DUTIES,
+  ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall
 } from '../systems/companyConstruction.js';
 
 function esc(str) {
@@ -35,6 +36,7 @@ function plotsOf(S, biz) {
 /* 0. WHAT TO DO NEXT — the shortfall worked out, the fix in the button, never a menu. */
 function nextCard(S, biz) {
   const items = nextActions(S, biz);
+  const ladder = recoveryOptions(S, biz);
   const button = it => {
     if (it.action === 'cc-topup') {
       return `<button class="btn btn-sm btn-primary" data-action="cc-topup" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
@@ -52,10 +54,25 @@ function nextCard(S, biz) {
   };
   return `<div class="card" id="cc-next">
     <h3>What to do next</h3>
-    ${items.length
+    ${ladder.length
+      ? `<p class="muted">The company cannot pay its wages and bills. These are the ways out, with what each one costs.</p>
+         ${ladder.map(it => `<div style="margin-bottom:10px"><p>${esc(it.text)}</p>${ladderButton(biz, it)}</div>`).join('')}`
+      : items.length
       ? items.slice(0, 3).map(it => `<div style="margin-bottom:10px"><p>${esc(it.text)}</p>${button(it)}</div>`).join('')
       : `<p>Nothing is short this month: the account covers its wages and bills, every crew has its gear, and no job is behind. ${(ensureConstruction(S, biz).crews || []).length ? 'The best next move is a tender or a build of your own.' : 'The next move is a base that can hold a crew.'}</p>`}
   </div>`;
+}
+
+/* The buttons on the recovery ladder: each one names its own cost, and none of them is a dead end. */
+function ladderButton(biz, it) {
+  const map = {
+    'cc-topup': `<button class="btn btn-sm btn-primary" data-action="cc-topup" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
+    'cc-cut-wages': `<button class="btn btn-sm" data-action="cc-cut-wages" data-biz="${esc(biz.id)}" data-percent="10">${esc(it.label)}</button>`,
+    'cc-sell-gear': `<button class="btn btn-sm" data-action="cc-sell-gear" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
+    'cc-loan': `<button class="btn btn-sm" data-action="cc-loan" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`,
+    'cc-close': `<button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`
+  };
+  return map[it.action] || `<button class="btn btn-sm" data-action="${esc(it.action)}" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
 }
 
 /* 1. THE COMPANY — value, revenue, profit with its margin, debt, cash, health, the executive, and this month's
@@ -112,6 +129,38 @@ function moneyCard(S, biz) {
     </div>
     <p class="muted">The company's own money, in ${esc(currencyName(book))}. Wages, materials and gear come out of it; what the company earns goes in. Your own cash is a separate book.</p>
     <p class="muted">Reputation: <strong>${rep} of 100</strong> · ${esc(reputationBand(rep))}. It decides which jobs you are invited to bid for.</p>
+    ${(() => {
+      const stake = ownerStake(S, biz);
+      const runway = companyRunway(S, biz);
+      return `<div style="border-top:1px solid var(--line,#ddd);margin-top:10px;padding-top:8px">
+        ${line('You own', `${stake.sharePct}%`)}
+        ${line('Your own cash inside', money(S, biz, stake.inside))}
+        ${line('Put in', money(S, biz, stake.paidIn))}
+        ${line('Taken out', money(S, biz, stake.takenOut))}
+        <p class="muted">Your own cash inside is money you moved into the company and have not taken back out; it is not the company's money and it is not in your pocket. ${esc(runway.line)}</p>
+      </div>`;
+    })()}
+  </div>`;
+}
+
+/* 1c. SELLING AND CLOSING — no company is a trap: it can be sold at a labelled valuation, or closed with the costs
+   on the table. */
+function exitCard(S, biz) {
+  const c = ensureConstruction(S, biz);
+  const v = companyValuation(S, biz);
+  const closing = recoveryOptions(S, biz).find(x => x.code === 'close');
+  const sale = c.forSale;
+  return `<div class="card">
+    <h3>Selling and closing</h3>
+    <p class="muted">Value is the same model as the top of the page: ${esc(money(S, biz, v.goodwill))} for the profit on the books (${v.multiple ? `${v.multiple} times last month's ${money(S, biz, v.kept)}` : 'no profit last month, so nothing for goodwill'}), plus ${esc(money(S, biz, v.gear))} of gear at its condition and ${esc(money(S, biz, v.brand))} of brand: <strong>${esc(money(S, biz, v.value))}</strong>.</p>
+    <p class="muted">Sold for parts it is worth ${esc(money(S, biz, v.liquidation))}: the gear at its used price and nothing for the name. That is plainly worse, and it is what closing gets.</p>
+    ${sale
+      ? (sale.buyer
+        ? `<p>A buyer came forward: <strong>${esc(sale.buyer.name)}</strong> offers ${esc(money(S, biz, sale.buyer.price))}.</p>
+           <button class="btn btn-sm btn-primary" data-action="cc-sell-company" data-biz="${esc(biz.id)}">Sell to ${esc(sale.buyer.name)}</button>`
+        : `<p>Up for sale at ${esc(money(S, biz, sale.ask))} since ${esc(monthName(sale.listedMonth))} ${esc(String(sale.listedYear))}. No buyer yet; a buyer takes time, and a healthy company sells faster.</p>`)
+      : `<button class="btn btn-sm" data-action="cc-list-sale" data-biz="${esc(biz.id)}">Put it up for sale at ${esc(money(S, biz, v.value))}</button>`}
+    ${closing ? `<div style="margin-top:10px"><p>${esc(closing.text)}</p><button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(closing.label)}</button></div>` : ''}
   </div>`;
 }
 
@@ -363,6 +412,7 @@ export function renderSiteTabHtml(S, biz) {
     ${nextCard(S, biz)}
     ${moneyCard(S, biz)}
     ${projectionCard(S, biz)}
+    ${exitCard(S, biz)}
     ${workCard(S, biz)}
     ${tenderCard(S, biz)}
     ${crewCard(S, biz)}
