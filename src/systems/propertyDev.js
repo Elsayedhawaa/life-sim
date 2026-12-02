@@ -95,7 +95,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
      sits in is named. */
   const where = districtName || 'this city-wide plot';
   const cityName = cityHint || cityForDistrict(districtName, country, era) || null;
-  const useWord = kindId === 'offices' ? 'an office' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'a shop' : 'flats';
+  const useWord = kindId === 'offices' ? 'an office' : kindId === 'supermarket' ? 'a supermarket' : kindId === 'mall' ? 'a mall' : kindId === 'shops' ? 'a shop' : 'flats';
   const cost = buildKindCost(districtName, kindId, country, era);
   if (kindId === 'gym') return 'A gym is mostly equipment and the sheet has no dated figure for equipment, so a shell plus fit-out price would be missing the biggest part of the cost. It is not priced here rather than guessed.';
   if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the residential figure for it.`;
@@ -130,7 +130,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
      on its city's own sale price; pairing that with a plot whose land is nowhere near the city's typical land row invents
      a margin (a fringe plot against a city shop price printed 68%). The test is one rule for every district: the plot's
      land must sit within a factor of two of the median land row of the city whose sale price is used. */
-  if (kindId === 'offices' || kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') {
+  if (kindId === 'offices' || kindId === 'shops' || kindId === 'mall') {
     const city = cityName;
     if (!city) return `No sourced ${kindId === 'offices' ? 'office' : 'shop'} sale price for ${where}: the sheet does not place it in a market city, and another city's figure would be a different market. Nothing is priced here rather than borrowed.`;
     /* a market city with no commercial sale figure of its own refuses by name, before any land test */
@@ -143,12 +143,29 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
       return `The ${city} ${kindId === 'offices' ? 'office' : 'shop'} sale is a city-wide figure, and this plot's land is ${Math.round(plotLand).toLocaleString('en-US')} a plot m² against a typical ${city} land row of ${typical.median.toLocaleString('en-US')}: a different market, so no margin is shown for ${kindId === 'offices' ? 'an office' : 'a shop'} here.`;
     }
   }
+  /* v498 A SUPERMARKET IS A RENT ASSET, NOT A SALE. Its foot is judged on the rent the floor earns against what it costs
+     all-in, with its own band, because the sale side of a supermarket floor flips below cost by design and a sale margin
+     would refuse every one of them. Band: 3% to 20% gross yield, stated on the card. */
+  if (kindId === 'supermarket') {
+    const city = cityName;
+    const rentRow = shopRentFor(districtName || city || '', country, era) || (city ? shopRentFor(city, country, era) : null);
+    const land = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (bestLandRow(districtName)?.low ?? null);
+    const buildRow = buildKindCost(districtName, 'supermarket', country, era);
+    if (!rentRow || land == null || !buildRow) return `No sourced shop rent or build cost for ${where}, so a supermarket cannot be valued there.`;
+    const fl = Math.max(1, Number(floors) || 1);
+    const allIn = buildRow.perSqm + land / fl;
+    const rentYearPerSqm = rentRow.perSqmMonth * 12;
+    const yieldPct = Math.round((rentYearPerSqm / allIn) * 1000) / 10;
+    if (yieldPct < 3) {
+      return `The rent this floor earns is ${Math.round(rentYearPerSqm).toLocaleString('en-US')} a m² a year against ${Math.round(allIn).toLocaleString('en-US')} a m² all-in: a ${yieldPct}% yield, below the 3% floor a rent asset has to clear to pay for itself, so no supermarket is built here.`;
+    }
+  }
   /* v498 THE 40% CEILING. A margin above 40% is not a good deal, it is a pairing the sources do not support: the sale
      side is a city or a district figure and the land is one plot's asking price. It is refused in words with the three
      numbers rather than printed with a footnote under it. The same ceiling applies to flats. */
   const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (bestLandRow(districtName)?.low ?? null);
   const mkt = getMarket(country, era, cityName);
-  const gate = siteMargin({ district: districtName || null, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, mkt, Number(floors) || 1, kindId);
+  const gate = kindId === 'supermarket' ? null : siteMargin({ district: districtName || null, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, mkt, Number(floors) || 1, kindId);
   if (gate && gate.marginPct != null && gate.marginPct > 40) {
     return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m² against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, which is above anything the sources support, so none is shown for ${useWord} here.`;
   }
@@ -655,7 +672,7 @@ export function advancePropertyDevelopment(S) {
           commercial: u.commercial, sizeSqm: u.sizeSqm,
           shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
           monthlyRent: unitRentNow(S, u), salePrice: unitSaleNow(S, u),
-          rented: false, sold: false, moneyYear: project.era || era || 2026
+          rented: false, sold: false, moneyYear: p.era || S.year || 2026
         });
       }
       finished.push(p);

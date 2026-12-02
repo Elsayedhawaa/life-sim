@@ -24,7 +24,10 @@ assert.equal(S.propertyDev.plots.length, 1);
 const started = startProject(S, bought.plot.id, { unitTypeId: 'apartment' });
 assert.ok(started.ok, started.msg);
 const p = S.propertyDev.projects[0];
-assert.equal(p.buildCostTotal, 15000 * 600 * 5, 'build cost is the sourced E£15,000 per sqm x buildable area');
+/* v498 — the sourced mid-grade band is E£8,200-11,500 a sqm (varnda.com, structure plus mid finishing, 2026-11-26),
+   and the build is charged at its midpoint of 9,850. The old flat 15,000 was above the whole band and matched no
+   source, so this expectation follows the sheet now: 9,850 x 600 plot sqm x 5 floors. */
+assert.equal(p.buildCostTotal, 9850 * 600 * 5, 'build cost is the sourced mid band midpoint E£9,850 per sqm x buildable area');
 assert.equal(p.sellableArea, 2460, 'net-to-gross 0.82 of the 3,000 sqm build');
 assert.equal(p.unitsPlanned, 16, '2,460 sellable sqm at the 150 sqm Alexandria unit');
 assert.equal(p.totalMonths, 11);
@@ -78,14 +81,16 @@ for (const [country, era, city] of [['ind', 2026, null], ['gbr', 2010, 'london']
   const b5 = buyPlot(S5, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
   assert.ok(b5.ok, b5.msg);
   assert.ok(startProject(S5, b5.plot.id, { unitTypeId: 'apartment' }).ok);
-  S5.money.cash = 40000000;
+  /* v498 — the build is now charged at the sourced 9,850 a sqm, so the stall case has to start from cash that is
+     below the real bill rather than the old 15,000-based one. */
+  S5.money.cash = 10000000;
   let stalledSeen = null;
   for (let m = 0; m < 20 && !S5.propertyDev.projects[0].done; m++) {
     advancePropertyDevelopment(S5);
     const st = S5.propertyDev.projects[0].stalled;
     if (st && !stalledSeen) stalledSeen = st;
   }
-  assert.ok(stalledSeen, 'a 40M cash build shows a stall rather than freezing');
+  assert.ok(stalledSeen, 'a build short of its instalments shows a stall rather than freezing');
   assert.ok(stalledSeen.amountDue > 0 && stalledSeen.shortfall > 0, 'the stall carries the amount due and the shortfall');
   assert.ok(!S5.propertyDev.projects[0].done, 'and the build has not silently finished');
 }
