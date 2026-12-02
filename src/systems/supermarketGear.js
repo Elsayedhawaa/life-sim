@@ -124,7 +124,7 @@ export function replaceGearLot(S, biz, lotId, tierId, pay) {
   const res = pay(q.cost, `New ${(GEAR_KINDS[lot.type] || {}).label || lot.type} at ${biz.name}`);
   if (!res.ok) return res;
   lot.replacement = { ...q, due: S.year * 12 + S.month + 2 };
-  return { ok: true, msg: `Replacement ordered for ${formatMoney(q.cost, biz.country || S.country)}. It arrives in two months; until then the old lot stays as it is.`, cost: q.cost, due: lot.replacement.due };
+  return { ok: true, msg: `Replacement ordered for ${formatMoney(q.cost, biz.country || S.country)}. It arrives in ${monthLabel(lot.replacement.due)}, two months out; until then the old lot stays as it is.`, cost: q.cost, due: lot.replacement.due };
 }
 
 /* What each tier would cost to replace one lot, for the card. */
@@ -141,18 +141,46 @@ export function serviceCost(S, biz, lot) {
   const q = gearQuote(S, biz, lot.type, 'standard', lot.quantity);
   return Math.max(1, Math.round((q ? q.cost : 0) * SERVICE_SHARE));
 }
-/* Repair one lot at 15% of what a new one costs, the same rate the equipment model charges everywhere else. */
+const MONTH_SHORT = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/* a month number (year*12+month) in player words, for the month a lot comes back or a replacement lands */
+export function monthLabel(due) {
+  const y = Math.floor((Number(due) - 1) / 12), m = ((Number(due) - 1) % 12) + 1;
+  return `${MONTH_SHORT[m - 1] || ''} ${y}`.trim();
+}
+
+/* v523 - SERVICE TAKES THE LOT OFF THE FLOOR FOR A MONTH. Servicing a lot that is still working used to be free: it came
+   back before the next month was counted, so wear could be reset for the price of the bill alone and the wear system
+   cost nothing. Now a working lot is out for the month that is counted next and back the month after, so the service
+   bill is not the whole price and the card says the rest before the click. A lot that has already failed is down
+   anyway: servicing it brings it back when the next month turns, so a failure costs one month, not two. */
 export function repairGearLot(S, biz, lotId, pay) {
   const lot = (biz?.equipment?.lots || []).find(l => l.id === lotId);
   if (!lot) return { ok: false, msg: 'That gear is not on this floor.' };
-  if (!lot.failed && !lot.repairDue && (Number(lot.condition) || 0) >= 85) return { ok: false, msg: `The ${(GEAR_KINDS[lot.type] || {}).short || lot.type} are at ${Math.round(lot.condition)}% and do not need service. Service is for gear under 85% or a lot that has failed.` };
+  const short = (GEAR_KINDS[lot.type] || {}).short || lot.type;
+  if (lot.repairDue) return { ok: false, msg: `The ${short} are already in for service, paid for and waiting their month.` };
+  const worn = !lot.failed;
+  if (worn && (Number(lot.condition) || 0) >= 85) return { ok: false, msg: `The ${short} are at ${Math.round(lot.condition)}% and do not need service. Service is for gear under 85% or a lot that has failed.` };
   const cost = serviceCost(S, biz, lot);
   const res = pay(cost, `Service, ${(GEAR_KINDS[lot.type] || {}).label || lot.type} at ${biz.name}`);
   if (!res.ok) return res;
   lot.failed = true;
-  lot.repairDue = S.year * 12 + S.month + 1;
+  lot.repairDue = S.year * 12 + S.month + (worn ? 2 : 1);
   lot.repairPaid = cost;
-  return { ok: true, msg: `Service paid, ${formatMoney(cost, biz.country || S.country)}. It is back at 85% or better when the next month turns, so that month trades with it.`, cost };
+  return {
+    ok: true, cost, downMonth: worn, backMonth: monthLabel(lot.repairDue),
+    msg: worn
+      ? `Service paid, ${formatMoney(cost, biz.country || S.country)}. The ${short} are out for next month and back at 85% or better the month after.`
+      : `Service paid, ${formatMoney(cost, biz.country || S.country)}. The ${short} are back at 85% or better when the next month turns.`
+  };
+}
+
+/* v523 - the working share the floor would be left with if this lot went in for service: the same kind shares, with that
+   lot's units taken off its own kind. A lot that is already down changes nothing, because it is counted out already. */
+export function gearFactorAfterService(biz, lot, upTo = null) {
+  const g = gearWorking(biz, upTo);
+  const down = !lot || lot.failed || lot.repairDue;
+  const rows = g.rows.map(r => (r.type === (lot || {}).type && !down ? { ...r, working: Math.max(0, r.working - (Number(lot.quantity) || 0)) } : r));
+  return Math.min(1, ...rows.map(r => (r.needed ? r.working / r.needed : 1)));
 }
 
 /* v522 - every kind that is short, each with its own share and its own reason, and the floor's one overall share. The
