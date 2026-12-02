@@ -658,6 +658,13 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
   if (biz.premises.districtFromUnit) return { ok: false, msg: `${biz.name} stands in ${biz.premises.district}: it trades from a unit in your own building there.` };
   const list = districtsForCity(biz.city || S.city, biz.country || S.country);
   if (district && !list.includes(district)) return { ok: false, msg: `${district} is not a district with a population figure in ${biz.city || S.city}.` };
+  /* v532 — an empty district is not a decision to confirm: a shop with no district is a hole in the record, so the screen
+     asks him where it stands and nothing is previewed with a 0 against 0. */
+  if (!district) {
+    if ((biz.premises.district || null) === null) return { ok: false, msg: `${biz.name} is not placed in a district yet. Pick the district it stands in from the list.` };
+    biz.premises.district = null;
+    return { ok: true, msg: `${biz.name} is no longer placed in a district.` };
+  }
   if ((biz.history || []).length > 0 && opts.confirmedMove !== true) {
     const preview = districtChangePreview(S, biz, district);
     if (preview.ceilNow !== preview.ceilThen) return { ok: false, needsMoveConfirm: true, kind: 'district', preview, msg: `This changes what ${biz.name}'s district can give it. Check the numbers before you agree.` };
@@ -675,7 +682,7 @@ function districtDemandHtml(S, biz) {
   const list = districtsForCity(biz.city || S.city, biz.country || S.country);
   const fromUnit = !!(biz.premises && biz.premises.districtFromUnit);
   const sel = fromUnit ? `<p class="muted" style="margin:4px 0">District: ${esc(biz.premises.district)} (from the unit)</p>` : list.length && biz.premises ? `<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><label class="muted" for="biz-district-${esc(biz.id)}">District</label><select id="biz-district-${esc(biz.id)}">
-      <option value="">Not placed</option>${list.map(x => `<option value="${esc(x)}"${biz.premises.district === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      ${biz.premises.district ? '' : '<option value="" selected disabled>Where does it stand?</option>'}${list.map(x => `<option value="${esc(x)}"${biz.premises.district === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
       <button class="btn btn-sm" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place the shop here</button></div>` : '';
   if (!d.ok) return `<p class="muted" style="margin:4px 0"><strong>On the general business chain.</strong> ${esc(d.refusal)}</p>${sel}`;
   const shops = sameDistrictShops(S, biz);
