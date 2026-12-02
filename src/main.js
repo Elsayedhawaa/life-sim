@@ -322,7 +322,7 @@ import {
   listCompanyForSale, sellCompany, takeLastResortLoan, setStaffingBrief, SITE_ROLES
 } from './systems/companyConstruction.js';
 import { devQuoteText, districtFactsHtml } from './ui/propertyDevView.js';
-import { developDistrictQuote } from './systems/propertyDev.js';
+import { developDistrictQuote, resumeSuspendedBuilds } from './systems/propertyDev.js';
 import { getMarket } from './data/propertyMarket.js';
 import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
 import { buyUsedCar } from './systems/usedCars.js';;
@@ -2180,7 +2180,13 @@ if (typeof document !== 'undefined') {
       const biz = companyById(S, btn.dataset.biz);
       if (!biz) { showToast('That company is not yours.'); return; }
       const amount = Number(document.getElementById('cc-amount-' + biz.id)?.value) || 0;
-      handleActionResult(action === 'cc-account-in' ? moveIntoCompany(S, biz, amount) : moveOutOfCompany(S, biz, amount));
+      const moved = action === 'cc-account-in' ? moveIntoCompany(S, biz, amount) : moveOutOfCompany(S, biz, amount);
+      /* v527 — moving money in resumes a suspended company build now: the missed instalments and the interest are taken in order */
+      if (moved && moved.ok && action === 'cc-account-in') {
+        const back = resumeSuspendedBuilds(S, biz).filter(x => x.res.ok);
+        if (back.length) moved.msg += ' ' + back.map(x => `${x.project.name || 'The build'} is running again: ${Math.round(x.res.paid).toLocaleString('en-US')} taken for the missed instalments and interest.`).join(' ');
+      }
+      handleActionResult(moved);
       return;
     }
     if (action === 'cc-hire-applicant') {

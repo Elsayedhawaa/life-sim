@@ -882,12 +882,79 @@ export function projectIndex(S, p) {
   return r > 0 ? r : 1;
 }
 
+/* v527 — A COMPANY-OWNED BUILD THAT CANNOT PAY IS SUSPENDED, BY NAME, AND IT COSTS SOMETHING TO BE SHORT.
+   While the account cannot pay an instalment: no month of the build runs, no new month is charged, each instalment that
+   falls due is written down as missed (itemised, in that month's money), and interest keeps accruing on what has already
+   been drawn. Nothing is repossessed, abandoned or destroyed. When the account covers the missed instalments and the
+   interest, they are taken in order, the build counts them as paid, and the site runs again. The cost of being short is
+   the delay and the interest, and both are on the card. The interest is an estimate: the build's own finance cost for
+   one month, scaled by the share of the build already drawn. */
+export function suspensionCost(S, p) {
+  const sus = p && p.suspended;
+  if (!sus) return null;
+  const missed = Array.isArray(sus.missed) ? sus.missed : [];
+  const missedCash = missed.reduce((n, x) => n + (Number(x.cash) || 0), 0);
+  const accrued = Math.round(Number(sus.accrued) || 0);
+  return { missed, missedCash, accrued, total: missedCash + accrued, months: Number(sus.months) || missed.length, since: sus.since };
+}
+function suspendedMonth(S, p, r) {
+  const sus = p.suspended;
+  const dueBase = Math.max(0, p.buildCostTotal - p.paidSoFar - sus.missed.reduce((n, x) => n + x.draw, 0));
+  const draw = p.monthsLeft <= 1 ? dueBase : Math.min(p.monthlyInstalment, dueBase);
+  if (draw > 0) sus.missed.push({ year: S.year, month: S.month, draw, cash: Math.round(draw * r) });
+  const finMonthly = p.financeTotal > 0 ? (p.financeTotal / Math.max(1, p.totalMonths)) * Math.min(1, Math.max(0, p.paidSoFar / p.buildCostTotal)) * r : 0;
+  sus.accrued = Math.round((Number(sus.accrued) || 0) + finMonthly);
+  sus.months = (Number(sus.months) || 0) + 1;
+}
+/* take the missed instalments in order, then the accrued interest, from the company account; all or nothing */
+export function resumeBuild(S, p) {
+  const company = companyById(S, p.companyId);
+  const cost = suspensionCost(S, p);
+  if (!company || !cost) return { ok: false };
+  const book = companyBookCurrency(S, company);
+  const inBook = Math.round(convertCurrency(cost.total, S.country, book, S.year));
+  if (accountBalance(company) < inBook) {
+    return { ok: false, short: inBook - accountBalance(company), msg: `Resuming costs ${formatMoney(inBook, book)} (${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'} and ${formatMoney(cost.accrued, book)} of interest) and the ${company.name} account holds ${formatMoney(accountBalance(company), book)}.` };
+  }
+  const c = ensureConstruction(S, company);
+  let bal = accountBalance(company);
+  const lines = [];
+  for (const x of cost.missed) {
+    bal -= x.cash; p.paidSoFar += x.draw; p.cashOut = (p.cashOut || 0) + x.cash; p.companyPaid = Math.round((Number(p.companyPaid) || 0) + x.cash);
+    lines.push(`Missed instalment of ${MONTH_NAMES_SHORT[(x.month || 1) - 1]} ${x.year}: ${formatMoney(x.cash, book)} taken from the account.`);
+  }
+  if (cost.accrued > 0) { bal -= cost.accrued; p.cashOut = (p.cashOut || 0) + cost.accrued; lines.push(`Interest accrued while suspended: ${formatMoney(cost.accrued, book)} taken from the account.`); }
+  c.treasury.balance = Math.round(bal);
+  c.log = lines.map(t => ({ year: S.year, month: S.month, text: t })).concat(c.log || []).slice(0, 40);
+  recordJournal(S, `${company.name}: ${p.name || 'the build'} is running again after ${cost.months} month${cost.months === 1 ? '' : 's'} suspended. Taken from the company account, not your cash: ${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'} and ${formatMoney(cost.accrued, book)} of interest, ${formatMoney(inBook, book)} in all.`, 'career');
+  p.suspendedHistory = (p.suspendedHistory || []).concat([{ months: cost.months, paid: inBook, interest: cost.accrued }]);
+  p.suspended = null; p.stalled = null;
+  return { ok: true, paid: inBook, lines };
+}
+export function resumeSuspendedBuilds(S, company) {
+  const out = [];
+  for (const p of (ensurePropertyDev(S).projects || [])) if (!p.done && p.suspended && p.companyId === company.id) out.push({ project: p, res: resumeBuild(S, p) });
+  return out;
+}
+const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /* One month of every build: pay the instalment, then finish and hand over the units. Rented units pay rent. */
 export function advancePropertyDevelopment(S) {
   const dev = ensurePropertyDev(S);
   const finished = [];
   for (const p of dev.projects) {
     if (p.done) continue;
+    /* v527 — a suspended company build first tries to resume (the missed instalments and the interest, in order, from the
+       company account). If it cannot, this month is another suspended month: nothing builds, nothing new is charged. */
+    if (p.suspended && p.ownerPays) {
+      const back = resumeBuild(S, p);
+      if (!back.ok) {
+        suspendedMonth(S, p, projectIndex(S, p));
+        const cst = suspensionCost(S, p);
+        p.stalled = { month: p.monthsLeft, amountDue: cst.total, shortfall: back.short || 0, code: 'suspended', reason: `Suspended: the company account cannot pay. ${back.msg || ''} No further months are charged while it is suspended; interest keeps accruing.` };
+        continue;
+      }
+    }
     const remaining = p.buildCostTotal - p.paidSoFar;
     const draw = p.monthsLeft <= 1 ? remaining : Math.min(p.monthlyInstalment, remaining);
     const awaitingSoft = p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal;
@@ -918,6 +985,13 @@ export function advancePropertyDevelopment(S) {
         p.materialsPaid = Math.round((Number(p.materialsPaid) || 0) + (run.materials || 0));
         if (finDue > 0) { if (!p.ownerPays) walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
         if (p.ownerPays) recordJournal(S, `${company ? company.name : 'Your company'}: this month's build instalment, ${Math.round(drawCash + finCash).toLocaleString('en-US')}, paid from the company account, not your cash.`, 'career');
+      } else if (p.ownerPays && run.reason === 'account') {
+        /* the account is short for this instalment: the build is suspended, by name, and this instalment is the first missed */
+        p.suspended = { since: { year: S.year, month: S.month }, missed: [], accrued: 0, months: 0 };
+        suspendedMonth(S, p, projectIndex(S, p));
+        const cst = suspensionCost(S, p);
+        p.stalled = { month: p.monthsLeft, amountDue: cst.total, shortfall: run.shortfall || 0, code: 'suspended', reason: `Suspended: ${run.msg} No further months are charged while it is suspended; interest keeps accruing.` };
+        recordJournal(S, `${company ? company.name : 'Your company'}: ${p.name || 'the build'} is suspended. The company account could not pay this month's instalment. No further months are charged while it waits; interest keeps accruing. Your own cash is not touched.`, 'career');
       } else {
         p.stalled = { month: p.monthsLeft, amountDue: drawCash, reason: run.msg, code: run.reason, shortfall: run.shortfall || 0 };
       }
