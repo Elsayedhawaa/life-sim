@@ -156,7 +156,7 @@ export const LAND_ROWS = [
   "date": "2025-08",
   "url": "https://www.pricesworld.net/سعر-متر-الأرض",
   "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet.",
+  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. On 2 Dec 2026 Aqarmap listings in this district ask several times this figure, so the listing row beside it is the price a buyer meets.",
   "use": "residential"
  },
  {
@@ -170,7 +170,7 @@ export const LAND_ROWS = [
   "date": "2025-08",
   "url": "https://www.pricesworld.net/سعر-متر-الأرض",
   "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet.",
+  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. On 2 Dec 2026 Aqarmap listings in this district ask several times this figure, so the listing row beside it is the price a buyer meets.",
   "use": "residential"
  },
  {
@@ -184,7 +184,7 @@ export const LAND_ROWS = [
   "date": "2025-08",
   "url": "https://www.pricesworld.net/سعر-متر-الأرض",
   "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet.",
+  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. On 2 Dec 2026 Aqarmap listings in this district ask several times this figure, so the listing row beside it is the price a buyer meets.",
   "use": "residential"
  },
  {
@@ -226,7 +226,7 @@ export const LAND_ROWS = [
   "date": "2025-08",
   "url": "https://www.pricesworld.net/سعر-متر-الأرض",
   "listings": null,
-  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet.",
+  "note": "published as two columns: value per m2 of flats vs of villas; single figure where the article gives one. 2025 article, older than the rest of this sheet. On 2 Dec 2026 Aqarmap listings in this district ask several times this figure, so the listing row beside it is the price a buyer meets.",
   "use": "residential"
  },
  {
@@ -398,6 +398,90 @@ export const LAND_ROWS = [
   "use": "residential",
   "tier": "premium",
   "fromSheetBlock": true
+ },
+ {
+  "place": "Alexandria, Miami, Mahmoud El-Eissawy St",
+  "district": "Miami",
+  "low": 29000,
+  "high": 29000,
+  "unit": "EGP/m2",
+  "priceType": "asking",
+  "source": "aqarmap.com.eg listings",
+  "date": "live 2026-12-02",
+  "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/alexandria/miami/",
+  "listings": 1,
+  "note": "the only land listing Aqarmap shows for Miami: 8,293 m2 at 240,497,000 EGP on Mahmoud El-Eissawy St. A single large block, not a district price; the 95,000 row is a different single listing on the seafront",
+  "use": "residential"
+ },
+ {
+  "place": "Alexandria, San Stefano corniche (600 m from San Stefano)",
+  "district": "San Stefano",
+  "low": 27307,
+  "high": 27307,
+  "unit": "EGP/m2",
+  "priceType": "asking",
+  "source": "propertyfinder.eg listing 102346073",
+  "date": "2026-08-21",
+  "url": "https://www.propertyfinder.eg/ar/plp/buy/land-for-sale-alexandria-hay-sharq-san-stefano-102346073.html",
+  "listings": 1,
+  "note": "single listing: 3,662 m2 at 100,000,000 EGP, 56 m frontage on the corniche, offered as a partnership (للمشاركة); available from 21 Aug 2026. Not a district price",
+  "use": "residential"
+ },
+ {
+  "place": "Cairo, Nasr City (ordinary streets)",
+  "district": "Nasr City",
+  "low": 34129,
+  "high": 319444,
+  "unit": "EGP/m2",
+  "priceType": "asking",
+  "source": "aqarmap.com.eg listings",
+  "date": "live 2026-12-02",
+  "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/nasr-city/",
+  "listings": 9,
+  "note": "Nine building-plot listings on the Aqarmap Nasr City page (308 to 736 m2). Left out: an 800 m2 plot at 1,612 in the Shorouk-side Mokatelin Ramadan association, and a 142,800 m2 34-feddan block at 28,000, neither a building plot a company buys here. Median of the 9 is 84,033; low is the cheapest of them, which is what the plot screen buys at.",
+  "use": "residential"
+ },
+ {
+  "place": "Cairo, Heliopolis (ordinary streets)",
+  "district": "Heliopolis",
+  "low": 49800,
+  "high": 96385,
+  "unit": "EGP/m2",
+  "priceType": "asking",
+  "source": "aqarmap.com.eg listings",
+  "date": "live 2026-12-02",
+  "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/heliopolis/",
+  "listings": 6,
+  "note": "Six priced building-plot listings read off the Aqarmap Heliopolis page (367 to 1,380 m2); the page counts 13. Median of the 6 is 71,136; low is the cheapest of them, which is what the plot screen buys at.",
+  "use": "residential"
+ },
+ {
+  "place": "Cairo, Mohandessin (ordinary streets)",
+  "district": "Mohandessin",
+  "low": 65972,
+  "high": 150000,
+  "unit": "EGP/m2",
+  "priceType": "asking",
+  "source": "aqarmap.com.eg listings",
+  "date": "live 2026-12-02",
+  "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/el-mohandesen/",
+  "listings": 5,
+  "note": "Five priced building-plot listings read off the Aqarmap Mohandessin page (385 to 600 m2); the page counts 7. Median of the 5 is 82,352; low is the cheapest of them, which is what the plot screen buys at.",
+  "use": "residential"
+ },
+ {
+  "place": "Cairo, Maadi (building plots)",
+  "district": "Maadi",
+  "low": 66037,
+  "high": 150000,
+  "unit": "EGP/m2",
+  "priceType": "asking",
+  "source": "aqarmap.com.eg listings",
+  "date": "live 2026-12-02",
+  "url": "https://aqarmap.com.eg/ar/for-sale/land-or-farm/cairo/el-maadi/",
+  "listings": 2,
+  "note": "Two building-plot listings on the Aqarmap Maadi page, a 742 m2 commercial corner on Street 9 at 66,037 and one at 150,000. Left out: a 7,352 m2 riverside block in Lower Maadi. Median of the 2 is 108,018; low is the cheapest of them, which is what the plot screen buys at.",
+  "use": "residential"
  }
 ];
 
@@ -1060,6 +1144,94 @@ export const SALE_PRICES = [
   "date": "live 2026-12-02",
   "url": "https://qayem.ai/map",
   "note": ""
+ },
+ {
+  "scope": "Cairo, Nasr City",
+  "price": 26667,
+  "low": 20307,
+  "high": 36364,
+  "basis": "asking median of ready apartments, 1,450 listings",
+  "source": "on-wan.com market data, figures checked 31 October 2026",
+  "date": "2026-10-31",
+  "url": "https://on-wan.com/district-prices-nasr-city",
+  "note": "asking prices, not sale prices"
+ },
+ {
+  "scope": "Cairo, Maadi",
+  "price": 31687,
+  "low": 22710,
+  "high": 58253,
+  "basis": "asking median of ready apartments, 1,120 listings",
+  "source": "on-wan.com market data, figures checked 31 October 2026",
+  "date": "2026-10-31",
+  "url": "https://on-wan.com/district-prices-maadi",
+  "note": "asking prices, not sale prices"
+ },
+ {
+  "scope": "Cairo, Heliopolis",
+  "price": 35806,
+  "low": 26667,
+  "high": 50422,
+  "basis": "asking median of ready apartments, 613 listings",
+  "source": "on-wan.com market data, figures checked 31 October 2026",
+  "date": "2026-10-31",
+  "url": "https://on-wan.com/district-prices-heliopolis",
+  "note": "asking prices, not sale prices"
+ },
+ {
+  "scope": "Cairo, Mohandessin",
+  "price": 36667,
+  "low": 26255,
+  "high": 54040,
+  "basis": "asking median of ready apartments, 369 listings",
+  "source": "on-wan.com market data, figures checked 31 October 2026",
+  "date": "2026-10-31",
+  "url": "https://on-wan.com/district-prices-mohandessin",
+  "note": "asking prices, not sale prices"
+ },
+ {
+  "scope": "Cairo, Zamalek",
+  "price": 83333,
+  "low": 53838,
+  "high": 158416,
+  "basis": "asking median of ready apartments, 235 listings",
+  "source": "on-wan.com market data, figures checked 31 October 2026",
+  "date": "2026-10-31",
+  "url": "https://on-wan.com/district-prices-zamalek",
+  "note": "asking prices, not sale prices"
+ },
+ {
+  "scope": "Alexandria, Sidi Gaber",
+  "price": 34078,
+  "low": 25556,
+  "high": 45000,
+  "basis": "asking median of ready apartments, 132 listings",
+  "source": "on-wan.com market data, figures checked 31 October 2026",
+  "date": "2026-10-31",
+  "url": "https://on-wan.com/district-prices-sidi-gaber",
+  "note": "asking prices, not sale prices"
+ },
+ {
+  "scope": "Alexandria, Montazah",
+  "price": 25000,
+  "low": 19272,
+  "high": 37139,
+  "basis": "asking median of ready apartments in Montazah 1, 589 listings",
+  "source": "on-wan.com market data, figures checked 31 October 2026",
+  "date": "2026-10-31",
+  "url": "https://on-wan.com/apartment-prices-montazah-1",
+  "note": "asking prices, not sale prices"
+ },
+ {
+  "scope": "Alexandria, Agami",
+  "price": 8500,
+  "low": 5478,
+  "high": 11818,
+  "basis": "asking median of apartments, ready and under construction, 46 listings",
+  "source": "on-wan.com market data, figures checked 31 October 2026",
+  "date": "2026-10-31",
+  "url": "https://on-wan.com/apartment-prices-agami",
+  "note": "asking prices, not sale prices"
  }
 ];
 

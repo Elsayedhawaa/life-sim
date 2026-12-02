@@ -255,7 +255,7 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     sale: sale || null,
     saleFromDistrict: !!sale,
     saleSource: sale ? (sale.basis || '') : '',
-    saleLabel: kindId === 'offices' ? 'the city office sale' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'the city shop sale' : (sale && district ? "the district's own published street asks" : 'the city new-build index')
+    saleLabel: kindId === 'offices' ? 'the city office sale' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'the city shop sale' : (sale && district ? (/^derived/.test(sale.basis || '') ? "the district's own published street asks" : "the district's " + (sale.basis || 'asking price') + (sale.date ? ', ' + sale.date : '')) : 'the city new-build index')
   };
 }
 
