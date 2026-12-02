@@ -52,40 +52,59 @@ test('the ladder grows departments and tills', () => {
 
 import { supermarketEconomics } from '../src/systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../src/data/supermarket.js';
+import { supermarketDemand } from '../src/systems/supermarketDemand.js';
 
 test('the two ratios come off the audited statement', () => {
   assert.ok(Math.abs(SUPERMARKET_TRADING.occupancyRatio - 0.067) < 0.0005, `occupancy ${SUPERMARKET_TRADING.occupancyRatio}`);
   assert.ok(Math.abs(SUPERMARKET_TRADING.preRentOperatingMargin - 0.2005) < 0.0005, `margin ${SUPERMARKET_TRADING.preRentOperatingMargin}`);
 });
 
-test('the Smouha floor lands on the figures the brief worked out', () => {
-  const e = supermarketEconomics({ rentMonthly: 363728, floorSqm: 600, wageBillMonthly: 90000, buildCost: 84000000 });
-  assert.ok(Math.abs(e.turnoverMonthly - 5428030) < 5000, `turnover ${Math.round(e.turnoverMonthly)}`);
-  assert.ok(Math.abs(e.preRentOperatingYear - 13059840) < 40000, `pre-rent ${Math.round(e.preRentOperatingYear)}`);
-  assert.ok(Math.abs(e.tradingYear - 8695104) < 40000, `trading ${Math.round(e.tradingYear)}`);
-  assert.ok(Math.abs(e.lettingYear - 4364736) < 1);
-  assert.ok(e.tradingYear > e.lettingYear, 'running it beats letting it on this rent');
-  assert.ok(Math.abs(e.tradingReturn - 0.104) < 0.005, `return ${e.tradingReturn}`);
+test('turnover is what the district can buy, and does not move with the rent the floor pays', () => {
+  const a = supermarketEconomics({ rentMonthly: 100000, floorSqm: 800, district: 'Maadi', year: 2026 });
+  const b = supermarketEconomics({ rentMonthly: 900000, floorSqm: 800, district: 'Maadi', year: 2026 });
+  assert.equal(a.turnoverYear, b.turnoverYear);
+  assert.ok(a.turnoverYear > 0);
+  assert.ok(Math.abs(a.demand.spendPerHead - 15996) < 5, `spend ${a.demand.spendPerHead}`);
+  assert.ok(Math.abs(a.demand.pop - 98780) < 100, `pop ${a.demand.pop}`);
+  assert.ok(a.tradingYear > b.tradingYear, 'a dearer floor keeps less');
+});
+
+test('a big floor in a thin district sells less per m2 than a modest one in a dense district', () => {
+  const thin = supermarketEconomics({ rentMonthly: 1, floorSqm: 8000, district: 'Borg El Arab', year: 2026 });
+  const dense = supermarketEconomics({ rentMonthly: 1, floorSqm: 800, district: 'Nasr City', year: 2026 });
+  assert.ok(thin.turnoverYear / 8000 < dense.turnoverYear / 800 / 4, 'thin district per m2 is far lower');
+});
+
+test('a district with no census population has no figure and says so', () => {
+  const e = supermarketEconomics({ rentMonthly: 363728, floorSqm: 600, district: 'Smouha', year: 2026 });
+  assert.equal(e.turnoverYear, 0);
+  assert.ok(/No demand figure for Smouha/.test(e.demandRefusal));
+});
+
+test('sales are capped at what the floor can serve, and the excess is named as walking out', () => {
+  const d = supermarketDemand({ district: 'Nasr City', floorSqm: 120, year: 2026 });
+  assert.ok(d.soldYear <= d.capacityYear + 1e-6);
+  assert.ok(d.walkOutYear >= 0);
 });
 
 test('wages are never subtracted twice', () => {
-  const withWages = supermarketEconomics({ rentMonthly: 300000, wageBillMonthly: 200000 });
-  const withoutWages = supermarketEconomics({ rentMonthly: 300000, wageBillMonthly: 0 });
+  const withWages = supermarketEconomics({ district: 'Nasr City', floorSqm: 800, rentMonthly: 300000, wageBillMonthly: 200000 });
+  const withoutWages = supermarketEconomics({ district: 'Nasr City', floorSqm: 800, rentMonthly: 300000, wageBillMonthly: 0 });
   assert.equal(withWages.tradingYear, withoutWages.tradingYear);
 });
 
 import { supermarketRunMonthly } from '../src/systems/supermarketStaff.js';
 
 test('wages inside the margin change nothing, and only the part above it comes off the profit', () => {
-  const inside = supermarketRunMonthly({ rentMonthly: 300000, wageBillMonthly: 100000, tradingShare: 1 });
+  const inside = supermarketRunMonthly({ district: 'Nasr City', floorSqm: 800, rentMonthly: 300000, wageBillMonthly: 100000, tradingShare: 1 });
   assert.equal(inside.wageExcess, 0);
   assert.ok(Math.abs(inside.afterWages - inside.trading) < 1e-6);
-  const over = supermarketRunMonthly({ rentMonthly: 300000, wageBillMonthly: inside.margin + 50000, tradingShare: 1 });
+  const over = supermarketRunMonthly({ district: 'Nasr City', floorSqm: 800, rentMonthly: 300000, wageBillMonthly: inside.margin + 50000, tradingShare: 1 });
   assert.ok(Math.abs(over.wageExcess - 50000) < 1, `excess ${over.wageExcess}`);
   assert.ok(Math.abs(over.afterWages - (over.trading - 50000)) < 1);
 });
 
 test('a floor with no staff trades nothing, so its month pays nothing', () => {
-  const none = supermarketRunMonthly({ rentMonthly: 300000, wageBillMonthly: 0, tradingShare: 0 });
+  const none = supermarketRunMonthly({ district: 'Nasr City', floorSqm: 800, rentMonthly: 300000, wageBillMonthly: 0, tradingShare: 0 });
   assert.equal(none.afterWages, 0);
 });

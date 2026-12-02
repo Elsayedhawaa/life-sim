@@ -12,7 +12,7 @@ function save() {
   ensureExtendedState(S);
   S.year = 2026; S.month = 1; S.money.cash = 90000000;
   const dev = ensurePropertyDev(S);
-  const unit = { id: 'u1', projectName: 'Alexandria Supermarket', number: 101, floor: 1, kind: 'supermarket', commercial: true, sizeSqm: 732, monthlyRent: 110194, salePrice: 22000000, rented: false, sold: false, country: 'egy' };
+  const unit = { id: 'u1', projectName: 'Alexandria Supermarket', number: 101, floor: 1, kind: 'supermarket', district: 'Sidi Gaber', commercial: true, sizeSqm: 732, monthlyRent: 110194, salePrice: 22000000, rented: false, sold: false, country: 'egy' };
   dev.units.push(unit);
   openSupermarketBusiness(S, unit);
   return { S, unit };

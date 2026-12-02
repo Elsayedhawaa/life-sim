@@ -13,7 +13,7 @@ function save() {
   S.year = 2026; S.month = 1; S.money.cash = 90000000;
   const dev = ensurePropertyDev(S);
   const unit = {
-    id: 'unit_sm_1', projectName: 'Alexandria Supermarket', number: 101, floor: 1, kind: 'supermarket',
+    id: 'unit_sm_1', projectName: 'Alexandria Supermarket', number: 101, floor: 1, kind: 'supermarket', district: 'Sidi Gaber',
     commercial: true, sizeSqm: 600, monthlyRent: 363728, salePrice: 72000000, rented: false, sold: false,
     country: 'egy', city: 'Alexandria'
   };
@@ -66,7 +66,7 @@ test('a month credits the trading profit and never the rent the floor stopped pa
   const moved = S.money.cash - cashBefore;
   assert.equal(moved, last.trading, 'the month credits exactly what the floor made');
   assert.ok(moved > 0);
-  assert.ok(moved < unit.monthlyRent * 3, 'the credit is the trading profit, not the rent');
+  assert.ok(moved < last.turnover * 0.2005, 'the credit is the trading profit, a part of what the floor sold, not the takings or the rent');
   assert.ok(last.wages > 0);
 });
 

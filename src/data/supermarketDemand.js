@@ -1,0 +1,88 @@
+/* v514 SUPERMARKET DEMAND. What a floor sells is set by who lives around it, what they spend on food, and how much of
+   that the floor wins. It is NOT set by the rent the floor pays. Every row carries its dated source; anything with no
+   source is refused by name or labelled an assumption on screen.
+
+   Spend per head (CAPMAS Household Income, Expenditure and Consumption Survey, HIECS, 2021/22, the latest edition
+   published; the 2023/24 edition was still unpublished in October 2026):
+     mean annual household spend on food and non-alcoholic beverages 26,706.60 EGP (12,463 households)
+     mean household size 4.049 persons
+     = 6,596 EGP per person per year, in 2021/22 money.
+   The figures are the ERF harmonised file of the CAPMAS survey (sample means, as the portal prints them). Food spend there
+   includes own-grown and gifted food and excludes meals taken away or eaten out. It is a national figure: no Cairo or
+   Alexandria split is sourced, so none is used. */
+export const HIECS = {
+  edition: 'CAPMAS HIECS 2021/22',
+  publishedNote: 'data published by CAPMAS in November 2024; the 2023/24 edition had not been released by October 2026',
+  moneyYear: 2022,
+  foodPerHouseholdYear: 26706.601,
+  householdSize: 4.049,
+  households: 12463,
+  perHeadYear: 26706.601 / 4.049,
+  urlFood: 'https://www.erfdataportal.com/index.php/catalog/309/variable/F11/V1545?name=FOODEXP',
+  urlSize: 'https://erfdataportal.com/index.php/catalog/309/variable/F11/V1456',
+  urlStudy: 'https://metadata.capmas.gov.eg/ar/index.php/catalog/1906'
+};
+
+/* National growth, from CAPMAS's own population clock: 107 million on 2 November 2024, 108 million on 16 August 2025,
+   one million in 287 days. That is 1.18% a year. The projection from the 2017 census to the year played is MODELLED. */
+export const GROWTH = {
+  perYear: Math.pow(1 + 1e6 / 107.5e6, 365 / 287) - 1,
+  basis: 'CAPMAS population clock: 107 million on 2 November 2024, 108 million on 16 August 2025 (287 days)',
+  url: 'https://english.ahram.org.eg/NewsContentP/1/551316/Egypt/Egypt;s-population-reaches--million-CAPMAS.aspx',
+  censusYear: 2017.24
+};
+
+/* Census 2017 (28 March 2017), CAPMAS, by qism, with the game district it is read as. The mapping is a judgement and is
+   printed as one. A district with no row here is refused. */
+const GC = 'https://www.citypopulation.de/en/egypt/greatercairo/';
+const ALX = 'http://swideg-geography.blogspot.com/2018/03/2017_20.html';
+export const DISTRICT_CENSUS = {
+  'Maadi': { pop: 88575, unit: 'Maadi qism', url: GC },
+  'Heliopolis': { pop: 134116, unit: 'Misr al-Gedida qism', url: GC },
+  'Nasr City': { pop: 634818 + 72182, unit: 'Nasr City 1 and 2 qisms', url: GC },
+  'Downtown Cairo': { pop: 10563, unit: 'Qasr an-Nil qism (Downtown also reaches into Abdeen, not read)', url: GC },
+  'Mohandessin': { pop: 278479, unit: 'Agouza qism (most of Agouza is called Mohandessin; Mohandessin also reaches into Dokki, not read)', url: GC },
+  'Sidi Gaber': { pop: 251526, unit: 'Sidi Gaber qism', url: ALX },
+  'San Stefano': { pop: 56580, unit: 'San Stefano shiyakha (First Raml qism)', url: ALX },
+  'Maamura': { pop: 82898, unit: 'Maamura shiyakha (Second Montazah qism)', url: ALX },
+  'Agami': { pop: 361940, unit: 'Agami shiyakha, which the census counts with Bitash east and west (Dekheila qism)', url: ALX },
+  'Ameriya': { pop: 475071 + 278266, unit: 'First and Second Ameriya qisms', url: ALX },
+  'King Mariout': { pop: 63550, unit: 'Kingi Mariout shiyakha (Second Ameriya qism)', url: ALX },
+  'Borg El Arab': { pop: 21439, unit: 'Borg El Arab city only, not its villages', url: ALX }
+};
+
+/* Districts the game has and the census cannot give a population for, with the reason in words. */
+export const DISTRICT_CENSUS_REFUSED = {
+  'Smouha': 'the 2017 census lists no Smouha qism or shiyakha in the tables found, so it has no population here',
+  'Miami': 'Miami is a neighbourhood inside First Montazah qism (1,044,142 people); the census has no Miami row, and the whole qism would overstate it',
+  'Asafra': 'the 2017 census tables found list no Asafra shiyakha, so it has no population here'
+};
+
+/* Who else sells groceries in the district. Competing supermarket floor area per district is not published anywhere
+   found, so it is an ASSUMPTION, printed as one: 30 m of competing supermarket floor per 1,000 residents. */
+export const COMPETING = {
+  sqmPer1000: 30,
+  assumption: 'ASSUMPTION, not sourced: no supermarket floor area per district was found, so the floor is taken to compete with 30 m² of supermarket per 1,000 residents'
+};
+
+/* Supermarkets do not get the whole food spend. Euromonitor, quoted in the USDA FAS Egypt Exporter Guide Annual of
+   31 December 2025: small local grocers hold over 50 percent of market sales by value. The supermarket pool is therefore
+   taken as at most 50 percent of food spend (an upper bound, not a measured share). */
+export const POOL = {
+  share: 0.5,
+  basis: 'Euromonitor via USDA FAS Exporter Guide Annual EG2025-0032, 31 December 2025: small local grocers hold over 50% of sales by value',
+  url: 'https://apps.fas.usda.gov/newgainapi/api/Report/DownloadReportByFileName?fileName=Exporter+Guide+Annual_Cairo_Egypt_EG2025-0032.pdf'
+};
+
+/* The most a floor can sell: the sales density of a listed premium grocer, Spinneys FY2025 revenue AED 3,646,759k over
+   906,000 sq ft of gross selling area at the end of 2025 (VASRO GmbH update report, 16 February 2026). It is a Gulf
+   density at Gulf prices, converted at the game's own AED to EGP rate, so it is a ceiling, not a forecast. */
+export const CAPACITY = {
+  revenueAedK: 3646759,
+  sqft: 906000,
+  sqmPerSqft: 0.09290304,
+  aedPerSqmYear: 3646759000 / (906000 * 0.09290304),
+  moneyYear: 2026,
+  basis: 'Spinneys 1961 Holding PLC FY2025 revenue AED 3,646,759k over 906,000 sq ft gross selling area (VASRO GmbH, 16 February 2026); a Gulf density, so a ceiling',
+  url: 'https://vasro.de/wp-content/uploads/2026/02/VASRO-GmbH_Update-Report_Spinneys_021626_EN.pdf'
+};

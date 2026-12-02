@@ -8,6 +8,7 @@
    - Nothing here invents a penalty: the loss is the share of the floor those shut pieces represent, counted in tills,
      departments and posts, so the card can name it in numbers ("tills 4 of 7 open, short 3 cashiers"). */
 
+import { supermarketDemand } from './supermarketDemand.js';
 import { tierForLevel, levelForArea, departmentsForLevel, postsForLevel, tillsForLevel, SUPERMARKET_TRADING, SHIFTS_PER_DAY } from '../data/supermarket.js';
 
 const roleOf = e => String(e?.role || '').toLowerCase();
@@ -114,25 +115,28 @@ export function supermarketTradingShare(biz) {
 /* One month of a floor the player runs, in one place so the card and the settlement can never disagree: the share of the
    floor that is staffed, the sourced margin on that share, the rent given up, and any wage bill that does not fit inside
    the margin. `afterWages` is what the player is actually credited. */
-export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, tradingShare = 0 } = {}) {
-  const econ = supermarketEconomics({ rentMonthly, floorSqm, wageBillMonthly });
+export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, tradingShare = 0, district = null, year = 2026, country = 'egy' } = {}) {
+  const econ = supermarketEconomics({ rentMonthly, floorSqm, wageBillMonthly, district, year, country });
   const share = Math.max(0, Math.min(1, Number(tradingShare) || 0));
   const margin = econ.preRentOperatingMonthly * share;
   const wages = Math.max(0, Number(wageBillMonthly) || 0);
   const wageExcess = Math.max(0, wages - margin);
-  return { econ, share, margin, wages, wageExcess, trading: econ.tradingMonthly * share, afterWages: econ.tradingMonthly * share - wageExcess };
+  return { econ, share, margin, wages, wageExcess, trading: econ.tradingMonthly * share || 0, afterWages: (econ.tradingMonthly * share - wageExcess) || 0 };
 }
 
 /* WHAT THE FLOOR EARNS IF HE RUNS IT HIMSELF, against what it earns if he lets it.
-   Turnover is not a sales figure from anywhere: it follows from the rent the floor would earn, divided by the share of
-   turnover a grocer of this kind pays for its space. The pre-rent operating margin then gives the profit before rent,
+   Turnover is the district's demand (people x food spend x the share the floor wins), capped at what the floor can serve
+   (supermarketDemand.js). The pre-rent operating margin then gives the profit before rent,
    and the rent he gives up comes off it. The wage bill is NOT subtracted here: it is already inside the operating
    margin (the operator's own note 1 says adjusted EBITDA is after wages), so the card shows wages beside the staffing
    line as information, never as a second charge. */
-export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, buildCost = 0 } = {}) {
+export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, buildCost = 0, district = null, year = 2026, country = 'egy' } = {}) {
   const rent = Math.max(0, Number(rentMonthly) || 0);
   const rentYear = rent * 12;
-  const turnoverYear = rentYear / SUPERMARKET_TRADING.occupancyRatio;
+  /* v514 turnover is what the district can buy and the floor can serve, not the rent the floor pays. A district with no
+     census population has no demand figure: turnover is 0 and the refusal travels with the result. */
+  const demand = supermarketDemand({ district, floorSqm, year, country });
+  const turnoverYear = demand.ok ? demand.soldYear : 0;
   const preRentOperatingYear = turnoverYear * SUPERMARKET_TRADING.preRentOperatingMargin;
   const tradingYear = preRentOperatingYear - rentYear;
   /* The sourced margin already pays the operator's wages. A rota that costs more than the whole margin cannot fit
@@ -158,6 +162,9 @@ export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMo
     buildCost: Math.max(0, Number(buildCost) || 0),
     tradingReturn: Number(buildCost) > 0 ? tradingYear / Number(buildCost) : null,
     lettingReturn: Number(buildCost) > 0 ? rentYear / Number(buildCost) : null,
+    demand,
+    demandRefusal: demand.ok ? null : demand.refusal,
+    walkOutMonthly: demand.ok ? demand.walkOutMonthly : 0,
     occupancyRatio: SUPERMARKET_TRADING.occupancyRatio,
     preRentOperatingMargin: SUPERMARKET_TRADING.preRentOperatingMargin,
     label: SUPERMARKET_TRADING.label

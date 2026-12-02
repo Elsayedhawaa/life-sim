@@ -7,6 +7,7 @@ import { developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, p
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
+import { HIECS, GROWTH, POOL, COMPETING, CAPACITY } from '../data/supermarketDemand.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { sourcedWage, refusedWage } from '../data/supermarketWages.js';
 import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
@@ -174,10 +175,33 @@ function wageRowsHtml(S, u, byRole) {
   }).join('') + (country === 'egy' ? `<p class="muted" style="margin:1px 0 1px 10px">butcher · refused: ${esc(refusedWage('butcher'))}</p>` : '');
 }
 
+
+/* v514 DEMAND, one calculation (supermarketDemand.js) read by the face, the tap and the settlement. */
+const n0 = x => Math.round(Number(x) || 0).toLocaleString('en-US');
+function demandFaceHtml(S, econ) {
+  const d = econ.demand;
+  if (!d || !d.ok) return `<p class="muted" style="margin:2px 0">${esc((d && d.refusal) || 'No demand figure.')}</p>`;
+  return `<p class="muted" style="margin:2px 0">Takings the district gives this floor: ${money(S, Math.round(d.soldYear / 12))} a month</p>`
+    + (d.walkOutMonthly > 0 ? `<p style="margin:2px 0"><strong>At capacity:</strong> about ${money(S, Math.round(d.walkOutMonthly))} a month is walking out the door.</p>` : '');
+}
+function demandTapHtml(S, d) {
+  if (!d || !d.ok) return `<p class="muted" style="margin:2px 0"><strong>Demand.</strong> Refused: ${esc((d && d.refusal) || 'no demand figure')}</p>`;
+  return `<p class="muted" style="margin:2px 0"><strong>Demand.</strong> Takings are people near the floor, times food spend per head, times the supermarket pool, times the share this floor wins. The rent the floor pays is not in it.</p>
+      <p class="muted" style="margin:2px 0"><strong>People</strong> ${n0(d.census)} in the 28 March 2017 census (${esc(d.row.unit)}), <a href="${esc(d.row.url)}" target="_blank" rel="noopener">source</a>. Projected to ${esc(String(d.year))} at ${(GROWTH.perYear * 100).toFixed(2)}% a year, the national rate from ${esc(GROWTH.basis)}: ${n0(d.pop)}. The projection is <strong>modelled</strong>. Reading a game district as that census unit is a judgement.</p>
+      <p class="muted" style="margin:2px 0"><strong>Spend per head</strong> ${n0(HIECS.perHeadYear)} EGP a year in 2021/22 money (${esc(HIECS.edition)}: ${n0(HIECS.foodPerHouseholdYear)} EGP of food and non-alcoholic drink per household of ${HIECS.householdSize}, a national figure; <a href="${esc(HIECS.urlFood)}" target="_blank" rel="noopener">food</a>, <a href="${esc(HIECS.urlSize)}" target="_blank" rel="noopener">household size</a>). Moved to ${esc(String(d.year))} on the game's wage index, the one the staff wages use: ${n0(d.spendPerHead)} EGP. It is <strong>modelled</strong> forward. The 2023/24 survey was not yet published. No Cairo or Alexandria split is sourced, so none is used.</p>
+      <p class="muted" style="margin:2px 0"><strong>Pool</strong> ${Math.round(POOL.share * 100)}% of that spend at most reaches supermarkets (${esc(POOL.basis)}; <a href="${esc(POOL.url)}" target="_blank" rel="noopener">source</a>). An upper bound, not a measured share.</p>
+      <p class="muted" style="margin:2px 0"><strong>Share this floor wins</strong> ${(d.capture * 100).toFixed(1)}%: its ${n0(d.capture > 0 ? d.competingSqm * d.capture / (1 - d.capture) : 0)} m² against ${n0(d.competingSqm)} m² of competing supermarket. ${esc(COMPETING.assumption)}. So a big floor in a thin district wins more of a small pool and sells little per m².</p>
+      <p class="muted" style="margin:2px 0"><strong>Result</strong> ${money(S, Math.round(d.demandYear / 12))} a month: ${n0(d.pop)} people × ${n0(d.spendPerHead)} × ${Math.round(POOL.share * 100)}% × ${(d.capture * 100).toFixed(1)}% ÷ 12.</p>`;
+}
+function capacityTapHtml(S, d) {
+  if (!d || !d.ok) return `<p class="muted" style="margin:2px 0"><strong>Capacity and walk-outs.</strong> Refused: with no demand figure for this district there is nothing to compare the floor's capacity against.</p>`;
+  return `<p class="muted" style="margin:2px 0"><strong>Capacity and walk-outs.</strong> At full staffing the floor can serve at most ${money(S, Math.round(d.capacityYear / 12))} a month, ${n0(d.capPerSqm / 12)} EGP a m² a month (${esc(CAPACITY.basis)}; <a href="${esc(CAPACITY.url)}" target="_blank" rel="noopener">source</a>), converted at the game's rate and moved with the wage index. It is a ceiling set by a Gulf grocer, so it is <strong>modelled</strong> here. ${d.walkOutMonthly > 0 ? `Demand is ${money(S, Math.round(d.demandYear / 12))} a month, so ${money(S, Math.round(d.walkOutMonthly))} a month walks out.` : `Demand is ${money(S, Math.round(d.demandYear / 12))} a month, under the ceiling, so nothing walks out at full staffing.`} Short staff cut what is sold, as the next line says.</p>`;
+}
+
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
-  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, wageBillMonthly: wages, tradingShare: cov.tradingShare });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: u.district, year: S.year, country: u.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare });
   const runMonthly = Math.round(run.afterWages);
   /* One row a role, not one row a person: the rota is the thing the player manages here, and twenty-four rows of names
      would bury the numbers. The names are still the real staff records the payroll reads. */
@@ -234,6 +258,7 @@ function supermarketRunBlock(S, u, biz) {
   return `<div style="padding:0 0 6px">
     <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
+    ${demandFaceHtml(S, run.econ)}
     ${next}
     ${refusedShort > 0 ? `<p class="muted" style="margin:2px 0">${refusedShort} butcher post${refusedShort === 1 ? ' stays' : 's stay'} empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>` : ''}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
@@ -245,6 +270,9 @@ function supermarketRunBlock(S, u, biz) {
       <p class="muted" style="margin:2px 0"><strong>Utilities</strong> no sourced figure for an Egyptian supermarket's power and water bill, so none is charged or shown. The sourced ${(SUPERMARKET_TRADING.preRentOperatingMargin * 100).toFixed(2)}% operating margin is an operator's margin after its running costs, which I take to include utilities; the source does not itemise them.</p>
       <p class="muted" style="margin:2px 0"><strong>Spoilage</strong> is its own line below where a figure is sourced; where it is not, it is refused there by name.</p>
       <p class="muted" style="margin:2px 0">Wages sit inside that operating margin (the operator's adjusted EBITDA is after wages), so they are shown, not charged twice; only wages above the margin come off your profit.</p>
+      ${demandTapHtml(S, run.econ.demand)}
+      ${capacityTapHtml(S, run.econ.demand)}
+      <p class="muted" style="margin:2px 0"><strong>Bigger floor.</strong> You can take a vacant neighbouring supermarket floor in the same building (above, if one is free). Building a new floor onto a finished building has no sourced cost, so it is refused.</p>
       <p class="muted" style="margin:2px 0"><strong>Short staff.</strong> A shift is one person per post. A till with no cashier is shut. A department with half its people trades half the day. Takings follow the average of the share of departments staffed and the share of tills open, now ${Math.round(cov.tradingShare * 100)}%, and the margin is cut by that share.</p>
     </details>
     ${onlineBlock(S, u, biz)}
@@ -451,12 +479,12 @@ export function renderDevelopSubtabHtml(S) {
     const letUnitsLeft = group.filter(u => u.kind === 'supermarket' && !u.businessId);
     const runMonthly = runUnits.reduce((n, u) => {
       const c = supermarketCoverage(u.business);
-      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: u.district, year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
       return n + Math.round(r.afterWages);
     }, 0);
     const runWageExcess = runUnits.reduce((n, u) => {
       const c = supermarketCoverage(u.business);
-      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: u.district, year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
       return n + Math.round(r.wageExcess);
     }, 0);
     const runWages = runUnits.reduce((n, u) => n + totalStaffWages(u.business), 0);
@@ -465,6 +493,7 @@ export function renderDevelopSubtabHtml(S) {
     const superEcon = supermarkets ? supermarketEconomics({
       rentMonthly: allRent,
       floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0),
+      district: group[0].district, year: S.year, country: group[0].country || S.country,
       wageBillMonthly: 0,
       buildCost: allIn
     }) : null;
@@ -477,7 +506,7 @@ export function renderDevelopSubtabHtml(S) {
       ${runUnits.length ? `<p style="margin:0 0 4px"><span style="white-space:nowrap"><strong>Run ${runUnits.length === 1 ? 'floor ' + esc(runUnits[0].number) : 'the ' + runUnits.length + ' you staff'}</strong> ${money(S, runMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Let ${runUnits.length === 1 ? 'it' : 'them'}</strong> ${money(S, runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</span></p>
       <p class="muted" style="margin:0 0 4px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>
       <p class="muted" style="margin:0 0 8px">${esc(runUnits.map(u => gearLine(u.business)).filter(Boolean).join(' · '))}</p>`
-      : superEcon ? `<p style="margin:0 0 8px"><span style="white-space:nowrap"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Run it</strong> ${money(S, superEcon.tradingMonthly)} a month</span></p>` : ''}
+      : superEcon ? `<p style="margin:0 0 8px"><span style="white-space:nowrap"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Run it</strong> ${superEcon.demandRefusal ? 'no figure: no census population' : money(S, superEcon.tradingMonthly) + ' a month'}</span></p>` : ''}
       ${realized}
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
@@ -492,12 +521,12 @@ export function renderDevelopSubtabHtml(S) {
         <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>
       </details>
       ${superEcon ? `<details class="why" style="margin-top:6px"><summary>Run it yourself, or let it: the working</summary>
-        <p>If he ran all ${group.length} floors: turnover ${money(S, superEcon.turnoverMonthly)} a month, ${money(S, superEcon.turnoverYear)} a year. Rent is ${superEcon.occupancyRatio * 100 > 0 ? (superEcon.occupancyRatio * 100).toFixed(2) : '0'}% of that, which is the rent the whole building would earn and the rent he gives up by running it.</p>
+        ${superEcon.demandRefusal ? `<p>${esc(superEcon.demandRefusal)} Running it has no figure, so only letting is shown.</p>` : `<p>If he ran all ${group.length} floors: the district can give them ${money(S, superEcon.turnoverMonthly)} a month of takings, ${money(S, superEcon.turnoverYear)} a year. That is people near the floor times food spend per head times the supermarket pool times the share the floor wins, and it does not depend on the rent; the tap on the floor you run shows each step. The rent he gives up by running it is ${money(S, superEcon.lettingMonthly)} a month.</p>`}
         <p>Before rent it makes ${money(S, superEcon.preRentOperatingYear)} a year at a ${(superEcon.preRentOperatingMargin * 100).toFixed(2)}% operating margin. Wages are already inside that margin, not on top of it.</p>
         <p>Running all ${group.length}: ${money(S, superEcon.tradingYear)} a year${superEcon.tradingReturn != null ? `, a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting all ${group.length}: ${money(S, superEcon.lettingYear)} a year${superEcon.lettingReturn != null ? `, a ${(superEcon.lettingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Both figures are the whole building, so they compare like with like.</p>
-        <p class="muted">${esc(superEcon.label)}.</p>
+        <p class="muted">Operating margin: ${esc(SUPERMARKET_TRADING.source)}, a Gulf premium grocer; no Egyptian supermarket margin is sourced.</p>
         ${runUnits.length ? `<p>What you actually run, ${runUnits.length} floor${runUnits.length === 1 ? '' : 's'}: ${money(S, runMonthly)} a month after wages. Wages ${money(S, runWages)} a month, ${(runWages / Math.max(1, supermarketRunMonthly({ rentMonthly: runRentGivenUp, floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0), wageBillMonthly: runWages, tradingShare: 1 }).econ.turnoverMonthly) * 100).toFixed(1)}% of what the floor sells, so the rota fits inside the 20.05% pre-rent margin, against the ${money(S, runRentGivenUp)} a month the same floor${runUnits.length === 1 ? '' : 's'} would let for${runWageExcess > 0 ? `, and ${money(S, runWageExcess)} a month of wages is more than the whole margin on what they trade, so it comes off the profit above` : ', and the wage bill sits inside the margin, so it is not taken off twice'}.</p>` : ''}
-        <p class="muted">Every figure here is a projection from the rent this floor would earn and those two ratios. Nobody has measured this shop, so treat it as the working, not as a forecast.</p>
+        <p class="muted">Population is projected from the 2017 census, which is modelled. The share the floor wins rests on an assumed competing floor area. Nobody has measured this shop, so treat it as the working, not as a forecast.</p>
       </details>` : ''}
       <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
         ${supermarkets && allIn > 0 ? `<p>All in it cost ${money(S, allIn)} (${money(S, landCost)} land + ${money(S, buildCost)} build). Let in full it brings ${money(S, annualRent)} a year, ${yieldPct != null ? `a ${yieldPct.toFixed(1)}% yield on that cost, on ${esc(String(S.year))} rent` : 'and the yield cannot be worked out from these figures'}. ${saleTotal / Math.max(1, allIn) - 1 > 0.4 ? 'It is a rent asset here: what it earns is the rent, and the sale side is refused above.' : "It is an income asset: the sale price is the district's new-build price and does not carry the fit-out, so selling it soon after building it returns less than it cost."}</p>` : ''}
