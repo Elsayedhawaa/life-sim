@@ -390,7 +390,7 @@ function briefCard(S, biz) {
     const have = staff.filter(e => e.role === role).length;
     const want = brief.headcount[role] || 0;
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>${esc(SITE_ROLE_LABELS[role] || role)} <span class="muted">· ${have} of ${want || '—'} on the books</span></span>
+      <span>${esc(SITE_ROLE_LABELS[role] || role)} <span class="muted">· ${want ? `${have} of ${want} on the books` : `${have} on the books, no brief set`}</span></span>
       <input type="number" min="0" step="1" value="${want}" id="cc-brief-${esc(role)}-${esc(biz.id)}" style="width:70px" aria-label="How many ${esc(SITE_ROLE_LABELS[role] || role)} the manager should keep">
     </div>`;
   }).join('');
@@ -426,7 +426,11 @@ function peopleCard(S, biz) {
     </div>`;
   }).join('');
   const openings = SITE_ROLES.map(role => {
-    const have = staff.filter(e => e.role === role).length;
+    const inRole = staff.filter(e => e.role === role);
+    const have = inRole.length;
+    /* v498 — the books read in hours, not heads: two people at 30 hours are not one full post, and 40 is only the
+       default for a person who has no rota of their own. */
+    const hours = inRole.reduce((n, e) => n + (Number(e.hoursPerWeek) || 40), 0);
     const list = pool[role] || [];
     const applicants = list.length
       ? list.slice(0, 3).map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0">
@@ -435,7 +439,7 @@ function peopleCard(S, biz) {
         </div>`).join('')
       : '<p class="muted">Nobody applied for this job this month.</p>';
     return `<div style="margin-bottom:12px">
-      <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(SITE_ROLE_LABELS[role])}</strong><span class="muted">${have} on the books${have ? ` · ${have * 40} hours a week` : ''}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(SITE_ROLE_LABELS[role])}</strong><span class="muted">${have ? `${have} on the books · ${hours} hours a week` : 'nobody on the books'}</span></div>
       <p class="muted">${list.length} applicant${list.length === 1 ? '' : 's'} this month.</p>
       ${applicants}
       ${why('What the job is', `<p>${esc(SITE_ROLE_DUTIES[role] || '')}</p>`)}

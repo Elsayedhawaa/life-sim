@@ -885,7 +885,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     ${r?r.code==="capacity"?"":`<p class="muted">${j(r.msg)}</p>`:`<button class="btn btn-sm btn-primary" data-action="cc-crew-form" data-biz="${j(a.id)}">Form a crew</button>`}
     ${za("What a crew is",`<p>Each crew is ${dn.technician} site engineer and ${dn.worker} workers, and needs one working set of tools and one machine. One supervising engineer covers ${ff} crews.</p>`)}
   </div>`}function WW(e,a){let t=_f(e,a),o=a.staff||[],r=No.map(i=>{let l=o.filter(s=>s.role===i).length,c=t.headcount[i]||0;return`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>${j($t[i]||i)} <span class="muted">\xB7 ${l} of ${c||"\u2014"} on the books</span></span>
+      <span>${j($t[i]||i)} <span class="muted">\xB7 ${c?`${l} of ${c} on the books`:`${l} on the books, no brief set`}</span></span>
       <input type="number" min="0" step="1" value="${c}" id="cc-brief-${j(i)}-${j(a.id)}" style="width:70px" aria-label="How many ${j($t[i]||i)} the manager should keep">
     </div>`}).join(""),n=(t.exceptions||[]).map(i=>`<p class="muted" style="margin:2px 0">${j(i.text)}</p>`).join("");return`<div class="card" id="cc-brief">
     <h3>Staffing brief</h3>
@@ -907,13 +907,13 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
       <p class="muted">${j($t[i.role]||i.role)} \xB7 ${j(String(Number(i.hoursPerWeek)||40))} hours a week \xB7 ${j(qh(i.skill))}, ${j(Gu(i.morale))}</p>
       <button class="btn btn-sm" data-action="cc-fire" data-biz="${j(a.id)}" data-employee="${j(i.id)}">Let go</button>
       ${l?za("What they have done here",`<p>${j(l)}</p>`):""}
-    </div>`}).join(""),n=No.map(i=>{let l=t.filter(d=>d.role===i).length,c=o[i]||[],s=c.length?c.slice(0,3).map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0">
-          <span class="muted">${j(d.name)} \xB7 skill ${Math.round(Number(d.skill)||0)} \xB7 ${j(fe(e,a,d.wageLocal))}/mo</span>
-          <button class="btn btn-sm" data-action="cc-hire-applicant" data-biz="${j(a.id)}" data-role="${j(i)}" data-applicant="${j(d.id)}">Hire</button>
+    </div>`}).join(""),n=No.map(i=>{let l=t.filter(y=>y.role===i),c=l.length,s=l.reduce((y,f)=>y+(Number(f.hoursPerWeek)||40),0),d=o[i]||[],u=d.length?d.slice(0,3).map(y=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0">
+          <span class="muted">${j(y.name)} \xB7 skill ${Math.round(Number(y.skill)||0)} \xB7 ${j(fe(e,a,y.wageLocal))}/mo</span>
+          <button class="btn btn-sm" data-action="cc-hire-applicant" data-biz="${j(a.id)}" data-role="${j(i)}" data-applicant="${j(y.id)}">Hire</button>
         </div>`).join(""):'<p class="muted">Nobody applied for this job this month.</p>';return`<div style="margin-bottom:12px">
-      <div style="display:flex;justify-content:space-between;gap:8px"><strong>${j($t[i])}</strong><span class="muted">${l} on the books${l?` \xB7 ${l*40} hours a week`:""}</span></div>
-      <p class="muted">${c.length} applicant${c.length===1?"":"s"} this month.</p>
-      ${s}
+      <div style="display:flex;justify-content:space-between;gap:8px"><strong>${j($t[i])}</strong><span class="muted">${c?`${c} on the books \xB7 ${s} hours a week`:"nobody on the books"}</span></div>
+      <p class="muted">${d.length} applicant${d.length===1?"":"s"} this month.</p>
+      ${u}
       ${za("What the job is",`<p>${j(Tx[i]||"")}</p>`)}
     </div>`}).join("");return`<div class="card">
     <h3>People</h3>
