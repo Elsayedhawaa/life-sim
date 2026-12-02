@@ -311,7 +311,7 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
-import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject } from './systems/propertyDev.js';
+import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject, landOffers, BUILD_KINDS } from './systems/propertyDev.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
@@ -2126,6 +2126,27 @@ if (typeof document !== 'undefined') {
     if (action === 'dev-rename-project') {
       const name = document.getElementById('dev-name-' + btn.dataset.id)?.value || '';
       handleActionResult(renameProject(S, btn.dataset.id, name));
+      return;
+    }
+    /* v498 the construction company's own land path: buy a plot at the market price, then choose what goes on it. */
+    if (action === 'cc-buy-land') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      const city = S.city || (S.country === 'egy' ? 'Alexandria' : null);
+      const market = getMarket(S.country, S.year, city);
+      const offer = landOffers(S, market).find(o => o.id === btn.dataset.offer);
+      if (!offer) { showToast('That plot is no longer on offer.'); return; }
+      const bought = buyPlot(S, { country: S.country, era: S.year, city, sizeSqm: offer.sizeSqm, floors: offer.floors });
+      handleActionResult(bought);
+      return;
+    }
+    if (action === 'cc-build') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      const kind = btn.dataset.kind;
+      const crew = (biz.construction?.crews || []).find(x => !x.projectId && !x.incomplete);
+      const res = startProject(S, btn.dataset.plot, { unitTypeId: (BUILD_KINDS.find(k => k.id === kind) || {}).unitTypeId || 'apartment', buildKind: kind, builder: { companyId: biz.id, crewId: crew ? crew.id : null } });
+      handleActionResult(res);
       return;
     }
     if (action === 'dev-start') {

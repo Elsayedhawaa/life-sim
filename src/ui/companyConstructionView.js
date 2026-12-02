@@ -17,6 +17,8 @@ import {
   ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
+import { landOffers, BUILD_KINDS, buildKindCostPerSqm, commercialValuesFor, ensurePropertyDev } from '../systems/propertyDev.js';
+import { getMarket } from '../data/propertyMarket.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -497,6 +499,56 @@ function logCard(S, biz) {
   </div>`;
 }
 
+/* v498 LAND AND BUILDS. He opened his construction company and found only bidding, so the direct path lives here now:
+   land on offer at the market's own price, a kind of building to choose, and a build that runs on his crews. Tenders
+   stay as the second path, not the only one. One line per figure; the reasoning is behind the tap. */
+function landCard(S, biz) {
+  const c = ensureConstruction(S, biz);
+  const dev = ensurePropertyDev(S);
+  const city = S.city || (S.country === 'egy' ? 'Alexandria' : null);
+  const market = getMarket(S.country, S.year, city);
+  const offers = landOffers(S, market);
+  const myPlots = (dev.plots || []).filter(p => !(dev.projects || []).some(x => x.plotId === p.id && !x.done));
+  const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done);
+  const held = (dev.plots || []).filter(p => !myPlots.includes(p) && !(dev.projects || []).some(x => x.plotId === p.id));
+
+  const offerRows = offers.map(o => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
+      <span>${esc(String(o.sizeSqm))} m² · ${esc(String(o.floors))} floors · ${esc(String(o.buildable.toLocaleString('en-US')))} m² buildable · ${esc(money(S, biz, o.perSqm))}/m² estimate</span>
+      <span style="white-space:nowrap"><strong class="mono">${esc(money(S, biz, o.price))}</strong> <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-offer="${esc(o.id)}">Buy</button></span>
+    </div>`).join('');
+
+  const plotRows = myPlots.map(p => {
+    const kinds = BUILD_KINDS.map(k => {
+      const per = buildKindCostPerSqm(market, k.id);
+      if (per == null) return '';
+      if (k.value === 'commercial' && !commercialValuesFor(market, k.id)) {
+        return `<span class="muted">${esc(k.label)}: no sourced ${k.id === 'offices' ? 'office' : 'shop'} sale and rent for ${esc(city || 'this city')} yet, so this build refuses rather than borrow the residential figures.</span>`;
+      }
+      const total = per * p.sizeSqm * p.floors;
+      return `<button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">${esc(k.label)}${k.estimate ? ' (retail rate)' : ''} · ${esc(money(S, biz, total))}</button>`;
+    }).filter(Boolean).join(' ');
+    return `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA">
+      <div><strong>${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors</strong> · bought ${esc(monthName(p.boughtMonth))} ${esc(String(p.boughtYear))}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${kinds || '<span class="muted">No sourced build cost for this city, so no build can be priced.</span>'}</div>
+    </div>`;
+  }).join('');
+
+  const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>`).join('');
+
+  const body = offers.length
+    ? offerRows
+    : `<p class="muted">No sourced land price for ${esc(city || 'this city')} in ${esc(String(S.year))}, so no plot can be priced here.</p>`;
+
+  return `<div class="card" id="cc-land">
+    <h3>Land and builds</h3>
+    ${runningRows}
+    ${plotRows}
+    <div style="margin-top:6px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND ON OFFER</div>
+    ${body}
+    ${why('Where these prices come from', `<p>The land figure per buildable sqm is an ESTIMATE, not a sourced listing: 5,000 in Alexandria and 25,000 in New Cairo are placeholders until the reviewer's district sheet lands, and the card labels them as estimates so they are not mistaken for measured prices.</p><p>Land is priced per buildable sqm (${esc(city || '')} ${esc(String(S.year))}), and a plot costs its footprint times its floors at that price. Build costs are the city's construction figure per sqm; offices and shops use the city's commercial figure, never the residential one. A finished building hands its units to Real Estate, where you rent or sell them.</p><p>A mall is priced as retail area across its floors at the city's shop rate, and its food court at the same retail rate. The retail rate is sourced; the food and entertainment floor is an estimate until a real Egyptian mall figure lands, and the card says so on the button.</p>`)}
+  </div>`;
+}
+
 /* The company card's Site tab, in reading order: the next move, the money, work, tenders, crews, people, gear, suppliers, base, log. */
 export function renderSiteTabHtml(S, biz) {
   if (!biz) return '';
@@ -508,6 +560,7 @@ export function renderSiteTabHtml(S, biz) {
     ${projectionCard(S, biz)}
     ${exitCard(S, biz)}
     ${workCard(S, biz)}
+    ${landCard(S, biz)}
     ${tenderCard(S, biz)}
     ${crewCard(S, biz)}
     ${peopleCard(S, biz)}
