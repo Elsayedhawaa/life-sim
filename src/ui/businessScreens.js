@@ -36,6 +36,16 @@ function runwayMonths(S, biz) {
   return `${rw.months} mo`;
 }
 
+/* A BUSINESS IS EVERY UNIT IT RUNS. Its row, its headline and its totals are the parent record plus every branch record, added
+   once each with businessLastMonthNet. A branch never appears in the portfolio total on its own, so nothing is counted twice
+   and nothing is left out. */
+export function businessTotals(S, biz) {
+  const recs = [biz, ...listBranches(S, biz)];
+  const settled = recs.map(r => businessLastMonthNet(S, r)).filter(x => x.hasPL);
+  const sum = k => settled.reduce((n, x) => n + (Number(x[k]) || 0), 0);
+  return { hasPL: settled.length > 0, net: sum('net'), revenue: sum('revenue'), costs: sum('costs'), tax: sum('tax') };
+}
+
 /* Customers from the engine's own sold units last month. */
 function customersOf(pl) {
   if (!Array.isArray(pl?.items)) return null;
@@ -46,7 +56,7 @@ function customersOf(pl) {
 /* ---------------------------------------------------------------- 1. businesses */
 export function renderBusinessesScreen(S, portfolio, unmanaged = null) {
   const rows = portfolio.map(biz => {
-    const net = businessLastMonthNet(S, biz);
+    const net = businessTotals(S, biz);
     const left = runwayMonths(S, biz);
     const word = (unmanaged && unmanaged.has(biz.id)) ? 'Unmanaged' : businessStatusWord(S, biz);
     return `<button class="biz-row" data-action="biz-open" data-biz="${esc(biz.id)}">
@@ -56,8 +66,8 @@ export function renderBusinessesScreen(S, portfolio, unmanaged = null) {
   }).join('');
   /* The total is the sum of the rows above it and nothing else: same function per row, added once. A branch is part of its
      parent business, not a row here, so it is not added a second time. */
-  const settled = portfolio.filter(b => businessLastMonthNet(S, b).hasPL);
-  const totalNet = settled.reduce((n, b) => n + businessLastMonthNet(S, b).net, 0);
+  const settled = portfolio.filter(b => businessTotals(S, b).hasPL);
+  const totalNet = settled.reduce((n, b) => n + businessTotals(S, b).net, 0);
   const total = settled.length
     ? `<div class="biz-total"><small>Last month, all together</small><strong class="${totalNet < 0 ? 'text-bad' : 'text-good'}">${signed(S, totalNet)}</strong></div>`
     : '';
@@ -83,16 +93,17 @@ function sparkline(S, biz) {
 }
 
 function overviewTab(S, biz) {
-  const net = businessLastMonthNet(S, biz);
-  const pl = biz.lastPL || null;
+  const t = businessTotals(S, biz);
   const rw = businessRunway(S, biz);
-  /* Profit is the headline above; it is not printed a second time here. */
-  const cust = customersOf(pl);
+  /* Takings minus costs minus tax is the headline profit, to the pound: the tax step is on the screen, not hidden between them.
+     Profit itself is not printed a second time. */
+  const cust = [biz, ...listBranches(S, biz)].reduce((n, r) => n + (customersOf(r.lastPL) || 0), 0);
   const figures = [
-    ['Takings', pl ? money(S, pl.revenue) : '—'],
-    ['Costs', pl ? money(S, pl.costs) : '—'],
+    ['Takings', t.hasPL ? money(S, t.revenue) : '—'],
+    ['Costs', t.hasPL ? money(S, t.costs) : '—'],
+    ['Tax', t.hasPL ? money(S, t.tax) : '—'],
     ['Cash', money(S, rw.equity)],
-    ['Customers', cust === null ? '—' : cust.toLocaleString()],
+    ['Customers', cust ? cust.toLocaleString() : '—'],
   ];
   return `<div class="biz-figs">${figures.map(([k, v]) => `<div class="biz-fig"><small>${esc(k)}</small><strong>${v}</strong></div>`).join('')}</div>
     ${sparkline(S, biz)}`;
@@ -100,6 +111,12 @@ function overviewTab(S, biz) {
 
 function branchesTab(S, biz, uiState) {
   const branches = listBranches(S, biz);
+  const home = businessLastMonthNet(S, biz);
+  const homeCust = customersOf(biz.lastPL);
+  const homeRow = `<button class="biz-row" data-action="biz-open" data-biz="${esc(biz.id)}">
+      <span class="biz-row-main"><span class="biz-row-title biz-row-title-wrap">${esc(biz.premises?.kind === 'home' ? 'Home' : (biz.city || 'Main'))}</span><span class="biz-tag">${esc(businessStatusWord(S, biz))}</span></span>
+      <span class="biz-row-figs"><small>${homeCust === null ? '—' : `${homeCust.toLocaleString()} customers`}</small><small class="${(home.net || 0) < 0 ? 'text-bad' : 'text-good'}">profit ${home.hasPL ? signed(S, home.net) : '—'}</small></span>
+    </button>`;
   const rows = branches.map(br => {
     const net = businessLastMonthNet(S, br);
     const cust = customersOf(br.lastPL);
@@ -113,7 +130,7 @@ function branchesTab(S, biz, uiState) {
   const cities = uiState && uiState.bizAddBranch
     ? `<div class="biz-picks">${(getCountry(biz.country || S.country).cities || []).map(c => `<button class="btn btn-sm" data-action="biz-branch-open" data-biz="${esc(biz.id)}" data-city="${esc(c)}" data-branch-type="shop">${esc(c)} · ${money(S, branchSetupCost(S, biz, c)?.setupCost ?? 0)}</button>`).join('')}</div>`
     : '';
-  return `${rows || '<p class="muted">No branches</p>'}${cities}`;
+  return `${homeRow}${rows}${cities}`;
 }
 
 function staffTab(S, biz) {
@@ -148,7 +165,7 @@ function productsTab(S, biz) {
 }
 
 export function renderBusinessHomeScreen(S, biz, tab = 'overview', uiState = null) {
-  const net = businessLastMonthNet(S, biz);
+  const net = businessTotals(S, biz);
   const pl = biz.lastPL || null;
   const monthLabel = pl ? `${MONTHS[(pl.month || 1) - 1]} ${pl.year}` : '';
   const body = tab === 'branches' ? branchesTab(S, biz, uiState)
