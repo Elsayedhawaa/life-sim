@@ -334,7 +334,7 @@ function supermarketRunBlock(S, u, biz) {
     ${demandFaceHtml(S, run.econ)}
     ${next}
     ${holdBackHtml(S, u, biz)}
-    ${refusedShort > 0 ? `<p class="muted" style="margin:2px 0">${refusedShort} butcher post${refusedShort === 1 ? ' stays' : 's stay'} empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>` : ''}
+    ${refusedShort > 0 && !/Cannot be filled/.test(holdBackHtml(S, u, biz)) ? `<p class="muted" style="margin:2px 0">${refusedShort} butcher post${refusedShort === 1 ? ' stays' : 's stay'} empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>` : ''}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
     <details class="why" data-panel="dev-runcost-${esc(u.id)}"><summary class="muted">What the run costs and how short staff cuts sales</summary>
