@@ -20,6 +20,7 @@ import {
 } from '../systems/companyConstruction.js';
 import { BUILD_KINDS, buildKindBlocker, buildKindCost, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, siteMargin } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
+import { moraleWord, skillWord } from '../systems/businessRoles.js';
 import { getMarket, saleForDistrict } from '../data/propertyMarket.js';
 
 function esc(str) {
@@ -419,7 +420,7 @@ function peopleCard(S, biz) {
     const hist = (e.history || []).slice(0, 3).map(h => `${monthName(h.month)} ${h.year}: ${h.text}`).join(' · ');
     return `<div style="margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(e.name)}</strong><span class="muted">${esc(money(S, biz, e.wageLocal))}/mo</span></div>
-      <p class="muted">${esc(SITE_ROLE_LABELS[e.role] || e.role)} · skill ${Math.round(Number(e.skill) || 0)} · morale ${Math.round(Number(e.morale) || 0)}</p>
+      <p class="muted">${esc(SITE_ROLE_LABELS[e.role] || e.role)} · ${esc(String(Number(e.hoursPerWeek) || 40))} hours a week · ${esc(skillWord(e.skill))}, ${esc(moraleWord(e.morale))}</p>
       <button class="btn btn-sm" data-action="cc-fire" data-biz="${esc(biz.id)}" data-employee="${esc(e.id)}">Let go</button>
       ${hist ? why('What they have done here', `<p>${esc(hist)}</p>`) : ''}
     </div>`;
@@ -434,7 +435,7 @@ function peopleCard(S, biz) {
         </div>`).join('')
       : '<p class="muted">Nobody applied for this job this month.</p>';
     return `<div style="margin-bottom:12px">
-      <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(SITE_ROLE_LABELS[role])}</strong><span class="muted">${have} on the books</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(SITE_ROLE_LABELS[role])}</strong><span class="muted">${have} on the books${have ? ` · ${have * 40} hours a week` : ''}</span></div>
       <p class="muted">${list.length} applicant${list.length === 1 ? '' : 's'} this month.</p>
       ${applicants}
       ${why('What the job is', `<p>${esc(SITE_ROLE_DUTIES[role] || '')}</p>`)}
@@ -602,7 +603,7 @@ function landCard(S, biz) {
     const lines = [];
     const blockedLines = [];
     const kinds = BUILD_KINDS.map(k => {
-      const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year, p.landPerSqm);
+      const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year, p.landPerSqm, p.city || p.cityId || S.city);
       if (blocker) { blockedLines.push({ label: rowLabel(k), text: blocker }); return ''; }
       const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
       const total = build + (Number(p.landCost) || 0);
@@ -613,15 +614,12 @@ function landCard(S, biz) {
       const sm = siteMargin(p, getMarket(S.country || 'egy', S.year, p.cityId || p.city || S.city), p.floors, k.id);
       const costRow = buildKindCost(district, k.id, S.country || 'egy', S.year);
       const marginCell = sm.marginPct == null ? `<span class="muted">no margin</span>` : `<strong>${sm.marginPct}%</strong>`;
-      const bandNote = sm.marginPct == null ? ''
-        : sm.marginPct > 40
-          ? ` Above the framework's own ordinary-street cases (14.4% on a cheap build and 15.7% on a mid build in New Cairo), because the land here is an asking price with a thin listing count: read it as an upper bound, not a target.`
-          : sm.marginPct < 0
-            ? ` Below zero, so this kind loses money on this plot at its own land price: the framework's own cases put a losing build at -19% in Smouha and -173% in Miami, and nothing here is offered as a bargain.`
-            : '';
+      const bandNote = sm.marginPct != null && sm.marginPct > 40
+        ? ` Above the framework's own ordinary-street cases (14.4% on a cheap build and 15.7% on a mid build in New Cairo), because the land here is an asking price with a thin listing count: read it as an upper bound, not a target.`
+        : '';
       const arithmetic = sm.marginPct == null
-        ? `<p class="muted">No margin is shown because ${esc(sm.reason)} for ${esc(district || p.city || 'this city')}. The figures here are this plot's own, and the missing piece is named rather than filled with a figure from another base.</p>`
-        : `<p class="muted">${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row. Land ${esc(money(S, biz, sm.landPerPlotSqm))} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, over ${sm.floors} floors that is ${esc(money(S, biz, sm.landPerBuildable))} a buildable m². Build ${esc(money(S, biz, sm.buildPerSqm))} a m². Sale ${esc(money(S, biz, sm.salePerSqm))} a m², ${esc(sm.saleLabel)}. Soft costs ${esc(money(S, biz, sm.soft))} and finance ${esc(money(S, biz, sm.finance))} a m² come off on top, on the framework's assumptions: soft costs are 8% of revenue, finance is 22% a year over 30 months on land plus 60% of build.${bandNote}</p>`;
+        ? `<p class="muted">No margin is shown because ${esc(sm.reason)}${sm.base === 'district' ? '' : ` for ${esc(p.city || S.city || 'this city')}`}. The figures here are this plot's own, and the missing piece is named rather than filled with a figure from another base.</p>`
+        : `<p class="muted">${sm.marginPct}% on the ${sm.base === 'district' ? 'district' : 'city'} row. Land ${esc(money(S, biz, sm.landPerPlotSqm))} a plot m²${sm.landFromRecord ? ' (what this plot was bought at)' : ''}, over ${sm.floors} floors that is ${esc(money(S, biz, sm.landPerBuildable))} a buildable m². Build ${esc(money(S, biz, sm.buildPerSqm))} a m². Sale ${esc(money(S, biz, sm.salePerSqm))} a m², ${sm.base === 'district' ? "the district's own published street asks" : 'the city new-build index'}. Soft costs ${esc(money(S, biz, sm.soft))} and finance ${esc(money(S, biz, sm.finance))} a m² come off on top, on the framework's assumptions: soft costs are 8% of revenue, finance is 22% a year over 30 months on land plus 60% of build.${bandNote}</p>`;
       const components = costRow && costRow.components
         ? `<p class="muted">${costRow.components.map(c => `${esc(c.name)}: ${c.low.toLocaleString('en-US')}-${c.high.toLocaleString('en-US')} EGP/m² (${esc(c.source)}, ${esc(c.date)})`).join(' · ')}. Both scaled to ${esc(String(S.year))} money.</p>`
         : '';
