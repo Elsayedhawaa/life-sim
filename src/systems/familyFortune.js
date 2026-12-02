@@ -149,7 +149,7 @@ function ownSum(f) { return Math.round(((f.own.outside || 0) + (f.own.parents ||
    net worth is a dynasty anchor while the parents' recorded savings come from their own income, career and age. Taken
    at face value the two disagree and a 20 year old with no job ends up holding more than his father. One child's trust
    is therefore never more than a fifth of what his parents actually hold, so the ordering can never invert. */
-function parentsHoldLocal(S) {
+export function parentsHoldLocal(S) {
   const ids = [S.relations?.fatherId, S.relations?.motherId].filter(Boolean);
   return ids.reduce((t, id) => t + Math.max(0, Number(S.people?.[id]?.savingsLocal) || 0), 0);
 }
@@ -172,11 +172,13 @@ export function syncParentHoldings(S, f) {
   const held = Math.max(fund, floor);
   /* The People card reads the NPC's own savings (career.savingsLocal); the family record reads savingsLocal. Both are
      the same money, so both carry the fund's share and neither can drift below it. */
+  /* v496: what the parents hold follows the fund in both directions. It used to only ever rise, so a bad year that cut the
+     fund to a tenth left them holding the old figure and the family card contradicted its own estate. */
   const setHold = (p, v) => {
-    const val = Math.round(v);
-    p.savingsLocal = Math.max(Math.round(Number(p.savingsLocal) || 0), val);
+    const val = Math.max(0, Math.round(v));
+    p.savingsLocal = val;
     p.career = p.career || {};
-    p.career.savingsLocal = Math.max(Math.round(Number(p.career.savingsLocal) || 0), val);
+    p.career.savingsLocal = val;
   };
   if (dadAlive) setHold(dad, held * dadShare);
   if (momAlive) setHold(mom, held * (1 - dadShare));
