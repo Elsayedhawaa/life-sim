@@ -786,7 +786,7 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   land.buildProject = {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec,
     builtArea: q.builtArea, monthsLeft: q.months, totalMonths: q.months, monthlyDrawPlayer: q.monthly,
-    totalCostPlayer: q.total, paidPlayer: q.upfront, remainingDrawPlayer: q.total - q.upfront,
+    totalCostPlayer: q.total, remainingDrawPlayer: q.total - q.upfront,
     totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8
   };
   recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).`, 'milestone');
@@ -799,12 +799,15 @@ export function respecLandBuild(S, ownedLandId, spec) {
   const bp = land && land.buildProject;
   if (!bp) return { ok: false, msg: 'No build is under way on this plot.' };
   const old = landBuildQuote(S, ownedLandId, bp.spec || { typeId: bp.typeId === 'building' ? 'apartment_building' : 'detached_villa', floors: 2, coverage: 65 > 60 ? 60 : 60, finishId: bp.finishId });
-  const paid = Number(bp.paidPlayer) || Math.max(0, (bp.totalCostPlayer || 0) - (bp.remainingDrawPlayer || 0));
+  /* paid so far is the build's total less what the monthly draws have not yet taken, so it stays true as months pass; a build
+     from before the spec has no stored total, so it is its invested cost in the player's money */
+  const prevTotal = Number(bp.totalCostPlayer) || Math.round(convertCurrency(bp.totalInvestedNative || 0, land.country, S.country, S.year));
+  const paid = Math.max(0, prevTotal - (Number(bp.remainingDrawPlayer) || 0));
   const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specMoney(S, land), bp.progressPct || 0, paid);
   const q = r.quote;
   Object.assign(bp, {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec, builtArea: q.builtArea,
-    totalCostPlayer: q.total, paidPlayer: paid, remainingDrawPlayer: r.remaining, monthsLeft: r.monthsLeft,
+    totalCostPlayer: q.total, remainingDrawPlayer: r.remaining, monthsLeft: r.monthsLeft,
     totalMonths: Math.max(bp.totalMonths || 0, q.months), monthlyDrawPlayer: r.monthly,
     totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year))
   });
