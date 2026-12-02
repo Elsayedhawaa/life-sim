@@ -700,12 +700,12 @@ function landCard(S, biz) {
     const held = accountBalance(biz);
     const items = c.missed.map(x => `<p class="muted" style="margin:2px 0">${esc(MON[(x.month || 1) - 1])} ${esc(String(x.year))} instalment · <span class="mono">${esc(money(S, biz, x.cash))}</span></p>`).join('');
     return `<div data-suspended="${esc(p.id)}" style="margin:2px 0 6px">
-      <p style="margin:2px 0"><strong>Suspended.</strong> The company account cannot pay, so the site is stopped: ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} so far, ${esc(String(p.monthsLeft))} month${p.monthsLeft === 1 ? '' : 's'} of build still to run. To resume: <strong class="mono">${esc(money(S, biz, c.total))}</strong>, and the account holds ${esc(money(S, biz, held))}.</p>
+      <p class="muted" style="margin:2px 0"><strong>Suspended.</strong> The company account cannot pay, so the site is stopped: ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} so far, ${esc(String(p.monthsLeft))} month${p.monthsLeft === 1 ? '' : 's'} of build still to run. To resume: <strong class="mono">${esc(money(S, biz, c.total))}</strong>, and the account holds ${esc(money(S, biz, held))}.</p>
       <p class="muted" style="margin:2px 0">No further months are charged while it is suspended. Interest keeps accruing on what is already drawn: <strong class="mono">${esc(money(S, biz, c.accrued))}</strong> so far, an estimate. Nothing is taken from your own cash and nothing is lost.</p>
       <details class="why" data-panel="susp-${esc(p.id)}"><summary class="muted">What resuming takes, in order</summary>
         ${items || '<p class="muted">No instalment has fallen due yet.</p>'}
         <p class="muted" style="margin:2px 0">Interest accrued while suspended · <span class="mono">${esc(money(S, biz, c.accrued))}</span></p>
-        <p style="margin:2px 0"><strong>Total to resume</strong> · <span class="mono">${esc(money(S, biz, c.total))}</span>. Move that much in and the missed instalments are taken in this order, then the interest, and the build runs again. The delay is ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} so far.</p>
+        <p class="muted" style="margin:2px 0"><strong>Total to resume</strong> · <span class="mono">${esc(money(S, biz, c.total))}</span>. Move that much in and the missed instalments are taken in this order, then the interest, and the build runs again. The delay is ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} so far.</p>
       </details>
     </div>`;
   };
