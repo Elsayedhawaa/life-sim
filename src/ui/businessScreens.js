@@ -78,35 +78,25 @@ export function renderBusinessesScreen(S, portfolio, unmanaged = null) {
 /* ---------------------------------------------------------------- 2. a business */
 const TABS = [['overview', 'Overview'], ['branches', 'Branches'], ['staff', 'Staff'], ['products', 'Products']];
 
-/* Twelve settled months of profit, as a line. The only figure with no number printed beside it, because it is the shape of
-   the year, not a value to act on. */
-function sparkline(S, biz) {
-  const hist = (biz.history || []).slice(-12);
-  if (hist.length < 2) return '';
-  const nets = hist.map(h => Number(h.net) || 0);
-  const max = Math.max(...nets, 0), min = Math.min(...nets, 0);
-  const span = max - min || 1;
-  const w = 300, h = 44;
-  const pts = nets.map((n, i) => `${Math.round((i / (nets.length - 1)) * w)},${Math.round(h - ((n - min) / span) * h)}`).join(' ');
-  const zero = Math.round(h - ((0 - min) / span) * h);
-  return `<svg class="biz-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Profit, last ${nets.length} months"><line x1="0" y1="${zero}" x2="${w}" y2="${zero}" class="biz-spark-zero"/><polyline points="${pts}" class="biz-spark-line"/></svg>`;
-}
-
+/* Overview is a list, not a dashboard: the headline profit is above, and every line under it is a row you can tap. */
 function overviewTab(S, biz) {
   const t = businessTotals(S, biz);
   const rw = businessRunway(S, biz);
-  /* Takings minus costs minus tax is the headline profit, to the pound: the tax step is on the screen, not hidden between them.
-     Profit itself is not printed a second time. */
   const cust = [biz, ...listBranches(S, biz)].reduce((n, r) => n + (customersOf(r.lastPL) || 0), 0);
-  const figures = [
-    ['Takings', t.hasPL ? money(S, t.revenue) : '—'],
-    ['Costs', t.hasPL ? money(S, t.costs) : '—'],
-    ['Tax', t.hasPL ? money(S, t.tax) : '—'],
-    ['Cash', money(S, rw.equity)],
-    ['Customers', cust ? cust.toLocaleString() : '—'],
-  ];
-  return `<div class="biz-figs">${figures.map(([k, v]) => `<div class="biz-fig"><small>${esc(k)}</small><strong>${v}</strong></div>`).join('')}</div>
-    ${sparkline(S, biz)}`;
+  const row = (label, value, action, area = '') => {
+    const inner = `<span class="biz-row-main"><span class="biz-row-title">${esc(label)}</span></span>
+      <span class="biz-row-figs"><strong>${value}</strong></span>`;
+    return action
+      ? `<button class="biz-row biz-row-flat" data-action="${action}"${area ? ` data-area="${area}"` : ''}>${inner}<span class="biz-row-go" aria-hidden="true">›</span></button>`
+      : `<div class="biz-row biz-row-flat">${inner}</div>`;
+  };
+  return `<div class="biz-list">
+    ${row('Takings', t.hasPL ? money(S, t.revenue) : '—', 'biz-tab', 'products')}
+    ${row('Costs', t.hasPL ? money(S, t.costs) : '—')}
+    ${row('Tax', t.hasPL ? money(S, t.tax) : '—')}
+    ${row('Cash', money(S, rw.equity))}
+    ${row('Customers', cust ? cust.toLocaleString() : '—', 'biz-tab', 'branches')}
+  </div>`;
 }
 
 function branchesTab(S, biz, uiState) {
@@ -177,13 +167,13 @@ export function renderBusinessHomeScreen(S, biz, tab = 'overview', uiState = nul
   const primary = tab === 'branches' ? `<button class="btn btn-primary" data-action="biz-add-branch">Add branch</button>`
     : tab === 'staff' ? `<button class="btn btn-primary" data-action="biz-more" data-area="team">Hire manager</button>`
       : tab === 'products' ? `<button class="btn btn-primary" data-action="biz-more" data-area="products">Product list</button>`
-        : `<button class="btn btn-primary" data-action="biz-more" data-area="money">Costs</button>`;
+        : `<button class="btn btn-primary" data-action="biz-more" data-area="money">All figures</button>`;
   return `<div class="biz-home">
     <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ Businesses</button><h3>${esc(biz.name)}</h3></div>
     <div class="biz-headline"><small>Profit${monthLabel ? `, ${esc(monthLabel)}` : ''}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></div>
     <nav class="biz-tabs" aria-label="Business">${TABS.map(([id, label]) => `<button class="${tab === id ? 'active' : ''}" aria-pressed="${tab === id}" data-action="biz-tab" data-area="${id}">${label}</button>`).join('')}</nav>
     ${body}
-    <div class="biz-actions">${primary}<button class="btn btn-sm" data-action="biz-more" data-area="money">More</button></div>
+    <div class="biz-actions">${primary}</div>
   </div>`;
 }
 

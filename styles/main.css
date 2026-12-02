@@ -3653,3 +3653,7 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-home{padding-bottom:96px}
 .biz-list{padding-bottom:96px}
 .biz-people{padding-bottom:4px}
+
+/* v535: a row that opens the next list says so; a row that is only a figure does not. */
+.biz-row-flat { text-align: left; width: 100%; }
+.biz-row-go { margin-left: 8px; color: var(--muted, #6b7280); font-size: 20px; line-height: 1; }
