@@ -849,7 +849,7 @@ ${d.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     ${r?r.code==="capacity"?"":`<p class="muted">${O(r.msg)}</p>`:`<button class="btn btn-sm btn-primary" data-action="cc-crew-form" data-biz="${O(a.id)}">Form a crew</button>`}
     ${Wa("What a crew is",`<p>Each crew is ${So.technician} site engineer and ${So.worker} workers, and needs one working set of tools and one machine. One supervising engineer covers ${K0} crews.</p>`)}
   </div>`}function eW(e,a){let t=S0(e,a),o=a.staff||[],r=po.map(i=>{let l=o.filter(s=>s.role===i).length,d=t.headcount[i]||0;return`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>${O(bt[i]||i)} \xB7 ${l} on the books${d?` of ${d}`:""}</span>
+      <span>${O(bt[i]||i)} <span class="muted">\xB7 ${l} of ${d||"\u2014"} on the books</span></span>
       <input type="number" min="0" step="1" value="${d}" id="cc-brief-${O(i)}-${O(a.id)}" style="width:70px" aria-label="How many ${O(bt[i]||i)} the manager should keep">
     </div>`}).join(""),n=(t.exceptions||[]).map(i=>`<p class="muted" style="margin:2px 0">${O(i.text)}</p>`).join("");return`<div class="card" id="cc-brief">
     <h3>Staffing brief</h3>
@@ -938,16 +938,19 @@ ${d.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
         <span class="muted" style="font-size:11px;line-height:1.25">${O(String(c.perPlotSqm))}/m\xB2 \xB7 ${O(String(c.listings||1))} listing${(c.listings||1)===1?"":"s"} \xB7 ${O(c.basis)} \xB7 ${O(String(c.date||"").replace("undated, live ","live "))}</span>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${O(a.id)}" data-district="${O(c.district)}" data-size="${O(String(c.sizeSqm))}" data-floors="${O(String(c.floors))}" data-per="${O(String(c.perPlotSqm))}">Buy</button>
       </div>
-    </div>`).join(""),l=r.map(c=>{let u=c.district||null,y=Ze(a),f=y+Math.round(Number(e.money.cash)||0),g=ml.map(b=>{let k=o7(u,b.id,c.floors,e.country||"egy",e.year);if(k)return`<div class="muted" style="font-size:12px">${O(b.label)}: ${O(k)}</div>`;let w=Rf(u,c.sizeSqm,c.floors,b.id,e.country||"egy",e.year),P=w+(Number(c.landCost)||0),R=P-y,C=R>0?sW(u,b.id,f,e.country||"egy",e.year):null,N=R>0?`<div class="muted" style="font-size:11px">The company holds ${O(ve(e,a,y))}, ${O(ve(e,a,R))} short. Move money in from your own cash.${C?` \xB7 ${O(C.text)}`:""}</div>`:`<div class="muted" style="font-size:11px">The company holds ${O(ve(e,a,y))} \xB7 fits</div>`;return`<div style="padding:3px 0">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <span class="muted" style="font-size:12px">${O(b.label)} \xB7 ${O(ve(e,a,P))} total</span>
-          <button class="btn btn-sm" data-action="cc-build" data-biz="${O(a.id)}" data-plot="${O(c.id)}" data-kind="${O(b.id)}">Build</button>
-        </div>
-        <div class="muted" style="font-size:11px">${O(ve(e,a,c.landCost))} land + ${O(ve(e,a,w))} build</div>
-        ${N}
-      </div>`}).join("");return`<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
+    </div>`).join(""),l=r.map(c=>{let u=c.district||null,y=Ze(a),f=y+Math.round(Number(e.money.cash)||0),g=[],b=ml.map(w=>{let P=o7(u,w.id,c.floors,e.country||"egy",e.year);if(P)return g.push({label:w.label,text:P}),`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
+          <span class="muted" style="font-size:12px">${O(w.label)}</span>
+          <span class="muted" style="font-size:11px">cannot be priced here</span>
+        </div>`;let R=Rf(u,c.sizeSqm,c.floors,w.id,e.country||"egy",e.year),C=R+(Number(c.landCost)||0),N=C-y,_=N>0?sW(u,w.id,f,e.country||"egy",e.year):null;return _&&g.push({label:w.label,text:_.text}),`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
+        <span style="font-size:12px">${O(w.label)} \xB7 <strong class="mono">${O(ve(e,a,C))}</strong></span>
+        <span style="display:flex;align-items:center;gap:8px">
+          <span class="muted" style="font-size:11px;white-space:nowrap">${N>0?`${O(ve(e,a,N))} short`:"fits"}</span>
+          <button class="btn btn-sm" data-action="cc-build" data-biz="${O(a.id)}" data-plot="${O(c.id)}" data-kind="${O(w.id)}">Build</button>
+        </span>
+      </div>
+      <div class="muted" style="font-size:11px">${O(ve(e,a,c.landCost))} land + ${O(ve(e,a,R))} build \xB7 company holds ${O(ve(e,a,y))}</div>`}).join(""),k=g.length?`<details class="why"><summary>Why some kinds cannot be built, and what would fit</summary>${g.map(w=>`<p class="muted"><strong>${O(w.label)}</strong>: ${O(w.text)}</p>`).join("")}</details>`:"";return`<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
       <div><strong>${O(u||c.city||"plot")} \xB7 ${O(String(c.sizeSqm))} m\xB2 \xB7 ${O(String(c.floors))} floors</strong> \xB7 paid ${O(ve(e,a,c.landCost))}</div>
-      <div style="margin-top:4px">${g}</div>
+      <div style="margin-top:4px">${b}${k}</div>
     </div>`}).join(""),d=n.map(c=>`<p class="muted">${O(c.name)} \xB7 ${O(String(c.monthsLeft))} months left \xB7 ${O(ve(e,a,c.buildCostTotal))}${c.stalled?` \xB7 <span class="text-bad">${O(c.stalled.reason||"stalled")}</span>`:""}</p>`).join(""),s=o.length?i:'<p class="muted">No sourced district land price in this country yet, so no plot can be priced here.</p>';return`<div class="card" id="cc-land">
     <h3>Land and builds</h3>
     ${d}

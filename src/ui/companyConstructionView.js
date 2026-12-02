@@ -389,7 +389,7 @@ function briefCard(S, biz) {
     const have = staff.filter(e => e.role === role).length;
     const want = brief.headcount[role] || 0;
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>${esc(SITE_ROLE_LABELS[role] || role)} · ${have} on the books${want ? ` of ${want}` : ''}</span>
+      <span>${esc(SITE_ROLE_LABELS[role] || role)} <span class="muted">· ${have} of ${want || '—'} on the books</span></span>
       <input type="number" min="0" step="1" value="${want}" id="cc-brief-${esc(role)}-${esc(biz.id)}" style="width:70px" aria-label="How many ${esc(SITE_ROLE_LABELS[role] || role)} the manager should keep">
     </div>`;
   }).join('');
@@ -579,33 +579,39 @@ function landCard(S, biz) {
 
   const plotRows = myPlots.map(p => {
     const district = p.district || null;
-    /* v498 THE FULL COMMITMENT. A build button used to quote the build alone, so a 600 m² five-floor block looked like
-       a number he could reach and then stopped at the account. Every kind now carries land plus build, says what the
-       account holds, and where a smaller plot and fewer floors would fit that money, says so in one line. */
+    /* v498 THE FULL COMMITMENT, ONE LINE A KIND. Land plus build is the number that matters, so it is on the row with a
+       short split under it and either "fits" or the shortfall. Every reason, every missing figure and the smaller plot
+       that would fit live in one tap at the foot of the card, not repeated on each row. */
     const held = accountBalance(biz);
     const funds = held + Math.round(Number(S.money.cash) || 0);
+    const reasons = [];
     const kinds = BUILD_KINDS.map(k => {
       const blocker = buildKindBlocker(district, k.id, p.floors, S.country || 'egy', S.year);
-      if (blocker) return `<div class="muted" style="font-size:12px">${esc(k.label)}: ${esc(blocker)}</div>`;
+      if (blocker) {
+        reasons.push({ label: k.label, text: blocker });
+        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
+          <span class="muted" style="font-size:12px">${esc(k.label)}</span>
+          <span class="muted" style="font-size:11px">cannot be priced here</span>
+        </div>`;
+      }
       const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
       const total = build + (Number(p.landCost) || 0);
       const short = total - held;
       const smaller = short > 0 ? smallerFit(district, k.id, funds, S.country || 'egy', S.year) : null;
-      const fitLine = short > 0
-        ? `<div class="muted" style="font-size:11px">The company holds ${esc(money(S, biz, held))}, ${esc(money(S, biz, short))} short. Move money in from your own cash.${smaller ? ` · ${esc(smaller.text)}` : ''}</div>`
-        : `<div class="muted" style="font-size:11px">The company holds ${esc(money(S, biz, held))} · fits</div>`;
-      return `<div style="padding:3px 0">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <span class="muted" style="font-size:12px">${esc(k.label)} · ${esc(money(S, biz, total))} total</span>
+      if (smaller) reasons.push({ label: k.label, text: smaller.text });
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #EDE7DA">
+        <span style="font-size:12px">${esc(k.label)} · <strong class="mono">${esc(money(S, biz, total))}</strong></span>
+        <span style="display:flex;align-items:center;gap:8px">
+          <span class="muted" style="font-size:11px;white-space:nowrap">${short > 0 ? `${esc(money(S, biz, short))} short` : 'fits'}</span>
           <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(k.id)}">Build</button>
-        </div>
-        <div class="muted" style="font-size:11px">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build</div>
-        ${fitLine}
-      </div>`;
+        </span>
+      </div>
+      <div class="muted" style="font-size:11px">${esc(money(S, biz, p.landCost))} land + ${esc(money(S, biz, build))} build · company holds ${esc(money(S, biz, held))}</div>`;
     }).join('');
+    const kindReasons = reasons.length ? `<details class="why"><summary>Why some kinds cannot be built, and what would fit</summary>${reasons.map(r => `<p class="muted"><strong>${esc(r.label)}</strong>: ${esc(r.text)}</p>`).join('')}</details>` : '';
     return `<div style="padding:6px 0;border-bottom:1px solid #EDE7DA">
       <div><strong>${esc(district || (p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} floors</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
-      <div style="margin-top:4px">${kinds}</div>
+      <div style="margin-top:4px">${kinds}${kindReasons}</div>
     </div>`;
   }).join('');
 
