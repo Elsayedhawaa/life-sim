@@ -447,7 +447,12 @@ export function checkDistressAndDeath(S, biz, pl) {
    six). A business that made money last month has no countdown and returns months: null. */
 export function businessRunway(S, biz) {
   if (!biz || biz.dead) return { months: null, equity: 0, lossPerMonth: 0, losing: false };
-  const equity = Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
+  /* v532 — a software startup burns its funding reserve first and shared cash after that, so the money it has left is those
+     two, not the capital line of a shop. Same function, same rule, one figure for the tech card and the stake panel. */
+  const tech = !!biz.tech;
+  const equity = tech
+    ? Math.max(0, Math.round((Number(S?.money?.cash) || 0) + (Number(biz.tech?.reserve) || 0)))
+    : Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
   const hist = (Array.isArray(biz.history) ? biz.history : []).slice(-6);
   const nets = hist.map(h => Number(h && h.net) || 0);
   const losses = nets.filter(n => n < 0);
@@ -455,7 +460,21 @@ export function businessRunway(S, biz) {
   const last = nets.length ? nets[nets.length - 1] : 0;
   const losing = last < 0;
   const months = losing && avgLoss < 0 ? Math.max(0, Math.floor(equity / Math.abs(avgLoss))) : null;
-  return { months, equity, lossPerMonth: Math.abs(avgLoss), losing, lastNet: last };
+  return { months, equity, lossPerMonth: Math.abs(avgLoss), losing, lastNet: last, tech };
+}
+
+/* v532 — the countdown in words, from the one function above, so the card and the stake panel cannot disagree. A runway past
+   ten years is not a countdown the player can act on, so it says so instead of printing six figures of months. */
+export function businessRunwayText(S, biz) {
+  const rw = businessRunway(S, biz);
+  if (!rw.losing) return { months: null, short: '', long: '' };
+  const basis = rw.tech ? 'reserve and cash' : 'capital';
+  if (rw.months === null) return { months: null, short: 'Losing money', long: '' };
+  const short = rw.months > 120 ? 'No end in sight' : `${rw.months} mo`;
+  const long = rw.months > 120
+    ? `It loses about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} of ${basis}: that is more than ten years at this rate, so the money is not what will stop it.`
+    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${basis} left. It has been losing about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} of ${basis}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
+  return { months: rw.months, short, long, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech };
 }
 
 /* The death itself, in place — the record stays in the portfolio,

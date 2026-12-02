@@ -40,7 +40,7 @@ import{renderCatalog}from '../systems/companyCatalog.js';
 import{renderOperating}from '../systems/companyOperatingContent.js';
 import{renderCompany,companyOpenBlocker,companyOutOfStock}from '../systems/companyLifecycle.js';
 import{renderTech}from '../systems/techStartup.js';
-import{businessRunway}from '../systems/businessGrowth.js';
+import{businessRunway,businessRunwayText}from '../systems/businessGrowth.js';
 import{businessSector,businessIllustration,businessHistoryChart}from './businessVisuals.js';
 import{shopCategoryIcon}from './shopVisuals.js';
 import{civilClaimQuote}from '../systems/civilClaims.js';
@@ -3636,8 +3636,9 @@ function businessMoveConfirmHtml(S, biz) {
 /* v532 — the countdown in plain words, and, for a closed business, what the exit actually paid and left owed. Both read
        businessRunway / biz.lastExitWaterfall, the same figures the closure notice and the ledger use. */
     const rw = businessRunway(S, biz);
-    const runwayHtml = (!biz.dead && rw.losing && rw.months !== null)
-      ? `<div class="muted" style="margin:4px 0"><strong>About ${rw.months} month${rw.months === 1 ? '' : 's'} of capital left.</strong> It has been losing about ${esc(formatMoney(rw.lossPerMonth, S.country))} a month against ${esc(formatMoney(rw.equity, S.country))} of capital: if nothing changes it closes on its own when that runs out, sold for half of what is left.</div>`
+    const rwText = businessRunwayText(S, biz);
+    const runwayHtml = (!biz.dead && rw.losing && rwText.long)
+      ? `<div class="muted" style="margin:4px 0"><strong>${esc(rwText.months > 120 ? 'Losing money' : `About ${rwText.months} month${rwText.months === 1 ? '' : 's'} of ${rwText.tech ? 'reserve and cash' : 'capital'} left`)}.</strong> ${esc(rwText.long.replace(/^About \d+ months? of [^.]*\. /, ''))}</div>`
       : (!biz.dead && rw.losing ? `<div class="muted" style="margin:4px 0">Losing ${esc(formatMoney(Math.abs(rw.lastNet || 0), S.country))} last month. Capital left ${esc(formatMoney(rw.equity, S.country))}.</div>` : '');
     const wf = biz.lastExitWaterfall || null;
     const closedHtml = biz.dead ? `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)">
