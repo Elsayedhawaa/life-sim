@@ -9,7 +9,7 @@
 import { getCountry, formatMoney } from '../data/countries.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, marketStateFor, voidMonthCostLocal
+  landlordSummary, marketStateFor, voidMonthCostLocal, homeSaleQuote
 } from '../systems/propertyLandlord.js';
 
 function esc(str) {
@@ -132,7 +132,7 @@ function renderTenantCardHtml(S, prop) {
   if (t && sum.lease.monthsLeft <= 0) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="same">Renew, same rent (${esc(formatMoney(sum.rentLocal, S.country))}/mo)</button>`);
     actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="raise">Raise rent 5% (they may refuse)</button>`);
-    actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="sell">Sell with tenant in place</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="sell">Sell with tenant in place · pays about ${esc(formatMoney(homeSaleQuote(S, prop, { withTenant: true }).netProceeds, S.country))} after fees</button>`);
   }
   if (t) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End tenancy</button>`);

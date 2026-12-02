@@ -186,6 +186,7 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 /* v2.15 W1 — landlord cards (named tenants, deposits, leases, damage,
    market) on the Real Estate tab. */
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
+import { homeSaleQuote } from '../systems/propertyLandlord.js';
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
@@ -4293,7 +4294,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               ${/* v2.45: lived-in home offers the one-tap move-out-and-lease
                  when another owned home is available, else the requirement. */ ''}
               ${S.housing.currentHomeId === pr.id && !pr.ruralCabin ? (S.housing.properties.some(p2 => p2.id !== pr.id && p2.country === S.country && !p2.ruralCabin && !p2.landlord?.tenant) ? `<button class="btn btn-sm" data-action="move-out-lease-prop" data-id="${pr.id}">Move out &amp; Lease Out</button>` : `<button class="btn btn-sm" disabled>Move out &amp; Lease Out</button> ${lockReason('You live in this home', 'To rent it to tenants you need somewhere else to live: buy or sign a lease on another home first. Then this button moves you and leases this one out in one tap.')}`) : ''}
-              <button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" ${pr.salePending?'disabled':''}>${pr.salePending?'Sale pending':'List for sale · ~3 mo'}</button> <span title="2.5% closing fee; condition affects price." aria-label="Information">ⓘ</span>
+              ${(()=>{const q=homeSaleQuote(S,pr);return `<button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" ${pr.salePending?'disabled':''}>${pr.salePending?'Sale pending':'List for sale · ~3 mo'}</button><div class="muted" style="width:100%">${pr.salePending?'The buyer agreed a price when you listed it. It closes at':'Selling pays'} <strong class="mono">${esc(formatMoney(q.netProceeds,S.country))}</strong> in cash${pr.salePending?'':`, fixed at the price on the day you list it`}, after the 2.5% closing fee${q.debtPayoff>0?` and ${esc(formatMoney(q.debtPayoff,S.country))} still owed on it`:''}.${!pr.salePending&&q.grossSale!==Math.round(pr.valueLocal||0)?` The Value line is before the condition cut (${Math.round(pr.conditionPct??100)}% condition) and the fee.`:''}</div>`;})()}
             </div>
           </div>
         `).join('')}

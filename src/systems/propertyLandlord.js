@@ -810,17 +810,26 @@ export function settleDepositOnSale(S, prop, saleNote) {
   return { kept, returned, tenantName: name };
 }
 
+/* v519 - ONE number for a home sale. The card prints it and both sale
+   actions pay it. gross = value x condition factor (x 0.9 with a tenant
+   left in place); fee = 2.5% of gross; debt = what is still owed on it. */
+export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
+  const conditionPct = prop.conditionPct ?? 100;
+  const condFactor = 0.72 + (conditionPct / 100) * 0.28;
+  /* the price a buyer agreed when the home was listed is the price that closes */
+  const locked = !withTenant && prop.salePending && Number(prop.salePending.grossSale) > 0 ? Math.round(prop.salePending.grossSale) : 0;
+  const grossSale = locked || Math.round((Number(prop.valueLocal) || 0) * condFactor * (withTenant ? 0.9 : 1));
+  const closingFee = Math.round(grossSale * 0.025);
+  const debtPayoff = Math.max(0, Math.round(prop.installmentRemaining || 0));
+  return { grossSale, closingFee, debtPayoff, netProceeds: grossSale - closingFee - debtPayoff };
+}
+
 export function sellWithTenant(S, prop) {
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
   const t = L.tenant;
   const name = t ? t.name : null;
-  const conditionPct = prop.conditionPct ?? 100;
-  const condFactor = 0.72 + (conditionPct / 100) * 0.28;
-  const grossSale = Math.round((Number(prop.valueLocal) || 0) * condFactor * 0.9);
-  const closingFee = Math.round(grossSale * 0.025);
-  const debtPayoff = Math.max(0, Math.round(prop.installmentRemaining || 0));
-  const netProceeds = grossSale - closingFee - debtPayoff;
+  const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop, { withTenant: true });
   if (netProceeds < 0 && (Number(S.money?.cash) || 0) + netProceeds < 0) {
     return { ok: false, msg: 'What is still owed on this property is more than a tenanted sale would bring in.' };
   }

@@ -79,7 +79,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale } from './propertyLandlord.js';
+import { settleDepositOnSale, homeSaleQuote } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal } from './economyEngine.js';
@@ -2621,13 +2621,9 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
   const idx = S.housing.properties.findIndex(p => p.id === propId);
   if (idx < 0) return { ok: false, msg: 'Property not found.' };
   const prop = S.housing.properties[idx];
-  if(!complete){if(prop.salePending)return{ok:false,msg:'Sale already listed.'};prop.salePending={listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+3};return{ok:true,msg:'Listed for sale. Estimated completion:3months. Costs and loan payments continue until closing.'};}
+  if(!complete){if(prop.salePending)return{ok:false,msg:'Sale already listed.'};prop.salePending={listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+3,grossSale:homeSaleQuote(S,prop).grossSale};return{ok:true,msg:'Listed for sale. Estimated completion:3months. Costs and loan payments continue until closing.'};}
 
-  const condFactor = 0.72 + ((prop.conditionPct ?? 100) / 100) * 0.28;
-  const grossSale = Math.round(prop.valueLocal * condFactor);
-  const closingFee = Math.round(grossSale * 0.025); // 2.5% brokerage + registration fee
-  const debtPayoff = Math.max(0, Math.round(prop.installmentRemaining || 0));
-  const netProceeds = grossSale - closingFee - debtPayoff;
+  const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);
 
   if (netProceeds < 0 && S.money.cash + netProceeds < 0) {
     return { ok: false, msg: `Remaining ${instalmentsWord(S.country)} payoff exceeds current market offer.` };
