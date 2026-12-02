@@ -14,7 +14,8 @@ import {
   SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
   bidOdds, rollTenders, TENDER_SCOPES, tenderRequirement, ASSET_TYPE_LABELS,
   companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, SITE_ROLE_DUTIES,
-  ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall
+  ownerStake, companyRunway, companyValuation, recoveryOptions, gearSalePrice, companyShortfall,
+  RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
 
 function esc(str) {
@@ -216,6 +217,16 @@ function projectionCard(S, biz) {
 }
 
 /* 2. WORK — the company's own sites, then the jobs it won. */
+/* v497: one short line for the money in flight on a job: what is claimed, what is held back, when it is due. */
+function claimLine(S, biz, j) {
+  const open = (j.claims || []).filter(x => x.paidMonth == null);
+  if (!open.length) return j.retentionHeld > 0 ? `<p class="muted">${esc(money(S, biz, j.retentionHeld))} held back until handover</p>` : '';
+  const next = open.slice().sort((a, b) => a.dueMonth - b.dueMonth)[0];
+  const held = Math.round((Number(j.retentionHeld) || 0));
+  const when = `${monthName(((next.dueMonth - 1) % 12) + 1)} ${Math.floor((next.dueMonth - 1) / 12)}`;
+  return `<p class="muted">${esc(money(S, biz, next.net))} due ${esc(when)}${held > 0 ? ` · ${esc(money(S, biz, held))} held` : ''}</p>`;
+}
+
 function workCard(S, biz) {
   const c = ensureConstruction(S, biz);
   const own = projectsOf(S, biz).filter(p => !p.done);
@@ -240,8 +251,10 @@ function workCard(S, biz) {
       <div style="display:flex;justify-content:space-between"><strong>${esc(j.label)}</strong><span>${pct}%</span></div>
       <div class="bar"><span style="width:${pct}%"></span></div>
       <p class="muted">${esc(String(j.area))} m² · ${j.monthsLeft} month${j.monthsLeft === 1 ? '' : 's'} left · ${crew ? esc(crew.name) : 'no crew'} · ${esc(jh.word)}</p>
+      ${claimLine(S, biz, j)}
       ${j.stalled ? `<p class="text-bad">${esc(j.stalled)}</p>` : ''}
-      ${why('What this job has made', `<p>${esc(jh.why)}.</p><p>Paid ${esc(money(S, biz, j.paid || 0))} of ${esc(money(S, biz, j.price))}.</p>${(j.problems || []).slice(0, 3).map(p => `<p>${esc(monthName(p.month))} ${esc(String(p.year))}: ${esc(p.text)} (${esc(money(S, biz, p.cost))})</p>`).join('')}`)}
+      ${why('What this job has made', `<p>${esc(jh.why)}.</p><p>Claimed ${esc(money(S, biz, j.paid || 0))} of ${esc(money(S, biz, j.price))}.</p><p>Each month on site is a progress claim. ${Math.round(RETENTION_RATE * 100)}% of every claim is held back until handover (Egyptian public works, Law 182 of 2018, Regulation art. 93). The rest is due ${PAYMENT_LAG_MONTHS} months after the claim, which is the 60-day payment term in Law art. 45, and a client that pays past that owes financing cost at the Central Bank rate.</p>${(j.problems || []).slice(0, 3).map(p => `<p>${esc(monthName(p.month))} ${esc(String(p.year))}: ${esc(p.text)} (${esc(money(S, biz, p.cost))})</p>`).join('')}`)}
+
     </div>`;
   }).join('');
   const doneRows = doneJobs.map(j => `<p class="muted">${esc(j.label)} · finished ${esc(monthName(j.doneMonth))} ${esc(String(j.doneYear))} · ${esc(money(S, biz, j.price))}</p>`).join('');
