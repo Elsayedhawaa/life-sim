@@ -1553,7 +1553,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
 
       <div class="home-art-panel" style="padding:8px 8px 4px;background:#f6efdf;border-radius:12px;margin-bottom:12px">
         <div style="width:100%;display:flex;align-items:center;justify-content:center;height:284px;overflow:hidden">${renderHomeTypeArt(shape, country, 330, home?.styleId || home?.unitId || home?.id)}</div>
-        <p class="muted" style="font-size:.8rem;margin:2px 4px 4px;text-align:center">${style ? escAttr(style.name) : (shape === 'land' ? 'Your plot' : `Your ${shapeName}`)} <span title="Illustration, not an exact address." aria-label="Information">ⓘ</span></p>
+        <p style="font-size:.8rem;margin:2px 4px 4px;text-align:center;color:#5b5348">${style ? escAttr(style.name) : (shape === 'land' ? 'Your plot' : `Your ${shapeName}`)} <span title="Illustration, not an exact address." aria-label="Information">ⓘ</span></p>
       </div>
 
       <!-- Floor plan heading: what it is, in plain words. The view, light,

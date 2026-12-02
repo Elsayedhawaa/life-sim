@@ -1999,7 +1999,7 @@ ${d.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
 
       <div class="home-art-panel" style="padding:8px 8px 4px;background:#f6efdf;border-radius:12px;margin-bottom:12px">
         <div style="width:100%;display:flex;align-items:center;justify-content:center;height:284px;overflow:hidden">${qn(o,A,330,e?.styleId||e?.unitId||e?.id)}</div>
-        <p class="muted" style="font-size:.8rem;margin:2px 4px 4px;text-align:center">${N?na(N.name):o==="land"?"Your plot":`Your ${T}`} <span title="Illustration, not an exact address." aria-label="Information">\u24D8</span></p>
+        <p style="font-size:.8rem;margin:2px 4px 4px;text-align:center;color:#5b5348">${N?na(N.name):o==="land"?"Your plot":`Your ${T}`} <span title="Illustration, not an exact address." aria-label="Information">\u24D8</span></p>
       </div>
 
       <!-- Floor plan heading: what it is, in plain words. The view, light,
