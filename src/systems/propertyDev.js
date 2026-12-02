@@ -28,6 +28,10 @@ export function plotPrice(market, sizeSqm, floors) {
   return per * sizeSqm * floors;
 }
 
+/* Net-to-gross efficiency: corridors, stairs, lifts and the lobby eat 15-20% of gross floor area. 0.82 is an
+   ASSUMPTION, not a measured figure, and it is the only place the allowance lives. */
+export const NET_TO_GROSS = 0.82;
+
 /* Build time is an ESTIMATE, not a measured figure: six months plus one month per floor for a mid-rise. */
 export function buildMonths(floors) { return 6 + Math.max(1, floors); }
 
@@ -76,7 +80,8 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
     buildArea, buildCostTotal: total, paidSoFar: upfront,
     totalMonths: months, monthsLeft: months, done: false,
     monthlyInstalment: Math.ceil((total - upfront) / months),
-    unitsPlanned: Math.max(1, Math.floor(buildArea / unitSizeSqm))
+    sellableArea: Math.round(buildArea * NET_TO_GROSS),
+    unitsPlanned: Math.max(1, Math.floor((buildArea * NET_TO_GROSS) / unitSizeSqm))
   };
   S.propertyDev.projects.push(project);
   return { ok: true, msg: `Build started: ${months} months, ${project.unitsPlanned} units.`, project };
@@ -92,7 +97,12 @@ export function advancePropertyDevelopment(S) {
     const draw = p.monthsLeft <= 1 ? remaining : Math.min(p.monthlyInstalment, remaining);
     if (draw > 0) {
       const paid = purchase(S, draw, `Construction instalment`, 'cash', { category: 'housing' });
-      if (paid.ok) { p.paidSoFar += draw; p.monthsLeft -= 1; }
+      if (paid.ok) {
+        p.paidSoFar += draw; p.monthsLeft -= 1; p.stalled = null;
+      } else {
+        /* a stalled build says why and by how much, and the month does not advance */
+        p.stalled = { month: p.monthsLeft, amountDue: draw, shortfall: Math.max(0, draw - S.money.cash), reason: 'Not enough cash for this month\'s construction instalment' };
+      }
     } else {
       p.monthsLeft -= 1;
     }

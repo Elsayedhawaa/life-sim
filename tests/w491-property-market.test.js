@@ -45,8 +45,15 @@ for (const [key, m] of Object.entries(PROPERTY_MARKET)) {
     }
   }
 }
-assert.equal(getMarket('uk', 2010), null, 'no sourced UK 2010 figures, so it stays unwired');
-assert.equal(getMarket('jpn', 1999), null, 'no sourced Japan 1999 figures, so it stays unwired');
+/* years other than the anchor come from the price index, and gaps stay gaps */
+const j99 = getMarket('jpn', 1999, 'tokyo');
+assert.ok(j99 && j99.fromIndex, 'Japan 1999 is priced from the index');
+assert.ok(j99.indexRatio > 0.9 && j99.indexRatio < 1.2, 'Japan 1999 sits near the 2025 basis, not smoothed');
+assert.ok(j99.referenceUnit.rentPerMonth > 0, 'Japan 1999 carries a rent');
+assert.equal(getMarket('egy', 2010), null, 'Egypt has no series, so 2010 is null');
+assert.equal(getMarket('usa', 1960), null, 'USA before 1970 is null');
+assert.equal(getMarket('ind', 2005), null, 'India before 2009 is null');
+assert.equal(getMarket('uk', 2010), null, 'no UK anchor block in the table yet, so UK stays unwired');
 for (const m of Object.values(PROPERTY_MARKET)) for (const c of Object.values(m.cities)) assert.ok(c.source, 'city carries its source');
 /* unit sizes are per city where measured, global default elsewhere */
 assert.equal(unitSizeFor('tokyo', 'apartment'), 75.05);

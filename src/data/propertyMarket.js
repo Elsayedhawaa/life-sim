@@ -7,6 +7,8 @@
    unit; rent per sqm is derived for display only. Every year lookup goes through getMarket so a price index can
    replace the flat per-era value without touching callers. */
 
+import { priceRatioFor } from './priceIndex.js';
+
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
 export const UNIT_TYPES = [
   { id: 'apartment', label: 'Apartment', sizeSqm: 120 },
@@ -117,8 +119,28 @@ export const PROPERTY_MARKET = {
   }
 };
 
-/* Japan 1999 and UK 2010 have no sourced figures, so they resolve to null and callers must handle that. */
+/* Years other than the anchor are the anchor scaled by the country's price index, and a year the series does not
+   cover resolves to null: Egypt outside 2026, USA before 1970, UK before 1968, Japan after 2025, India before 2009.
+   Callers must handle null. */
 export function getMarket(country, era, city) {
+  const exact = getMarketExact(country, era, city);
+  if (exact) return exact;
+  const base = PROPERTY_MARKET[country + '_2026'];
+  if (!base) return null;
+  const r = priceRatioFor(country, era);
+  if (!r) return null;
+  const anchor = getMarketExact(country, 2026, city) || { ...base.country, currency: base.currency };
+  const scale = v => (typeof v === 'number' ? Math.round(v * r.ratio) : v);
+  const scaled = { ...anchor, era, fromIndex: true, indexRatio: r.ratio, indexAnchorYear: r.anchorYear };
+  scaled.salePricePerSqm = scale(anchor.salePricePerSqm);
+  scaled.newBuildPricePerSqm = scale(anchor.newBuildPricePerSqm);
+  scaled.resalePricePerSqm = scale(anchor.resalePricePerSqm);
+  if (anchor.referenceUnit) scaled.referenceUnit = { sizeSqm: anchor.referenceUnit.sizeSqm, rentPerMonth: scale(anchor.referenceUnit.rentPerMonth) };
+  if (anchor.hoaPerUnitMonth) scaled.hoaPerUnitMonth = { low: scale(anchor.hoaPerUnitMonth.low), high: scale(anchor.hoaPerUnitMonth.high) };
+  return scaled;
+}
+
+function getMarketExact(country, era, city) {
   const m = PROPERTY_MARKET[country + '_' + era];
   if (!m) return null;
   if (city && m.cities[city]) return { key: country + '_' + era, currency: m.currency, era, ...m.country, ...m.cities[city], fromCity: true };

@@ -21,13 +21,14 @@ const started = startProject(S, bought.plot.id, { unitTypeId: 'apartment' });
 assert.ok(started.ok, started.msg);
 const p = S.propertyDev.projects[0];
 assert.equal(p.buildCostTotal, 15000 * 600 * 5, 'build cost is the sourced E£15,000 per sqm x buildable area');
-assert.equal(p.unitsPlanned, 20, '3,000 sqm of build at the 150 sqm Alexandria unit');
+assert.equal(p.sellableArea, 2460, 'net-to-gross 0.82 of the 3,000 sqm build');
+assert.equal(p.unitsPlanned, 16, '2,460 sellable sqm at the 150 sqm Alexandria unit');
 assert.equal(p.totalMonths, 11);
 let months = 0;
 while (!p.done && months < 30) { advancePropertyDevelopment(S); months++; }
 assert.ok(p.done, 'the build finishes');
 assert.equal(months, 11, 'it takes the stated months');
-assert.equal(S.propertyDev.units.length, 20, 'every unit lands in the portfolio');
+assert.equal(S.propertyDev.units.length, 16, 'every unit lands in the portfolio');
 const u = S.propertyDev.units[0];
 assert.equal(u.sizeSqm, 150);
 assert.equal(u.monthlyRent, 22750, 'a 150 sqm unit rents at the Alexandria reference figure');
@@ -40,9 +41,24 @@ assert.equal(S.money.cash, beforeRent + 22750, 'a rented unit pays its rent each
 const saleBefore = S.money.cash;
 assert.ok(sellUnit(S, u.id).ok);
 assert.equal(S.money.cash, saleBefore + u.salePrice, 'selling a unit pays its sale price');
-assert.equal(propertyDevSummary(S).units, 19, 'a sold unit leaves the portfolio');
+assert.equal(propertyDevSummary(S).units, 15, 'a sold unit leaves the portfolio');
 /* a plot in a country with no sourced figures cannot be bought */
 const S2 = fresh();
 const noMarket = buyPlot(S2, { country: 'uk', era: 2010, city: 'london', sizeSqm: 400, floors: 4 });
 assert.equal(noMarket.ok, false, 'uk 2010 has no sourced market, so the buy is refused rather than priced');
-console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 20, 'rent', u.monthlyRent, 'sale', u.salePrice);
+/* a shortfall stalls the build visibly instead of skipping the month in silence */
+const S3 = fresh();
+const b3 = buyPlot(S3, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
+assert.ok(b3.ok, b3.msg);
+assert.ok(startProject(S3, b3.plot.id, { unitTypeId: 'apartment' }).ok);
+S3.money.cash = 0;
+advancePropertyDevelopment(S3);
+const stalled = S3.propertyDev.projects[0];
+assert.ok(stalled.stalled, 'a build with no cash reports a stall');
+assert.ok(stalled.stalled.shortfall > 0, 'the stall says how much is short');
+assert.equal(stalled.monthsLeft, stalled.totalMonths, 'a stalled month does not advance');
+S3.money.cash = 1e9;
+advancePropertyDevelopment(S3);
+assert.equal(stalled.stalled, null, 'paying clears the stall');
+assert.equal(stalled.monthsLeft, stalled.totalMonths - 1, 'and the build moves again');
+console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 16, 'rent', u.monthlyRent, 'sale', u.salePrice);
