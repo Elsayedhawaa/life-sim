@@ -124,15 +124,11 @@ export function renderDevelopSubtabHtml(S) {
   const unitLine = (u, topFloor) => {
     const floorText = u.floor === 1 ? 'ground floor' : 'floor ' + (u.floor ?? '—');
     const kind = u.commercial ? (u.kind === 'office' ? 'Office' : 'Shop') : 'Apt';
-    const status = u.rented ? 'let' : 'vacant';
-    const moneyLine = u.monthlyRent > 0 && u.salePrice > 0
-      ? `${money(S, u.monthlyRent)}/mo · sell ${money(S, u.salePrice)}${u.shopRentFallback || u.shopSaleFallback ? ' (city pair)' : ''}`
-      : 'no sourced rent or sale price';
+    /* One line a unit and nothing else: what it is, how big, which floor, what it lets for. The rent and sell
+       buttons carry their own figures when the line is tapped, so the list reads as a list of sixteen lines. */
+    const moneyLine = u.monthlyRent > 0 ? `${money(S, u.monthlyRent)}/mo` : 'no sourced rent';
     return `<details class="why" style="border-bottom:1px solid rgba(28,25,23,0.08)">
-      <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 0">
-        <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${status}</span>
-        <span class="muted">${moneyLine}</span>
-      </summary>
+      <summary style="cursor:pointer;padding:5px 0">${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${moneyLine}</summary>
       <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
         <span style="flex:0 0 54px">${renderHomeTypeArt(unitShape(u, topFloor), u.country || S.country, 54, u.id)}</span>
         <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || !(u.monthlyRent > 0) ? 'disabled' : ''}>Rent this one · ${money(S, u.monthlyRent)}/mo</button>
@@ -163,17 +159,19 @@ export function renderDevelopSubtabHtml(S) {
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length} vacant · ${esc(mix)}</p>
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} vacant · ${money(S, rentTotal)} a month</summary>
-        <p class="muted" style="margin:6px 0">This lets all ${vacant.length} at their own sourced rent: ${money(S, rentTotal)} a month in total${rentTotal ? `, ${money(S, Math.round(rentTotal / vacant.length))} on average` : ''}.</p>
-        <button class="btn btn-sm btn-primary" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>
+        <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>
       </details>
       <details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Sell the ${vacant.length} vacant · ${money(S, saleTotal)} total</summary>
-        <p class="muted" style="margin:6px 0">This sells all ${vacant.length} at their own sale price: ${money(S, saleTotal)} in total. A sale is final.</p>
-        <button class="btn btn-sm btn-primary" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for ${money(S, saleTotal)}</button>
+        <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for ${money(S, saleTotal)}</button>
       </details>` : `<p class="muted" style="margin:0 0 8px">Everything here is let, so there is nothing vacant to rent or sell.</p>`}
       <details class="why">
         <summary style="cursor:pointer">All ${group.length} unit${group.length === 1 ? '' : 's'}</summary>
         <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>
+      </details>
+      <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
+        <p>Letting the whole set at once lets every vacant unit at its own sourced rent: ${money(S, rentTotal)} a month in total${vacant.length ? `, ${money(S, Math.round(rentTotal / vacant.length))} on average` : ''}.</p>
+        <p>Selling the whole set at once sells every vacant unit at its own sale price: ${money(S, saleTotal)} in total. A sale is final; the sale price is the new-build price for the district.</p>
       </details>
     </div>`;
   }).join('');
@@ -181,7 +179,7 @@ export function renderDevelopSubtabHtml(S) {
   const unitList = units.length ? `<div><h3>Your buildings (${[...new Set(units.map(u => u.projectName || ''))].length})</h3>
     <p class="muted">${summary.rented} let, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price for the district.</p>
     ${buildingCards}
-    <details class="why"><summary>Where a shop's rent and sale price come from</summary><p>A ground-floor shop is let and sold on the district's own retail asking pair. Where the district has no retail row, the city pair stands in and the unit says "city pair" beside the figure, so a city number is never shown as a district one.</p><p>Smouha's 839 a m² a month is the median of 18 main-street shop ads, and a shop inside a residential block lets for less than a main-street shop in practice. The card uses the sourced figure rather than a discount nobody measured.</p><p>Rents and sale prices are asking prices, not achieved ones.</p></details>
+    <details class="why"><summary>Where a shop's rent and sale price come from</summary><p>A ground-floor shop is let and sold on the district's own retail asking pair. Where the district has no retail row, the city pair stands in, so a city number is never shown as a district one.</p><p>Smouha's 839 a m² a month is the median of 18 main-street shop ads, and a shop inside a residential block lets for less than a main-street shop in practice. The card uses the sourced figure rather than a discount nobody measured.</p><p>Rents and sale prices are asking prices, not achieved ones.</p></details>
   </div>` : '';
 
   return `
