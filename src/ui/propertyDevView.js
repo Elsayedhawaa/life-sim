@@ -50,7 +50,7 @@ export function renderDevelopSubtabHtml(S) {
       return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
     }).join('');
     buy = `<div class="card"><h3>Buy a plot in ${esc(city)}</h3>
-        <p class="muted">Land is priced by district from the sourced sheet, in ${esc(S.year)} money: the sheet's 2026 asking prices scaled by the same general price index the rest of the game uses for this year.</p>
+        <p class="muted">Land is priced by district from the sourced sheet, in ${esc(S.year)} money: the sheet's 2026 asking prices scaled by the same general price index that sets every other price in this year.</p>
         ${cheap ? `<ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>` : ''}
         <p class="muted">The plot list and the build choice are on the Land and builds card in your construction company, where a plot is bought and built on in one place.</p>
       </div>`;
