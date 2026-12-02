@@ -231,4 +231,17 @@ if (runningJob) {
   assert.ok(jh.cost >= 0 && jh.paid >= 0, 'and the numbers behind it');
 }
 
+
+/* a company that cannot cover its month is told the shortfall and given the fix in the button */
+const shortBefore = accountBalance(b);
+b.construction.treasury.balance = 0;
+b.construction.treasury.history = [{ year: S.year, month: S.month, revenue: 0, wages: 67000, rent: 6000, other: 8540, tax: 0, materials: 0, contractIn: 0, investor: 0, net: -81540, balance: 0, arrears: 0 }].concat(b.construction.treasury.history || []);
+const fixes = nextActions(S, b);
+const topup = fixes.find(x => x.code === 'topup');
+assert.ok(topup, 'a short account produces a top-up item');
+assert.ok(topup.amount >= 81540, 'the amount at least clears the month\'s wages and bills');
+assert.equal(topup.action, 'cc-topup', 'and the button moves the money in');
+assert.ok(['struggling', 'crisis'].includes(companyHealth(S, b).word), 'the health word says the account cannot carry the month');
+assert.notEqual(companyHealth(S, b).word, 'growing', 'and never calls a short company healthy');
+
 console.log('Construction company: base with a crew limit, payroll from the company account, crews, gear, supplier-priced materials, company cash separate from personal cash, refusals that name the missing piece, and one company state on two tabs.');

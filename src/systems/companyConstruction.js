@@ -876,8 +876,14 @@ export function nextActions(S, b) {
   const h = (t.history || [])[0] || null;
   const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
   const balance = Math.round(Number(t.balance) || 0);
-  if (bills > 0 && balance < bills) {
-    out.push({ code: 'topup', text: `${b.name} has ${money(balance)} in its account and ${money(bills)} of wages and bills due this month. Put in ${money(bills - balance)} and the month clears.`, label: `Put in ${money(bills - balance)}`, action: 'cc-topup', amount: bills - balance });
+  const short = bills > 0 && balance < bills ? bills - balance : 0;
+  const owed = Math.round(Number(t.arrears) || 0);
+  if (short > 0 || owed > 0) {
+    const amount = Math.max(short, owed);
+    const why = owed > 0
+      ? `${b.name} could not cover ${money(owed)} of wages and bills last month, and ${money(balance)} is in the account now.`
+      : `${b.name} has ${money(balance)} in its account and ${money(bills)} of wages and bills due this month.`;
+    out.push({ code: 'topup', text: `${why} Put in ${money(amount)} and the month clears.`, label: `Put in ${money(amount)}`, action: 'cc-topup', amount });
   }
   const crews = c.crews || [];
   const free = crews.filter(x => !x.projectId);
