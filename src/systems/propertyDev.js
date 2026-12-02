@@ -54,7 +54,12 @@ export const BUILD_KINDS = [
   { id: 'offices', label: 'Offices', unitTypeId: 'office', costKey: 'office' },
   { id: 'shops', label: 'Shops', unitTypeId: 'retail_ground', costKey: 'shop' },
   { id: 'mixed', label: 'Shops below, flats above', unitTypeId: 'apartment', costKey: 'residential' },
-  { id: 'mall', label: 'Mall', unitTypeId: 'retail_ground', costKey: 'mall' }
+  { id: 'mall', label: 'Mall', unitTypeId: 'retail_ground', costKey: 'mall' },
+  /* A supermarket is one trading floor per storey, not a stack of 90 m2 shops, so its unit is the floor plate. */
+  { id: 'supermarket', label: 'Supermarket', unitTypeId: 'retail_ground', costKey: 'supermarket', value: 'commercial', floorPlateUnits: true },
+  /* A gym refuses: a gym is mostly equipment and no row on the sheet covers equipment, so a shell plus fit-out price
+     would be missing its biggest part. It sits behind the "cannot be priced here" tap, not on the card face. */
+  { id: 'gym', label: 'Gym', unitTypeId: 'retail_ground', costKey: 'gym' }
 ];
 
 /* The sourced all-in band for a kind, or null when the sheet has no figure for it. */
@@ -80,6 +85,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return 'That is not a kind of building this company puts up.';
   const cost = buildKindCost(districtName, kindId, country, era);
+  if (kindId === 'gym') return 'A gym is mostly equipment and the sheet has no dated figure for equipment, so a shell plus fit-out price would be missing the biggest part of the cost. It is not priced here rather than guessed.';
   if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the residential figure for it.`;
   /* A plot bought before the district sheet existed carries no district, so there is no district rule to check. The
      check is a district rule (land against what flats repay), not a city one, so it is skipped rather than guessed. */
@@ -101,7 +107,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
    borrowed number this project does not allow. */
 export function commercialValuesFor(market, kindId) {
   if (!market) return null;
-  const retail = kindId === 'shops' || kindId === 'mall';
+  const retail = kindId === 'shops' || kindId === 'mall' || kindId === 'supermarket';
   const sale = retail ? (market.shopSalePerSqm ?? null) : (market.officeSalePerSqm ?? null);
   const rent = retail ? (market.shopRentPerSqm ?? null) : (market.officeRentPerSqm ?? null);
   if (sale == null || rent == null) return null;
@@ -310,8 +316,10 @@ export function planUnits(project, market) {
     const number = x.floor * 100 + x.pos;
     return {
       number, floor: x.floor, pos: x.pos, corner: x.corner,
-      commercial: x.commercial || project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall',
-      kind: (project.buildKind === 'offices') ? 'office' : ((project.buildKind === 'shops' || project.buildKind === 'mall') ? 'shop' : (x.commercial ? groundKind : 'flat')),
+      commercial: x.commercial || project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall' || project.buildKind === 'supermarket',
+      kind: (project.buildKind === 'offices') ? 'office'
+        : (project.buildKind === 'supermarket') ? 'supermarket'
+        : ((project.buildKind === 'shops' || project.buildKind === 'mall') ? 'shop' : (x.commercial ? groundKind : 'flat')),
       sizeSqm,
       beds: x.commercial ? null : bedsFor(sizeSqm),
       /* A ground-floor shop inside a residential build is let and sold at the district's own sourced retail pair. Where
@@ -387,7 +395,8 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     return { ok: false, msg: 'No sourced ' + (kindRow.id === 'offices' ? 'office' : 'shop') + ' sale and rent per sqm for ' + (plot.city || plot.country) + ' yet, so a ' + kindRow.label.toLowerCase() + ' build cannot be valued here. It refuses rather than price it off the residential figures.' };
   }
   const unitType = UNIT_TYPES.find(u => u.id === unitTypeId) || UNIT_TYPES[0];
-  const unitSizeSqm = unitSizeFor(plot.cityId || plot.city, unitType.id, market);
+  /* a supermarket trades one floor at a time, so its unit is the whole floor plate rather than a 90 m2 retail bay */
+  const unitSizeSqm = (kindRow && kindRow.floorPlateUnits) ? Number(plot.sizeSqm) : unitSizeFor(plot.cityId || plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
   const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || country, plot.era || era) ?? buildCostTotal(market, plot.sizeSqm, plot.floors)) : buildCostTotal(market, plot.sizeSqm, plot.floors);
   const months = buildMonths(plot.floors);
@@ -410,7 +419,9 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     supplierId: company ? companySupplier : null,
     crewId: builder?.crewId || null,
     floors: plot.floors, district: plot.district || market.district || null,
-    name: projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
+    name: buildKind === 'supermarket'
+      ? `${plot.district || plot.city || 'City'} Supermarket`
+      : projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
     mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
     unitTypeId: unitType.id, unitSizeSqm, buildKind: buildKind || null,
     buildArea, buildCostTotal: total, paidSoFar: upfront,
