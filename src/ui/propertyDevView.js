@@ -81,11 +81,16 @@ export function renderDevelopSubtabHtml(S) {
 
   const units = dev.units.filter(u => !u.sold);
   const unitLine = u => {
+    const floorText = u.floor === 1 ? 'ground floor' : 'floor ' + (u.floor ?? '—');
+    if (u.commercial) {
+      const kind = u.kind === 'office' ? 'Office' : 'Shop';
+      return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span>${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${esc(u.kind)}: no sourced rent or sale price, so it is not let or sold</span>
+      </div>`;
+    }
     const status = u.rented ? 'rented' : 'vacant';
-    const id = u.number ? 'Apt ' + u.number : 'Unit';
-    const beds = u.beds != null ? bedLabel(u.sizeSqm) : bedLabel(u.sizeSqm);
     return `<div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span>${id} · ${beds} · ${esc(u.sizeSqm)} m² · floor ${esc(u.floor ?? '—')} · ${status}</span>
+      <span>Apt ${esc(u.number)} · ${bedLabel(u.sizeSqm)} · ${esc(u.sizeSqm)} m² · ${floorText} · ${status}</span>
       <span class="muted">${money(S, u.monthlyRent)}/mo · sell ${money(S, u.salePrice)}</span>
       <span style="display:flex;gap:6px">
         <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented ? 'disabled' : ''}>Rent</button>
