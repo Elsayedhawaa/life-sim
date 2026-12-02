@@ -6,10 +6,12 @@ import { getMarket, constructionFor, landFor, plotChoices } from '../data/proper
 import { ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
+import { SUPERMARKET_TRADING } from '../data/supermarket.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { gearWorking, gearLine, replaceQuotes } from '../systems/supermarketGear.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
-import { onlineProjection, onlineMoneyFactor, adsProjection, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { SCO_LANE, SCO_ATTENDANT, SCO_LOSS, SCO_FROM_LEVEL } from '../data/supermarketSco.js';
 import { AD_LEVELS, AD_NORM, AD_CPM, AD_ELASTICITY } from '../data/supermarketAds.js';
 import { ONLINE_SHARE, ONLINE_ACCURACY, ONLINE_BASKET, ONLINE_APP, ONLINE_COURIER, ONLINE_BIKE, ONLINE_FEE, onlineShareFor } from '../data/supermarketOnline.js';
 
@@ -86,6 +88,35 @@ function adsBlock(S, u, biz) {
   return `<div style="margin:4px 0"><div>${face}</div><div style="margin:3px 0">${btns}</div>${detail}</div>`;
 }
 
+/* v503 — self-checkout: one line that says plainly what the lanes cost and save, the sources behind one tap. */
+function scoBlock(S, u, biz) {
+  const bare = v => money(S, v).replace(/\s+[A-Z]{3}$/, '');
+  if ((u.country || S.country) !== 'egy') return '';
+  if ((Number(biz.level) || 1) < SCO_FROM_LEVEL) return '';
+  const cov = supermarketCoverage(biz);
+  const lanes = (biz.sco && biz.sco.lanes) || 0;
+  const price = scoLanePrice(S, u);
+  const can = lanes < cov.tillsTotal - 1;
+  const m = scoProjection(S, u, biz, lanes);
+  const m1 = scoProjection(S, u, biz, lanes + 1);
+  const d1 = can ? Math.round(scoMonthDelta(S, u, biz, lanes + 1)) : 0;
+  const sign = n => (n > 0 ? '+' : n < 0 ? '-' : '') + bare(Math.abs(n));
+  const face = lanes === 0
+    ? `Self-checkout: a lane is ${bare(price)} and moves the floor's month by ${sign(d1)} after its losses of ${bare(Math.round(m1.loss))} <span class="muted">(an estimate)</span>`
+    : `Self-checkout: ${lanes} lane${lanes === 1 ? '' : 's'}, ${cov.attendants} attendant${cov.attendants === 1 ? '' : 's'}, losses ${bare(Math.round(m.loss))} a month${can ? `; the next lane moves the month by ${sign(d1)}` : ''} <span class="muted">(an estimate)</span>`;
+  const detail = `<details class="why"><summary>Where the self-checkout figures come from</summary>
+      <p class="muted" style="margin:2px 0">A lane costs ${bare(price)}: USD ${SCO_LANE.usd.toLocaleString('en-US')}, the median of three 2026 listings (${esc(SCO_LANE.rows)}; ${esc(SCO_LANE.source)}), at the game's USD/EGP rate. Modelled: no Egyptian price for a lane was found.</p>
+      <p class="muted" style="margin:2px 0">One attendant watches ${SCO_ATTENDANT.lanesPerAttendant} lanes (${esc(SCO_ATTENDANT.source)}; the sources say 4 to 6, the low end is used), so ${lanes + 1} lanes need ${m1.attendants} attendant${m1.attendants === 1 ? '' : 's'} instead of ${lanes + 1} cashiers. The floor keeps one manned till.</p>
+      <p class="muted" style="margin:2px 0">Losses: missed scans in ${(SCO_LOSS.missRate * 100).toFixed(1)}% of lane transactions at EUR ${SCO_LOSS.missEur.toFixed(2)} each, wrong look-ups in ${(SCO_LOSS.lookupRate * 100).toFixed(2)}% at EUR ${SCO_LOSS.lookupEur.toFixed(2)} (${esc(SCO_LOSS.source)}; midpoints of the reported ranges). Walkaways cost EUR ${SCO_LOSS.walkawayEur} each but no rate is given, so they are not charged. Modelled: lanes take their share of the till count in transactions, at an average ticket of ${bare(Math.round(ONLINE_BASKET.value * onlineMoneyFactor(S, u)))}.</p>
+      <p class="muted" style="margin:2px 0">Why the number is small or negative: the sourced ${(SUPERMARKET_TRADING.preRentOperatingMargin * 100).toFixed(2)}% margin already pays the operator's wages, so a fully staffed floor saves no cash from fewer cashier posts. The month moves up only where the floor is short of cashiers (fewer posts to fill opens more of it) or its wages exceed the margin.</p>
+      <p class="muted" style="margin:2px 0">Bought so far: ${lanes} lane${lanes === 1 ? '' : 's'} for ${bare((biz.sco && biz.sco.paid) || 0)}. Lanes cannot be sold back; no dated resale figure exists.</p>
+    </details>`;
+  return `<div style="margin:4px 0">
+    <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><span>${face}</span>${can ? `<button class="btn btn-sm" data-action="dev-sco-super" data-id="${esc(u.id)}">Add a lane</button>` : ''}</div>
+    ${detail}
+  </div>`;
+}
+
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
@@ -149,6 +180,7 @@ function supermarketRunBlock(S, u, biz) {
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
     ${onlineBlock(S, u, biz)}
     ${adsBlock(S, u, biz)}
+    ${scoBlock(S, u, biz)}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
     <p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}

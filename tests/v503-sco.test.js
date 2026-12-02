@@ -1,0 +1,15 @@
+import { scoMonth, SCO_LOSS } from '../src/data/supermarketSco.js';
+import { supermarketCoverage } from '../src/systems/supermarketStaff.js';
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
+const z = scoMonth({ turnoverMonthly: 1e6, tillsTotal: 8, lanes: 0, basket: 425, egpPerEur: 55 });
+ok(z.loss === 0 && z.attendants === 0, 'no lanes, no loss');
+const m = scoMonth({ turnoverMonthly: 1e6, tillsTotal: 8, lanes: 4, basket: 425, egpPerEur: 55 });
+ok(m.attendants === 1 && m.postsSaved === 3, 'four lanes need one attendant, three posts saved');
+const perTx = (SCO_LOSS.missRate * 2.5 + SCO_LOSS.lookupRate * 1.5) * 55;
+ok(Math.abs(m.loss - (1e6 * 0.5 / 425) * perTx) < 1e-6, 'loss is transactions times the sourced per-transaction loss');
+const biz = { floorSqm: 1500, level: 4, staff: [] };
+const base = supermarketCoverage(biz).posts.find(p => p.role === 'cashier').need;
+biz.sco = { lanes: 4 };
+const withL = supermarketCoverage(biz).posts.find(p => p.role === 'cashier').need;
+ok(base - withL === 3, 'four lanes cut the cashier posts by three');
+console.log(fails ? 'v503 FAILED' : 'v503 sco ok'); process.exit(fails ? 1 : 0);

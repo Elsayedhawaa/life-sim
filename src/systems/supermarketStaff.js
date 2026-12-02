@@ -40,7 +40,11 @@ export function supermarketCoverage(biz) {
   /* What each role needs for the whole trading day, across every department and the tills. */
   const needByRole = {};
   for (const d of departments) for (const role of d.roles) needByRole[role] = (needByRole[role] || 0) + d.staff * shifts;
-  needByRole.cashier = (needByRole.cashier || 0) + tillsNeeded * shifts;
+  /* v503 self-checkout lanes replace manned tills; one attendant watches four lanes, and the attendant is a cashier post */
+  const lanes = Math.max(0, Math.min(tillsNeeded - 1, Number(biz?.sco?.lanes) || 0));
+  const attendants = lanes > 0 ? Math.ceil(lanes / 4) : 0;
+  const mannedTills = tillsNeeded - lanes;
+  needByRole.cashier = (needByRole.cashier || 0) + (mannedTills + attendants) * shifts;
   for (const p of postsForLevel(level, floorSqm)) {
     if (needByRole[p.role] == null) needByRole[p.role] = p.count * shifts;
   }
@@ -54,9 +58,10 @@ export function supermarketCoverage(biz) {
     return { ...d, shifts, cover, state: cover >= 1 ? 'open' : cover > 0 ? 'half' : 'shut' };
   });
 
-  const tillCover = tillsNeeded ? Math.min(1, (have.cashier || 0) / (tillsNeeded * shifts)) : 1;
+  const cashierPosts = (mannedTills + attendants) * shifts;
+  const tillCover = cashierPosts ? Math.min(1, (have.cashier || 0) / cashierPosts) : 1;
   /* Tills the player can count as open, whole tills with a cashier, and the day-share they serve. */
-  const tillsOpen = Math.min(tillsNeeded, Math.floor((have.cashier || 0) / shifts));
+  const tillsOpen = Math.min(mannedTills, Math.floor((have.cashier || 0) / shifts));
 
   const posts = Object.keys(needByRole).map(role => {
     const need = needByRole[role];
@@ -81,7 +86,7 @@ export function supermarketCoverage(biz) {
   return {
     level, tier, floorSqm, shifts,
     departments: deptRows, openDepartments, halfDepartments, shutDepartments, closedDepartments: shutDepartments,
-    tillsNeeded, tillsOpen, tillsShut: Math.max(0, tillsNeeded - tillsOpen), tillCover,
+    tillsNeeded: mannedTills, tillsTotal: tillsNeeded, lanes, attendants, tillsOpen, tillsShut: Math.max(0, mannedTills - tillsOpen), tillCover,
     posts, staffNeeded, staffHave, shortByRole: posts.filter(p => p.short > 0).map(p => ({ role: p.role, short: p.short })),
     tradingShare
   };
