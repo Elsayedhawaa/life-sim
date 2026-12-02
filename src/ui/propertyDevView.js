@@ -10,7 +10,7 @@ import { SUPERMARKET_TRADING } from '../data/supermarket.js';
 import { HIECS, GROWTH, POOL, COMPETING, CAPACITY } from '../data/supermarketDemand.js';
 import { totalStaffWages, roleWageLocal } from '../systems/businessStaff.js';
 import { sourcedWage, refusedWage } from '../data/supermarketWages.js';
-import { gearWorking, gearLine, replaceQuotes, serviceCost, SERVICE_SHARE } from '../systems/supermarketGear.js';
+import { gearWorking, gearLine, replaceQuotes, serviceCost, gearShortKinds, SERVICE_SHARE } from '../systems/supermarketGear.js';
 import { GEAR_PRICES, UNSOURCED_GEAR } from '../data/supermarketGearPrices.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
 import { gearLoss, onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
@@ -205,7 +205,8 @@ function capacityTapHtml(S, d) {
 function supermarketRunBlock(S, u, biz) {
   const cov = supermarketCoverage(biz);
   const wages = totalStaffWages(biz);
-  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare });
+  const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare * gearWorking(biz, S.year * 12 + S.month + 1).factor });
+  const runHealthyMonthly = Math.round(supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: wages, tradingShare: cov.tradingShare }).afterWages);
   const runMonthly = Math.round(run.afterWages);
   /* One row a role, not one row a person: the rota is the thing the player manages here, and twenty-four rows of names
      would bury the numbers. The names are still the real staff records the payroll reads. */
@@ -234,7 +235,8 @@ function supermarketRunBlock(S, u, biz) {
     const quotes = target ? replaceQuotes(biz, target, S) : [];
     const replaceRow = serviceable.length && target && !target.replacement
       ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px">
-          ${quotes.map(q => `<button class="btn btn-sm" data-action="dev-replace-gear" data-id="${esc(u.id)}" data-lot="${esc(target.id)}" data-tier="${esc(q.tierId)}">Replace · ${esc(q.name)} ${money(S, q.cost)}${q.sourced ? '' : ' (an estimate, no source)'}</button>`).join('')}
+          ${quotes.map(q => `<button class="btn btn-sm" data-action="dev-replace-gear" data-id="${esc(u.id)}" data-lot="${esc(target.id)}" data-tier="${esc(q.tierId)}" style="line-height:1.25;flex:none"><span style="display:block;white-space:nowrap">Replace · ${esc(q.name)}</span><span style="display:block;white-space:nowrap">${money(S, q.cost)}</span></button>`).join('')}
+          ${quotes.some(q => !q.sourced) ? '<span class="muted" style="flex:1 1 100%">These prices are an estimate, with no source.</span>' : ''}
         </div>`
       : target && target.replacement
         ? `<p class="muted" style="margin:2px 0 4px">New lot ordered, arrives in ${Math.max(0, target.replacement.due - (S.year * 12 + S.month))} month${Math.max(0, target.replacement.due - (S.year * 12 + S.month)) === 1 ? '' : 's'}.</p>`
@@ -242,7 +244,7 @@ function supermarketRunBlock(S, u, biz) {
     return `<div style="padding:2px 0">
       <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
         <span>${esc(r.label)} · ${r.working} of ${r.needed} working · ${r.condition}% condition${r.working < r.needed ? ' · <strong class="text-bad">short</strong>' : ''}</span>
-        ${serviceable.length ? `<button class="btn btn-sm" data-action="dev-repair-gear" data-id="${esc(u.id)}" data-lot="${esc(serviceable[0].id)}">Service · ${money(S, serviceCost(S, biz, serviceable[0]))}</button>` : ''}
+        ${serviceable.length ? `<button class="btn btn-sm" data-action="dev-repair-gear" data-id="${esc(u.id)}" data-lot="${esc(serviceable[0].id)}" style="line-height:1.25;flex:none"><span style="display:block;white-space:nowrap">Service</span><span style="display:block;white-space:nowrap">${money(S, serviceCost(S, biz, serviceable[0]))}</span></button>` : ''}
       </div>
       ${replaceRow}
     </div>`;
@@ -260,14 +262,14 @@ function supermarketRunBlock(S, u, biz) {
       ? `<p style="margin:2px 0"><strong>Next: let ${extra} go.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, so the wages of ${extra} ${extra === 1 ? 'person' : 'people'} are paid for nothing. Use Let one go below.</p>`
       : `<p style="margin:2px 0"><strong>Next: nothing more to hire.</strong> The rota needs ${cov.staffNeeded} and you have ${cov.staffHave}, ${refusedShort > 0 ? 'so every post that can be filled is filled.' : 'so the floor trades its whole day.'}</p>`;
   return `<div style="padding:0 0 6px">
-    <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up.</p>
+    <p style="margin:2px 0">You run this floor: <strong>${money(S, runMonthly)}</strong> a month after wages and the rent it gives up${runHealthyMonthly > runMonthly ? `, with the gear as it stands (up to ${money(S, runHealthyMonthly)} with all of it working)` : ''}.</p>
     <p class="muted" style="margin:2px 0">${esc(supermarketCoverageLine(cov))} · ${cov.staffHave} of ${cov.staffNeeded} people on the rota</p>
     ${demandFaceHtml(S, run.econ)}
     ${next}
     ${refusedShort > 0 ? `<p class="muted" style="margin:2px 0">${refusedShort} butcher post${refusedShort === 1 ? ' stays' : 's stay'} empty: no sourced butcher wage, so none can be hired (reason in the tap below).</p>` : ''}
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
-    <details class="why"><summary class="muted">What the run costs and how short staff cuts sales</summary>
+    <details class="why" data-panel="dev-runcost-${esc(u.id)}"><summary class="muted">What the run costs and how short staff cuts sales</summary>
       <p class="muted" style="margin:2px 0"><strong>Staff</strong> ${money(S, wages)} a month, one wage per role from a dated posting, moved from the posting's 2026 money to the year played on the wage index:</p>
       ${wageRowsHtml(S, u, byRole)}
       <p class="muted" style="margin:2px 0"><strong>Rent given up</strong> ${money(S, unitRentNow(S, u))} a month, what the floor would earn let.</p>
@@ -289,15 +291,17 @@ function supermarketRunBlock(S, u, biz) {
       const gl = gearLoss(S, u, biz);
       const worn = gear.rows.filter(r => r.working >= r.needed && r.condition < 85);
       if (gl.factor < 1) {
-        const r = gl.shut[0];
-        const pct = Math.round((1 - gl.factor) * 100);
-        const fix = r && r.lots.some(l => l.repairDue) ? 'It is in for service and comes back next month.' : r && r.lots.some(l => l.replacement) ? 'A new one is on order.' : 'Service it (back next month) or replace it, below.';
-        return `<p class="text-bad" style="margin:4px 0"><strong>${esc(r ? r.label : 'Gear')}: ${r ? r.working + ' of ' + r.needed : ''} working.</strong> The floor can only trade ${100 - pct}% of what it would, because ${esc(r ? r.short : 'gear')} that are down shut the counters and tills that need them. ${gl.lost > 0 ? `That is costing about ${esc(money(S, gl.lost))} a month (an estimate from this floor's own monthly figures).` : ''} ${esc(fix)}</p>`;
+        const gk = gearShortKinds(biz, S.year * 12 + S.month + 1);
+        const parts = gk.kinds.map(k => `${esc(k.label)}: ${k.working} of ${k.needed} working (${k.sharePct}%), ${esc(k.reason)}${k.inService ? '. It is in for service and comes back next month' : k.onOrder ? '. A new one is on order' : ''}.`).join(' ');
+        const needFix = gk.kinds.some(k => !k.inService && !k.onOrder);
+        return `<p class="text-bad" style="margin:4px 0"><strong>Gear is down.</strong> ${parts} The floor trades ${gk.overallPct}% of what it would: the kind with the least working sets that share, they do not add up. ${gl.lost > 0 ? `That is costing about ${esc(money(S, gl.lost))} a month (an estimate from this floor's own monthly figures).` : ''} ${needFix ? 'Service it (back next month) or replace it, below.' : ''}</p>`;
       }
+      const booked = gear.rows.reduce((n, r) => n + r.lots.filter(l => l.repairDue || l.replacement).length, 0);
+      if (booked && !worn.length) return `<p class="muted" style="margin:4px 0">${booked} lot${booked === 1 ? ' is' : 's are'} in for service or on order, and back before the next month is counted, so next month trades in full.</p>`;
       return worn.length ? `<p class="muted" style="margin:4px 0">${esc(worn.map(r => r.label).join(' and '))} ${worn.length === 1 ? 'is' : 'are'} worn (${worn[0].condition}%). Nothing is shut yet, but a worn lot can fail in any month, and a failure shuts what it serves until it is serviced or replaced.</p>` : '';
     })()}
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
-    <details class="why"><summary>How gear wears and what it costs</summary><p class="muted" style="margin:2px 0">A lot wears with its life, fails on its own draw, and a failed lot shuts the part of the floor it serves. Service costs ${Math.round(SERVICE_SHARE * 100)}% of a new one and takes the lot offline for a month. That ${Math.round(SERVICE_SHARE * 100)}% is an estimate, not a repair quote: no dated repair price for shop equipment was found, so service is an estimate priced on the new price below.</p>
+    <details class="why" data-panel="dev-gearwear-${esc(u.id)}"><summary>How gear wears and what it costs</summary><p class="muted" style="margin:2px 0">A lot wears with its life, fails on its own draw, and a failed lot shuts the part of the floor it serves. Service costs ${Math.round(SERVICE_SHARE * 100)}% of a new one and the lot is back when the next month turns, so a month is only lost when a lot fails and sits down, not while it is in for service. That ${Math.round(SERVICE_SHARE * 100)}% is an estimate, not a repair quote: no dated repair price for shop equipment was found, so service is an estimate priced on the new price below.</p>
       ${Object.entries(GEAR_PRICES).map(([t, g]) => `<p class="muted" style="margin:2px 0"><strong>${esc(g.kind)}</strong> ${esc(g.unit)}: <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.source)}, ${esc(g.date)}</a>. Moved from 2026 money to the year played on the wage index. The refurbished and durable steps are estimates, not postings.</p>`).join('')}
       ${Object.values(UNSOURCED_GEAR).map(t => `<p class="muted" style="margin:2px 0">${esc(t)} The price shown is an estimate, with no source.</p>`).join('')}</details>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
@@ -387,7 +391,7 @@ export function renderDevelopSubtabHtml(S) {
       }).join('');
       return `<div style="margin-bottom:8px">
         <div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} floors in ${esc(cityLabel(p.city || city))} · paid ${money(S, p.landCost)}</span>
+          <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} ${Number(p.floors) === 1 ? 'floor' : 'floors'} in ${esc(cityLabel(p.city || city))} · paid ${money(S, p.landCost)}</span>
           <button class="btn btn-sm ${builders.length ? '' : 'btn-primary'}" data-action="dev-start" data-id="${esc(p.id)}">Build with a contractor</button>
         </div>
         ${options}
@@ -435,7 +439,7 @@ export function renderDevelopSubtabHtml(S) {
     const moneyLine = unitRentNow(S, u) > 0 ? `${bare(unitRentNow(S, u))}/mo` : 'no sourced rent';
     const biz = u.kind === 'supermarket' && u.businessId && u.business ? u.business : null;
     const heldBy = unitHeldBy(S, u);
-    return `<details class="why" style="border-bottom:1px solid rgba(28,25,23,0.08)">
+    return `<details class="why" data-panel="dev-unit-${esc(u.id)}" style="border-bottom:1px solid rgba(28,25,23,0.08)">
       <summary style="cursor:pointer;padding:5px 0">${kind} ${esc(u.number)} · ${esc(u.sizeSqm)} m² · ${floorText ? floorText + ' · ' : ''}${moneyLine}</summary>
       ${heldBy ? `<p class="muted" style="margin:2px 0">${esc(heldBy.name)} trades from this unit, so it is not let or sold. Move it out from its Premises card first.</p>` : ''}
       <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
@@ -501,12 +505,17 @@ export function renderDevelopSubtabHtml(S) {
     const letUnitsLeft = group.filter(u => u.kind === 'supermarket' && !u.businessId);
     const runMonthly = runUnits.reduce((n, u) => {
       const c = supermarketCoverage(u.business);
+      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare * gearWorking(u.business, S.year * 12 + S.month + 1).factor });
+      return n + Math.round(r.afterWages);
+    }, 0);
+    const runHealthy = runUnits.reduce((n, u) => {
+      const c = supermarketCoverage(u.business);
       const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
       return n + Math.round(r.afterWages);
     }, 0);
     const runWageExcess = runUnits.reduce((n, u) => {
       const c = supermarketCoverage(u.business);
-      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare });
+      const r = supermarketRunMonthly({ rentMonthly: unitRentNow(S, u), floorSqm: u.sizeSqm, district: unitDistrict(S, u), year: S.year, country: u.country || S.country, wageBillMonthly: totalStaffWages(u.business), tradingShare: c.tradingShare * gearWorking(u.business, S.year * 12 + S.month + 1).factor });
       return n + Math.round(r.wageExcess);
     }, 0);
     const runWages = runUnits.reduce((n, u) => n + totalStaffWages(u.business), 0);
@@ -526,6 +535,7 @@ export function renderDevelopSubtabHtml(S) {
       </div>
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length - runUnits.length - heldUnits.length} vacant${runUnits.length ? ` · ${runUnits.length} you run` : ''}${heldUnits.length ? ` · ${heldUnits.length} used by your shop${heldUnits.length === 1 ? '' : 's'}` : ''} · ${esc(mix)}</p>
       ${runUnits.length ? `<p style="margin:0 0 4px"><span style="white-space:nowrap"><strong>Run ${runUnits.length === 1 ? 'floor ' + esc(runUnits[0].number) : 'the ' + runUnits.length + ' you staff'}</strong> ${money(S, runMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Let ${runUnits.length === 1 ? 'it' : 'them'}</strong> ${money(S, runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</span></p>
+      ${runHealthy > runMonthly ? `<p class="text-bad" style="margin:0 0 4px">Gear down: ${money(S, runHealthy - runMonthly)} a month less than the ${money(S, runHealthy)} this floor makes with all its gear working.</p>` : ''}
       <p class="muted" style="margin:0 0 4px">${esc(runCoverage)} · rota ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>
       <p class="muted" style="margin:0 0 8px">${esc(runUnits.map(u => gearLine(u.business)).filter(Boolean).join(' · '))}</p>`
       : superEcon ? `<p style="margin:0 0 8px"><span style="white-space:nowrap"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Run it</strong> ${superEcon.demandRefusal ? 'no figure: no census population' : money(S, superEcon.tradingMonthly) + ' a month'}</span></p>` : ''}
@@ -538,12 +548,12 @@ export function renderDevelopSubtabHtml(S) {
         <summary style="cursor:pointer">Sell the ${vacant.length} vacant · ${money(S, saleTotal)} total</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for ${money(S, saleTotal)}</button>
       </details>`}` : `<p class="muted" style="margin:0 0 8px">Nothing here is vacant, so there is nothing to rent or sell.</p>`}
-      <details class="why">
+      <details class="why" data-panel="dev-units-${esc(pn)}">
         <summary style="cursor:pointer">All ${group.length} unit${group.length === 1 ? '' : 's'}</summary>
         <div style="margin-top:6px">${group.map(u => unitLine(u, topFloor)).join('')}</div>
       </details>
       ${superEcon ? `<details class="why" style="margin-top:6px"><summary>Run it yourself, or let it: the working</summary>
-        ${superEcon.demandRefusal ? `<p>${esc(superEcon.demandRefusal)} Running it has no figure, so only letting is shown.</p>` : `<p>If he ran all ${group.length} floors: the district can give them ${money(S, superEcon.turnoverMonthly)} a month of takings, ${money(S, superEcon.turnoverYear)} a year. That is people near the floor times food spend per head times the supermarket pool times the share the floor wins, and it does not depend on the rent; the tap on the floor you run shows each step. The rent he gives up by running it is ${money(S, superEcon.lettingMonthly)} a month.</p>`}
+        ${superEcon.demandRefusal ? `<p>${esc(superEcon.demandRefusal)} Running it has no figure, so only letting is shown.</p>` : `<p>If he ran all ${group.length === 1 ? 'the floor' : group.length + ' floors'}: the district can give them ${money(S, superEcon.turnoverMonthly)} a month of takings, ${money(S, superEcon.turnoverYear)} a year. That is people near the floor times food spend per head times the supermarket pool times the share the floor wins, and it does not depend on the rent; the tap on the floor you run shows each step. The rent he gives up by running it is ${money(S, superEcon.lettingMonthly)} a month.</p>`}
         <p>Before rent it makes ${money(S, superEcon.preRentOperatingYear)} a year at a ${(superEcon.preRentOperatingMargin * 100).toFixed(2)}% operating margin. Wages are already inside that margin, not on top of it.</p>
         <p>Running all ${group.length}: ${money(S, superEcon.tradingYear)} a year${superEcon.tradingReturn != null ? `, a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting all ${group.length}: ${money(S, superEcon.lettingYear)} a year${superEcon.lettingReturn != null ? `, a ${(superEcon.lettingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Both figures are the whole building, so they compare like with like.</p>
         <p class="muted">Operating margin: ${esc(SUPERMARKET_TRADING.source)}, a Gulf premium grocer; no Egyptian supermarket margin is sourced.</p>

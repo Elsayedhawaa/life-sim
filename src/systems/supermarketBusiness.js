@@ -116,7 +116,7 @@ export function stopRunningSupermarket(S, unit) {
    of it, so the figure on the card is the difference the settlement actually applies. */
 export function gearLoss(S, unit, biz) {
   const cov = supermarketCoverage(biz);
-  const gear = gearWorking(biz);
+  const gear = gearWorking(biz, S.year * 12 + S.month + 1);
   if (!(gear.factor < 1)) return { factor: 1, lost: 0, shut: [] };
   const args = { rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unitDistrict(S, unit), year: S.year, country: unit.country || S.country, wageBillMonthly: totalStaffWages(biz) };
   const full = supermarketRunMonthly({ ...args, tradingShare: cov.tradingShare });

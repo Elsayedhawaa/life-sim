@@ -17,13 +17,14 @@
 import { equipmentQuote, tickEquipment, ASSET_TIERS } from './companyEquipment.js';
 import { sourcedGearPrice, UNSOURCED_GEAR } from '../data/supermarketGearPrices.js';
 import { wageFactor } from '../data/economy.js';
+import { formatMoney } from '../data/countries.js';
 import { departmentsForLevel, tillsForLevel, levelForArea } from '../data/supermarket.js';
 
 export const GEAR_KINDS = {
-  machine: { label: 'Chillers and freezers', short: 'chillers' },
-  computer: { label: 'Tills', short: 'tills' },
-  tools: { label: 'Counter tools', short: 'tools' },
-  fitout: { label: 'Fit-out', short: 'fit-out' }
+  machine: { label: 'Chillers and freezers', short: 'chillers', reason: 'a chiller that is down shuts the fresh counters that need it' },
+  computer: { label: 'Tills', short: 'tills', reason: 'a till that is down shuts its own checkout' },
+  tools: { label: 'Counter tools', short: 'tools', reason: 'counter kit that is down shuts the butchery and bakery counters' },
+  fitout: { label: 'Fit-out', short: 'fit-out', reason: 'the fit-out being down shuts the shelving and lights the floor sells from' }
 };
 
 const FRESH = ['dairy', 'frozen', 'butchery', 'bakery'];
@@ -89,12 +90,14 @@ export function tickSupermarketGear(biz, month) {
 }
 
 /* How much of the floor the working gear can serve, kind by kind. A kind with nothing working shuts that part. */
-export function gearWorking(biz) {
+export function gearWorking(biz, upTo = null) {
   const lots = biz?.equipment?.lots || [];
   const need = biz?.gearNeeded || {};
   const rows = Object.keys(need).map(type => {
     const mine = lots.filter(l => l.type === type);
-    const working = mine.filter(l => !l.failed && !l.repairDue);
+    /* upTo: the month about to be settled. The tick restores a serviced lot, and lands a replacement, before it settles, so
+       those lots are working for that month. Without it the lots are read as they stand. */
+    const working = mine.filter(l => (!l.failed && !l.repairDue) || (upTo != null && ((l.repairDue && l.repairDue <= upTo) || (l.replacement && l.replacement.due <= upTo))));
     const units = working.reduce((n, l) => n + l.quantity, 0);
     const worst = mine.length ? Math.min(...mine.map(l => Number(l.condition) || 0)) : 0;
     return { type, label: (GEAR_KINDS[type] || {}).label || type, short: (GEAR_KINDS[type] || {}).short || type, needed: need[type], working: units, total: mine.reduce((n, l) => n + l.quantity, 0), condition: Math.round(worst), lots: mine };
@@ -121,7 +124,7 @@ export function replaceGearLot(S, biz, lotId, tierId, pay) {
   const res = pay(q.cost, `New ${(GEAR_KINDS[lot.type] || {}).label || lot.type} at ${biz.name}`);
   if (!res.ok) return res;
   lot.replacement = { ...q, due: S.year * 12 + S.month + 2 };
-  return { ok: true, msg: `Replacement ordered for ${q.cost}. It arrives in two months; until then the old lot stays as it is.`, cost: q.cost, due: lot.replacement.due };
+  return { ok: true, msg: `Replacement ordered for ${formatMoney(q.cost, biz.country || S.country)}. It arrives in two months; until then the old lot stays as it is.`, cost: q.cost, due: lot.replacement.due };
 }
 
 /* What each tier would cost to replace one lot, for the card. */
@@ -149,5 +152,18 @@ export function repairGearLot(S, biz, lotId, pay) {
   lot.failed = true;
   lot.repairDue = S.year * 12 + S.month + 1;
   lot.repairPaid = cost;
-  return { ok: true, msg: `Service paid, ${cost}. The lot is offline this month and comes back at 85% or better.`, cost };
+  return { ok: true, msg: `Service paid, ${formatMoney(cost, biz.country || S.country)}. It is back at 85% or better when the next month turns, so that month trades with it.`, cost };
+}
+
+/* v522 - every kind that is short, each with its own share and its own reason, and the floor's one overall share. The
+   settlement multiplies takings by the smallest working share across the kinds, so that is the figure stated once. */
+export function gearShortKinds(biz, upTo = null) {
+  const g = gearWorking(biz, upTo);
+  const kinds = g.rows.filter(r => r.needed && r.working < r.needed).map(r => ({
+    type: r.type, label: r.label, short: r.short, working: r.working, needed: r.needed,
+    sharePct: Math.round((r.working / r.needed) * 100),
+    reason: (GEAR_KINDS[r.type] || {}).reason || 'part of the floor is shut',
+    inService: r.lots.some(l => l.repairDue), onOrder: r.lots.some(l => l.replacement), lotsDown: r.lots.filter(l => l.failed || l.repairDue).length
+  }));
+  return { kinds, factor: g.factor, overallPct: Math.round(g.factor * 100) };
 }

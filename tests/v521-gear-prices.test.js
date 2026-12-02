@@ -48,3 +48,33 @@ test('the service bill equals the price the card prints, and the order equals th
   const r2 = replaceGearLot(S, biz, lot2.id, 'standard', (c) => { assert.equal(c, q.cost); return { ok: true }; });
   assert.ok(r2.ok, r2.msg);
 });
+
+import { gearWorking, gearShortKinds } from '../src/systems/supermarketGear.js';
+
+test('v522: every short kind is named with its own share, and a serviced lot is counted back for the month about to settle', () => {
+  const { S, biz } = floor();
+  const lots = biz.equipment.lots;
+  lots.find(l => l.type === 'machine').failed = true;
+  lots.filter(l => l.type === 'computer').slice(0, 2).forEach(l => { l.failed = true; });
+  const gk = gearShortKinds(biz);
+  assert.deepEqual(gk.kinds.map(k => k.type).sort(), ['computer', 'machine']);
+  assert.equal(gk.kinds.find(k => k.type === 'computer').sharePct, 50);
+  assert.equal(gk.overallPct, 50, 'the smallest working share sets the floor');
+  assert.match(gk.kinds.find(k => k.type === 'computer').reason, /own checkout/);
+  // serviced lots return before next month settles
+  const now = S.year * 12 + S.month;
+  lots.forEach(l => { if (l.failed) l.repairDue = now + 1; });
+  assert.equal(gearWorking(biz).factor < 1, true, 'as they stand they are down');
+  assert.equal(gearWorking(biz, now + 1).factor, 1, 'but the next month trades with them');
+});
+
+test('v522: service and replace messages carry formatted money', () => {
+  const { S, biz } = floor();
+  const lot = biz.equipment.lots.find(l => l.type === 'machine'); lot.condition = 60;
+  const r = repairGearLot(S, biz, lot.id, () => ({ ok: true }));
+  assert.match(r.msg, /\d{1,3}(,\d{3})* EGP|\d+ EGP/);
+  assert.doesNotMatch(r.msg, /paid, \d+\./);
+  const lot2 = biz.equipment.lots.filter(l => l.type === 'machine')[1];
+  const r2 = replaceGearLot(S, biz, lot2.id, 'standard', () => ({ ok: true }));
+  assert.match(r2.msg, /ordered for [\d,]+ EGP/);
+});

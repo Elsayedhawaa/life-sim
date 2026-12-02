@@ -2314,7 +2314,7 @@ if (typeof document !== 'undefined') {
       const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
       if (!unit || !unit.business) { handleActionResult({ ok: false, msg: 'You do not run this floor.' }); return; }
       handleActionResult(repairGearLot(S, unit.business, btn.dataset.lot || '', (cost, label) => {
-        if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the service (${cost}).` };
+        if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the service (${formatMoney(cost, unit.business.country || S.country)}).` };
         walletMove(S, -cost, label, 'business');
         return { ok: true };
       }));
@@ -2324,7 +2324,7 @@ if (typeof document !== 'undefined') {
       const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
       if (!unit || !unit.business) { handleActionResult({ ok: false, msg: 'You do not run this floor.' }); return; }
       handleActionResult(replaceGearLot(S, unit.business, btn.dataset.lot || '', btn.dataset.tier || 'standard', (cost, label) => {
-        if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the replacement (${cost}).` };
+        if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the replacement (${formatMoney(cost, unit.business.country || S.country)}).` };
         walletMove(S, -cost, label, 'business');
         return { ok: true };
       }));

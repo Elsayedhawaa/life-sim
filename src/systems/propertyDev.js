@@ -461,7 +461,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
     return { ok: false, msg };
   }
   if (S.money.cash < cost) return { ok: false, msg: 'Not enough cash for that plot.' };
-  const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} floors`, 'cash', { category: 'housing' });
+  const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} ${floors === 1 ? 'floor' : 'floors'}`, 'cash', { category: 'housing' });
   if (!paid.ok) return paid;
   const plot = {
     id: nextId(S, 'plot'), country, era, city: city ? cityLabel(city) : null, cityId: cityId(city), sizeSqm, floors, district: district || null,
