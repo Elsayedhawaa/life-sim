@@ -94,7 +94,7 @@ function supermarketRunBlock(S, u, biz) {
     ${hires ? `<div style="margin:4px 0">${hires}</div>` : ''}
     <p class="muted" style="margin:2px 0">Wages ${money(S, wages)} a month · rent given up ${money(S, unitRentNow(S, u))} · margin ${money(S, Math.round(run.margin))}${run.wageExcess > 0 ? ` · ${money(S, Math.round(run.wageExcess))} of wages above the margin` : ''}</p>
     ${gearRows ? `<div style="margin:4px 0">${gearRows}</div>` : ''}
-    <p class="muted" style="margin:2px 0">Gear is modelled, not quoted: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
+    <p class="muted" style="margin:2px 0">Gear is carried as an asset, not as market quotes: a lot wears with its life, fails on its own draw, and service costs 15% of a new lot and takes the lot offline for a month.</p>
     ${staffRows ? `<div style="margin:4px 0">${staffRows}</div>` : ''}
     <button class="btn btn-sm" data-action="dev-stop-super" data-id="${esc(u.id)}">Stop running it</button>
   </div>`;
