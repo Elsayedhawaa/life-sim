@@ -106,7 +106,7 @@ function branchesTab(S, biz, uiState) {
     const word = br.dead ? 'Closed' : (br.manager ? businessStatusWord(S, br) : 'Unmanaged');
     return `<button class="biz-row" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}">
       <span class="biz-row-main"><span class="biz-row-title biz-row-title-wrap">${esc(br.name)}</span><span class="biz-tag">${esc(word)}</span></span>
-      <span class="biz-row-figs"><small>${cust === null ? '—' : `${cust.toLocaleString()} customers`}</small><strong class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${net.hasPL ? signed(S, net.net) : '—'}</strong></span>
+      <span class="biz-row-figs"><small>${cust === null ? '—' : `${cust.toLocaleString()} customers`}</small><small class="${(net.net || 0) < 0 ? 'text-bad' : 'text-good'}">profit ${net.hasPL ? signed(S, net.net) : '—'}</small></span>
     </button>`;
   }).join('');
   /* Add branch: the city and what it costs, chosen here. The price is branchSetupCost, the same function the opening charges. */
@@ -141,7 +141,7 @@ function productsTab(S, biz) {
     : sold;
   const rows = items.map(i => {
     const id = i.id || i.itemId;
-    return `<div class="biz-line"><span class="biz-line-label">${esc(i.label || i.name || '')}</span><span class="biz-line-value mono">${priceText(S, i.price || 0)}</span><span class="biz-line-value mono">${i.units === undefined ? '—' : Math.round(i.units).toLocaleString()}</span>
+    return `<div class="biz-line"><span class="biz-line-label">${esc(i.label || i.name || '')}</span><span class="biz-line-value mono">${priceText(S, i.price || 0)}</span><span class="biz-line-value mono">${i.units === undefined ? '—' : `${Math.round(i.units).toLocaleString()} sold`}</span>
       ${biz.catalog?.items?.length ? `<span class="biz-line-btns"><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="down">−10%</button><button class="btn btn-sm" data-action="catalog-choice" data-biz="${esc(biz.id)}" data-kind="price" data-item="${esc(id)}" data-value="up">+10%</button></span>` : ''}</div>`;
   }).join('');
   return `<div class="biz-pl">${rows || '<p class="muted">No products</p>'}</div>`;
