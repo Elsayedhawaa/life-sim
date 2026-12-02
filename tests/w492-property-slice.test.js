@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { getMarket } from '../src/data/propertyMarket.js';
-import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary } from '../src/systems/propertyDev.js';
+import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary, bedsFor, renameProject } from '../src/systems/propertyDev.js';
 import { unitSizeFor, constructionFor, cityId } from '../src/data/propertyMarket.js';
 const egy = getMarket('egy', 2026, 'alexandria');
 assert.equal(landPricePerSqm(egy), 5000, 'Alexandria land is the sourced median of the plot listings');
@@ -204,5 +204,36 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
   const m = getMarket('egy', 2026, 'Cairo');
   assert.equal(plotPrice(m, 350, 3), 25000 * 350 * 3, 'a 350/3 plot in Cairo is 26,250,000');
   assert.equal(plotPrice(m, 600, 5), 25000 * 600 * 5, 'and a 600/5 plot is 75,000,000');
+}
+/* every project has a name and every unit has an identity: number from floor and position, floor, beds, size, status */
+{
+  const Sn = fresh();
+  Sn.city = 'Alexandria';
+  const b = buyPlot(Sn, { country: 'egy', era: 2026, city: Sn.city, sizeSqm: 600, floors: 5 });
+  assert.ok(b.ok, b.msg);
+  assert.ok(startProject(Sn, b.plot.id, { unitTypeId: 'apartment' }).ok);
+  const pr = Sn.propertyDev.projects[0];
+  assert.equal(pr.name, 'Alexandria apartment block', 'the project is named from its city and kind');
+  assert.equal(pr.floors, 5, 'the project keeps the floors it was built with');
+  let m = 0;
+  while (!pr.done && m < 40) { advancePropertyDevelopment(Sn); m++; }
+  const us = Sn.propertyDev.units;
+  assert.equal(us.length, 16);
+  assert.equal(us[0].number, 101, 'the first unit is 101');
+  assert.equal(us[0].floor, 1, 'on floor one');
+  assert.equal(us[3].number, 104, 'the fourth is 104');
+  assert.equal(us[4].number, 201, 'the fifth opens the second floor');
+  assert.ok(us.every(u => u.beds === 3), 'a 150 sqm unit is 3 bed');
+  assert.ok(us.every(u => u.sizeSqm === 150 && u.floor >= 1 && u.floor <= 5), 'size and floor are stored on every unit');
+  assert.ok(us.every(u => u.projectName === pr.name), 'the unit carries its project name');
+  assert.equal(renameProject(Sn, pr.id, 'Smouha Court').ok, true, 'the player can rename the project');
+  assert.equal(pr.name, 'Smouha Court');
+  assert.equal(renameProject(Sn, pr.id, '   ').ok, false, 'an empty name is refused');
+  assert.equal(bedsFor(45), 0, 'under 60 sqm is a studio');
+  assert.equal(bedsFor(75), 1);
+  assert.equal(bedsFor(100), 2);
+  assert.equal(bedsFor(150), 3);
+  assert.equal(bedsFor(200), 4);
+  assert.equal(Sn.propertyDev.units.filter(u => !u.sold).length, 16, 'the list keeps one line per unit, not a collapsed row');
 }
 console.log('w492 ok - plot', bought.plot.landCost, 'build', p.buildCostTotal, 'units', 16, 'rent', u.monthlyRent, 'sale', u.salePrice);

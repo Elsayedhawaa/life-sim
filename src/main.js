@@ -307,7 +307,7 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
-import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev } from './systems/propertyDev.js';
+import { buyPlot, startProject, rentUnit, sellUnit, ensurePropertyDev, renameProject } from './systems/propertyDev.js';
 import { devQuoteText } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
 import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
@@ -2105,6 +2105,11 @@ if (typeof document !== 'undefined') {
       ensurePropertyDev(S).form = { size, floors };
       const city = S.city || getCountry(S.country).cities[0];
       handleActionResult(buyPlot(S, { country: S.country, era: S.year, city, sizeSqm: size, floors }));
+      return;
+    }
+    if (action === 'dev-rename-project') {
+      const name = document.getElementById('dev-name-' + btn.dataset.id)?.value || '';
+      handleActionResult(renameProject(S, btn.dataset.id, name));
       return;
     }
     if (action === 'dev-start') {

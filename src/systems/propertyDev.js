@@ -84,6 +84,41 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors }) {
   return { ok: true, msg: `Plot bought for ${cost}.`, plot };
 }
 
+/* Bedrooms come from the size, in plain bands: studio under 60 sqm, then one to four bedrooms. */
+export function bedsFor(sizeSqm) {
+  if (!(sizeSqm > 0)) return null;
+  if (sizeSqm < 60) return 0;
+  if (sizeSqm < 90) return 1;
+  if (sizeSqm < 130) return 2;
+  if (sizeSqm < 180) return 3;
+  return 4;
+}
+
+export function bedLabel(sizeSqm) {
+  const b = bedsFor(sizeSqm);
+  return b === 0 ? 'studio' : b + ' bed';
+}
+
+/* A project is named for its city and its kind, and the player can rename it. Nothing decorative. */
+function projectName(S, cityLabel, kindLabel) {
+  const base = (cityLabel || 'City') + ' ' + kindLabel;
+  const taken = new Set((S.propertyDev.projects || []).map(p => p.name));
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(base + ' ' + n)) n++;
+  return base + ' ' + n;
+}
+
+export function renameProject(S, projectId, name) {
+  const dev = ensurePropertyDev(S);
+  const p = dev.projects.find(x => x.id === projectId);
+  if (!p) return { ok: false, msg: 'Project not found.' };
+  const clean = String(name || '').trim().slice(0, 60);
+  if (!clean) return { ok: false, msg: 'Give the project a name.' };
+  p.name = clean;
+  return { ok: true, msg: 'Renamed to ' + clean + '.' };
+}
+
 export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
   ensurePropertyDev(S);
   const plot = S.propertyDev.plots.find(p => p.id === plotId);
@@ -104,6 +139,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment' } = {}) {
   if (!paid.ok) return paid;
   const project = {
     id: nextId(S, 'dev'), plotId, country: plot.country, era: plot.era, city: plot.city, cityId: plot.cityId,
+    floors: plot.floors, name: projectName(S, plot.city, 'apartment block'),
     unitTypeId: unitType.id, unitSizeSqm,
     buildArea, buildCostTotal: total, paidSoFar: upfront,
     totalMonths: months, monthsLeft: months, done: false,
@@ -138,9 +174,14 @@ export function advancePropertyDevelopment(S) {
       p.done = true;
       p.doneYear = S.year; p.doneMonth = S.month;
       const market = getMarket(p.country, p.era, p.cityId || p.city);
+      /* Unit numbers come from the floor and the position on it: 101, 102, 201 and so on. */
+      const perFloor = Math.max(1, Math.ceil(p.unitsPlanned / Math.max(1, p.floors)));
       for (let i = 0; i < p.unitsPlanned; i++) {
+        const floor = Math.floor(i / perFloor) + 1;
+        const pos = (i % perFloor) + 1;
         dev.units.push({
           id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
+          projectName: p.name, number: floor * 100 + pos, floor, beds: bedsFor(p.unitSizeSqm),
           sizeSqm: p.unitSizeSqm,
           monthlyRent: Math.round(market.referenceUnit.rentPerMonth * (p.unitSizeSqm / market.referenceUnit.sizeSqm)),
           salePrice: Math.round(market.newBuildPricePerSqm * p.unitSizeSqm),
