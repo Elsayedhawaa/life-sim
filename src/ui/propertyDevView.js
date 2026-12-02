@@ -20,7 +20,7 @@ import { sourcedWage, refusedWage } from '../data/supermarketWages.js';
 import { gearWorking, gearLine, replaceQuotes, serviceCost, gearShortKinds, gearFactorAfterService, SERVICE_SHARE } from '../systems/supermarketGear.js';
 import { GEAR_PRICES, UNSOURCED_GEAR } from '../data/supermarketGearPrices.js';
 import { renderHomeTypeArt } from './homeTypeArt.js';
-import { gearLoss, gearLossAt, onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, floorHoldBack, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
+import { gearLoss, gearLossAt, onlineProjection, onlineMoneyFactor, adsProjection, scoLanePrice, scoProjection, scoMonthDelta, growCandidates, growPreview, floorHoldBack, newFloorPreview, ONLINE_FROM_LEVEL } from '../systems/supermarketBusiness.js';
 import { SCO_LANE, SCO_ATTENDANT, SCO_LOSS, SCO_FROM_LEVEL } from '../data/supermarketSco.js';
 import { SPOILAGE_BENCH } from '../data/supermarketSpoilage.js';
 import { AD_LEVELS, AD_NORM, AD_CPM, AD_ELASTICITY } from '../data/supermarketAds.js';
@@ -192,8 +192,12 @@ function holdBackHtml(S, u, biz) {
   const lost = money(S, t.lostMonthly);
   if (t.kind === 'hire') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Hiring ${t.people} costs ${money(S, t.costMonthly)} a month in wages (buttons above).</p>`;
   if (t.kind === 'gear') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Service or replace it, below.</p>`;
-  if (t.neighbourId) return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}; about ${money(S, t.walkOutMonthly)} a month walks out, worth about ${lost} before rent. A second floor of the ${t.area} m² it would become fixes it: gear ${money(S, t.gearCost)}, rent given up +${money(S, t.rentAdded)} a month (Take it in, below).</p>`;
-  return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}; about ${money(S, t.walkOutMonthly)} a month walks out, worth about ${lost} before rent. Only a bigger floor fixes it, and no neighbouring floor in this building is vacant. A new floor built on has no sourced cost here, so it is refused.</p>`;
+  const share = `${esc(t.text)}: ${(t.shareNow * 100).toFixed(1)}% now, ${(t.shareAfter * 100).toFixed(1)}% on ${t.area} m².`;
+  const fig = `Takings +${money(S, t.takingsAddMonthly)} a month, and ${money(S, t.lostMonthly)} a month more after the extra rent (${money(S, t.rentAdded)}) and wages (an estimate: the share rests on an assumed competing floor area).`;
+  if (t.neighbourId) return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${share} ${fig} Take the vacant neighbouring floor in: gear ${money(S, t.gearCost)}, back in about ${t.paybackMonths} months (Take it in, below).</p>`;
+  const nf = t.newFloor;
+  if (nf && nf.ok) return `<div style="margin:2px 0"><p style="margin:2px 0"><strong>Holding the floor back:</strong> ${share} ${fig} No neighbouring floor is vacant, so build one: ${nf.plate} m² at ${money(S, nf.perSqm)} a m² (the sourced supermarket build band) is ${money(S, nf.buildCost)}, plus gear ${money(S, nf.gearCost)}, back in about ${t.paybackMonths} months.</p><button class="btn btn-sm" style="white-space:nowrap" data-action="dev-newfloor-super" data-id="${esc(u.id)}">Build a floor · ${money(S, nf.total)}</button></div>`;
+  return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${share} ${esc((nf && nf.refusal) || 'No floor can be added.')}</p>`;
 }
 
 function ceilingBlock(S, u, biz) {

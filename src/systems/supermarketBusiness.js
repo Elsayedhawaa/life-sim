@@ -16,7 +16,7 @@ import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary, roleWageLocal } from './businessStaff.js';
 import { gearQuote, seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
 import { equipmentQuote } from './companyEquipment.js';
-import { ensurePropertyDev, unitRentNow, unitDistrict, unitHeldBy } from './propertyDev.js';
+import { ensurePropertyDev, unitRentNow, unitDistrict, unitHeldBy, buildKindCost } from './propertyDev.js';
 import { supermarketDemand } from './supermarketDemand.js';
 import { supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from './supermarketStaff.js';
 import { levelForArea, postsForLevel } from '../data/supermarket.js';
@@ -389,6 +389,39 @@ export function growFloor(S, unit, neighbourId) {
   return { ok: true, msg: `${biz.name} is now ${pv.area} m². The rota needs ${pv.staffNeeded} people, gear for the new area cost ${pv.gearCost.toLocaleString('en-US')}.`, ...pv };
 }
 
+/* v526 A NEW FLOOR BUILT ONTO THE BUILDING. Same plate as the floor, built at the sourced supermarket build band per m² in
+   the year played (buildKindCost, the figure the original build was charged on), plus the gear the extra area needs. The
+   floor is then taken in exactly as a vacant neighbour is. The 8,000 m² ceiling stays refused. */
+export function newFloorPreview(S, unit) {
+  const biz = supermarketBusiness(unit);
+  const country = unit?.country || S.country;
+  if (!biz) return { ok: false, refusal: 'You do not run this floor.' };
+  const band = buildKindCost(unit.district || null, 'supermarket', country, S.year);
+  if (!band) return { ok: false, refusal: 'No dated construction cost for a supermarket floor here, so a new floor is not priced.' };
+  const plate = Math.max(1, Math.round((Number(unit.sizeSqm) || 0) / Math.max(1, (unit.absorbed || []).length + 1)));
+  const area = (Number(unit.sizeSqm) || 0) + plate;
+  if (area > 8000) return { ok: false, refusal: 'A floor above 8,000 m² is refused: no dated Egyptian store size was found at that scale.' };
+  const per = (Number(unit.sizeSqm) || 1);
+  const nb = { id: 'new', number: 'new', sizeSqm: plate, monthlyRent: (Number(unit.monthlyRent) || 0) * plate / per, salePrice: (Number(unit.salePrice) || 0) * plate / per, moneyYear: unit.moneyYear, country: unit.country, district: unit.district };
+  const pv = growPreview(S, unit, nb);
+  const buildCost = Math.round(band.perSqm * plate);
+  return { ok: true, plate, area, perSqm: band.perSqm, buildCost, gearCost: pv.gearCost, total: buildCost + pv.gearCost, rentAdded: pv.rentAdded, extraStaff: pv.extraStaff, nb, source: band.source || null };
+}
+export function buildNewFloor(S, unit) {
+  const biz = supermarketBusiness(unit);
+  if (!biz) return { ok: false, msg: 'You do not run this floor.' };
+  const pv = newFloorPreview(S, unit);
+  if (!pv.ok) return { ok: false, msg: pv.refusal };
+  if ((Number(S.money.cash) || 0) < pv.total) return { ok: false, msg: `Not enough cash for the new floor: ${pv.total.toLocaleString('en-US')} (build ${pv.buildCost.toLocaleString('en-US')} + gear ${pv.gearCost.toLocaleString('en-US')}), and you hold ${Math.round(Number(S.money.cash) || 0).toLocaleString('en-US')}.` };
+  const dev = ensurePropertyDev(S);
+  const nb = { ...pv.nb, id: nextId(S, 'unit'), number: 'new', projectId: unit.projectId, projectName: unit.projectName, kind: 'supermarket', era: unit.era, city: unit.city, cityId: unit.cityId, floor: 99, rented: false, sold: false, built: { year: S.year, month: S.month, cost: pv.buildCost } };
+  walletMove(S, -pv.buildCost, `${biz.name}: new ${pv.plate} m² floor built`, 'business');
+  dev.units.push(nb);
+  const r = growFloor(S, unit, nb.id);
+  if (!r.ok) { dev.units = dev.units.filter(u => u.id !== nb.id); walletMove(S, pv.buildCost, `${biz.name}: new floor refunded`, 'business'); return r; }
+  return { ok: true, msg: `${biz.name} built a ${pv.plate} m² floor for ${pv.buildCost.toLocaleString('en-US')} and is now ${pv.area} m². Gear ${pv.gearCost.toLocaleString('en-US')}.`, ...pv };
+}
+
 /* v526 WHAT IS HOLDING THE FLOOR BACK. One function, read by the card line and the buttons. It prices each cause with the
    same calculations the settlement uses (coverage, gear loss, demand against floor capacity) and names the one that costs
    the most a month, with the fix and what the fix costs: a hire is the sourced wage, a till is the dated till price moved to
@@ -411,12 +444,26 @@ export function floorHoldBack(S, unit, biz) {
   }
   const g = gearLoss(S, unit, biz);
   if (g && g.lost > 0) causes.push({ kind: 'gear', lostMonthly: g.lost, text: 'gear is down' });
+  /* THE FLOOR'S SHARE. Takings are the district's supermarket spend times the share this floor wins against the competing
+     floor area, so a small floor in a big district is held back by its size, not by its tills. The fix is priced by running the
+     same calculation again on the bigger floor: full rota both sides, rent given up for the added area, the added wages. */
   const d = now.econ.demand;
-  if (d && d.ok && d.walkOutMonthly > 0) {
-    const lost = Math.round(d.walkOutMonthly * SUPERMARKET_TRADING.preRentOperatingMargin);
+  if (d && d.ok) {
+    const wagesFull = c => c.posts.reduce((n, p) => n + p.need * (refusedWage(p.role) && country === 'egy' ? 0 : roleWageLocal(S, p.role, country, biz)), 0);
+    const nf = newFloorPreview(S, unit);
     const c = growCandidates(S, unit)[0] || null;
-    const pv = c ? growPreview(S, unit, c) : null;
-    causes.push({ kind: 'floor', lostMonthly: lost, walkOutMonthly: Math.round(d.walkOutMonthly), neighbourId: c ? c.id : null, area: pv ? pv.area : null, gearCost: pv ? pv.gearCost : null, rentAdded: pv ? pv.rentAdded : null, text: 'more people want to buy than the floor can serve' });
+    const pvN = c ? growPreview(S, unit, c) : null;
+    const area = pvN ? pvN.area : (nf.ok ? nf.area : null);
+    const rentAdd = pvN ? pvN.rentAdded : (nf.ok ? nf.rentAdded : 0);
+    if (area) {
+      const covAfter = supermarketCoverage({ ...biz, floorSqm: area, level: levelForArea(area) });
+      const before = supermarketRunMonthly({ ...args, wageBillMonthly: wagesFull(cov), tradingShare: 1 });
+      const after = supermarketRunMonthly({ ...args, floorSqm: area, rentMonthly: args.rentMonthly + rentAdd, wageBillMonthly: wagesFull(covAfter), tradingShare: 1 });
+      const gain = Math.round(after.afterWages - before.afterWages);
+      const dAfter = after.econ.demand;
+      const cost = pvN ? pvN.gearCost : (nf.ok ? nf.total : null);
+      if (gain > 0 && dAfter && dAfter.ok) causes.push({ kind: 'floor', lostMonthly: gain, takingsAddMonthly: Math.round((dAfter.soldYear - d.soldYear) / 12), shareNow: d.capture, shareAfter: dAfter.capture, walkOutMonthly: Math.round(d.walkOutMonthly), neighbourId: c ? c.id : null, area, gearCost: pvN ? pvN.gearCost : null, rentAdded: rentAdd, cost, paybackMonths: cost && gain > 0 ? Math.ceil(cost / gain) : null, newFloor: c ? null : nf, text: 'the floor wins only a small share of what people nearby spend on supermarkets' });
+    }
   }
   causes.sort((a, b) => b.lostMonthly - a.lostMonthly);
   return { top: causes[0] || null, causes };

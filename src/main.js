@@ -313,7 +313,7 @@ import {
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS } from './systems/propertyDev.js';
-import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket, launchOnline, takeOnlineDown, setAdsLevel, addScoLane, growFloor } from './systems/supermarketBusiness.js';
+import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket, launchOnline, takeOnlineDown, setAdsLevel, addScoLane, growFloor, buildNewFloor } from './systems/supermarketBusiness.js';
 import { repairGearLot, replaceGearLot } from './systems/supermarketGear.js';
 import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
@@ -2283,6 +2283,11 @@ if (typeof document !== 'undefined') {
     if (action === 'dev-grow-super') {
       const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
       handleActionResult(growFloor(S, unit, btn.dataset.with));
+      return;
+    }
+    if (action === 'dev-newfloor-super') {
+      const unit = ensurePropertyDev(S).units.find(x => x.id === btn.dataset.id);
+      handleActionResult(buildNewFloor(S, unit));
       return;
     }
     if (action === 'dev-sco-super') {
