@@ -97,7 +97,10 @@ export function menuLines(S, biz) {
       units: i.units,
       soldLast: last ? last.units : null,
       margin: Math.round((i.price - i.unitCost) * 100) / 100,
-      revenue: i.revenue
+      revenue: i.revenue,
+      /* What this line sells for next month at its own price. Both figures are the ones the row prints, so the
+         multiplication a player does on the screen is the multiplication the screen did. */
+      takings: Math.round(Math.round(i.units) * (Math.round(i.price * 100) / 100))
     };
   });
 }
@@ -144,9 +147,12 @@ export function stepMenuPrice(S, biz, id, dir) {
 
 /* The whole menu's takings at the prices on it now, and what last month actually took. */
 export function menuTotals(S, biz) {
-  const preview = menuPreview(S, biz);
+  const lines = menuLines(S, biz);
   const last = biz.lastPL && typeof biz.lastPL.revenue === 'number' ? biz.lastPL.revenue : null;
-  return { next: preview ? preview.revenue : null, last, full: !!(preview && preview.full) };
+  /* The menu total is the sum of the lines as printed: the same rounded price times the same rounded units, added up.
+     A player who adds the column gets the total on the screen, to the pound. */
+  const next = lines.length ? lines.reduce((n, l) => n + l.takings, 0) : null;
+  return { next, last, full: lines.some(l => l.full) };
 }
 
 /* What an item that is not on the menu yet would cost and sell for, from the catalogue's own conversion. */

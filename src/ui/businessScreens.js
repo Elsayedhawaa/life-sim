@@ -109,7 +109,7 @@ function overviewTab(S, biz) {
   const cust = [biz, ...listBranches(S, biz)].reduce((n, r) => n + (customersOf(r.lastPL) || 0), 0);
   const row = (label, value, action, area = '') => {
     const inner = `<span class="biz-row-main"><span class="biz-row-title">${esc(label)}</span></span>
-      <span class="biz-row-figs"><strong>${value}</strong></span>`;
+      <span class="biz-row-figs">${value === '' ? '' : `<strong>${value}</strong>`}</span>`;
     return action
       ? `<button class="biz-row biz-row-flat" data-action="${action}"${area ? ` data-area="${area}"` : ''}>${inner}<span class="biz-row-go" aria-hidden="true">›</span></button>`
       : `<div class="biz-row biz-row-flat">${inner}</div>`;
@@ -185,9 +185,9 @@ function productsTab(S, biz) {
   const t = menuTotals(S, biz);
   const seat = shopSeatLine(S, biz);
   return `<div class="biz-list">${rows}
-    ${t.next === null ? '' : flatRow('Menu total, next month', money(S, t.next))}
+    ${t.next === null ? '' : flatRow('Takings, next month', money(S, t.next), '', '', `${biz.premises?.kind === 'home' ? 'the home room' : `the ${biz.city || 'main'} branch`}\nmenu sales only`)}
     ${flatRow('Seats', `${seat.seats}`, 'biz-look', ` data-biz="${esc(biz.id)}"`)}
-    ${seat.full ? flatRow('Full', `${seat.perDay}/day`, '', '', 'the room serves no more than its seats') : ''}
+    ${flatRow('Room a day', '', '', '', `${seat.seats} seats serve ${seat.perDay} customers a day, the menu asks for ${seat.askPerDay}${seat.full ? (seat.askPerDay > seat.perDay ? ', more than the room serves' : ', as much as the room serves') : ''}`)}
   </div>`;
 }
 
@@ -287,8 +287,9 @@ export function projectBusiness(S, typeId, opts = {}) {
 function hasEquipment(biz) { return !!(biz && (biz.tech || biz.enterprise)); }
 
 const flatRow = (label, value, action = '', attrs = '', sub = '') => {
-  const inner = `<span class="biz-row-main"><span class="biz-row-title">${esc(label)}</span>${sub ? `<span class="biz-row-sub">${esc(sub)}</span>` : ''}</span>
-      <span class="biz-row-figs"><strong>${value}</strong></span>`;
+  const subLines = sub ? sub.split('\n') : [];
+  const inner = `<span class="biz-row-main"><span class="biz-row-title">${esc(label)}</span>${subLines.map(l => `<span class="biz-row-sub">${esc(l)}</span>`).join('')}</span>
+      <span class="biz-row-figs">${value === '' ? '' : `<strong>${value}</strong>`}</span>`;
   return action
     ? `<button class="biz-row biz-row-flat" data-action="${action}"${attrs}>${inner}<span class="biz-row-go" aria-hidden="true">›</span></button>`
     : `<div class="biz-row biz-row-flat">${inner}</div>`;
@@ -446,8 +447,8 @@ function itemList(S, biz, itemId) {
     ${flatRow('Margin each', priceText(S, line.margin))}
     ${flatRow('Sold last month', line.soldLast === null ? '—' : Math.round(line.soldLast).toLocaleString())}
     ${flatRow('Next month, sold', Math.round(line.units).toLocaleString())}
-    ${flatRow('Next month, takings', money(S, line.revenue))}
-    ${flatRow('Take it off the menu', '—', 'biz-menu-remove', ` data-biz="${esc(biz.id)}" data-item="${esc(line.id)}"`)}
+    ${flatRow('Next month, takings', money(S, line.takings))}
+    ${flatRow('Take it off the menu', '', 'biz-menu-remove', ` data-biz="${esc(biz.id)}" data-item="${esc(line.id)}"`)}
   </div>`;
 }
 
@@ -468,14 +469,17 @@ function lookList(S, biz) {
   const rows = CAFE_LOOKS.map(l => {
     const cost = shopLookCost(S, biz, l.id);
     const chosen = now.id === l.id;
-    return flatRow(l.label, `${l.seats} seats`, chosen ? '' : 'biz-look-pick', ` data-biz="${esc(biz.id)}" data-look="${esc(l.id)}"`,
-      chosen ? `now · fitted ${money(S, biz.shop && biz.shop.fitOut ? biz.shop.fitOut : 0)}` : `fit-out ${money(S, cost)} · +${Math.round((l.priceMult - 1) * 100)}% price · +${Math.round((l.trafficMult - 1) * 100)}% custom`);
+    const fitted = money(S, biz.shop && biz.shop.fitOut ? biz.shop.fitOut : 0);
+    const effects = `${l.seats} seats\n+${Math.round((l.priceMult - 1) * 100)}% price · +${Math.round((l.trafficMult - 1) * 100)}% custom`;
+    return chosen
+      ? flatRow(l.label, 'In use', '', '', `${l.seats} seats\nFitted for ${fitted}`)
+      : flatRow(l.label, money(S, cost), 'biz-look-pick', ` data-biz="${esc(biz.id)}" data-look="${esc(l.id)}"`, effects);
   }).join('');
   const seat = shopSeatLine(S, biz);
   return `<div class="biz-list">${rows}
     ${flatRow('Seats now', `${seat.seats}`)}
     ${flatRow('Add 4 seats', money(S, seatUpgradeCost(S, biz, 4)), 'biz-look-seats', ` data-biz="${esc(biz.id)}" data-seats="4"`)}
-    ${flatRow('Room serves a day', `${seat.perDay}`, '', '', seat.full ? 'full, the menu asks more' : `the menu asks ${seat.askPerDay}`)}
+    ${flatRow('Room a day', '', '', '', `${seat.seats} seats serve ${seat.perDay} customers a day, the menu asks for ${seat.askPerDay}${seat.full ? (seat.askPerDay > seat.perDay ? ', more than the room serves' : ', as much as the room serves') : ''}`)}
   </div>`;
 }
 
@@ -495,8 +499,11 @@ export function renderBizListScreen(S, biz, listId, uiState = null) {
             : listId === 'stock' ? stockList(S, biz)
               : listId === 'operations' ? operationsList(S, biz)
                 : '';
+  /* A menu line's screen is named after the line itself, so he knows which item he opened. */
+  const line = listId === 'item' ? menuLines(S, biz).find(l => l.id === itemId) : null;
+  const title = line ? line.label : (LIST_TITLES[listId] || '');
   return `<div class="biz-home">
-    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-list-back">‹ ${esc(biz.name)}</button><h3>${esc(LIST_TITLES[listId] || '')}</h3></div>
+    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-list-back">‹ ${esc(biz.name)}</button><h3>${esc(title)}</h3></div>
     ${body}
   </div>`;
 }

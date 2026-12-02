@@ -212,7 +212,31 @@ export function menuPreview(S, biz) {
   if (!c || !pl || typeof pl.demandIndex !== 'number') return null;
   const baseRev = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * localPrice0(S, i.priceUsd2026, biz.typeId), 0);
   if (!(baseRev > 0)) return null;
-  return catalogMonth(biz, pl.demandIndex * baseRev, usd => localPrice0(S, usd, biz.typeId), 0);
+  const preview = catalogMonth(biz, pl.demandIndex * baseRev, usd => localPrice0(S, usd, biz.typeId), 0);
+  /* The settled month carries multipliers the menu rows do not (month effects, brand, safety, a reinvest boost). The
+     menu is shown on the SAME basis as the takings line by applying the one ratio the settled month itself produced,
+     so the menu total is the takings figure and not a second, smaller number beside it. */
+  if (preview) {
+    const itemsSum = (pl.items || []).reduce((n, i) => n + (Number(i.revenue) || 0), 0);
+    const factor = itemsSum > 0 && Number(pl.revenue) > 0 ? Number(pl.revenue) / itemsSum : 1;
+    /* The takings figure is the settled month's own revenue, to the digit. The lines are scaled onto that basis and the
+       rounding pennies go on the biggest line, so the menu adds up to the takings line exactly and not a pound off. */
+    const target = Math.round(Number(pl.revenue) || 0);
+    if (target > 0) {
+      preview.revenue = target;
+      /* Revenue only: the ratio is a money multiplier, not a second demand curve, so the units a line sells stay the
+         units the menu asks for. */
+      for (const it of preview.items) it.revenue = Math.round(it.revenue * factor);
+      let drift = target - preview.items.reduce((n, it) => n + it.revenue, 0);
+      if (drift !== 0 && preview.items.length) {
+        let big = preview.items[0];
+        for (const it of preview.items) if (it.revenue > big.revenue) big = it;
+        big.revenue += drift;
+      }
+    }
+    preview.takingsFactor = Math.round(factor * 1000) / 1000;
+  }
+  return preview;
 }
 
 /* One item's local price and cost, from the same conversion the settlement uses. */
