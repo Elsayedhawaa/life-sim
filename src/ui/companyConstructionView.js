@@ -88,11 +88,13 @@ function closedCard(S, biz) {
   const money = v => formatMoney(Math.round(Number(v) || 0), book);
   const closed = c.closed || null;
   const line = (c.log || []).find(l => /^Closed in /.test(l.text || ''));
+  /* The date is said once and the figures are said once. Where the closing line exists it carries both, so the card prints
+     that line alone; the fallback sentence covers a save whose log was trimmed, and never repeats what the line says. */
+  const figures = closed ? `Gear sold for ${esc(money(closed.gearSold))}; ${esc(money(closed.severancePaid))} of severance paid to the team; ${esc(money(closed.writtenOff))} written off as a loss.` : '';
+  const when = closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}.` : `Closed${biz.closedYear ? ` in ${esc(monthName(biz.closedMonth))} ${esc(String(biz.closedYear))}` : ''}.`;
   return `<div class="card" id="cc-closed">
     <h3>${esc(biz.name)} is closed</h3>
-    <p>${closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}.` : `Closed${biz.closedYear ? ` in ${esc(monthName(biz.closedMonth))} ${esc(String(biz.closedYear))}` : ''}.`}</p>
-    ${closed ? `<p class="muted">Gear sold for ${esc(money(closed.gearSold))}; ${esc(money(closed.severancePaid))} of severance paid to the team; ${esc(money(closed.writtenOff))} written off as a loss.</p>` : ''}
-    ${line ? `<p class="muted">${esc(line.text)}</p>` : ''}
+    ${line ? `<p class="muted">${esc(line.text)}</p>` : `<p>${when}</p>${figures ? `<p class="muted">${figures}</p>` : ''}`}
     <p class="muted">It does not trade: no staff, no account, no sites. The record keeps the closing line so the story is not lost.</p>
   </div>`;
 }
