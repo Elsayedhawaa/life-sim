@@ -49,8 +49,10 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
       /* v525 — WHOSE FIGURE IT IS, SAID IN PLAYER WORDS. A district with no published price of its own is priced on its
          city's asking median, and the card names the city, the count and the date. A district with its own figure says so
          and never sees the fallback. */
-      const landWho = m && m.landCity ? m.landCityListings + ' plots across ' + m.landCity : count.toLocaleString('en-US') + ' listing' + (count === 1 ? '' : 's');
-      const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + landWho + ', asking).';
+      /* v525 — a district's own row with no published count says so, instead of printing "0 listings" */
+      const landWho = m && m.landCity ? m.landCityListings + ' plots across ' + m.landCity
+        : (count > 0 ? count.toLocaleString('en-US') + ' listing' + (count === 1 ? '' : 's') : 'its own asking figure');
+      const head = 'A ' + sizeSqm + ' m² plot with ' + floors + (floors === 1 ? ' floor' : ' floors') + ' in ' + district + ' costs ' + money(S, q.price) + ' (' + money(S, q.perPlotSqm) + ' a plot m², ' + landWho + ((m && m.landCity) || count > 0 ? ', asking' : '') + ').';
       const landNote = m && m.landCity ? 'No land price is published for ' + district + ', so this uses ' + m.landCity + '\'s asking median (' + m.landCityListings + ' plots, ' + m.landCityDate + ').' : '';
       if (m && m.marginPct != null) {
         const saleLine = m.saleCity
@@ -375,7 +377,7 @@ export function renderDevelopSubtabHtml(S) {
   let buy;
   if (market && market.buildRefused) {
     buy = `<div class="card"><h3>Build in ${esc(getCountry(S.country).name)}</h3><p class="muted">${esc(market.buildRefused)}</p></div>`;
-  } else if (market && land == null) {
+  } else if (market && land == null && !pickD) {
     /* No city-wide land figure for this year, but the district sheet prices plots in the money of the year being played:
        the 2026 asking anchor scaled by the same general price index as every other cost. So the card points at the
        district list instead of refusing. */

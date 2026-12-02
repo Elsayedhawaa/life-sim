@@ -3,7 +3,7 @@
    player can rent out or sell.
    Money is in the country's own currency for the era. Every market figure comes from src/data/propertyMarket.js,
    which carries the reviewer's sourced numbers; nothing here invents a price. */
-import { getMarket, cityForDistrict, typicalLandForCity, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
+import { getMarket, cityForDistrict, typicalLandForCity, inGreaterCairo, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, pairableLandRow } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor } from '../data/economy.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
@@ -71,8 +71,18 @@ export function buildCostTotal(market, sizeSqm, floors, district = null, country
    own rows. A city-wide plot would be priced on a plot figure and sold on a compound index, which are two products. */
 export function developDistricts(S, city) {
   if ((S && S.country) !== 'egy') return [];
-  const want = cityId(city || S.city || '');
-  return districtLandOffers('egy', S.year).filter(o => !o.premium && cityId(cityForDistrict(o.district, 'egy', S.year) || '') === want);
+  const here = city || S.city || '';
+  const want = cityId(here);
+  /* v525 — GREATER CAIRO IS ONE MARKET. A Giza or Qalyubia save has no land rows of its own, so the districts that sit
+     inside Greater Cairo are offered on the Cairo sheet's asking medians, labelled. Mansoura and Assiut are not in that
+     market and stay empty. */
+  const wantGC = inGreaterCairo(here);
+  return districtLandOffers('egy', S.year).filter(o => {
+    if (o.premium) return false;
+    const c = cityForDistrict(o.district, 'egy', S.year);
+    if (c && cityId(c) === want) return true;
+    return wantGC && (!c || inGreaterCairo(c));
+  });
 }
 
 /* What the form describes for one district: the plot's price, the margin it gives, or the refusal in words. */
@@ -150,8 +160,9 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        saying "no land price" about a district that has one is the kind of sentence that makes a card untrustworthy. */
     const sale = saleForDistrict(districtName, country, era);
     const land = landFor(districtName, country, era);
-    if (!sale) return `No published street sale price for flats in ${where} yet, so a flat build cannot be priced here. Land is sourced at ${Math.round(land.perPlotSqm).toLocaleString('en-US')} a plot m²; the missing input is the flat sale price.`;
+    /* v525 — land is checked before the sale sentence that quotes it: a city with neither figure was crashing here */
     if (!land) return `No sourced land price for ${where}, so a build there cannot be priced.`;
+    if (!sale) return `No published street sale price for flats in ${where} yet, so a flat build cannot be priced here. Land is sourced at ${Math.round(land.perPlotSqm).toLocaleString('en-US')} a plot m²; the missing input is the flat sale price.`;
     /* v498 LAND AND SALE FROM THE SAME MARKET. The district's apartment sale describes ordinary-street flats. A plot
        whose land is one listing, a villa street, is a different market: pairing its land with the ordinary
        street sale invents a margin in one direction or the other, so the two are not paired here and the reason is said

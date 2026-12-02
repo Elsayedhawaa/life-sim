@@ -93,5 +93,22 @@ test('v525: a district with no price of its own is priced on its city, and says 
   /* the -40% floor still refuses the pairings the sources do not support */
   assert.equal(margin('Agami', 5).reason, 'the land there is priced for villas, not for flats');
   /* and a district whose city has no flat figure still refuses by name */
-  assert.match(buildKindBlocker('6 October', 'apartments', 5, 'egy', 2026), /published street sale price for flats/);
+  assert.match(buildKindBlocker('Mansoura', 'apartments', 5, 'egy', 2026), /No sourced land price|No published street sale price/);
+});
+
+test('v525: a Greater Cairo city with no land rows of its own borrows Cairo, labelled', async () => {
+  const pm = await import('../src/data/propertyMarket.js');
+  const pd = await import('../src/systems/propertyDev.js');
+  const z = pm.saleForDistrict('Sheikh Zayed');
+  assert.equal(z.cityFallback, true);
+  assert.equal(z.cityName, 'Greater Cairo');
+  assert.ok(z.listings > 0 && z.date);
+  const land = pm.landFor('Sheikh Zayed');
+  assert.ok(land && land.perPlotSqm > 0);
+  const districts = pd.developDistricts({ country: 'egy', city: 'Giza', year: 2026 }, 'Giza');
+  assert.ok(districts.length >= 3, 'Giza has districts to build in');
+  assert.ok(districts.every(d => !d.premium));
+  /* a city with no honest basis is left empty rather than borrowing a market it is not in */
+  assert.equal(pd.developDistricts({ country: 'egy', city: 'Mansoura', year: 2026 }, 'Mansoura').length, 0);
+  assert.equal(pm.saleForDistrict('Mansoura'), null);
 });

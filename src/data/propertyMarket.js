@@ -312,24 +312,45 @@ export function landRowsFor(districtName) {
    from the same rows with the count and the date behind it. The figure is never presented as the district's own: every
    reader carries cityFallback, so the card can say whose number it is. */
 const CITY_LABEL = { alexandria: 'Alexandria', cairo: 'Cairo' };
+/* v525 — GREATER CAIRO IS ONE LAND MARKET. Giza, Qalyubia, Sheikh Zayed and the places that sit inside them (6 October,
+   Obour) have no land rows of their own, and leaving a whole city with nothing to buy is not an answer. They borrow the
+   Cairo sheet's asking medians and the card says "Greater Cairo", never that the figure is the district's. Mansoura and
+   Assiut are not in that market and get no borrowed figure. */
+const GREATER_CAIRO = ['Cairo', 'New Cairo', 'Sheikh Zayed', 'Giza', 'Qalyubia', '6 October', 'Obour'];
+export function inGreaterCairo(city) {
+  const want = norm(city);
+  if (!want) return false;
+  return GREATER_CAIRO.some(c => norm(c) === want);
+}
 const medianOf = (xs) => { const p = xs.slice().sort((a, b) => a - b); return p.length % 2 ? p[(p.length - 1) / 2] : Math.round((p[p.length / 2 - 1] + p[p.length / 2]) / 2); };
 const latestDate = (rows) => (rows.map(r => String(r.date || '')).filter(Boolean).sort().slice(-1)[0] || '').replace(/^undated,\s*/i, '') || null;
 
 export function cityLandMedian(districtName, country = 'egy', era = 2026) {
-  const city = cityForDistrict(districtName, country, era);
+  const city = cityForDistrict(districtName, country, era) || (inGreaterCairo(districtName) ? districtName : null);
   if (!city) return null;
-  const rows = LAND_ROWS.filter(r => r.use === 'residential' && cityForDistrict(r.place, country, era) === city && landPriceOf(r) > 0);
+  let rows = LAND_ROWS.filter(r => r.use === 'residential' && cityForDistrict(r.place, country, era) === city && landPriceOf(r) > 0);
+  let cityName = CITY_LABEL[city] || city;
+  /* a Greater Cairo city with no rows of its own borrows the Cairo sheet, labelled Greater Cairo */
+  if (!rows.length && inGreaterCairo(city)) {
+    rows = LAND_ROWS.filter(r => r.use === 'residential' && inGreaterCairo(cityForDistrict(r.place, country, era) || String(r.place || '').split(',')[0]) && landPriceOf(r) > 0);
+    cityName = 'Greater Cairo';
+  }
   if (!rows.length) return null;
-  return { perPlotSqm: medianOf(rows.map(landPriceOf)), listings: rows.length, date: latestDate(rows), city, cityName: CITY_LABEL[city] || city };
+  return { perPlotSqm: medianOf(rows.map(landPriceOf)), listings: rows.length, date: latestDate(rows), city, cityName };
 }
 
 const SALE_AGGREGATE = /all projects|all property|compounds|city average|apartments, all/i;
 export function citySaleMedian(districtName, country = 'egy', era = 2026) {
-  const city = cityForDistrict(districtName, country, era);
+  const city = cityForDistrict(districtName, country, era) || (inGreaterCairo(districtName) ? districtName : null);
   if (!city) return null;
-  const rows = SALE_PRICES.filter(r => !SALE_AGGREGATE.test(String(r.scope || '')) && cityForDistrict(r.scope, country, era) === city && Number(r.price) > 0);
+  let rows = SALE_PRICES.filter(r => !SALE_AGGREGATE.test(String(r.scope || '')) && cityForDistrict(r.scope, country, era) === city && Number(r.price) > 0);
+  let cityName = CITY_LABEL[city] || city;
+  if (!rows.length && inGreaterCairo(city)) {
+    rows = SALE_PRICES.filter(r => !SALE_AGGREGATE.test(String(r.scope || '')) && inGreaterCairo(cityForDistrict(r.scope, country, era) || String(r.scope || '').split(',')[0]) && Number(r.price) > 0);
+    cityName = 'Greater Cairo';
+  }
   if (!rows.length) return null;
-  return { perSqm: medianOf(rows.map(r => Number(r.price))), listings: rows.length, date: latestDate(rows), city, cityName: CITY_LABEL[city] || city };
+  return { perSqm: medianOf(rows.map(r => Number(r.price))), listings: rows.length, date: latestDate(rows), city, cityName };
 }
 
 export function landFor(districtName, country = 'egy', era = 2026) {
