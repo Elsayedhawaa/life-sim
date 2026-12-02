@@ -172,9 +172,13 @@ export function renderDevelopSubtabHtml(S) {
     /* A supermarket is the one asset he can run instead of letting, so its card carries the choice in one line and the
        working behind it in a tap. Turnover follows from the rent the floor would earn, so every figure on it has a
        parent: the rent is the district's own retail pair, the two ratios are the operator's audited ones. */
+    /* The supermarket line is about the supermarket floors only. Using the whole building's rent here made a mixed
+       building read a shop-and-flats rent as if a grocer paid it. */
+    const superRent = group.filter(u => u.kind === 'supermarket').reduce((n, u) => n + (Number(u.monthlyRent) || 0), 0);
+    const superArea = group.filter(u => u.kind === 'supermarket').reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0);
     const superEcon = supermarkets ? supermarketEconomics({
-      rentMonthly: allRent,
-      floorSqm: group.reduce((n, u) => n + (Number(u.sizeSqm) || 0), 0),
+      rentMonthly: superRent,
+      floorSqm: superArea,
       wageBillMonthly: 0,
       buildCost: allIn
     }) : null;
@@ -200,7 +204,7 @@ export function renderDevelopSubtabHtml(S) {
       ${superEcon ? `<details class="why" style="margin-top:6px"><summary>Run it yourself, or let it: the working</summary>
         <p>Turnover ${money(S, superEcon.turnoverMonthly)} a month, ${money(S, superEcon.turnoverYear)} a year. Rent is ${superEcon.occupancyRatio * 100 > 0 ? (superEcon.occupancyRatio * 100).toFixed(2) : '0'}% of that, which is the rent this floor would earn and the rent he gives up by running it.</p>
         <p>Before rent it makes ${money(S, superEcon.preRentOperatingYear)} a year at a ${(superEcon.preRentOperatingMargin * 100).toFixed(2)}% operating margin. Wages are already inside that margin, not on top of it.</p>
-        <p>Running it: ${money(S, superEcon.tradingYear)} a year, ${superEcon.tradingReturn != null ? `a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, allIn)} it cost` : ''}. Letting it: ${money(S, superEcon.lettingYear)} a year, ${superEcon.lettingReturn != null ? `a ${(superEcon.lettingReturn * 100).toFixed(1)}% return` : ''}.</p>
+        <p>Running it: ${money(S, superEcon.tradingYear)} a year${superEcon.tradingReturn != null ? `, a ${(superEcon.tradingReturn * 100).toFixed(1)}% return on the ${money(S, superEcon.buildCost)} it cost` : ''}. Letting it: ${money(S, superEcon.lettingYear)} a year${superEcon.lettingReturn != null ? `, a ${(superEcon.lettingReturn * 100).toFixed(1)}% return on the ${money(S, superEcon.buildCost)} it cost` : ''}.</p>
         <p class="muted">${esc(superEcon.label)}.</p>
       </details>` : ''}
       <details class="why" style="margin-top:6px"><summary>How letting and selling the whole building works</summary>
