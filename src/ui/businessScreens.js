@@ -18,6 +18,7 @@ import { OPS_STOCK_PACKS, usesPhysicalStock, opsMonthlyUnits, opsUnitCost, ensur
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { equipmentPlan, equipmentQuote, equipmentAssetValue, ASSET_TYPES, ASSET_TIERS } from '../systems/companyEquipment.js';
 import { businessIsManaged } from '../systems/businessCapacity.js';
+import { managerWageForBusiness } from '../systems/businessManager.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { convertCurrency } from '../data/economy.js';
 
@@ -379,10 +380,17 @@ function exitList(S, biz) {
 function hireList(S, biz) {
   const countryId = S.country;
   const book = biz.country || S.country;
-  const rows = [flatRow('Manager', businessIsManaged(S, biz) ? 'hired' : 'none', 'biz-area', ` data-area="team"`)];
-  for (const role of staffRolesForType(biz.typeId)) {
+  const mgr = biz.manager;
+  /* The manager is one row, not a row plus a role: his own wage, and the one thing he does for the shop. */
+  const mgrWage = mgr ? Math.round(Number(mgr.wage) || 0) : Math.round(managerWageForBusiness(S, biz, 50));
+  const mgrRow = flatRow('Manager', `${money(S, mgrWage)}/mo`, 'biz-area', ' data-area="team"',
+    mgr ? `${mgr.name} runs the shifts` : 'not hired');
+  const roles = staffRolesForType(biz.typeId).filter(r => String(r).toLowerCase() !== 'manager');
+  const rows = [mgrRow];
+  for (const role of roles) {
     const wage = Math.round(convertCurrency(roleWageLocal(S, role, book, biz), book, countryId, S.year));
-    rows.push(flatRow(role, `${money(S, wage)}/mo`, 'biz-hire', ` data-biz="${esc(biz.id)}" data-role="${esc(role)}"`));
+    const label = String(role).charAt(0).toUpperCase() + String(role).slice(1);
+    rows.push(flatRow(label, `${money(S, wage)}/mo`, 'biz-hire', ` data-biz="${esc(biz.id)}" data-role="${esc(role)}"`));
   }
   return `<div class="biz-list">${rows.join('')}</div>`;
 }
@@ -398,7 +406,7 @@ function stockList(S, biz) {
   const rows = [flatRow('On the shelf', `${Math.round(Number(biz.stockLevel) || 0).toLocaleString()} units`)];
   for (const pack of OPS_STOCK_PACKS) {
     const qty = Math.round(demand * pack.frac);
-    rows.push(flatRow(pack.label, money(S, qty * unitCost), 'biz-ops-stock-order', ` data-biz="${esc(biz.id)}" data-qty="${qty}"`, `${qty} units`));
+    rows.push(flatRow(pack.label, money(S, qty * unitCost), 'biz-ops-stock-order', ` data-biz="${esc(biz.id)}" data-qty="${qty}"`, `${qty.toLocaleString()} units`));
   }
   return `<div class="biz-list">${rows.join('')}</div>`;
 }
