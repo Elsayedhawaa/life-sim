@@ -10,7 +10,7 @@ const monthLabel = due => {
   return `${MONTH_NAMES[m - 1] || ''} ${y}`.trim();
 };
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { nominalProjection, suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
+import { projectIndex, nominalProjection, suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -446,6 +446,16 @@ export function renderDevelopSubtabHtml(S) {
         </div>
         <div class="bar"><span style="width:${pct}%"></span></div>
         <p class="muted">${p.monthsLeft} of ${p.totalMonths} months left. Paid ${money(S, p.paidSoFar)} of ${money(S, p.buildCostTotal)}. ${p.unitsPlanned} units planned from ${esc(p.sellableArea)} m² sellable.</p>
+        ${!p.softPaid && Number(p.softTotal) > 0 ? (() => {
+          /* v563 - THE SOFT COSTS ARE ON THE CARD BEFORE THE HANDOVER, WITH THEIR YEAR. They were never shown anywhere: the
+             plan stored 442,560 in the year the plot was planned, the handover charged the same figure carried to that
+             year's prices (496,344 by 1998), and the first time the player saw a number was the hold. The quote and the
+             charge are the same figure at two years' prices, so the card says both and calls the later one an estimate. */
+          const planYear = Number(p.startYear) || Number(p.era) || S.year;
+          const now = Math.round(Number(p.softTotal) * projectIndex(S, p));
+          const differs = Math.abs(now - Number(p.softTotal)) >= 1;
+          return `<p class="muted">Soft costs at handover: ${money(S, p.softTotal)} in ${planYear} money${differs ? `, about ${money(S, now)} at today's prices` : ''}. An estimate: they move with the price index, like every other line on this plan.</p>`;
+        })() : ''}
         ${p.companyId ? `<p class="muted">Built by ${esc(p.companyName || 'your company')}${p.crewName ? ` · ${esc(p.crewName)} on site` : ' · no crew on site'}${p.supplierId ? ` · materials from ${esc(p.supplierId === 'bulk' ? 'the bulk yard' : p.supplierId === 'specialist' ? 'the specialist supplier' : "the builders' merchant")}` : ''}</p>` : ''}
         ${stall}
       </div>`;
