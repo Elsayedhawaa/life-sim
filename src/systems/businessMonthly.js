@@ -397,6 +397,32 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     /* a shop that changed address this month serves nobody while it is fitted out: no items, no goods. Step 3.1 has
        already zeroed the takings line, and the item lines have to go with it, while the rent and wages still run. */
     if (pl.moveLostTrade) for (const it of pl.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
+    /* v558 - A SHOP THAT CANNOT PAY FOR ITS GOODS CANNOT SELL THEM. A catalogue shop buys its inputs as it sells, so the
+       till has to cover the goods before the goods go out of the door. When the cash on hand cannot cover the month's
+       goods, the shop sells only what the cash can buy, and the month records the shortfall by name instead of charging
+       a bill nobody could pay. The rent and the wages still run. */
+    {
+      const bill = Math.round(pl.items.reduce((n, i) => n + (Number(i.cogs) || 0), 0));
+      const cash = Math.max(0, Number(S.money?.cash) || 0);
+      if (bill > 0 && cash < bill) {
+        const cover = cash / bill;
+        const wanted = pl.items.map(i => Math.floor((Number(i.units) || 0) * cover));
+        let short = Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0) * cover, 0)) - wanted.reduce((n, x) => n + x, 0);
+        const order = pl.items.map((i, idx) => ({ idx, frac: (Number(i.units) || 0) * cover - Math.floor((Number(i.units) || 0) * cover) })).sort((a, b) => b.frac - a.frac);
+        for (const o of order) { if (short <= 0) break; wanted[o.idx] += 1; short--; }
+        pl.items.forEach((it, idx) => {
+          it.units = Math.max(0, wanted[idx]);
+          it.revenue = Math.round((Number(it.price) || 0) * it.units);
+          it.cogs = Math.round((Number(it.unitCost) || 0) * it.units);
+        });
+        pl.goodsShortfall = {
+          needed: bill,
+          cash,
+          share: Math.round(cover * 100),
+          note: `The till had ${Math.round(cash)} and the month's goods came to ${bill}, so the shop sold ${Math.round(cover * 100)} in every 100 of what it would have sold.`
+        };
+      }
+    }
     const promised = Math.round(Number(pl.revenue) || 0);
     const soldItems = Math.round(pl.items.reduce((n, i) => n + (Number(i.revenue) || 0), 0));
     const soldGoods = Math.round(pl.items.reduce((n, i) => n + (Number(i.cogs) || 0), 0));

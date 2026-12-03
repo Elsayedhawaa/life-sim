@@ -24,6 +24,7 @@ import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { demandChain, chainLimit } from './companyDemandChain.js';
+import { catalogLocalPrice } from './catalogPrice.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
@@ -152,9 +153,12 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
    Step 3: the Products & services card. Reads the catalogue, the player's price moves and the last settled month.
    ---------------------------------------------------------------- */
 const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-/* v477: a cafe sells food and drink, so its prices and unit costs use the consumer food and drink level; other catalogue ventures keep eraUsdCost. */
-export const usesFoodDrinkLevel = typeId => typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery';
-const localPrice0 = (S, usd, typeId) => Math.max(0.01, Number((usesFoodDrinkLevel(typeId) ? eraUsdPrice : eraUsdCost)(usd, S.country, S.year)) || 0);
+/* v477: a cafe sells food and drink, so its prices and unit costs use the consumer food and drink level; other catalogue ventures keep eraUsdCost.
+   v558: a roastery sells food and drink too, and this list drifting from the settle's own list is what printed 0.71 EGP
+   for a cup the month charged at 3.00. The list is kept for callers that ask the question, but the price itself now
+   comes from catalogLocalPrice, the one function the month also reads. */
+export const usesFoodDrinkLevel = typeId => typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery' || typeId === 'roastery_chain';
+const localPrice0 = (S, usd, typeId) => Math.max(0.01, Number(catalogLocalPrice(S, usd, typeId)) || 0);
 
 /* Set one item's price in local money. Stored as a multiple of the default price so it tracks the currency and the era. */
 export function setItemPrice(S, biz, itemId, priceLocal) {
@@ -166,8 +170,10 @@ export function setItemPrice(S, biz, itemId, priceLocal) {
   const price0 = localPrice0(S, item.priceUsd2026, biz.typeId);
   const r = setItemPriceMult(biz, itemId, p / price0);
   if (!r.ok) return r;
+  /* v558 - say the price the month will charge: the ledger takes a whole pound a unit */
+  const charged = Math.max(1, Math.round(price0 * r.mult));
   const clamped = Math.abs(r.mult - p / price0) > 1e-9;
-  return { ok: true, msg: clamped ? `${item.label} price limited to ${formatMoney(Math.round(price0 * r.mult * 100) / 100, S.country)} (half to double the usual price).` : `${item.label} now ${formatMoney(Math.round(price0 * r.mult * 100) / 100, S.country)}. Customers react from next month.` };
+  return { ok: true, msg: clamped ? `${item.label} price limited to ${formatMoney(charged, S.country)} (half to double the usual price).` : `${item.label} now ${formatMoney(charged, S.country)}. Customers react from next month.` };
 }
 
 export function catalogCardHtml(S, biz, opts = {}) {
@@ -179,7 +185,12 @@ export function catalogCardHtml(S, biz, opts = {}) {
   const money = v => esc(formatMoney(Math.round(v * 100) / 100, S.country));
   const rows = c.items.map(i => {
     const m = itemPriceMult(biz, i.id);
-    const price0 = localPrice0(S, i.priceUsd2026, biz.typeId), price = price0 * m, cost = localPrice0(S, i.unitCostUsd2026, biz.typeId);
+    /* v558 - THE PRICE PRINTED IS THE PRICE CHARGED, and the cost printed is the cost charged. The ledger takes a whole
+       pound a unit (settleItemLedger rounds the price and the input, with a floor of one), so the card rounds the same
+       way. A card that printed the unrounded local price would have a player multiply his price by his units and get
+       three quarters of his own takings, and a margin the month does not run is a second lie even when the price is right. */
+    const price = Math.max(1, Math.round(localPrice0(S, i.priceUsd2026, biz.typeId) * m));
+    const cost = Math.max(1, Math.round(localPrice0(S, i.unitCostUsd2026, biz.typeId)));
     const margin = price > 0 ? Math.round((price - cost) / price * 100) : 0;
     const sold = last ? last.items.find(x => x.id === i.id) : null;
     const best = last && last.bestSellerId === i.id;

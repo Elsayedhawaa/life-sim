@@ -389,16 +389,9 @@ export function ventureEraFactor(year = 2026) {
   const f = usd(y) / usd(2025);
   return Number.isFinite(f) && f > 0 ? Math.min(4, Math.max(0.1, f)) : 1;
 }
-/* Local price of a USD 2026 catalogue figure (US prices), the game's own conversion for such figures. */
-export function catalogLocalPrice(S, usd, typeId) {
-  /* v554 — A SHOP SELLS TRADED GOODS. The catalogue's figures are USD 2026 shelf prices, and a bottle of detergent is
-     the same bottle everywhere: it converts at the country's own exchange rate, which is the one price scale, not at
-     the cost level used for local services. On the cost level a corner shop's whole month came to 3,091 EGP of takings
-     against a 45,840 wage bill, because 1.10 USD of shelf price became 5.9 EGP. */
-  if (typeId === 'retail' || typeId === 'retail_shop' || typeId === 'ecommerce') return convertCurrency(usd, 'usa', S.country, S.year);
-  /* v557 - a roastery sells food and drink, so its items convert at the price level like a cafe's, not at the cost level. */
-  return (typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery' || typeId === 'roastery_chain') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year);
-}
+/* v558 - the conversion lives in catalogPrice.js so the Products card and the settled month cannot drift apart. */
+export { catalogLocalPrice } from './catalogPrice.js';
+import { catalogLocalPrice } from './catalogPrice.js';
 export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
   const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale);
