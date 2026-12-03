@@ -415,7 +415,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     const owed = Math.max(0, Math.round(Number(t.arrears) || 0));
     if (burn > 0 && (reserve < burn || (biz.fundingStage || 0) > 0)) {
       const ask = Math.max(1, burn * 3);
-      fundHtml = `<div class="bd-fund" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
+      fundHtml = `<div class="bd-fund" style="margin:10px 0 84px;padding:10px;border:1px solid var(--line);border-radius:10px">
         <strong>${(biz.fundingStage || 0) > 0 ? 'No runway left' : 'The reserve does not cover a month'}</strong>
         <p>This startup loses ${money(S, burn)} a month. Its reserve holds ${money(S, reserve)}${owed > 0 ? ` and it could not pay ${money(S, owed)} of its bills` : ''}. Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
         <button class="btn btn-primary" data-action="tech-action" data-biz="${esc(biz.id)}" data-kind="fund-runway" data-value="${ask}">Fund it: ${money(S, ask)} (three months at last month's loss)</button>
