@@ -112,7 +112,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const best = outItems.reduce((b2, it) => (!b2 || it.revenue > b2.revenue ? it : b2), null);
   const lostUnits = settled.rows.reduce((a, r) => a + (r.lost || 0), 0);
   const limit = shortages.length ? 'staff' : (lostUnits > 0 ? (settled.rows.some(r => r.bound === 'staff') ? 'service' : 'stock') : 'people');
-  return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
+  return { revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
     items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
     chain: { ...chain, wantedUnits, serviceUnits: Math.round(serviceUnits), limit: chainLimit({ staffFactor: 1, rows: settled.rows }), frontage } };
 }

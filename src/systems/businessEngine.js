@@ -43,6 +43,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
 import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor } from './businessStaff.js';
+import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
    gating can state the real constraint (your free hours vs a manager's
    salary), workload can skip managed businesses, the monthly tick can
@@ -1338,7 +1339,19 @@ export function computeBusinessMonth(S, biz) {
   const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz));
   if (cat) revenue = cat.revenue;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
-  const other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
+  /* v554 — A CATALOGUE BUSINESS PAYS ITS GOODS AND ITS NAMED OVERHEADS. The old line was one lump plus a goods
+     delta, and the lump was a tenth of takings whatever the shop did. Now the goods it sold are charged in full and
+     the overheads are the named lines in businessOverheads: the card machine and waste move with trade because they
+     really do, and power, repairs and insurance are driven by the premises and the size of the business. */
+  let other;
+  let overheadLines = null;
+  if (cat && cat.cogs != null) {
+    const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs });
+    overheadLines = oh.lines;
+    other = Math.max(0, Math.round(cat.cogs + oh.total));
+  } else {
+    other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
+  }
   const costs = rent + wages + other + remoteCost + managerWage;
   const profit = revenue - costs;
   const taxInfo = computeBusinessTax(S, profit);
@@ -1347,7 +1360,7 @@ export function computeBusinessMonth(S, biz) {
 
   const pl = {
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId,
-    revenue, rent, wages, other, remote: remoteCost, manager: managerWage, costs, profit, tax,
+    revenue, rent, wages, other, goods: cat && cat.cogs != null ? cat.cogs : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
