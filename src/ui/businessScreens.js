@@ -788,7 +788,10 @@ function moreHtml(S, biz, area) {
   const wrap = (title, html) => `<div class="bd-deep">${back}${sectionHead(title)}<div class="bd-legacy">${stripProse(html) || '<div class="bd-empty">Nothing here for this business</div>'}</div></div>`;
   const base = biz;
   const deskHtml = (id) => {
-    if (id === 'more-site') return renderSiteTabHtml(S, base);
+    /* v560 - ONLY A BUILDER GETS THE SITE DESK. renderSiteTabHtml creates the construction records it needs, so handing
+       it a shop would both mount a builder's screen on a roastery and write records a roastery should not have. The
+       sector test is the same one the Real Estate tab uses to find his companies. */
+    if (id === 'more-site') return isConstructionCompany(base) ? renderSiteTabHtml(S, base) : '';
     if (id === 'more-operating') return [renderOperating(S, base, 'operations'), catalogDoorHtml(S, base), renderInputs(S, base, 'operations'), renderLots(S, base, 'operations')].join('');
     if (id === 'more-team') return renderStaffListHtml(S, base, S.uiState?.bizEmployee);
     if (id === 'more-manager') return renderManagerSectionHtml(S, base);
@@ -815,6 +818,7 @@ function moreHtml(S, biz, area) {
     if (id === 'more-succession') return renderOwnership(S, biz);
     return '';
   };
+  const isConstructionCompany = (b) => !!b && (b.enterprise?.sector === 'construction' || /construction|real_estate|realestate/i.test(String(b.typeId || '')));
   const DESKS = [
     /* v560 - THE SITE DESK. renderSiteTabHtml was written and never mounted anywhere, so a builder's own sites, the
        money on them, the tenders, the crews and the gear had no screen at all: a suspended build stopped in silence.
