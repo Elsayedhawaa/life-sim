@@ -3577,6 +3577,8 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .biz-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line-soft);border-radius:12px;background:var(--surface-2,transparent);cursor:pointer;font:inherit;color:inherit}
 .biz-row:hover{border-color:var(--brand-navy)}
+.biz-row-branch{margin-left:14px;border-left:3px solid var(--brand-navy);border-radius:0 12px 12px 0}
+.biz-row-branch .biz-row-title{font-weight:500}
 .biz-row-name{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;font-weight:600}
 .biz-row-name small{font-weight:400;opacity:.72}
 .biz-row-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
