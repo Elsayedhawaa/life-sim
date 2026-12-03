@@ -339,6 +339,46 @@ export const UNIT_FAMILIES = [
   }
 ];
 
+/* v560 - HOW WIDE THE SHOP IS. Passing trade arrives along the pavement, so what a shop catches is its frontage, not
+   its floor. A unit is assumed to be one and a half times as deep as it is wide, which turns an area into a width.
+   Both numbers are assumptions and live here, never on a player screen. */
+export const PREMISES_SHAPE = { depthRatio: 1.5, basis: 'ASSUMPTION: a shop unit is 1.5 times as deep as it is wide.' };
+export const HOME_AREA = { m2: 40, basis: 'ASSUMPTION: a home kitchen trades from 40 m2 of the house.' };
+export function frontageFromArea(areaM2) {
+  const a = Number(areaM2);
+  if (!(a > 0)) return null;
+  return Math.round(Math.sqrt(a / PREMISES_SHAPE.depthRatio) * 10) / 10;
+}
+const AREA_BY_UNIT = { comm_shop: 45, comm_office: 60, comm_workshop: 180, comm_stall: 6 };
+/* Premises the game names by label rather than by unit: a tech company's campus, a construction depot. */
+const AREA_BY_LABEL = { 'company campus': 400, 'regional depot': 1500 };
+/* v560 - A SAVE THAT PREDATES THE AREA. Nothing breaks: the unit id names the floor, the label names it again, and a
+   rented shop with neither reads as a small shop. */
+export function ensurePremisesSize(biz) {
+  const p = biz && biz.premises;
+  if (!p || Number(p.areaM2) > 0) return p;
+  let area = AREA_BY_UNIT[String(p.unitId || '')] || AREA_BY_LABEL[String(p.label || '').toLowerCase()] || 0;
+  if (!area) {
+    const label = String(p.label || '').toLowerCase();
+    for (const fam of UNIT_FAMILIES) for (const sz of fam.sizes) {
+      if (!area && label && sz.label.toLowerCase() === label) area = sz.areaM2;
+    }
+  }
+  if (!area && String(p.kind || 'home') === 'home') area = HOME_AREA.m2;
+  if (!area && String(p.kind || '') === 'rented') area = AREA_BY_UNIT.comm_shop;
+  if (area > 0) { p.areaM2 = area; p.frontageM = frontageFromArea(area); }
+  return p;
+}
+export function premisesAreaM2(biz) {
+  const p = ensurePremisesSize(biz);
+  return p && Number(p.areaM2) > 0 ? Number(p.areaM2) : null;
+}
+export function premisesFrontageM(biz) {
+  const p = ensurePremisesSize(biz);
+  if (p && Number(p.frontageM) > 0) return Number(p.frontageM);
+  return frontageFromArea(premisesAreaM2(biz));
+}
+
 /* Which families a business type may rent. Storage is offered to every type; the rest are the type's own trade. */
 export function unitFamiliesFor(typeId) {
   const id = String(typeId || '');
@@ -636,6 +676,10 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     kind: unit.kind,
     unitId: unit.unitId,
     label: unit.label,
+    /* v560 - THE FLOOR HE IS PAYING FOR. The unit has always carried its area and its rent per square metre; the
+       premises record kept neither, so a bigger unit bought rent and bills and no trade. */
+    areaM2: Number(unit.areaM2) || null,
+    frontageM: frontageFromArea(Number(unit.areaM2) || null),
     monthlyRentLocal: unit.monthlyRentLocal,
     conditionPct: unit.conditionPct,
     valueLocal: unit.valueLocal,

@@ -59,7 +59,11 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    (businessPremises.js): a home business caps at level 2, a rented or
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
+<<<<<<< HEAD
 import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises } from './businessPremises.js';
+=======
+import { businessLevelCap, homeAllowedForType, ensurePremisesSize } from './businessPremises.js';
+>>>>>>> ba95bce9 (v560 a shop catches the street by its frontage)
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -817,6 +821,8 @@ export function migrateBusinesses(S) {
     }
   }
   S.career.businesses = S.career.businesses.map(b => normalizeBusiness(S, b)).filter(Boolean);
+  /* v560 - every premises carries the floor it is paying for, including the ones saved before there was an area. */
+  for (const b of S.career.businesses) ensurePremisesSize(b);
   repriceStaffWagesOnce(S);
   /* v577 - A SHOP ABROAD KEEPS ITS OWN BOOKS. Once, on load: a business trading in a country other than the currency its books
      are kept in moves onto that country's money, at that year's rate; its rent is re-derived from its own city's rent table;
