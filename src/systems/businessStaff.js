@@ -440,6 +440,15 @@ export function repriceStaffWagesOnce(S) {
   return changed;
 }
 
+/* v559 - THE WAGE THE HIRE CHARGES, in the business's own book currency. The hire screen printed the role's local
+   wage and the engine charged a converted one, so a UK branch offered a chef at 1,520 and then took 8,067. One
+   function answers both questions now. */
+export function hireWageFor(S, biz, roleId, tierMult = 1) {
+  const country = biz.country || S.country;
+  const book = biz.figuresCurrency || biz.country || S.country;
+  return Math.round(convertCurrency(roleWageLocal(S, roleId, country, biz), country, book, S.year) * (Number(tierMult) || 1));
+}
+
 export function hireBusinessEmployee(S, biz, roleId, tierId) {
   if (!biz) return { ok: false, msg: 'No business selected.' };
   const staff = ensureStaffArray(S, biz);
@@ -457,7 +466,7 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   }
   const bookCountry=biz.figuresCurrency||biz.country||S.country;
   const tier=tierId&&biz.catalog?STAFF_TIERS[tierId]:null;if(tierId&&!tier)return{ok:false,msg:'Choose a listed experience tier for an item-catalog company.'};
-  const wage = Math.round(convertCurrency(roleWageLocal(S,roleId,biz.country||S.country,biz),biz.country||S.country,bookCountry,S.year)*(tier?.wage||1));
+  const wage = hireWageFor(S, biz, roleId, tier?.wage || 1);
   const charge=Math.round(convertCurrency(wage,bookCountry,S.country,S.year));
   if ((Number(S.money.cash) || 0) < charge) {
     return { ok: false, msg: `Onboarding costs one month's wage (${formatMoney(wage, bookCountry)}), not enough cash.` };
