@@ -59,7 +59,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    (businessPremises.js): a home business caps at level 2, a rented or
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
-import { staffingRequirement } from './businessSafety.js';
+import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
@@ -1668,12 +1668,17 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      reads the trade's own requirement (staffingRequirement), so the next trade that needs a licensed role is covered
      without a special case for it. */
   const requiredRole = staffingRequirement(biz);
-  const missingRole = requiredRole && !(biz.staff || []).some(e => e && String(e.role || '') === requiredRole) ? requiredRole : null;
+  const roleOnRoster = !!(requiredRole && (biz.staff || []).some(e => e && String(e.role || '') === requiredRole));
+  const ownerQualified = !!(requiredRole && playerHoldsRole(S, requiredRole));
+  const missingRole = requiredRole && !roleOnRoster && !ownerQualified ? requiredRole : null;
   if (missingRole) {
     revenue = 0;
     if (cat) { cat.revenue = 0; if (Array.isArray(cat.items)) for (const it of cat.items) { it.units = 0; it.revenue = 0; it.cogs = 0; } }
     biz.blockedRole = missingRole;
-  } else if (biz.blockedRole) { delete biz.blockedRole; }
+    /* which of the two is missing, so a screen says the true one: nobody on the payroll holds it, and he cannot do it himself */
+    biz.blockedRoster = !roleOnRoster;
+    biz.blockedOwnerQualified = ownerQualified;
+  } else if (biz.blockedRole) { delete biz.blockedRole; delete biz.blockedRoster; delete biz.blockedOwnerQualified; }
   /* v566 - the shelf the month sold from and spoiled is written back, so next month starts with what is really left */
   if (cat && cat.shelfAfter) { biz.shelf = cat.shelfAfter; biz.shelfMonthKey = shelfMonthKey; }
   /* v574 - A SHOP BUYS ITS OWN STOCK, OUT OF ITS OWN MONEY, ONCE THE MONTH HAS TRADED. The month sells only what is on the
@@ -1768,7 +1773,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const net = profit - tax;
 
   const pl = {
-    year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null,
+    year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
     revenue, rent, wages, other, goods: cat && cat.cogs != null ? cat.cogs : null, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
