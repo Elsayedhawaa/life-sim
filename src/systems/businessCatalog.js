@@ -19,7 +19,7 @@ export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant
    printed an empty list with no way to add anything. */
 const CATALOG_ALIAS = { roastery_chain: 'cafe' };
 export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || typeId; }
-const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null; };
+const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
@@ -31,6 +31,15 @@ const STAFF_HOURS_PER_MONTH = 160;
 const WEEKS_PER_MONTH = 4.345;
 
 export function hasCatalog(typeId) { return !!getVentureCatalog(typeId); }
+/* v557 - SHOWING A CATALOGUE IS NOT THE SAME AS SETTLING FROM IT. A roastery shows the cafe's item list so the owner can
+   see what it sells, but its month is still the door-chain month; a price box on a list the month does not read is a
+   lie. Only a venture whose own id is wired settles from its catalogue. */
+export function settlesFromCatalog(typeId) { return WIRED_CATALOG_VENTURE_IDS.includes(String(typeId || '')); }
+/* The list a type shows without settling from it: a roastery shows the cafe's items. */
+export function displayCatalogFor(typeId) {
+  const v = catalogVentureId(typeId);
+  return v !== typeId && WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null;
+}
 
 export function itemPriceMult(biz, itemId) {
   const m = Number(biz?.catalogPriceMult?.[itemId]);
@@ -144,9 +153,11 @@ export function setItemPrice(S, biz, itemId, priceLocal) {
   return { ok: true, msg: clamped ? `${item.label} price limited to ${formatMoney(Math.round(price0 * r.mult * 100) / 100, S.country)} (half to double the usual price).` : `${item.label} now ${formatMoney(Math.round(price0 * r.mult * 100) / 100, S.country)}. Customers react from next month.` };
 }
 
-export function catalogCardHtml(S, biz) {
-  const c = getVentureCatalog(biz?.typeId);
+export function catalogCardHtml(S, biz, opts = {}) {
+  const c = getVentureCatalog(biz?.typeId) || (opts.display ? displayCatalogFor(biz?.typeId) : null);
   if (!c) return '';
+  /* Read-only when this type shows another venture's list: the month is not priced from it, so it offers no price. */
+  const readOnly = opts.readOnly === true || !settlesFromCatalog(biz?.typeId);
   const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL : null;
   const money = v => esc(formatMoney(Math.round(v * 100) / 100, S.country));
   const rows = c.items.map(i => {
@@ -159,7 +170,7 @@ export function catalogCardHtml(S, biz) {
     return `<div class="prod-row${best ? ' prod-best' : ''}" data-item="${esc(i.id)}">
       <div class="prod-name"><strong>${esc(i.label)}</strong>${best ? '<span class="prod-tag">Best seller</span>' : ''}</div>
       <div class="prod-nums"><span>Cost <b>${money(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : 'none yet'}</b></span></div>
-      <div class="prod-price"><label>Price<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>
+      ${readOnly ? '' : `<div class="prod-price"><label>Price<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}
     </div>`;
   }).join('');
   const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(biz.mode === 'part_time' && Number(last.profit) < 0 ? String(x.line).replace(/, so hire an? [^.]*\.$/, ', but this month is already losing money, so fix the month before you hire.') : x.line)}</div>`).join('') : '';
@@ -169,7 +180,7 @@ export function catalogCardHtml(S, biz) {
   const chainLines = ch ? `<div class="company-chain">${ch.frontage === false
     ? `<p>People who could use it: <strong>${Math.round(ch.wantedUnits || 0).toLocaleString('en-US')}</strong> a month</p>`
     : `<p>People past the door: <strong>${Math.round(ch.footfallDay || 0).toLocaleString('en-US')}</strong> a day</p><p>Came in: <strong>${Math.round(ch.visitsDay || 0).toLocaleString('en-US')}</strong> a day</p>`}<p>Average visit: <strong>${ch.ticket || 1}</strong> items</p><p>Staff can serve: <strong>${Math.round(ch.serviceUnits || 0).toLocaleString('en-US')}</strong> items a month</p><p>The limit last month: <strong>${limitWords[ch.limit] || ch.limit || 'not settled yet'}</strong></p></div>` : '';
-  return `<section class="prod-card"><h4>Products &amp; services</h4>${chainLines}<p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.</p>${lines}${rows}${total}</section>`;
+  return `<section class="prod-card"><h4>Products &amp; services</h4>${chainLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;
 }
 
 /* ---------------------------------------------------------------- *
