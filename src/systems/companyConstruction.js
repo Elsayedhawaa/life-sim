@@ -692,8 +692,28 @@ export function tenderRequirement(S, b, tender) {
   return { code: null, met: true, need, free, gear, line: `Needs ${crews}; ${b.name} has ${free}.` };
 }
 
+/* v584 - A CREW ON A PROJECT THAT IS NOT ON THE BOOKS IS A FREE CREW. His only crew was tied to a development unit that no
+   longer exists, so every tender answered "no free crew" and the company booked nothing for months while it paid its wages
+   and its rent. A crew whose project has gone is released here, by name, in the company's own log. */
+export function reconcileCrews(S, b, c = null) {
+  const cc = c || ensureConstruction(S, b);
+  const live = new Set((cc.jobs || []).filter(j => j && !j.done).map(j => j.id));
+  const devLive = new Set((((S.propertyDev && S.propertyDev.units) || [])).filter(u => u && !u.sold).map(u => 'dev:' + u.id));
+  let freed = 0;
+  for (const crew of cc.crews || []) {
+    if (!crew || !crew.projectId) continue;
+    if (live.has(crew.projectId) || devLive.has(crew.projectId)) continue;
+    const gone = crew.projectId;
+    crew.projectId = null;
+    freed += 1;
+    logLine(S, b, `${crew.name} came off ${gone}: that project is no longer on the books, so the crew can bid again.`);
+  }
+  return freed;
+}
+
 export function bidTender(S, b, tenderId, discount = 0) {
   const c = ensureConstruction(S, b);
+  reconcileCrews(S, b, c);
   const now = S.year * 12 + S.month;
   rollTenders(S, b);
   const tender = (c.tenders || []).find(t => t.id === tenderId);
