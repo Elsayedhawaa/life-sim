@@ -27,7 +27,7 @@ const neg = (S, v) => (Math.round(Number(v) || 0) === 0 ? esc(formatMoney(0, S.c
    "on average" because the headline above it is last month's actual loss: two different numbers, each labelled, never one
    pretending to be the other. */
 function runwaySentence(S, rw, quietWhenProfitable = false) {
-  if (!rw.long) return quietWhenProfitable ? '' : `<p class="biz-left">Not losing money: nothing is counting down.</p>`;
+  if (!rw.long) return quietWhenProfitable ? '' : `<p class="biz-left">Not losing money.</p>`;
   const avg = esc(formatMoney(Math.round(rw.lossPerMonth || 0), S.country));
   const bank = esc(formatMoney(Math.round(rw.equity || 0), S.country));
   const head = rw.months === null
@@ -125,7 +125,6 @@ export function renderBusinessHomeScreen(S, biz) {
     pl.goods != null ? line('Goods', neg(S, pl.goods), 'what the items sold cost') : '',
     overheadRows,
     unnamedOther > 0 ? line('Other costs', neg(S, unnamedOther)) : '',
-    (pl.tax || 0) > 0 ? line(pl.taxLabel || 'Tax', neg(S, pl.tax)) : '',
   ].join('') : '';
 
   const profitHead = net.hasPL
@@ -154,7 +153,10 @@ export function renderBusinessHomeScreen(S, biz) {
     <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ All businesses</button><h3>${esc(biz.name)}</h3></div>
     ${profitHead}
     ${leftHtml}
-    ${pl ? `<div class="biz-pl">${plRows}<div class="biz-line biz-line-total"><span class="biz-line-label">Profit</span><span class="biz-line-value mono ${net.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, net.net)}</span></div></div>` : ''}
+    ${pl ? `<div class="biz-pl">${plRows}
+      <div class="biz-line biz-line-total"><span class="biz-line-label">Profit</span><span class="biz-line-value mono ${(pl.profit || 0) < 0 ? 'text-bad' : 'text-good'}">${signed(S, pl.profit != null ? pl.profit : net.net)}</span></div>
+      ${(pl.tax || 0) > 0 ? `<div class="biz-line"><span class="biz-line-label">${esc(pl.taxLabel || 'Tax')}</span><span class="biz-line-value mono">${neg(S, pl.tax)}</span></div><div class="biz-line biz-line-total"><span class="biz-line-label">What you keep</span><span class="biz-line-value mono ${net.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, net.net)}</span></div>` : ''}
+    </div>` : ''}
     ${branches.length ? `<h4 class="biz-sub">Branches</h4>${branchRows}` : ''}
     <div class="biz-home-actions">
       <button class="btn btn-primary" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>
