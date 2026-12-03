@@ -391,6 +391,11 @@ export function ventureEraFactor(year = 2026) {
 }
 /* Local price of a USD 2026 catalogue figure (US prices), the game's own conversion for such figures. */
 export function catalogLocalPrice(S, usd, typeId) {
+  /* v554 — A SHOP SELLS TRADED GOODS. The catalogue's figures are USD 2026 shelf prices, and a bottle of detergent is
+     the same bottle everywhere: it converts at the country's own exchange rate, which is the one price scale, not at
+     the cost level used for local services. On the cost level a corner shop's whole month came to 3,091 EGP of takings
+     against a 45,840 wage bill, because 1.10 USD of shelf price became 5.9 EGP. */
+  if (typeId === 'retail' || typeId === 'retail_shop' || typeId === 'ecommerce') return convertCurrency(usd, 'usa', S.country, S.year);
   return (typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year);
 }
 export function ventureLocalPricing(S, bp) {

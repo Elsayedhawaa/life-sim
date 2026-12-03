@@ -15,6 +15,7 @@ import { formatMoney } from '../data/countries.js';
 import { BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, createBusiness } from '../systems/businessEngine.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
+import { businessCostLines } from '../systems/businessCostLines.js';
 import { techAction } from '../systems/techStartup.js';
 
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -112,19 +113,14 @@ export function renderBusinessHomeScreen(S, biz) {
      the goods he sold and each bill he pays are printed one by one, so a month that goes wrong says which line did it.
      A business that still carries the old lump (a venture without a catalogue) prints that lump as its own line until
      it moves onto the same bills. */
-  const overheadRows = Array.isArray(pl?.overheads)
-    ? pl.overheads.filter(o => (o.amount || 0) > 0).map(o => line(o.label, neg(S, o.amount))).join('')
-    : '';
-  const lumpOther = (pl?.other || 0) + (pl?.remote || 0) + (pl?.reinvest || 0) + (pl?.headOffice || 0) + (pl?.regionalManager || 0);
-  const namedOther = Array.isArray(pl?.overheads) ? (pl.goods || 0) + pl.overheads.reduce((a, o) => a + (o.amount || 0), 0) : null;
-  const unnamedOther = namedOther === null ? lumpOther : Math.max(0, lumpOther - namedOther);
+  /* The cost rows are the settlement's own list (businessCostLines): one function owns the total, so the rows here
+     add up to the number the wallet moved. A saving prints with a plus, because it is money the month gave back. */
+  const costValue = a => (a < 0 ? `+${esc(formatMoney(Math.abs(a), S.country))}` : neg(S, a));
+  const costDetail = id => id === 'rent' ? (biz.premises?.label || (biz.premises?.kind === 'home' ? 'run from home' : ''))
+    : id === 'wages' ? `${staffCount} staff${pl?.manager ? ' + manager' : ''}` : '';
   const plRows = pl ? [
     line('Takings', money(S, pl.revenue)),
-    line('Rent', neg(S, pl.rent), biz.premises?.label || (biz.premises?.kind === 'home' ? 'run from home' : '')),
-    line('Wages', neg(S, (pl.wages || 0) + (pl.manager || 0)), `${staffCount} staff${pl.manager ? ' + manager' : ''}`),
-    pl.goods != null ? line('Goods', neg(S, pl.goods), 'what the items sold cost') : '',
-    overheadRows,
-    unnamedOther > 0 ? line('Other costs', neg(S, unnamedOther)) : '',
+    businessCostLines(pl).map(l => line(l.label, costValue(l.amount), l.detail || costDetail(l.id))).join(''),
   ].join('') : '';
 
   const profitHead = net.hasPL

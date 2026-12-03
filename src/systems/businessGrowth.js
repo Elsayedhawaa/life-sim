@@ -596,6 +596,11 @@ export function readMonthEffects(biz) {
     revenueMult: Number(me.revenueMult) || 1,
     revenueAdd: Number(me.revenueAdd) || 0,
     costAdd: Number(me.costAdd) || 0,
+    /* v554 — the role part of these two, and the base it was priced on, so the settlement can re-price a role's share
+       on the takings the month really made. */
+    _roleRevAdd: Number(me._roleRevAdd) || 0,
+    _roleCostAdd: Number(me._roleCostAdd) || 0,
+    _roleBase: Number(me._roleBase) || 0,
     repeatRateDelta: Number(me.repeatRateDelta) || 0,
     moraleDelta: Number(me.moraleDelta) || 0,
     notes: Array.isArray(me.notes) ? me.notes.filter(n => typeof n === 'string' && n) : []

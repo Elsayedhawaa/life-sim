@@ -6,6 +6,7 @@ import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
 import{tickBusinessSafety}from './businessSafety.js';
+import{businessCostTotal}from './businessCostLines.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -217,9 +218,17 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      applied after them, the role multiplier scaled the promise (a
      promised +66,996 settled as +67,238) and the flat role add broke
      the reinvest ×1.25 ratio (1.2593). */
+  /* v554 — A ROLE'S MONEY IS A SHARE OF THE MONTH'S OWN TAKINGS. The role effects are stamped with the base they were
+     priced on (biz.monthlyRev); a catalogue business no longer settles on that base, so the role part is re-priced on
+     the takings this month really made. Anything else stamped into the same object (a delivery, overtime, marketing)
+     is real money and lands exactly as it was stamped. */
+  const roleBase = Number(me._roleBase) || 0;
+  const roleScale = roleBase > 0 && Number(pl.revenue) > 0 ? Number(pl.revenue) / roleBase : 1;
+  const meRevAdd = (Number(me.revenueAdd) || 0) - (Number(me._roleRevAdd) || 0) + Math.round((Number(me._roleRevAdd) || 0) * roleScale);
+  const meCostAdd = (Number(me.costAdd) || 0) - (Number(me._roleCostAdd) || 0) + Math.round((Number(me._roleCostAdd) || 0) * roleScale);
   if (me.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * me.revenueMult);
-  if (me.revenueAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + me.revenueAdd));
-  if (me.costAdd !== 0) {
+  if (meRevAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + meRevAdd));
+  if (meCostAdd !== 0) {
     /* v2.20 I3 — ONE cost identity: costs = rent + wages + other +
        remote + manager + reinvest + headOffice + regionalManager −
        staffSavings (− supplyChainSaving). A negative costAdd (staff
@@ -229,12 +238,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
        while other stopped at 0, so costs fell BELOW the visible rows
        (kiosk: pl.costs 5,335 vs visible 5,379). A positive costAdd
        lands in other, as before — never floored. */
-    if (me.costAdd < 0) {
-      pl.staffSavings = (Number(pl.staffSavings) || 0) + (-me.costAdd);
-      pl.costs = (Number(pl.costs) || 0) + me.costAdd;
+    if (meCostAdd < 0) {
+      pl.staffSavings = (Number(pl.staffSavings) || 0) + (-meCostAdd);
+      pl.costs = (Number(pl.costs) || 0) + meCostAdd;
     } else {
-      pl.other = (Number(pl.other) || 0) + me.costAdd;
-      pl.costs = (Number(pl.costs) || 0) + me.costAdd;
+      pl.other = (Number(pl.other) || 0) + meCostAdd;
+      pl.costs = (Number(pl.costs) || 0) + meCostAdd;
     }
   }
   if (me.notes.length > 0) {
@@ -343,7 +352,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     if (Array.isArray(pl.items)) for (const it of pl.items) { for (const k of ['units', 'revenue']) if (Number.isFinite(Number(it[k]))) it[k] = it[k] * f; }
   } else if (pl.districtCeiling) pl.districtCeiling.limited = false;
   if (pl.districtCeiling && pl.districtCeiling.pool > 0) pl.districtCeiling.shareOfPool = pl.revenue / pl.districtCeiling.pool;
-  pl.costs = Math.max(0, Math.round(Number(pl.costs) || 0));
+  /* v554 — ONE FUNCTION OWNS THE COST TOTAL. The rows the card prints are the rows this total is made of, so the
+     number the player reads and the number the wallet moved cannot drift apart. */
+  pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
   pl.profit = pl.revenue - pl.costs;
   const ti = computeBusinessTax(S, pl.profit);
   pl.tax = ti.tax;

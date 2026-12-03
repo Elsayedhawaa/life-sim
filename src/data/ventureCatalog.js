@@ -14,17 +14,18 @@ export const VENTURE_CATALOG = [
        the item's current local price through the same country conversion, so nothing jumps at the switch. These come
        from the company retail menu, whose unitless multipliers ARE the local price divided by one USD of 2026 price
        (a laundry liquid at 1.10 units sells for what USD 1.10 of 2026 price buys). Prices and costs are those
-       multipliers; the monthly quantities are set so a small shop turns about 700 items a month. */
+       multipliers; the monthly quantities are set so the catalogue reproduces the venture's own monthly revenue (about
+       575,000 EGP at 2026 prices, roughly 490 items a day), which is the rule this file states for every venture. */
     ventureId: 'retail',
     items: [
-      { id: 'laundry',    label: 'Laundry liquid',      priceUsd2026: 1.10, unitCostUsd2026: 0.73, baselineUnitsPerMonth: 109, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'dish',       label: 'Dishwashing liquid',  priceUsd2026: 0.55, unitCostUsd2026: 0.33, baselineUnitsPerMonth: 101, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'paper',      label: 'Paper towel pack',    priceUsd2026: 0.80, unitCostUsd2026: 0.56, baselineUnitsPerMonth: 92,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'tissue',     label: 'Toilet tissue pack',  priceUsd2026: 1.00, unitCostUsd2026: 0.72, baselineUnitsPerMonth: 118, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'soap',       label: 'Hand soap',           priceUsd2026: 0.45, unitCostUsd2026: 0.25, baselineUnitsPerMonth: 84,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'binbag',     label: 'Bin-bag roll',        priceUsd2026: 0.50, unitCostUsd2026: 0.31, baselineUnitsPerMonth: 76,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'storage',    label: 'Storage container set', priceUsd2026: 1.70, unitCostUsd2026: 1.09, baselineUnitsPerMonth: 50, prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' },
-      { id: 'cloth',      label: 'Cleaning cloth pack', priceUsd2026: 0.60, unitCostUsd2026: 0.32, baselineUnitsPerMonth: 67,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' }
+      { id: 'laundry',    label: 'Laundry liquid',      priceUsd2026: 1.10, unitCostUsd2026: 0.73, baselineUnitsPerMonth: 2290, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'dish',       label: 'Dishwashing liquid',  priceUsd2026: 0.55, unitCostUsd2026: 0.33, baselineUnitsPerMonth: 2120, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'paper',      label: 'Paper towel pack',    priceUsd2026: 0.80, unitCostUsd2026: 0.56, baselineUnitsPerMonth: 1930,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'tissue',     label: 'Toilet tissue pack',  priceUsd2026: 1.00, unitCostUsd2026: 0.72, baselineUnitsPerMonth: 2480, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'soap',       label: 'Hand soap',           priceUsd2026: 0.45, unitCostUsd2026: 0.25, baselineUnitsPerMonth: 1760,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'binbag',     label: 'Bin-bag roll',        priceUsd2026: 0.50, unitCostUsd2026: 0.31, baselineUnitsPerMonth: 1600,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'storage',    label: 'Storage container set', priceUsd2026: 1.70, unitCostUsd2026: 1.09, baselineUnitsPerMonth: 1050, prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' },
+      { id: 'cloth',      label: 'Cleaning cloth pack', priceUsd2026: 0.60, unitCostUsd2026: 0.32, baselineUnitsPerMonth: 1400,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' }
     ],
     fixedMonthlyUsd2026: 2343.5
   },
