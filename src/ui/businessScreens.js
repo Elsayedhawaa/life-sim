@@ -35,7 +35,7 @@ import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
 import { renderBusinessLoanSection } from '../systems/businessLoans.js';
 import { renderExitsHtml } from '../systems/businessExits.js';
-import { renderDecisionsHtml } from '../systems/businessDecisions.js';
+import { renderDecisionsHtml, leverSpec, leverPhrase } from '../systems/businessDecisions.js';
 import { renderBrandHtml } from '../systems/businessGrowth.js';
 import { renderMarketingSectionHtml } from '../systems/businessOperations.js';
 import { renderOperating } from '../systems/companyOperatingContent.js';
@@ -344,6 +344,77 @@ function readOnlyCard(html) {
   return root.innerHTML;
 }
 
+/* THE NOTES THE CARD KEEPS, KEPT. The catalogue card prints two note blocks - what this month's decisions did, and why
+   the month went the way it did - as muted paragraphs. The filter that drops prose was dropping them, so the heading
+   printed over an empty box. Each note is a line the model wrote and the player must read, so it is lifted into a line the
+   filter keeps; a block with nothing in it does not print at all. The decision notes come from the settled month when it
+   has them and from the business's own active levers when it does not, because a save can carry fourteen levers and a
+   month written before the notes were recorded. */
+function decisionModelLines(S, biz) {
+  return (Array.isArray(biz.decisionEffects) ? biz.decisionEffects : [])
+    .filter(e => e && (Number(e.monthsLeft) > 0 || e.kind === 'oneshot'))
+    .map(e => {
+      const spec = leverSpec(e.decisionId);
+      const what = spec ? leverPhrase(S, biz, e.decisionId) : '';
+      const months = Number(e.monthsLeft) || 0;
+      const when = e.kind === 'oneshot' ? 'lands once' : (months > 0 ? `${months} month${months === 1 ? '' : 's'} left` : '');
+      return [String(e.label || e.decisionId || '').trim(), what, when].filter(Boolean).join(' · ');
+    })
+    .filter(Boolean);
+}
+
+function cardNoteBlocks(S, biz, html) {
+  if (!html || typeof DOMParser === 'undefined') return html;
+  const doc = new DOMParser().parseFromString(`<div id="bd-note-root">${html}</div>`, 'text/html');
+  const root = doc.getElementById('bd-note-root');
+  if (!root) return html;
+  let sawDecisions = false;
+  for (const box of Array.from(root.querySelectorAll('div.company-chain'))) {
+    const strong = box.querySelector('p strong');
+    const heading = (strong && strong.textContent || '').trim();
+    if (!heading) continue;
+    let notes = Array.from(box.querySelectorAll('p.muted')).map(n => (n.textContent || '').trim()).filter(Boolean);
+    const isDecisions = /decisions did/i.test(heading);
+    if (isDecisions) { sawDecisions = true; if (!notes.length) notes = decisionModelLines(S, biz); }
+    const out = doc.createElement('div');
+    out.className = 'bd-note-block';
+    if (notes.length) {
+      out.innerHTML = `<div class="bd-section-head"><h4>${esc(heading)}</h4></div>` + notes.map(n => `<div class="bd-lever">${esc(n)}</div>`).join('');
+    }
+    if (box.isConnected) box.replaceWith(out);
+  }
+  /* The card only prints that block when the settled month recorded notes. A save can carry the levers and a month written
+     before they were recorded, so the block is built from the levers themselves when the month has nothing to say. */
+  if (!sawDecisions) {
+    const lines = decisionModelLines(S, biz);
+    if (lines.length) {
+      const out = doc.createElement('div');
+      out.className = 'bd-note-block';
+      out.innerHTML = `<div class="bd-section-head"><h4>What this month's decisions did</h4></div>` + lines.map(n => `<div class="bd-lever">${esc(n)}</div>`).join('');
+      root.insertBefore(out, root.firstChild);
+    }
+  }
+  return root.innerHTML;
+}
+
+/* A line the model wrote and the player must read is content, not prose, so the filter that drops sentences keeps it. */
+function markContent(html, isContent) {
+  if (!html || typeof DOMParser === 'undefined') return html;
+  const doc = new DOMParser().parseFromString(`<div id="bd-mark-root">${html}</div>`, 'text/html');
+  const root = doc.getElementById('bd-mark-root');
+  if (!root) return html;
+  for (const el of Array.from(root.querySelectorAll('div, p, span'))) {
+    if (el.querySelector('div, p, span')) continue;
+    const text = (el.textContent || '').trim();
+    if (!text || !isContent(el, text)) continue;
+    const line = doc.createElement('div');
+    line.className = 'bd-lever';
+    line.textContent = text;
+    el.replaceWith(line);
+  }
+  return root.innerHTML;
+}
+
 function productsHtml(S, biz, pl) {
   const country = biz.country || S.country;
   /* A VENTURE THAT SETTLES FROM ITS CATALOGUE, OR SHOWS ANOTHER'S LIST, SHOWS THE CARD. A roastery is a cafe that roasts:
@@ -351,7 +422,7 @@ function productsHtml(S, biz, pl) {
      read-only from the type itself. Asking hasCatalog for the raw type id was the bug: a roastery has no catalogue of
      its own, so the screen said "This business sells no listed items" over a business that sells seven. The prose around
      the card goes the way of every other player screen. */
-  if (settlesFromCatalog(biz.typeId) || displayCatalogFor(biz.typeId)) return stripProse(catalogCardHtml(S, biz, { display: true }));
+  if (settlesFromCatalog(biz.typeId) || displayCatalogFor(biz.typeId)) return stripProse(cardNoteBlocks(S, biz, catalogCardHtml(S, biz, { display: true })));
   const roles = staffRolesForType(biz.typeId) || [];
   return `<div class="bd-empty">This business sells no listed items</div>
     ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
@@ -457,7 +528,7 @@ function stripProse(html) {
   for (const el of blocks) {
     if (!el.isConnected) continue;
     /* A row this file drew is already a label and a figure, even when its label opens with a tick. */
-    if (el.closest && el.closest('.bd-row, .bd-section-head, .bd-flat-head, .bd-note, .bd-link, .bd-cta, .bd-back')) continue;
+    if (el.closest && el.closest('.bd-row, .bd-section-head, .bd-flat-head, .bd-note, .bd-link, .bd-cta, .bd-back, .bd-lever')) continue;
     if (el.querySelector('button, select, input, textarea, details, progress, a')) continue;
     if (el.querySelector('div, p, li, ul, ol, section, table, h4, h5, details')) continue;
     const text = (el.textContent || '').trim();
@@ -581,7 +652,9 @@ function moreHtml(S, biz, area) {
     if (id === 'more-premises') return renderBusinessPremisesSection(S, base) + renderBranchesHtml(S, base);
     if (id === 'more-brand') return brandDeskHtml(S, base) + renderCompetition(S, base, 'growth') + renderCustomers(S, base, 'growth');
     if (id === 'more-loans') return renderBusinessLoanSection(S, base) + renderExitsHtml(S, base);
-    if (id === 'more-decisions') return renderDecisionsHtml(S, base);
+    /* Each row is a name, a price and what it does for how long. The effect and the lock reason are the model's own words
+       at 12px, which the prose filter was deleting: a decision with a price and no effect is half a card. */
+    if (id === 'more-decisions') return markContent(renderDecisionsHtml(S, base), el => /font-size:\s*12px/.test(String(el.getAttribute('style') || '')));
     if (id === 'more-contracts') return renderContracts(S, base, 'products');
     if (id === 'more-lots') return renderLots(S, base, 'operations');
     if (id === 'more-risk') return renderCompliance(S, base, 'money');
