@@ -25,6 +25,7 @@ import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { demandChain, chainLimit } from './companyDemandChain.js';
+import { ownerHoursForBusiness } from './businessCapacity.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
@@ -384,6 +385,16 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
    the month itself uses: the items one more head serves in the rush (or none, when the door is the limit), the items
    that would pay the wage at this shop's own contribution per item, and the month the two leave behind. */
 const FLOOR_ROLES = ['waiter', 'server', 'chef', 'barista', 'cashier', 'staff', 'baker', 'cook'];
+/* The current month's door, computed without settling anything: the same call the month makes, on a copy. */
+export function currentChainFor(S, biz, ctx = {}) {
+  if (!S || !biz || !getVentureCatalog(biz.typeId)) return null;
+  try {
+    const base = Number(biz.lastPL?.revenue) || Number(biz.monthlyRev) || 0;
+    const cat = catalogMonth(biz, base, usd => localPrice0(S, usd, biz.typeId, biz), ownerHoursForBusiness(S, biz), 1, {}, { year: Number(ctx.year) || Number(S.year) || 2026 });
+    return cat && cat.chain ? cat.chain : null;
+  } catch (e) { return null; }
+}
+
 export function hireFigures(biz, role, wage) {
   const pl = biz?.lastPL, ch = pl?.chain;
   if (!ch || !ch.frontage || !(Number(ch.staffOnService) > 0) || !(Number(ch.rushUnits) > 0)) return null;
@@ -485,7 +496,13 @@ export function catalogCardHtml(S, biz, opts = {}) {
   const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>`
     : legacy ? `<p class="muted prod-total prod-legacy">Sales last month ${money(Number(biz.lastPL.revenue) || 0)}. That month was settled before the shop kept an item record, so its items are not stored.</p>`
     : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
-  const ch = last && last.chain ? last.chain : null;
+  /* v560 - THE DOOR IS COMPUTABLE BEFORE A MONTH SETTLES. The chain was only ever read off last month's settle, so a shop
+     that had not traded yet showed no door at all and the demand model was invisible until it was too late to act on it.
+     When there is no settled month the same month is computed on a throwaway run - same premises, same district, same
+     staff, same prices - and the door is read off that. Nothing is written: the ledger the run builds is discarded. */
+  const ch = last && last.chain ? last.chain : currentChainFor(S, biz, { year: S.year });
+  const limitWords = { staff: 'the roles you have not filled', service: 'what the staff can serve', stock: 'what was on the shelf', people: 'how many people came in' };
+
   /* v558 - THE DOOR, IN FIVE LINES THE PLAYER CAN MULTIPLY HIMSELF. Every step says where its number came from: the
      street it stands on, the share who come in, what a visit buys, what the staff can serve, and which of those stopped
      the month. A decision's share is named beside the step it moved, so a slice that bought people is visible as people. */
