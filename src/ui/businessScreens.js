@@ -79,7 +79,11 @@ const monthName = (y, m) => `${['January', 'February', 'March', 'April', 'May', 
 const TABS = [['overview', 'Overview'], ['money', 'Money'], ['team', 'Team'], ['products', 'Products'], ['places', 'Places'], ['growth', 'Growth'], ['more', 'More']];
 
 function tabsHtml(biz, area, extra = []) {
-  const all = TABS.concat(extra);
+  /* A BRANCH HAS NO PRODUCTS OR GROWTH DESK. renderBranchArea answers money, team, places and the More desks, and any
+     other area fell through to the branch's overview: the Products and Growth tabs printed the same cards as Overview,
+     bar chart and "Open the parent business" button included, which is a tab that goes nowhere. They are not offered on a
+     branch until the desks are written for one. */
+  const all = (biz && biz.isBranch ? TABS.filter(([id]) => id !== 'growth') : TABS).concat(extra);
   return `<nav class="bd-tabs" aria-label="Business">${all.map(([id, label]) =>
     `<button class="${area === id ? 'active' : ''}" aria-pressed="${area === id}" data-action="biz-tab" data-area="${id}">${esc(label)}</button>`).join('')}</nav>`;
 }
@@ -1269,6 +1273,9 @@ function renderBranchArea(S, branch, area) {
      "Wages, last month 1,880 EGP", which read as one number changing its mind. They are two different months: 1,251 is the
      roster standing today, 1,880 is what the month charged when someone who has since left was still on it. Both print,
      and each says which it is. */
+  /* THE BRANCH SELLS ITS OWN GOODS. Its Products tab printed the overview; the branch carries its own lastPL, so the
+     products desk renders from that month, the same desk the parent shop gets. */
+  if (area === 'products') return productsHtml(S, branch, pl);
   if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
   if (area === 'places') return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}`;
   if (area.startsWith('more')) return moreHtml(S, branch, area);
