@@ -1265,7 +1265,11 @@ function renderBranchArea(S, branch, area) {
        ledger stop short of the figure on the card (Manchester: profit +49,522, tax 13,403, kept +36,119). */
     return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, pl.profit != null ? pl.profit : net.net, country), 'total')}${Number(net.tax) ? row('Tax', cost(S, net.tax, country)) : ''}${row('Kept', signed(S, net.net, country), 'total')}`;
   }
-  if (area === 'team') return `${row('People', num(staff))}${row('Wages, last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
+  /* TWO FIGURES, EACH IN ITS OWN WORDS. The payroll desk printed "Payroll + benefits 1,251 EGP/mo" and this tab printed
+     "Wages, last month 1,880 EGP", which read as one number changing its mind. They are two different months: 1,251 is the
+     roster standing today, 1,880 is what the month charged when someone who has since left was still on it. Both print,
+     and each says which it is. */
+  if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
   if (area === 'places') return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}`;
   if (area.startsWith('more')) return moreHtml(S, branch, area);
   const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
