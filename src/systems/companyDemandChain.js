@@ -11,7 +11,7 @@ export const CONVERSION = { base: 0.023, pricePower: 2, basis: 'ASSUMPTION: 2 in
 export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
-   same street would. The owner's ruling: a home business must still trade (a business that earns nothing until it
+   same street would. Design decision: a home business must still trade (a business that earns nothing until it
    rents a shop is the zero-capacity trap), but it must be visibly worse than premises so moving is worth it. */
 export const HOME_FRONTAGE = { share: 0.3, basis: 'ASSUMPTION: a home-run business with no shopfront sees 30% of the people a shopfront on the same street sees.' };
 export const DAYS_PER_MONTH = 30.4;

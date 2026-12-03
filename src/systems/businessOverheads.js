@@ -1,6 +1,6 @@
 /* v554 — WHAT A SHOP SPENDS BESIDES RENT, WAGES AND GOODS, as named lines instead of one lump.
    The old model carried a single "other costs" figure of about a tenth of takings, which is what left a cafe
-   netting a quarter of what it took. The owner's ruling on this class of cost stands and is the reason for the
+   netting a quarter of what it took. That reading of this class of cost stands and is the reason for the
    shape below: a line that rises because the shop sold more is the volume cost in a suit. So only three of these
    lines move with trade, and each one genuinely does in a real shop: the card machine keeps a share of what is
    taken, waste is a share of the goods bought, and marketing is the player's own spend. The rest are driven by

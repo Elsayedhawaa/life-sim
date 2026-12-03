@@ -272,7 +272,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     pl.reinvestBoost = boost;
   }
 
-  /* v554 — THE VOLUME COST IS DELETED, on the owner's instruction, and it is not to be replaced with a cousin.
+  /* v554 — THE VOLUME COST IS DELETED as a design decision, and it is not to be replaced with a cousin.
      It charged 85% of the whole other-cost bill again for every multiple of the business's own assumed takings,
      up to three times over, so a shop that sold well was billed for selling well: a cafe taking 622,674 against a
      stored 18,100 base paid 382,186 for the privilege, which is what turned a real profit into 3,811. A shop's costs

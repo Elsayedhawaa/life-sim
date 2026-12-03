@@ -10,7 +10,7 @@
    prepRole (step 2) is the staff role whose hours the item's prepMinutes draw on. */
 export const VENTURE_CATALOG = [
   {
-    /* v554 — RETAIL ON THE SHARED PATH. The owner's ruling: where an item has no USD catalogue price, derive one from
+    /* v554 — RETAIL ON THE SHARED PATH. Design decision: where an item has no USD catalogue price, derive one from
        the item's current local price through the same country conversion, so nothing jumps at the switch. These come
        from the company retail menu, whose unitless multipliers ARE the local price divided by one USD of 2026 price
        (a laundry liquid at 1.10 units sells for what USD 1.10 of 2026 price buys). Prices and costs are those

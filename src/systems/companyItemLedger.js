@@ -4,7 +4,7 @@ import{recipeCapacity,consumeRecipe,recipeQuote}from './companyInputs.js';
 import{catalogFor}from'./companyCatalogData.js';
 /* Pure monthly item subledger. Caller owns cash settlement and shared fixed cost.
    Not connected to existing saves until the explicit migration boundary is built. */
-/* v554 ONE PRICE SCALE. The owner's ruling: the country conversion is the only price scale, and an espresso in
+/* v554 ONE PRICE SCALE. Design decision: the country conversion is the only price scale, and an espresso in
    Egypt is 57 EGP, not 14. A food company's menu used to be priced as a multiple of a salary-derived anchor, which
    put its espresso at about a quarter of what the same espresso costs on the plain catalogue, so the same country,
    the same year and the same drink had two prices. The menu multipliers are kept exactly as they were — only the unit
