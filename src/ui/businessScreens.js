@@ -161,7 +161,7 @@ export function renderBusinessesScreen(S, listed, totals) {
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
     return `<button class="bd-biz${biz.isBranch ? ' is-branch' : ''}" ${open}>
       <span class="bd-biz-name">${esc(biz.name)}<small>${esc(meta)}</small></span>
-      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? money(S, m.net, bookOf(biz)) : '—'}</strong>${left ? `<small>${esc(left)}</small>` : ''}</span>
+      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? money(S, m.net, bookOf(biz)) : '—'}</strong>${hasPL && bookOf(biz) !== S.country ? `<small class="bd-biz-home">${money(S, inHome(biz, m.net))} at home</small>` : ''}${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
 
