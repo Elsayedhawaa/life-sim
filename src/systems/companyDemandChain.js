@@ -18,10 +18,10 @@ export const CONVERSION = { base: 0.15, pricePower: 2, max: 0.30, basis: 'ASSUMP
 export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
-   same street would. Design decision: a home business must still trade (a business that earns nothing until it
-   rents a shop is the zero-capacity trap), but it must be visibly worse than premises so moving is worth it. */
+   same street would. v560 - HOME IS NOT A PREMISES. There is no third-of-a-street door and no zero-rent address any
+   more: every business trades from a unit of its own kind and pays that unit's rent from its first month, so the only
+   door this function prices is a real one. */
 export const CITY_FALLBACK = { pop: 60000, basis: 'ASSUMPTION: the district census covers Egypt only, so a shopfront in another country trades as if 60,000 people lived around it.' };
-export const HOME_FRONTAGE = { share: 0.3, basis: 'ASSUMPTION: a home-run business with no shopfront sees 30% of the people a shopfront on the same street sees.' };
 export const DAYS_PER_MONTH = 30.4;
 /* v557 - WHAT AN ITEM COSTS IN LABOUR. At 4.6 minutes a person served 328 items a day, so four staff ran a 600,000 EGP
    month and wages came to 4 percent of takings, which no cafe does. Serving one item is the order, the make, the carry
@@ -102,7 +102,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      street than a 45 m2 one. The rent already moves with the floor area; this is the other dimension. */
   const areaM2 = Number(b?.premises?.areaM2) || null;
   const frontageFactor = frontage && areaM2 > 0 ? Math.max(0.5, Math.min(2, Math.sqrt(areaM2 / 45))) : 1;
-  const footfallBase = who.pop * FOOTFALL.sharePerDay * (frontage ? 1 : HOME_FRONTAGE.share) * frontageFactor;
+  const footfallBase = who.pop * FOOTFALL.sharePerDay * frontageFactor;
   const footfallDay = Math.max(0, footfallBase * (1 + (Number(footfallShare) || 0)));
   const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
   const qualityFit = Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));

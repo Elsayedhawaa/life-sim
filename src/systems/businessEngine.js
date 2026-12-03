@@ -42,7 +42,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    fires the team through the one staff function, revenue uses W2's
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
-import { openingRampShare , HOME_FRONTAGE } from './companyDemandChain.js';
+import { openingRampShare } from './companyDemandChain.js';
 import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce, hireBusinessEmployee } from './businessStaff.js';
 import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
@@ -854,8 +854,43 @@ export function migrateBusinesses(S) {
       b.isBranch = true;
     }
   }
+  /* v560 - A BUSINESS HAS AN ADDRESS. Home is not a premises: no shopfront, no rent, and a door that is a fraction of the
+     street's. Every business found at home is moved once onto the smallest real unit its own trade can use, in its own
+     city, at that unit's own rent, and the move is said out loud on the screen with the rent beside it. Nothing is
+     invented: the unit and the rent are the lease desk's own numbers for that trade and that street. */
+  for (const b of S.career.businesses) { try { houseFromHome(S, b); } catch (e) {} }
   syncBusinessMirror(S);
   return S;
+}
+
+export function houseFromHome(S, biz) {
+  if (!S || !biz || biz.dead) return null;
+  const p = biz.premises;
+  /* only a business with no address of its own is housed: a rented or owned unit is already its own, whatever the unit id */
+  if (p && String(p.kind || '') !== 'home' && p.unitId !== null && p.unitId !== undefined) return null;
+  if (p && ['rented', 'owned'].includes(String(p.kind || ''))) return null;
+  const book = biz.figuresCurrency || biz.country || S.country;
+  const city = biz.city || S.city, country = biz.country || S.country;
+  let unit = null;
+  try {
+    /* the lease desk's own ladder for this trade: the first unit it offers is the smallest one that trade can use */
+    const units = (listCommercialPremises(S, city, country, book, biz) || []).filter(u => u && u.kind === 'rented');
+    unit = units[0] || null;
+  } catch (e) { unit = null; }
+  if (!unit) return null;
+  const rent = Number(unit.monthlyRentLocal) || 0;
+  biz.premises = { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
+    monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: (Number(S.year) || 0) * 12 + (Number(S.month) || 0) };
+  ensurePremisesSize(biz);
+  biz.maxLevel = businessLevelCap(biz);
+  queueScene(S, {
+    key: `biz_moved_${biz.id}`,
+    category: 'business',
+    title: `${biz.name} moved`,
+    text: `${biz.name} trades from a ${String(unit.label || 'unit').toLowerCase()}${unit.district ? ` in ${unit.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`,
+    choices: [{ label: 'Right', effect: () => {} }]
+  });
+  return unit;
 }
 
 export function syncBusinessMirror(S) {
