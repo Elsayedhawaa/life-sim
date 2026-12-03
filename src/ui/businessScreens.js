@@ -806,7 +806,8 @@ function movePreviewHtml(S, biz) {
   if (mv.unitId && !mv.kind) return '';
   const pv = mv.preview || {};
   const country = biz.country || S.country;
-  const where = mv.kind === 'home' ? 'home' : (pv.to || mv.city || 'that place');
+  /* A BUSINESS MOVES BETWEEN UNITS, NOT HOME: the home branch is gone with the premises kind. */
+  const where = pv.to || mv.city || 'that place';
   const head = mv.kind === 'city' ? `Move to ${mv.city || pv.to || 'another city'}`
     : mv.kind === 'home' ? 'Move back home'
     : mv.kind === 'unit' ? 'Move to this unit'
@@ -830,7 +831,7 @@ function movePreviewHtml(S, biz) {
     <div class="bd-confirm-head">${esc(head)}?</div>
     ${rows.join('')}
     <div class="bd-confirm-acts">
-      <button class="bd-cta" data-action="biz-move-confirm" data-biz="${esc(biz.id)}">${esc(mv.kind === 'home' ? 'Move it home' : mv.kind === 'city' ? 'Move it' : 'Place it')}</button>
+      <button class="bd-cta" data-action="biz-move-confirm" data-biz="${esc(biz.id)}">${esc(mv.kind === 'city' ? 'Move it' : 'Place it')}</button>
       <button class="bd-cta is-ghost" data-action="biz-move-cancel">Keep it where it is</button>
     </div>
   </div>`;
@@ -956,7 +957,6 @@ function placesHtml(S, biz, pl) {
     ? doorTakingsFor(S, { typeId: biz.typeId, city: biz.city || S.city, country, premises: biz.premises })
     : null;
   const branches = biz.isBranch ? [] : listBranches(S, biz);
-  const home = biz.premises?.kind === 'home';
   const districts = districtsForCity(biz.city || S.city, country) || [];
   const options = districts.map(d => `<option value="${esc(typeof d === 'string' ? d : d.name || d.district || '')}">${esc(typeof d === 'string' ? d : d.name || d.district || '')}</option>`).join('');
   return `
@@ -976,11 +976,11 @@ function placesHtml(S, biz, pl) {
       ? `${row('People past the door', `${num(door.footfallDay)} a day`)}${row('Came in', `${num(door.visitsDay)} a day`)}${row('The door is worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`)}`
       : `<div class="bd-note">No premises on record for this business.</div>`}
     ${movePreviewHtml(S, biz)}
-    ${home ? '' : `${sectionHead('District')}
+    ${sectionHead('District')}
     <div class="bd-picker">
       <select id="biz-district-${esc(biz.id)}" aria-label="District">${options || '<option value="">No districts</option>'}</select>
       <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button>
-    </div>`}
+    </div>
     ${branches.length ? sectionHead('Branches') + branches.map(br => { const bm = monthOf(S, br).net; return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc(br.city || '')}${br.premises?.label ? ` · ${esc(br.premises.label)}` : ''}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong></span></button>`; }).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Premises desk: rent, move, repair</button>`;
 }
