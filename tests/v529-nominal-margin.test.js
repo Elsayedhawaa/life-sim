@@ -13,7 +13,7 @@ test('one index: the project index is the price index', { skip: !fs.existsSync(S
   assert.equal(projectIndex(S, p), priceFactor('egy', 2027) / priceFactor('egy', 2026));
 });
 test('the nominal figure is the played build, cost to the digit and revenue within the flats\' rounding', { skip: !fs.existsSync(SAVE) }, () => {
-  for (const [y, m, d, sz, fl] of [[2026, 11, 'Maamura', 600, 5], [2027, 12, 'Smouha', 400, 3], [2030, 6, 'Sidi Gaber', 800, 8], [2026, 1, 'Asafra', 600, 5]]) {
+  for (const [y, m, d, sz, fl] of [[2026, 11, 'Smouha', 600, 5], [2027, 12, 'Smouha', 400, 3], [2030, 6, 'Sidi Gaber', 800, 8], [2026, 1, 'Sidi Gaber', 600, 5]]) {
     const S = mk(y, m); const q = developDistrictQuote(S, d, sz, fl); const x = marginDerivation(q.margin, sz, fl); const np = nominalProjection(S, x);
     const b = S.money.cash; buyPlot(S, { country: 'egy', era: y, city: 'Alexandria', sizeSqm: sz, floors: fl, district: d, perPlotSqm: q.perPlotSqm });
     const plot = S.propertyDev.plots.slice(-1)[0]; const land = b - S.money.cash;
@@ -26,6 +26,6 @@ test('the nominal figure is the played build, cost to the digit and revenue with
   }
 });
 test('a build inside one year has no nominal line', { skip: !fs.existsSync(SAVE) }, () => {
-  const S = mk(2026, 1); const x = marginDerivation(developDistrictQuote(S, 'Maamura', 600, 5).margin, 600, 5);
+  const S = mk(2026, 1); const x = marginDerivation(developDistrictQuote(S, 'Smouha', 600, 5).margin, 600, 5);
   assert.equal(nominalProjection(S, x).crossesYear, false);
 });

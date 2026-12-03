@@ -322,8 +322,8 @@ import {
   coverCompanyShortfall, cutWages, sellAllGear, sellGearLot, loanCoverShortfall, closeCompany,
   listCompanyForSale, sellCompany, takeLastResortLoan, setStaffingBrief, SITE_ROLES
 } from './systems/companyConstruction.js';
-import { devQuoteText, districtFactsHtml, devDerivationHtml } from './ui/propertyDevView.js';
-import { developDistrictQuote, resumeSuspendedBuilds } from './systems/propertyDev.js';
+import { devBuyLinesHtml } from './ui/propertyDevView.js';
+import { developDistrictQuote, resumeSuspendedBuilds, buildMonths } from './systems/propertyDev.js';
 import { getMarket } from './data/propertyMarket.js';
 import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
 import { buyUsedCar } from './systems/usedCars.js';;
@@ -650,25 +650,31 @@ if (typeof document !== 'undefined') {
   };
   window.addEventListener('pagehide', flushNewLifeDraft);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNewLifeDraft(); });
+  /* v551 — ONE REFRESH FOR THE PLOT CARD. The price, the cost lines, the margin, the refusal, the button and the build
+     time all come from this one call, so a district he picks and a size he types can never leave a live button on a plot
+     that cannot be priced, and a refusal is never a blank line. */
+  const refreshDevBuyForm = () => {
+    const pd = ensurePropertyDev(S);
+    const size = Number(document.getElementById('dev-size')?.value) || 0;
+    const floors = Number(document.getElementById('dev-floors')?.value) || 0;
+    const district = document.getElementById('dev-district')?.value || null;
+    pd.form = { size, floors, district };
+    const live = document.getElementById('dev-buy-live');
+    if (live) live.innerHTML = devBuyLinesHtml(S, getMarket(S.country, S.year, S.city), size, floors, district);
+    const q = district ? developDistrictQuote(S, district, size, floors) : null;
+    const refused = !(size > 0 && floors > 0) || !!(q && q.blocker);
+    const bb = document.getElementById('dev-buy-btn');
+    if (bb) bb.disabled = refused;
+    const bl = document.getElementById('dev-build-line');
+    if (bl) { bl.style.display = refused ? 'none' : ''; if (!refused) bl.textContent = 'The build takes ' + buildMonths(floors || 1) + ' months.'; }
+  };
   document.addEventListener('input', (e) => {
     if (syncNewLifeDraft(e.target)) return;
     const el = e.target;
     /* the plot form: keep what was typed on the save and re-quote the price for it, without a re-render that would
        take the caret out of the field the player is typing in */
     if (el && (el.id === 'dev-size' || el.id === 'dev-floors' || el.id === 'dev-district')) {
-      const pd = ensurePropertyDev(S);
-      const size = Number(document.getElementById('dev-size')?.value) || 0;
-      const floors = Number(document.getElementById('dev-floors')?.value) || 0;
-      const district = document.getElementById('dev-district')?.value || null;
-      pd.form = { size, floors, district };
-      const q = document.getElementById('dev-quote');
-      if (q) q.textContent = devQuoteText(S, getMarket(S.country, S.year, S.city), size, floors, district);
-      const df = document.getElementById('dev-district-facts');
-      { const dvq = district ? developDistrictQuote(S, district, size, floors) : null;
-        const dd = document.getElementById('dev-derivation'); if (dd) dd.innerHTML = devDerivationHtml(S, district, size, floors);
-        if (df && district) df.innerHTML = (dvq && dvq.blocker) ? '' : districtFactsHtml(S, district, size, 'land', null, 'Supermarket floor in ' + district); }
-      const bb = document.getElementById('dev-buy-btn');
-      if (bb && district) { const dqq = developDistrictQuote(S, district, size, floors); bb.disabled = !!(dqq && dqq.blocker); const bl = document.getElementById('dev-build-line'); if (bl) bl.style.display = (dqq && dqq.blocker) ? 'none' : ''; }
+      refreshDevBuyForm();
       return;
     }
     if(el?.dataset?.resource){const panel=el.closest('.custom-cloud'),values=['cpu','storage','bandwidth'].map(key=>panel.querySelector('[data-resource='+key+']').value),q=customCloudQuote(Number(panel.dataset.base),...values);panel.querySelector('[data-cloud-quote]').textContent=q?formatMoney(q.monthly,panel.dataset.currency):'Enter valid whole units';return;}
@@ -695,6 +701,9 @@ if (typeof document !== 'undefined') {
       return;
     }
     const el = e.target;
+    /* a dropdown fires change before input in some browsers and never fires input in others: the plot card is refreshed
+       from the one function on both events, so a picked district always shows its own price or its own refusal */
+    if (el && el.id === 'dev-district') { refreshDevBuyForm(); return; }
     if (!el || !el.dataset || !el.dataset.filter) return;
     if (el.tagName !== 'SELECT') return;
     const key = el.dataset.filter;

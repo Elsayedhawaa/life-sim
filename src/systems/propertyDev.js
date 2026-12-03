@@ -78,12 +78,17 @@ export function developDistricts(S, city) {
      inside Greater Cairo are offered on the Cairo sheet's asking medians, labelled. Mansoura and Assiut are not in that
      market and stay empty. */
   const wantGC = inGreaterCairo(here);
-  return districtLandOffers('egy', S.year).filter(o => {
+  const inCity = districtLandOffers('egy', S.year).filter(o => {
     if (o.premium) return false;
     const c = cityForDistrict(o.district, 'egy', S.year);
     if (c && cityId(c) === want) return true;
     return wantGC && (!c || inGreaterCairo(c));
   });
+  /* v551 — A DISTRICT WITH NOTHING OF ITS OWN IS NOT A CHOICE. Where the plot and the flats are both the city's median,
+     two districts print the same price, the same cost and the same margin, so the name on the dropdown is the only thing
+     that changes and the card reads as though that median were the district's. Those districts are not offered; the ones
+     that stay have a land row or a flat price of their own, and the card says which figures are the city's. */
+  return inCity.filter(o => !o.cityFallback || !(saleForDistrict(o.district, 'egy', S.year) || {}).cityFallback);
 }
 
 /* What the form describes for one district: the plot's price, the margin it gives, or the refusal in words. */
@@ -170,8 +175,10 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     const sale = saleForDistrict(districtName, country, era);
     const land = landFor(districtName, country, era);
     /* v525 — land is checked before the sale sentence that quotes it: a city with neither figure was crashing here */
-    if (!land) return `No sourced land price for ${where}, so a build there cannot be priced.`;
-    if (!sale) return `No published street sale price for flats in ${where} yet, so a flat build cannot be priced here. Land is sourced at ${Math.round(land.perPlotSqm).toLocaleString('en-US')} a plot m²; the missing input is the flat sale price.`;
+    if (!land) return `No land price for ${where}, so a plot there cannot be priced.`;
+    /* v551 — ONE SHORT LINE A REFUSAL. The card says why a district cannot be priced in a sentence he can read at a
+       glance; the rows, their counts and the derivation stay in the model. */
+    if (!sale) return `No flat sale price for ${where}, so flats there cannot be priced.`;
     /* v498 LAND AND SALE FROM THE SAME MARKET. The district's apartment sale describes ordinary-street flats. A plot
        whose land is one listing, a villa street, is a different market: pairing its land with the ordinary
        street sale invents a margin in one direction or the other, so the two are not paired here and the reason is said
@@ -180,7 +187,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        row and no flat price of its own would be sold at the city's flat median: cheap outlying land against city
        apartments. It refuses, naming both rows. (Both rows from the city, as in Maamura, is like with like and stays.) */
     if (!land.cityFallback && sale.cityFallback) {
-      return `${where} cannot be priced for flats. ${bothRows(where, land, sale)} Flats are only published for the whole of ${sale.cityName}, and that would price ${where}'s land against city apartments, so no sale price can be given for ${where}.`;
+      return `Flats are priced only for the whole of ${sale.cityName}, so a flat build on ${where}'s own land cannot be priced.`;
     }
     const ordinary = bestLandRow(districtName);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? landPriceOf(ordinary) : null);
@@ -189,7 +196,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        being refused as a villa street. */
     const plotAnchor = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) / (eraFactor(country, era) || 1) : (ordinary ? landPriceOf(ordinary) : null);
     if (ordinary && pairableLandRow(districtName) && plotAnchor != null && plotAnchor > landPriceOf(ordinary) * 2) {
-      return `This plot's land is one seller's asking figure, not what ordinary land in ${where} goes for, while flats there sell at ${sale.perSqm.toLocaleString('en-US')} a m² across the district's own listings. Those are two markets, so a flat margin on this plot would be made up rather than sourced. Build offices or shops on it, or buy a plot at the district's ordinary land price.`;
+      return `This plot's land is one seller's asking figure, not what ordinary land in ${where} goes for, so a flat margin on it would be made up.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
@@ -197,9 +204,17 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     /* v525 — whose land figure this is, said in the refusal too: a district priced on its city's median must not read as
        though the number were the district's own. */
     const cityNote = land && land.cityFallback ? ` The land figure is ${land.cityName}'s asking median, not ${districtName}'s own.` : '';
-    if (m && m.marginPct == null && m.reason) return `Apartments do not work on ${districtName}: ${m.reason}. ${bothRows(where, land, sale)}`;
+    /* v551 — THE NUMBERS, NOT A LABEL. A floored margin means the flats at their published price do not repay this
+       plot and this build; that is what the line says, and both rates are the ones the card prints. */
+    if (m && m.marginPct == null && m.reason) {
+      const bRow = buildKindCost(districtName, kindId, country, era);
+      if (bRow && bRow.perSqm != null && sale) {
+        return `Flats at ${Math.round(sale.perSqm).toLocaleString('en-US')} a m² do not repay a plot at ${Math.round(plotLand).toLocaleString('en-US')} a plot m² and a build at ${bRow.perSqm.toLocaleString('en-US')} a m² in ${where}, so nothing is built there.`;
+      }
+      return `Flats do not work on ${where}: ${m.reason}.`;
+    }
     if (m && m.marginPct != null && m.marginPct <= 0) {
-      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts. ${bothRows(where, land, sale)}`;
+      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay a plot at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%, so nothing is built there.`;
     }
   }
 

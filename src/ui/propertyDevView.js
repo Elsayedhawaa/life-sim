@@ -53,6 +53,38 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
   return 'A ' + sizeSqm + ' m² plot with ' + floorsText + ': ' + money(S, price) + ' for the plot' + (build != null ? ', ' + money(S, build) + ' to build' : '') + '.';
 }
 
+/* v551 — THE BUY CARD'S OWN LINES. Every figure on the card comes from here: the plot, the build, the soft costs, the
+   finance, the total, the sale and the margin. The four costs add up to the total, the total comes off the sale, and the
+   margin is that profit over the sale, so he can check the card against itself. The land line says whose price it is,
+   because in a city with no district plot price the plot is the city's median. A district that cannot be priced gets one
+   short line in place of the price, and the card's button is disabled from the same call. */
+export function devBuyLinesHtml(S, market, size, floors, district) {
+  if (!district) return '';
+  /* a plot with no size or no floor is not priced at all: the card says so and the button goes dead with it */
+  if (!(Number(size) > 0) || !(Number(floors) > 0)) return `<p class="text-bad" style="margin:6px 0 0"><strong>Cannot buy here.</strong> Give the plot a size and at least one floor.</p>`;
+  const q = developDistrictQuote(S, district, size, floors);
+  if (!q) return '';
+  if (q.blocker) return `<p class="text-bad" style="margin:6px 0 0"><strong>Cannot buy here.</strong> ${esc(q.blocker)}</p>`;
+  const x = marginDerivation(q.margin, size, floors);
+  if (!x) return '';
+  const n = v => Math.round(v).toLocaleString('en-US');
+  const amt = v => money(S, Math.round(v));
+  const revenue = x.sellable * x.salePerSqm;
+  const profit = revenue - x.cost;
+  const marginPct = revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : x.marginPct;
+  const landWho = q.offer && q.offer.cityFallback ? esc(q.offer.cityName) + "'s median" : 'the district price';
+  const row = (label, value, total) => `<div class="dev-money-row${total ? ' dev-money-total' : ''}"><span>${label}</span><strong>${value}</strong></div>`;
+  return `<div class="dev-money">
+    ${row(`Plot, ${n(x.size)} m² at ${amt(x.landPerPlotSqm)} <span class="muted">(${landWho})</span>`, amt(x.land))}
+    ${row(`Build, ${n(x.gross)} m² at ${amt(x.buildPerSqm)}`, amt(x.build))}
+    ${row(`Soft costs, ${x.softPct}% of the sale`, amt(x.soft))}
+    ${row(`Finance, ${x.financeRatePct}% a year for ${x.financeMonths} months on the plot and ${x.financeBuildPct}% of the build`, amt(x.finance))}
+    ${row('Total cost', amt(x.cost), true)}
+    ${row(`Sells for, ${n(x.sellable)} m² at ${amt(x.salePerSqm)}`, amt(revenue))}
+    ${row(`Margin, profit ${amt(profit)}`, marginPct + '%', true)}
+  </div>`;
+}
+
 /* v498 — a supermarket floor the player runs: the staffing in numbers, the wage bill beside the rent the floor gives
    up, who is on the payroll, and the hire button for each post still short. Every figure is counted from the floor's
    own staff records; the wage is the game's own role wage for the country. */
@@ -369,7 +401,7 @@ export function renderDevelopSubtabHtml(S) {
        district list instead of refusing. */
     const cheap = plotChoices().filter(c => { const cf = cityForDistrict(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year); return cf && cityId(cf) === cityId(city); }).slice(0, 4).map(c => {
       const l = landFor(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year);
-      return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
+      return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m²)</li>` : '';
     }).join('');
     /* v525e — THE INTRO NEVER PROMISES A FIGURE THE CARD THEN REFUSES. A city with no priced plot of its own gets the
        refusal as the intro, not a sentence about district prices followed by a refusal of them. */
@@ -385,16 +417,14 @@ export function renderDevelopSubtabHtml(S) {
   } else if (market && pickD) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
-        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²'}</option>`; }).join('')}</select></label>
-        <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
-        <div id="dev-district-facts">${dq && dq.blocker ? '' : districtFactsHtml(S, pickD.district, size, 'land', null, 'Supermarket floor in ' + pickD.district)}</div>
-        <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}</option>`).join('')}</select></label>
+        <div id="dev-buy-live">${devBuyLinesHtml(S, market, size, floors, pickD.district)}</div>
+        <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
           <button class="btn btn-primary btn-sm" id="dev-buy-btn" data-action="dev-buy-plot" ${dq && dq.blocker ? 'disabled' : ''}>Buy plot</button>
         </div>
-        <p class="muted" id="dev-build-line" style="margin-top:6px${dq && dq.blocker ? ';display:none' : ''}">Construction is ${money(S, build)}. The build takes ${buildMonths(floors)} months.</p>
-        
+        <p class="muted" id="dev-build-line" style="margin-top:6px${dq && dq.blocker ? ';display:none' : ''}">The build takes ${buildMonths(floors)} months.</p>
       </div>`;
   } else if (market) {
     buy = `<div class="card">
@@ -598,10 +628,7 @@ export function renderDevelopSubtabHtml(S) {
   return `
     <div class="card">
       <h3>Develop</h3>
-      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. ${districts.length
-        ? (land ? 'Land and prices are the sourced figures for ' + esc(cityLabel(city)) + ' in ' + esc(S.year) + '.'
-          : '')
-        : 'No plot is offered in ' + esc(cityLabel(city)) + ' for ' + esc(S.year) + ': the card below says what is missing.'}</p>
+      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built.${districts.length ? '' : ' No plot is offered in ' + esc(cityLabel(city)) + ' for ' + esc(S.year) + ': the card below says what is missing.'}</p>
     </div>
     ${buy}${plotList}${buildingList}${unitList}
     ${!plots.length && !building.length && !units.length ? '<div class="card"><p class="muted">Nothing built yet. Buy a plot above to start.</p></div>' : ''}

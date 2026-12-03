@@ -68,7 +68,11 @@ test('v525: a margin under -40% refuses by name instead of printing the number',
     const m = margin(d, 5);
     assert.equal(m.marginPct, null, d);
     assert.equal(m.reason, 'the land there is priced for villas, not for flats', d);
-    assert.match(buildKindBlocker(d, 'apartments', 5, 'egy', 2026), /the land there is priced for villas, not for flats/);
+    /* v551 — the player-facing line is the three numbers he can check on the card, not the internal label, and it is one
+       sentence with no rows or listing counts in it */
+    const line = buildKindBlocker(d, 'apartments', 5, 'egy', 2026);
+    assert.match(line, /do not repay a plot at .* a plot m² and a build at .* a m²/, d);
+    assert.doesNotMatch(line, /listing|villas/i, d);
   }
   /* inside the band, the number is shown, however thin */
   for (const d of ['Heliopolis', 'Mohandessin', 'Zamalek']) {
@@ -93,7 +97,11 @@ test('v525: a district with no price of its own is priced on its city, and says 
   /* the -40% floor still refuses the pairings the sources do not support */
   assert.equal(margin('Agami', 5).reason, 'the land there is priced for villas, not for flats');
   /* and a district whose city has no flat figure still refuses by name */
-  assert.match(buildKindBlocker('Mansoura', 'apartments', 5, 'egy', 2026), /No sourced land price|No published street sale price/);
+  /* v551 — a refusal is one short line: no rows, no listing counts, no derivation */
+  const refusal = buildKindBlocker('Mansoura', 'apartments', 5, 'egy', 2026);
+  assert.match(refusal, /No land price for Mansoura/);
+  assert.doesNotMatch(refusal, /listing/);
+  assert.ok(refusal.split('. ').length <= 2, refusal);
 });
 
 test('v525: a Greater Cairo city with no land rows of its own borrows Cairo, labelled', async () => {
