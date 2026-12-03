@@ -3,7 +3,7 @@ import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
 import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
 import{staffingRequirement}from './businessSafety.js';
 import{businessProfile}from './businessProfiles.js';
-import{hasCatalog,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
+import{hasCatalog,settlesFromCatalog,displayCatalogFor,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
 import{getVentureCatalog}from '../data/ventureCatalog.js';
 import{benefitsCost}from './businessBenefits.js';
 import{fulfillEmployeeRequest}from './businessPeople.js';
@@ -238,7 +238,10 @@ export function opsAvgTicket(S, biz) {
      now comes from the type's own price: its catalogue for a venture that has one, the company's own unit price for an
      enterprise, and only then the old division. */
   const priced = opsPricingBusiness(S, biz) || biz;
-  const own = shopTicketLocal(S, priced);
+  /* v557 - ONLY A VENTURE THAT SETTLES FROM ITS CATALOGUE IS PRICED FROM IT. A roastery that shows the cafe's list but
+     settles on the door chain keeps the ticket its own takings imply; pricing it off the list cut his Cairo shop's
+     takings from 104,396 to 17,050 while its stock cost fell with them and the month declared a profit it never made. */
+  const own = settlesFromCatalog(priced?.typeId) ? shopTicketLocal(S, priced) : 0;
   if (own > 0) return Math.max(1, Math.round(own));
   const unit = Number(priced?.enterprise?.price) || 0;
   if (unit > 0) return Math.max(1, Math.round(unit));
@@ -828,7 +831,9 @@ export function renderOperationsMenuHtml(S, biz, extras = {}) {
   if((biz.tech||biz.enterprise)&&['products','operations','growth'].includes(area))return '';
   if(area==='products'){
     /* v474: cafe and software studio price their products on the catalogue card; the old price list no longer applies to them. */
-    content = hasCatalog(biz.typeId) ? catalogCardHtml(S, biz) : flat(renderPricingSectionHtml(S, biz));
+    content = hasCatalog(biz.typeId)
+      ? catalogCardHtml(S, biz)
+      : (displayCatalogFor(biz.typeId) ? catalogCardHtml(S, biz, { display: true, readOnly: true }) : flat(renderPricingSectionHtml(S, biz)));
   }
   if(area==='team')content=`<h4>People</h4>${extras.staffHtml||''}<details class="biz-manager-details"><summary>Manager &amp; work schedule</summary>${extras.managerHtml||''}${flat(renderStaffRotaSectionHtml(S,biz,{}))}</details>`;
   if(area==='operations')content=flat(renderStockSectionHtml(S,biz))+flat(renderSuppliersSectionHtml(S,biz,extras))+`<details><summary>Premises &amp; maintenance</summary>${flat(renderPremisesSectionHtml(S,biz,{premisesHtml:extras.premisesHtml}))}</details>`;
