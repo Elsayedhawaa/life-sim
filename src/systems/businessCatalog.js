@@ -239,7 +239,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const reach = 0.3 + 0.7 * demandIndex;
   const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
   const chain = frontage
-    ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
+    ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, rampShare: levers.rampShare ?? 1 })
     : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
   const wantedUnits = frontage ? Math.max(0, Math.round(chain.unitsMonth)) : audience;
   /* once a shop has a shelf it keeps one: an empty shelf is a shop that cannot sell, not a shop without stock */

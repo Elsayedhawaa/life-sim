@@ -32,12 +32,16 @@ import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
-import { cityForDistrict, commercialFor } from '../data/propertyMarket.js';
+import { cityForDistrict, commercialFor, eraFactor } from '../data/propertyMarket.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
 import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
-import { doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD } from './companyDemandChain.js';
+import { doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
+import { businessOverheads } from './businessOverheads.js';
+import { getVentureCatalog } from '../data/ventureCatalog.js';
+import { catalogLocalPrice } from './catalogPrice.js';
+import { itemRoleFor } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
 import { staffRolesForType, roleWageLocal } from './businessStaff.js';
 
@@ -350,16 +354,30 @@ export function commercialRentPerSqm(S, city, countryId, use) {
   /* The market sheet keys Cairo's commercial stock by its district name, so a business trading in "Cairo" reads the
      Cairo sheet rather than falling through to the USD baseline. */
   const CITY_SHEET_ALIAS = { cairo: 'new_cairo' };
-  const key = CITY_SHEET_ALIAS[String(city || '').toLowerCase().trim()] || city;
+  /* A DISTRICT IS PRICED AS ITS CITY. The launch card prices "Cairo" and finds the Cairo sheet; the move panel prices the
+     district the shop moves to, and "Nasr City" is not a sheet key, so the same 45 m2 shop came out at 24,000 there (a USD
+     baseline) and 57,870 here (the Cairo sheet). One table, both screens: a district with no row of its own is read as the
+     city it sits in. */
+  const raw = String(city || '').toLowerCase().trim();
+  let key = CITY_SHEET_ALIAS[raw] || city;
+  if (!commercialFor(countryId, S.year, key, use)) {
+    const asCity = cityForDistrict(city, countryId, S.year);
+    if (asCity) key = CITY_SHEET_ALIAS[String(asCity).toLowerCase().trim()] || asCity;
+  }
+  /* THE SHEET IS 2026 MONEY AND THE GAME IS NOT. The commercial sheet holds one set of asking rents, dated 2026, and it is
+     read in every era as-is; a 1997 shop was therefore quoted a 2026 rent, 18 times the wages and the takings on the same
+     card. Every other property figure in the game (buildCostFor, the sale figures) is moved to the era by eraFactor, so the
+     rent is moved the same way and the two ends of one card are finally in the same money. */
+  const era = eraFactor(countryId, S.year);
   const row = commercialFor(countryId, S.year, key, use);
-  if (row && Number(row.rentPerSqm) > 0) return { perSqm: Math.round(row.rentPerSqm), basis: row.basis || 'asking', source: row.source || '' };
+  if (row && Number(row.rentPerSqm) > 0) return { perSqm: Math.max(1, Math.round(row.rentPerSqm * era)), basis: row.basis || 'asking', source: row.source || '' };
   if (use === 'industrial' && countryId === 'egy') {
     /* SANAD, 30 Oct 2026: median EGP 200 a m2 a month for a ready warehouse in 10th of Ramadan. Moved to this city by the
        ratio its shop rent bears to Cairo's, which is the only city-to-city commercial ratio the game has. */
     const here = commercialFor(countryId, S.year, key, 'shop');
     const cairo = commercialFor(countryId, S.year, 'new_cairo', 'shop');
     const ratio = here && cairo && here.rentPerSqm > 0 && cairo.rentPerSqm > 0 ? here.rentPerSqm / cairo.rentPerSqm : 1;
-    return { perSqm: Math.max(1, Math.round(200 * ratio)), basis: 'asking', source: 'SANAD warehouse leases, 30 Oct 2026, median 200 EGP a m2 a month in 10th of Ramadan' };
+    return { perSqm: Math.max(1, Math.round(200 * ratio * era)), basis: 'asking', source: 'SANAD warehouse leases, 30 Oct 2026, median 200 EGP a m2 a month in 10th of Ramadan, moved to this era' };
   }
   return null;
 }
@@ -373,7 +391,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
     const rate = commercialRentPerSqm(S, city, countryId, fam.use);
     const fallback = { shop: 300 / 45, office: 450 / 60, industrial: 650 / 180 }[fam.use] || 300 / 45;
     for (const sz of fam.sizes) {
-      const perSqm = rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year));
+      const perSqm = rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year) * eraFactor(countryId, S.year));
       const rentLocal = Math.max(1, Math.round(perSqm * sz.areaM2));
       /* The small step of each family keeps the old unit id, so a branch type, an acquisition and a saved premises
          that name comm_shop, comm_office, comm_workshop or comm_stall still resolve. */
@@ -869,6 +887,28 @@ export function districtChangePreview(S, biz, district) {
    hundred pounds a month and a loss until he paid to move it: the game telling him not to play. The same table the lease
    card and the move preview read prices the door here, the unit he would take sets the rent, and the roles the venture
    needs set the payroll. One table, three screens, one arithmetic: takings less the rent and the payroll. */
+/* v573 - WHAT THE ROTA HE OPENS WITH CAN ACTUALLY SERVE. The door is what the street feeds; the rota is what the shop can
+   hand over the counter. Both are printed, and the month is the smaller of the two, because a card that printed the door
+   while five people worked the counter was a promise the month broke. The arithmetic is the settle's own: 160 paid hours a
+   person, the item's own prep minutes as the load, and the bottleneck role sets the cap. */
+export function launchRotaCapacity(S, typeId, roles) {
+  const vc = getVentureCatalog(typeId);
+  if (!vc || !Array.isArray(vc.items) || !vc.items.length) return null;
+  const items = vc.items.map(i => ({ load: Math.max(0.01, Number(i.prepMinutes) || 1), weight: Math.max(0.01, Number(i.baselineUnitsPerMonth) || 1), role: itemRoleFor(typeId, i.prepRole || 'staff'), price: catalogLocalPrice(S, i.priceUsd2026, typeId), cost: catalogLocalPrice(S, i.unitCostUsd2026, typeId) }));
+  const wsum = items.reduce((a, x) => a + x.weight, 0) || 1;
+  let cap = Infinity;
+  for (const role of [...new Set(items.map(i => i.role))]) {
+    const mine = items.filter(i => i.role === role);
+    const roleLoad = mine.reduce((a, x) => a + x.weight * x.load, 0) / Math.max(0.01, mine.reduce((a, x) => a + x.weight, 0));
+    const heads = (roles || []).filter(r => r === role).length;
+    if (!heads) { cap = 0; continue; }
+    cap = Math.min(cap, heads * 160 * 60 / Math.max(0.01, roleLoad));
+  }
+  const price = items.reduce((a, x) => a + x.weight * x.price, 0) / wsum;
+  const cost = items.reduce((a, x) => a + x.weight * x.cost, 0) / wsum;
+  return { unitsMonth: Math.max(0, Math.round(cap)), price: Math.round(price * 100) / 100, cost: Math.round(cost * 100) / 100 };
+}
+
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null) {
   const city = cityOverride || S.city;
   const country = S.country;
@@ -883,12 +923,41 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
   const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
   const payroll = roles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, country, bizLike)) || 0), 0);
-  const priced = rows.map(r => ({ district: r.district, takings: Math.round(Number(r.paidMonth) || 0), visits: Math.round(Number(r.visitsDay) || 0), rent, payroll, after: Math.round(Number(r.paidMonth) || 0) - rent - payroll }));
+  /* Every row is priced the same way the month section is: the street's opening share, the rota's cap, the goods, the rent
+     and the running costs. A row that printed only takings less rent and wages put a bigger number on the district list than
+     the month below it, which is the same defect on two lines of one card. */
+  const rota = launchRotaCapacity(S, typeId, roles);
+  const unitLike = { kind: 'rented', label: unit ? unit.label : '', monthlyRentLocal: rent, conditionPct: 90 };
+  const priced = rows.map(r => {
+    const door = Math.round(Number(r.paidMonth) || 0);
+    const doorFirst = Math.round(door * OPENING_RAMP.firstShare);
+    const rotaFirst = rota ? Math.round(rota.unitsMonth * rota.price) : null;
+    const first = rotaFirst === null ? doorFirst : Math.min(doorFirst, rotaFirst);
+    const goods = rota ? Math.round(Math.min(rota.unitsMonth, first / Math.max(0.01, rota.price)) * rota.cost) : 0;
+    let run = 0;
+    try { run = businessOverheads(S, { premises: unitLike, typeId }, { takings: first, goods }).total; } catch (e) { run = 0; }
+    return { district: r.district, takings: door, visits: Math.round(Number(r.visitsDay) || 0), rent, payroll,
+      after: door - rent - payroll, firstMonth: first, firstGoods: goods, running: run, net: first - goods - payroll - rent - run };
+  });
   const picked = district ? priced.find(r => r.district === district) || null : null;
+  /* the first month: the street's share of the door, and never more than the rota can serve */
+  const firstShare = OPENING_RAMP.firstShare;
+  const doorFirst = picked ? Math.round(picked.takings * firstShare) : 0;
+  const rotaFirst = rota ? Math.round(rota.unitsMonth * rota.price) : null;
+  const firstMonth = picked ? (rotaFirst === null ? doorFirst : Math.min(doorFirst, rotaFirst)) : 0;
+  const firstGoods = picked && rota ? Math.round(Math.min(rota.unitsMonth, (firstMonth / Math.max(0.01, rota.price))) * rota.cost) : 0;
+  /* the running costs the month carries whether or not it sells: power, repairs, insurance, the card machine and waste */
+  let running = null;
+  if (picked) {
+    try {
+      const oh = businessOverheads(S, { premises: { kind: 'rented', label: unit ? unit.label : '', monthlyRentLocal: rent, conditionPct: 90 }, typeId }, { takings: firstMonth, goods: firstGoods });
+      running = { total: oh.total, lines: oh.lines };
+    } catch (e) { running = null; }
+  }
   return {
     ok: priced.length > 0, rows: priced, unit, unitId: unit ? unit.unitId : null, rent, payroll, roles, ticket,
     district: picked ? picked.district : null, door: picked ? picked.takings : 0, visits: picked ? picked.visits : 0,
-    after: picked ? picked.after : null
+    after: picked ? picked.after : null, rota, firstMonth, firstGoods, firstShare, running, monthsToFull: OPENING_RAMP.monthsToFull
   };
 }
 

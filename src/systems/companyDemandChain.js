@@ -67,7 +67,22 @@ export function chainPopulation(S, b) {
    physical moves: more people past the door, a bigger basket, or a higher share of the people who pass coming in. The
    first two have no ceiling; the conversion stops at the top of the range a shopfront really converts at. A lever that
    is already at its ceiling changes nothing, and the card has to say so. */
-export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0 } = {}) {
+/* v573 - A SHOP THE STREET DOES NOT KNOW YET. Nothing in this model ever started low: a shop opened on its first day
+   with the whole street's passing trade already walking in, and only its rota held it back. A shop builds custom, so the
+   door opens at half of what it settles at and closes the rest of the gap over twelve months. The curve is stated where
+   the player reads it, and the settle and the card both read this one function. */
+export const OPENING_RAMP = { firstShare: 0.5, monthsToFull: 12, basis: 'A shop with no habit takes about half of what it settles at in its first month and finds its regulars over about a year.' };
+export function openingRampShare(S, biz) {
+  const p = biz?.premises || {};
+  const y = Number(p.rentedYear ?? biz?.foundedYear ?? S?.year);
+  const m = Number(p.rentedMonth ?? biz?.foundedMonth ?? S?.month);
+  const now = Number(S?.year) * 12 + Number(S?.month);
+  const opened = Number.isFinite(y) && Number.isFinite(m) ? y * 12 + m : now;
+  const monthsOpen = Math.max(1, now - opened + 1);
+  const share = OPENING_RAMP.firstShare + (1 - OPENING_RAMP.firstShare) * Math.min(1, (monthsOpen - 1) / Math.max(1, OPENING_RAMP.monthsToFull - 1));
+  return Math.min(1, Math.max(OPENING_RAMP.firstShare, share));
+}
+export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1 } = {}) {
   const who = chainPopulation(S, b);
   /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
      that district's census, and with no district yet it trades on the neighbourhood fallback at the full passing trade of
@@ -83,7 +98,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      top of the range a shopfront really converts at, so no pile of promises can sell more people than walk past. */
   const want = Math.max(0, CONVERSION.base * priceFit * qualityFit * stockFit * Math.max(0, Number(demandMult) || 1) * (1 + Math.max(0, Number(conversionShare) || 0)));
   const conversion = Math.max(0, Math.min(CONVERSION.max, want));
-  const visitsDay = footfallDay * conversion;
+  const visitsDay = footfallDay * conversion * Math.min(1, Math.max(0, Number(rampShare) || 1));
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   const unitsMonth = visitsDay * ticket * DAYS_PER_MONTH;
   return { ...who, frontage, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit,
@@ -91,6 +106,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
     footfallShare: Math.round((Number(footfallShare) || 0) * 1000) / 1000,
     ticketShare: Math.round((Number(ticketShare) || 0) * 1000) / 1000,
     conversionShare: Math.round((Number(conversionShare) || 0) * 1000) / 1000,
+    rampShare: Math.round(Math.min(1, Math.max(0, Number(rampShare) || 1)) * 1000) / 1000,
     conversionWant: Math.round(want * 1000) / 1000, conversionCapped: want > CONVERSION.max + 1e-9 };
 }
 

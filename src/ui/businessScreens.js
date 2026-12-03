@@ -1260,7 +1260,7 @@ export function renderLaunchScreen(S, bp, uiState) {
      month he is agreeing to on the same card. */
   const districtRows = districtQuote.ok ? districtQuote.rows.map(r => `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
       <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day</small></span>
-      <span class="bd-biz-fig"><strong class="${r.after < 0 ? 'neg' : 'pos'}">${signed(S, r.after, country)}</strong><small>a month</small></span>
+      <span class="bd-biz-fig"><strong class="${r.net < 0 ? 'neg' : 'pos'}">${signed(S, r.net, country)}</strong><small>first month</small></span>
     </button>`).join('') : '';
   const staffNote = firstStaff > 0
     ? `<div class="bd-note">The staff it takes: ${money(S, firstStaff, country)} to hire them, one month's wage each, paid when it opens, included in what it costs to open.</div>`
@@ -1293,11 +1293,20 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* Every cost on this screen is a positive figure and the profit is the subtraction: the player is reading a bill, and a
      bill with minus signs in front of every line is not how he would write it. */
   /* the district's own door, priced exactly as the move preview prices it: takings less the rent and the payroll */
+  /* v573 - THE MONTH, AS THE ENGINE WILL SETTLE IT, AND EVERY ROW ABOVE THE BOTTOM LINE IS IN THE BOTTOM LINE. The first
+     month is the street's opening share of the door, and never more than the rota he opens with can serve; the door's own
+     trade is named separately, with the month it is reached. */
+  const launchNet = districtQuote.ok && districtQuote.district
+    ? districtQuote.firstMonth - districtQuote.firstGoods - districtQuote.payroll - districtQuote.rent - (districtQuote.running ? districtQuote.running.total : 0)
+    : 0;
   const districtMonth = districtQuote.ok && districtQuote.district ? `
-      ${row('Takings, an estimate', money(S, districtQuote.door, country), 'strong', `${num(districtQuote.visits)} visits a day`)}
+      ${row('Takings, first month', money(S, districtQuote.firstMonth, country), 'strong', `the street's opening share of ${money(S, districtQuote.door, country)}`)}
+      ${row('Goods for what it sells', money(S, districtQuote.firstGoods, country))}
       ${row('Wages for the roles it takes', money(S, districtQuote.payroll, country), '', `${districtQuote.roles.length} roles`)}
       ${row('Rent', money(S, districtQuote.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
-      ${row('A month after rent and wages', signed(S, districtQuote.after, country), districtQuote.after < 0 ? 'neg' : 'total')}` : '';
+      ${districtQuote.running ? row('Power, repairs, insurance, card and waste', money(S, districtQuote.running.total, country)) : ''}
+      ${row('A month', signed(S, launchNet, country), launchNet < 0 ? 'neg' : 'total')}
+      <div class="bd-note">The door trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
       ${row('Wages', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
@@ -1315,7 +1324,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
     : (() => {
       /* the figure at the top is the figure for the place he has picked, not a districtless projection */
-      const shown = districtQuote.ok && districtQuote.district ? districtQuote.after : (headMonth ? headMonth.net : null);
+      const shown = districtQuote.ok && districtQuote.district ? launchNet : (headMonth ? headMonth.net : null);
       return `<div class="bd-hero ${shown === null ? '' : (shown < 0 ? 'is-bad' : 'is-good')}">
       <div><span>A month</span><strong>${shown === null ? '—' : signed(S, shown, country)}</strong></div>
       <em>${esc(shown === null ? '' : `${money(S, openTotal, country)} to open${districtQuote.ok && districtQuote.district ? ` · ${esc(districtQuote.district)}` : ''}`)}</em>

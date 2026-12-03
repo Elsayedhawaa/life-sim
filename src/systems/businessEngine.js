@@ -42,6 +42,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    fires the team through the one staff function, revenue uses W2's
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
+import { openingRampShare } from './companyDemandChain.js';
 import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce, hireBusinessEmployee } from './businessStaff.js';
 import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
@@ -1523,7 +1524,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const ids = catalogItemIds(biz.typeId);
     if (!ids.length) return null;
     for (const id of ids) probe.shelf[id] = 1000000;
-    const p = catalogMonth(probe, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, opts.chainLevers || {});
+    const p = catalogMonth(probe, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
     if (!p || !Array.isArray(p.items)) return null;
     const out = {};
     for (const it of p.items) out[it.id] = Number(it.units) || 0;
@@ -1536,7 +1537,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const shelfMonthKey = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
   if (biz.shelfMonthKey === shelfMonthKey && biz.shelfMonthStart) biz.shelf = Object.assign({}, biz.shelfMonthStart);
   else biz.shelfMonthStart = biz.shelf ? Object.assign({}, biz.shelf) : null;
-  const cat = catalogMonth(biz, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, opts.chainLevers || {});
+  const cat = catalogMonth(biz, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
   /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
      sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
      so the shelf came back empty and the month after the move traded from nothing. The move month now keeps the shelf it
