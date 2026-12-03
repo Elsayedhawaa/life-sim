@@ -28,7 +28,7 @@ import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { renderSiteTabHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
-import { demandChain, districtDoorTable, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET } from '../systems/companyDemandChain.js';
+import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET } from '../systems/companyDemandChain.js';
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
@@ -941,6 +941,13 @@ function placesHtml(S, biz, pl) {
      floor area, so both are figures on the screen that offers the move. */
   const areaM2 = premisesAreaM2(biz);
   const frontM = premisesFrontageM(biz);
+  /* THE DOOR, THIS MONTH, NOT LAST MONTH'S. The demand model was only ever printed off a settled month's chain, and his
+     settled months predate that block, so the whole door was invisible to him: the screen showed a shop with no trade
+     model at all. It is computed here from the premises and the district the shop stands in, with the same function the
+     settled month uses, so the figure is the shop's own door and not an estimate of its own. */
+  const door = biz.premises
+    ? doorTakingsFor(S, { typeId: biz.typeId, city: biz.city || S.city, country, premises: biz.premises })
+    : null;
   const branches = biz.isBranch ? [] : listBranches(S, biz);
   const home = biz.premises?.kind === 'home';
   const districts = districtsForCity(biz.city || S.city, country) || [];
@@ -957,6 +964,10 @@ function placesHtml(S, biz, pl) {
     ${sectionHead('Floor')}
     ${areaM2 ? row('Floor area', `${num(areaM2)} m²`) : ''}
     ${frontM ? row('Frontage', `${frontM} m`) : ''}
+    ${sectionHead('The door')}
+    ${door
+      ? `${row('People past the door', `${num(door.footfallDay)} a day`)}${row('Came in', `${num(door.visitsDay)} a day`)}${row('The door is worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`)}`
+      : `<div class="bd-note">No premises on record for this business.</div>`}
     ${movePreviewHtml(S, biz)}
     ${home ? '' : `${sectionHead('District')}
     <div class="bd-picker">
@@ -1277,7 +1288,10 @@ function renderBranchArea(S, branch, area) {
      products desk renders from that month, the same desk the parent shop gets. */
   if (area === 'products') return productsHtml(S, branch, pl);
   if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
-  if (area === 'places') return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}`;
+  if (area === 'places') {
+    const door = branch.premises ? doorTakingsFor(S, { typeId: branch.typeId, city: branch.city || S.city, country, premises: branch.premises }) : null;
+    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('People past the door', `${num(door.footfallDay)} a day`) + row('Came in', `${num(door.visitsDay)} a day`) + row('The door is worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
+  }
   if (area.startsWith('more')) return moreHtml(S, branch, area);
   const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
   return `<div class="bd-tiles">
