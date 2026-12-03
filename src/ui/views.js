@@ -5132,6 +5132,12 @@ export function renderBankPassbookHeaderHtml(S) {
   if (dep > 0) posted.push(`Deposits <strong class="mono">+${esc(formatMoney(dep, S.country))}</strong>`);
   if (intr > 0) posted.push(`Interest earned <strong class="mono">+${esc(formatMoney(intr, S.country))}</strong>`);
   if (wd > 0) posted.push(`Withdrawals <strong class="mono">−${esc(formatMoney(wd, S.country))}</strong>`);
+  /* THE PASSBOOK ADDS UP TO THE BALANCE. It printed "Savings account 3,100 EGP" over a movements line of "+515 interest",
+     and nothing on the page said where the other 2,585 came from. The balance the account already held when the record
+     began is printed as its own line, so the ledger reaches the balance the cover prints. */
+  const explained = Math.round(dep + intr - wd);
+  const openingSavings = Math.round((Number(S?.money?.savings) || 0) - explained);
+  if (posted.length && openingSavings > 0) posted.unshift(`In the account before this record began <strong class="mono">${esc(formatMoney(openingSavings, S.country))}</strong>`);
   const postedLine = posted.length
     ? posted.join(' · ')
     : (S?.money?.savings > 0
