@@ -32,7 +32,7 @@ import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
-import { cityForDistrict } from '../data/propertyMarket.js';
+import { cityForDistrict, commercialFor } from '../data/propertyMarket.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
 import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
@@ -265,20 +265,136 @@ function localiseUsd(S, usd2026, countryId) {
    Every unit carries the city it is in (cityId, or the player's city
    when none is given): a branch only ever offers units in its own
    city, and rentBusinessPremises refuses a unit from another city. */
+
+/* --------------------------------------------------------------------------
+   v556 — A BUSINESS GROWS UP, NOT ONLY SIDEWAYS. The rented list used to be four units for every business in every
+   city: a market stall, a 45 m2 shop, a 60 m2 office and a 180 m2 workshop, and nothing bigger. So the only way to grow
+   was another small branch, and a roastery could never become a roasting plant.
+
+   Now each family is a ladder of sizes, and the business's own type decides which families it is offered. Rent is the
+   area times the city's OWN commercial rent per square metre, so the same unit costs different money in Cairo and
+   Alexandria instead of the identical figure everywhere:
+
+   - shop and office rents come from COMMERCIAL_MARKET, the sourced per-sqm asking rents for the city (Cairo New Cairo
+     shop 1,286 and office 1,200 a m2 a month, Alexandria shop 459 and office 206, both November 2026 asks).
+   - industrial space has no city sheet in the game, so it uses the one sourced industrial figure: EGP 200 a m2 a month,
+     the median of 26 ready warehouses in 10th of Ramadan, SANAD, 30 October 2026, moved to the city by the same ratio
+     its shop rent bears to Cairo's.
+   - a city with neither figure keeps the old USD baseline for that unit kind, so a UK branch still rents at the old
+     price until a UK per-sqm source is added; the comment says so rather than pretending it is sourced.
+   -------------------------------------------------------------------------- */
+export const UNIT_FAMILIES = [
+  {
+    id: 'shop', use: 'shop', label: 'Shop', for: ['shop', 'cafe', 'restaurant', 'bakery', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'law_chambers', 'audit_tax_firm', 'consulting', 'prop_brokerage', 'realestate'],
+    sizes: [
+      { key: 'small', label: 'Small shop', areaM2: 45, levelCap: 4, desc: 'A street-level shop with a window and passing trade.' },
+      { key: 'medium', label: 'Medium shop', areaM2: 90, levelCap: 6, desc: 'Twice the floor: more seats, more stock, more room to serve.' },
+      { key: 'large', label: 'Large shop', areaM2: 180, levelCap: 8, desc: 'A big unit on a main street. Room for a full operation.' }
+    ]
+  },
+  {
+    id: 'roastery', use: 'industrial', label: 'Roastery', for: ['roastery_chain'],
+    sizes: [
+      { key: 'small', label: 'Roasting room', areaM2: 120, levelCap: 5, desc: 'One roaster, a bench and a store for green beans.' },
+      { key: 'medium', label: 'Roastery', areaM2: 300, levelCap: 7, desc: 'Two roasters, packing, and a loading door.' },
+      { key: 'large', label: 'Roasting plant', areaM2: 800, levelCap: 10, desc: 'A plant: production lines, bulk storage, deliveries in and out.' }
+    ]
+  },
+  {
+    id: 'office', use: 'office', label: 'Office', for: ['tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe'],
+    sizes: [
+      { key: 'small', label: 'Small office', areaM2: 60, levelCap: 4, desc: 'A plain office floor, desks, a door and a sign.' },
+      { key: 'medium', label: 'Office floor', areaM2: 150, levelCap: 6, desc: 'A whole floor: meeting rooms and a place for a team.' },
+      { key: 'large', label: 'Whole floor', areaM2: 400, levelCap: 9, desc: 'A floor of your own with the frontage to match.' }
+    ]
+  },
+  {
+    id: 'yard', use: 'industrial', label: 'Yard', for: ['enterprise_construction'],
+    sizes: [
+      { key: 'small', label: 'Trade workshop', areaM2: 180, levelCap: 4, desc: 'A workshop and a place to park the van.' },
+      { key: 'medium', label: 'Builders yard', areaM2: 600, levelCap: 6, desc: 'A yard for materials, plant and more than one crew.' },
+      { key: 'large', label: 'Regional depot', areaM2: 1500, levelCap: 9, desc: 'A depot: stores, plant, and crews coming and going all day.' }
+    ]
+  },
+  {
+    id: 'stall', use: 'shop', label: 'Market stall', for: ['fruit_stall', 'retail', 'shop'],
+    sizes: [
+      { key: 'small', label: 'Market Stall', areaM2: 6, levelCap: 2, desc: 'A pitch in the local market. Cheap, busy, and weather-dependent.' }
+    ]
+  },
+  {
+    id: 'storage', use: 'industrial', label: 'Storage', for: ['*'],
+    sizes: [
+      { key: 'small', label: 'Storage unit', areaM2: 60, levelCap: 0, desc: 'Stock out of the shop, behind a shutter.' },
+      { key: 'medium', label: 'Warehouse', areaM2: 300, levelCap: 0, desc: 'A warehouse for pallets and deliveries.' },
+      { key: 'large', label: 'Large warehouse', areaM2: 900, levelCap: 0, desc: 'Bulk storage with a loading bay.' }
+    ]
+  }
+];
+
+/* Which families a business type may rent. Storage is offered to every type; the rest are the type's own trade. */
+export function unitFamiliesFor(typeId) {
+  const id = String(typeId || '');
+  /* No type yet (a branch type that names its unit, an acquisition): the shop families, which is what every unit id
+     the rest of the game names belongs to. */
+  if (!id) return UNIT_FAMILIES.filter(f => f.id === 'shop' || f.id === 'stall' || f.for.includes('*'));
+  return UNIT_FAMILIES.filter(f => f.for.includes('*') || f.for.includes(id));
+}
+
+/* The city's own commercial rent per square metre a month, and where the figure comes from. Null when nothing is
+   sourced for this city and use, which the caller turns into the old USD baseline rather than a guess. */
+export function commercialRentPerSqm(S, city, countryId, use) {
+  /* The market sheet keys Cairo's commercial stock by its district name, so a business trading in "Cairo" reads the
+     Cairo sheet rather than falling through to the USD baseline. */
+  const CITY_SHEET_ALIAS = { cairo: 'new_cairo' };
+  const key = CITY_SHEET_ALIAS[String(city || '').toLowerCase().trim()] || city;
+  const row = commercialFor(countryId, S.year, key, use);
+  if (row && Number(row.rentPerSqm) > 0) return { perSqm: Math.round(row.rentPerSqm), basis: row.basis || 'asking', source: row.source || '' };
+  if (use === 'industrial' && countryId === 'egy') {
+    /* SANAD, 30 Oct 2026: median EGP 200 a m2 a month for a ready warehouse in 10th of Ramadan. Moved to this city by the
+       ratio its shop rent bears to Cairo's, which is the only city-to-city commercial ratio the game has. */
+    const here = commercialFor(countryId, S.year, key, 'shop');
+    const cairo = commercialFor(countryId, S.year, 'new_cairo', 'shop');
+    const ratio = here && cairo && here.rentPerSqm > 0 && cairo.rentPerSqm > 0 ? here.rentPerSqm / cairo.rentPerSqm : 1;
+    return { perSqm: Math.max(1, Math.round(200 * ratio)), basis: 'asking', source: 'SANAD warehouse leases, 30 Oct 2026, median 200 EGP a m2 a month in 10th of Ramadan' };
+  }
+  return null;
+}
+
 export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country, forBiz=null) {
   const city = cityId || S.city;
-  const units = COMMERCIAL_PREMISES_TYPES.map((t) => ({
-    unitId: t.id,
-    kind: 'rented',
-    typeKind: t.kind,
-    city,
-    label: t.label,
-    areaM2: t.areaM2,
-    monthlyRentLocal: Math.round(convertCurrency(localiseUsd(S, t.rentUsd2026, countryId),countryId,figuresCurrency,S.year)),
-    valueLocal: Math.round(convertCurrency(localiseUsd(S, t.valueUsd2026, countryId),countryId,figuresCurrency,S.year)),
-    conditionPct: 90,
-    desc: t.desc,
-  }));
+  /* v556 — the ladder, for this business's own trade, at this city's own rent. */
+  const families = forBiz ? unitFamiliesFor(forBiz.typeId) : UNIT_FAMILIES.filter(f => f.id === 'shop');
+  const units = [];
+  for (const fam of families) {
+    const rate = commercialRentPerSqm(S, city, countryId, fam.use);
+    const fallback = { shop: 300 / 45, office: 450 / 60, industrial: 650 / 180 }[fam.use] || 300 / 45;
+    for (const sz of fam.sizes) {
+      const perSqm = rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year));
+      const rentLocal = Math.max(1, Math.round(perSqm * sz.areaM2));
+      /* The small step of each family keeps the old unit id, so a branch type, an acquisition and a saved premises
+         that name comm_shop, comm_office, comm_workshop or comm_stall still resolve. */
+      const LEGACY_ID = { 'shop:small': 'comm_shop', 'office:small': 'comm_office', 'yard:small': 'comm_workshop', 'stall:small': 'comm_stall' };
+      units.push({
+        unitId: LEGACY_ID[`${fam.id}:${sz.key}`] || `unit_${fam.id}_${sz.key}`,
+        kind: 'rented',
+        typeKind: fam.use,
+        family: fam.id,
+        sizeKey: sz.key,
+        city,
+        label: sz.label,
+        areaM2: sz.areaM2,
+        levelCap: sz.levelCap,
+        rentPerSqm: perSqm,
+        rentBasis: rate ? rate.source : 'the game\'s own USD baseline for this unit kind, no per-sqm source for this city',
+        monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
+        valueLocal: Math.round(convertCurrency(rentLocal * 180, countryId, figuresCurrency, S.year)),
+        conditionPct: 90,
+        desc: sz.desc,
+        locked: false, /* the rent is the gate: a bigger unit costs more every month */
+      });
+    }
+  }
   for (const pr of (S.housing.properties || [])) {
     if (pr.country !== countryId) continue;
     /* An owned property houses a business only in its own city. */
@@ -465,6 +581,8 @@ export function businessHomePreview(S, biz) {
 export function setBusinessHomePremises(S, biz, opts = {}) {
   ensureExtendedState(S);
   if (!biz) return { ok: false, msg: 'No business to house.' };
+  const refusal = homeRefusal(biz.typeId);
+  if (refusal) return { ok: false, msg: `${biz.name}: ${refusal}` };
   if ((biz.history || []).length > 0 && (biz.premises?.kind !== 'home') && opts.confirmedMove !== true) {
     const preview = businessHomePreview(S, biz);
     if (preview.ok) return { ok: false, needsMoveConfirm: true, kind: 'home', preview, msg: `This moves ${biz.name} back home: no rent, but it earns less and cannot grow past level ${preview.levelCap}.` };
@@ -493,7 +611,7 @@ export function setBusinessHomePremises(S, biz, opts = {}) {
   recordJournal(S, `${biz.name} now runs from home. No rent, but a home business earns less and cannot grow past level 2.${cutNote}`, 'business');
   return {
     ok: true,
-    msg: `${biz.name} now runs from home: no rent, revenue x0.8, level capped at 2.${cutNote}`,
+    msg: `${biz.name} now runs from home: no rent, less passing trade, and it cannot grow past level 2.${cutNote}`,
   };
 }
 
@@ -635,6 +753,43 @@ export function districtsForCity(city, country = 'egy') {
   return Object.keys(DISTRICT_CENSUS).filter(d => { try { return cityForDistrict(d, country, 2026) === city; } catch (e) { return false; } });
 }
 
+/* v557 - WHAT CAN RUN FROM HOME. A home has no shopfront, no counter and no passing trade, so only the trades that
+   are one or two people at a desk or a laptop can run from one. A roastery, cafe, bakery, shop or workshop cannot: it
+   roasts, cooks or serves from premises a customer walks into. The cap is two people, which is what a spare room holds. */
+export const HOME_ALLOWED_TYPES = [
+  'software_startup', 'saas_ai_agency', 'consulting', 'accounting_firm', 'audit_tax_firm', 'architecture_studio',
+  'interior_arch', 'prop_brokerage', 'wedding_planner', 'ecommerce', 'law_firm', 'travel_agency', 'enterprise_software',
+];
+export const HOME_STAFF_CAP = 2;
+export function homeAllowedForType(typeId) { return HOME_ALLOWED_TYPES.includes(String(typeId || '')); }
+export function homeRefusal(typeId) {
+  if (homeAllowedForType(typeId)) return null;
+  return 'A home has no shopfront, so this one cannot run from one. Sign a lease.';
+}
+/* A business that is already at home with more people than a home can hold (an older save, before the gate) is told so
+   and cannot hire again until it signs a lease. Nothing already there is cut: people are not furniture. */
+export function homeOverCapacity(biz) {
+  if (!biz || biz.premises?.kind !== 'home') return false;
+  return (biz.staff || []).length > HOME_STAFF_CAP;
+}
+/* v557 - a move costs a fit-out and loses the month's trade. The month is marked on the premises and the P&L reads it
+   once, so a shop that changes address trades nothing that month while its rent and wages still run. */
+export function movedThisMonth(S, biz) {
+  const p = biz && biz.premises;
+  if (!p || p.kind === 'home') return false;
+  return Number(p.moveMonthIdx) === S.year * 12 + S.month;
+}
+export function applyMoveLostTrade(S, biz, pl) {
+  if (!pl || !movedThisMonth(S, biz)) return pl;
+  const idx = S.year * 12 + S.month;
+  if (biz._moveLostApplied === idx) return pl;
+  biz._moveLostApplied = idx;
+  pl.moveLostTrade = true;
+  pl.revenueBeforeMove = pl.revenue;
+  pl.revenue = 0;
+  return pl;
+}
+
 /* The player says which district the shop stands in. Rent does not change with it: rents here are by unit, not by district. */
 /* v532 — placing a traded shop in another district re-prices what that district can give it, so the change is previewed and
    confirmed like a move. A shop with no settled month is placed freely: nothing has traded there yet. */
@@ -655,6 +810,7 @@ export function districtChangePreview(S, biz, district) {
 export function setBusinessDistrict(S, biz, district, opts = {}) {
   if (!biz) return { ok: false, msg: 'No such business.' };
   if (!biz.premises) return { ok: false, msg: 'Give the shop premises first, then say which district they are in.' };
+  if (biz.premises.kind === 'home') return { ok: false, msg: `${biz.name} runs from home. A home is where it is, so there is no district to pick. Sign a lease to choose where it trades.` };
   if (biz.premises.districtFromUnit) return { ok: false, msg: `${biz.name} stands in ${biz.premises.district}: it trades from a unit in your own building there.` };
   const list = districtsForCity(biz.city || S.city, biz.country || S.country);
   if (district && !list.includes(district)) return { ok: false, msg: `${district} is not a district with a population figure in ${biz.city || S.city}.` };
@@ -669,8 +825,21 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
     const preview = districtChangePreview(S, biz, district);
     if (preview.ceilNow !== preview.ceilThen) return { ok: false, needsMoveConfirm: true, kind: 'district', preview, msg: `This changes what ${biz.name}'s district can give it. Check the numbers before you agree.` };
   }
+  /* v557 - moving the shop to another district is a fit-out and a month without trade, not a dropdown. The fit-out
+     costs one month's rent; the month is marked and the P&L takes the trade out of it once. */
+  const rent = Math.round(Number(biz.premises.monthlyRentLocal) || 0);
+  const fitOut = rent;
+  if (fitOut > 0 && (Number(S.money.cash) || 0) < fitOut) {
+    return { ok: false, msg: `The fit-out at the new address costs ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)} (one month's rent), you have ${formatMoney(S.money.cash, S.country)}.` };
+  }
+  const fromDistrict = biz.premises.district || 'no district';
   biz.premises.district = district || null;
-  return { ok: true, msg: district ? `${biz.name} is now placed in ${district}.` : `${biz.name} is no longer placed in a district.` };
+  if (fitOut > 0) walletMove(S, -fitOut, `Fit-out, moving ${biz.name} to ${district}`, 'business');
+  biz.premises.moveMonthIdx = S.year * 12 + S.month;
+  biz.premises.moveYear = S.year;
+  biz.premises.moveMonth = S.month;
+  recordJournal(S, `${biz.name} moved from ${fromDistrict} to ${district}. Fit-out ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)}, and no trade until next month.`, 'business');
+  return { ok: true, msg: `${biz.name} is now placed in ${district}. The fit-out cost ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)} and it takes no trade until next month.` };
 }
 
 function districtDemandHtml(S, biz) {
@@ -721,7 +890,7 @@ export function renderBusinessPremisesSection(S, biz) {
   const giveUp = giveUpRent > 0 ? `, but it could be let for <strong class="mono">${esc(formatMoney(giveUpRent, devUnit.country || S.country))}/mo</strong>, which you give up` : '';
   const current = !p ? `<span class="muted">No premises yet, the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
     : p.kind === 'home'
-      ? `<span><strong>Run from home</strong> · No rent · Revenue x0.8</span>`
+      ? `<span><strong>Run from home</strong> · No rent · A house brings less passing trade, so it earns less</span>`
       : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
   /* v532 — one tap must never move a shop that has customers. A traded shop's unit buttons say "Move this branch here", the
@@ -763,7 +932,7 @@ export function renderBusinessPremisesSection(S, biz) {
             <button class="btn btn-primary btn-sm" data-action="biz-premises-review-accept" data-biz="${esc(biz.id)}">Accept new rent ${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</button>
             <button class="btn btn-sm" data-action="biz-premises-review-decline" data-biz="${esc(biz.id)}">Decline</button>` : ''}
           ${p && p.kind === 'rented' && !pending && due ? `<button class="btn btn-sm" data-action="biz-premises-review" data-biz="${esc(biz.id)}">Rent review (lease year up)</button>` : ''}
-          ${!p || p.kind !== 'home' ? `<button class="btn btn-sm" data-action="biz-premises-home" data-biz="${esc(biz.id)}">Run from home (no rent, x0.8 revenue)</button>` : ''}
+          ${!p || p.kind !== 'home' ? `<button class="btn btn-sm" data-action="biz-premises-home" data-biz="${esc(biz.id)}">Run from home (no rent, less trade)</button>` : ''}
         </div>
       </div>
       ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="mono">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept. The old rent is still charged.</p>` : ''}

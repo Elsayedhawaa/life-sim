@@ -179,6 +179,19 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   /* 3. Manager skill/policy multiplier. */
   if (mfx.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * mfx.revenueMult);
 
+  /* 3.1 v557 - A MOVE LOSES THE MONTH'S TRADE. A shop that changed address this month serves nobody while it is being
+     fitted out; its rent and wages still run. One read per month, recorded on the P&L, so the card can say why. */
+  {
+    const p = biz.premises;
+    const idx = S.year * 12 + S.month;
+    if (p && p.kind !== 'home' && Number(p.moveMonthIdx) === idx && biz._moveLostApplied !== idx) {
+      biz._moveLostApplied = idx;
+      pl.moveLostTrade = true;
+      pl.revenueBeforeMove = pl.revenue;
+      pl.revenue = 0;
+    }
+  }
+
   /* 3.5. v2.17 W2 — brand + regional manager move revenue. A new
      business's brand is exactly 1,000 (mult 1.00); no group means no
      regional manager (mult 1.00). Recorded on the P&L so the card can

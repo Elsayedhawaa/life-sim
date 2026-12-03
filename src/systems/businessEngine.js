@@ -779,6 +779,17 @@ export function migrateBusinesses(S) {
     }
   }
   S.career.businesses = S.career.businesses.map(b => normalizeBusiness(S, b)).filter(Boolean);
+  /* v557 - A ROW WHOSE PARENT IS GONE STILL OPENS. Two of his businesses point at a parent that was deleted, so a tap on
+     the row asked for a business that is not there and the app fell back to the list. The pointer is repaired on load:
+     the branch keeps its own record and the dead parent id is kept beside it for the record. */
+  const liveIds = new Set(S.career.businesses.map(b => b && b.id));
+  for (const b of S.career.businesses) {
+    if (b && b.parentBusinessId && !liveIds.has(b.parentBusinessId)) {
+      b.orphanedParentId = b.parentBusinessId;
+      b.parentBusinessId = null;
+      b.isBranch = true;
+    }
+  }
   syncBusinessMirror(S);
   return S;
 }
@@ -794,7 +805,13 @@ export function resolveBusiness(S, bizRef) {
   migrateBusinesses(S);
   if (!bizRef) return S.career.business || null;
   if (typeof bizRef === 'object') return bizRef;
-  return (S.career.businesses || []).find(b => b.id === bizRef) || null;
+  const direct = (S.career.businesses || []).find(b => b.id === bizRef);
+  if (direct) return direct;
+  /* v557 - an id that names a business which is gone resolves to the row that was its branch, so a click on that row
+     opens something real instead of dropping back to the list. */
+  const orphan = (S.career.businesses || []).find(b => b && b.parentBusinessId === bizRef);
+  if (orphan) { orphan.orphanedParentId = bizRef; orphan.parentBusinessId = null; return orphan; }
+  return null;
 }
 
 /* Workload: a full-time business takes ~40 hrs/week, part-time 18.

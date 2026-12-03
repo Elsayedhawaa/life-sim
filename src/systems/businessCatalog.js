@@ -14,7 +14,12 @@
 import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
 export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail'];
-const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
+/* v557: a roastery is a cafe that roasts. It carries the cafe's product list (drinks and pastries) so the owner can
+   build and price a product list at all; before this the Products tab of a roastery had no catalogue to render and
+   printed an empty list with no way to add anything. */
+const CATALOG_ALIAS = { roastery_chain: 'cafe' };
+export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || typeId; }
+const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null; };
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
