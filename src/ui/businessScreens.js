@@ -350,7 +350,7 @@ function productsHtml(S, biz, pl) {
      back null and the screen said "This business sells no listed items" over a business that sells seven of them. The
      card carries every item, its cost, its margin, what sold and its own price control; the prose around it goes the
      way of every other player screen. */
-  if (hasCatalog(biz.typeId)) return stripProse(readOnlyCard(catalogCardHtml(S, biz)));
+  if (hasCatalog(catalogVentureId(biz.typeId))) return stripProse(readOnlyCard(catalogCardHtml(S, biz, { display: true })));
   const roles = staffRolesForType(biz.typeId) || [];
   return `<div class="bd-empty">This business sells no listed items</div>
     ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
