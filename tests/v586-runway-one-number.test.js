@@ -67,3 +67,10 @@ advancePropertyDevelopment(S);
 assert.equal(before - accountBalance(b), instalment.need, 'the account paid exactly the instalment the runway divided by');
 
 console.log('v586: one runway, one burn, and the build instalment named in it.');
+
+/* v587 — the twelve-month card says why a year has nothing in it */
+const { renderSiteTabHtml } = await import('../src/ui/companyConstructionView.js');
+const html = renderSiteTabHtml(S, b);
+assert.match(html, /No tender is in the book, so the year counts no contract money in\./, 'the card says why the year counts nothing in');
+assert.match(html, /Your own build has \d+ months? left; its crew frees when it finishes and can bid then\./, 'and when the crew frees');
+console.log('v587: the outlook says why the year has nothing in it.');

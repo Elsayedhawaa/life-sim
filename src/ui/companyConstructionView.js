@@ -248,9 +248,24 @@ function projectionCard(S, biz) {
     ${why('What the guess counts', `<p>A stopped site spends nothing, so its remaining instalments and materials are left out of the year until it starts again.</p>`)}
   </div>`;
   }
+  /* v587 — A YEAR WITH NOTHING IN IT SAYS WHY. The card printed "0 EGP in" and left it there, so a company that is only
+     idle until its own build finishes read as a company with no future. The line under the number says what the year is
+     missing and when the crew frees, in the company's own numbers. */
+  const c = ensureConstruction(S, biz);
+  const won = (c.jobs || []).filter(j => !j.done).length;
+  const builds = projectsOf(S, biz).filter(p => !p.done);
+  const free = (c.crews || []).filter(x => !x.projectId).length;
+  const notes = [];
+  if (y.instalments === 0 && !won) notes.push('No tender is in the book, so the year counts no contract money in.');
+  if (builds.length) {
+    const soonest = builds.slice().sort((a, b) => (a.monthsLeft || 0) - (b.monthsLeft || 0))[0];
+    notes.push(`Your own build has ${soonest.monthsLeft} month${soonest.monthsLeft === 1 ? '' : 's'} left; its crew frees when it finishes and can bid then.`);
+  }
+  if (free > 0 && !won) notes.push(`${free} crew${free === 1 ? ' is' : 's are'} free and can bid now.`);
   return `<div class="card">
     <h3>Next twelve months</h3>
     <p>${esc(y.short)}</p>
+    ${notes.length ? `<p class="muted">${esc(notes.join(' '))}</p>` : ''}
     ${why('What the guess counts', `<p>${esc(y.line)}</p>`)}
   </div>`;
 }
