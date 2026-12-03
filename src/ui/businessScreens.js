@@ -42,7 +42,7 @@ import { renderOperating } from '../systems/companyOperatingContent.js';
 import { renderCatalog } from '../systems/companyCatalog.js';
 import { renderInputs } from '../systems/companyInputUI.js';
 import { renderEquipment, equipmentPlan, equipmentQuote } from '../systems/companyEquipment.js';
-import { isConstructionCompany, siteBase, gearCoverage } from '../systems/companyConstruction.js';
+import { isConstructionCompany, siteBase, gearCoverage, freeStaff, CREW_SPEC } from '../systems/companyConstruction.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { renderContracts } from '../systems/companyContracts.js';
 import { renderLots } from '../systems/companyLots.js';
@@ -670,7 +670,7 @@ function siteGearHtml(S, biz, base) {
     ${row('Tools, one per crew', `${num(gear.tools)} of ${num(crews)}`)}
     ${row('Machines, one per crew', `${num(gear.machines)} of ${num(crews)}`)}
     ${row('Gear to field every crew', crewGearCost ? money(S, crewGearCost, country) : 'enough', crewGearCost ? 'warn' : '')}
-    ${allShort ? row('Shortfall, every line', money(S, allShort, country)) : ''}
+
     ${(() => {
       /* ONE UNIT FOR THE WHOLE BLOCK: CREWS. A crew goes out with one working tools lot and one machine
          (companyConstruction.js crewFormBlocker), so the gear's own count of crews is min(tools, machines) and the only
@@ -687,6 +687,26 @@ function siteGearHtml(S, biz, base) {
       const cost = costOf('tools', toolsShort) + costOf('machine', machinesShort);
       const parts = [toolsShort ? `${num(toolsShort)} tools lot${toolsShort === 1 ? '' : 's'}` : '', machinesShort ? `${num(machinesShort)} machine${machinesShort === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ');
       return row(`Gear to field crew ${num(canField + 1)}`, `${parts}${cost ? `, ${money(S, cost, country)}` : ''}`, 'warn');
+    })()}
+    ${(() => {
+      /* THE OTHER LIMIT, IN THE SAME UNIT. A crew is one site engineer and three workers (CREW_SPEC), and a person already
+         in a crew is not free for the next one, so the people's own crew count is min(free engineers, free workers / 3).
+         Gear and people are printed together and the lower one is named, so he can see which is holding him. */
+      const freeWorkers = freeStaff(biz, 'worker').length;
+      const freeTechs = freeStaff(biz, 'technician').length;
+      const formed = (biz.construction?.crews || []).length;
+      const peopleCrews = formed + Math.min(freeTechs, Math.floor(freeWorkers / CREW_SPEC.worker));
+      const gearCrews = Number(gear.crews) || 0;
+      const workersShort = Math.max(0, CREW_SPEC.worker - freeWorkers);
+      const techsShort = Math.max(0, CREW_SPEC.technician - freeTechs);
+      const hireCost = workersShort * Math.round(roleWageLocal(S, 'worker', country, biz)) + techsShort * Math.round(roleWageLocal(S, 'technician', country, biz));
+      const hireParts = [workersShort ? `${num(workersShort)} worker${workersShort === 1 ? '' : 's'}` : '', techsShort ? `${num(techsShort)} site engineer${techsShort === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ');
+      return `${row('A crew takes', `${num(CREW_SPEC.technician)} site engineer and ${num(CREW_SPEC.worker)} workers`)}
+        ${row('Free to crew up', `${num(freeWorkers)} workers, ${num(freeTechs)} site engineers`)}
+        ${row('Crews on site now', num(formed))}
+        ${row('Crews the people allow', num(peopleCrews), peopleCrews < gearCrews ? 'warn' : '')}
+        ${row('Held by', peopleCrews < gearCrews ? 'people' : (gearCrews < peopleCrews ? 'gear' : 'neither'))}
+        ${hireParts ? row(`Hire for crew ${num(peopleCrews + 1)}`, `${hireParts}, ${money(S, hireCost, country)} a month`, 'warn') : ''}`;
     })()}`;
 }
 
