@@ -3581,8 +3581,7 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-row-money small{opacity:.72;font-weight:400}
 .biz-home{display:flex;flex-direction:column;gap:10px;padding:2px 2px 0}
 .biz-home-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-/* v541: a screen title stays inside the card and wraps instead of running off the edge. */
-.biz-home-head h3{margin:0;flex:1 1 140px;min-width:0;overflow-wrap:anywhere;font-size:1.05rem;line-height:1.25}
+.biz-home-head h3{margin:0}
 .biz-profit{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:12px;border:1px solid var(--line-soft)}
 .biz-profit small{opacity:.7;text-transform:uppercase;letter-spacing:.04em;font-size:.72rem}
 .biz-profit strong{font-size:1.6rem;line-height:1.15}
@@ -3600,7 +3599,7 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-home-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:4px}
 .biz-home-actions .btn{white-space:nowrap}
 /* v533 — money rows that hold at 390: the label wraps, the figure never does, nothing pushes past the edge. */
-.biz-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;justify-content:space-between;padding:8px 4px 8px 0;border-bottom:1px solid var(--line-soft);min-width:0}
+.biz-line{display:flex;align-items:baseline;gap:10px;justify-content:space-between;padding:8px 4px 8px 0;border-bottom:1px solid var(--line-soft);min-width:0}
 .biz-line-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .biz-line-value{flex:0 0 auto;white-space:nowrap;text-align:right}
 .biz-line-total{border-bottom:none;font-weight:700;padding-top:10px}
@@ -3608,72 +3607,3 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 /* v533 — the money on a list row gives the name room to be read; the figure is still the loudest thing after it. */
 .biz-row-money strong{font-size:.95rem;line-height:1.2}
 .biz-row-name{flex:1 1 55%}
-
-/* v534 — the rebuilt business side: figures and labels, no prose. */
-.biz-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;border-bottom:1px solid var(--line-soft);margin:2px 0 10px}
-.biz-tabs button{background:none;border:none;border-bottom:2px solid transparent;padding:8px 2px;font:inherit;font-size:.92rem;font-weight:600;opacity:.6;cursor:pointer;white-space:nowrap}
-.biz-tabs button.active{opacity:1;border-bottom-color:var(--brand-navy)}
-.biz-headline{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:1px solid var(--line-soft)}
-.biz-headline small{opacity:.7;text-transform:uppercase;letter-spacing:.04em;font-size:.7rem}
-.biz-headline strong{font-size:1.5rem;line-height:1.15}
-.biz-figs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.biz-fig{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line-soft);border-radius:10px;min-width:0}
-.biz-fig small{opacity:.7;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
-.biz-fig strong{font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.biz-spark{width:100%;height:46px;margin-top:6px}
-.biz-spark-zero{stroke:var(--line-soft);stroke-width:1}
-.biz-spark-line{fill:none;stroke:var(--brand-navy);stroke-width:2;stroke-linejoin:round}
-.biz-tag{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;opacity:.65}
-.biz-row-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
-.biz-row-figs{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;flex:0 0 auto}
-.biz-row-figs small{opacity:.72}
-.biz-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.biz-actions .btn{white-space:nowrap}
-/* v534 — a flag is a label line: what is wrong, in three words. */
-.biz-flag{display:flex;align-items:baseline;gap:8px;min-width:0;padding:8px 10px;margin:6px 0;border:1px solid var(--brand-crimson);border-radius:10px;background:rgba(180,35,24,.06)}
-.biz-flag strong{color:var(--brand-crimson);text-transform:uppercase;letter-spacing:.05em;font-size:.74rem}
-.biz-flag small{opacity:.7}
-
-.biz-flag-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.biz-spark{overflow:visible}
-.biz-total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0 8px;border-bottom:1px solid var(--line-soft);margin-bottom:8px}
-.biz-total small{opacity:.7;text-transform:uppercase;letter-spacing:.04em;font-size:.72rem}
-.biz-total strong{font-size:1rem;white-space:nowrap}
-.biz-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.biz-picks .btn{white-space:nowrap}
-.biz-line-btns{display:flex;gap:4px;flex:0 0 auto}
-.biz-line-btns .btn{white-space:nowrap}
-/* v534 — a person is a block: name on its own line, facts under it. No flex squeeze can collapse the name. */
-.biz-person{padding:9px 0;border-bottom:1px solid var(--line-soft)}
-.biz-person-name{font-weight:600;overflow-wrap:anywhere}
-.biz-person-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:2px;font-size:.9rem;opacity:.85}
-.biz-person-meta .mono{margin-left:auto}
-.biz-row-title-wrap{white-space:normal;overflow:visible;text-overflow:clip}
-/* v541: a flat row's title wraps; nothing on a business screen ends in an ellipsis. */
-.biz-row-flat .biz-row-title{white-space:normal;overflow:visible;text-overflow:clip}
-
-/* v534 — the last control on every business screen clears the sticky action bar at the bottom of the phone.
-   v541: the page itself already carries that clearance (body padding-bottom), so the card does not add a second gap
-   under the primary button. */
-.biz-home{padding-bottom:8px}
-/* v540: the 96px lives on the screen, not on the list, so the primary button sits under the last row. */
-.biz-list{padding-bottom:0}
-.biz-people{padding-bottom:4px}
-
-/* v535: a row that opens the next list says so; a row that is only a figure does not. */
-.biz-row-flat { text-align: left; width: 100%; }
-.biz-row-go { margin-left: 8px; color: var(--muted, #6b7280); font-size: 20px; line-height: 1; }
-
-/* v544 — the one short form at the foot of Add item: a name, a price, a cost, and the button. */
-.biz-newitem{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:14px;border:1px solid var(--line-soft);border-radius:12px}
-.biz-newitem-title{font-weight:600}
-.biz-newitem .text-input{width:100%}
-.biz-newitem .btn{white-space:nowrap;align-self:flex-start}
-
-/* v551 — the plot card's money: one row a line with the figure on the right, so the four costs add up to the total and
-   the margin can be checked from the lines above it on the same card */
-.dev-money{margin:8px 0 0;border-top:1px solid var(--line-soft)}
-.dev-money-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:3px 0;font-size:0.86rem;line-height:1.25}
-.dev-money-row>span{min-width:0}
-.dev-money-row>strong{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
-.dev-money-total{border-top:1px solid var(--line-soft);margin-top:2px;padding-top:5px}
