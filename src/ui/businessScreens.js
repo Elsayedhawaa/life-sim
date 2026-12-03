@@ -424,6 +424,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${Number(net.tax) ? row(pl.taxLabel || 'Tax', cost(S, net.tax, country)) : ''}
     ${row('Kept', signed(S, keep, country), 'total')}
     ${pl.stockOrder ? row('Stock ordered', cost(S, pl.stockOrder.cost, country), '', `${num(pl.stockOrder.units)} units, paid out of the shop's own money`) : ''}
+    ${pl.stockOrder ? row('Money after the stock order', signed(S, keep - pl.stockOrder.cost, country), keep - pl.stockOrder.cost < 0 ? 'neg' : '', `${signed(S, keep, country)} kept, less ${money(S, pl.stockOrder.cost, country)} for stock`) : ''}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
     ${history.length ? sectionHead('Months') + history.map(h => row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '')).join('') : ''}
     ${sectionHead('Money desk', `<button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`)}`;
@@ -1353,6 +1354,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${pmOther ? row('Power, repairs, insurance, card, waste and the rest', money(S, pmOther, country)) : ''}
       ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, paid out of the shop's own money, not this month's costs`) : ''}
+      ${pm && pm.stockOrder ? row('Money after the stock order', signed(S, Math.round(pm.net) - pm.stockOrder.cost, country), Math.round(pm.net) - pm.stockOrder.cost < 0 ? 'neg' : '', `${signed(S, Math.round(pm.net), country)} kept, less ${money(S, pm.stockOrder.cost, country)} for stock`) : ''}
       <div class="bd-note">The door trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
