@@ -181,29 +181,38 @@ export const ROLE_SET_BY_TYPE = {
   roastery_chain: ['chef', 'barista', 'cashier', 'driver', 'manager', 'cleaner', 'security'],
 };
 export function staffRolesForType(typeId) {
-  const fixed = ROLE_SET_BY_TYPE[typeId];
-  if (fixed) return [...fixed];
-  const profile=typeId?.startsWith('enterprise_')?{roles:COMPANY_SECTORS[typeId.slice(11)]?.roles||[]}:businessProfile(typeId);
-  let roles = null;
-  const row = getBusinessTypeRow(typeId);
-  if (row && Array.isArray(row.staffRoles) && row.staffRoles.length > 0) {
-    roles = [...row.staffRoles];
+  /* v559 - Accepts a business as well as a type id. A rota that does not offer the role he already employs is a screen
+     lying about his own roster, so every role on the payroll is added to the list. */
+  const biz = (typeId && typeof typeId === 'object') ? typeId : null;
+  const type = biz ? (biz.typeId || biz.type) : typeId;
+  const fixed = ROLE_SET_BY_TYPE[type];
+  let roles;
+  if (fixed) {
+    roles = [...fixed];
   } else {
-    /* The V1 table carries the richest role lists (e.g. the café's barista);
-       the merged BUSINESS_TYPES row shadows it in the launch list, so check
-       the V1 row too before falling back to the industry default. */
-    const v1 = (V1_BUSINESS_TYPES || []).find(b => b.id === typeId);
-    if (v1 && Array.isArray(v1.staffRoles) && v1.staffRoles.length > 0) {
-      roles = [...v1.staffRoles];
+    const profile=type?.startsWith('enterprise_')?{roles:COMPANY_SECTORS[type.slice(11)]?.roles||[]}:businessProfile(type);
+    roles = null;
+    const row = getBusinessTypeRow(type);
+    if (row && Array.isArray(row.staffRoles) && row.staffRoles.length > 0) {
+      roles = [...row.staffRoles];
     } else {
-      roles = [...(DEFAULT_ROLES_BY_INDUSTRY[industryForType(typeId, row?.label || '')] || DEFAULT_ROLES_BY_INDUSTRY.services)];
+      /* The V1 table carries the richest role lists (e.g. the cafe's barista);
+         the merged BUSINESS_TYPES row shadows it in the launch list, so check
+         the V1 row too before falling back to the industry default. */
+      const v1 = (V1_BUSINESS_TYPES || []).find(b => b.id === type);
+      if (v1 && Array.isArray(v1.staffRoles) && v1.staffRoles.length > 0) {
+        roles = [...v1.staffRoles];
+      } else {
+        roles = [...(DEFAULT_ROLES_BY_INDUSTRY[industryForType(type, row?.label || '')] || DEFAULT_ROLES_BY_INDUSTRY.services)];
+      }
     }
+    if(profile)roles=[...profile.roles];
   }
-  if(profile)roles=[...profile.roles];
   for(const support of ['manager','cleaner','security'])if(!roles.includes(support))roles.push(support);
-  for (const extra of (STAFF_ROLE_COMPLETIONS[typeId] || [])) {
+  for (const extra of (STAFF_ROLE_COMPLETIONS[type] || [])) {
     if (!roles.includes(extra)) roles.push(extra);
   }
+  if (biz) for (const e of (biz.staff || [])) if (e && e.role && !roles.includes(e.role)) roles.push(e.role);
   return roles;
 }
 
@@ -251,7 +260,7 @@ export function ensureStaffArray(S, biz) {
   if (!biz) return [];
   if(Array.isArray(biz.staff)){for(const emp of [...biz.staff]){if(emp.personId&&S.people?.[emp.personId]?.alive===false){biz.staff.splice(biz.staff.indexOf(emp),1);recordJournal(S,`${emp.name} died. Their position at ${biz.name} is vacant.`,'career');}else employeePerson(S,biz,emp);}if(biz.employees!==biz.staff.length)stampMonthEffects(S,biz);biz.employees=biz.staff.length;return biz.staff;}
   const count = Math.max(0, Math.round(Number(biz.employees) || 0));
-  const roles = staffRolesForType(biz.typeId);
+  const roles = staffRolesForType(biz);
   const staff = [];
   for (let i = 0; i < count; i++) {
     staff.push(makeEmployee(S, biz, roles[i % roles.length]));
@@ -336,7 +345,7 @@ export function splitWagesFromCostLump(lump, wageBill, monthlyRev) {
 export function seedStartingStaff(S, biz, count = 3) {
   if (!biz || !Array.isArray(biz.staff)) return [];
   if (biz.staff.length > 0) return biz.staff;
-  const roles = staffRolesForType(biz.typeId);
+  const roles = staffRolesForType(biz);
   const seeded = [];
   for (let i = 0; i < count; i++) seeded.push(makeEmployee(S, biz, roles[i % roles.length]));
   biz.staff = seeded;
@@ -434,7 +443,7 @@ export function repriceStaffWagesOnce(S) {
 export function hireBusinessEmployee(S, biz, roleId, tierId) {
   if (!biz) return { ok: false, msg: 'No business selected.' };
   const staff = ensureStaffArray(S, biz);
-  const roles = [...new Set([...staffRolesForType(biz.typeId),...(biz.catalog?[...catalogFor(biz).map(x=>x[5]),...Object.values(SECTOR_STAFF[biz.enterprise?.sector||'software']||{}).filter(x=>typeof x==='string')]:[])])];
+  const roles = [...new Set([...staffRolesForType(biz),...(biz.catalog?[...catalogFor(biz).map(x=>x[5]),...Object.values(SECTOR_STAFF[biz.enterprise?.sector||'software']||{}).filter(x=>typeof x==='string')]:[])])];
   if (!roleId || !roles.includes(roleId)) {
     return { ok: false, msg: `This business hires: ${roles.join(', ')}.` };
   }
@@ -604,7 +613,7 @@ function escHtml(str) {
 export function renderBusinessStaffSection(S, biz) {
   if (!biz) return '';
   const staff = ensureStaffArray(S, biz);
-  const roles = staffRolesForType(biz.typeId);
+  const roles = staffRolesForType(biz);
   const countryId = biz.figuresCurrency||biz.country || S.country;
   const wages = totalStaffWages(biz);
   const avg = averageMorale(biz);

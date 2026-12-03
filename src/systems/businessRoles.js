@@ -407,7 +407,7 @@ export const PROMOTION_TARGETS = {
 
 export function promotionTargetsFor(S, biz, emp) {
   if (!emp) return [];
-  const roles = staffRolesForType(biz?.typeId);
+  const roles = staffRolesForType(biz);
   const wanted = PROMOTION_TARGETS[String(emp.role || '').toLowerCase()] || ['manager'];
   return wanted.filter(t => t !== emp.role && roles.includes(t));
 }
@@ -419,7 +419,7 @@ export function promoteBusinessEmployee(S, biz, staffId, newRole) {
   if (!emp) return { ok: false, msg: 'That employee no longer works here.' };
   const targets = promotionTargetsFor(S, biz, emp);
   if (!newRole || !targets.includes(newRole)) {
-    return { ok: false, msg: `${emp.name} (${emp.role}) cannot move into that role here. This business hires: ${staffRolesForType(biz.typeId).join(', ')}.` };
+    return { ok: false, msg: `${emp.name} (${emp.role}) cannot move into that role here. This business hires: ${staffRolesForType(biz).join(', ')}.` };
   }
   if ((Number(emp.skill) || 0) < PROMOTION_MIN_SKILL) {
     return { ok: false, msg: `${emp.name} needs skill ${PROMOTION_MIN_SKILL} to be promoted (now ${Math.round(emp.skill)}). Train them first.` };
@@ -486,7 +486,7 @@ export function teamHealthWord(avgMorale, avgSkill, count) {
 export function renderStaffListHtml(S, biz, selectedId=null) {
   if (!biz) return '';
   const staff = ensureStaffArray(S, biz);
-  const roles = staffRolesForType(biz.typeId);
+  const roles = staffRolesForType(biz);
   const countryId = biz.figuresCurrency||biz.country || S.country;
   const wages=staff.reduce((sum,e)=>sum+(Number(e.wageLocal)||0),0)+benefitsCost(biz);
   const avgMorale = staff.length ? staff.reduce((s, e) => s + (Number(e.morale) || 0), 0) / staff.length : null;
