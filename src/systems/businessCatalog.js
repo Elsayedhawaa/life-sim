@@ -201,7 +201,8 @@ export function catalogCardHtml(S, biz, opts = {}) {
     /* v565 - WHAT IS ON THE SHELF, AND HOW LONG IT LASTS. Stock expired and a shop ran dry with nothing said: the first
        news was a month that sold nothing. Every line now carries what is left and the cover it gives at last month's
        trade, and the card names the line that is about to run out before the month that it does. */
-    const onShelf = Math.max(0, Number(i.stock) || 0);
+    /* the shelf the ledger wrote last month is the shelf that exists; the venture's static catalogue carries no stock */
+    const onShelf = Math.max(0, Number(sold && sold.stock != null ? sold.stock : i.stock) || 0);
     const soldUnits = sold ? Number(sold.units) || 0 : 0;
     const expired = sold ? Number(sold.expired) || 0 : 0;
     const cover = soldUnits > 0 ? onShelf / soldUnits : null;
