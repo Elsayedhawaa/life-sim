@@ -8,6 +8,13 @@
    and how many units one price unit buys. The game's own revenue (scaled by level, size, morale, premises) sets the
    demand index that multiplies it, so a busy cafe sells many times the baseline units.
    prepRole (step 2) is the staff role whose hours the item's prepMinutes draw on. */
+/* v574 - HOW LONG AN ITEM TAKES IS THE KIND OF COUNTER IT IS. A counter café - order at the bar, take the cup - is 3 to 5
+   minutes an item: grind, pull, pour, hand it over. A restaurant plates its food, and 12 to 15 minutes for an entree is the
+   right figure there. The café's items carried the plated times (7, 7, 10, 10, 14, 2, 2), so a mocha was billed at 14
+   minutes, which is a table-service dessert and not a coffee: a two-person counter served about half the customers
+   standing in front of it. Both sets are named here so the next venture that sells coffee does not have to guess. */
+export const PREP_MINUTES_COUNTER_CAFE = { espresso: 3, americano: 3, cappuccino: 4, latte: 4, mocha: 5, croissant: 1, cake_slice: 1 };
+export const PREP_MINUTES_PLATED = { lunch_entree: 12, dinner_entree: 15, starter: 6, dessert: 4 };
 export const VENTURE_CATALOG = [
   {
     /* v554 — RETAIL ON THE SHARED PATH. Design decision: where an item has no USD catalogue price, derive one from
@@ -32,13 +39,13 @@ export const VENTURE_CATALOG = [
   {
     ventureId: 'cafe',
     items: [
-      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 2.40, unitCostUsd2026: 0.54, baselineUnitsPerMonth: 520, prepMinutes: 7,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'americano',  label: 'Americano',  priceUsd2026: 2.80, unitCostUsd2026: 0.66, baselineUnitsPerMonth: 260, prepMinutes: 7,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 3.30, unitCostUsd2026: 0.96, baselineUnitsPerMonth: 300, prepMinutes: 10,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'latte',      label: 'Latte',      priceUsd2026: 3.60, unitCostUsd2026: 1.08, baselineUnitsPerMonth: 220, prepMinutes: 10,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 3.90, unitCostUsd2026: 1.26, baselineUnitsPerMonth: 110, prepMinutes: 14,   elasticity: -1.0, prepRole: 'barista' },
-      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 2.90, unitCostUsd2026: 1.32, baselineUnitsPerMonth: 180, prepMinutes: 2, elasticity: -0.9, prepRole: 'barista' },
-      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 4.20, unitCostUsd2026: 1.92, baselineUnitsPerMonth: 80,  prepMinutes: 2, elasticity: -0.9, prepRole: 'barista' }
+      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 2.40, unitCostUsd2026: 0.54, baselineUnitsPerMonth: 520, prepMinutes: PREP_MINUTES_COUNTER_CAFE.espresso,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'americano',  label: 'Americano',  priceUsd2026: 2.80, unitCostUsd2026: 0.66, baselineUnitsPerMonth: 260, prepMinutes: PREP_MINUTES_COUNTER_CAFE.americano,  elasticity: -1.2, prepRole: 'barista' },
+      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 3.30, unitCostUsd2026: 0.96, baselineUnitsPerMonth: 300, prepMinutes: PREP_MINUTES_COUNTER_CAFE.cappuccino, elasticity: -1.1, prepRole: 'barista' },
+      { id: 'latte',      label: 'Latte',      priceUsd2026: 3.60, unitCostUsd2026: 1.08, baselineUnitsPerMonth: 220, prepMinutes: PREP_MINUTES_COUNTER_CAFE.latte,      elasticity: -1.1, prepRole: 'barista' },
+      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 3.90, unitCostUsd2026: 1.26, baselineUnitsPerMonth: 110, prepMinutes: PREP_MINUTES_COUNTER_CAFE.mocha,      elasticity: -1.0, prepRole: 'barista' },
+      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 2.90, unitCostUsd2026: 1.32, baselineUnitsPerMonth: 180, prepMinutes: PREP_MINUTES_COUNTER_CAFE.croissant, elasticity: -0.9, prepRole: 'barista' },
+      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 4.20, unitCostUsd2026: 1.92, baselineUnitsPerMonth: 80,  prepMinutes: PREP_MINUTES_COUNTER_CAFE.cake_slice, elasticity: -0.9, prepRole: 'barista' }
     ],
     fixedMonthlyUsd2026: 2343.5
   },

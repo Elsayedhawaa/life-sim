@@ -51,7 +51,7 @@ import { businessOverheads } from './businessOverheads.js';
    decay unmanaged businesses, and the P&L can charge the manager's
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, SHOP_COVER_WARN_DAYS } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -1562,6 +1562,60 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (cat) revenue = cat.revenue;
   /* v566 - the shelf the month sold from and spoiled is written back, so next month starts with what is really left */
   if (cat && cat.shelfAfter) { biz.shelf = cat.shelfAfter; biz.shelfMonthKey = shelfMonthKey; }
+  /* v574 - A SHOP BUYS ITS OWN STOCK, OUT OF ITS OWN MONEY, ONCE THE MONTH HAS TRADED. The month sells only what is on the
+     shelf, and the only order path was the player buying days of cover by hand, so a shop he paid for emptied its opening
+     stock and starved while it had money of its own. At the end of the month the shop now places its own standing order:
+     enough to put thirty days of trade back on the shelf at the rate it has just sold. It pays from its own capital and
+     what it has kept, never from his household cash. If its own money does not cover the order it buys what the money
+     covers, and the warning below says how many days are left. The Products tab order buttons stay as an override: a hand
+     order is added on top of this one, never overruled by it. */
+  let stockOrder = null;
+  const isMoveMonth = Number(biz.premises?.moveMonthIdx ?? biz.moveMonthIdx) === shelfMonthKey;
+  if (cat && settlesFromCatalog(biz.typeId) && !isMoveMonth) {
+    try {
+      const q = shopRestockQuote(S, biz);
+      if (q.ok) {
+        const own = shopOwnMoney(biz);
+        let lines = q.lines.map(l => ({ ...l }));
+        let cost = q.cost;
+        let partial = false;
+        if (cost > own) {
+          const share = own > 0 ? own / cost : 0;
+          lines = lines.map(l => { const units = Math.floor(l.units * share); return { ...l, units, cost: Math.round(units * l.unitCost) }; });
+          cost = lines.reduce((n, l) => n + l.cost, 0);
+          partial = cost < q.cost;
+        }
+        const units = lines.reduce((n, l) => n + l.units, 0);
+        if (units > 0) {
+          biz.shelf = biz.shelf || {};
+          for (const l of lines) biz.shelf[l.id] = Math.round((Number(biz.shelf[l.id]) || 0) + l.units);
+          /* the money leaves the shop once for the month, however many times the month is computed */
+          if (biz.stockOrderMonthKey !== shelfMonthKey) {
+            biz.retainedEarnings = Math.round((Number(biz.retainedEarnings) || 0) - cost);
+            biz.stockOrderMonthKey = shelfMonthKey;
+          }
+          stockOrder = { units, cost, partial };
+        }
+      }
+    } catch (_) { stockOrder = null; }
+  }
+  /* v574 - WHEN THE SHELF STILL WILL NOT LAST THE WEEK, THE SHOP SAYS SO. The order above keeps thirty days on the shelf
+     when the shop can pay for it; when its own money cannot, this is the line that tells him what is left and what it
+     would cost to fix, before the month with nothing in it. A shop with money of its own never starves: it is the shop
+     that has none left that runs dry, and then it dies of the losses that took its money, which is what the journal says. */
+  if (settlesFromCatalog(biz.typeId)) {
+    const coverDays = shopShelfCoverDays(biz);
+    if (coverDays !== null && coverDays < SHOP_COVER_WARN_DAYS) {
+      if (biz.shelfWarnMonthKey !== shelfMonthKey) {
+        biz.shelfWarnMonthKey = shelfMonthKey;
+        biz.shelfWarning = { days: Math.round(coverDays * 10) / 10, month: shelfMonthKey };
+        const q = shopRestockQuote(S, biz);
+        recordJournal(S, `${biz.name}: the shelf has ${Math.round(coverDays)} day${Math.round(coverDays) === 1 ? '' : 's'} of trade left and the shop could not buy more out of its own money${q.ok ? ` (it needs ${formatMoney(q.cost, S.country)})` : ''}.`, 'money');
+      }
+    } else if (coverDays !== null) {
+      biz.shelfWarning = null;
+    }
+  }
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
   /* v554 — A CATALOGUE BUSINESS PAYS ITS GOODS AND ITS NAMED OVERHEADS. The old line was one lump plus a goods
      delta, and the lump was a tenth of takings whatever the shop did. Now the goods it sold are charged in full and
@@ -1576,6 +1630,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   } else {
     other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
   }
+  /* v574 - THE ORDER IS ITS OWN LINE, NOT INSIDE THE COSTS. Goods already charges what the items sold cost, so folding the
+     purchase of what is still on the shelf into costs would charge the same stock twice. It is money out of the shop's own
+     account this month, printed beside the month so he can see it. */
   const costs = rent + wages + other + remoteCost + managerWage;
   const profit = revenue - costs;
   const taxInfo = computeBusinessTax(S, profit);
@@ -1587,6 +1644,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     revenue, rent, wages, other, goods: cat && cat.cogs != null ? cat.cogs : null, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
+  if (stockOrder) pl.stockOrder = stockOrder;
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain; }
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };

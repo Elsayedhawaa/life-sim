@@ -423,6 +423,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${row('Profit', signed(S, profit, country), 'total')}
     ${Number(net.tax) ? row(pl.taxLabel || 'Tax', cost(S, net.tax, country)) : ''}
     ${row('Kept', signed(S, keep, country), 'total')}
+    ${pl.stockOrder ? row('Stock ordered', cost(S, pl.stockOrder.cost, country), '', `${num(pl.stockOrder.units)} units, paid out of the shop's own money`) : ''}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
     ${history.length ? sectionHead('Months') + history.map(h => row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '')).join('') : ''}
     ${sectionHead('Money desk', `<button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`)}`;
@@ -1336,15 +1337,18 @@ export function renderLaunchScreen(S, bp, uiState) {
   const pm = preview && preview.pl ? preview.pl : null;
   /* the rows are the settle's own lines, and the bottom line is their sum: whatever the month charges beyond goods, wages,
      the manager and rent goes in one named line, so the card can never print a total that is not its parts */
-  const pmOther = pm ? Math.round((Number(pm.revenue) || 0) - (Number(pm.goods) || 0) - (Number(pm.wages) || 0) - (Number(pm.manager) || 0) - (Number(pm.rent) || 0) - (Number(pm.net) || 0)) : 0;
+  const pmSafety = pm ? Math.round(Number(pm.safetyCost) || 0) : 0;
+  const pmOther = pm ? Math.round((Number(pm.revenue) || 0) - (Number(pm.goods) || 0) - (Number(pm.wages) || 0) - (Number(pm.manager) || 0) - (Number(pm.rent) || 0) - pmSafety - (Number(pm.net) || 0)) : 0;
   const districtMonth = pm ? `
       ${row('Takings, first month', money(S, pm.revenue, country), 'strong', `the street's opening share of ${money(S, districtQuote.door, country)}`)}
       ${row('Goods for what it sells', money(S, pm.goods, country))}
       ${row('Wages', money(S, pm.wages, country), '', `${(preview.biz.staff || []).length} on the payroll`)}
       ${(pm.manager || 0) > 0 ? row('Manager', money(S, pm.manager, country)) : ''}
       ${row('Rent', money(S, pm.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
+      ${pmSafety ? row('Robbery loss', money(S, pmSafety, country), '', 'taken, after what security stopped') : ''}
       ${pmOther ? row('Power, repairs, insurance, card, waste and the rest', money(S, pmOther, country)) : ''}
       ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
+      ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, paid out of the shop's own money, not this month's costs`) : ''}
       <div class="bd-note">The door trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}

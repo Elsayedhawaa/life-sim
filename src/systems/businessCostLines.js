@@ -24,7 +24,11 @@ export function businessCostLines(pl) {
   const named = (Number(pl?.goods) || 0) + ohTotal;
   /* the decisions he runs carry their own monthly cost; it sits inside other, and it is named before anything is left over */
   push('decisions', 'Services you run, fixed each month', pl?.decisionCost || 0);
-  push('other', 'Other costs', (Number(pl?.other) || 0) - named - (Number(pl?.decisionCost) || 0));
+  /* v574 - WHAT WAS TAKEN IS ITS OWN LINE. A robbery lands inside other, and a month that books 154 he cannot find on the
+     screen is the same defect as any other number he cannot reconcile: the month must add up against the card it was
+     priced at. */
+  push('safety', 'Robbery loss', pl?.safetyCost || 0, 'taken, after what security stopped');
+  push('other', 'Other costs', (Number(pl?.other) || 0) - named - (Number(pl?.decisionCost) || 0) - (Number(pl?.safetyCost) || 0));
   push('remote', 'Remote management', pl?.remote || 0);
   push('reinvest', 'Growth reinvestment', pl?.reinvest || 0);
   push('headOffice', 'Head office', pl?.headOffice || 0);

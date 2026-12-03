@@ -139,6 +139,58 @@ export function shelfOrder(S, biz, itemId, days) {
   recordJournal(S, `${biz.name}: ordered ${q.units} units of stock for ${q.cost} EGP, ${q.days} days of cover.`, 'money');
   return { ok: true, msg: `Ordered ${q.units} units for ${q.cost} EGP. ${q.days} days of cover.` };
 }
+/* v574 - A SHOP BUYS ITS OWN STOCK. A shop that sells coffee and never buys beans is a missing feature, not a mechanic:
+   the month sells only what is on the shelf, and the only order path was the player buying days of cover by hand, so a
+   shop he paid for emptied its opening stock and starved while it had money. This is the shop's own order, out of its own
+   money, sized to keep COVER_TARGET_DAYS of trade on the shelf at the rate it last sold. The per-item arithmetic is the
+   same as shelfOrderQuote: a share of what it buys spoils before it sells, so the order carries that much more.
+   The Products tab order buttons stay: this is the standing order a shop places for itself, and a hand order is added on
+   top of it, never overruled by it. */
+export const SHOP_COVER_TARGET_DAYS = 30;
+export const SHOP_COVER_WARN_DAYS = 7;
+export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS) {
+  const cat = getVentureCatalog(biz && biz.typeId);
+  if (!cat || !Array.isArray(cat.items) || !cat.items.length) return { ok: false, lines: [], units: 0, cost: 0 };
+  const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items : [];
+  const keep = Math.max(0.01, 1 - shelfSpoilageRate(biz.typeId));
+  const lines = [];
+  for (const line of cat.items) {
+    const sold = last.find(x => x.id === line.id);
+    const units = sold ? Number(sold.units) || 0 : 0;
+    if (!(units > 0)) continue;
+    const perDay = units / 30.4;
+    const onShelf = Math.max(0, Number((biz.shelf || {})[line.id]) || 0);
+    const cover = onShelf / perDay;
+    if (cover >= targetDays) continue;
+    const want = Math.max(1, Math.ceil((perDay * targetDays) / keep) - onShelf);
+    const unitCost = localPrice0(S, line.unitCostUsd2026, biz.typeId);
+    lines.push({ id: line.id, name: line.label, units: want, cost: Math.round(want * unitCost), unitCost });
+  }
+  const units = lines.reduce((n, l) => n + l.units, 0);
+  const cost = lines.reduce((n, l) => n + l.cost, 0);
+  return { ok: lines.length > 0, lines, units, cost, targetDays };
+}
+/* What the shop can pay out of its own money: the capital it was opened with plus what it has kept. Not his household cash:
+   a business that reaches into his pocket to stock itself hides the only pressure it has. */
+export function shopOwnMoney(biz) {
+  return Math.max(0, Math.round((Number(biz && biz.capitalInvested) || 0) + (Number(biz && biz.retainedEarnings) || 0)));
+}
+/* Days of cover the shelf holds at last month's rate, for the warning when the order cannot be paid for. */
+export function shopShelfCoverDays(biz) {
+  const cat = getVentureCatalog(biz && biz.typeId);
+  const last = biz && biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items : [];
+  let worst = null;
+  for (const line of (cat && cat.items) || []) {
+    const sold = last.find(x => x.id === line.id);
+    const units = sold ? Number(sold.units) || 0 : 0;
+    if (!(units > 0)) continue;
+    const perDay = units / 30.4;
+    const onShelf = Math.max(0, Number((biz.shelf || {})[line.id]) || 0);
+    const cover = onShelf / perDay;
+    worst = worst === null ? cover : Math.min(worst, cover);
+  }
+  return worst;
+}
 /* How long the shelf lasts at this month's trade, in days. */
 export function shelfCoverDays(stockUnits, soldUnits) {
   const perDay = Math.max(0, Number(soldUnits) || 0) / 30.4;

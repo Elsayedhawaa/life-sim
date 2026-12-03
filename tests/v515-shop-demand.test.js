@@ -4,6 +4,7 @@ import { createBusiness } from '../src/systems/businessEngine.js';
 import { computeBusinessMonthFull as computeBusinessMonth } from '../src/systems/businessMonthly.js';
 import { setBusinessDistrict, setBusinessHomePremises, rentBusinessPremises, renderBusinessPremisesSection, districtsForCity } from '../src/systems/businessPremises.js';
 import { shopDemand, applyShopCeiling } from '../src/systems/shopDemand.js';
+import { shelfOrder, catalogItemIds } from '../src/systems/businessCatalog.js';
 
 function setup(typeId) {
   const s = createNewLifeState({ country: 'egy', seed: 515 }); ensureExtendedState(s);
@@ -12,7 +13,13 @@ function setup(typeId) {
   const biz = s.career.businesses.find(b => b.typeId === typeId) || r.business || r;
   return { s, biz };
 }
-const month = (s, biz, m = 4) => { s.month = m; biz.rngLock = 1; return computeBusinessMonth(s, biz); };
+/* v574 - THE SHOP IS STOCKED THE WAY A PLAYER STOCKS IT. The fixture opened a cafe with nothing on the shelf, so the
+   month - which sells only what is on the shelf - had nothing to sell and the shop starved to death on a fixture defect
+   rather than on a defect in the ceiling this test guards. Every assertion below is unchanged: the shop is simply given
+   stock through the same shelfOrder a player uses on the Products tab, six weeks of cover at its own rate, before each
+   month it trades. */
+const stockUp = () => { for (const id of catalogItemIds(biz.typeId)) shelfOrder(s, biz, id, 45); };
+const month = (s, biz, m = 4) => { s.month = m; biz.rngLock = 1; stockUp(); return computeBusinessMonth(s, biz); };
 
 const { s, biz } = setup('cafe');
 assert(biz && biz.typeId === 'cafe', 'cafe built');
@@ -43,7 +50,7 @@ console.log('CAFE chain', plain.revenue, 'placed', placed.revenue, JSON.stringif
 assert(setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true }).ok);
 /* v572: the fitted-out month is the month after the move, so it is the only month here that trades nothing */
 const fitOut = Number(biz.premises.moveMonthIdx);
-for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); if (s.year * 12 + s.month === fitOut) continue; delete biz.receivables; const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
+for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); if (s.year * 12 + s.month === fitOut) continue; delete biz.receivables; stockUp(); const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
 /* v554: a district ceiling caps what a district can spend; it is not a quota a shop must reach.
    Measured on this head: a cafe in Borg El Arab settles 14,276 / 14,065 / 13,929 / 13,797 / 13,619 / 13,490
    a month against a 90,916 ceiling, so no month is limited, and that is the corrected behaviour: the
