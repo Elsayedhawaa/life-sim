@@ -146,12 +146,18 @@ export function shelfOrder(S, biz, itemId, days) {
    same as shelfOrderQuote: a share of what it buys spoils before it sells, so the order carries that much more.
    The Products tab order buttons stay: this is the standing order a shop places for itself, and a hand order is added on
    top of it, never overruled by it. */
-export const SHOP_COVER_TARGET_DAYS = 30;
+/* A MONTH'S TRADE PLUS A FORTNIGHT ON THE SHELF. Thirty days is exactly one month's trade, so a shop ordering monthly would
+   end every month on an empty shelf and any month that ran hot would sell nothing: on his own save that is what made the
+   Manchester shop halve to 6,855 and double back to 15,953 month after month. Forty-five days leaves the fortnight of
+   cushion a real counter keeps, and the month still sells only what is on the shelf. */
+export const SHOP_COVER_TARGET_DAYS = 45;
 export const SHOP_COVER_WARN_DAYS = 7;
-export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS) {
+export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, monthItems = null) {
   const cat = getVentureCatalog(biz && biz.typeId);
   if (!cat || !Array.isArray(cat.items) || !cat.items.length) return { ok: false, lines: [], units: 0, cost: 0 };
-  const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items : [];
+  /* the rate it has just sold at, not the rate of the month before: the month that has this moment settled is the one that
+     says what the next month's shelf has to cover */
+  const last = Array.isArray(monthItems) ? monthItems : (biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items : []);
   const keep = Math.max(0.01, 1 - shelfSpoilageRate(biz.typeId));
   const lines = [];
   for (const line of cat.items) {
@@ -176,9 +182,9 @@ export function shopOwnMoney(biz) {
   return Math.max(0, Math.round((Number(biz && biz.capitalInvested) || 0) + (Number(biz && biz.retainedEarnings) || 0)));
 }
 /* Days of cover the shelf holds at last month's rate, for the warning when the order cannot be paid for. */
-export function shopShelfCoverDays(biz) {
+export function shopShelfCoverDays(biz, monthItems = null) {
   const cat = getVentureCatalog(biz && biz.typeId);
-  const last = biz && biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items : [];
+  const last = Array.isArray(monthItems) ? monthItems : (biz && biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items : []);
   let worst = null;
   for (const line of (cat && cat.items) || []) {
     const sold = last.find(x => x.id === line.id);
@@ -190,6 +196,21 @@ export function shopShelfCoverDays(biz) {
     worst = worst === null ? cover : Math.min(worst, cover);
   }
   return worst;
+}
+/* v575 - WHAT IS ON THE SHELF IS THE SHOP'S MONEY, AT WHAT IT COST. A shop's money is its cash plus its stock at unit
+   cost: buying stock moves money from one to the other and changes nothing, selling moves stock into goods sold against
+   takings, and spoiling writes stock off. Read any other way the shop pays for the same beans twice, once when it buys
+   them and again when it sells them. */
+export function shelfValueLocal(S, biz) {
+  const cat = getVentureCatalog(biz && biz.typeId);
+  if (!cat || !Array.isArray(cat.items)) return 0;
+  let value = 0;
+  for (const line of cat.items) {
+    const units = Math.max(0, Number((biz.shelf || {})[line.id]) || 0);
+    if (!units) continue;
+    value += units * localPrice0(S, line.unitCostUsd2026, biz.typeId);
+  }
+  return Math.round(value);
 }
 /* How long the shelf lasts at this month's trade, in days. */
 export function shelfCoverDays(stockUnits, soldUnits) {

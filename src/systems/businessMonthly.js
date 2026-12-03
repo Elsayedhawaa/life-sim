@@ -553,7 +553,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      meeting all five breakout conditions becomes a group, and the
      distress check warns twice before it kills. */
   if (!alreadyFoldedThisMonth) {
-    biz.retainedEarnings = Math.round((Number(biz.retainedEarnings) || 0) + pl.net);
+    /* v575 - THE MONEY THE MONTH MOVED, NOT THE PROFIT IT BOOKED. Goods and spoilage are stock leaving the shelf, not cash
+       leaving the shop: the shop already paid for that stock when it bought it, and the shelf carries it at cost. Adding
+       those two back makes retainedEarnings the shop's cash, so cash plus the shelf changes by exactly what the month kept.
+       Without this the shop paid for the same beans twice and every shop with stock in it bled for owning it. */
+    biz.retainedEarnings = Math.round((Number(biz.retainedEarnings) || 0) + pl.net + (Number(pl.goods) || 0) + (Number(pl.spoilage) || 0));
     const brandDelta = applyBrandMonth(S, biz, pl);
     pl.brandDelta = brandDelta;
     pl.brandValue = Number(biz.brandValue ?? 1000);

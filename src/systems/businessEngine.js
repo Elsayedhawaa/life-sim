@@ -51,7 +51,7 @@ import { businessOverheads } from './businessOverheads.js';
    decay unmanaged businesses, and the P&L can charge the manager's
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, SHOP_COVER_WARN_DAYS } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, SHOP_COVER_WARN_DAYS } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -1507,7 +1507,13 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      the launch card quoted him: the first settled month runs at the middle of the wave, and the swing starts with the
      second month, once he has a month of his own to compare it to. */
   const firstSettledMonth = !biz.lastPL && !(Array.isArray(biz.history) && biz.history.length);
-  const wave = firstSettledMonth ? 1 : clamp(1 + (rand(S) - 0.5) * 2 * (biz.volatility ?? 0.25) + repeatEffect + staffQualityEffect + iqEdge, 0.5, 1.6);
+  /* v575 - THE WAVE IS THE STREET'S OWN SWING, AND IT IS A FIFTH AT MOST. It exists so a month is not a photocopy of the last
+     one: trade moves for reasons the owner cannot control, which is what makes a bad month a thing to read rather than a
+     thing to expect. It was 1 ± 0.25 of luck on top of ±0.2 from repeat customers, ±0.1 from staff skill and the owner's
+     financial sense, clamped as wide as 0.5 to 1.6 - so one month could halve and the next could double on the same shop,
+     which is not how a shop trades and makes every month unreadable. The whole swing now stays inside 0.8 to 1.2: a fifth
+     either way, which is what a real counter sees between a good month and a bad one. */
+  const wave = firstSettledMonth ? 1 : clamp(1 + (rand(S) - 0.5) * 2 * (biz.volatility ?? 0.25) + repeatEffect + staffQualityEffect + iqEdge, 0.8, 1.2);
 
   /* v557 - demand first, money second: the marketing and role money of the month is spent on getting people through the
      door, so it goes into the revenue base the chain reads before the items are priced. */
@@ -1573,7 +1579,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const isMoveMonth = Number(biz.premises?.moveMonthIdx ?? biz.moveMonthIdx) === shelfMonthKey;
   if (cat && settlesFromCatalog(biz.typeId) && !isMoveMonth) {
     try {
-      const q = shopRestockQuote(S, biz);
+      const q = shopRestockQuote(S, biz, undefined, cat.items);
       if (q.ok) {
         const own = shopOwnMoney(biz);
         let lines = q.lines.map(l => ({ ...l }));
@@ -1599,17 +1605,28 @@ export function computeBusinessMonth(S, biz, opts = {}) {
       }
     } catch (_) { stockOrder = null; }
   }
+  /* v575 - WHAT THE SHELF IS WORTH, AT WHAT IT COST, so the shop's money (cash plus stock) is one figure the closure rule and
+     the screen both read. It is a running balance, not a re-priced pile: what it paid for the stock it bought goes in, and
+     the goods it sold and the stock that spoiled come out at the same figures the month charges, so the shop's money moves
+     by exactly what the month kept and never by a piastre of rounding. Buying stock moves money from cash into stock and
+     changes this total by nothing. */
+  if (settlesFromCatalog(biz.typeId)) {
+    const before = Number.isFinite(Number(biz.shelfValueLocal)) && biz.shelfValueLocal !== null
+      ? Number(biz.shelfValueLocal)
+      : shelfValueLocal(S, biz);
+    biz.shelfValueLocal = Math.round(before + (stockOrder ? stockOrder.cost : 0) - (Number(cat && cat.cogs) || 0) - (Number(cat && cat.spoilage) || 0));
+  }
   /* v574 - WHEN THE SHELF STILL WILL NOT LAST THE WEEK, THE SHOP SAYS SO. The order above keeps thirty days on the shelf
      when the shop can pay for it; when its own money cannot, this is the line that tells him what is left and what it
      would cost to fix, before the month with nothing in it. A shop with money of its own never starves: it is the shop
      that has none left that runs dry, and then it dies of the losses that took its money, which is what the journal says. */
   if (settlesFromCatalog(biz.typeId)) {
-    const coverDays = shopShelfCoverDays(biz);
+    const coverDays = shopShelfCoverDays(biz, cat && cat.items);
     if (coverDays !== null && coverDays < SHOP_COVER_WARN_DAYS) {
       if (biz.shelfWarnMonthKey !== shelfMonthKey) {
         biz.shelfWarnMonthKey = shelfMonthKey;
         biz.shelfWarning = { days: Math.round(coverDays * 10) / 10, month: shelfMonthKey };
-        const q = shopRestockQuote(S, biz);
+        const q = shopRestockQuote(S, biz, undefined, cat && cat.items);
         recordJournal(S, `${biz.name}: the shelf has ${Math.round(coverDays)} day${Math.round(coverDays) === 1 ? '' : 's'} of trade left and the shop could not buy more out of its own money${q.ok ? ` (it needs ${formatMoney(q.cost, S.country)})` : ''}.`, 'money');
       }
     } else if (coverDays !== null) {

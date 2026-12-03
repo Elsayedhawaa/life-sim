@@ -377,7 +377,10 @@ export function businessEquity(biz) {
      and would close a company that had money in the bank as having nothing. Same source as the Cash row and the months
      line: accountBalance. */
   if (biz && !biz.tech && biz.construction && biz.construction.treasury) return Math.max(0, accountBalance(biz));
-  return Math.round((Number(biz?.capitalInvested) || 0) + (Number(biz?.retainedEarnings) || 0));
+  /* v575 - AND WHAT IS ON THE SHELF IS HIS TOO. The shop's money is its cash plus its stock at cost; a shop holding a month
+     of stock is worth that stock, and the closure rule has to read the same money the screen prints. */
+  const shelf = biz && !biz.tech && !(biz.construction && biz.construction.treasury) ? (Number(biz.shelfValueLocal) || 0) : 0;
+  return Math.round((Number(biz?.capitalInvested) || 0) + (Number(biz?.retainedEarnings) || 0) + shelf);
 }
 
 /* The cause, in plain words, from the state that is actually true.
