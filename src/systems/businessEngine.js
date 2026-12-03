@@ -59,11 +59,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    (businessPremises.js): a home business caps at level 2, a rented or
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
-<<<<<<< HEAD
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises } from './businessPremises.js';
-=======
-import { businessLevelCap, homeAllowedForType, ensurePremisesSize } from './businessPremises.js';
->>>>>>> ba95bce9 (v560 a shop catches the street by its frontage)
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -1604,7 +1600,6 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   migrateLegacyPrices(biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
-<<<<<<< HEAD
   seedShelfIfNeeded(S, biz, () => {
     /* the same month, priced on a copy with nothing on the shelf: the units it would sell tell the seed how big the
        shop's trade is now. The copy is thrown away. */

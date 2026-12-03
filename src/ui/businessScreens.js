@@ -18,7 +18,7 @@ import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
 import { businessCostLines } from '../systems/businessCostLines.js';
 import { benefitsCost } from '../systems/businessBenefits.js';
-import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises } from '../systems/businessPremises.js';
+import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFrontageM } from '../systems/businessPremises.js';
 import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
@@ -32,7 +32,7 @@ import { demandChain, districtDoorTable, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET 
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
-import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan, emptyShelfMonth } from '../systems/businessCatalog.js';
+import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures } from '../systems/businessCatalog.js';
 import { launchDistrictQuote, launchRotaCapacity } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { businessSector } from './businessVisuals.js';
@@ -580,7 +580,7 @@ function teamHtml(S, biz, pl) {
     : (mgrRow0 ? Math.round(Number(mgrRow0.wageLocal) || 0) : (biz.manager ? Math.round(Number(biz.manager.wage) || 0) : 0));
   const wages = payWages + payBenefits + payManager;
   const avgSkill = staff.length ? Math.round(staff.reduce((n, e) => n + (Number(e.skill) || 0), 0) / staff.length) : 0;
-  const roles = staffRolesForType(biz.typeId) || [];
+  const roles = staffRolesForType(biz) || [];
   const roster = staff.map(e => `<div class="bd-person">
       <span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')} · skill ${num(e.skill)} · ${num(e.hoursPerWeek || 40)} h</small></span>
       <span class="bd-person-pay">${money(S, e.wageLocal, country)}</span>
@@ -609,7 +609,13 @@ function teamHtml(S, biz, pl) {
     const tierBtns = takesTier
       ? ['junior', 'experienced', 'senior'].map(t => `<button class="bd-mini" data-action="biz-hire" data-biz="${esc(biz.id)}" data-role="${esc(role)}" data-tier="${t}">${t === 'junior' ? 'Jr' : t === 'senior' ? 'Sr' : 'Mid'}</button>`).join('')
       : `<button class="bd-mini" data-action="biz-hire" data-biz="${esc(biz.id)}" data-role="${esc(role)}">Hire</button>`;
-    return `<div class="bd-hire${takesTier ? '' : ' is-plain'}"><span>${esc(role)}</span><span class="bd-hire-wage">${money(S, base, country)}</span>${tierBtns}</div>`;
+    /* v560 - WHAT THE WAGE BUYS. The row said what a person costs and nothing about what they serve, so a chef who cannot
+       pay for himself read the same as one who can. Two figures from the month's own chain: the items one more head serves
+       in the rush, and the month the two leave behind. Zero and a minus is the honest answer for a shop whose door is
+       already the limit. */
+    const hf = hireFigures(biz, role, base);
+    const figs = hf ? `<span class="bd-hire-fig">Adds a month <strong>${hf.adds > 0 ? '+' : ''}${num(hf.adds)}</strong> items · Month <strong>${signed(S, hf.month, country)}</strong></span>` : '';
+    return `<div class="bd-hire${takesTier ? '' : ' is-plain'}"><span>${esc(role)}</span><span class="bd-hire-wage">${money(S, base, country)}</span>${figs}${tierBtns}</div>`;
   }).join('');
   /* THE MANAGER TILE IS THE MAN ON THE ROSTER. biz.manager.wage is a figure stored when he was hired and no month re-writes
      it, so it drifts from what he is paid today: 1,737 on the record against 940 on the roster row. Same rule as the payroll
@@ -917,6 +923,10 @@ function leaseCardHtml(S, biz, pl) {
 
 function placesHtml(S, biz, pl) {
   const country = biz.country || S.country;
+  /* v560 - THE FLOOR HE IS PAYING FOR. The door moves with the frontage a shop occupies and the rent moves with the
+     floor area, so both are figures on the screen that offers the move. */
+  const areaM2 = premisesAreaM2(biz);
+  const frontM = premisesFrontageM(biz);
   const branches = biz.isBranch ? [] : listBranches(S, biz);
   const home = biz.premises?.kind === 'home';
   const districts = districtsForCity(biz.city || S.city, country) || [];
@@ -928,9 +938,11 @@ function placesHtml(S, biz, pl) {
       ${tile('City', esc(biz.city || S.city || '—'))}
       ${tile('Branches', num(branches.length))}
     </div>
-    ${home ? `<div class="bd-note">Run from home: no rent, a house's passing trade.</div>` : ''}
-    ${home ? `<div class="bd-note">A home has no shopfront. Sign a lease to grow.</div>` : ''}
+
     ${leaseCardHtml(S, biz, pl)}
+    ${sectionHead('Floor')}
+    ${areaM2 ? row('Floor area', `${num(areaM2)} m²`) : ''}
+    ${frontM ? row('Frontage', `${frontM} m`) : ''}
     ${movePreviewHtml(S, biz)}
     ${home ? '' : `${sectionHead('District')}
     <div class="bd-picker">
@@ -1230,7 +1242,7 @@ function renderBranchArea(S, branch, area) {
     return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, pl.profit != null ? pl.profit : net.net, country), 'total')}${Number(net.tax) ? row('Tax', cost(S, net.tax, country)) : ''}${row('Kept', signed(S, net.net, country), 'total')}`;
   }
   if (area === 'team') return `${row('People', num(staff))}${row('Wages, last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
-  if (area === 'places') return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}`;
+  if (area === 'places') return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}`;
   if (area.startsWith('more')) return moreHtml(S, branch, area);
   const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
   return `<div class="bd-tiles">
