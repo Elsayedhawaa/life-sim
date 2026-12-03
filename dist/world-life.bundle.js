@@ -763,7 +763,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
       ${Ra("Takings",qe(e,t.revenue,l))}
       ${Ra("Costs",Pi(e,t.costs,l))}
       ${Ra("Tax",Pi(e,t.tax,l))}
-      ${Ra(n.losing?"Months left":"Kept",n.losing?n.months===null?"\u2014":da(n.months):qe(e,t.net,l),n.losing?n.months!==null&&n.months<=6?"neg":"":"pos")}
+      ${Ra(n.losing?"Money left":"Kept",n.losing?n.months===null?"\u2014":`${da(n.months)} month${n.months===1?"":"s"}`:qe(e,t.net,l),n.losing?n.months!==null&&n.months<=6?"neg":"":"pos")}
     </div>`:'<div class="bd-empty">The first month settles when this month ends</div>',y=r&&Array.isArray(r.items)&&r.items.length&&(Number(r.revenue)||0)===0,f=r&&Array.isArray(r.capacity)?r.capacity:[];return`
     ${u}
     ${cL(e,a)}
