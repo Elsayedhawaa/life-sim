@@ -18,7 +18,8 @@ import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
 import { businessCostLines } from '../systems/businessCostLines.js';
 import { benefitsCost } from '../systems/businessBenefits.js';
-import { businessLevelCap, districtsForCity, HOME_STAFF_CAP, listCommercialPremises } from '../systems/businessPremises.js';
+import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises } from '../systems/businessPremises.js';
+import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
@@ -741,16 +742,19 @@ function leaseCardHtml(S, biz, pl) {
   const city = biz.city || S.city;
   const ticket = shopTicketLocal(S, biz);
   if (!(ticket > 0)) return '';
-  const units = listCommercialPremises(S, city, country, biz.figuresCurrency || country, biz).filter(u => u.kind === 'rented');
+  const units = listCommercialPremises(S, city, country, biz.figuresCurrency || country, biz, biz.premises?.district || null).filter(u => u.kind === 'rented');
   if (!units.length) return '';
   /* the unit a shop his size takes is the smallest of HIS OWN trade's units: the list prices his trade's family first, and
      sorting by area alone picked the storage unit beside it */
   const unit = units[0];
   const rent = Math.round(Number(unit.monthlyRentLocal) || 0);
-  const settled = !!(pl && pl.staffWages != null);
+  /* v579 - THE PAYROLL IS THE ONE THE MONTH CHARGED. The desk read pl.staffWages, a field the settlement never writes, so it
+     always fell back to the roster's contract wages and printed a payroll the month does not pay: his shop's staff are
+     charged 2,681 on the formula while their contracts read 8,131. It reads the month's own wages and manager now. */
+  const settled = !!(pl && (pl.wages != null || pl.staffWages != null));
   const mgr = rosterManager(biz);
   const payroll = settled
-    ? Math.round(Number(pl.staffWages) || 0) + Math.round(Number(pl.benefits) || 0) + Math.round(Number(pl.manager) || 0)
+    ? Math.round((Number(pl.wages != null ? pl.wages : pl.staffWages) || 0)) + Math.round(Number(pl.benefits) || 0) + Math.round(Number(pl.manager) || 0)
     : (biz.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(biz) || 0) + (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
   /* Downtown Cairo is not on the card: its population is a daytime figure the model does not use, so its door is not one
      this shop can reach. Everything else in the city is shown, loss rows included. */
@@ -761,25 +765,44 @@ function leaseCardHtml(S, biz, pl) {
   /* the door line rounds the visits it prints, so this does too: two screens must not print 5.93 and 5.95 for one month */
   const perVisit = last ? Number(pl.revenue) / (Math.round(Number(pl.chain.visitsDay)) * 30.4) : 0;
   const itemsPerVisit = last ? (Array.isArray(pl.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0) / (Number(pl.chain.visitsDay) * 30.4) : 0;
-  const rows = districtDoorTable(S, { typeId: biz.typeId, city, country, ticketLocal: ticket, perVisitLocal: perVisit, itemsPerVisit })
-    .filter(r => r && r.district && !OFF.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
+  /* v579 - EVERY ROW IS A SETTLED MONTH ON A COPY OF THE WORLD. Takings, rent, payroll and net all come from the month
+     engine run with this shop at that address, so the number he chooses on is the number a month would pay. */
+  const rows = (districtsForCity(city, country) || [])
+    .filter(d => !OFF.includes(d))
+    .map(d => ({ district: d, quote: districtMonthQuote(S, biz, { unitId: unit.unitId, district: d }) }))
+    .filter(r => r.quote && (r.quote.revenue > 0 || r.quote.rent > 0))
+    .sort((a, b2) => b2.quote.net - a.quote.net);
   if (!rows.length) return '';
+  /* v579 - THE ROW CARRIES ITS OWN STREET'S RENT. Rent was one figure for every district, so the last column was the same
+     rent taken off four different takings and the best street was a free lunch. Each row is now priced at the rent that
+     street charges for this unit, printed beside the gain, so the trade he is making is visible on one line. */
+  /* v579 - THE LAST NUMBER IS THE MONTH'S NET, NOT A MARGIN. A row used to print takings less rent and payroll, which is not
+     what a settled month pays: the goods it sold and the bills it ran are missing, and his own shop's month pays 33,751 of
+     costs on 33,751 of takings. Each row is now his own settled month moved to that street: the takings change, the rent
+     changes, and the goods move with the takings at his own goods share, everything else held as his month had it. */
+  const revNow = settled ? Math.round(Number(pl.revenue) || 0) : 0;
+  const goodsShare = settled && revNow > 0 ? Math.max(0, Math.min(0.95, (Number(pl.goods) || 0) / revNow)) : 0;
+  const rentNow = settled ? Math.round(Number(pl.rent) || 0) : 0;
+  const netNow = settled ? Math.round(Number(pl.net) || 0) : 0;
   const line = rows.map(r => {
-    const takes = Math.round(Number(r.paidMonth) || 0);
-    const after = takes - rent - payroll;
-    return `<div class="bd-person"><span><strong>${esc(r.district)}</strong><small>rent ${money(S, rent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, payroll, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
+    const q = r.quote;
+    const takes = Math.round(q.revenue);
+    const rowRent = Math.round(q.rent);
+    const pay = Math.round(q.payroll);
+    const after = Math.round(q.net);
+    return `<div class="bd-person"><span><strong>${esc(r.district)}</strong><small>rent ${money(S, rowRent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, pay, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
   }).join('');
   /* v578 - THE SIZE LADDER IS A CHOICE, NOT A FOOTNOTE. The units table has three sizes for his trade and the card only ever
      offered the smallest, so 90 and 180 were real numbers with no control. One row per size: area, the level it lifts the
      business to, its rent, and a button that signs it. */
   const sizes = units.filter(u => u.family === unit.family);
   const sizeRows = sizes.length > 1 ? `${sectionHead('Pick a size')}
-    <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly and the district does not change it.</div>
+    <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly and the street moves it.</div>
     ${sizes.map(u => `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, u.monthlyRentLocal, country)} a month</small></span><button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button></div>`).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
-    <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent is the unit's, not the district's: the ${esc(unit.label)} is ${money(S, rent, country)} a month wherever in ${esc(city)} it stands.</div>
+    <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the rent, so the ${esc(unit.label)} costs ${money(S, rent, country)} on an average ${esc(city)} street.</div>
     ${line}
-    <div class="bd-note">The last column is a month after the rent and the payroll he already pays.</div>`;
+    <div class="bd-note">Each row is a month played out on a copy: takings, rent, wages, goods and bills, with this shop and this staff at that address. The last column is what that month pays him.</div>`;
 }
 
 function placesHtml(S, biz, pl) {

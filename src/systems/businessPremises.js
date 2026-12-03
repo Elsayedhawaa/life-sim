@@ -382,8 +382,30 @@ export function commercialRentPerSqm(S, city, countryId, use) {
   return null;
 }
 
-export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country, forBiz=null) {
+/* v579 - THE RENT IS THE STREET'S. The desk priced every Cairo district the same unit at 1,320 EGP while the takings it
+   printed ranged from 21,622 in Maadi to 172,584 in Nasr City: the best street cost what the worst street cost, so the
+   district choice was free and the printed gain was a fiction. Rent is now the city's sourced per-sqm rate for a street of
+   the city's MEDIAN passing trade, moved by the district's own share of it. The share is the district's census population
+   over the city's median district population, which is the same figure that sets the passing trade on every other screen,
+   so footfall and rent move together by construction and nothing is invented per district. */
+export function districtRentIndex(city, countryId, district) {
+  if (!district) return 1;
+  const own = Number(DISTRICT_CENSUS[district]?.pop) || 0;
+  const pops = Object.keys(DISTRICT_CENSUS)
+    .filter(d => cityForDistrict(d, countryId) === city)
+    .map(d => Number(DISTRICT_CENSUS[d]?.pop) || 0)
+    .filter(n => n > 0)
+    .sort((a, b) => a - b);
+  if (!own || !pops.length) return 1;
+  const mid = pops.length >> 1;
+  const median = pops.length % 2 ? pops[mid] : (pops[mid - 1] + pops[mid]) / 2;
+  if (!(median > 0)) return 1;
+  return own / median;
+}
+
+export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country, forBiz=null, district=null) {
   const city = cityId || S.city;
+  const streetIndex = districtRentIndex(city, countryId, district);
   /* v556 — the ladder, for this business's own trade, at this city's own rent. */
   const families = forBiz ? unitFamiliesFor(forBiz.typeId) : UNIT_FAMILIES.filter(f => f.id === 'shop');
   const units = [];
@@ -392,7 +414,8 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
     const fallback = { shop: 300 / 45, office: 450 / 60, industrial: 650 / 180 }[fam.use] || 300 / 45;
     for (const sz of fam.sizes) {
       const perSqm = rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year) * eraFactor(countryId, S.year));
-      const rentLocal = Math.max(1, Math.round(perSqm * sz.areaM2));
+      /* the unit's area at the city rate, moved by the street it stands on */
+      const rentLocal = Math.max(1, Math.round(perSqm * sz.areaM2 * streetIndex));
       /* The small step of each family keeps the old unit id, so a branch type, an acquisition and a saved premises
          that name comm_shop, comm_office, comm_workshop or comm_stall still resolve. */
       const LEGACY_ID = { 'shop:small': 'comm_shop', 'office:small': 'comm_office', 'yard:small': 'comm_workshop', 'stall:small': 'comm_stall' };
@@ -407,6 +430,8 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
         areaM2: sz.areaM2,
         levelCap: sz.levelCap,
         rentPerSqm: perSqm,
+        rentIndex: Math.round(streetIndex * 100) / 100,
+        rentDistrict: district || null,
         rentBasis: rate ? rate.source : 'a USD baseline for this unit kind, no per-sqm source for this city',
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
         valueLocal: Math.round(convertCurrency(rentLocal * 180, countryId, figuresCurrency, S.year)),
@@ -478,7 +503,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
 export function businessMovePreview(S, biz, unitId, districtPick = null) {
   if (!biz) return { ok: false, msg: 'No business to move.' };
   const book = biz.figuresCurrency || biz.country || S.country;
-  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, book, biz).find((u) => u.unitId === unitId);
+  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, book, biz, districtPick || (biz.premises && biz.premises.district) || null).find((u) => u.unitId === unitId);
   if (!unit) return { ok: false, msg: 'That unit is not available here.' };
   const cur = biz.premises || null;
   const curRent = cur && cur.kind === 'rented' ? Math.round(Number(cur.monthlyRentLocal) || 0) : 0;
@@ -515,7 +540,11 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
   const districtRows = (() => {
     let rows = [];
     try { rows = districtDoorTable(S, { typeId: biz.typeId, city: biz.city, country: biz.country || S.country, perVisitLocal: perVisit, itemsPerVisit }) || []; } catch (e) { rows = []; }
-    return rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0).map(r => ({ district: r.district, takings: Math.round(Number(r.paidMonth) || 0), visits: Math.round(Number(r.visitsDay) || 0), rent: newRent, payroll, after: Math.round(Number(r.paidMonth) || 0) - newRent - payroll }));
+    /* v579 - each row at its own street's rent, the same index the lease card uses */
+    return rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0).map(r => {
+      const rowRent = Math.round(newRent * districtRentIndex(biz.city || S.city, biz.country || S.country, r.district));
+      return { district: r.district, takings: Math.round(Number(r.paidMonth) || 0), visits: Math.round(Number(r.visitsDay) || 0), rent: rowRent, payroll, after: Math.round(Number(r.paidMonth) || 0) - rowRent - payroll };
+    });
   })();
   /* v572 - WHAT THE DOOR NEEDS ON THE SHELF. The preview can promise a district's takings while the shelf he carries is
      weeks of his old trade, and then the first month there sells out and the month reads far under the card. The two
@@ -575,7 +604,7 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     if (du.rented) return { ok: false, msg: 'That unit is let to a tenant. Letting it and trading from it are alternatives.' };
     if (du.kind !== 'shop') return { ok: false, msg: 'Only a shop floor can hold a shop.' };
   }
-  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country, biz).find((u) => u.unitId === unitId);
+  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country, biz, opts.district || (biz.premises && biz.premises.district) || null).find((u) => u.unitId === unitId);
   if (!unit) return { ok: false, msg: 'That unit is not available here.' };
   if (unit.city && biz.city && unit.city !== biz.city) {
     return { ok: false, msg: `That unit is in ${unit.city}. ${biz.name} trades in ${biz.city}. A business rents premises in its own city.` };
@@ -610,8 +639,13 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     monthlyRentLocal: unit.monthlyRentLocal,
     conditionPct: unit.conditionPct,
     valueLocal: unit.valueLocal,
-    rentedYear: S.year,
-    rentedMonth: S.month,
+    /* v579 - A MOVE DOES NOT MAKE A SHOP NEW. The opening ramp (half the settled trade in the first month, full after a
+       year) was restarted by every lease and every move, so a shop with years of custom moved onto a better street and
+       traded like a shop that opened last week: the premises desk quoted the move at its real trade and the settled month
+       then paid half of it. The ramp belongs to the shop's age, so it keeps the age it has: its own lease date, or the
+       month it was founded. A business renting its first unit still ramps from the start, as it should. */
+    rentedYear: Number(biz.premises && biz.premises.rentedYear) || Number(biz.foundedYear) || S.year,
+    rentedMonth: Number(biz.premises && biz.premises.rentedMonth) || Number(biz.foundedMonth) || S.month,
     lastDecayYear: S.year,
     leaseMonthsLeft: unit.kind === 'rented' ? 12 : null,
     lastReviewYear: null,
@@ -992,13 +1026,23 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
   }
   /* v557 - moving the shop to another district is a fit-out and a month without trade, not a dropdown. The fit-out
      costs one month's rent; the month is marked and the P&L takes the trade out of it once. */
-  const rent = Math.round(Number(biz.premises.monthlyRentLocal) || 0);
-  const fitOut = rent;
+  const oldRent = Math.round(Number(biz.premises.monthlyRentLocal) || 0);
+  /* v579 - THE STREET SETS THE RENT, SO THE MOVE REPRICES IT. A shop that moves from a cheap street to a busy one keeps the
+     unit and its area and pays the new street's rent from the month it lands, and the fit-out is one month of that rent. */
+  const repriced = biz.premises.kind === 'rented' && biz.premises.unitId
+    ? listCommercialPremises(S, biz.city, biz.country || S.country, biz.figuresCurrency || biz.country || S.country, biz, district).find(u => u.unitId === biz.premises.unitId)
+    : null;
+  const newRent = repriced ? Math.round(Number(repriced.monthlyRentLocal) || 0) : oldRent;
+  const fitOut = newRent;
   if (fitOut > 0 && (Number(S.money.cash) || 0) < fitOut) {
     return { ok: false, msg: `The fit-out at the new address costs ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)} (one month's rent), you have ${formatMoney(S.money.cash, S.country)}.` };
   }
   const fromDistrict = biz.premises.district || 'no district';
   biz.premises.district = district || null;
+  if (repriced && newRent > 0) {
+    biz.premises.monthlyRentLocal = repriced.monthlyRentLocal;
+    biz.premises.valueLocal = repriced.valueLocal;
+  }
   if (fitOut > 0) walletMove(S, -fitOut, `Fit-out, moving ${biz.name} to ${district}`, 'business');
   /* v572 - THE FITTED-OUT MONTH IS THE NEXT ONE. The flag was stamped with the month that had just settled, so the lost month
      never landed anywhere: the P&L for that month was already written. It is stamped on the month that will settle next,
@@ -1007,7 +1051,7 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
   biz.premises.moveMonthIdx = nextIdx;
   biz.premises.moveYear = Math.floor((nextIdx - 1) / 12);
   biz.premises.moveMonth = ((nextIdx - 1) % 12) + 1;
-  recordJournal(S, `${biz.name} moved from ${fromDistrict} to ${district}. Fit-out ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)}, and no trade until next month.`, 'business');
+  recordJournal(S, `${biz.name} moved from ${fromDistrict} to ${district}. Fit-out ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)}, and no trade until next month.` + (repriced && newRent !== oldRent ? ` Rent is now ${formatMoney(newRent, biz.figuresCurrency || biz.country || S.country)} a month, was ${formatMoney(oldRent, biz.figuresCurrency || biz.country || S.country)}.` : ''), 'business');
   return { ok: true, msg: `${biz.name} is now placed in ${district}. The fit-out cost ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)} and it takes no trade until next month.` };
 }
 

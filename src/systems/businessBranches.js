@@ -227,6 +227,12 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   if (parent.isBranch) {
     return { ok: false, msg: 'A branch cannot have its own branch. Open a new branch from the parent business, not from a branch.' };
   }
+  /* v579 - A CHAIN DOES NOT RUN OUT OF A HOUSE. A home address is not licensed commercial premises, so a branch opens off a
+     commercial address and not off a kitchen. The flagship signs a lease first, and branching opens with it. Branches that
+     already exist are untouched: this gates a NEW branch, never an old one. The line says what is missing and nothing else. */
+  if (parent.premises && String(parent.premises.kind || 'home') === 'home') {
+    return { ok: false, needsCommercialAddress: true, msg: `${parent.name} trades from a home address. A branch opens off commercial premises: sign a lease for ${parent.name} and the branch control opens.` };
+  }
   const countryId = parent.country || S.country;
   const knownCities = getCountry(countryId).cities || [];
   if (!cityId || !knownCities.includes(cityId)) {
@@ -493,7 +499,12 @@ export function renderBranchesHtml(S, biz) {
      through to openBranchOfType (wiring point for the coordinator).
      A franchise outlet costs you only the first month's rent — the
      franchisee funds the fit-out. */
-  const openBtns = knownCities.map(c => {
+  /* v579 - THE BRANCH BUTTONS ARE NOT OFFERED FROM A HOUSE. The engine refuses the branch (openBranchOfType); this is the
+     same rule on the screen, said once, naming what is missing and nothing else. */
+  const homeParent = !!(parent.premises && String(parent.premises.kind || 'home') === 'home');
+  const openBtns = homeParent
+    ? `<div class="muted" style="font-size:12px;">A branch opens off commercial premises. ${escHtml(parent.name)} trades from a home address: sign a lease for it and the branch buttons appear here.</div>`
+    : knownCities.map(c => {
     if (hasBranchInCity(S, c)) {
       return `<div class="muted" style="font-size:12px;margin-top:4px;">${escHtml(c)}, you already have a branch there (one branch per city).</div>`;
     }
