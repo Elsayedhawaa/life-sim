@@ -288,13 +288,15 @@ export function ensureOpsState(S, biz) {
   /* v556 — A PRICE LIST THAT READ 1 EGP A COFFEE IS REPAIRED ONCE. The old ticket made every stored price nonsense, so
      the first load after this rebuilds the list from the type's own ticket and stamps the version; after that the
      player's own prices stand. */
-  const reprice = Number(biz.pricesVersion) !== 2;
+  /* v557 - PIASTRES, NOT A BIGGER TICKET. In 1997 money a cafe's whole menu prices out at 1, 1 and 3 pounds, so every
+     item looked identical. The price list now keeps the piastres the ticket implies; the Products card prints them. */
+  const reprice = Number(biz.pricesVersion) !== 3;
   for(const it of cat.items){
     if(reprice || !biz.prices[it.id]||!(Number(biz.prices[it.id].standard)>0)){
-      const p=Math.max(1,Math.round(avg*it.frac));biz.prices[it.id]={price:p,standard:p};
+      const p=Math.max(0.01,Math.round(avg*it.frac*100)/100);biz.prices[it.id]={price:p,standard:p};
     }
   }
-  biz.pricesVersion = 2;
+  biz.pricesVersion = 3;
   if (!biz.supplier || typeof biz.supplier !== 'object') {
     biz.supplier = { ...opsSuppliersFor(biz)[1] }; /* reliable one by default */
   }

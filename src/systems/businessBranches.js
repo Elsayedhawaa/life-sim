@@ -146,6 +146,16 @@ export function hasBranchInCity(S, cityId) {
   return (S.career?.businesses || []).some(b => b && b.isBranch && b.city === cityId);
 }
 
+/* v557 - WHAT THE OPENING MONTH IS PRICED ON. A branch's first month is the parent's per-outlet takings, because there
+   is no city demand figure to price it from outside Egypt: the country data carries city names and nothing else. Rather
+   than invent a Manchester multiplier, the outlet says so in one line. */
+export function branchCityNote(S, parent, cityId) {
+  const countryId = parent?.country || S.country;
+  if (countryId === 'egy') return null;
+  const city = cityId || (parent?.city || '');
+  return `No city demand figure for ${city}, so this outlet opens on the parent's average.`;
+}
+
 export function branchSetupCost(S, biz, cityId) {
   return branchTypeSetupCost(S, biz, cityId, 'shop');
 }
@@ -315,6 +325,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     lastPL: null,
     isBranch: true,
     branchType: type.id,
+    openingNote: branchCityNote(S, parent, cityId) || undefined,
     parentBusinessId: parent.id,
     manager: null,
     acquiredVia: 'branch',
@@ -356,6 +367,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     const r = moveStaffToBranch(S, branch, staffId);
     if (r.ok) moved.push(r.employee.name);
   }
+  const cityNote = branch.openingNote || null;
   const hoursNote = branch.mode === 'full_time'
     ? 'You run the branch yourself full-time, about 40 hours a week.'
     : 'You run the branch yourself part-time, 18 hours a week. Or hire a manager for it (§2) and it runs without your hours.';
@@ -369,7 +381,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   recordJournal(S, `Opened a ${type.label.toLowerCase()} of ${parent.name} in ${cityId} for ${formatMoney(costing.setupCost, S.country)}${costing.fundedByFranchisee ? ', paid by the franchisee, not by you' : ''}${isNewCity ? ', a new city where you have no presence, so it costs more and starts with few repeat customers (30% come back)' : `, repeat customers start at ${Math.round(repeatRate * 100)}%`}. It has its own premises (${branch.premises?.label || 'run from home'}), ${branch.staff.length} employee${branch.staff.length === 1 ? '' : 's'}${moved.length ? ` (including ${moved.join(', ')} moved from the parent)` : ''} and its own monthly P&L.${typeNote} ${hoursNote}`, 'milestone');
   return {
     ok: true,
-    msg: `${type.label} of ${parent.name} open in ${cityId}, ${costing.fundedByFranchisee ? `franchisee-funded (fee ${formatMoney(franchiseFee, S.country)}, royalty ${formatMoney(monthlyRoyalty, S.country)}/month)` : `${formatMoney(costing.setupCost, S.country)} setup`}${isNewCity ? ' (new city: 1.5x setup, repeat customers 30%)' : `, repeat customers ${Math.round(repeatRate * 100)}%`}. It settles its own P&L every month.`,
+    msg: `${type.label} of ${parent.name} open in ${cityId}, ${costing.fundedByFranchisee ? `franchisee-funded (fee ${formatMoney(franchiseFee, S.country)}, royalty ${formatMoney(monthlyRoyalty, S.country)}/month)` : `${formatMoney(costing.setupCost, S.country)} setup`}${isNewCity ? ' (new city: 1.5x setup, repeat customers 30%)' : `, repeat customers ${Math.round(repeatRate * 100)}%`}. It settles its own P&L every month.${cityNote ? ' ' + cityNote : ''}`,
     branch,
     branchType: type.id,
     setupCost: costing.setupCost,
@@ -379,6 +391,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     firstMonthRent: firstRent,
     movedStaff: moved,
     hoursNote,
+    cityNote,
     fundedByFranchisee: costing.fundedByFranchisee,
     franchisee,
     franchiseFee,
