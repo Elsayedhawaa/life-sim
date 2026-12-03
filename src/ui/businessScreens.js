@@ -215,10 +215,24 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
     ${alerts.map(([label, target]) => target
       ? `<button class="bd-alert" data-action="biz-tab" data-area="${target}">${esc(label)}</button>`
       : `<div class="bd-alert">${esc(label)}</div>`).join('')}
+    ${unmanagedNote(biz, managed)}
     ${area === 'places' ? '' : movePreviewHtml(S, biz)}
     ${tabsHtml(biz, area)}
     <section class="bd-screen">${areaHtml}</section>
   </div>`;
+}
+
+/* WHY NOBODY RUNS IT. The engine already records the last quit (who, when, why) and writes it to the journal; the screen
+   said only "Nobody runs it", so a manager leaving looked like a person vanishing. This prints that record and nothing
+   else: no name and no date when the company never hired a manager, and the recorded reason, never a warning of its own. */
+function unmanagedNote(biz, managed) {
+  if (managed) return '';
+  const quit = biz.lastManagerQuit;
+  const box = 'font-size:12px;margin:-4px 2px 8px;';
+  if (!quit || !quit.name) return `<div style="${box}">Nobody has been hired as manager</div>`;
+  const when = `${monthShort(Number(quit.month) || 1)} ${Number(quit.year) || ''}`.trim();
+  const why = String(quit.reason || '').trim();
+  return `<div style="${box}">${esc(String(quit.name))} quit ${esc(when)}${why ? `: ${esc(why)}` : ''}</div>`;
 }
 
 const canLegallyEarn = S => { try { return canLegallyEarnSalary(S); } catch (_) { return true; } };
