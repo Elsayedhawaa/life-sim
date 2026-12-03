@@ -73,6 +73,7 @@ export function devBuyLinesHtml(S, market, size, floors, district) {
   const profit = revenue - x.cost;
   const marginPct = revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : x.marginPct;
   const landWho = q.offer && q.offer.cityFallback ? esc(q.offer.cityName) + "'s median" : 'the district price';
+  const saleWho = q.margin && q.margin.saleOwn === false && q.margin.saleCity ? esc(q.margin.saleCity) + "'s median" : null;
   const row = (label, value, total) => `<div class="dev-money-row${total ? ' dev-money-total' : ''}"><span>${label}</span><strong>${value}</strong></div>`;
   return `<div class="dev-money">
     ${row(`Plot, ${n(x.size)} m² at ${amt(x.landPerPlotSqm)} <span class="muted">(${landWho})</span>`, amt(x.land))}
@@ -80,7 +81,7 @@ export function devBuyLinesHtml(S, market, size, floors, district) {
     ${row(`Soft costs, ${x.softPct}% of the sale`, amt(x.soft))}
     ${row(`Finance, ${x.financeRatePct}% a year for ${x.financeMonths} months on the plot and ${x.financeBuildPct}% of the build`, amt(x.finance))}
     ${row('Total cost', amt(x.cost), true)}
-    ${row(`Sells for, ${n(x.sellable)} m² at ${amt(x.salePerSqm)}`, amt(revenue))}
+    ${row(`Sells for, ${n(x.sellable)} m² at ${amt(x.salePerSqm)}${saleWho ? ` <span class="muted">(${saleWho})</span>` : ''}`, amt(revenue))}
     ${row(`Margin, profit ${amt(profit)}`, marginPct + '%', true)}
   </div>`;
 }
@@ -456,7 +457,7 @@ export function renderDevelopSubtabHtml(S) {
       }).join('');
       return `<div style="margin-bottom:8px">
         <div class="prod-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} ${Number(p.floors) === 1 ? 'floor' : 'floors'} in ${esc(cityLabel(p.city || city))} · paid ${money(S, p.landCost)}</span>
+          <span>${esc(p.sizeSqm)} m², ${esc(p.floors)} ${Number(p.floors) === 1 ? 'floor' : 'floors'} in ${esc(p.district ? p.district + ', ' + cityLabel(p.city || city) : cityLabel(p.city || city))} · paid ${money(S, p.landCost)}</span>
           <button class="btn btn-sm ${builders.length ? '' : 'btn-primary'}" data-action="dev-start" data-id="${esc(p.id)}">Build with a contractor</button>
         </div>
         ${options}

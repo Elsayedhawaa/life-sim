@@ -78,17 +78,15 @@ export function developDistricts(S, city) {
      inside Greater Cairo are offered on the Cairo sheet's asking medians, labelled. Mansoura and Assiut are not in that
      market and stay empty. */
   const wantGC = inGreaterCairo(here);
-  const inCity = districtLandOffers('egy', S.year).filter(o => {
+  /* v551 — EVERY DISTRICT IN THE CITY STAYS ON THE LIST. A district with no land or flat price of its own is priced on
+     the city's median and its card says so; it is never taken out of the game, because a plot already bought there would
+     then have no district to show. Two districts that share the city's median read alike, and that is the smaller sin. */
+  return districtLandOffers('egy', S.year).filter(o => {
     if (o.premium) return false;
     const c = cityForDistrict(o.district, 'egy', S.year);
     if (c && cityId(c) === want) return true;
     return wantGC && (!c || inGreaterCairo(c));
   });
-  /* v551 — A DISTRICT WITH NOTHING OF ITS OWN IS NOT A CHOICE. Where the plot and the flats are both the city's median,
-     two districts print the same price, the same cost and the same margin, so the name on the dropdown is the only thing
-     that changes and the card reads as though that median were the district's. Those districts are not offered; the ones
-     that stay have a land row or a flat price of their own, and the card says which figures are the city's. */
-  return inCity.filter(o => !o.cityFallback || !(saleForDistrict(o.district, 'egy', S.year) || {}).cityFallback);
 }
 
 /* What the form describes for one district: the plot's price, the margin it gives, or the refusal in words. */
@@ -901,7 +899,10 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     floors: plot.floors, district: plot.district || market.district || null,
     name: buildKind === 'supermarket'
       ? `${plot.district || plot.city || 'City'} Supermarket`
-      : projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
+      /* v551 — A BUILD IS NAMED FOR ITS DISTRICT. This read market.district, which a city market does not carry, so every
+         block was named after the city and a Maamura plot became "Noor Gardens, Alexandria": the district vanished from
+         the build it was bought in. The plot's own district is the name. */
+      : projectName(S, plot.city, plot.district || market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
     mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
     unitTypeId: unitType.id, unitSizeSqm, buildKind: buildKind || null,
     buildArea, buildCostTotal: total, paidSoFar: upfront, cashOut: upfront, startYear: S.year || plot.era || 2026,
