@@ -12,6 +12,7 @@
    HOUSE RULES for every line on these screens (his standing instruction, /memory/knowledge/preferences/world-life-design.md):
    a figure or a control, never a paragraph; money with separators and no decimals; a label that is true of the state it
    names; one word means one thing; nothing that explains the model to the player. */
+import { convertCurrency } from '../data/economy.js';
 import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
@@ -59,7 +60,11 @@ import { renderCustomers } from '../systems/companyCustomers.js';
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const code = country => { try { return getCountry(country).currency; } catch (_) { return String(country || '').toUpperCase(); } };
 /* Money on a player screen: whole units, separators, the sign in front, and no decimals anywhere. */
-const money = (S, v, cur) => { const n = Math.round(Number(v) || 0); return `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}`; };
+/* v577 - A SHOP ABROAD PRINTS ITS OWN MONEY. A business keeps its books in its own country's currency, so its screens print
+   that currency; BOOK is set for the length of one business's render and every money() inside it follows, without a currency
+   argument on each call. The portfolio total is the exception: it is the household's money, so it converts. */
+let BOOK = null;
+const money = (S, v, cur) => { const n = Math.round(Number(v) || 0); return `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${code(cur || BOOK || S.country)}`; };
 const num = v => Math.round(Number(v) || 0).toLocaleString('en-US');
 /* ONE CONVENTION FOR COSTS, ON EVERY SCREEN. A cost is a positive figure and the profit is the subtraction; a saving is
    the only thing that carries a plus, and zero prints 0. The portfolio tiles used to print −13,443 while a business's own
@@ -133,11 +138,16 @@ function rowNote(m, rw) {
 export function renderBusinessesScreen(S, listed, totals) {
   const figures = (listed || []).filter(b => b && !b.dead).map(biz => ({ biz, m: monthOf(S, biz).net, rw: businessRunway(S, biz) }));
   const settled = figures.filter(f => f.m.hasPL);
+  /* The portfolio is the household's money: every row's figure is converted from that business's own book at the year's
+     rate before it is summed, and the rate is printed under the total so the conversion is not invisible. */
+  const bookOf = b => b.figuresCurrency || b.country || S.country;
+  const inHome = (b, v) => { const book = bookOf(b); return book === S.country ? (Number(v) || 0) : convertCurrency(Number(v) || 0, book, S.country, S.year); };
+  const foreignRates = [...new Set(figures.map(f => bookOf(f.biz)).filter(b => b !== S.country))];
   const sum = settled.reduce((t, f) => ({
-    rev: t.rev + (Number(f.m.revenue) || 0),
-    cost: t.cost + (Number(f.m.costs) || 0),
-    tax: t.tax + (Number(f.m.tax) || 0),
-    net: t.net + (Number(f.m.net) || 0)
+    rev: t.rev + inHome(f.biz, f.m.revenue),
+    cost: t.cost + inHome(f.biz, f.m.costs),
+    tax: t.tax + inHome(f.biz, f.m.tax),
+    net: t.net + inHome(f.biz, f.m.net)
   }), { rev: 0, cost: 0, tax: 0, net: 0 });
 
   const rows = figures.map(({ biz, m, rw }) => {
@@ -151,7 +161,7 @@ export function renderBusinessesScreen(S, listed, totals) {
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
     return `<button class="bd-biz${biz.isBranch ? ' is-branch' : ''}" ${open}>
       <span class="bd-biz-name">${esc(biz.name)}<small>${esc(meta)}</small></span>
-      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? signed(S, m.net) : '—'}</strong>${left ? `<small>${esc(left)}</small>` : ''}</span>
+      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? money(S, m.net, bookOf(biz)) : '—'}</strong>${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
 
@@ -168,6 +178,7 @@ export function renderBusinessesScreen(S, listed, totals) {
         ${tile('Costs', cost(S, sum.cost))}
         ${tile('Tax', cost(S, sum.tax))}
       </div>
+      ${foreignRates.length ? `<p class="muted">A business abroad keeps its own books. Its month is converted to ${code(S.country)} at ${foreignRates.map(c => `${convertCurrency(1, c, S.country, S.year).toFixed(4)} ${code(S.country)} to the ${code(c)}`).join(', ')} before it is counted here.</p>` : ''}
     </div>` : `<div class="bd-empty">No month settled yet</div>`;
 
   /* v576 - A WARNING HE HAS TO OPEN A BUSINESS TO FIND IS A WARNING HE MISSES, and then a business closes and it looks like it
@@ -193,6 +204,7 @@ export function renderBusinessesScreen(S, listed, totals) {
 /* ---------------------------------------------------------------- 2. one business */
 export function renderBusinessWorkspace(S, biz, area = 'overview') {
   if (!biz) return '';
+  BOOK = biz.figuresCurrency || biz.country || null;
   const { net, pl, hasPL } = monthOf(S, biz);
   const rw = businessRunway(S, biz);
   const managed = businessIsManaged(S, biz);

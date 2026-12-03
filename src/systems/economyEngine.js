@@ -1090,6 +1090,17 @@ export function settleHouseholdMonth(S) {
          zero P&L anyway; this only avoids noise in the settlement). */
       if (biz.dead) continue;
       if(biz.estateTrust){if(S.player.age<18)continue;delete biz.estateTrust;}
+      /* v577 - REPATRIATION IS WHERE THE RATE BITES. A business abroad keeps its books in its own money; what reaches this
+         household is that month's net converted at the year's rate. The rate and the conversion are printed on the line
+         where the money lands, so an exchange gain or loss is a visible number and not a silent adjustment. */
+      const bookCur = biz.figuresCurrency || biz.country || S.country;
+      const fxRate = bookCur === S.country ? 1 : convertCurrency(1, bookCur, S.country, S.year);
+      const toHome = v => bookCur === S.country ? v : Math.round(convertCurrency(v, bookCur, S.country, S.year));
+      const noteRepatriation = (amountBook) => {
+        if (bookCur === S.country || !amountBook) return;
+        const home = Math.round(convertCurrency(amountBook, bookCur, S.country, S.year));
+        recordJournal(S, `${biz.name} sent home ${formatMoney(home, S.country)}: ${formatMoney(amountBook, bookCur)} at ${fxRate.toFixed(4)} ${String(S.country).toUpperCase()} to the ${String(bookCur).toUpperCase()}.`, 'money');
+      };
       const pl = computeBusinessMonthFull(S, biz, { worldRevenueMult: wEff.businessRevenue });
       /* v493 — a construction company trades through its own account: revenue, wages, rent and tax settle into the
          company's cash, not the household's, so the same month is never charged to both books. A month the account
@@ -1102,7 +1113,8 @@ export function settleHouseholdMonth(S) {
         checkFundingAfterMonth(S, biz, pl);
       } else if (pl.net >= 0) {
         biz.monthsLosing = 0;
-        netDelta += pl.net;
+        netDelta += toHome(pl.net);
+        noteRepatriation(pl.net);
         const debtFirst=repayBusinessDebtFromMonth(S,biz,summary,netDelta,pl.net);netDelta=debtFirst.netDelta;pl.debtRepaid=debtFirst.repaid;
         const distributable=Math.max(0,pl.net-debtFirst.repaid);pl.distributable=distributable;const retained=Math.round(distributable*(biz.familyRetention||0));if(retained>0){biz.retainedCash=(biz.retainedCash||0)+retained;netDelta-=retained;summary.living+=retained;pl.familyRetained=retained;}
         const investorPct=biz.tech?.investorShare??biz.enterprise?.investorShare??null;pl.investorDistribution=investorPct==null?Math.round((pl.investorDistribution||0)*(distributable-retained)/Math.max(1,pl.net)):Math.round((distributable-retained)*investorPct/100);
@@ -1144,7 +1156,8 @@ export function settleHouseholdMonth(S) {
         const avail = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta + (pl.fundingUsed||0);
         if (avail >= shortfall) {
           /* Household covers the loss this month — the money really moves. */
-          netDelta += pl.net+(pl.fundingUsed||0);
+          netDelta += toHome(pl.net+(pl.fundingUsed||0));
+          noteRepatriation(pl.net+(pl.fundingUsed||0));
           if(pl.fundingUsed>0)addIncome(pl.fundingUsed,`Company reserve used, ${biz.name}`);
           addIncome(pl.revenue, `Business revenue: ${biz.name}`);
           summary.living += pl.costs;

@@ -492,7 +492,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      number the player reads and the number the wallet moved cannot drift apart. */
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
   pl.profit = pl.revenue - pl.costs;
-  const ti = computeBusinessTax(S, pl.profit);
+  /* v577 - TAX FOLLOWS THE COUNTRY THE SHOP TRADES IN, not the player's. This call site passed neither the country nor the
+     book, so a Manchester shop paid Egypt's brackets and its own month said so on the card. */
+  const ti = computeBusinessTax(S, pl.profit, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
   pl.tax = ti.tax;
   pl.taxLabel = ti.label;
   pl.net = pl.profit - pl.tax;
