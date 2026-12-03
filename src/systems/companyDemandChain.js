@@ -37,9 +37,10 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
 }
 
 /* Which of the five steps stopped the month. Named in words, never a multiplier. */
-export function chainLimit({ staffFactor = 1, serviceUnits = Infinity, wanted = 0, served = 0 } = {}) {
+export function chainLimit({ staffFactor = 1, rows = [] } = {}) {
   if (staffFactor <= 0) return 'staff';
-  if (wanted <= serviceUnits) return 'people';
-  if (served < serviceUnits * .98) return 'stock';
-  return 'service';
+  const lost = { staff: 0, stock: 0, people: 0 };
+  for (const r of rows) if (r && r.lost > 0) lost[r.bound || 'people'] += r.lost;
+  if (!lost.staff && !lost.stock) return 'people';
+  return lost.staff >= lost.stock ? 'service' : 'stock';
 }
