@@ -1055,7 +1055,7 @@ export function renderManagerSectionHtml(S, biz) {
     </div>`;
   const row = rosterManagerRow(biz);
   const whoLine = row
-    ? `<strong>${esc(row.name)}</strong> <span class="muted">Skill ${Math.round(Number(row.skill) || 0)} · wage ${formatMoney(Math.round(Number(row.wageLocal) || 0), countryId)}/mo · ${Math.round(Number(row.hoursPerWeek) || 0)} h a week</span>`
+    ? `<strong>${esc(row.name)}</strong> <span class="muted">Skill ${Math.round(Number(row.skill) || 0)} · wage ${formatMoney(Math.round(Number(row.wageLocal) || 0), countryId)}/mo${Number(row.hoursPerWeek) ? ` · ${Math.round(Number(row.hoursPerWeek))} h a week` : ''}</span>`
     : `<strong>${esc(mgr.name)}</strong> <span class="muted">Skill ${mgr.skill} · wage ${formatMoney(mgr.wage, countryId)}/mo · loyalty ${mgr.loyalty} · since ${mgr.hiredMonth}/${mgr.hiredYear}</span>`;
   /* v560 - THE POLICY AND THE SALARY ARE KEPT, NOT FILTERED. The desk's prose filter drops muted sentences of six words
      or more, so the brief and what it costs were being deleted before they reached the screen: the player could pick a

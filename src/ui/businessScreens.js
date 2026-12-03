@@ -460,10 +460,19 @@ function moneyHtml(S, biz, net, pl, hasPL) {
   /* v568 - A MONTH FROM BEFORE THE ITEM RECORD SAYS SO. It was settled by the old model, so its wage bill is not the roster's
      and its goods line does not exist; printing 2,681 of wages as "wages charged last month" beside a 5,426 payroll reads as
      the payroll changing its mind. The month keeps its takings, costs, tax and what it kept, and says what it is. */
-  const legacy = !Array.isArray(pl.items);
-  const lines = legacy
+  /* A MONTH ONLY PREDATES THE ITEM RECORD IF THE RECORD EXISTS. A tech company and a construction company never write
+     item lines at all, so every one of their months read "This month predates the item record", the month that just
+     settled included. The era is real only where some month of this business carries items; elsewhere the month simply
+     is not itemised and the cost rows are read from the month's own fields. */
+  const era = Array.isArray(pl.items) || (Array.isArray(biz.history) ? biz.history : []).some(h => Array.isArray(h.items));
+  const legacy = era && !Array.isArray(pl.items);
+  /* THE ROWS STILL ADD UP TO THE HEADER. A month from before the item record printed its note and then dropped every cost
+     line with it, so the ledger read Takings 33,751, Profit -1,984 and nothing between, while the tile above named 35,735
+     of costs that appeared nowhere on the screen. The note explains the wage bill; it is not a reason to hide the money.
+     The cost rows are read from the month's own fields, which a legacy month still carries. */
+  const lines = (legacy
     ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
-    : businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
+    : '') + businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
   const profit = Number(pl.profit != null ? pl.profit : net.net) || 0;
   const keep = Number(net.net) || 0;
   const history = (Array.isArray(biz.history) ? biz.history : []).slice(-6).reverse();
@@ -528,7 +537,10 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       const shelf = Number(biz.shelfValueLocal) || 0;
       const cash = Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0));
       const total = cash + shelf;
-      return row("The shop's money", money(S, total, country), total < 0 ? 'neg' : 'total', `${money(S, cash, country)} in cash, ${money(S, shelf, country)} on the shelf, and it moved by ${signed(S, keep, country)} this month`);
+      /* THE FIGURE PRINTS ONCE. The value cell already holds the total, and with nothing on the shelf the cash is the total,
+         so the line read "The shop's money 139,315 ... 139,315 in cash, 0 on the shelf". The parts are named only when
+         there is money on the shelf to separate from the cash. */
+      return row("The shop's money", money(S, total, country), total < 0 ? 'neg' : 'total', `${shelf > 0 ? `${money(S, cash, country)} in cash and ${money(S, shelf, country)} on the shelf, ` : ''}moved by ${signed(S, keep, country)} this month`);
     })()}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
     ${history.length ? sectionHead('Months') + history.map(h => row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '')).join('') : ''}
@@ -1593,9 +1605,11 @@ export function renderLaunchScreen(S, bp, uiState) {
         ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${preview && preview.monthUnits ? Math.round(preview.monthUnits) : 0}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
         : runBy === 'manager'
           ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
-          : `<em class="bd-why">${num(ev.ownerHoursFree)} h free</em>`;
+          /* The reason prints once. For a shop the price column already says "16 h free, not enough for it"; for a company
+             that column is not drawn, so the reason lands here instead of printing twice in the same row. */
+          : company ? `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>` : '';
       return `<div class="bd-way">
-        <span>${esc(runBy === 'manager' && mgrPick ? `A manager runs it · ${mgrPick.name}` : label)}</span>
+        <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo` : label)}</span>
         ${company ? '' : (canRun
           ? `<strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>`
           : `<em class="bd-why">${runBy === 'manager' ? 'No manager picked' : `${num(ev.ownerHoursFree)} h free, not enough for it`}</em>`)}
