@@ -3542,6 +3542,13 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
   })();
   const view = uiState.bizView || 'list';
   const area = uiState.bizTab || 'overview';
+  /* A BRANCH IS ONLY ON WHEN THE SCREEN SAYS SO. biz-tab moves the view to 'detail' and leaves bizCompany and bizBranch
+     alone, so the branch a player last opened outlives the visit: pressing a parent's tab afterwards would land back on
+     the branch. Opening a business fresh ('home') is not a branch visit, so the branch in flight is dropped there. */
+  const branchInFlight = (businesses || []).find(b => b && b.id === uiState.bizBranch && b.isBranch)
+    || (selectedBusiness ? listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch) : null);
+  if (view === 'home' && branchInFlight && uiState.bizCompany !== branchInFlight.id) uiState.bizBranch = null;
+  const branchRecord = uiState.bizBranch ? branchInFlight : null;
   const q = String(uiState.bizQuery || '').trim().toLowerCase();
   /* v554 — every venture is on the Start screen. The old list hid the twelve plain ventures (cafe, restaurant, retail,
      pharmacy, clinic, logistics, academy, software studio, agency, factory, construction, farm) in favour of the staged
@@ -3564,14 +3571,12 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
     body = `<div class="bd">${renderForSaleHtml(S)}</div>`;
   } else if (view === 'plan' && uiState.bizPlan) {
     body = renderLaunchScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' }, uiState);
-  } else if (view === 'branch') {
-    /* A BRANCH OPENS BY ITS OWN ID. It used to be looked up through its parent's branch list, and the click carried the
-       parent's id: a branch whose parent record was gone (sold, or a leftover id in an old save) fell through to the
-       portfolio, so three of his businesses did nothing when pressed. The branch record is the thing he pressed. */
-    const br = (businesses || []).find(b => b && b.id === uiState.bizBranch && b.isBranch)
-      || (selectedBusiness ? listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch) : null);
-    const parent = br ? (portfolioBusinesses.find(b => b.id === br.parentBusinessId) || null) : null;
-    body = br ? renderBranchScreen(S, parent, br, area) : renderBusinessesScreen(S, listedBusinesses);
+  } else if (view === 'branch' || (view === 'detail' && branchRecord)) {
+    /* A BRANCH OPENS BY ITS OWN ID, AND ITS TABS STAY ON THE BRANCH. The row carries the branch's own id; pressing a tab
+       inside it moves the view to 'detail' without touching which business is on, and the branch record is still the one
+       in uiState.bizBranch, so Money, Team and Places read the branch instead of falling back to its parent. */
+    const parent = branchRecord ? (portfolioBusinesses.find(b => b.id === branchRecord.parentBusinessId) || null) : null;
+    body = branchRecord ? renderBranchScreen(S, parent, branchRecord, area) : renderBusinessesScreen(S, listedBusinesses);
   } else if ((view === 'home' || view === 'detail') && selectedBusiness) {
     body = renderBusinessWorkspace(S, selectedBusiness, area);
   } else {
