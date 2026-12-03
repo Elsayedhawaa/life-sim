@@ -551,7 +551,11 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      figures, because it truly earns nothing until a market is opened. */
   const staged = bp.id === 'tech_founder' || bp.id.startsWith('enterprise_');
   const quoteFn = launchQuoteFnFor();
-  if (!staged && quoteFn && launchPreviewState.depth === 0 && result.ok) {
+  /* v554 — THE QUOTE DOES NOT DEPEND ON WHO IS ALLOWED TO SIGN FOR IT. This used to run only when the launch was
+     allowed, so a card refused for age, hours or residence fell back to the stored multiplier estimate and printed
+     94,331 of sales against 109,515 of costs for a business that settles at 10,664 against 6,948 the moment a family
+     member registers it. The month is a property of the business, not of the refusal, so it is quoted either way. */
+  if (!staged && quoteFn && launchPreviewState.depth === 0) {
     const qSelf = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1 });
     const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: 'part_time', months: 1 });
     if (qSelf && Number(qSelf.revenue) > 0) {
@@ -898,9 +902,15 @@ function launchQuoteFnFor() { return typeof globalThis.__wlLaunchQuote === 'func
 export function createBusiness(S, typeId, customName = '', opts = {}) {
   ensureExtendedState(S);
   migrateBusinesses(S);
-  if ((S.player?.age ?? 0) < 19) return { ok: false, msg: 'Must be an adult to register a company.' };
+  /* v554 — A PREVIEW IS NOT A FILING. The launch card quotes the month a business would settle by building it on a
+     throwaway copy of the save and running the real settlement; the eligibility refusals below (age, residence, hours,
+     a duplicate) are about whether THIS player may sign, and they made the quote return nothing, so the card fell back
+     to the stored estimate and printed 94,331 of sales against 109,515 of costs for a month that settles at 10,664
+     against 6,948. The real launch still refuses in the same words; only the quote is allowed through. */
+  const preview = opts.preview === true;
+  if (!preview && (S.player?.age ?? 0) < 19) return { ok: false, msg: 'Must be an adult to register a company.' };
   let frontedBy = null;
-  if (!canLegallyEarnSalary(S)) {
+  if (!preview && !canLegallyEarnSalary(S)) {
     const fronter = opts.frontedBy ? (S.people || {})[opts.frontedBy] : null;
     if (fronter && eligibleFronters(S).some(f => f.id === fronter.id)) {
       frontedBy = fronter;
@@ -915,7 +925,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const bp = findVentureRow(S, typeId);
   if (!bp) return { ok: false, msg: 'Invalid venture type.' };
   const ev = evaluateBusinessLaunch(S, bp);
-  if (!ev.ok) return { ok: false, msg: ev.locks.join(' ') };
+  if (!preview && !ev.ok) return { ok: false, msg: ev.locks.join(' ') };
 
   const mode = opts.mode === 'full_time' ? 'full_time' : 'part_time';
   const modeHours = mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS;
@@ -952,14 +962,14 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      on purpose — an employed player has too few free hours for
      full-time anyway, but the job is the real reason, so the job is
      what the refusal names. */
-  if (!managerOpt && mode === 'full_time' && S.career.employed && S.career.job) {
+  if (!preview && !managerOpt && mode === 'full_time' && S.career.employed && S.career.job) {
     const employer = S.career.job.employer || 'your employer';
     return { ok: false, msg: `Running this full-time yourself means leaving your job at ${employer}. Either hire a manager to run it for ~${formatMoney(ev.managerWageEstimateLocal, S.country)}/month and keep your job, or resign from ${employer} first and then launch.` };
   }
-  if (opts.runBy === 'manager' && !managerOpt) {
+  if (!preview && opts.runBy === 'manager' && !managerOpt) {
     return { ok: false, msg: 'This launch needs a manager to run it. Hire a manager from the shortlist first.' };
   }
-  if (opts.runBy === 'self' && !managerOpt) {
+  if (!preview && opts.runBy === 'self' && !managerOpt) {
     const free = managementCapacityInfo(S).ownerHoursFree;
     if (free < modeHours) {
       return { ok: false, msg: `You have ${free}h/week free, not enough to run this yourself (${modeHours}h/week ${mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it (managers for a business this size ask about ${formatMoney(ev.managerWageRangeLocal.low, S.country)}–${formatMoney(ev.managerWageRangeLocal.high, S.country)}/month), or free up hours first.` };
@@ -972,7 +982,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      the second business gets its own name. Branches do not count —
      they share their parent's typeId. */
   const liveSameType = (S.career.businesses || []).find(b => b && !b.isBranch && !b.dead && b.typeId === bp.id);
-  if (liveSameType && !opts.allowDuplicate) {
+  if (!preview && liveSameType && !opts.allowDuplicate) {
     return { ok: false, msg: `You already own a ${bp.label} (${liveSameType.name}, opened ${MONTH_NAMES[(liveSameType.foundedMonth || 1) - 1]} ${liveSameType.foundedYear}). Open a second one?`, duplicateOf: liveSameType.id, needsDuplicateConfirm: true };
   }
 
