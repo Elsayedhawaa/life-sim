@@ -969,7 +969,15 @@ if (typeof document !== 'undefined') {
         runBy,
         ...(manager ? { manager } : {}),
         ...(btn.dataset.allowDup === '1' ? { allowDuplicate: true } : {}),
-        ...(btn.dataset.frontedby ? { frontedBy: btn.dataset.frontedby } : {})
+        ...(btn.dataset.frontedby ? { frontedBy: btn.dataset.frontedby } : {}),
+        ...(btn.dataset.district ? {
+          district: btn.dataset.district,
+          unitId: btn.dataset.unit || null,
+          unitLabel: btn.dataset.unitLabel || '',
+          unitRent: Number(btn.dataset.unitRent) || 0,
+          rentUpfrontLocal: Number(btn.dataset.unitRent) || 0,
+          unitCondition: Number(btn.dataset.unitCond) || 90
+        } : {})
       }));
       return;
     }
@@ -1006,6 +1014,13 @@ if (typeof document !== 'undefined') {
 
     if (action === 'biz-launch-clear-manager') {
       uiState[`bizLaunchMgr_${btn.dataset.type}`] = null;
+      renderApp();
+      return;
+    }
+
+    /* v572 - the district he picks on the launch card. It prices the door on that card, and the shop opens in it. */
+    if (action === 'biz-launch-district') {
+      uiState[`bizLaunchDistrict_${btn.dataset.type}`] = btn.dataset.district || null;
       renderApp();
       return;
     }

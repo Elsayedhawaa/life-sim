@@ -31,6 +31,7 @@ import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan, emptyShelfMonth } from '../systems/businessCatalog.js';
+import { launchDistrictQuote } from '../systems/businessPremises.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
@@ -1244,10 +1245,29 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* v572 - THE FIRST STOCK IS ON THE BILL BEFORE HE COMMITS. A shop opens with a shelf bought out of the launch money; the
      card says how much and how many units, and "To open" is the capital plus the stock, so the figure he agrees to is the
      figure he pays. */
+  /* v572 - WHERE IT TRADES IS PART OF WHAT HE IS AGREEING TO. A shop launched with no district has no door, so the card
+     projected a loss until he paid to move it. The district he picks here prices the door from the same table the lease card
+     and the move preview read, the unit he would take sets the rent, and the roles the venture needs set the payroll. */
+  const launchDistrict = (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null;
+  const districtQuote = company ? { ok: false, rows: [] } : launchDistrictQuote(S, bp.id, launchDistrict, S.city);
   const stockPlan = openingStockPlan(S, bp.id);
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
-  const openTotal = openCost;
+  const firstRent = districtQuote.ok ? Math.round(Number(districtQuote.rent) || 0) : 0;
+  const firstStaff = districtQuote.ok && districtQuote.district ? Math.round(Number(districtQuote.payroll) || 0) : 0;
+  const openTotal = openCost + firstRent + firstStaff;
+  /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
+     month he is agreeing to on the same card. */
+  const districtRows = districtQuote.ok ? districtQuote.rows.map(r => `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
+      <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day</small></span>
+      <span class="bd-biz-fig"><strong class="${r.after < 0 ? 'neg' : 'pos'}">${signed(S, r.after, country)}</strong><small>a month</small></span>
+    </button>`).join('') : '';
+  const staffNote = firstStaff > 0
+    ? `<div class="bd-note">The staff it takes: ${money(S, firstStaff, country)} to hire them, one month's wage each, paid when it opens, included in what it costs to open.</div>`
+    : '';
+  const rentNote = firstRent > 0
+    ? `<div class="bd-note">First month's rent: ${money(S, firstRent, country)} for ${esc(districtQuote.unit.label)}, paid when it opens, included in what it costs to open.</div>`
+    : '';
   const stockNote = stockPlan.ok && stockCostUi > 0
     ? `<div class="bd-note">First stock: ${money(S, stockCostUi, country)} for ${num(stockPlan.units)} units, about six weeks of the trade it opens with. Bought at launch, included in what it costs to open.</div>`
     : '';
@@ -1272,6 +1292,12 @@ export function renderLaunchScreen(S, bp, uiState) {
   const showMgr = !!(uiState && uiState[`bizRunBy_${bp.id}`] === 'manager') && !mgrPick;
   /* Every cost on this screen is a positive figure and the profit is the subtraction: the player is reading a bill, and a
      bill with minus signs in front of every line is not how he would write it. */
+  /* the district's own door, priced exactly as the move preview prices it: takings less the rent and the payroll */
+  const districtMonth = districtQuote.ok && districtQuote.district ? `
+      ${row('Takings, an estimate', money(S, districtQuote.door, country), 'strong', `${num(districtQuote.visits)} visits a day`)}
+      ${row('Wages for the roles it takes', money(S, districtQuote.payroll, country), '', `${districtQuote.roles.length} roles`)}
+      ${row('Rent', money(S, districtQuote.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
+      ${row('A month after rent and wages', signed(S, districtQuote.after, country), districtQuote.after < 0 ? 'neg' : 'total')}` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
       ${row('Wages', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
@@ -1292,8 +1318,12 @@ export function renderLaunchScreen(S, bp, uiState) {
       <em>${esc(headMonth ? `${money(S, openTotal, country)} to open` : '')}</em>
     </div>`}
     ${stockNote}
-    ${company ? '' : `${sectionHead('The month')}
-    ${opens(headMonth)}`}
+    ${rentNote}
+    ${staffNote}
+    ${company ? '' : `${sectionHead('Where it trades')}
+    ${districtRows}
+    ${sectionHead('The month')}
+    ${districtQuote.ok && districtQuote.district ? districtMonth : opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
       <span class="bd-biz-name">${esc(b.name)}<small>${esc([b.city || '', b.isBranch ? 'Branch' : ''].filter(Boolean).join(' · '))}</small></span>
@@ -1309,7 +1339,7 @@ export function renderLaunchScreen(S, bp, uiState) {
          saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
          and the manager way opens the shortlist instead of a button the engine will refuse. */
       const act = canRun
-        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrPick ? ` data-mgr-name="${esc(mgrPick.name)}" data-mgr-skill="${Number(mgrPick.skill) || 50}" data-mgr-wage="${Number(mgrPick.wage) || 0}" data-mgr-loyalty="${Number(mgrPick.loyalty) || 60}" data-mgr-person="${esc(mgrPick.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
+        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrPick ? ` data-mgr-name="${esc(mgrPick.name)}" data-mgr-skill="${Number(mgrPick.skill) || 50}" data-mgr-wage="${Number(mgrPick.wage) || 0}" data-mgr-loyalty="${Number(mgrPick.loyalty) || 60}" data-mgr-person="${esc(mgrPick.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
         : runBy === 'manager'
           ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
           : `<em class="bd-why">${num(ev.ownerHoursFree)} h free</em>`;

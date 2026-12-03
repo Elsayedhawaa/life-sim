@@ -42,7 +42,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    fires the team through the one staff function, revenue uses W2's
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
-import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce } from './businessStaff.js';
+import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce, hireBusinessEmployee } from './businessStaff.js';
 import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
    gating can state the real constraint (your free hours vs a manager's
@@ -1048,8 +1048,15 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      commits, and refused here in plain words when the cash does not cover both. */
   const stockPlan = openingStockPlan(S, bp.id);
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
-  if (!preview && stockCost > 0 && (Number(S.money?.cash) || 0) < ev.capitalLocal + stockCost) {
-    return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital and ${formatMoney(stockCost, S.country)} of first stock, ${formatMoney(ev.capitalLocal + stockCost, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
+  /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
+  const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || 0));
+  /* The rota it takes to run at that door, hired at the opening: one month's wage each is what onboarding costs, so a
+     coffee roastery does not open with an empty payroll and a service limit on its first month. */
+  const launchRoles = !preview && opts.unitId ? [...new Set(staffRolesForType(bp.id) || [])].filter(r => r && r !== 'manager') : [];
+  const staffUpfront = launchRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, S.country, { typeId: bp.id, country: S.country, figuresCurrency: S.country })) || 0), 0);
+  const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
+  if (!preview && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
+    return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital${stockCost ? `, ${formatMoney(stockCost, S.country)} of first stock` : ''}${rentUpfront ? `, ${formatMoney(rentUpfront, S.country)} of first month's rent` : ''}${staffUpfront ? ` and ${formatMoney(staffUpfront, S.country)} to hire the staff it takes` : ''}, ${formatMoney(openBill, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
   }
   walletMove(S, -ev.capitalLocal, `Startup capital for ${name}`, 'business');
   const biz = normalizeBusiness(S, {
@@ -1115,6 +1122,22 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed.`, 'business');
   }
   S.career.businesses.push(biz);
+  /* v572 - A SHOP OPENED IN A UNIT OPENS THERE. The unit he picked on the launch card sets the premises and the rent, and
+     the first month's rent is paid at the launch. There is no fit-out month for a first opening: the card he agreed to
+     prices a month of trade at that door, so that is the month he gets. */
+  if (!preview && opts.unitId) {
+    const rent = rentUpfront;
+    biz.premises = {
+      district: opts.district || null, districtFromUnit: false, kind: 'rented', unitId: opts.unitId,
+      label: opts.unitLabel || 'Rented premises', monthlyRentLocal: rent,
+      conditionPct: Number(opts.unitCondition) || 90, valueLocal: 0,
+      rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
+      lastReviewYear: null, lastReviewMonth: null, pendingReview: null
+    };
+    if (rent > 0) walletMove(S, -rent, `First month's rent, ${biz.premises.label} for ${name}`, 'business');
+    for (const role of launchRoles) hireBusinessEmployee(S, biz, role, null);
+    recordJournal(S, `${biz.name} opened in ${biz.premises.label}${biz.premises.district ? `, ${biz.premises.district}` : ''}${rent > 0 ? `, ${formatMoney(rent, S.country)} a month` : ''}.`, 'business');
+  }
   /* v572 - the first stock, bought and paid for, so the shop can trade in its first month instead of opening empty */
   if (!preview && stockCost > 0 && stockPlan.units > 0) {
     walletMove(S, -stockCost, `Opening stock for ${name}`, 'business');

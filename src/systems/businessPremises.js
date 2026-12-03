@@ -38,6 +38,8 @@ import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
 import { doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
+import { shopTicketLocal } from './businessCatalog.js';
+import { staffRolesForType, roleWageLocal } from './businessStaff.js';
 
 /* --------------------------------------------------------------------------
    Business access — works with the v2.10 single-business shape AND the
@@ -861,6 +863,33 @@ export function districtChangePreview(S, biz, district) {
   const revThen = ceilThen > 0 ? Math.min(rev, ceilThen) : rev;
   const net = last ? Math.round(Number(last.net) || 0) : null;
   return { ok: true, from: cur, to: district || null, ceilNow, ceilThen, revNow, revThen, net, netThen: net === null ? null : net - (revNow - revThen) };
+}
+
+/* v572 - THE LAUNCH CARD PRICES A REAL DOOR. A shop launched with no district has no door, so the card projected a few
+   hundred pounds a month and a loss until he paid to move it: the game telling him not to play. The same table the lease
+   card and the move preview read prices the door here, the unit he would take sets the rent, and the roles the venture
+   needs set the payroll. One table, three screens, one arithmetic: takings less the rent and the payroll. */
+export function launchDistrictQuote(S, typeId, district = null, cityOverride = null) {
+  const city = cityOverride || S.city;
+  const country = S.country;
+  const bizLike = { typeId, city, country, figuresCurrency: country };
+  const ticket = shopTicketLocal(S, bizLike);
+  let rows = [];
+  try { rows = districtDoorTable(S, { typeId, city, country, ticketLocal: ticket }) || []; } catch (e) { rows = []; }
+  rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
+  const units = listCommercialPremises(S, city, country, country, bizLike).filter(u => u.kind === 'rented');
+  const unit = units[0] || null;
+  const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
+  /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
+  const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
+  const payroll = roles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, country, bizLike)) || 0), 0);
+  const priced = rows.map(r => ({ district: r.district, takings: Math.round(Number(r.paidMonth) || 0), visits: Math.round(Number(r.visitsDay) || 0), rent, payroll, after: Math.round(Number(r.paidMonth) || 0) - rent - payroll }));
+  const picked = district ? priced.find(r => r.district === district) || null : null;
+  return {
+    ok: priced.length > 0, rows: priced, unit, unitId: unit ? unit.unitId : null, rent, payroll, roles, ticket,
+    district: picked ? picked.district : null, door: picked ? picked.takings : 0, visits: picked ? picked.visits : 0,
+    after: picked ? picked.after : null
+  };
 }
 
 export function setBusinessDistrict(S, biz, district, opts = {}) {
