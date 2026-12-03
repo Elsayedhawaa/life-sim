@@ -107,7 +107,7 @@ export function chainLimit({ staffFactor = 1, rows = [] } = {}) {
    the same two functions the settled month uses: the chain above (people, passing trade, conversion, ticket) and the
    district's cafe room in shopDemand. Nothing here is a separate estimate: the row IS what that shop would sell there.
    A thin district is not refused, it is shown. */
-export function districtDoorTable(S, { typeId = 'cafe', city = null, country = null, ticketLocal = 0, perDay = false } = {}) {
+export function districtDoorTable(S, { typeId = 'cafe', city = null, country = null, ticketLocal = 0, perDay = false, perVisitLocal = 0, itemsPerVisit = 0 } = {}) {
   const y = Number(S?.year) || 2026;
   const c = country || S?.country || 'egy';
   const rows = [];
@@ -115,8 +115,17 @@ export function districtDoorTable(S, { typeId = 'cafe', city = null, country = n
     if (city && cityForDistrict(d, c) !== city) continue;
     const ch = demandChain(S, { typeId, country: c, city: city || null, premises: { kind: 'shop', district: d, city: city || null } });
     const money = shopDemand({ typeId, district: d, year: y, country: c });
-    const unitsDay = ch.visitsDay * ch.ticket;
-    const takingsMonth = Math.round(unitsDay * DAYS_PER_MONTH * Math.max(0, Number(ticketLocal) || 0));
+    /* v571 - WHAT A VISIT SPENDS, NOT WHAT AN ITEM COSTS. The row used to price the door at the chain's own base basket times
+       the shop's average item price, so a shop whose own decisions raised its basket and its prices read 4.20 a visit here
+       against 5.93 in its own settled month, and the same district appeared at two thirds of what the shop already takes.
+       A caller that knows the shop's real spend per visit passes it and the row is priced at that; the ticket route stays
+       for a caller that has no settled month to read. */
+    const pv = Math.max(0, Number(perVisitLocal) || 0);
+    const ipv = Math.max(0, Number(itemsPerVisit) || 0);
+    const unitsDay = ch.visitsDay * (pv > 0 && ipv > 0 ? ipv : ch.ticket);
+    const takingsMonth = pv > 0
+      ? Math.round(ch.visitsDay * DAYS_PER_MONTH * pv)
+      : Math.round(unitsDay * DAYS_PER_MONTH * Math.max(0, Number(ticketLocal) || 0));
     const ceilingMonth = money.ok ? Math.round(money.ceilingMonthly) : null;
     rows.push({
       district: d,

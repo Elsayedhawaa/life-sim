@@ -678,7 +678,13 @@ function leaseCardHtml(S, biz, pl) {
   /* Downtown Cairo is not on the card: its population is a daytime figure the model does not use, so its door is not one
      this shop can reach. Everything else in the city is shown, loss rows included. */
   const OFF = ['Downtown Cairo'];
-  const rows = districtDoorTable(S, { typeId: biz.typeId, city, country, ticketLocal: ticket })
+  /* his own shop's spend per visit, from the same month the door line reads: takings over visits, so the card and the door
+     line cannot disagree about what a visit is worth */
+  const last = pl && Array.isArray(pl.items) && pl.chain && Number(pl.chain.visitsDay) > 0 && Number(pl.revenue) > 0 ? pl : null;
+  /* the door line rounds the visits it prints, so this does too: two screens must not print 5.93 and 5.95 for one month */
+  const perVisit = last ? Number(pl.revenue) / (Math.round(Number(pl.chain.visitsDay)) * 30.4) : 0;
+  const itemsPerVisit = last ? (Array.isArray(pl.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0) / (Number(pl.chain.visitsDay) * 30.4) : 0;
+  const rows = districtDoorTable(S, { typeId: biz.typeId, city, country, ticketLocal: ticket, perVisitLocal: perVisit, itemsPerVisit })
     .filter(r => r && r.district && !OFF.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
   if (!rows.length) return '';
   const line = rows.map(r => {
@@ -687,7 +693,7 @@ function leaseCardHtml(S, biz, pl) {
     return `<div class="bd-person"><span><strong>${esc(r.district)}</strong><small>rent ${money(S, rent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, payroll, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
   }).join('');
   return `${sectionHead('What each district would take')}
-    <div class="bd-note">An estimate: the district's own passing trade at your ${money(S, ticket, country)} ticket. Rent is the unit's, not the district's: the ${esc(unit.label)} is ${money(S, rent, country)} a month wherever in ${esc(city)} it stands.</div>
+    <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent is the unit's, not the district's: the ${esc(unit.label)} is ${money(S, rent, country)} a month wherever in ${esc(city)} it stands.</div>
     ${line}
     <div class="bd-note">The last column is a month after the rent and the payroll he already pays.</div>`;
 }
