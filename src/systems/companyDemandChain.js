@@ -6,6 +6,7 @@
    never on a player screen. */
 import { DISTRICT_CENSUS, GROWTH } from '../data/supermarketDemand.js';
 import { cityForDistrict } from '../data/propertyMarket.js';
+import { shopDemand } from './shopDemand.js';
 
 export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 1 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
 export const CONVERSION = { base: 0.023, pricePower: 2, basis: 'ASSUMPTION: 2 in 100 of the people who pass come in, before price and quality move it. The old 10 in 100 made a three-person counter serve 320 drinks a day and left wages at 8 percent of takings, which no cafe does.' };
@@ -77,4 +78,38 @@ export function chainLimit({ staffFactor = 1, rows = [] } = {}) {
   for (const r of rows) if (r && r.lost > 0) lost[r.bound || 'people'] += r.lost;
   if (!lost.staff && !lost.stock) return 'people';
   return lost.staff >= lost.stock ? 'service' : 'stock';
+}
+
+/* v556 — WHAT EACH DOOR FEEDS, BEFORE HE PAYS RENT. One row per district of the city he is looking in, computed from
+   the same two functions the settled month uses: the chain above (people, passing trade, conversion, ticket) and the
+   district's cafe room in shopDemand. Nothing here is a separate estimate: the row IS what that shop would sell there.
+   A thin district is not refused, it is shown. */
+export function districtDoorTable(S, { typeId = 'cafe', city = null, country = null, ticketLocal = 0, perDay = false } = {}) {
+  const y = Number(S?.year) || 2026;
+  const c = country || S?.country || 'egy';
+  const rows = [];
+  for (const d of Object.keys(DISTRICT_CENSUS)) {
+    if (city && cityForDistrict(d, c) !== city) continue;
+    const ch = demandChain(S, { typeId, country: c, city: city || null, premises: { kind: 'shop', district: d, city: city || null } });
+    const money = shopDemand({ typeId, district: d, year: y, country: c });
+    const unitsDay = ch.visitsDay * ch.ticket;
+    const takingsMonth = Math.round(unitsDay * DAYS_PER_MONTH * Math.max(0, Number(ticketLocal) || 0));
+    const ceilingMonth = money.ok ? Math.round(money.ceilingMonthly) : null;
+    rows.push({
+      district: d,
+      pop: Math.round(ch.pop),
+      footfallDay: Math.round(ch.footfallDay),
+      visitsDay: Math.round(ch.visitsDay * 10) / 10,
+      unitsDay: Math.round(unitsDay * 10) / 10,
+      unitsMonth: Math.round(ch.unitsMonth),
+      takingsMonth,
+      ceilingMonth,
+      ceilingBinds: ceilingMonth !== null && takingsMonth > ceilingMonth,
+      paidMonth: ceilingMonth !== null ? Math.min(takingsMonth, ceilingMonth) : takingsMonth,
+      poolMonth: money.ok ? Math.round(money.poolMonthly) : null,
+      note: money.ok ? '' : (money.refusal || '')
+    });
+  }
+  rows.sort((a, b) => b.paidMonth - a.paidMonth);
+  return rows;
 }

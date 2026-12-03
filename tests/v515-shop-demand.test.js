@@ -31,6 +31,9 @@ const dAsk = setBusinessDistrict(s, biz, 'Smouha');
 assert.equal(dAsk.needsMoveConfirm, true);
 assert(setBusinessDistrict(s, biz, 'Smouha', { confirmedMove: true }).ok);
 assert.equal(biz.premises.district, 'Smouha');
+/* v557: a move costs a fit-out and the month it moves in trades nothing, so the settled month is the next one. */
+assert.equal(Math.round(month(s, biz).revenue), 0, 'the moving month trades nothing');
+s.month += 1;
 const placed = month(s, biz);
 assert(placed.districtCeiling && placed.districtCeiling.district === 'Smouha', 'ceiling record present');
 assert(placed.revenue > 0, 'never zero');
@@ -38,6 +41,7 @@ assert(placed.revenue <= placed.districtCeiling.ceiling * 1.02 + 1000 || !placed
 console.log('CAFE chain', plain.revenue, 'placed', placed.revenue, JSON.stringify(placed.districtCeiling));
 // a small district holds the shop to its ceiling, through the whole monthly pipeline
 assert(setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true }).ok);
+s.month += 1; /* v557: the moving month is lost */
 for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); delete biz.receivables; const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
 /* v554: a district ceiling caps what a district can spend; it is not a quota a shop must reach.
    Measured on this head: a cafe in Borg El Arab settles 14,276 / 14,065 / 13,929 / 13,797 / 13,619 / 13,490
@@ -60,11 +64,11 @@ const big = shopDemand({ typeId: 'cafe', district: 'Ameriya', year: 2026 });
 assert(small.ceilingMonthly < big.ceilingMonthly);
 // the renting keeps the district
 /* v532: a shop that has traded is moved only through the confirm panel, so the test confirms it the way the screen does */
-const firstAsk = rentBusinessPremises(s, biz, 'comm_office');
+const firstAsk = rentBusinessPremises(s, biz, 'unit_shop_medium');
 assert.equal(firstAsk.ok, false, 'a traded shop is not moved on one tap');
 assert.equal(firstAsk.needsMoveConfirm, true);
 assert(firstAsk.preview && firstAsk.preview.ok, 'the panel has numbers to show');
-assert(rentBusinessPremises(s, biz, 'comm_office', { confirmedMove: true }).ok);
+assert(rentBusinessPremises(s, biz, 'unit_shop_medium', { confirmedMove: true }).ok);
 assert.equal(biz.premises.district, 'Smouha');
 // the face
 const html = renderBusinessPremisesSection(s, biz);

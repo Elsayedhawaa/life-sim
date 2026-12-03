@@ -412,7 +412,7 @@ export function ventureLocalPricing(S, bp) {
 /* ventureLocalPricing, then the labour-share repricing for the types that have a published labour share. Launch and purchase both call this so a venture costs the same founded or bought. */
 export function ventureRepriced(S, bp) {
   const roles = bp && bp.id ? staffRolesForType(bp.id) : [];
-  const wageBill = roles.length > 0 ? roles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, S.country), 0) : 0;
+  const wageBill = roles.length > 0 ? roles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, S.country, { typeId: bp.id }), 0) : 0;
   return labourShareRepricing(bp, ventureLocalPricing(S, bp), wageBill);
 }
 
@@ -494,7 +494,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      seeds (micro businesses seed two floor staff, not three). */
   const starterCountEst = businessSizeTier(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country }) === 'micro' ? 2 : 3;
   const wageEstimateLocal = bp.id==='tech_founder'||bp.id.startsWith('enterprise_')?0:starterRoles.length > 0
-    ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, S.country), 0)
+    ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, S.country, { typeId: bp.id }), 0)
     : Math.round(midMonthly * 0.6) * starterCountEst;
   const rentEstimateLocal = Math.round(eraSalary(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year) * 0.8);
   const trueMonthlyCostLocal = costLocal + wageEstimateLocal + rentEstimateLocal;
@@ -779,6 +779,17 @@ export function migrateBusinesses(S) {
     }
   }
   S.career.businesses = S.career.businesses.map(b => normalizeBusiness(S, b)).filter(Boolean);
+  /* v557 - A ROW WHOSE PARENT IS GONE STILL OPENS. Two of his businesses point at a parent that was deleted, so a tap on
+     the row asked for a business that is not there and the app fell back to the list. The pointer is repaired on load:
+     the branch keeps its own record and the dead parent id is kept beside it for the record. */
+  const liveIds = new Set(S.career.businesses.map(b => b && b.id));
+  for (const b of S.career.businesses) {
+    if (b && b.parentBusinessId && !liveIds.has(b.parentBusinessId)) {
+      b.orphanedParentId = b.parentBusinessId;
+      b.parentBusinessId = null;
+      b.isBranch = true;
+    }
+  }
   syncBusinessMirror(S);
   return S;
 }
@@ -794,7 +805,13 @@ export function resolveBusiness(S, bizRef) {
   migrateBusinesses(S);
   if (!bizRef) return S.career.business || null;
   if (typeof bizRef === 'object') return bizRef;
-  return (S.career.businesses || []).find(b => b.id === bizRef) || null;
+  const direct = (S.career.businesses || []).find(b => b.id === bizRef);
+  if (direct) return direct;
+  /* v557 - an id that names a business which is gone resolves to the row that was its branch, so a click on that row
+     opens something real instead of dropping back to the list. */
+  const orphan = (S.career.businesses || []).find(b => b && b.parentBusinessId === bizRef);
+  if (orphan) { orphan.orphanedParentId = bizRef; orphan.parentBusinessId = null; return orphan; }
+  return null;
 }
 
 /* Workload: a full-time business takes ~40 hrs/week, part-time 18.
@@ -1294,13 +1311,22 @@ export function setBusinessMode(S, bizRef, mode, opts = {}) {
    bracket function; only its incomeTax line is taken (no social
    security on business profit). Labelled honestly.
    ------------------------------------------------------------------ */
-export function computeBusinessTax(S, profit) {
-  const cObj = getCountry(S.country);
+export function computeBusinessTax(S, profit, countryId = null, bookCurrency = null) {
+  /* v556 — TAX FOLLOWS THE BUSINESS'S OWN COUNTRY. It read S.country, the player's, so a Manchester shop paid Egypt's
+     brackets and its own line said so. The brackets, the label and the citizenship test all use the country the
+     business trades in. */
+  const cId = countryId || S.country;
+  const book = bookCurrency || cId;
+  const cObj = getCountry(cId);
   const p = Math.max(0, Math.round(profit || 0));
   if (p <= 0) return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit), no profit, no tax` };
-  const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
-  const pay = computeMonthlyNetPay(p, S.country, S.year, isCit);
-  const tax = Math.round(pay.incomeTax || 0);
+  const isCit = S.legal.citizenships.includes(cId) || (cId === S.country && S.legal.residency.kind === 'permanent_resident');
+  /* The P&L of a business abroad is kept in the owner's book currency, so the profit is converted into the trading
+     country's money before its brackets are applied, and the tax is converted back to the book the month is kept in. */
+  const inLocal = book === cId ? p : convertCurrency(p, book, cId, S.year);
+  const pay = computeMonthlyNetPay(inLocal, cId, S.year, isCit);
+  const taxLocal = Math.round(pay.incomeTax || 0);
+  const tax = book === cId ? taxLocal : Math.round(convertCurrency(taxLocal, cId, book, S.year));
   if (tax <= 0) {
     return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit), no income tax was due on this month's profit` };
   }

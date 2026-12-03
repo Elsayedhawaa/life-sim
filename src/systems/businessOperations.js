@@ -3,7 +3,7 @@ import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
 import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
 import{staffingRequirement}from './businessSafety.js';
 import{businessProfile}from './businessProfiles.js';
-import{hasCatalog,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,DRINK_IDS,PASTRY_IDS}from './businessCatalog.js';
+import{hasCatalog,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
 import{getVentureCatalog}from '../data/ventureCatalog.js';
 import{benefitsCost}from './businessBenefits.js';
 import{fulfillEmployeeRequest}from './businessPeople.js';
@@ -233,8 +233,16 @@ export function opsPricingBusiness(S, biz) {
   return biz;
 }
 export function opsAvgTicket(S, biz) {
-  const priced = opsPricingBusiness(S, biz);
-  return Math.max(1, Math.round((Number(priced?.monthlyRev) || 0) / opsMonthlyUnits(biz)));
+  /* v556 — A SHOP IS PRICED FROM WHAT IT SELLS, NOT FROM ITS REVENUE DIVIDED BY A FIXED UNIT COUNT. A roastery on 12,000
+     units a month against 42,266 of takings averaged 3.5 a cup, so its whole price list came out as 1 and 3. The ticket
+     now comes from the type's own price: its catalogue for a venture that has one, the company's own unit price for an
+     enterprise, and only then the old division. */
+  const priced = opsPricingBusiness(S, biz) || biz;
+  const own = shopTicketLocal(S, priced);
+  if (own > 0) return Math.max(1, Math.round(own));
+  const unit = Number(priced?.enterprise?.price) || 0;
+  if (unit > 0) return Math.max(1, Math.round(unit));
+  return Math.max(1, Math.round((Number(priced?.monthlyRev) || 0) / opsMonthlyUnits(priced)));
 }
 /* Cost of one unit of stock before the supplier's price: 45% of the
    average ticket (the goods cost less than they sell for). */
@@ -277,11 +285,16 @@ export function ensureOpsState(S, biz) {
   if (typeof biz.stockLevel !== 'number' || Number.isNaN(biz.stockLevel)) biz.stockLevel = cat.monthlyUnits;
   if (!biz.prices || typeof biz.prices !== 'object') biz.prices={};
   const avg=opsAvgTicket(S,biz);
+  /* v556 — A PRICE LIST THAT READ 1 EGP A COFFEE IS REPAIRED ONCE. The old ticket made every stored price nonsense, so
+     the first load after this rebuilds the list from the type's own ticket and stamps the version; after that the
+     player's own prices stand. */
+  const reprice = Number(biz.pricesVersion) !== 2;
   for(const it of cat.items){
-    if(!biz.prices[it.id]||!(Number(biz.prices[it.id].standard)>0)){
+    if(reprice || !biz.prices[it.id]||!(Number(biz.prices[it.id].standard)>0)){
       const p=Math.max(1,Math.round(avg*it.frac));biz.prices[it.id]={price:p,standard:p};
     }
   }
+  biz.pricesVersion = 2;
   if (!biz.supplier || typeof biz.supplier !== 'object') {
     biz.supplier = { ...opsSuppliersFor(biz)[1] }; /* reliable one by default */
   }

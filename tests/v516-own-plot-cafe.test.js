@@ -54,10 +54,12 @@ assert(c1.premises.conditionPct < 90);
 assert(repairBusinessPremises(s, c1).ok); assert.equal(u1.conditionPct, 100, 'repair fixes the unit');
 
 // leaving frees the unit: the shop moves out, then the unit can be let
-/* v532: a traded shop moves home only through the confirm panel, so the test confirms it the way the screen does */
+/* v557: a cafe has a shopfront and cannot run from home, so the move is refused in plain words. The unit frees
+   when the shop closes, which is the only way out of a lease a cafe has. */
 const homeAsk = setBusinessHomePremises(s, c1);
-assert.equal(homeAsk.needsMoveConfirm, true);
-assert(setBusinessHomePremises(s, c1, { confirmedMove: true }).ok);
+assert.equal(homeAsk.ok, false);
+assert.match(String(homeAsk.msg), /no shopfront/);
+closeBusiness(s, c1, 'test');
 assert.equal(unitHeldBy(s, u1), null);
 assert(rentUnit(s, u1.id).ok, 'free after the shop moves out');
 // closing frees it too

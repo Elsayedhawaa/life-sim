@@ -52,6 +52,7 @@ import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { sourcedWage } from '../data/supermarketWages.js';
+import { foodWage, FOOD_BIZ_TYPES } from '../data/foodWages.js';
 import { wageFactor } from '../data/economy.js';
 import { eraSalary, noticeAndSeveranceFor, convertCurrency } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
@@ -174,7 +175,14 @@ export function getBusinessTypeRow(typeId) {
 /* Roles a business of this type can hire: the V1 staffRoles where they
    exist, otherwise the sensible default list for the industry — plus
    the v2.17 completions, so no type hires only one or two roles. */
+/* v557: the roles a type actually hires. A roastery serves over a counter and roasts on site: it has no waiters.
+   Every other type keeps the role list its own profile gives it. */
+export const ROLE_SET_BY_TYPE = {
+  roastery_chain: ['chef', 'barista', 'cashier', 'driver', 'manager', 'cleaner', 'security'],
+};
 export function staffRolesForType(typeId) {
+  const fixed = ROLE_SET_BY_TYPE[typeId];
+  if (fixed) return [...fixed];
   const profile=typeId?.startsWith('enterprise_')?{roles:COMPANY_SECTORS[typeId.slice(11)]?.roles||[]}:businessProfile(typeId);
   let roles = null;
   const row = getBusinessTypeRow(typeId);
@@ -227,6 +235,11 @@ export function roleWageLocal(S, role, countryId, biz = null) {
      index as everything else; every other role keeps the calibrated factor below */
   const sw = biz && biz.typeId === 'supermarket' && (countryId || S.country) === 'egy' ? sourcedWage(role) : null;
   if (sw) return Math.round(sw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026));
+  /* v556 - A CAFE PAYS A CAFE WAGE. These roles were priced off the country's mid salary band, which put a barista on
+     0.65 of 35,891 = 23,329 and a chef on the full band at 35,890, two to four times what the Ministry of Labour
+     advertises for the same jobs in Cairo in the same month. A role with a dated posting is paid that posting. */
+  const fw = biz && (countryId || S.country) === 'egy' && (FOOD_BIZ_TYPES.includes(biz.typeId) || biz.enterprise?.sector === 'food') ? foodWage(role) : null;
+  if (fw) return Math.round(fw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026));
   const base = monthlyMidSalary(S, countryId);
   return Math.max(1, Math.round(base * roleWageFactor(role)));
 }
@@ -391,9 +404,12 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
     return { ok: false, msg: `This business hires: ${roles.join(', ')}.` };
   }
   /* A floor with a bigger rota than a small venture (the supermarket the player runs) carries its own cap. */
-  const staffCap = Number(biz.staffCap) > 0 ? Number(biz.staffCap) : MAX_STAFF_PER_BUSINESS;
+  const home = biz.premises && biz.premises.kind === 'home';
+  const staffCap = home ? 2 : (Number(biz.staffCap) > 0 ? Number(biz.staffCap) : MAX_STAFF_PER_BUSINESS);
   if (staff.length >= staffCap) {
-    return { ok: false, msg: `${biz.name} already has the maximum ${staffCap} employees.` };
+    return { ok: false, msg: home
+      ? `A home holds two people. ${biz.name} already has ${staff.length}. Sign a lease to hire anyone else.`
+      : `${biz.name} already has the maximum ${staffCap} employees.` };
   }
   const bookCountry=biz.figuresCurrency||biz.country||S.country;
   const tier=tierId&&biz.catalog?STAFF_TIERS[tierId]:null;if(tierId&&!tier)return{ok:false,msg:'Choose a listed experience tier for an item-catalog company.'};
