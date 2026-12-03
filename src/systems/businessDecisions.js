@@ -177,6 +177,10 @@ export const PRE_REVENUE_STARTUP_TYPES = ['software_startup', 'saas_ai_agency'];
    tech, but all three are shops — they get the retail set here, which
    is what the W2 audit assumed. */
 export const TYPE_OVERRIDES = {
+  /* v556 — A ROASTERY IS NOT A FRUIT STALL. Both sit in the food group, so a roastery was offered the fruit stall's
+     wholesale runs, price boards and bicycle delivery. It keeps the food decisions, whose own labels already read
+     signature roast, coffee reviewer, barista competition and wholesale supply, and loses the fruit ones. */
+  roastery_chain: { sectionLabel: 'Roastery', remove: ['fruit_morning_wholesale', 'fruit_seasonal', 'fruit_better_corner', 'fruit_spoilage', 'fruit_regulars_box', 'fruit_price_board', 'fruit_bicycle_delivery'] },
   fruit_stall: { sectionLabel: 'Fruit Stall', set: ['fruit_morning_wholesale', 'fruit_seasonal', 'fruit_better_corner', 'fruit_spoilage', 'fruit_regulars_box', 'fruit_price_board', 'fruit_bicycle_delivery', 'food_train_staff'] },
   bakery: { remove: ['food_invite_critic'] },
   /* tech_founder trades from day one (its venture row carries real

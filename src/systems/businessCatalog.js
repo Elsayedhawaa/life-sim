@@ -214,16 +214,19 @@ export function shopTicketLocal(S, bizOrTypeId) {
     const den = items.reduce((n, i) => n + w(i), 0);
     if (sum > 0 && den > 0) return Math.round(sum / den);
   }
-  const cat = typeId ? getVentureCatalog(typeId) : null;
+  /* A type with no catalogue of its own sells another venture's goods: a roastery sells the cafe's coffee. */
+  const ALIAS = { roastery_chain: 'cafe' };
+  const priceType = ALIAS[typeId] || typeId;
+  const cat = priceType ? getVentureCatalog(priceType) : null;
   if (!cat || !Array.isArray(cat.items) || !cat.items.length) return 0;
   const rows = cat.items.filter(i => Number(i.priceUsd2026) > 0);
   const den = rows.reduce((n, i) => n + Math.max(1, Number(i.baselineUnitsPerMonth) || 1), 0);
   if (!den) return 0;
   /* The same conversion the card prices its items with: shelf goods at the exchange rate, food and drink at the price
      level, everything else at the cost level. */
-  const localOf = usd => (typeId === 'retail' || typeId === 'retail_shop' || typeId === 'ecommerce')
+  const localOf = usd => (priceType === 'retail' || priceType === 'retail_shop' || priceType === 'ecommerce')
     ? convertCurrency(usd, 'usa', S.country, S.year)
-    : ((typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year));
+    : ((priceType === 'cafe' || priceType === 'restaurant' || priceType === 'bakery') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year));
   const sum = rows.reduce((n, i) => n + localOf(i.priceUsd2026) * Math.max(1, Number(i.baselineUnitsPerMonth) || 1), 0);
   return Math.round(sum / den);
 }
