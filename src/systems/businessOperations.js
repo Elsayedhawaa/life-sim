@@ -987,6 +987,12 @@ export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
 export function renderMarketingSectionHtml(S, biz, extras = {}) {
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
+  /* v578 - A SPEND THAT CANNOT MOVE ANYTHING IS NOT OFFERED AS IF IT WOULD. A shop's takings come from its door: the people
+     who pass, the share who buy, and the ticket. A home door converts at the top of the range already, so marketing there
+     buys no trade and, because the brand only moves with profit, no brand either. The button says so and is disabled rather
+     than taking his money for nothing. */
+  const doorConv = Number(biz.lastPL?.chain?.conversion) || 0;
+  const doorFull = biz.premises?.kind === 'home' || doorConv >= 0.295;
   const rows = OPS_MARKETING_CHANNELS.map(ch => {
     const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
     const n = Number(biz.opsMarketing.counts[ch.id] || 0);
@@ -1000,7 +1006,9 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
         <strong>${escHtml(ch.label)}</strong><span class="muted">${escHtml(ch.blurb)}</span>
       </div>
       <div style="display:flex;gap:6px;margin-top:4px;align-items:baseline;flex-wrap:wrap;">
-        ${afford
+        ${doorFull
+          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The door is already full', biz.premises?.kind === 'home' ? 'A shop run from home takes all the trade a house door can. Sign a lease on Places and the spend has somewhere to go.' : 'This shop converts every visitor its street brings. A bigger unit or a busier district is what lifts it.')}`
+          : afford
           ? `<button class="btn btn-sm" data-action="biz-ops-market" data-biz="${escHtml(biz.id)}" data-channel="${escHtml(ch.id)}">Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} revenue next month</button>`
           : `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} revenue next month</button> ${lockReason('Not enough cash', `Need ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)}`)}`}
         ${dimNote ? `<span class="muted" style="font-size:12px;">${escHtml(dimNote)}</span>` : ''}

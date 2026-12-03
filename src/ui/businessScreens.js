@@ -769,7 +769,14 @@ function leaseCardHtml(S, biz, pl) {
     const after = takes - rent - payroll;
     return `<div class="bd-person"><span><strong>${esc(r.district)}</strong><small>rent ${money(S, rent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, payroll, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
   }).join('');
-  return `${sectionHead('What each district would take')}
+  /* v578 - THE SIZE LADDER IS A CHOICE, NOT A FOOTNOTE. The units table has three sizes for his trade and the card only ever
+     offered the smallest, so 90 and 180 were real numbers with no control. One row per size: area, the level it lifts the
+     business to, its rent, and a button that signs it. */
+  const sizes = units.filter(u => u.family === unit.family);
+  const sizeRows = sizes.length > 1 ? `${sectionHead('Pick a size')}
+    <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly and the district does not change it.</div>
+    ${sizes.map(u => `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, u.monthlyRentLocal, country)} a month</small></span><button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button></div>`).join('')}` : '';
+  return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent is the unit's, not the district's: the ${esc(unit.label)} is ${money(S, rent, country)} a month wherever in ${esc(city)} it stands.</div>
     ${line}
     <div class="bd-note">The last column is a month after the rent and the payroll he already pays.</div>`;
@@ -815,7 +822,7 @@ function growthHtml(S, biz, net, cap) {
     </div>
     ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling from home. A shopfront lifts it.</div>` : ''}
     ${sectionHead('Grow it')}
-    ${row('Add a branch', branches.length ? 'open' : 'not yet', '', '')}
+    <button class="bd-link" data-action="biz-tab" data-area="more-premises">Add a branch: rent another unit</button>
     <button class="bd-link" data-action="biz-tab" data-area="more-brand">Brand and marketing</button>
     <button class="bd-link" data-action="biz-tab" data-area="more-decisions">Company decisions</button>`;
 }
