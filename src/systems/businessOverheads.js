@@ -10,7 +10,7 @@
      insurance and accounting - a fixed monthly bill that steps with the size of the business
    Every rate is an ASSUMPTION with nothing measured behind it, stated here and in the line's own basis, and never
    printed as a rate on a player screen. */
-import { eraSalary } from '../data/economy.js';
+import { eraSalary, convertCurrency } from '../data/economy.js';
 import { getCountry } from '../data/countries.js';
 
 export const OVERHEAD = {
@@ -67,19 +67,31 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
   const condMult = cond >= 80 ? 1 : cond >= 60 ? 1.25 : cond >= 40 ? 1.6 : 2;
   /* The utilities rate is stated in 2026 money and lifted to the year by the same salary index the rest of the
      economy uses, so it does not drift away from what power costs that year. */
+  /* v560 - A CONSTANT IS PRICED WHERE IT WAS MEASURED, THEN CONVERTED. Every rate and base below is stated in the money it
+     was measured in - the tariff and the insurance base in 2026 EGP - and this bill is for the business's own country and
+     paid in the business's own book. Before this, the tariff and the insurance base were charged as plain numbers in
+     whatever currency the shop used, so a Manchester shop paid Egypt's pounds as if they were sterling: 1,761 a month of
+     power and 440 of insurance, each about five times what the same shop pays in sterling. Nothing here is charged in a
+     currency other than the one the business keeps its books in. */
+  const country = biz?.country || S.country;
+  const book = biz?.figuresCurrency || country;
+  const inBook = v => Math.round(convertCurrency(Number(v) || 0, country, book, S.year));
   const yearIndex = (() => {
     try {
-      const mid = getCountry(S.country).annualSalaryTiers2026.mid / 12;
-      const now = eraSalary(mid, S.country, S.year);
+      const mid = getCountry(country).annualSalaryTiers2026.mid / 12;
+      const now = eraSalary(mid, country, S.year);
       return mid > 0 ? Math.max(0.2, Math.min(6, now / mid)) : 1;
     } catch (e) { return 1; }
   })();
-  const utilities = Math.round(size.area * size.hours * (size.kwh ?? OVERHEAD.utilitiesPerSqmHour.rate) * OVERHEAD.commercialTariffPerKwh.rate * yearIndex);
+  /* the tariff is EGP a kWh in 2026 money: lift it to the year in Egypt, then price it in this country's money */
+  const tariffLocal = convertCurrency(OVERHEAD.commercialTariffPerKwh.rate * yearIndex, 'egy', country, S.year);
+  const utilities = inBook(size.area * size.hours * (size.kwh ?? OVERHEAD.utilitiesPerSqmHour.rate) * tariffLocal);
   const premisesCost = Math.max(0, Math.round(Number(biz?.premises?.monthlyRentLocal) || 0));
-  /* A shop that owns nothing still repairs something: the floor of the bill is the home-sized premises cost. */
-  const repairBase = Math.max(premisesCost, Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid / 12, S.country, S.year) * 0.12));
-  const repairs = Math.round(repairBase * OVERHEAD.repairsShareOfPremises.rate * condMult);
-  const insurance = Math.round(OVERHEAD.insuranceBase.egp2026 * (OVERHEAD.insuranceByBand[size.band] ?? 1) * yearIndex);
+  /* A shop that owns nothing still repairs something: the floor of the bill is a twelfth of the country's own salary. */
+  const repairBase = Math.max(premisesCost, Math.round(eraSalary(getCountry(country).annualSalaryTiers2026.mid / 12, country, S.year) * 0.12));
+  const repairs = inBook(repairBase * OVERHEAD.repairsShareOfPremises.rate * condMult);
+  /* the insurance base is 2026 EGP a month: to the year in Egypt, then into this country's money */
+  const insurance = inBook(convertCurrency(OVERHEAD.insuranceBase.egp2026 * yearIndex, 'egy', country, S.year) * (OVERHEAD.insuranceByBand[size.band] ?? 1));
   const rows = [
     ['cardFees', Math.round(rev * OVERHEAD.cardFees.rate)],
     ['utilities', utilities],
