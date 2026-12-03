@@ -34,6 +34,16 @@ export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 12, basis: 
    against 54,000 of rent, wages and bills and no staff plan could save it. The fallback is now the median population of
    the city's own census districts, so a shop on a street in Alexandria trades like the middle of Alexandria. Home keeps
    its 60,000 and its three in ten. */
+/* v560 - THE UK CITIES TRADE ON THEIR OWN WARDS, NOT ON A PLACEHOLDER. The district table is Egypt's, so a Manchester or
+   Edinburgh shopfront fell through to the 60,000 placeholder and its door was never a real door. Each city now carries the
+   ward it trades from, at the 1991 census, and the ward is multiplied by the stated pull of a district centre. The pull is
+   an assumption, not a measurement: a district centre draws from the wards around it, not from one street's residents. */
+export const UK_CITY_WARD = {
+  manchester: { pop: 12918, ward: 'Chorlton', census: 1991, source: 'Nomis NM_35_1, ward 02BNFN (Chorlton), 1991 census.' },
+  edinburgh: { pop: 6146, ward: 'Broughton', census: 1991, source: 'Broughton ward, 1991 census, second-hand: labelled Broughton, never Morningside.' }
+};
+export const DISTRICT_PULL = { times: 3, basis: 'ASSUMPTION: a district centre draws about three wards of people around it, so a ward population is multiplied by 3 to stand for the district.' };
+
 export function cityMedianDistrictPop(city, country = 'egy') {
   /* v560 - A CITY WITH NO NAME IS STILL A CITY IN SOME COUNTRY. Without the country filter this returned the median of
      every district in the table whatever country was asked for, so a shop in Manchester or Edinburgh traded on the
@@ -63,6 +73,9 @@ export function chainPopulation(S, b) {
       const growth = populationFactor(S.year);
       return { pop: median * growth, district: null, sourced: true, basis: 'median district of the city' };
     }
+    /* a UK city prices its door off its own ward, times the district's pull; the ward is not grown by Egypt's census series */
+    const uk = UK_CITY_WARD[String(b.city || b.premises?.city || '').toLowerCase().trim()];
+    if (uk) return { pop: uk.pop * DISTRICT_PULL.times, district: uk.ward, sourced: true, basis: `${uk.census} census ward ${uk.ward}, times ${DISTRICT_PULL.times} for the district centre` };
     /* v560 - NO CENSUS FOR THIS COUNTRY. The district table is Egypt's; a shopfront in a country it does not cover used
        to trade on an Egyptian median. It now says so: a named assumption, not a borrowed census. */
     return { pop: CITY_FALLBACK.pop, district: null, sourced: false, basis: CITY_FALLBACK.basis };
