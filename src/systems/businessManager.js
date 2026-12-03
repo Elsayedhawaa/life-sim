@@ -935,6 +935,17 @@ export function tickManagerMonth(S, biz) {
 /* ------------------------------------------------------------------ *
    Render — the coordinator drops this into views.js (Ventures card).
    ------------------------------------------------------------------ */
+/* WHO RUNS IT IS THE MAN ON THE ROSTER. A roster row holding the manager role is the person the business employs and pays
+   today; biz.manager is the record the engine reads and the figure an older month really charged. The desk names the roster
+   manager when there is one, with the facts the roster keeps, and falls back to the record when nobody on the roster holds
+   the role. Policy, asks and the shortlist are untouched: only the man's name and his own figures change. */
+function rosterManagerRow(biz) {
+  const staff = Array.isArray(biz?.staff) ? biz.staff : [];
+  return staff.find(e => String(e.role || '').toLowerCase() === 'manager')
+    || (biz?.manager && biz.manager.personId ? staff.find(e => e.personId && e.personId === biz.manager.personId) : null)
+    || null;
+}
+
 export function renderManagerSectionHtml(S, biz) {
   if (!biz) return '';
   normalizeManagerState(S, biz);
@@ -1012,8 +1023,12 @@ export function renderManagerSectionHtml(S, biz) {
       <div class="muted" style="font-size:12px;margin-top:4px;">${esc(inv.text)}</div>
       <button class="btn btn-sm" data-action="biz-investigate" data-biz="${esc(biz.id)}">Investigate (${formatMoney(inv.cost, countryId)})</button>
     </div>`;
+  const row = rosterManagerRow(biz);
+  const whoLine = row
+    ? `<strong>${esc(row.name)}</strong> <span class="muted">Skill ${Math.round(Number(row.skill) || 0)} · wage ${formatMoney(Math.round(Number(row.wageLocal) || 0), countryId)}/mo · ${Math.round(Number(row.hoursPerWeek) || 0)} h a week</span>`
+    : `<strong>${esc(mgr.name)}</strong> <span class="muted">Skill ${mgr.skill} · wage ${formatMoney(mgr.wage, countryId)}/mo · loyalty ${mgr.loyalty} · since ${mgr.hiredMonth}/${mgr.hiredYear}</span>`;
   return `<div class="biz-manager-section" style="margin-top:10px;">${head}
-    <div><strong>${esc(mgr.name)}</strong> <span class="muted">Skill ${mgr.skill} · wage ${formatMoney(mgr.wage, countryId)}/mo · loyalty ${mgr.loyalty} · since ${mgr.hiredMonth}/${mgr.hiredYear}</span></div>
+    <div>${whoLine}</div>
     <div class="muted" style="font-size:12px;">${fx.notes.map(n => esc(n)).join('<br>')}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"><span class="muted">Brief:</span> ${policyBtns}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
