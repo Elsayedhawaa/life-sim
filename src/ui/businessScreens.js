@@ -313,7 +313,7 @@ function teamHtml(S, biz, pl) {
   return `
     <div class="bd-tiles">
       ${tile('People', num(staff.length))}
-      ${tile('Payroll now', money(S, wages, country))}
+      ${tile('Payroll on the roster', money(S, wages, country))}
       ${tile('Manager', biz.manager ? money(S, biz.manager.wage, country) : '—')}
       ${tile('Skill', num(avgSkill))}
     </div>
@@ -419,6 +419,21 @@ function markContent(html, isContent) {
   return root.innerHTML;
 }
 
+/* A DOOR THAT CANNOT OPEN IS NOT A DOOR. The item catalog button is drawn disabled until the company is trading with no
+   old stock, so on a staged company it sat under More -> Operating and did nothing at all: no screen, no message, cash
+   unchanged. The section keeps the model's own sentence for why and comes back as a button the moment the model would take
+   the press. The two sentences are companyCatalog.js's own refusals, word for word. */
+function catalogDoorWhy(biz) {
+  const t = biz.enterprise || biz.tech || {};
+  if (!['trading', 'live'].includes(t.stage)) return 'Open or release the company first.';
+  return 'Clear the old range stock, pending orders and current production cycle first. Nothing is discarded.';
+}
+function catalogDoorHtml(S, biz) {
+  const html = renderCatalog(S, biz, 'products');
+  if (!html) return '';
+  return html.replace(/<button[^>]*data-kind="enable"[^>]*disabled[^>]*>[\s\S]*?<\/button>/i, `<div class="bd-note">${esc(catalogDoorWhy(biz))}</div>`);
+}
+
 function productsHtml(S, biz, pl) {
   const country = biz.country || S.country;
   /* A VENTURE THAT SETTLES FROM ITS CATALOGUE, OR SHOWS ANOTHER'S LIST, SHOWS THE CARD. A roastery is a cafe that roasts:
@@ -428,7 +443,12 @@ function productsHtml(S, biz, pl) {
      the card goes the way of every other player screen. */
   if (settlesFromCatalog(biz.typeId) || displayCatalogFor(biz.typeId)) return stripProse(cardNoteBlocks(S, biz, catalogCardHtml(S, biz, { display: true })));
   const roles = staffRolesForType(biz.typeId) || [];
-  return `<div class="bd-empty">This business sells no listed items</div>
+  /* A COMPANY WITH AN ITEM CATALOGUE AND NO LINES OPEN YET SAYS SO, IN THE SAME WORDS THE DOOR UNDER MORE USES. It used to
+     read "This business sells no listed items" while More -> Operating offered an Open item catalog button, so the two
+     screens disagreed about whether there was a catalogue at all. */
+  const staged = !!(biz.enterprise || biz.tech) && !biz.catalog;
+  return `<div class="bd-empty">${staged ? 'No item lines are open yet' : 'This business sells no listed items'}</div>
+    ${staged ? `<div class="bd-note">${esc(catalogDoorWhy(biz))}</div>` : ''}
     ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-operating">Operating desk</button>`;
 }
@@ -650,7 +670,7 @@ function moreHtml(S, biz, area) {
   const wrap = (title, html) => `<div class="bd-deep">${back}${sectionHead(title)}<div class="bd-legacy">${stripProse(html) || '<div class="bd-empty">Nothing here for this business</div>'}</div></div>`;
   const base = biz;
   const deskHtml = (id) => {
-    if (id === 'more-operating') return [renderOperating(S, base, 'operations'), renderCatalog(S, base, 'products'), renderInputs(S, base, 'operations'), renderLots(S, base, 'operations')].join('');
+    if (id === 'more-operating') return [renderOperating(S, base, 'operations'), catalogDoorHtml(S, base), renderInputs(S, base, 'operations'), renderLots(S, base, 'operations')].join('');
     if (id === 'more-team') return renderStaffListHtml(S, base, S.uiState?.bizEmployee);
     if (id === 'more-manager') return renderManagerSectionHtml(S, base);
     if (id === 'more-premises') return renderBusinessPremisesSection(S, base) + renderBranchesHtml(S, base);
@@ -919,6 +939,15 @@ function projectMonth(S, bp, mode, runBy) {
 }
 
 /* ---------------------------------------------------------------- 6. the launch screen */
+/* THE MANAGER WAY NEEDS A MANAGER, AND THE SHORTLIST IS DRAWN ON A COPY. managerShortlist takes rng draws from the state it
+   is handed, so asking it about his own save would move the game's dice every time the screen was drawn. */
+function launchManagers(S, ev) {
+  try {
+    const clone = structuredClone(S);
+    return (managerShortlist(clone, { country: clone.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null }) || []).slice(0, 3);
+  } catch (_) { return []; }
+}
+
 export function renderLaunchScreen(S, bp, uiState) {
   const country = S.country;
   const ev = evaluateBusinessLaunch(S, bp);
@@ -939,6 +968,10 @@ export function renderLaunchScreen(S, bp, uiState) {
      same three buttons offered a second press for a business that already existed. Every business he runs of this venture is
      listed here with its own figure and its own way in, so the press has a visible result and a second one is not blind. */
   const owned = (S.career?.businesses || []).filter(b => b && !b.dead && b.typeId === bp.id);
+  /* The manager way: the picked candidate lives on uiState (main.js sets it), and the shortlist is drawn only when the
+     player asks for it. */
+  const mgrPick = (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null;
+  const showMgr = !!(uiState && uiState[`bizRunBy_${bp.id}`] === 'manager') && !mgrPick;
   /* Every cost on this screen is a positive figure and the profit is the subtraction: the player is reading a bill, and a
      bill with minus signs in front of every line is not how he would write it. */
   const opens = (m) => m ? `
@@ -968,11 +1001,34 @@ export function renderLaunchScreen(S, bp, uiState) {
       <span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong><small>${bm.hasPL ? 'last month' : 'no month yet'}</small></span>
     </button>`; }).join('')}` : ''}
     ${sectionHead('How you run it')}
-    ${ways.map(([mode, runBy, label]) => { const m = monthOfWay(mode, runBy); return `<div class="bd-way">
-        <span>${esc(label)}</span>
+    ${ways.map(([mode, runBy, label]) => {
+      const m = monthOfWay(mode, runBy);
+      const hrs = mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS;
+      const canRun = runBy === 'manager' ? !!mgrPick : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
+      /* A PRESS THAT CANNOT SUCCEED IS NOT RENDERED. The engine refuses a self-run launch without the free hours, and a
+         manager launch with no manager picked, with a toast at the top of the page: on a phone the player pressed Open and
+         saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
+         and the manager way opens the shortlist instead of a button the engine will refuse. */
+      const act = canRun
+        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrPick ? ` data-mgr-name="${esc(mgrPick.name)}" data-mgr-skill="${Number(mgrPick.skill) || 50}" data-mgr-wage="${Number(mgrPick.wage) || 0}" data-mgr-loyalty="${Number(mgrPick.loyalty) || 60}" data-mgr-person="${esc(mgrPick.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
+        : runBy === 'manager'
+          ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
+          : `<em class="bd-why">${num(ev.ownerHoursFree)} h free</em>`;
+      return `<div class="bd-way">
+        <span>${esc(runBy === 'manager' && mgrPick ? `A manager runs it · ${mgrPick.name}` : label)}</span>
         ${company ? '' : `<strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>`}
-        <button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}" ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>
-      </div>`; }).join('')}
+        ${act}
+      </div>`;
+    }).join('')}
+    ${showMgr ? (() => {
+      const list = launchManagers(S, ev);
+      if (!list.length) return '<div class="bd-empty">No manager available for it</div>';
+      return sectionHead('A manager for it') + list.map(p => `<button class="bd-biz" data-action="biz-launch-pick-manager" data-type="${esc(bp.id)}" data-name="${esc(p.name)}" data-skill="${Number(p.skill) || 50}" data-wage="${Number(p.wage) || 0}" data-loyalty="${Number(p.loyalty) || 60}" data-person="${esc(p.personId || '')}">
+        <span class="bd-biz-name">${esc(p.name)}<small>${esc(`skill ${num(p.skill)}`)}</small></span>
+        <span class="bd-biz-fig"><strong>${money(S, p.wage, country)}</strong><small>a month</small></span>
+      </button>`).join('');
+    })() : ''}
+    ${mgrPick ? `<button class="bd-link" data-action="biz-launch-clear-manager" data-type="${esc(bp.id)}">Change the manager</button>` : ''}
     ${ev.locks && ev.locks.length ? `<div class="bd-note warn">${ev.locks.map(esc).join(' · ')}</div>` : ''}
     <button class="bd-link" data-action="biz-back">‹ All businesses</button>
   </div>`;
