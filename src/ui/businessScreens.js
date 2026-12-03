@@ -1079,10 +1079,13 @@ const isCompanyVenture = bp => String(bp && bp.id || '').startsWith('enterprise_
    launchSmallBusiness the Open button calls, run on a copy of the save, and the new business's capitalInvested read back.
    The venture row's capital is only the cash check behind a lock and it leaves the fitting-out money out, which is how the
    same business came to print 119,490 on Start and 174,353 on its own screen. One function, one figure, everywhere. */
-function openingCost(S, bp) {
+function openingCost(S, bp, unitsPerMonth = 0) {
   const ev = evaluateBusinessLaunch(S, bp);
-  /* v572 - what it costs to open includes the first stock, and the copy this quote runs on must be able to pay for it */
-  const stockAdd = Math.round(Number(openingStockPlan(S, bp.id).cost) || 0);
+  /* v572 - what it costs to open includes the first stock, and the copy this quote runs on must be able to pay for it.
+     v574 - THE STOCK ON THE BILL IS THE STOCK THE CARD PRINTS. The card sizes the first stock from the rota the shop opens
+     with; this quote sized it from the venture's default, so after the counter times changed the card said "First stock:
+     13,730" over a "33,607 to open" that still carried the old 6,110 units. One figure, from one plan. */
+  const stockAdd = Math.round(Number(openingStockPlan(S, bp.id, unitsPerMonth > 0 ? { unitsPerMonth } : undefined).cost) || 0);
   /* The same three ways the Open buttons offer, in the same order: himself full-time, himself part-time, a manager. A
      launch refused because he has a job falls through to the next, exactly as the screen does. */
   const attempts = [{ mode: 'full_time', runBy: 'self' }, { mode: 'part_time', runBy: 'self' }, { mode: 'full_time', runBy: 'manager' }];
@@ -1243,7 +1246,6 @@ export function renderLaunchScreen(S, bp, uiState) {
   const country = S.country;
   const ev = evaluateBusinessLaunch(S, bp);
   const company = isCompanyVenture(bp);
-  const openCost = openingCost(S, bp);
   /* v572 - THE FIRST STOCK IS ON THE BILL BEFORE HE COMMITS. A shop opens with a shelf bought out of the launch money; the
      card says how much and how many units, and "To open" is the capital plus the stock, so the figure he agrees to is the
      figure he pays. */
@@ -1264,6 +1266,8 @@ export function renderLaunchScreen(S, bp, uiState) {
     : ev.selfRunPartTimeOk ? { mode: 'part_time', runBy: 'self' }
       : (mgrFirst ? { mode: 'full_time', runBy: 'manager', manager: { name: mgrFirst.name, skill: mgrFirst.skill, wage: mgrFirst.wage, loyalty: mgrFirst.loyalty, personId: mgrFirst.personId } } : { mode: 'part_time', runBy: 'self' });
   const preview = !company && districtQuote.ok && launchDistrict ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
+  /* computed after the preview, so the stock on the bill is the stock the card prints */
+  const openCost = openingCost(S, bp, (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0));
   const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
