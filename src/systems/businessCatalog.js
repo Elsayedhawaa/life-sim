@@ -174,8 +174,8 @@ export function catalogCardHtml(S, biz) {
    items it stood for (coffee and tea: the drinks, sandwich: the pastries; for software every old item stands for the
    whole studio, taken as their geometric mean), then the old list is put back to standard and flagged done.
    ---------------------------------------------------------------- */
-const DRINK_IDS = ['espresso', 'americano', 'cappuccino', 'latte', 'mocha'];
-const PASTRY_IDS = ['croissant', 'cake_slice'];
+export const DRINK_IDS = ['espresso', 'americano', 'cappuccino', 'latte', 'mocha'];
+export const PASTRY_IDS = ['croissant', 'cake_slice'];
 export function migrateLegacyPrices(biz) {
   if (!biz || !hasCatalog(biz.typeId) || biz.catalogMigrated) return false;
   const ratios = {};
