@@ -906,7 +906,18 @@ export function launchRotaCapacity(S, typeId, roles) {
   }
   const price = items.reduce((a, x) => a + x.weight * x.price, 0) / wsum;
   const cost = items.reduce((a, x) => a + x.weight * x.cost, 0) / wsum;
-  return { unitsMonth: Math.max(0, Math.round(cap)), price: Math.round(price * 100) / 100, cost: Math.round(cost * 100) / 100 };
+  /* what one more person on the bottleneck adds, so a district row can say how many people its door takes */
+  const perHead = (() => {
+    let worst = null;
+    for (const role of [...new Set(items.map(i => i.role))]) {
+      const mine = items.filter(i => i.role === role);
+      const roleLoad = mine.reduce((a, x) => a + x.weight * x.load, 0) / Math.max(0.01, mine.reduce((a, x) => a + x.weight, 0));
+      const one = 160 * 60 / Math.max(0.01, roleLoad);
+      if (worst === null || one < worst) worst = one;
+    }
+    return Math.round(worst || 0);
+  })();
+  return { unitsMonth: Math.max(0, Math.round(cap)), price: Math.round(price * 100) / 100, cost: Math.round(cost * 100) / 100, perHead, roles: [...new Set(items.map(i => i.role))].length };
 }
 
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null) {

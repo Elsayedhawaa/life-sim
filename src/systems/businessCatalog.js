@@ -89,15 +89,20 @@ export function emptyShelfMonth(S, biz) {
    for it out of the launch money. Nothing is given: a shop that opens empty sells nothing and reads stock as its limiter
    in its first month, which is the bug this closes. Sized on the venture's own baseline trade, priced at each line's own
    unit cost, so the launch card can show the amount before he commits. */
-export function openingStockPlan(S, bizOrTypeId) {
+export function openingStockPlan(S, bizOrTypeId, opts = {}) {
   const typeId = typeof bizOrTypeId === 'string' ? bizOrTypeId : (bizOrTypeId && bizOrTypeId.typeId);
   const vc = getVentureCatalog(catalogVentureId(typeId));
   if (!vc || !Array.isArray(vc.items) || !vc.items.length) return { ok: false, units: 0, cost: 0, lines: {} };
   const keep = Math.max(0.01, 1 - shelfSpoilageRate(typeId));
   const lines = {};
   let units = 0, cost = 0;
+  /* the rota's own month, shared across the lines by the catalogue's own weights, when the caller knows it */
+  const rotaUnits = Math.max(0, Number(opts.unitsPerMonth) || 0);
+  const wsum = vc.items.reduce((a, i2) => a + Math.max(0.01, Number(i2.baselineUnitsPerMonth) || 1), 0) || 1;
   for (const line of vc.items) {
-    const monthUnits = Number(line.baselineUnitsPerMonth) || 0;
+    const monthUnits = rotaUnits > 0
+      ? rotaUnits * (Math.max(0.01, Number(line.baselineUnitsPerMonth) || 1) / wsum)
+      : Number(line.baselineUnitsPerMonth) || 0;
     const n = Math.ceil((monthUnits * 1.5) / keep);
     if (!(n > 0)) continue;
     lines[line.id] = n;

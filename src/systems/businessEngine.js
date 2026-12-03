@@ -58,7 +58,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    (businessPremises.js): a home business caps at level 2, a rented or
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
-import { businessLevelCap, homeAllowedForType } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -1047,13 +1047,17 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v572 - THE FIRST STOCK IS PART OF WHAT IT COSTS TO OPEN. A shop launched into an empty shelf sells nothing in its first
      month and reads stock as its limiter; the shelf it needs is bought out of the launch money, shown on the card before he
      commits, and refused here in plain words when the cash does not cover both. */
-  const stockPlan = openingStockPlan(S, bp.id);
-  const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
-  /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
-  const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || 0));
   /* The rota it takes to run at that door, hired at the opening: one month's wage each is what onboarding costs, so a
      coffee roastery does not open with an empty payroll and a service limit on its first month. */
   const launchRoles = !preview && opts.unitId ? [...new Set(staffRolesForType(bp.id) || [])].filter(r => r && r !== 'manager') : [];
+  /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
+     with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
+     The shelf it opens with is six weeks of what this rota can actually hand over. */
+  const rotaUnits = launchRoles.length ? (launchRotaCapacity(S, bp.id, launchRoles) || {}).unitsMonth || 0 : 0;
+  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: rotaUnits });
+  const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
+  /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
+  const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || 0));
   const staffUpfront = launchRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, S.country, { typeId: bp.id, country: S.country, figuresCurrency: S.country })) || 0), 0);
   const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
   if (!preview && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {

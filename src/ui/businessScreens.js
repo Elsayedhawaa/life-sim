@@ -31,7 +31,8 @@ import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan, emptyShelfMonth } from '../systems/businessCatalog.js';
-import { launchDistrictQuote } from '../systems/businessPremises.js';
+import { launchDistrictQuote, launchRotaCapacity } from '../systems/businessPremises.js';
+import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
@@ -1250,7 +1251,7 @@ export function renderLaunchScreen(S, bp, uiState) {
      and the move preview read, the unit he would take sets the rent, and the roles the venture needs set the payroll. */
   const launchDistrict = (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null;
   const districtQuote = company ? { ok: false, rows: [] } : launchDistrictQuote(S, bp.id, launchDistrict, S.city);
-  const stockPlan = openingStockPlan(S, bp.id);
+  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0 });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
   const firstRent = districtQuote.ok ? Math.round(Number(districtQuote.rent) || 0) : 0;
@@ -1258,10 +1259,22 @@ export function renderLaunchScreen(S, bp, uiState) {
   const openTotal = openCost + firstRent + firstStaff;
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
-  const districtRows = districtQuote.ok ? districtQuote.rows.map(r => `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
-      <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day</small></span>
-      <span class="bd-biz-fig"><strong class="${r.net < 0 ? 'neg' : 'pos'}">${signed(S, r.net, country)}</strong><small>first month</small></span>
-    </button>`).join('') : '';
+  /* v573 - THE CARD ASKS THE SETTLE, TWICE. The month at the top is the month the engine settles for the shop as he opens
+     it; each district row is the same settle with the counter hired to serve that district's own door, and it says how many
+     people that takes. No arithmetic is copied onto this screen. */
+  const preview = !company && districtQuote.ok && launchDistrict ? launchPreviewMonth(S, bp.id, launchDistrict) : null;
+  const staffed = !company && districtQuote.ok
+    ? districtQuote.rows.map(r => ({ district: r.district, visits: r.visits, takings: r.takings, run: launchStaffedMonth(S, bp.id, r.district) }))
+    : [];
+  const districtRows = staffed.map(r => {
+    const pl = r.run && r.run.pl;
+    const net = pl ? Math.round(pl.net) : null;
+    const heads = r.run ? r.run.needed : 0;
+    return `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
+      <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day · about ${heads} people to serve it</small></span>
+      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>staffed for its door</small></span>
+    </button>`;
+  }).join('');
   const staffNote = firstStaff > 0
     ? `<div class="bd-note">The staff it takes: ${money(S, firstStaff, country)} to hire them, one month's wage each, paid when it opens, included in what it costs to open.</div>`
     : '';
@@ -1299,13 +1312,15 @@ export function renderLaunchScreen(S, bp, uiState) {
   const launchNet = districtQuote.ok && districtQuote.district
     ? districtQuote.firstMonth - districtQuote.firstGoods - districtQuote.payroll - districtQuote.rent - (districtQuote.running ? districtQuote.running.total : 0)
     : 0;
-  const districtMonth = districtQuote.ok && districtQuote.district ? `
-      ${row('Takings, first month', money(S, districtQuote.firstMonth, country), 'strong', `the street's opening share of ${money(S, districtQuote.door, country)}`)}
-      ${row('Goods for what it sells', money(S, districtQuote.firstGoods, country))}
-      ${row('Wages for the roles it takes', money(S, districtQuote.payroll, country), '', `${districtQuote.roles.length} roles`)}
-      ${row('Rent', money(S, districtQuote.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
-      ${districtQuote.running ? row('Power, repairs, insurance, card and waste', money(S, districtQuote.running.total, country)) : ''}
-      ${row('A month', signed(S, launchNet, country), launchNet < 0 ? 'neg' : 'total')}
+  const pm = preview && preview.pl ? preview.pl : null;
+  const districtMonth = pm ? `
+      ${row('Takings, first month', money(S, pm.revenue, country), 'strong', `the street's opening share of ${money(S, districtQuote.door, country)}`)}
+      ${row('Goods for what it sells', money(S, pm.goods, country))}
+      ${row('Wages', money(S, pm.wages, country), '', `${(preview.biz.staff || []).length} on the payroll`)}
+      ${row('Rent', money(S, pm.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
+      ${row('Power, repairs, insurance, card and waste', money(S, Math.max(0, Math.round((pm.other || 0) - (pm.manager || 0))), country))}
+      ${(pm.manager || 0) > 0 ? row('Manager', money(S, pm.manager, country)) : ''}
+      ${row('A month', signed(S, pm.net, country), pm.net < 0 ? 'neg' : 'total')}
       <div class="bd-note">The door trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
@@ -1324,7 +1339,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
     : (() => {
       /* the figure at the top is the figure for the place he has picked, not a districtless projection */
-      const shown = districtQuote.ok && districtQuote.district ? launchNet : (headMonth ? headMonth.net : null);
+      const shown = pm ? Math.round(pm.net) : (headMonth ? headMonth.net : null);
       return `<div class="bd-hero ${shown === null ? '' : (shown < 0 ? 'is-bad' : 'is-good')}">
       <div><span>A month</span><strong>${shown === null ? '—' : signed(S, shown, country)}</strong></div>
       <em>${esc(shown === null ? '' : `${money(S, openTotal, country)} to open${districtQuote.ok && districtQuote.district ? ` · ${esc(districtQuote.district)}` : ''}`)}</em>
@@ -1374,6 +1389,88 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${ev.locks && ev.locks.length ? `<div class="bd-note warn">${ev.locks.map(esc).join(' · ')}</div>` : ''}
     <button class="bd-link" data-action="biz-back">‹ All businesses</button>
   </div>`;
+}
+
+/* v573 - THE CARD ASKS THE SETTLE. A launch card that does its own arithmetic can disagree with the month the player
+   then gets, and a card that disagrees is wrong by definition. This opens the shop on a throwaway copy of the state,
+   settles the next month on it with the same engine the game uses, and hands the card that month's own lines. Nothing is
+   written back: the copy is thrown away, and the copy's own cash and job are set so the gates of a launch do not fire. */
+export function launchPreviewMonth(S, typeId, district, opts = {}) {
+  try {
+    const copy = JSON.parse(JSON.stringify(S));
+    copy.career = copy.career || {};
+    copy.career.businesses = [];
+    copy.career.employed = false;
+    copy.career.job = null;
+    copy.money = copy.money || {};
+    copy.money.cash = 1e12;
+    const quote = launchDistrictQuote(copy, typeId, district, copy.city);
+    if (!quote.ok || !quote.unitId) return null;
+    const res = createBusiness(copy, typeId, 'Preview', {
+      district, unitId: quote.unitId, unitLabel: quote.unit && quote.unit.label, unitRent: quote.rent, unitCondition: 90,
+      mode: opts.mode || 'part_time', runBy: 'self', preview: false
+    });
+    if (!res || !res.ok) return null;
+    const biz = res.biz || copy.career.businesses[copy.career.businesses.length - 1];
+    if (!biz) return null;
+    biz.rngLock = 1;
+    if (copy.month === 12) { copy.month = 1; copy.year += 1; } else copy.month += 1;
+    const pl = computeBusinessMonthFull(copy, biz);
+    return { pl, quote, biz };
+  } catch (e) { return null; }
+}
+
+/* v573 - THE DISTRICT ROW, STAFFED FOR ITS DOOR. The same throwaway copy again: the shop opens there, the counter is
+   hired until it can serve that district's own door, and the engine settles the month. So the row is not a second
+   estimate, it is the same settle with a bigger rota, and the row also says how many people that door takes. */
+export function launchStaffedMonth(S, typeId, district, opts = {}) {
+  try {
+    const copy = JSON.parse(JSON.stringify(S));
+    copy.career = copy.career || {};
+    copy.career.businesses = [];
+    copy.career.employed = false;
+    copy.career.job = null;
+    copy.money = copy.money || {};
+    copy.money.cash = 1e12;
+    const quote = launchDistrictQuote(copy, typeId, district, copy.city);
+    if (!quote.ok || !quote.unitId) return null;
+    const res = createBusiness(copy, typeId, 'Preview', {
+      district, unitId: quote.unitId, unitLabel: quote.unit && quote.unit.label, unitRent: quote.rent, unitCondition: 90,
+      mode: opts.mode || 'part_time', runBy: 'self'
+    });
+    if (!res || !res.ok) return null;
+    const biz = res.biz || copy.career.businesses[copy.career.businesses.length - 1];
+    if (!biz) return null;
+    biz.rngLock = 1;
+    const door = quote.door;
+    const roles = quote.roles || [];
+    /* how many people that district's door actually takes, at the counter's own rate: the bottleneck role plus one of
+       each of the others. Said on the row even when the rota cap stops him hiring that many. */
+    const baseCap = launchRotaCapacity(copy, typeId, roles);
+    const doorUnitsMonth = quote.rota && quote.rota.price > 0 ? door / quote.rota.price : 0;
+    const needed = baseCap && baseCap.perHead > 0 ? Math.ceil(doorUnitsMonth / baseCap.perHead) + Math.max(0, baseCap.roles - 1) : 0;
+    let heads = (biz.staff || []).length;
+    /* hire the counter until the shop can serve its own door, and no further */
+    for (let i = 0; i < 40; i++) {
+      const cap = launchRotaCapacity(copy, typeId, [...(biz.staff || []).map(w => w.role)]);
+      const price = cap ? cap.price : 1;
+      const canSell = cap ? cap.unitsMonth * price : 0;
+      if (canSell >= door) break;
+      const role = roles[0] || 'barista';
+      const hired = hireBusinessEmployee(copy, biz, role, null);
+      if (!hired || !hired.ok) break;
+      heads = (biz.staff || []).length;
+    }
+    /* the shelf a player would buy for that bigger counter, so the row shows the door's trade and not the opening shelf */
+    const cap = launchRotaCapacity(copy, typeId, [...(biz.staff || []).map(w => w.role)]);
+    if (cap && cap.unitsMonth > 0) {
+      const plan = openingStockPlan(copy, typeId, { unitsPerMonth: cap.unitsMonth });
+      if (plan.ok) { biz.shelf = Object.assign({}, plan.lines); biz.shelfSeeded = true; }
+    }
+    if (copy.month === 12) { copy.month = 1; copy.year += 1; } else copy.month += 1;
+    const pl = computeBusinessMonthFull(copy, biz);
+    return { pl, quote, biz, heads, staffed: (biz.staff || []).length, needed };
+  } catch (e) { return null; }
 }
 
 /* Kept for the old call sites in views.js: the plan screen is the launch screen. */
