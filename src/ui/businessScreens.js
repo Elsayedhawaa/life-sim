@@ -258,16 +258,22 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const stockOut = pl && Array.isArray(pl.items) && pl.items.length && (Number(pl.revenue) || 0) === 0;
   /* v565 - THE SHELF WARNS BEFORE IT BITES. A line about to run out is named here, on the screen he opens, with what is
      left and the cover it gives; the month it runs dry says which line did it, instead of only "no stock" after the fact. */
-  const shelfSoon = pl && Array.isArray(pl.items) ? pl.items.map(it => {
+  const shelfRows = pl && Array.isArray(pl.items) ? pl.items.map(it => {
     const left = Math.max(0, Number(it.stock) || 0);
     const units = Number(it.units) || 0;
     return { name: it.name || it.label || it.id, left, cover: units > 0 ? left / units : null, expired: Number(it.expired) || 0 };
-  }).filter(x => x.cover !== null && x.cover < 1) : [];
+  }) : [];
+  /* a line already at zero is out, not about to be: saying "runs out next month" beside 0 left reads as a warning he can
+     still act on when the month has already gone */
+  const shelfSoon = shelfRows.filter(x => x.cover !== null && x.cover < 1 && x.left > 0);
+  const shelfOut = shelfRows.filter(x => x.left === 0 && x.cover !== null);
   const shelfLine = shelfSoon.length
     ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Runs out next month: ${esc(shelfSoon.slice(0, 3).map(x => `${x.name}, ${x.left} left`).join(' · '))}</button>`
-    : '';
+    : shelfOut.length
+      ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Out of stock: ${esc(shelfOut.slice(0, 3).map(x => x.name).join(' · '))}. Order it on the Products tab.</button>`
+      : '';
   const expiredLine = pl && Array.isArray(pl.items) && pl.items.some(x => Number(x.expired) > 0)
-    ? `<div class="bd-note">${esc(pl.items.filter(x => Number(x.expired) > 0).map(x => `${x.expired} × ${x.name} expired last month`).join(' · '))}</div>`
+    ? `<div class="bd-note">${esc(pl.items.filter(x => Number(x.expired) > 0).map(x => `${x.expired} × ${x.name || x.label || x.id} expired last month`).join(' · '))}</div>`
     : '';
   const capacity = pl && Array.isArray(pl.capacity) ? pl.capacity : [];
   return `
