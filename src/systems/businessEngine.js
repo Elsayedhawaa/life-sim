@@ -1220,9 +1220,13 @@ export function settleBusinessExitDebt(S, biz, grossProceeds, fullGross=null) {
   if(biz.tech)biz.tech.reserve=0;
   if(biz.enterprise)biz.enterprise.reserve=0;
   if (shortfall > 0) {
-    S.money.loans.push({ id: nextId(S, 'loan'), label: `Business exit shortfall: ${biz.name} (closed)`, balance: shortfall,
-      monthlyPayment: Math.max(1, Math.ceil(shortfall / 24)), annualRate: 0, remainingMonths: 24,
-      country: S.country, missedMonths: 0, inCollections: true, purpose: 'business_exit' });
+    /* v567 - THE DEBT NAMES THE SHOP THAT CLOSED, WITH ITS YEAR. He can open a new shop under the same name, and a debt
+       labelled "Hawaa Specialty" beside a live Hawaa Specialty reads as a bill on the one that is trading. */
+    const pay = Math.max(1, Math.ceil(shortfall / 24));
+    S.money.loans.push({ id: nextId(S, 'loan'), label: `Business exit shortfall: ${biz.name} (closed ${S.year})`, balance: shortfall,
+      monthlyPayment: pay, annualRate: 0, remainingMonths: Math.max(1, Math.ceil(shortfall / pay)),
+      country: S.country, missedMonths: 0, inCollections: true, purpose: 'business_exit',
+      closedYear: Number(S.year) || null, closedMonth: Number(S.month) || null });
     recordJournal(S, `${biz.name}: ${formatMoney(shortfall, S.country)} of unpaid bills remains in collections after the exit. No additional interest here.`, 'money');
   }
   return { proceeds: Math.round(convertCurrency(proceeds,book,S.country,S.year)), debtPaid:Math.round(convertCurrency(debtPaid,book,S.country,S.year)), shortfall };

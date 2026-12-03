@@ -239,3 +239,28 @@ export function renderBusinessLoanSection(S, biz) {
     <div class="muted" style="font-size:12px;margin-top:4px;">Payments run through your normal debts: miss one and there is a fee, miss two and you get a warning, miss three and it goes to collections. If the business closes, the loan stays. You still owe it.</div>
   </div>`;
 }
+
+/* v567 - A DEBT'S LABEL AND ITS COUNT MUST MATCH THE DEBT. An older build wrote exit-shortfall loans as
+   "Business exit shortfall: <name>" with no year and left remainingMonths at 24 for ever, so a debt with 18 payments
+   left said 24 and a closed shop's debt carried the name of a live one. This repairs the wording and the count from the
+   balance and the payment; it never touches either of them, the terms or the amount. */
+export function repairExitDebtLabels(S) {
+  const loans = S && S.money && Array.isArray(S.money.loans) ? S.money.loans : [];
+  for (const loan of loans) {
+    const pay = Math.max(1, Number(loan.monthlyPayment) || 1);
+    const bal = Math.max(0, Number(loan.balance) || 0);
+    loan.remainingMonths = bal > 0 ? Math.max(1, Math.ceil(bal / pay)) : 0;
+    if (loan.purpose !== 'business_exit' || /closed \d{4}/.test(String(loan.label || ''))) continue;
+    const name = String(loan.label || '').replace(/^Business exit shortfall:\s*/, '').replace(/\s*\(closed\)\s*$/, '').trim();
+    if (!name) continue;
+    /* the year it closed is in the journal entry the exit wrote; without one, say so rather than invent a year */
+    const hit = (Array.isArray(S.journal) ? S.journal : []).find(x => {
+      const t2 = typeof x === 'string' ? x : String(x && x.text || '');
+      return t2.includes(`${name} closed`) || t2.includes(`${name}:`) && /unpaid bills remains in collections/i.test(t2);
+    });
+    const year = Number(loan.closedYear) || Number(hit && hit.year) || null;
+    if (year) { loan.closedYear = year; loan.closedMonth = Number(loan.closedMonth) || Number(hit && hit.month) || null; }
+    loan.label = year ? `Business exit shortfall: ${name} (closed ${year})` : `Business exit shortfall: ${name} (closed, year not recorded)`;
+  }
+  return loans;
+}

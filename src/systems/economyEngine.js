@@ -8,6 +8,7 @@ import { lenderCreditScore } from './familyName.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';
 import {closePlayerLease,reconcilePlayerLease,recordPlayerRentDue,tickPlayerRentalDamage} from './playerTenancy.js';
+import { repairExitDebtLabels } from './businessLoans.js';
 import{settleCompanyTrusts}from'./companyTrust.js';
 import{settleNpcCompanyHoldings}from './companyEstate.js';
 import{childFoodEquivalent,residentAdultChildren}from './custodyCosts.js';
@@ -1601,6 +1602,7 @@ export function settleHouseholdMonth(S) {
   /* 14. PERSONAL / CAR LOANS — one loop, one missed-payment chain (D14).
      A flat-markup loan (auto loan: balance already includes the 1.24x
      markup) accrues NO further interest; a rate loan accrues monthly. */
+  repairExitDebtLabels(S);
   const remainingLoans = [];
   for (const loan of S.money.loans) {
     if(loan.deferredEducation&&(S.education.university||(loan.deferredPostgrad&&S.postgrad?.active))){remainingLoans.push(loan);continue;}
