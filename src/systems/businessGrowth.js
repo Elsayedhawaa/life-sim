@@ -464,6 +464,12 @@ export function checkFundingDistress(S, biz, pl) {
   const company = !tech && !!(biz.construction && biz.construction.treasury);
   if (!tech && !company) return pl; /* shops keep checkDistressAndDeath */
   const net = Number(pl.net) || 0;
+  /* THE MONTH'S MONEY MOVES ONCE. A company's month is settled more than once on the player path (the screen settles it,
+     then the month does), and an unguarded draw took the loss out of the account twice: Construction's account fell 288,263
+     in a month that lost 39,922 and paid a 208,419 build instalment. The fund is touched once per month, whatever else asks. */
+  const nowIdx = (S.year || 0) * 12 + (S.month || 0);
+  if (biz.fundingAppliedMonth === nowIdx) return pl;
+  biz.fundingAppliedMonth = nowIdx;
   if (net >= 0) {
     /* v576 - A PROFIT LANDS SOMEWHERE TOO. A company's month credited nothing: its account only ever went down, so a good
        month's money disappeared the same way a startup's bad month's loss did. What a business keeps stays in the fund it
