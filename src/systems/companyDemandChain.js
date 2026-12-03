@@ -4,7 +4,7 @@
    The rates below are ASSUMPTIONS with nothing measured behind them, chosen so a
    neighbourhood shop serves a believable number of people and stated as such here,
    never on a player screen. */
-import { DISTRICT_CENSUS, GROWTH } from '../data/supermarketDemand.js';
+import { DISTRICT_CENSUS, GROWTH, populationFactor } from '../data/supermarketDemand.js';
 import { cityForDistrict } from '../data/propertyMarket.js';
 import { shopDemand } from './shopDemand.js';
 
@@ -52,7 +52,7 @@ export function chainPopulation(S, b) {
   const district = b?.premises?.district || null;
   const row = district ? DISTRICT_CENSUS[district] : null;
   if (row) {
-    const growth = Math.pow(1 + GROWTH.perYear, (Number(S.year) + .5) - (row.baseYear || GROWTH.censusYear));
+    const growth = populationFactor(S.year);
     return { pop: row.pop * growth, district, sourced: true };
   }
   const shopfront = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
@@ -60,7 +60,7 @@ export function chainPopulation(S, b) {
   if (shopfront) {
     const median = cityMedianDistrictPop(b.city || b.premises?.city || null, country);
     if (median > 0) {
-      const growth = Math.pow(1 + GROWTH.perYear, (Number(S.year) + .5) - GROWTH.censusYear);
+      const growth = populationFactor(S.year);
       return { pop: median * growth, district: null, sourced: true, basis: 'median district of the city' };
     }
     /* v560 - NO CENSUS FOR THIS COUNTRY. The district table is Egypt's; a shopfront in a country it does not cover used
