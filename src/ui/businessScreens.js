@@ -41,7 +41,8 @@ import { renderMarketingSectionHtml } from '../systems/businessOperations.js';
 import { renderOperating } from '../systems/companyOperatingContent.js';
 import { renderCatalog } from '../systems/companyCatalog.js';
 import { renderInputs } from '../systems/companyInputUI.js';
-import { renderEquipment } from '../systems/companyEquipment.js';
+import { renderEquipment, equipmentPlan, equipmentQuote } from '../systems/companyEquipment.js';
+import { isConstructionCompany, siteBase, gearCoverage } from '../systems/companyConstruction.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { renderContracts } from '../systems/companyContracts.js';
 import { renderLots } from '../systems/companyLots.js';
@@ -490,6 +491,41 @@ function stripProse(html) {
   return root.innerHTML;
 }
 
+/* ---------------------------------------------------------------- site gear
+   A BUILDER'S GEAR IS WHAT FIELDS A CREW. The equipment panel lists desks, computers, tools, machines and fit-out against
+   the staff on the books, which is not the question a builder asks: a crew goes out with one tools lot and one machine, so
+   the crews his premises allow and the crews his gear can actually field are two different numbers, and the gap between
+   them is what he has to buy. The panel below is the till; this is the count. */
+function siteGearHtml(S, biz, base) {
+  if (!isConstructionCompany(biz)) return '';
+  const country = biz.country || S.country;
+  const site = siteBase(biz);
+  const gear = gearCoverage(biz);
+  const crews = Math.max(0, Number(site.crews) || 0);
+  const plan = equipmentPlan(biz);
+  const shortOf = (t, have) => Math.max(0, crews - (Number(have) || 0));
+  const costOf = (t, n) => { if (!(n > 0)) return 0; const q = equipmentQuote(base, t, 'standard', n); return q ? Math.max(0, Number(q.cost) || 0) : 0; };
+  const crewGearCost = costOf('tools', shortOf('tools', gear.tools)) + costOf('machine', shortOf('machine', gear.machines));
+  /* What filling every line of the panel would cost, at the standard tier: the figure the builder measures. */
+  const allShort = (plan.rows || []).reduce((n, r) => n + costOf(r.type, Math.max(0, Number(r.short) || 0)), 0);
+  return `${sectionHead('Crews and gear')}
+    ${row('Crews the premises allow', num(crews))}
+    ${row('Crews your gear can field', num(gear.crews), gear.crews < crews ? 'warn' : '')}
+    ${row('Tools, one per crew', `${num(gear.tools)} of ${num(crews)}`)}
+    ${row('Machines, one per crew', `${num(gear.machines)} of ${num(crews)}`)}
+    ${row('Gear to field every crew', crewGearCost ? money(S, crewGearCost, country) : 'enough', crewGearCost ? 'warn' : '')}
+    ${allShort ? row('Shortfall, every line', money(S, allShort, country)) : ''}`;
+}
+
+/* A construction company that carries its sector only on customProfile has no enterprise object, and the equipment panel
+   refuses a business with neither tech nor enterprise: it returned nothing, so the desk rendered empty and the More menu
+   dropped the row. The panel is handed the sector the business does carry. */
+function gearBusiness(biz) {
+  if (!biz || biz.enterprise || biz.tech) return biz;
+  if (!isConstructionCompany(biz)) return biz;
+  return { ...biz, enterprise: { ...(biz.enterprise || {}), sector: 'construction', office: siteBase(biz).level } };
+}
+
 /* ---- more: the deep desks, one screen each */
 
 /* A marketing screen is the marketing. The actions live in the operations marketing section (radio, local paper, flyers),
@@ -553,7 +589,13 @@ function moreHtml(S, biz, area) {
     if (id === 'more-customers') return renderCustomers(S, base, 'growth');
     /* The panel prices every buy and lease off the company's own operating base (a month's wage for its country), which
        is the fourth argument. Without it the quote multiplies an undefined base and every tier prints 0 EGP. */
-    if (id === 'more-equipment') return renderEquipment(S, base, 'money', operatingBase(S, base));
+    if (id === 'more-equipment') {
+      const b0 = operatingBase(S, base);
+      /* The panel's headline measures the gear the staff lines need and calls it what the crews need, which on his builder
+         reads 12% while two of his four crew slots can already go out. The figure stays, the label says what it counts. */
+      const panel = String(renderEquipment(S, gearBusiness(base), 'money', b0) || '').replace(/Gear covers (\d+)% of what the crews need/g, 'Gear covers $1% of what the staff lines need');
+      return siteGearHtml(S, base, b0) + panel;
+    }
     if (id === 'more-succession') return renderOwnership(S, biz);
     return '';
   };
