@@ -1503,7 +1503,11 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     ? staff.reduce((s, st) => s + (Number(st.skill) || 0), 0) / staff.length
     : null;
   const staffQualityEffect = avgSkill === null ? 0 : (avgSkill - 50) * 0.002;
-  const wave = clamp(1 + (rand(S) - 0.5) * 2 * (biz.volatility ?? 0.25) + repeatEffect + staffQualityEffect + iqEdge, 0.5, 1.6);
+  /* v573 - THE FIRST MONTH HAS NO LUCK. A shop that has not traded yet should not get a quarter either way on the number
+     the launch card quoted him: the first settled month runs at the middle of the wave, and the swing starts with the
+     second month, once he has a month of his own to compare it to. */
+  const firstSettledMonth = !biz.lastPL && !(Array.isArray(biz.history) && biz.history.length);
+  const wave = firstSettledMonth ? 1 : clamp(1 + (rand(S) - 0.5) * 2 * (biz.volatility ?? 0.25) + repeatEffect + staffQualityEffect + iqEdge, 0.5, 1.6);
 
   /* v557 - demand first, money second: the marketing and role money of the month is spent on getting people through the
      door, so it goes into the revenue base the chain reads before the items are priced. */

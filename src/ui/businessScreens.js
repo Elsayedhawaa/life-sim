@@ -1295,6 +1295,19 @@ export function renderLaunchScreen(S, bp, uiState) {
     ['full_time', 'manager', 'A manager runs it']
   ];
   const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };
+  /* v573 - ONE FIGURE PER WAY, AND IT COMES FROM THE SAME ENGINE AS THE CARD. Three estimates for one shop on one screen is
+     how the payroll mess started. Each way of running it is settled on its own throwaway copy, exactly as the month above. */
+  const wayPreview = (mode, runBy) => {
+    if (!districtQuote.ok || !launchDistrict) return null;
+    const mgr = runBy === 'manager' ? (mgrPick || (launchManagers(S, ev)[0] || null)) : null;
+    if (runBy === 'manager' && !mgr) return null;
+    const r = launchPreviewMonth(S, bp.id, launchDistrict, {
+      mode, runBy,
+      manager: mgr ? { name: mgr.name, skill: mgr.skill, wage: mgr.wage, loyalty: mgr.loyalty, personId: mgr.personId } : null,
+      stockMonthUnits: preview && preview.monthUnits
+    });
+    return r && r.pl ? Math.round(r.pl.net) : null;
+  };
   /* WHAT HE ALREADY RUNS, ON THE SCREEN HE OPENS IT FROM. Pressing Open used to leave this screen exactly as it was, so the
      same three buttons offered a second press for a business that already existed. Every business he runs of this venture is
      listed here with its own figure and its own way in, so the press has a visible result and a second one is not blind. */
@@ -1362,7 +1375,8 @@ export function renderLaunchScreen(S, bp, uiState) {
     </button>`; }).join('')}` : ''}
     ${sectionHead('How you run it')}
     ${ways.map(([mode, runBy, label]) => {
-      const m = monthOfWay(mode, runBy);
+      const wp = wayPreview(mode, runBy);
+      const m = wp !== null ? { net: wp, hasPL: true } : monthOfWay(mode, runBy);
       const hrs = mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS;
       const canRun = runBy === 'manager' ? !!mgrPick : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
       /* A PRESS THAT CANNOT SUCCEED IS NOT RENDERED. The engine refuses a self-run launch without the free hours, and a
@@ -1411,7 +1425,9 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
     if (!quote.ok || !quote.unitId) return null;
     const res = createBusiness(copy, typeId, 'Preview', {
       district, unitId: quote.unitId, unitLabel: quote.unit && quote.unit.label, unitRent: quote.rent, unitCondition: 90,
-      mode: opts.mode || 'part_time', runBy: 'self', preview: false
+      mode: opts.mode || 'part_time', runBy: opts.runBy === 'manager' ? 'manager' : 'self',
+      ...(opts.runBy === 'manager' && opts.manager ? { manager: opts.manager } : {}),
+      stockMonthUnits: Number(opts.stockMonthUnits) || 0
     });
     if (!res || !res.ok) return null;
     const biz = res.biz || copy.career.businesses[copy.career.businesses.length - 1];
