@@ -480,6 +480,30 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${row('Profit', signed(S, profit, country), 'total')}
     ${Number(net.tax) ? row(pl.taxLabel || 'Tax', cost(S, net.tax, country)) : ''}
     ${row('Kept', signed(S, keep, country), 'total')}
+    ${(() => {
+      /* v591 — CONTRACT WORK IS NOT A TAKING UNTIL THE CLIENT PAYS. A construction company on a 58,800 job read TAKINGS 0,
+         because a claim is raised for the month's work and the client then has 60 days to pay it (5% is held until
+         handover). The money is real and owed; the screen just never said where it was, so the job looked like it paid
+         nothing. This row is the claim: what is claimed, what is held, and when the first payment is due. */
+      const c = biz.construction;
+      if (!c || !Array.isArray(c.jobs)) return '';
+      const active = c.jobs.filter(j => !j.done);
+      if (!active.length) return '';
+      const nowKey = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
+      const when = k => `${monthShort(((k % 12) + 12) % 12)} ${Math.floor(k / 12)}`;
+      const onSite = active.map(j => `${j.label}, ${money(S, j.price, country)} over ${j.months} month${Number(j.months) === 1 ? '' : 's'}`).join('; ');
+      let claimed = 0, held = 0, dueSoon = null;
+      for (const j of active) for (const cl of (j.claims || [])) {
+        if (cl.paidMonth != null) continue;
+        claimed += Math.round(Number(cl.net) || 0);
+        held += Math.round(Number(cl.retention) || 0);
+        if (dueSoon === null || Number(cl.dueMonth) < dueSoon) dueSoon = Number(cl.dueMonth);
+      }
+      if (claimed > 0) return row('Claimed on the jobs, not paid yet', money(S, claimed, country), 'total',
+        `on ${onSite}. The first payment is due ${when(dueSoon)}${dueSoon > nowKey ? `, ${dueSoon - nowKey} month${dueSoon - nowKey === 1 ? '' : 's'} away` : ''}: a claim is paid 60 days after the month it covers, and ${money(S, held, country)} is held back until handover. It reaches the account then, not before`);
+      return row('On site, nothing claimed yet', money(S, 0, country), '',
+        `on ${onSite}. The first claim is raised at the end of a month on site, and the client pays it 60 days later, so the job adds nothing to the account this month`);
+    })()}
     ${pl.stockOrder ? row('Stock ordered', cost(S, pl.stockOrder.cost, country), '', `${num(pl.stockOrder.units)} units, moved out of the shop's cash into stock`) : ''}
     ${(() => {
       /* v589 — ONE TRUTH FOR THE MONEY, AND THE ROW SAYS WHICH POT IT IS. The row read capitalInvested + retainedEarnings and
@@ -600,9 +624,10 @@ function teamHtml(S, biz, pl) {
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
     ${capacityHtml}
     ${sectionHead('Hire')}
+    ${hireRows ? '<div class="bd-note">The wages above are what a new person costs today, not what the people already here are paid.</div>' : ''}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
     ${sectionHead('Manager')}
-    ${row('Runs it', mgrRow ? esc(mgrRow.name) : (biz.manager ? esc(biz.manager.name) : 'Nobody'), (mgrRow || biz.manager) ? '' : 'warn', (mgrRow || biz.manager) ? `${money(S, mgrWage, country)} a month` : '')}
+    ${row('Runs it', mgrRow ? esc(mgrRow.name) : (biz.manager ? esc(biz.manager.name) : 'Nobody'), (mgrRow || biz.manager) ? '' : 'warn', (mgrRow || biz.manager) ? `${money(S, mgrWage, country)} a month, what he was hired at` : '')}
     <button class="bd-link" data-action="biz-tab" data-area="more-manager">Manager desk</button>`;
 }
 
