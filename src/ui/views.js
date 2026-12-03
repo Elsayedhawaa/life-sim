@@ -7374,12 +7374,12 @@ export function renderNewLifeModalHtml(defaults = {}) {
 
             <div class="form-field">
               <label for="nl-first">First Name (blank = authentic random)</label>
-              <input id="nl-first" name="firstName" type="text" value="${esc(selFirst)}" autocomplete="off" placeholder="Auto-pick cultural name">
+              <input id="nl-first" name="firstName" type="text" value="${esc(selFirst)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Auto-pick cultural name">
             </div>
 
             <div class="form-field">
               <label for="nl-family">Family Surname (blank = random)</label>
-              <input id="nl-family" name="familyName" type="text" value="${esc(selFamily)}" autocomplete="off" placeholder="Auto-pick family surname">
+              <input id="nl-family" name="familyName" type="text" value="${esc(selFamily)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Auto-pick family surname">
             </div>
 
             <div class="form-field">
