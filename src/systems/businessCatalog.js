@@ -88,7 +88,13 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const skill = staff.length ? staff.reduce((a, w) => a + (Number(w.skill) || 50), 0) / staff.length : 50;
   const frontage = biz.typeId !== 'software_studio';
   const marketing = staff.filter(w => ['marketing', 'sales'].includes(String(w.role || '').toLowerCase())).length;
-  const audience = Math.round(weightSum2 * demandIndex * (1 + .3 * marketing));
+  /* v554 — a studio's audience no longer depends only on its own takings. Weights x demandIndex meant a studio with
+     a product and no marketing had revenue 0, so index 0, so audience 0, for ever: the zero-capacity trap in a new
+     hat. The floor is the owner's: a studio with a product but no reputation still reaches three in ten of its
+     catalogue base, and marketing moves the rest. The floor is on the audience, not on revenue, so a studio that
+     sells nothing still earns nothing — it just is not invisible. */
+  const reach = 0.3 + 0.7 * demandIndex;
+  const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
   const chain = frontage
     ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits })
     : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };

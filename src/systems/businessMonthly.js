@@ -262,20 +262,14 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     pl.reinvestBoost = boost;
   }
 
-  /* v2.21 GAME DESIGN — volume costs. Revenue above the business's
-     own base row (brand, growth, decisions, boosts) needs stock,
-     materials, consumables and supplies, so 85% of the base other
-     costs scale with it. Without this a grown business kept its old
-     flat bill and ran 44% net. Reference is the larger of the row and the base other bill (a collapsed row cannot blow the cost up); growth counts up to 4x. Upside only: a bad month still leaves
-     the fixed bill in place. Tuned, not source-verified. */
-  {
-    const rowRev = Math.max(Number(biz.monthlyRev) || 0, otherBase);
-    const sold = pl.revenue - (Number(pl.franchise) || 0);
-    if (rowRev > 0 && otherBase > 0 && sold > rowRev) {
-      const vol = Math.round(otherBase * 0.85 * Math.min(3, sold / rowRev - 1));
-      if (vol > 0) { pl.other += vol; pl.costs += vol; pl.volumeCost = vol; }
-    }
-  }
+  /* v554 — THE VOLUME COST IS DELETED, on the owner's instruction, and it is not to be replaced with a cousin.
+     It charged 85% of the whole other-cost bill again for every multiple of the business's own assumed takings,
+     up to three times over, so a shop that sold well was billed for selling well: a cafe taking 622,674 against a
+     stored 18,100 base paid 382,186 for the privilege, which is what turned a real profit into 3,811. A shop's costs
+     are rent, wages and the goods it bought; goods already scale with the units sold and are already charged, and
+     nothing else in a real shop gets dearer per pound of sales. If overtime, waste or shrinkage is ever worth
+     modelling it goes in as its own named line with a stated rate on the card, never as a percentage of takings and
+     never against a cap that turns a good month into a disaster. */
 
   /* 9. Harvest cash-out comes out of the business's capital. */
   if (mfx.harvestCashOut > 0 && !alreadyFoldedThisMonth) {
