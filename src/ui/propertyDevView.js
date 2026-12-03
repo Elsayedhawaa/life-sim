@@ -34,6 +34,15 @@ function esc(str) {
 
 const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '—');
 
+/* v551 — THE AREA HE ACTUALLY SELLS. The project stores the net-to-gross allowance (plot m² x floors x 82%), but the
+   flats are planned as whole units, so the floor between them is units x the city's unit size and it is a little under
+   the allowance: 16 units of 150 m² is 2,400 m² of 2,460 allowed. The buy card prices the planned flats, so this row
+   prints the planned area too, and the two numbers on the screen are the same one. */
+function plannedFloorArea(p) {
+  const units = Number(p.unitsPlanned) || 0, each = Number(p.unitSizeSqm) || 0;
+  return units > 0 && each > 0 ? Math.round(units * each) : Math.round(Number(p.sellableArea) || 0);
+}
+
 /* The one sentence that quotes a price for the plot the form currently describes. The form and the buy action both
    read it, so the number on screen is the number that will leave the account. */
 export function devQuoteText(S, market, sizeSqm, floors, district = null) {
@@ -476,7 +485,7 @@ export function renderDevelopSubtabHtml(S) {
           <button class="btn btn-sm" data-action="dev-rename-project" data-id="${esc(p.id)}">Rename</button>
         </div>
         <div class="bar"><span style="width:${pct}%"></span></div>
-        <p class="muted">${p.monthsLeft} of ${p.totalMonths} months left. Paid ${money(S, p.paidSoFar)} of ${money(S, p.buildCostTotal)}. ${p.unitsPlanned} units planned from ${esc(p.sellableArea)} m² sellable.</p>
+        <p class="muted">${p.monthsLeft} of ${p.totalMonths} months left. Paid ${money(S, p.paidSoFar)} of ${money(S, p.buildCostTotal)}. ${p.unitsPlanned} units planned from ${esc(plannedFloorArea(p))} m² sellable.</p>
         ${p.companyId ? `<p class="muted">Built by ${esc(p.companyName || 'your company')}${p.crewName ? ` · ${esc(p.crewName)} on site` : ' · no crew on site'}${p.supplierId ? ` · materials from ${esc(p.supplierId === 'bulk' ? 'the bulk yard' : p.supplierId === 'specialist' ? 'the specialist supplier' : "the builders' merchant")}` : ''}</p>` : ''}
         ${stall}
       </div>`;
