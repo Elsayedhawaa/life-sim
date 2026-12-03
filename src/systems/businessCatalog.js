@@ -12,6 +12,7 @@
    Capacity: the prep minutes the month needs against the hours of the staff in each item's role plus the owner's own hours. A
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
 import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
+import { walletMove, recordJournal } from '../core/schema.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
 export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'roastery_chain'];
 /* v557: a roastery is a cafe that roasts. It carries the cafe's product list (drinks and pastries) so the owner can
@@ -32,6 +33,43 @@ const STAFF_HOURS_PER_MONTH = 160;
 const WEEKS_PER_MONTH = 4.345;
 
 export function hasCatalog(typeId) { return !!getVentureCatalog(typeId); }
+/* v566 - SPOILAGE ON A SHOP'S OWN SHELF. The game already carries two figures and neither is sourced: the food
+   catalogue's 15% (catalogSpoilage, for enterprise companies) and the overheads model's 4%, which the code itself
+   labels an assumption. A cafe and a roastery are food, so they take the food figure the game already uses, and the
+   card says it is an estimate. No new number is invented here. */
+export const SHELF_SPOILAGE_FOOD = 0.15;
+export function shelfSpoilageRate(typeId) { return usesFoodDrinkLevel(typeId) ? SHELF_SPOILAGE_FOOD : 0; }
+/* Buy days of cover for one line, at that line's own unit cost, and say what it costs before it is committed. The shop
+   pays from the household cash it already pays wages from; nothing here is free. */
+export function shelfOrderQuote(S, biz, itemId, days) {
+  const vc = getVentureCatalog(catalogVentureId(biz.typeId));
+  const line = vc && vc.items.find(i => i.id === itemId);
+  if (!line) return { ok: false, msg: 'No such line on this menu.' };
+  const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items.find(x => x.id === itemId) : null;
+  const perDay = last && Number(last.units) > 0 ? Number(last.units) / 30.4 : Number(line.baselineUnitsPerMonth || 0) / 30.4;
+  const units = Math.max(1, Math.ceil(perDay * Math.max(1, Number(days) || 1)));
+  const unitCost = localPrice0(S, line.unitCostUsd2026, biz.typeId);
+  const cost = Math.round(units * unitCost);
+  const onShelf = Math.max(0, Number((biz.shelf || {})[itemId]) || 0);
+  return { ok: true, units, cost, unitCost, days: Math.max(1, Number(days) || 1), onShelf,
+    coverDays: shelfCoverDays(onShelf + units, perDay * 30.4) };
+}
+export function shelfOrder(S, biz, itemId, days) {
+  const q = shelfOrderQuote(S, biz, itemId, days);
+  if (!q.ok) return q;
+  if ((Number(S.money.cash) || 0) < q.cost) return { ok: false, msg: `The order costs ${q.cost} and the household holds ${Math.round(S.money.cash || 0)}.` };
+  walletMove(S, -q.cost, `${biz.name}: ${days} days of stock`, 'business');
+  biz.shelf = biz.shelf || {};
+  biz.shelf[itemId] = Math.round((Number(biz.shelf[itemId]) || 0) + q.units);
+  recordJournal(S, `${biz.name}: ordered ${q.units} units of stock for ${q.cost} EGP, ${q.days} days of cover.`, 'money');
+  return { ok: true, msg: `Ordered ${q.units} units for ${q.cost} EGP. ${q.days} days of cover.` };
+}
+/* How long the shelf lasts at this month's trade, in days. */
+export function shelfCoverDays(stockUnits, soldUnits) {
+  const perDay = Math.max(0, Number(soldUnits) || 0) / 30.4;
+  if (!(perDay > 0)) return null;
+  return Math.max(0, Math.round((Math.max(0, Number(stockUnits) || 0) / perDay) * 10) / 10);
+}
 /* v557 - SHOWING A CATALOGUE IS NOT THE SAME AS SETTLING FROM IT. A roastery shows the cafe's item list so the owner can
    see what it sells, but its month is still the door-chain month; a price box on a list the month does not read is a
    lie. Only a venture whose own id is wired settles from its catalogue. */
@@ -87,7 +125,11 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
     basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * 100) / 100),
     load: Math.max(.01, Number(i2.prepMinutes) || 1), weight: Math.max(.01, Number(i2.baselineUnitsPerMonth) || 1),
-    role: itemRoleFor(biz.typeId, i2.prepRole || 'staff'), cycle: 0, active: true, stock: 0, stockValue: 0, pending: null, wip: null, history: []
+    role: itemRoleFor(biz.typeId, i2.prepRole || 'staff'), cycle: 0, active: true,
+    /* v566 - THE SHELF. A door-chain shop used to rebuild this ledger with stock 0 every month, so its coffee could
+       never be ordered, could never spoil and could never run out. The shelf he buys is stored on the business and read
+       here; the settle then sells what is on it, spoils a share of what it did not sell, and stops at the empty shelf. */
+    stock: Math.max(0, Number((biz.shelf || {})[i2.id]) || 0), stockValue: 0, pending: null, wip: null, history: []
   }));
   const ledger = { version: 1, lastMonth: null, lastResult: null, items };
   const weightSum = items.reduce((a, x) => a + x.weight, 0) || 1;
@@ -124,10 +166,14 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
     : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
   const wantedUnits = frontage ? Math.max(0, Math.round(chain.unitsMonth)) : audience;
-  const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: false });
+  /* once a shop has a shelf it keeps one: an empty shelf is a shop that cannot sell, not a shop without stock */
+  const hasShelf = !!biz.shelf && Object.keys(biz.shelf).length > 0;
+  const stockBefore = {};
+  for (const it of items) stockBefore[it.id] = Math.max(0, Number(it.stock) || 0);
+  const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? shelfSpoilageRate(biz.typeId) : 0 });
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
-    return { id: r.id, label: it.name, role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
+    return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
       units: Math.round(r.units * 100) / 100, revenue: Math.round(r.revenue), cogs: Math.round(r.direct),
       priceMult: itemPriceMult(biz, r.id), bound: r.bound || 'people' };
   });
@@ -144,7 +190,13 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      month never reached. */
   const soldUnits = outItems.reduce((a, x) => a + (Number(x.units) || 0), 0);
   const servedUnits = settledLimit === 'service' ? Math.round(soldUnits) : Math.round(serviceUnits);
-  return { revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
+  /* the settle consumes item.stock as it goes, so the shelf after the month is counted from the stock it opened with */
+  const shelfAfter = {};
+  for (const r of settled.rows) {
+    shelfAfter[r.id] = Math.max(0, Math.round((stockBefore[r.id] || 0) - (Number(r.units) || 0) - (Number(r.expired) || 0) + (Number(r.received) || 0)));
+  }
+  return { shelfAfter, shelfRate: hasShelf ? shelfSpoilageRate(biz.typeId) : 0,
+    revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
     items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
     chain: { ...chain, wantedUnits, unitsMonth: soldUnits, serviceUnits: servedUnits, lostUnits: Math.round(lostUnits), limit: settledLimit, frontage } };
 }
@@ -207,15 +259,26 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const expired = sold ? Number(sold.expired) || 0 : 0;
     const cover = soldUnits > 0 ? onShelf / soldUnits : null;
     const coverWords = cover === null ? '' : cover >= 1 ? `about ${Math.round(cover * 10) / 10} month${cover >= 1.95 ? 's' : ''} at last month's trade` : `less than a month at last month's trade`;
-    const shelfLine = (onShelf > 0 || expired > 0 || soldUnits > 0)
-      ? `<span>On the shelf <b>${esc(onShelf.toLocaleString('en-US'))}</b>${coverWords ? ` · ${esc(coverWords)}` : ''}${expired > 0 ? ` · <b>${esc(String(expired))}</b> expired last month` : ''}</span>`
+    const coverDays = cover === null ? null : Math.round((onShelf / (soldUnits / 30.4)) * 10) / 10;
+    const shelfLine0 = (onShelf > 0 || expired > 0 || soldUnits > 0)
+      ? `<span>On the shelf <b>${esc(onShelf.toLocaleString('en-US'))}</b>${coverDays !== null ? ` · about ${esc(String(coverDays))} days at last month's trade` : ''}${expired > 0 ? ` · <b>${esc(String(expired))}</b> spoiled last month` : ''}</span>`
       : '';
+    const shelfLine = shelfLine0;
+    /* v566 - AN ORDER HE CAN PLACE, priced before he commits: what it costs and the cover it buys. */
+    /* the order is offered wherever the shop actually sells these lines, which includes a roastery showing a cafe's
+       menu: its prices stay read-only, its shelf does not */
+    const orderBtns = (opts.readOnly === true) ? '' : [7, 30].map(d => {
+      const q = shelfOrderQuote(S, biz, i.id, d);
+      if (!q.ok) return '';
+      return `<button class="btn btn-sm" data-action="catalog-shelf-order" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-days="${d}">Order ${d} days · ${num2(q.cost)} for ${q.units}</button>`;
+    }).join('');
     const best = last && last.bestSellerId === i.id;
     const priceStr = price.toFixed(2);
     return `<div class="prod-row${best ? ' prod-best' : ''}" data-item="${esc(i.id)}">
       <div class="prod-name"><strong>${esc(i.label)}</strong>${best ? '<span class="prod-tag">Best seller</span>' : ''}</div>
       <div class="prod-nums"><span>Cost <b>${num2(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : (legacy ? 'not recorded' : 'none yet')}</b></span></div>
       ${shelfLine ? `<div class="prod-nums">${shelfLine}</div>` : ''}
+      ${orderBtns ? `<div class="prod-order" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px">${orderBtns}</div>` : ''}
       ${readOnly ? '' : `<div class="prod-price"><label>Price<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}
     </div>`;
   }).join('');

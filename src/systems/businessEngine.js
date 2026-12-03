@@ -1466,6 +1466,8 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
   const cat = catalogMonth(biz, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, opts.chainLevers || {});
   if (cat) revenue = cat.revenue;
+  /* v566 - the shelf the month sold from and spoiled is written back, so next month starts with what is really left */
+  if (cat && cat.shelfAfter) biz.shelf = cat.shelfAfter;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
   /* v554 — A CATALOGUE BUSINESS PAYS ITS GOODS AND ITS NAMED OVERHEADS. The old line was one lump plus a goods
      delta, and the lump was a tenth of takings whatever the shop did. Now the goods it sold are charged in full and
