@@ -92,6 +92,31 @@ function esc(str) {
 export function normalizeManagerState(S, biz) {
   if (!biz || typeof biz !== 'object') return null;
   if (biz.manager === undefined) biz.manager = null;
+  /* v560 - ONE MANAGER, ONE RECORD. A manager hired onto the roster is a staff row; the business also kept a stored
+     manager record of its own, and the two drifted apart: his shop printed Hassan Badawy on the roster at 940 while the
+     stored record still held Yasser Fawzy at 1,737, the P&L charged the roster wage and the multiplier read the stored
+     skill. Two names on one desk and neither of them the whole manager. The roster row is who is on the payroll, so it
+     is the manager: the stored record takes that person's name, skill, wage and hire month, and keeps only what the
+     roster does not carry (loyalty and the brief). A business with no roster manager keeps its stored record. */
+  {
+    const roster = (Array.isArray(biz.staff) ? biz.staff : []).find(e => String(e.role || '').toLowerCase() === 'manager');
+    if (roster) {
+      const prev = biz.manager || {};
+      const same = prev.personId && roster.personId && prev.personId === roster.personId;
+      biz.manager = {
+        ...prev,
+        name: roster.name,
+        personId: roster.personId || prev.personId,
+        skill: Number.isFinite(Number(roster.skill)) ? Number(roster.skill) : (Number(prev.skill) || 50),
+        wage: Number(roster.wageLocal) > 0 ? Number(roster.wageLocal) : (Number(prev.wage) || 0),
+        hiredYear: Number(roster.hiredYear) || prev.hiredYear,
+        hiredMonth: Number(roster.hiredMonth) || prev.hiredMonth,
+        loyalty: Number.isFinite(Number(prev.loyalty)) ? Number(prev.loyalty) : 60,
+        policy: MANAGER_POLICIES.includes(prev.policy) ? prev.policy : 'safe',
+        ...(same ? {} : {})
+      };
+    }
+  }
   if (!Array.isArray(biz.managerAsks)) biz.managerAsks = [];
   /* v557 - A REQUEST LAPSES. His managers still carry asks from August 1995, August 1996 and February 1996: a bonus, a
      month off and a pay rise, waiting years for an answer nobody can give. A request is about the month it was made in.
