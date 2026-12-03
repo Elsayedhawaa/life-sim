@@ -196,6 +196,12 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   if (!managed) alerts.push(['Nobody runs it', 'team']);
   if (!canLegallyEarn(S)) alerts.push(['No valid work status', '']);
   if (biz.dead) alerts.push(['Closed', '']);
+  /* v576 - the funding warning sits at the top of the business's own screen, not only inside the Money tab: it is the one
+     thing on the business that needs him to decide something. */
+  if (!biz.dead && (biz.fundingStage || 0) > 0) {
+    const burn = Math.max(0, Math.round(-(Number(biz.lastPL && biz.lastPL.net) || 0)));
+    alerts.push([`No runway: it loses ${money(S, burn)} a month and its ${biz.tech ? 'reserve' : 'account'} does not cover it. Fund it or shut it down`, 'money']);
+  }
   if (biz.debtLocal > 0) alerts.push([`Owes ${money(S, biz.debtLocal)}`, 'money']);
   const areaHtml = biz.isBranch
     ? renderBranchArea(S, biz, area)
