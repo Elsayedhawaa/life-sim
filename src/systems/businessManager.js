@@ -64,7 +64,7 @@ function managerWalletMove(S,biz,amount,note){walletMove(S,managerWalletAmount(S
 
 export const MANAGER_POLICIES = ['growth', 'safe', 'harvest'];
 export const MANAGER_POLICY_TEXT = {
-  growth: 'Growth, reinvest, higher risk, higher return',
+  growth: 'Growth, reinvest, more people through the door, bigger swings',
   safe: 'Safe, steady, lower return, lower risk',
   harvest: 'Harvest, take cash out, the business slowly declines'
 };
@@ -414,7 +414,7 @@ export function applyManagerEffects(S, biz) {
     rev += 0.08;
     revenueVariance = 0.15;
     reinvestAmount = Math.round((Number(biz.monthlyRev) || 0) * 0.08);
-    notes.push('Policy: growth, reinvesting for a higher return, but results swing more month to month.');
+    notes.push('Policy: growth. Reinvests 8% of monthly revenue to bring more people through the door. Results swing more month to month.');
   } else if (policy === 'safe') {
     rev -= 0.03;
     revenueVariance = 0.05;
@@ -445,7 +445,12 @@ export function applyManagerEffects(S, biz) {
     notes.push('The extra budget you approved is working, revenue ×1.05 this month.');
   }
   const costDelta = Math.max(0, Math.round(Number(mgr.wage) || 0) + reinvestAmount);
-  notes.push(`Manager salary ${formatMoney(mgr.wage, biz.figuresCurrency || biz.country || S.country)}/month is charged in the monthly P&L${reinvestAmount > 0 ? `, plus ${formatMoney(reinvestAmount, biz.figuresCurrency || biz.country || S.country)} reinvested under the growth policy` : ''}.`);
+  /* v560 - THE SALARY AND THE REINVESTMENT ARE STATED AS WHAT THEY ARE. The wage is the one the roster pays this
+     manager, not a stored copy that can drift from it, and the reinvestment is named as the share it is instead of a
+     fixed figure that only holds while the business's revenue figure does not move. */
+  const rosterRow = rosterManagerRow(biz);
+  const salaryNow = rosterRow && Number(rosterRow.wageLocal) > 0 ? Number(rosterRow.wageLocal) : (Number(mgr.wage) || 0);
+  notes.push(`Manager salary ${formatMoney(salaryNow, biz.figuresCurrency || biz.country || S.country)}/month is charged in the monthly P&L${reinvestAmount > 0 ? `, and 8% of the business's monthly revenue is reinvested in bringing people through the door` : ''}.`);
   return {
     revenueMult: Math.max(0.5, Number(rev.toFixed(3))),
     moraleDelta,
