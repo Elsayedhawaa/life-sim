@@ -14,7 +14,7 @@ import{catalogFor}from'./companyCatalogData.js';
    catalogue's 0.45. Every other sector still multiplies its old anchor and is listed in the report as not yet moved:
    moving it needs a USD price for each of its items, and inventing those would be worse than the split. */
 export const FOOD_PRICE_UNIT_USD = 2.4 / 0.65;
-export const FOOD_COST_UNIT_USD = (0.45 / 0.22) * 1.175;
+export const FOOD_COST_UNIT_USD = 3.72;
 export function createItemLedger(b,basePrice,localOf){
   const food=(b?.enterprise?.sector==='food')&&typeof localOf==='function';
   return{version:1,lastMonth:null,lastResult:null,usdScale:food||undefined,items:catalogFor(b).map((r,i)=>{
