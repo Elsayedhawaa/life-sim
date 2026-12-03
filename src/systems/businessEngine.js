@@ -1053,7 +1053,8 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
      with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
      The shelf it opens with is six weeks of what this rota can actually hand over. */
-  const rotaUnits = launchRoles.length ? (launchRotaCapacity(S, bp.id, launchRoles) || {}).unitsMonth || 0 : 0;
+  /* the month the card measured on its own settle, when it measured one; otherwise the rota's own capacity */
+  const rotaUnits = Number(opts.stockMonthUnits) > 0 ? Number(opts.stockMonthUnits) : (launchRoles.length ? (launchRotaCapacity(S, bp.id, launchRoles) || {}).unitsMonth || 0 : 0);
   const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: rotaUnits });
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */

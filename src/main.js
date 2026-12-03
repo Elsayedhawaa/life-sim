@@ -976,7 +976,8 @@ if (typeof document !== 'undefined') {
           unitLabel: btn.dataset.unitLabel || '',
           unitRent: Number(btn.dataset.unitRent) || 0,
           rentUpfrontLocal: Number(btn.dataset.unitRent) || 0,
-          unitCondition: Number(btn.dataset.unitCond) || 90
+          unitCondition: Number(btn.dataset.unitCond) || 90,
+          stockMonthUnits: Number(btn.dataset.stockMonth) || 0
         } : {})
       }));
       return;

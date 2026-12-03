@@ -1251,7 +1251,11 @@ export function renderLaunchScreen(S, bp, uiState) {
      and the move preview read, the unit he would take sets the rent, and the roles the venture needs set the payroll. */
   const launchDistrict = (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null;
   const districtQuote = company ? { ok: false, rows: [] } : launchDistrictQuote(S, bp.id, launchDistrict, S.city);
-  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0 });
+  /* v573 - THE CARD ASKS THE SETTLE, TWICE. The month at the top is the month the engine settles for the shop as he opens
+     it; each district row is the same settle with the counter hired to serve that district's own door, and it says how many
+     people that takes. No arithmetic is copied onto this screen. */
+  const preview = !company && districtQuote.ok && launchDistrict ? launchPreviewMonth(S, bp.id, launchDistrict) : null;
+  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
   const firstRent = districtQuote.ok ? Math.round(Number(districtQuote.rent) || 0) : 0;
@@ -1259,10 +1263,6 @@ export function renderLaunchScreen(S, bp, uiState) {
   const openTotal = openCost + firstRent + firstStaff;
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
-  /* v573 - THE CARD ASKS THE SETTLE, TWICE. The month at the top is the month the engine settles for the shop as he opens
-     it; each district row is the same settle with the counter hired to serve that district's own door, and it says how many
-     people that takes. No arithmetic is copied onto this screen. */
-  const preview = !company && districtQuote.ok && launchDistrict ? launchPreviewMonth(S, bp.id, launchDistrict) : null;
   const staffed = !company && districtQuote.ok
     ? districtQuote.rows.map(r => ({ district: r.district, visits: r.visits, takings: r.takings, run: launchStaffedMonth(S, bp.id, r.district) }))
     : [];
@@ -1313,14 +1313,17 @@ export function renderLaunchScreen(S, bp, uiState) {
     ? districtQuote.firstMonth - districtQuote.firstGoods - districtQuote.payroll - districtQuote.rent - (districtQuote.running ? districtQuote.running.total : 0)
     : 0;
   const pm = preview && preview.pl ? preview.pl : null;
+  /* the rows are the settle's own lines, and the bottom line is their sum: whatever the month charges beyond goods, wages,
+     the manager and rent goes in one named line, so the card can never print a total that is not its parts */
+  const pmOther = pm ? Math.round((Number(pm.revenue) || 0) - (Number(pm.goods) || 0) - (Number(pm.wages) || 0) - (Number(pm.manager) || 0) - (Number(pm.rent) || 0) - (Number(pm.net) || 0)) : 0;
   const districtMonth = pm ? `
       ${row('Takings, first month', money(S, pm.revenue, country), 'strong', `the street's opening share of ${money(S, districtQuote.door, country)}`)}
       ${row('Goods for what it sells', money(S, pm.goods, country))}
       ${row('Wages', money(S, pm.wages, country), '', `${(preview.biz.staff || []).length} on the payroll`)}
-      ${row('Rent', money(S, pm.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
-      ${row('Power, repairs, insurance, card and waste', money(S, Math.max(0, Math.round((pm.other || 0) - (pm.manager || 0))), country))}
       ${(pm.manager || 0) > 0 ? row('Manager', money(S, pm.manager, country)) : ''}
-      ${row('A month', signed(S, pm.net, country), pm.net < 0 ? 'neg' : 'total')}
+      ${row('Rent', money(S, pm.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
+      ${pmOther ? row('Power, repairs, insurance, card, waste and the rest', money(S, pmOther, country)) : ''}
+      ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
       <div class="bd-note">The door trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
@@ -1367,7 +1370,7 @@ export function renderLaunchScreen(S, bp, uiState) {
          saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
          and the manager way opens the shortlist instead of a button the engine will refuse. */
       const act = canRun
-        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrPick ? ` data-mgr-name="${esc(mgrPick.name)}" data-mgr-skill="${Number(mgrPick.skill) || 50}" data-mgr-wage="${Number(mgrPick.wage) || 0}" data-mgr-loyalty="${Number(mgrPick.loyalty) || 60}" data-mgr-person="${esc(mgrPick.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
+        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrPick ? ` data-mgr-name="${esc(mgrPick.name)}" data-mgr-skill="${Number(mgrPick.skill) || 50}" data-mgr-wage="${Number(mgrPick.wage) || 0}" data-mgr-loyalty="${Number(mgrPick.loyalty) || 60}" data-mgr-person="${esc(mgrPick.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${preview && preview.monthUnits ? Math.round(preview.monthUnits) : 0}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
         : runBy === 'manager'
           ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
           : `<em class="bd-why">${num(ev.ownerHoursFree)} h free</em>`;
@@ -1414,9 +1417,21 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
     const biz = res.biz || copy.career.businesses[copy.career.businesses.length - 1];
     if (!biz) return null;
     biz.rngLock = 1;
-    if (copy.month === 12) { copy.month = 1; copy.year += 1; } else copy.month += 1;
+    /* FIRST WHAT IT SELLS IN A MONTH WITH NOTHING IN THE WAY, on a copy that is thrown away, then the shelf that covers
+       six weeks of it. Same sample the legacy shelf seed takes, so the stock he buys at the opening is the stock his own
+       counter will use. The real business then settles once, with that shelf, and the card prints that month. */
+    const step = () => { if (copy.month === 12) { copy.month = 1; copy.year += 1; } else copy.month += 1; };
+    step();
+    const probe = JSON.parse(JSON.stringify(biz));
+    probe.shelf = {}; for (const id of Object.keys(biz.shelf || {})) probe.shelf[id] = 1000000;
+    probe.shelfSeeded = true; probe.rngLock = 1;
+    const open = computeBusinessMonthFull(copy, probe);
+    const monthUnits = (open && Array.isArray(open.items) ? open.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
+    const plan = openingStockPlan(copy, typeId, { unitsPerMonth: monthUnits });
+    if (plan.ok) { biz.shelf = Object.assign({}, plan.lines); biz.shelfSeeded = true; }
+    biz.shelfMonthKey = null; biz.shelfMonthStart = null;
     const pl = computeBusinessMonthFull(copy, biz);
-    return { pl, quote, biz };
+    return { pl, quote, biz, plan, monthUnits };
   } catch (e) { return null; }
 }
 
