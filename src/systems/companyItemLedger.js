@@ -4,7 +4,41 @@ import{recipeCapacity,consumeRecipe,recipeQuote}from './companyInputs.js';
 import{catalogFor}from'./companyCatalogData.js';
 /* Pure monthly item subledger. Caller owns cash settlement and shared fixed cost.
    Not connected to existing saves until the explicit migration boundary is built. */
-export function createItemLedger(b,basePrice){return{version:1,lastMonth:null,lastResult:null,items:catalogFor(b).map((r,i)=>({id:'item_'+i,name:r[0],price:Math.max(1,Math.round(basePrice*r[1])),basePrice:Math.max(1,Math.round(basePrice*r[1])),input:Math.max(1,Math.round(basePrice*r[1]*r[2])),load:r[3],weight:r[4],role:r[5],cycle:r[6],active:i<2,stock:0,stockValue:0,pending:null,wip:null,history:[]}))};}
+/* v554 ONE PRICE SCALE. The owner's ruling: the country conversion is the only price scale, and an espresso in
+   Egypt is 57 EGP, not 14. A food company's menu used to be priced as a multiple of a salary-derived anchor, which
+   put its espresso at about a quarter of what the same espresso costs on the plain catalogue, so the same country,
+   the same year and the same drink had two prices. The menu multipliers are kept exactly as they were — only the unit
+   they multiply changes, from a salary anchor to a USD 2026 price. One unit is USD 3.69 of 2026 price, which is what
+   the plain catalogue charges for the espresso this menu's own 0.65-unit espresso is: 0.65 x 3.69 = 2.40, the plain
+   catalogue's espresso. Its goods multiplier is converted the same way, so a 0.22-unit input costs the plain
+   catalogue's 0.45. Every other sector still multiplies its old anchor and is listed in the report as not yet moved:
+   moving it needs a USD price for each of its items, and inventing those would be worse than the split. */
+export const FOOD_PRICE_UNIT_USD = 2.4 / 0.65;
+export const FOOD_COST_UNIT_USD = 0.45 / 0.22;
+export function createItemLedger(b,basePrice,localOf){
+  const food=(b?.enterprise?.sector==='food')&&typeof localOf==='function';
+  return{version:1,lastMonth:null,lastResult:null,usdScale:food||undefined,items:catalogFor(b).map((r,i)=>{
+    const price=food?Math.max(1,Math.round(localOf(r[1]*FOOD_PRICE_UNIT_USD))):Math.max(1,Math.round(basePrice*r[1]));
+    const input=food?Math.max(1,Math.round(localOf(r[2]*FOOD_COST_UNIT_USD))):Math.max(1,Math.round(basePrice*r[1]*r[2]));
+    return{id:'item_'+i,name:r[0],price,basePrice:price,input,load:r[3],weight:r[4],role:r[5],cycle:r[6],active:i<2,stock:0,stockValue:0,pending:null,wip:null,history:[]};})};}
+/* A food company that opened before the scale moved carries the old anchor in its stored prices. Re-price the menu
+   once, in place: same items, same stock, same orders, prices and goods costs on the one scale. Runs once per company
+   and is a no-op afterwards. */
+export function repriceFoodCatalog(S,b,localOf){
+  const c=b?.catalog;
+  if(!c||!Array.isArray(c.items)||c.usdScale)return false;
+  if((b.enterprise||b.tech||{}).sector!=='food'||typeof localOf!=='function')return false;
+  const rows=catalogFor(b);
+  c.items.forEach((item,i)=>{
+    const r=rows[i]; if(!r)return;
+    const moved=item.basePrice>0?Math.max(0.5,Math.min(2,item.price/Math.max(1,item.basePrice))):1;
+    item.basePrice=Math.max(1,Math.round(localOf(r[1]*FOOD_PRICE_UNIT_USD)));
+    item.price=Math.max(1,Math.round(item.basePrice*moved));
+    item.input=Math.max(1,Math.round(localOf(r[2]*FOOD_COST_UNIT_USD)));
+  });
+  c.usdScale=true;
+  return true;
+}
 /* What this line would sell in a month with stock on hand. Mirrors settleItemLedger's
    allocation exactly (same shares, same rotation, same demand decrements) but ignores
    stock, because the order being sized is what puts stock on the shelf. */
