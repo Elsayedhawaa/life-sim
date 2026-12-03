@@ -565,6 +565,12 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
       result.monthlyCostPartTimeHomeSelf = qSelf.costs;
       result.monthlyCostFullTimeHomeSelf = qSelf.costs;
       result.wageEstimateLocal = qSelf.wages;
+      /* v555 — THE STORED COST STAYS THE BASE COST. This line puts the settled month's other costs into result.costLocal for
+         the card, and createBusiness also stores costLocal as biz.monthlyCost. For a non-catalogue business the settlement
+         then applies the part-time factor (x0.75) to that stored figure a second time, so the card quoted 383,654 a month
+         and the month settled 287,741 (exactly 0.75 of it) for prop_brokerage, car_rental_fleet and exam_academy. The base
+         is kept beside the quoted figure, and the new business is created from the base, so the factor is applied once. */
+      result.costBaseLocal = costLocal;
       result.costLocal = Math.max(0, qSelf.costs - qSelf.wages);
       result.rentEstimateLocal = qSelf.rent;
       if (qMgr) { result.monthlyCostPartTimeHomeManagerRun = qMgr.costs; result.monthlyCostManagerRunHome = qMgr.costs; }
@@ -1006,7 +1012,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     maxLevel: Infinity, /* placeholder — normalizeBusiness replaces it with businessLevelCap(biz) (home = 2, rented/owned = no cap) */
     volatility: (typeof bp.volatility === 'number' ? bp.volatility : 0.25),
     monthlyRev: ev.revLocal,
-    monthlyCost: ev.costLocal,
+    monthlyCost: ev.costBaseLocal ?? ev.costLocal,
     /* v2.22 — priced from the labour share, so its other-costs line is
        already a real computed figure: the seeding floor (25% of
        takings, meant for degenerate v1 rows) must not override it. */
