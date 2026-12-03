@@ -16,7 +16,7 @@ import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
 import { businessCostLines } from '../systems/businessCostLines.js';
-import { businessLevelCap, districtsForCity } from '../systems/businessPremises.js';
+import { businessLevelCap, districtsForCity, HOME_STAFF_CAP } from '../systems/businessPremises.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
@@ -255,6 +255,20 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
       ${tile('Tax', cost(S, net.tax, country))}
       ${tile(rw.losing ? 'Money left' : 'Kept', rw.losing ? (rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`) : money(S, net.net, country), rw.losing ? (rw.months !== null && rw.months <= 6 ? 'neg' : '') : 'pos')}
     </div>` : `<div class="bd-empty">The first month settles when this month ends</div>`;
+  /* v567 - A HOME KITCHEN IS NOT A STREET SHOP, AND HE SHOULD SEE IT HERE. A home door passes three tenths of what a shop
+     on a street does, so a payroll sized for a street cannot be paid by it. Nothing is removed from his shop; the screen
+     says the payroll and the door do not match, with both numbers, so moving it becomes his decision. */
+  const homeOverstaffedLine = (S, biz, pl, staff) => {
+    if (!biz || !biz.premises || String(biz.premises.kind || '') !== 'home') return '';
+    if (staff <= HOME_STAFF_CAP) return '';
+    const ch = pl && pl.chain ? pl.chain : null;
+    const visits = ch ? Math.round(Number(ch.visitsDay) || 0) : null;
+    const passed = ch ? Math.round(Number(ch.footfallDay) || 0) : null;
+    const wage = Math.round(Number(pl && pl.wages) || 0);
+    const took = Math.round(Number(pl && pl.revenue) || 0);
+    const cash = v => esc(`${Math.round(Number(v) || 0).toLocaleString('en-US')} ${code(biz.figuresCurrency || S.country)}`);
+    return `<div class="bd-note">This shop runs from home: ${num(staff)} people on the payroll${wage > 0 && took > 0 ? ` (${cash(wage)} of wages against ${cash(took)} of takings)` : ''}${visits !== null ? `, and the door brings ${num(visits)} people in a day out of ${num(passed)} who pass` : ''}. A home carries ${HOME_STAFF_CAP}; the rest is a street shop's payroll. Sign a lease on the Places tab to trade from a street.</div>`;
+  };
   const stockOut = pl && Array.isArray(pl.items) && pl.items.length && (Number(pl.revenue) || 0) === 0;
   /* v565 - THE SHELF WARNS BEFORE IT BITES. A line about to run out is named here, on the screen he opens, with what is
      left and the cover it gives; the month it runs dry says which line did it, instead of only "no stock" after the fact. */
@@ -284,6 +298,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${onSiteHtml(S, biz)}
     ${sectionHead('The business')}
     ${row('People', `${num(staff)}${biz.manager && !rosterManager(biz) ? ' + manager' : ''}`)}
+    ${homeOverstaffedLine(S, biz, pl, staff)}
     ${row('Branches', num(branches.length))}
     ${row('Run by', (() => { const m = rosterManager(biz); return m ? esc(m.name) : (biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody')); })())}
     ${row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
