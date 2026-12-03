@@ -158,6 +158,12 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   const where = districtName || 'this city-wide plot';
   const cityName = cityHint || cityForDistrict(districtName, country, era) || null;
   const useWord = kindId === 'offices' ? 'an office' : kindId === 'supermarket' ? 'a supermarket' : kindId === 'mall' ? 'a mall' : kindId === 'shops' ? 'a shop' : 'flats';
+  /* v552 — A REFUSAL IS ONE PLAIN LINE. No index names, no dates, no percentages walked through: the arithmetic stays in
+     the model and in the report, and the card says why not in his own words. */
+  const plural = kindId === 'apartments' || kindId === 'mixed';
+  const noun = kindId === 'offices' ? 'An office' : kindId === 'shops' ? 'A shop' : kindId === 'mall' ? 'A mall' : kindId === 'supermarket' ? 'A supermarket' : 'Flats';
+  const noGo = `${noun} here ${plural ? 'do not' : 'does not'} cover the land and the build, so nothing goes up on this plot.`;
+  const tooRich = `${noun} at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} would be worth far more than the land and the build, so nothing goes up on this plot.`;
   const cost = buildKindCost(districtName, kindId, country, era);
   if (kindId === 'gym') return 'A gym is mostly equipment. The only dated figure is a supplier\'s range, EGP 1.5M-3M of equipment for a 300 m² mid-market gym (Union Sport, 25 Jun 2026, unionsport.store/blogs/news/buying-commercial-gym-equipment-in-egypt-a-buyers-guide-for-gym-owners), and the sheet has no dated membership income to set it against, so no margin or yield is shown. It is not priced here rather than guessed.';
   if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the residential figure for it.`;
@@ -185,7 +191,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
        row and no flat price of its own would be sold at the city's flat median: cheap outlying land against city
        apartments. It refuses, naming both rows. (Both rows from the city, as in Maamura, is like with like and stays.) */
     if (!land.cityFallback && sale.cityFallback) {
-      return `Flats are priced only for the whole of ${sale.cityName}, so a flat build on ${where}'s own land cannot be priced.`;
+      return `Flats are only priced for the whole of ${sale.cityName}, not for ${where}, so a build here cannot be priced.`;
     }
     const ordinary = bestLandRow(districtName);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (ordinary ? landPriceOf(ordinary) : null);
@@ -202,18 +208,9 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
     /* v525 — whose land figure this is, said in the refusal too: a district priced on its city's median must not read as
        though the number were the district's own. */
     const cityNote = land && land.cityFallback ? ` The land figure is ${land.cityName}'s asking median, not ${districtName}'s own.` : '';
-    /* v551 — THE NUMBERS, NOT A LABEL. A floored margin means the flats at their published price do not repay this
-       plot and this build; that is what the line says, and both rates are the ones the card prints. */
-    if (m && m.marginPct == null && m.reason) {
-      const bRow = buildKindCost(districtName, kindId, country, era);
-      if (bRow && bRow.perSqm != null && sale) {
-        return `Flats at ${Math.round(sale.perSqm).toLocaleString('en-US')} a m² do not repay a plot at ${Math.round(plotLand).toLocaleString('en-US')} a plot m² and a build at ${bRow.perSqm.toLocaleString('en-US')} a m² in ${where}, so nothing is built there.`;
-      }
-      return `Flats do not work on ${where}: ${m.reason}.`;
-    }
-    if (m && m.marginPct != null && m.marginPct <= 0) {
-      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay a plot at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%, so nothing is built there.`;
-    }
+    /* v552 — the numbers say it in the model; the card says it in one plain line. */
+    if (m && m.marginPct == null && m.reason) return noGo;
+    if (m && m.marginPct != null && m.marginPct <= 0) return noGo;
   }
 
   /* v498 A COMMERCIAL SALE IS A CITY FIGURE, SO THE PLOT HAS TO BE IN THAT CITY'S MARKET. An office or a shop is valued
@@ -252,12 +249,8 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (landPriceOf(bestLandRow(districtName)) ?? null);
   const mkt = getMarket(country, era, cityName);
   const gate = kindId === 'supermarket' ? null : siteMargin({ district: districtName || null, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, mkt, Number(floors) || 1, kindId);
-  if (gate && gate.marginPct != null && gate.marginPct > 40) {
-    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m²${gate.whole ? ' (' + gate.saleLabel + ')' : ''} against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, which is above anything the sources support, so none is shown for ${useWord} here.`;
-  }
-  if (gate && gate.marginPct != null && gate.marginPct <= 0) {
-    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m² against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, so ${useWord} lose money on this plot and none is put up.`;
-  }
+  if (gate && gate.marginPct != null && gate.marginPct > 40) return tooRich;
+  if (gate && gate.marginPct != null && gate.marginPct <= 0) return noGo;
   return null;
 }
 

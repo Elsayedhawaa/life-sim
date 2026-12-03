@@ -68,11 +68,11 @@ test('v525: a margin under -40% refuses by name instead of printing the number',
     const m = margin(d, 5);
     assert.equal(m.marginPct, null, d);
     assert.equal(m.reason, 'the land there is priced for villas, not for flats', d);
-    /* v551 — the player-facing line is the three numbers he can check on the card, not the internal label, and it is one
-       sentence with no rows or listing counts in it */
+    /* v552 — the player-facing line is one plain sentence: no index names, no dates, no percentages walked through, no
+       rows or listing counts */
     const line = buildKindBlocker(d, 'apartments', 5, 'egy', 2026);
-    assert.match(line, /do not repay a plot at .* a plot m² and a build at .* a m²/, d);
-    assert.doesNotMatch(line, /listing|villas/i, d);
+    assert.equal(line, 'Flats here do not cover the land and the build, so nothing goes up on this plot.', d);
+    assert.doesNotMatch(line, /listing|villas|index|20\d\d|%/i, d);
   }
   /* inside the band, the number is shown, however thin */
   for (const d of ['Heliopolis', 'Mohandessin', 'Zamalek']) {
