@@ -73,6 +73,7 @@ import { computeNetWorthLocal, recordJournal } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 import { convertCurrency, costLevelVsUsa } from '../data/economy.js';
 import { getMergedCareerTracks } from '../systems/careerEducationEngine.js';
+import { repairExitDebtLabels } from './businessLoans.js';
 
 /* XP per achievement. Levels (cumulative XP): L1 0, L2 100, L3 250, L4 450,
    L5 700, L6 1000, L7 1400, L8 1900, L9 2500, L10 3200 (max level 10).
@@ -530,7 +531,8 @@ export function computeStakes(S) {
     try { return formatMoney(n, S.country); } catch (_) { return String(n); }
   };
 
-  /* Money: open loans. */
+  /* Money: open loans. The label is repaired first, so a debt written by an older build names the shop that closed. */
+  repairExitDebtLabels(S);
   for (const loan of (S.money?.loans || [])) {
     const balance = Number(loan?.balance) || 0;
     if (!loan || balance <= 0) continue;
