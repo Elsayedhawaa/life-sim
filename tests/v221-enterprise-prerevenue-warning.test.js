@@ -15,5 +15,17 @@ for(const country of ['usa','egy']){
 }
 assert.ok(n>0,'at least one enterprise row checked');
 const v=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
-assert.match(v,/bp\.id\.startsWith\('enterprise_'\)\?ventureViabilityWarningHtml\(S,bp,ev\)/);
+/* v594 - the launch card moved to businessScreens.js in the v554 rebuild and the warning lost its call site; the check is
+   on the rendered card now, not on a source string in views.js. */
+const { renderLaunchScreen } = await import('../src/ui/businessScreens.js');
+{
+  const S = createNewLifeState({ seed: 7, country: 'usa', birthYear: 1990, familyTier: 'wealthy', gender: 'm' });
+  ensureExtendedState(S); S.year = 2025; S.month = 3; S.player.age = 35;
+  for (const id of ['enterprise_cafe', 'enterprise_retail']) {
+    const bp = findVentureRow(S, id);
+    if (!bp) continue;
+    const card = renderLaunchScreen(S, bp, {});
+    assert.match(card, /No sales at launch/, id + ' launch card renders its pre-revenue warning');
+  }
+}
 console.log('PASS v221-enterprise-prerevenue-warning');
