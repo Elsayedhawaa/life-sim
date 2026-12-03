@@ -50,7 +50,7 @@ import { businessOverheads } from './businessOverheads.js';
    decay unmanaged businesses, and the P&L can charge the manager's
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -1043,6 +1043,14 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     let n = 2;
     while (taken.has(name)) { name = `${baseName} ${n}`; n += 1; }
   }
+  /* v572 - THE FIRST STOCK IS PART OF WHAT IT COSTS TO OPEN. A shop launched into an empty shelf sells nothing in its first
+     month and reads stock as its limiter; the shelf it needs is bought out of the launch money, shown on the card before he
+     commits, and refused here in plain words when the cash does not cover both. */
+  const stockPlan = openingStockPlan(S, bp.id);
+  const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
+  if (!preview && stockCost > 0 && (Number(S.money?.cash) || 0) < ev.capitalLocal + stockCost) {
+    return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital and ${formatMoney(stockCost, S.country)} of first stock, ${formatMoney(ev.capitalLocal + stockCost, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
+  }
   walletMove(S, -ev.capitalLocal, `Startup capital for ${name}`, 'business');
   const biz = normalizeBusiness(S, {
     id: nextId(S, 'biz'),
@@ -1107,6 +1115,13 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed.`, 'business');
   }
   S.career.businesses.push(biz);
+  /* v572 - the first stock, bought and paid for, so the shop can trade in its first month instead of opening empty */
+  if (!preview && stockCost > 0 && stockPlan.units > 0) {
+    walletMove(S, -stockCost, `Opening stock for ${name}`, 'business');
+    biz.shelf = Object.assign({}, stockPlan.lines);
+    biz.shelfSeeded = true;
+    recordJournal(S, `${biz.name}: opening stock bought, ${stockPlan.units} units for ${formatMoney(stockCost, S.country)}, about six weeks of the trade it opens with.`, 'money');
+  }
   syncBusinessMirror(S);
   const hoursNote = managerOpt
     ? `run by ${managerOpt.name} (${formatMoney(managerOpt.wage, S.country)}/month. None of your hours)`

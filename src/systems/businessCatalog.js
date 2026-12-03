@@ -74,6 +74,29 @@ export function seedShelfIfNeeded(S, biz, sample) {
   return true;
 }
 
+/* v572 - A NEW SHOP BUYS ITS FIRST STOCK. The free opening shelf stays for shops that existed before the shelf system
+   (seedShelfIfNeeded above), but a shop launched now starts with a month of its own expected trade on the shelf and pays
+   for it out of the launch money. Nothing is given: a shop that opens empty sells nothing and reads stock as its limiter
+   in its first month, which is the bug this closes. Sized on the venture's own baseline trade, priced at each line's own
+   unit cost, so the launch card can show the amount before he commits. */
+export function openingStockPlan(S, bizOrTypeId) {
+  const typeId = typeof bizOrTypeId === 'string' ? bizOrTypeId : (bizOrTypeId && bizOrTypeId.typeId);
+  const vc = getVentureCatalog(catalogVentureId(typeId));
+  if (!vc || !Array.isArray(vc.items) || !vc.items.length) return { ok: false, units: 0, cost: 0, lines: {} };
+  const keep = Math.max(0.01, 1 - shelfSpoilageRate(typeId));
+  const lines = {};
+  let units = 0, cost = 0;
+  for (const line of vc.items) {
+    const monthUnits = Number(line.baselineUnitsPerMonth) || 0;
+    const n = Math.ceil((monthUnits * 1.5) / keep);
+    if (!(n > 0)) continue;
+    lines[line.id] = n;
+    units += n;
+    cost += n * localPrice0(S, line.unitCostUsd2026, typeId);
+  }
+  return { ok: units > 0, units, cost: Math.round(cost), lines };
+}
+
 /* Buy days of cover for one line, at that line's own unit cost, and say what it costs before it is committed. The shop
    pays from the household cash it already pays wages from; nothing here is free. */
 export function shelfOrderQuote(S, biz, itemId, days) {

@@ -30,7 +30,7 @@ import { districtDoorTable, DISTRICTS_NOT_ON_CARD } from '../systems/companyDema
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
-import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal } from '../systems/businessCatalog.js';
+import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan } from '../systems/businessCatalog.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
@@ -1071,6 +1071,8 @@ const isCompanyVenture = bp => String(bp && bp.id || '').startsWith('enterprise_
    same business came to print 119,490 on Start and 174,353 on its own screen. One function, one figure, everywhere. */
 function openingCost(S, bp) {
   const ev = evaluateBusinessLaunch(S, bp);
+  /* v572 - what it costs to open includes the first stock, and the copy this quote runs on must be able to pay for it */
+  const stockAdd = Math.round(Number(openingStockPlan(S, bp.id).cost) || 0);
   /* The same three ways the Open buttons offer, in the same order: himself full-time, himself part-time, a manager. A
      launch refused because he has a job falls through to the next, exactly as the screen does. */
   const attempts = [{ mode: 'full_time', runBy: 'self' }, { mode: 'part_time', runBy: 'self' }, { mode: 'full_time', runBy: 'manager' }];
@@ -1090,12 +1092,12 @@ function openingCost(S, bp) {
       clone.career.businesses = [];
       clone.career.business = null;
       clone.money = clone.money || {};
-      clone.money.cash = Math.max(Number(clone.money.cash) || 0, Number(ev.capitalLocal) || 0);
+      clone.money.cash = Math.max(Number(clone.money.cash) || 0, Number(ev.capitalLocal) || 0) + stockAdd;
       const made = launchSmallBusiness(clone, bp.id, 'Projection', opts) || createBusiness(clone, bp.id, 'Projection', opts);
       if (made && made.ok !== false) {
         const b = (clone.career.businesses || []).slice(-1)[0];
         const c = Math.round(Number(b && b.capitalInvested) || 0);
-        if (c > 0) return c;
+        if (c > 0) return c + stockAdd;
       }
     } catch (_) {}
   }
@@ -1232,6 +1234,16 @@ export function renderLaunchScreen(S, bp, uiState) {
   const ev = evaluateBusinessLaunch(S, bp);
   const company = isCompanyVenture(bp);
   const openCost = openingCost(S, bp);
+  /* v572 - THE FIRST STOCK IS ON THE BILL BEFORE HE COMMITS. A shop opens with a shelf bought out of the launch money; the
+     card says how much and how many units, and "To open" is the capital plus the stock, so the figure he agrees to is the
+     figure he pays. */
+  const stockPlan = openingStockPlan(S, bp.id);
+  const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
+  /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
+  const openTotal = openCost;
+  const stockNote = stockPlan.ok && stockCostUi > 0
+    ? `<div class="bd-note">First stock: ${money(S, stockCostUi, country)} for ${num(stockPlan.units)} units, about six weeks of the trade it opens with. Bought at launch, included in what it costs to open.</div>`
+    : '';
   /* A staged company has no month to print: it sells nothing until it is fitted out and opened. Its screen prints what
      opening costs and says so, instead of a month of standing costs dressed as a result. */
   const priced = company ? [] : waysFor(S, bp);
@@ -1267,11 +1279,12 @@ export function renderLaunchScreen(S, bp, uiState) {
       <h2>${esc(bp.label || bp.id)}</h2>
       <p class="bd-meta">${esc([getCountry(country).name, S.city || ''].filter(Boolean).join(' · '))}</p>
     </div>
-    ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openCost, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
+    ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
     : `<div class="bd-hero ${headMonth ? (headMonth.net < 0 ? 'is-bad' : 'is-good') : ''}">
       <div><span>A month</span><strong>${headMonth ? signed(S, headMonth.net, country) : '—'}</strong></div>
-      <em>${esc(headMonth ? `${money(S, openCost, country)} to open` : '')}</em>
+      <em>${esc(headMonth ? `${money(S, openTotal, country)} to open` : '')}</em>
     </div>`}
+    ${stockNote}
     ${company ? '' : `${sectionHead('The month')}
     ${opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
