@@ -182,6 +182,10 @@ export function catalogCardHtml(S, biz, opts = {}) {
   /* Read-only when this type shows another venture's list: the month is not priced from it, so it offers no price. */
   const readOnly = opts.readOnly === true || !settlesFromCatalog(biz?.typeId);
   const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL : null;
+  /* v559 — "none yet" ON A MONTH THAT HAS MONEY. A month settled before the item ledger existed has revenue and costs but
+     no items array, and the card printed "none yet" against every item beside 33,751 of takings: it read as a broken game.
+     "None yet" is only true before a business's first settled month. An older record says so instead. */
+  const legacy = !!(biz.lastPL && !Array.isArray(biz.lastPL.items));
   const money = v => esc(formatMoney(Math.round(v * 100) / 100, S.country));
   /* unit prices and costs keep their piastres; totals print whole */
   const num2 = v => esc((Math.round(Number(v) * 100) / 100).toFixed(2));
@@ -198,12 +202,14 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const priceStr = price.toFixed(2);
     return `<div class="prod-row${best ? ' prod-best' : ''}" data-item="${esc(i.id)}">
       <div class="prod-name"><strong>${esc(i.label)}</strong>${best ? '<span class="prod-tag">Best seller</span>' : ''}</div>
-      <div class="prod-nums"><span>Cost <b>${num2(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : 'none yet'}</b></span></div>
+      <div class="prod-nums"><span>Cost <b>${num2(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : (legacy ? 'not recorded' : 'none yet')}</b></span></div>
       ${readOnly ? '' : `<div class="prod-price"><label>Price<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}
     </div>`;
   }).join('');
   const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(biz.mode === 'part_time' && Number(last.profit) < 0 ? String(x.line).replace(/, so hire an? [^.]*\.$/, ', but this month is already losing money, so fix the month before you hire.') : x.line)}</div>`).join('') : '';
-  const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>` : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
+  const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>`
+    : legacy ? `<p class="muted prod-total prod-legacy">Sales last month ${money(Number(biz.lastPL.revenue) || 0)}. That month was settled before the shop kept an item record, so its items are not stored.</p>`
+    : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
   const ch = last && last.chain ? last.chain : null;
   const limitWords = { staff: 'the roles you have not filled', service: 'what the staff can serve', stock: 'what was on the shelf', people: 'how many people came in' };
   /* v558 - THE DOOR, IN FIVE LINES THE PLAYER CAN MULTIPLY HIMSELF. Every step says where its number came from: the

@@ -286,7 +286,11 @@ function moneyHtml(S, biz, net, pl, hasPL) {
 function teamHtml(S, biz, pl) {
   const country = biz.country || S.country;
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
-  const wages = staff.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + (Number(pl?.manager) || 0);
+  /* THE TILE IS THE ROWS UNDER IT. The roster already carries the manager as a staff row, so adding pl.manager counted him
+     twice: 5,426 of posted wages plus a 1,737 manager figure carried from an old record printed 7,163 over a roster that
+     adds up to 5,426. This is the roster at posted wages, a plan; the settled charge is "Wages charged last month" on the
+     Money tab. */
+  const wages = staff.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
   const avgSkill = staff.length ? Math.round(staff.reduce((n, e) => n + (Number(e.skill) || 0), 0) / staff.length) : 0;
   const roles = staffRolesForType(biz.typeId) || [];
   const roster = staff.map(e => `<div class="bd-person">
@@ -528,7 +532,7 @@ function stripProse(html) {
   for (const el of blocks) {
     if (!el.isConnected) continue;
     /* A row this file drew is already a label and a figure, even when its label opens with a tick. */
-    if (el.closest && el.closest('.bd-row, .bd-section-head, .bd-flat-head, .bd-note, .bd-link, .bd-cta, .bd-back, .bd-lever')) continue;
+    if (el.closest && el.closest('.bd-row, .bd-section-head, .bd-flat-head, .bd-note, .bd-link, .bd-cta, .bd-back, .bd-lever, .prod-legacy')) continue;
     if (el.querySelector('button, select, input, textarea, details, progress, a')) continue;
     if (el.querySelector('div, p, li, ul, ol, section, table, h4, h5, details')) continue;
     const text = (el.textContent || '').trim();

@@ -11,7 +11,9 @@ export function businessCostLines(pl) {
     if (a !== 0) rows.push({ id, label, amount: a, detail });
   };
   push('rent', 'Rent', pl?.rent || 0);
-  push('wages', 'Wages', (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0));
+  /* v559 — TWO QUANTITIES BOTH CALLED WAGES. This is the settled charge: what the month actually paid, benefits inside it.
+     The Team tab's tile is the roster at posted wages, a plan, and it now says so ("Payroll on the roster"). */
+  push('wages', 'Wages charged last month', (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0));
   push('goods', 'Goods', pl?.goods || 0, 'what the items sold cost');
   const oh = Array.isArray(pl?.overheads) ? pl.overheads : [];
   const ohTotal = oh.reduce((s, o) => s + (Number(o.amount) || 0), 0);
