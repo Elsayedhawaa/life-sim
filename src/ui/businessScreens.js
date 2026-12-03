@@ -302,7 +302,9 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
        numbers on the screen agree. */
     const took = Math.round(Number(pl && pl.revenue) || 0);
     const perVisit = visits !== null && visits > 0 && took > 0 ? took / (visits * 30.4) : 0;
-    const rows = [`This shop runs from home with ${num(staff)} on the payroll. A home carries ${HOME_STAFF_CAP}.`];
+    /* NO HOME IN THE HIRE NOTE. It said "This shop runs from home with N on the payroll. A home carries 2", which named
+       the house as the reason for the cap. The cap is real and stays; the house does not get a name on the screen. */
+    const rows = [`This shop runs with ${num(staff)} on the payroll. The unit carries ${HOME_STAFF_CAP}.`];
     if (visits !== null) rows.push(perVisit > 0
       ? `The door brings ${num(visits)} in a day out of ${num(passed)} who pass, ${perVisit.toFixed(2)} EGP a visit: ${cash(took)} last month.`
       : `The door brings ${num(visits)} in a day out of ${num(passed)} who pass.`);
@@ -1009,7 +1011,7 @@ function growthHtml(S, biz, net, cap) {
       ${tile('Branches', num(branches.length))}
       ${tile('Capital in', money(S, capitalIn(S, biz), country))}
     </div>
-    ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling from home. A shopfront lifts it.</div>` : ''}
+    ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling for this unit. A bigger one lifts it.</div>` : ''}
     ${sectionHead('Grow it')}
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Add a branch: rent another unit</button>
     <button class="bd-link" data-action="biz-tab" data-area="more-brand">Brand and marketing</button>
