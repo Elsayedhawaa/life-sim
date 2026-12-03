@@ -595,7 +595,13 @@ export function renderDevelopSubtabHtml(S) {
       </details>`}` : `<p class="muted" style="margin:0 0 8px">Nothing here is vacant, so there is nothing to rent or sell.</p>`}
       
       ${superEcon ? `` : ''}
-      
+      ${/* v564 - ONE UNIT AT A TIME. The per-unit rows (rent this one, sell this one, both prices on the row) were written
+           and never mounted: unitLine was dead code, so the only way to let or sell was the bulk pair, which lets or sells
+           all sixteen and leaves no way to sell a single flat once it is let. The rows are behind a tap on the building
+           they belong to, so the card still reads as one card. */''}
+      <details class="why" style="margin-top:4px"><summary style="cursor:pointer;padding:4px 0">Every unit, one at a time</summary>
+        ${group.map(u => unitLine(u, topFloor)).join('')}
+      </details>
     </div>`;
   }).join('');
 
