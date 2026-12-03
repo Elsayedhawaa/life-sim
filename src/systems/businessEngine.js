@@ -712,6 +712,19 @@ export function normalizeBusiness(S, biz) {
       ? (biz.mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS)
       : 0;
   }
+  /* v557 - THE OWNER IS IN ONE PLACE. His Manchester, Edinburgh and Alexandria shops each counted 18 owner hours a week
+     while he sat in Cairo: 54 hours a week of himself, in three countries. A business in another country gets none of
+     his hours until he lives there; the flag lets the panel say so in one line. Recomputes every load, so it comes back
+     by itself if he moves. */
+  if (biz.ownerManaged) {
+    const ownerHere = (biz.country || S.country || S.homeCountry) === (S.country || S.homeCountry || biz.country);
+    biz.ownerAbroad = !ownerHere;
+    biz.ownerHoursPerWeek = ownerHere
+      ? (biz.mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS)
+      : 0;
+  } else {
+    biz.ownerAbroad = false;
+  }
   if (typeof biz.unmanagedMonths !== 'number') biz.unmanagedMonths = 0;
   if (biz.atRisk === undefined) biz.atRisk = (biz.unmanagedMonths || 0) >= 3;
   if (!Array.isArray(biz.staff)) biz.staff = [];
