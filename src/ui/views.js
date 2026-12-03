@@ -660,8 +660,8 @@ export function renderHudHtml(S, flashKeys) {
         <div class="hud-wealth-box">
           ${(S.player.age >= 16 || S.money.cash !== 0 || netWorth !== 0) ? `
           <div class="hud-wealth-label">Liquid Cash / Net Worth</div>
-          <div class="hud-wealth-val mono ${S.money.cash < 0 ? 'text-bad' : 'text-good'}">${esc(formatMoney(S.money.cash, S.country, true))}</div>
-          <div class="muted mono" style="font-size:0.76rem">Net worth: ${esc(formatMoney(netWorth, S.country, true))}</div>
+          <div class="hud-wealth-val mono ${S.money.cash < 0 ? 'text-bad' : 'text-good'}">${esc(formatMoney(S.money.cash, S.country))}</div>
+          <div class="muted mono" style="font-size:0.76rem">Net worth: ${esc(formatMoney(netWorth, S.country))}</div>
           ` : ''}
           <button class="btn btn-sm" style="margin-top:6px" data-action="open-new-life">${icon('refresh', 13)} New Life</button>
         </div>
@@ -3564,9 +3564,14 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
     body = `<div class="bd">${renderForSaleHtml(S)}</div>`;
   } else if (view === 'plan' && uiState.bizPlan) {
     body = renderLaunchScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' }, uiState);
-  } else if (view === 'branch' && selectedBusiness) {
-    const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch);
-    body = br ? renderBranchScreen(S, selectedBusiness, br, area) : renderBusinessesScreen(S, listedBusinesses);
+  } else if (view === 'branch') {
+    /* A BRANCH OPENS BY ITS OWN ID. It used to be looked up through its parent's branch list, and the click carried the
+       parent's id: a branch whose parent record was gone (sold, or a leftover id in an old save) fell through to the
+       portfolio, so three of his businesses did nothing when pressed. The branch record is the thing he pressed. */
+    const br = (businesses || []).find(b => b && b.id === uiState.bizBranch && b.isBranch)
+      || (selectedBusiness ? listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch) : null);
+    const parent = br ? (portfolioBusinesses.find(b => b.id === br.parentBusinessId) || null) : null;
+    body = br ? renderBranchScreen(S, parent, br, area) : renderBusinessesScreen(S, listedBusinesses);
   } else if ((view === 'home' || view === 'detail') && selectedBusiness) {
     body = renderBusinessWorkspace(S, selectedBusiness, area);
   } else {
