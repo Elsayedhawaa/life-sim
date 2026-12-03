@@ -250,13 +250,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   }
 
   /* 5. Growth reinvestment is a cost (wage already in pl.manager). */
-  if (mfx.reinvestAmount > 0) {
-    /* v572 - THE REINVESTMENT IS A SHARE OF THE MONTH IT IS CHARGED IN. It was 8% of the stored trailing revenue, so a shop
-       fitted out at a new address, which served nobody, still paid to bring people through a door that was shut: 3,381 in
-       a month with no takings. Nothing was sold, so there is nothing to reinvest out of: 8% of this month's own takings. */
-    const reinvestNow = Math.round(Math.max(0, Number(pl.revenue) || 0) * 0.08);
-    if (reinvestNow > 0) { pl.reinvest = reinvestNow; pl.costs += reinvestNow; }
-  }
+  /* v572 - THE REINVESTMENT IS 8% OF THE TAKINGS PRINTED BESIDE IT. It was 8% of the stored trailing revenue, so a shop
+     fitted out at a new address, which served nobody, still paid to bring people through a door that was shut. It is set
+     further down, on the settled takings, so the row and the percentage agree; nothing is charged here. */
 
   /* 5.5. v2.17 W2 — monthEffects (W3/W4 contract), here — on the
      business's OWN takings, BEFORE the decision fold (step 6) and
@@ -489,6 +485,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       }
     }
   }
+  /* v572 - the growth reinvestment, charged on the takings the month actually settled, so 8% of the printed figure is the
+     printed figure. A month that served nobody reinvests nothing. */
+  if (mfx.reinvestAmount > 0) pl.reinvest = Math.round(Math.max(0, Number(pl.revenue) || 0) * 0.08);
   /* v554 — ONE FUNCTION OWNS THE COST TOTAL. The rows the card prints are the rows this total is made of, so the
      number the player reads and the number the wallet moved cannot drift apart. */
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
