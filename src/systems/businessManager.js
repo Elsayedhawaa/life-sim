@@ -1032,9 +1032,16 @@ export function renderManagerSectionHtml(S, biz) {
   const whoLine = row
     ? `<strong>${esc(row.name)}</strong> <span class="muted">Skill ${Math.round(Number(row.skill) || 0)} · wage ${formatMoney(Math.round(Number(row.wageLocal) || 0), countryId)}/mo · ${Math.round(Number(row.hoursPerWeek) || 0)} h a week</span>`
     : `<strong>${esc(mgr.name)}</strong> <span class="muted">Skill ${mgr.skill} · wage ${formatMoney(mgr.wage, countryId)}/mo · loyalty ${mgr.loyalty} · since ${mgr.hiredMonth}/${mgr.hiredYear}</span>`;
+  /* v560 - THE POLICY AND THE SALARY ARE KEPT, NOT FILTERED. The desk's prose filter drops muted sentences of six words
+     or more, so the brief and what it costs were being deleted before they reached the screen: the player could pick a
+     policy and never read a word about it. These two lines are the policy and its price, so they are drawn as kept rows;
+     the rest of the manager's notes stay behind the filter. */
+  const keptNotes = fx.notes.filter(n => /^Policy:/.test(n) || /^Manager salary/.test(n));
+  const otherNotes = fx.notes.filter(n => !keptNotes.includes(n));
   return `<div class="biz-manager-section" style="margin-top:10px;">${head}
     <div>${whoLine}</div>
-    <div class="muted" style="font-size:12px;">${fx.notes.map(n => esc(n)).join('<br>')}</div>
+    ${keptNotes.map(n => `<div class="bd-note">${esc(n)}</div>`).join('')}
+    <div class="muted" style="font-size:12px;">${otherNotes.map(n => esc(n)).join('<br>')}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"><span class="muted">Brief:</span> ${policyBtns}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
       <button class="btn btn-sm" data-action="biz-fire-manager" data-biz="${esc(biz.id)}">Fire manager</button>
