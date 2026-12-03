@@ -28,7 +28,7 @@ import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { renderSiteTabHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
-import { districtDoorTable, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET } from '../systems/companyDemandChain.js';
+import { demandChain, districtDoorTable, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET } from '../systems/companyDemandChain.js';
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
@@ -526,6 +526,20 @@ function teamHtml(S, biz, pl) {
   /* The tier buttons only exist where the engine takes one: an item-catalogue company with a ledger hires at a named
      experience tier, every other business hires at its role's own rate and refuses a tier. Sending a tier the engine will
      not take is a button that answers "choose a listed tier", which is the kind of dead end this desk exists to remove. */
+  /* v583 - WHAT THE ROTA CAN SERVE AGAINST WHAT THE DOOR BRINGS. Hiring was a guess: the roster's cost was on this screen and
+     its capacity was nowhere, so the only way to learn whether one more person paid was to hire one and wait a month. The
+     figures are the settled month's own: what the team could serve, what the door brought buyers for, and which of the two
+     stopped it. Before the first month there is nothing to print and the block stays off. */
+  const chainLast = pl && pl.chain ? pl.chain : null;
+  const serveItems = chainLast ? Math.round(Number(chainLast.serviceUnits) || 0) : 0;
+  const wantItems = chainLast ? Math.round(Number(chainLast.wantedUnits) || Number(chainLast.unitsMonth) || 0) : 0;
+  const limitWord = chainLast ? String(chainLast.limit || '') : '';
+  const perHeadItems = chainLast && staff.length ? Math.round(serveItems / staff.length) : 0;
+  const capacityHtml = serveItems > 0 ? `${sectionHead('What the rota can serve')}
+    ${row('The team can serve', `${num(serveItems)} items a month`, '', `about ${num(Math.round(serveItems / TICKET.unitsPerVisit))} visits`)}
+    ${wantItems > 0 ? row('The door brought buyers for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / TICKET.unitsPerVisit))} visits`) : ''}
+    ${limitWord ? row('Last month the limit was', limitWord === 'service' ? 'The team' : limitWord === 'stock' ? 'The shelf' : 'The door', '', limitWord === 'service' ? 'one more person serves more' : limitWord === 'stock' ? 'order stock before hiring' : 'hiring adds nothing until more come') : ''}
+    ${perHeadItems > 0 && limitWord === 'service' ? row('Each person serves', `${num(perHeadItems)} items a month`, '', `about ${num(Math.round(perHeadItems / TICKET.unitsPerVisit))} visits`) : ''}` : '';
   const takesTier = !!(biz.catalog && Array.isArray(biz.catalog.items));
   const hireRows = roles.map(role => {
     const base = roleWageLocal(S, role, country, biz);
@@ -554,6 +568,7 @@ function teamHtml(S, biz, pl) {
     ${row('Manager', money(S, payManager, country))}
     ${row('Payroll a month', money(S, wages, country), 'total')}` : ''}
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
+    ${capacityHtml}
     ${sectionHead('Hire')}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
     ${sectionHead('Manager')}
