@@ -289,7 +289,7 @@
 
     <div class="muted" style="margin-bottom:6px;">Payroll + benefits ${h(i,n)}/mo${l===null?"":` \xB7 ${ra(dU(l,c,r.length))}`}</div>
     ${u?`<div class="muted" style="margin-bottom:6px;">${ra(u)}</div>`:""}
-    <div class="biz-roster">${r.map(g=>`<button data-action="biz-employee" data-staff="${ra(g.id)}" class="${g.id===(r.find(v=>v.id===t)||r[0])?.id?"active":""}">${mt(ta(e,a,g),32)}<span><strong>${ra(g.name)}</strong><small>${ra(Fc(g.role))}</small></span><span class="biz-roster-score">${ra(Ky(g.morale))}<small>morale</small></span></button>`).join("")}</div>
+    <div class="biz-roster">${r.map(g=>`<button data-action="biz-employee" data-staff="${ra(g.id)}" class="${g.id===(r.find(v=>v.id===t)||r[0])?.id?"active":""}">${mt(ta(e,a,g),32)}<span><strong>${ra(g.name)}</strong><small>${ra(Fc(g.role))}</small></span><span class="biz-roster-score">morale ${ra(Ky(g.morale))}</span></button>`).join("")}</div>
     ${y}
     <details class="biz-hiring"><summary>Hire an employee</summary>${f}</details>
     <details class="biz-employment-rules"><summary>Employment costs &amp; rules</summary><div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to onboard. Firing costs severance based on the country table, paid from your own cash. And shakes the team (morale \u22128). Persistent distress can lead to resignation. A bad hire hurts: low skill loses customers and sales, and a dishonest cashier steals from the till.</div></details>
