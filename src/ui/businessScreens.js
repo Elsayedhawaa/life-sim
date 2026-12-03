@@ -326,6 +326,23 @@ function teamHtml(S, biz, pl) {
    costs it, what sold last month and what is on the shelf. Prices come from the settled month's own rows (the same
    numbers the settlement charged) and the price tap moves the item's own multiplier, which is what the next month
    reads. An item with no settled month prints no figures rather than a guess. */
+/* READ-ONLY UNTIL THE PRICE MOVES THE MONTH. The catalogue card carries a price box and a Set button, and on a business
+   whose month comes from the door chain the price moves nothing: his takings are the same at the saved prices, at ten
+   times them and at a flat 61. A control that changes a number without changing the month is a lie on a player screen,
+   so the card prints what each item costs, what it earns and what sold, and the wiring goes in when it bites. */
+function readOnlyCard(html) {
+  if (!html) return '';
+  if (typeof DOMParser === 'undefined') return String(html);
+  const doc = new DOMParser().parseFromString(`<div id="bd-card-root">${html}</div>`, 'text/html');
+  const root = doc.getElementById('bd-card-root');
+  if (!root) return String(html);
+  for (const el of Array.from(root.querySelectorAll('.prod-price, [data-catalog-price], [data-action="biz-catalog-price"]'))) {
+    const box = el.closest('.prod-price') || el;
+    if (box.isConnected) box.remove();
+  }
+  return root.innerHTML;
+}
+
 function productsHtml(S, biz, pl) {
   const country = biz.country || S.country;
   /* A VENTURE WITH A CATALOGUE SHOWS THE CATALOGUE CARD. The type is resolved through the catalogue alias first: a
@@ -333,7 +350,7 @@ function productsHtml(S, biz, pl) {
      back null and the screen said "This business sells no listed items" over a business that sells seven of them. The
      card carries every item, its cost, its margin, what sold and its own price control; the prose around it goes the
      way of every other player screen. */
-  if (hasCatalog(biz.typeId)) return stripProse(catalogCardHtml(S, biz));
+  if (hasCatalog(biz.typeId)) return stripProse(readOnlyCard(catalogCardHtml(S, biz)));
   const roles = staffRolesForType(biz.typeId) || [];
   return `<div class="bd-empty">This business sells no listed items</div>
     ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
