@@ -1128,6 +1128,11 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const defaultUnit = (!preview && !opts.unitId)
     ? ((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented')[0] || null)
     : null;
+  /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
+     A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */
+  if (!preview && !opts.unitId && !defaultUnit) {
+    return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${getCountry(S.country).name} can hold it.` };
+  }
   const launchRoles = !preview && (opts.unitId || defaultUnit) ? [...new Set(staffRolesForType(bp.id) || [])].filter(r => r && r !== 'manager') : [];
   /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
      with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
