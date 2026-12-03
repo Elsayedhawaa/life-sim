@@ -17,7 +17,7 @@ import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
 import { businessCostLines } from '../systems/businessCostLines.js';
 import { benefitsCost } from '../systems/businessBenefits.js';
-import { businessLevelCap, districtsForCity, HOME_STAFF_CAP } from '../systems/businessPremises.js';
+import { businessLevelCap, districtsForCity, HOME_STAFF_CAP, listCommercialPremises } from '../systems/businessPremises.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
@@ -26,10 +26,11 @@ import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { renderSiteTabHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
+import { districtDoorTable } from '../systems/companyDemandChain.js';
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
-import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml } from '../systems/businessCatalog.js';
+import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal } from '../systems/businessCatalog.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
@@ -279,19 +280,17 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     const w = settled ? Math.round(Number(pl.staffWages) || 0) : rosterSum;
     const b = settled ? Math.round(Number(pl.benefits) || 0) : Math.round(benefitsCost(biz) || 0);
     const m = settled ? Math.round(Number(pl.manager) || 0) : (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
+    const payrollPlan = rosterSum + Math.round(benefitsCost(biz) || 0) + (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
     const took = Math.round(Number(pl && pl.revenue) || 0);
     const legacy = !!(pl && !Array.isArray(pl.items));
-    const rows = [
-      `Payroll ${cash(w + b + m)} a month.`,
-      `Wages to the roster ${cash(w)}.`,
-      `Benefits ${cash(b)}.`,
-      `Manager ${cash(m)}.`
-    ];
-    /* the two figures always print, including a zero: a month of no takings beside a month of wages is the comparison
-       that makes the point, and hiding it when one side is zero hides the worst case */
+    /* v570 - ONE BLOCK, TWO LINES, NO FIGURE TWICE. "Wages" meant the roster's 4,486 in one line and the 5,656 the month
+       charged in the next; the second was the payroll, so it says payroll. And the payroll was printed once as a total and
+       again as the charge, so the charge is now the comparison against the takings instead of a repeat of the same figure. */
+    const charge = w + b + m;
+    const rows = [`Payroll a month: wages to the roster ${cash(w)}, benefits ${cash(b)}, manager ${cash(m)}.`];
     rows.push(legacy
       ? `Last month predates the item record, so it carries no wage bill of its own. Takings were ${cash(took)}.`
-      : `Wages charged last month ${cash(w + b + m)} against takings ${cash(took)}.`);
+      : `Payroll charged last month ${cash(charge)} against takings ${cash(took)}.`);
     return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
   })();
   const next = !hasPL
@@ -653,6 +652,46 @@ function movePreviewHtml(S, biz) {
   </div>`;
 }
 
+/* v570 - WHAT EACH DISTRICT WOULD TAKE, AND WHAT THE LEASE COSTS HIM. He is deciding where to sign, so the row carries the
+   three numbers in the order he needs them: the rent, what a shop of his size would take there in a month, and whether that
+   covers the payroll he already pays. Rent is the unit's, not the district's - the game's rents are priced per unit and the
+   market sheet has no shop rent per district - so the rent line says that once and every row carries it, which is the truth
+   rather than a figure invented per district. Takings are an estimate from the district's own passing trade at his own
+   ticket, and they say so. A district whose rent makes the row a loss keeps its row and shows the loss. */
+function leaseCardHtml(S, biz, pl) {
+  if (!settlesFromCatalog(biz.typeId)) return '';
+  const country = biz.country || S.country;
+  const city = biz.city || S.city;
+  const ticket = shopTicketLocal(S, biz);
+  if (!(ticket > 0)) return '';
+  const units = listCommercialPremises(S, city, country, biz.figuresCurrency || country, biz).filter(u => u.kind === 'rented');
+  if (!units.length) return '';
+  /* the unit a shop his size takes is the smallest of HIS OWN trade's units: the list prices his trade's family first, and
+     sorting by area alone picked the storage unit beside it */
+  const unit = units[0];
+  const rent = Math.round(Number(unit.monthlyRentLocal) || 0);
+  const settled = !!(pl && pl.staffWages != null);
+  const mgr = rosterManager(biz);
+  const payroll = settled
+    ? Math.round(Number(pl.staffWages) || 0) + Math.round(Number(pl.benefits) || 0) + Math.round(Number(pl.manager) || 0)
+    : (biz.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(biz) || 0) + (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
+  /* Downtown Cairo is not on the card: its population is a daytime figure the model does not use, so its door is not one
+     this shop can reach. Everything else in the city is shown, loss rows included. */
+  const OFF = ['Downtown Cairo'];
+  const rows = districtDoorTable(S, { typeId: biz.typeId, city, country, ticketLocal: ticket })
+    .filter(r => r && r.district && !OFF.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
+  if (!rows.length) return '';
+  const line = rows.map(r => {
+    const takes = Math.round(Number(r.paidMonth) || 0);
+    const after = takes - rent - payroll;
+    return `<div class="bd-person"><span><strong>${esc(r.district)}</strong><small>rent ${money(S, rent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, payroll, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
+  }).join('');
+  return `${sectionHead('What each district would take')}
+    <div class="bd-note">An estimate: the district's own passing trade at your ${money(S, ticket, country)} ticket. Rent is the unit's, not the district's: the ${esc(unit.label)} is ${money(S, rent, country)} a month wherever in ${esc(city)} it stands.</div>
+    ${line}
+    <div class="bd-note">The last column is a month after the rent and the payroll he already pays.</div>`;
+}
+
 function placesHtml(S, biz, pl) {
   const country = biz.country || S.country;
   const branches = biz.isBranch ? [] : listBranches(S, biz);
@@ -668,6 +707,7 @@ function placesHtml(S, biz, pl) {
     </div>
     ${home ? `<div class="bd-note">Run from home: no rent, a house's passing trade.</div>` : ''}
     ${home ? `<div class="bd-note">A home has no shopfront. Sign a lease to grow.</div>` : ''}
+    ${leaseCardHtml(S, biz, pl)}
     ${movePreviewHtml(S, biz)}
     ${home ? '' : `${sectionHead('District')}
     <div class="bd-picker">
