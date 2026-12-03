@@ -1,0 +1,45 @@
+/* v553 THE CHAIN. Demand is a count of people, in five steps the player can read:
+   footfall, conversion, ticket, what the staff can serve, and what is on the shelf.
+   Nothing multiplies revenue unseen: each step is a number on the business screen.
+   The rates below are ASSUMPTIONS with nothing measured behind them, chosen so a
+   neighbourhood shop serves a believable number of people and stated as such here,
+   never on a player screen. */
+import { DISTRICT_CENSUS, GROWTH } from '../data/supermarketDemand.js';
+
+export const FOOTFALL = { sharePerDay: 0.03, basis: 'ASSUMPTION: 3 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
+export const CONVERSION = { base: 0.11, pricePower: 1.2, basis: 'ASSUMPTION: 11 in 100 of the people who pass come in, before price and quality move it.' };
+export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
+export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
+export const DAYS_PER_MONTH = 30.4;
+export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 3.4, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one unit of work costs 3.4 minutes.' };
+
+/* Who walks past. District population from the CAPMAS census, grown to the year. */
+export function chainPopulation(S, b) {
+  const district = b?.premises?.district || null;
+  const row = district ? DISTRICT_CENSUS[district] : null;
+  if (row) {
+    const growth = Math.pow(1 + GROWTH.perYear, (Number(S.year) + .5) - (row.baseYear || GROWTH.censusYear));
+    return { pop: row.pop * growth, district, sourced: true };
+  }
+  return { pop: HOME_POP.pop, district: null, sourced: false };
+}
+
+/* The chain itself. Every argument is a figure the screen can name. */
+export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity } = {}) {
+  const who = chainPopulation(S, b);
+  const footfallDay = who.pop * FOOTFALL.sharePerDay;
+  const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
+  const qualityFit = Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));
+  const conversion = Math.max(0, Math.min(1, CONVERSION.base * priceFit * qualityFit * stockFit));
+  const visitsDay = footfallDay * conversion;
+  const unitsMonth = visitsDay * TICKET.unitsPerVisit * DAYS_PER_MONTH;
+  return { ...who, footfallDay, conversion, visitsDay, ticket: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit };
+}
+
+/* Which of the five steps stopped the month. Named in words, never a multiplier. */
+export function chainLimit({ staffFactor = 1, serviceUnits = Infinity, wanted = 0, served = 0 } = {}) {
+  if (staffFactor <= 0) return 'staff';
+  if (serviceUnits < wanted) return 'service';
+  if (served < wanted) return 'stock';
+  return 'people';
+}
