@@ -1121,17 +1121,8 @@ export function advancePropertyDevelopment(S) {
       const market = getMarket(p.country, p.era, p.cityId || p.city);
       if (p.companyId) {
         const company = companyById(S, p.companyId);
-        if (company) {
-          releaseProjectCrew(S, company, p.id);
-          /* v561 - A FINISHED BUILD IS THE SAME ACHIEVEMENT AS A FINISHED CONTRACT, so it pays the same +4 a delivered job
-             pays in companyConstruction (there, the job's own rep). His building stands in his own city with the company's
-             name on it; leaving reputation untouched made a developer's best month invisible to its own standing. */
-          const cc = ensureConstruction(S, company);
-          cc.reputation = Math.min(100, (Number(cc.reputation) || 0) + 4);
-          recordJournal(S, `${p.name || 'The build'} handed over. ${company.name} finished it with its own crew. Reputation ${cc.reputation}.`, 'money');
-        } else {
-          recordJournal(S, `${p.name || 'The build'} handed over.`, 'money');
-        }
+        if (company) releaseProjectCrew(S, company, p.id);
+        recordJournal(S, `${p.name || 'The build'} handed over. ${company ? company.name : 'Your company'} finished it with its own crew.`, 'money');
       }
       /* v529 — the plan is priced in the money of the year the plot was planned (p.era, the year the card was read), not the
          sheet's 2026. Reading it as 2026 money scaled a 2030 plan up a second time. */
