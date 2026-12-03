@@ -308,7 +308,7 @@ export const UNIT_FAMILIES = [
     ]
   },
   {
-    id: 'office', use: 'office', label: 'Office', for: ['tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe'],
+    id: 'office', use: 'office', label: 'Office', for: ['enterprise_clinic', 'tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe'],
     sizes: [
       { key: 'small', label: 'Small office', areaM2: 60, levelCap: 4, desc: 'A plain office floor, desks, a door and a sign.' },
       { key: 'medium', label: 'Office floor', areaM2: 150, levelCap: 6, desc: 'A whole floor: meeting rooms and a place for a team.' },
