@@ -49,7 +49,7 @@ import { renderOperating } from '../systems/companyOperatingContent.js';
 import { renderCatalog } from '../systems/companyCatalog.js';
 import { renderInputs } from '../systems/companyInputUI.js';
 import { renderEquipment, equipmentPlan, equipmentQuote } from '../systems/companyEquipment.js';
-import { isConstructionCompany, siteBase, gearCoverage, freeStaff, CREW_SPEC } from '../systems/companyConstruction.js';
+import { isConstructionCompany, siteBase, gearCoverage, freeStaff, CREW_SPEC, ownerStake } from '../systems/companyConstruction.js';
 import { operatingBase } from '../systems/companyOperatingContent.js';
 import { renderContracts } from '../systems/companyContracts.js';
 import { renderLots } from '../systems/companyLots.js';
@@ -314,14 +314,24 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     const rosterSum = team.filter(e => e !== mgr).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
     const w = settled ? Math.round(Number(pl.staffWages) || 0) : rosterSum;
     const b = settled ? Math.round(Number(pl.benefits) || 0) : Math.round(benefitsCost(biz) || 0);
-    const m = settled ? Math.round(Number(pl.manager) || 0) : (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
+    /* ONE MANAGER WAGE, THE ONE THE TEAM TAB PRINTS. Overview read the stored pl.manager (0 on Tech) while Team printed the
+       roster's MANAGER 375 and a payroll of 4,441, so the pair disagreed on the same person. The roster row wins wherever
+       there is one; the stored figure is what a month without a roster row charged. */
+    /* The manager is either a roster row or the manager record the Team tab prints; whichever exists, it is the one wage. */
+    const mgrWage = mgr ? Math.round(Number(mgr.wageLocal) || 0)
+      : (biz.manager && (Number(biz.manager.wage) || Number(biz.manager.wageLocal)) ? Math.round(Number(biz.manager.wage) || Number(biz.manager.wageLocal) || 0) : null);
+    const m = mgrWage != null ? mgrWage : (settled ? Math.round(Number(pl.manager) || 0) : 0);
     const payrollPlan = rosterSum + Math.round(benefitsCost(biz) || 0) + (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
     const took = Math.round(Number(pl && pl.revenue) || 0);
-    const legacy = !!(pl && !Array.isArray(pl.items));
+    /* THE SENTENCE ONLY WHERE THE RECORD EXISTS. A tech company and a construction company never write item lines, so this
+       note printed on every one of their months, the month that just settled included. The era is real only where some
+       month of the business carries items and this one does not. */
+    const era = !!(pl && Array.isArray(pl.items)) || (Array.isArray(biz.history) ? biz.history : []).some(h => h && Array.isArray(h.items));
+    const legacy = !!(pl && !Array.isArray(pl.items)) && era;
     /* v570 - ONE BLOCK, TWO LINES, NO FIGURE TWICE. "Wages" meant the roster's 4,486 in one line and the 5,656 the month
        charged in the next; the second was the payroll, so it says payroll. And the payroll was printed once as a total and
        again as the charge, so the charge is now the comparison against the takings instead of a repeat of the same figure. */
-    const charge = w + b + m;
+    const charge = settled ? Math.round((Number(pl.staffWages) || 0) + (Number(pl.benefits) || 0) + (Number(pl.manager) || 0)) : (w + b + m);
     const rows = [`Payroll a month: wages to the roster ${cash(w)}, benefits ${cash(b)}, manager ${cash(m)}.`];
     rows.push(legacy
       ? `Last month predates the item record, so it carries no wage bill of its own. Takings were ${cash(took)}.`
@@ -423,7 +433,7 @@ function onSiteHtml(S, biz) {
   return `${sectionHead('On site')}
     ${handedOver ? row('Delivered this month', `${esc(String(last.label || 'Job'))}, ${num(Number(last.m2) || 0)} m²`) : (last ? row('Last delivered', `${esc(String(last.label || 'Job'))}, ${num(Number(last.m2) || 0)} m²`) : '')}
     ${last ? row('It paid', money(S, Number(last.booked) || 0, country)) : ''}
-    ${row('No job on site', won ? 'a tender won, not started yet' : 'no tender won yet', 'warn')}
+    ${row('Contract job', won ? 'a tender won, not started yet' : 'no tender won yet', 'warn')}
     ${row('Bids last month', `${num(inBids)}, ${num(won)} won`)}
     ${row('Jobs in the book', num(book))}`;
 }
@@ -953,6 +963,20 @@ function placesHtml(S, biz, pl) {
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Premises desk: rent, move, repair</button>`;
 }
 
+/* ONE CAPITAL FIGURE. A construction company keeps its own record of what he moved in and took back out, in its treasury;
+   capitalInvested is the launch record that those moves never touched. Growth and Ownership read "Capital in 14,043 EGP"
+   while the company's own screen read "Your capital in it 2,000,000 EGP" for the same money. Where a company keeps its own
+   ledger, that ledger is the capital; the launch figure is what a shop without one falls back to. */
+function capitalIn(S, biz) {
+  try {
+    const st = ownerStake(S, biz);
+    const paidIn = Math.round(Number(st && st.paidIn) || 0);
+    const takenOut = Math.round(Number(st && st.takenOut) || 0);
+    if (paidIn || takenOut) return Math.round(Number(st.inside) || 0);
+  } catch (e) { /* no ledger of his own money: the launch record is the capital */ }
+  return Math.round(Number(biz.capitalInvested) || 0);
+}
+
 /* ---- growth */
 function growthHtml(S, biz, net, cap) {
   const country = biz.country || S.country;
@@ -963,7 +987,7 @@ function growthHtml(S, biz, net, cap) {
       ${tile('Level', Number.isFinite(cap) ? `${biz.level}/${cap}` : String(biz.level))}
       ${tile('Repeat custom', `${Math.round((Number(biz.repeatRate) || 0) * 100)}%`)}
       ${tile('Branches', num(branches.length))}
-      ${tile('Capital in', money(S, biz.capitalInvested, country))}
+      ${tile('Capital in', money(S, capitalIn(S, biz), country))}
     </div>
     ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling from home. A shopfront lifts it.</div>` : ''}
     ${sectionHead('Grow it')}
@@ -1227,7 +1251,7 @@ function renderOwnership(S, biz) {
   const owner = biz.registeredOwnerId ? S.people?.[biz.registeredOwnerId]?.fullName : null;
   return `${row('Registered owner', owner ? esc(owner) : 'You')}
     ${row('Founded', `${monthShort(biz.foundedMonth || 1)} ${biz.foundedYear || S.year}`)}
-    ${row('Capital in', money(S, biz.capitalInvested, biz.country || S.country))}`;
+    ${row('Capital in', money(S, capitalIn(S, biz), biz.country || S.country))}`;
 }
 
 /* ---------------------------------------------------------------- 3. a branch */

@@ -5305,7 +5305,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
             </div>
           `;}).join('')}
         </div>
-      ` : `<p class="muted" style="margin-bottom:10px">No active credit cards in your wallet yet. Apply below once age 21+!</p>`}
+      ` : `<p class="muted" style="margin-bottom:10px">No active credit cards in your wallet yet.${(Number(S.player?.age) || 0) >= 21 ? '' : ' Apply below once age 21+!'}</p>`}
 
       ${S.bnplPlans.length > 0 ? `
         <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)">

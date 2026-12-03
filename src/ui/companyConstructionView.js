@@ -165,9 +165,11 @@ function moneyCard(S, biz) {
   const traits = [traitWord(exec.traits && exec.traits.ambition, 'ambitious', 'steady'), traitWord(exec.traits && exec.traits.reliability, 'dependable', 'unpredictable')];
   /* v518 - the gear on the card reads the same year the sale pays: gearSalePrice in the year being played */
   const gearBook = (biz.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round(gearBookNow(l, S) * (Number(l.condition) || 0) / 100)), 0);
-  const baseBook = Math.round(companyBase(S, biz) * [0, 2, 10, 50][siteBase(biz).level] || 0);
-  const brand = Math.round(Number(biz.brandValue) || 0);
-  const value = accountBalance(biz) + gearBook + baseBook + brand;
+  /* ONE VALUATION, THE ONE A BUYER PAYS. The top of this page counted the cash already in the company account and the
+     fit-out of the base, so it read 365,832 while the sale card below and Loans and exits both read 10,904 for the same
+     company, and the buyout offer came off the 10,904. A buyer pays for the business, not for the money he finds in the
+     account, so the top of the page reads companyValuation like every other screen. */
+  const valuation = companyValuation(S, biz);
   const revenue = st ? Math.round((Number(st.revenue) || 0) + (Number(st.contractIn) || 0)) : 0;
   const profit = st ? Math.round(Number(st.kept) || 0) : 0;
   const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : null;
@@ -185,7 +187,7 @@ function moneyCard(S, biz) {
       <label class="muted" style="flex:1 1 100%">The name on your papers <input type="text" id="cc-family-${esc(biz.id)}" value="${esc(String(exec.familyName || ''))}" autocomplete="off" autocorrect="off" spellcheck="false" style="width:150px" aria-label="The name on your papers"></label>
       <button class="btn btn-sm" data-action="cc-family-name" data-biz="${esc(biz.id)}">Save the name</button>
     </div>
-    ${row('Value (an estimate)', money(S, biz, value))}
+    ${row('Value (an estimate)', money(S, biz, valuation.value))}
     ${row('Revenue', money(S, biz, revenue))}
     ${row('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
     ${row('Debt', money(S, biz, Number(biz.debtLocal) || 0))}
@@ -204,7 +206,7 @@ function moneyCard(S, biz) {
       ${row('Your capital in it', money(S, biz, stake.inside))}
       ${why('What the figures mean', `<p>Revenue, profit and debt are last month's. Cash is the company account, in ${esc(currencyName(book))}; wages, materials and gear come out of it and what the company earns goes in, and your own cash is a separate book.</p>
         <p>Health reads the account against the wages and bills it has to carry: ${esc(health.why)}.</p>
-        <p>Value is a model, not a market price: ${esc(money(S, biz, accountBalance(biz)))} in the account, ${esc(money(S, biz, gearBook))} of gear at its condition, ${esc(money(S, biz, baseBook))} for fitting out the base, and ${esc(money(S, biz, brand))} of brand.</p>
+        <p>Value is a model, not a market price: ${esc(money(S, biz, valuation.gear))} of gear at its condition, ${esc(money(S, biz, valuation.brand))} of brand, and ${esc(money(S, biz, valuation.goodwill))} for the profit on the books. The money in the company account and the fit-out of the base are not in it: a buyer pays for the business, not for the cash he finds in the account.</p>
         <p>Reputation is ${esc(String(rep))} of 100, ${esc(reputationBand(rep))}. He is ${esc(traits.join(' and '))}. It is how clients read the company: it tilts your chance of winning a bid, and it never stops you bidding.</p>
         <p>Your capital in it is money you moved in and have not taken back out. It is not the company's money and it is not in your pocket. Put in ${esc(money(S, biz, stake.paidIn))}, taken out ${esc(money(S, biz, stake.takenOut))}. ${esc(runway.line)}</p>`) }
     </div>
