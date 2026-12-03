@@ -108,7 +108,7 @@ import { applyManagerEffects, managerShortlist } from './businessManager.js';
 import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecisions.js';
 import { applyOperationsEffects } from './businessOperations.js';
 import { franchiseIncome, reinvestBoost, consumeReinvestBoost } from './businessExits.js';
-import { businessIsManaged } from './businessCapacity.js';
+import { businessIsManaged, unmanagedRevenueMult } from './businessCapacity.js';
 import {
   ensureGrowthState, brandRevenueMult, regionalManagerRevenueMult, regionalManagerWage,
   headOfficeCost, supplyChainDiscount, groupBrandValue, applyBrandMonth,
@@ -173,7 +173,22 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     if (biz._chainLevers && biz._chainLevers.monthIdx === monthIdxNow && biz._chainLevers.eff) effPre = biz._chainLevers.eff;
     else { effPre = applyDecisionEffects(S, biz); biz._chainLevers = { monthIdx: monthIdxNow, eff: effPre }; }
   }
-  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers: (effPre && effPre.levers) || {} } : {});
+  /* v560 - A CATALOGUE SHOP'S TAKINGS ARE ITS ITEM LINES, so a multiplier on the takings total is thrown away by
+     step 9.4, which recomputes that total from the goods sold. The manager's skill and the reinvestment are therefore
+     spent on the door, with the rest of the month's money: more people through it, more goods sold. For every other
+     venture the multiplier stays where it was, on the takings line. */
+  const boostPre = consumeReinvestBoost(S, biz);
+  const managerDemandMult = (Number(mfx.revenueMult) || 1) * (catalogueBiz ? boostPre : 1);
+  const leversPre = (effPre && effPre.levers) || {};
+  /* v560 - THE UNMANAGED PENALTY GOES TO THE SAME HOOK. A shop with nobody running it loses trade month by month,
+     down to 55 in every 100. On a catalogue shop that multiplier was dying on the capped conversion too, so being
+     unmanaged cost nothing and saved the wage, which is why no manager could ever pay for himself. It now cuts the
+     people on the street, where this shop's trade is actually decided. */
+  const unmanagedMult = businessIsManaged(S, biz) ? 1 : unmanagedRevenueMult(biz);
+  const chainLevers = catalogueBiz
+    ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) }
+    : leversPre;
+  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true } : {});
   const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:
@@ -192,7 +207,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   }
 
   /* 3. Manager skill/policy multiplier. */
-  if (mfx.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * mfx.revenueMult);
+  if (mfx.revenueMult !== 1 && !catalogueBiz) pl.revenue = Math.round(pl.revenue * mfx.revenueMult);
 
   /* 3.1 v557 - A MOVE LOSES THE MONTH'S TRADE. A shop that changed address this month serves nobody while it is being
      fitted out; its rent and wages still run. One read per month, recorded on the P&L, so the card can say why. */
@@ -226,7 +241,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   }
 
   /* 4. Policy variance — skipped when 0 (no manager), rng untouched. */
-  if (mfx.revenueVariance > 0) {
+  if (mfx.revenueVariance > 0 && !catalogueBiz) {
     pl.revenue = Math.round(pl.revenue * (1 + (rand(S) - 0.5) * 2 * mfx.revenueVariance));
   }
 
@@ -300,9 +315,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   }
 
   /* 8. Reinvest boost — consumed here, one month only. */
-  const boost = consumeReinvestBoost(S, biz);
+  const boost = boostPre;
   if (boost !== 1) {
-    pl.revenue = Math.round(pl.revenue * boost);
+    if (!catalogueBiz) pl.revenue = Math.round(pl.revenue * boost);
     pl.reinvestBoost = boost;
   }
 

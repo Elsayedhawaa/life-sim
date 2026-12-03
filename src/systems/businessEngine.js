@@ -1408,7 +1408,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      unmanaged month (businessCapacity.js owns the counter; this read is
      read-only — the monthly tick advances it). Managed again and the
      multiplier is 1: never a permanent cut to biz.monthlyRev. */
-  if (!businessIsManaged(S, biz)) revMult *= unmanagedRevenueMult(biz);
+  /* v560 - a catalogue shop takes this penalty on the people through its door instead (businessMonthly.js), because
+     a multiplier on its takings line is recomputed away by its item lines. */
+  if (!businessIsManaged(S, biz) && !opts.unmanagedInDemand) revMult *= unmanagedRevenueMult(biz);
 
   let costMult = 1;
   if (partTimeOwnerRun) costMult *= BUSINESS_PART_TIME_COST_MULT;
