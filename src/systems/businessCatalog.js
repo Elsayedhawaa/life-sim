@@ -94,16 +94,22 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const load = items.reduce((a, x) => a + x.weight * x.load, 0) / weightSum;
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   const ownerMinutes = Math.max(0, Number(ownerHoursPerWeek) || 0) * WEEKS_PER_MONTH * 60;
+  const frontage = biz.typeId !== 'software_studio';
   const shortages = [];
   let serviceUnits = Infinity;
+  let bindLoad = 0, bindHours = 0;
   for (const role of [...new Set(items.map(i2 => i2.role))]) {
     const mine = items.filter(i2 => i2.role === role);
     const roleLoad = mine.reduce((a, x) => a + x.weight * x.load, 0) / Math.max(.01, mine.reduce((a, x) => a + x.weight, 0));
-    const have = staff.filter(w => String(w.role || '').toLowerCase() === role).length * STAFF_HOURS_PER_MONTH * 60 + ownerMinutes;
+    /* v559 - A waiter carries the same cup a chef makes. Before this, a waiter on the payroll added wage and no hours,
+       so the hire screen offered a role that could not serve a single item. Every frontage shop's floor staff count
+       toward whichever role the catalogue says does the work. */
+    const onFloor = w => { const r = String(w.role || '').toLowerCase(); return r === role || (frontage && (r === 'waiter' || r === 'server')); };
+    const have = staff.filter(onFloor).length * STAFF_HOURS_PER_MONTH * 60 + ownerMinutes;
     const can = have / Math.max(.01, roleLoad);
     if (can < 1) shortages.push({ role, neededHours: Math.round(roleLoad), availableHours: Math.round(have / 60),
       line: `Nothing is served without a ${roleLabel(role)}: the staff have no hours for it. Hire one on the Team tab.` });
-    serviceUnits = Math.min(serviceUnits, can);
+    if (can < serviceUnits) { serviceUnits = can; bindLoad = roleLoad; bindHours = have; }
   }
   /* v553 the same chain as the enterprise path: people past the door, the share who come in, what a
      visit buys, what the staff can serve. A venture with no frontage (a software studio) takes its
@@ -111,7 +117,6 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const weightSum2 = items.reduce((a, x) => a + x.weight, 0) || 1;
   const priceRatio = items.reduce((a, x) => a + x.weight * (x.price / Math.max(1, x.basePrice)), 0) / weightSum2;
   const skill = staff.length ? staff.reduce((a, w) => a + (Number(w.skill) || 50), 0) / staff.length : 50;
-  const frontage = biz.typeId !== 'software_studio';
   const marketing = staff.filter(w => ['marketing', 'sales'].includes(String(w.role || '').toLowerCase())).length;
   /* v554 — a studio's audience no longer depends only on its own takings. Weights x demandIndex meant a studio with
      a product and no marketing had revenue 0, so index 0, so audience 0, for ever: the zero-capacity trap in a new
@@ -123,7 +128,18 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const chain = frontage
     ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
     : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
-  const wantedUnits = frontage ? Math.max(0, Math.round(chain.unitsMonth)) : audience;
+  /* v559 - THE RUSH. A day's visits do not arrive evenly: the busiest hour carries about a fifth of them, and a team that
+     serves N people an hour serves at most N divided by that share in a day. A shop whose door brings more turns them
+     away at the counter - the queue is a figure on the card, never a silent cap - and one more pair of hands is what
+     shortens it. PEAK_SHARE is an assumption, stated here and nowhere on a player's screen. */
+  const PEAK_SHARE = 0.20;
+  const staffOnService = bindHours / (STAFF_HOURS_PER_MONTH * 60);
+  const minutesPerVisit = Math.max(0.01, bindLoad * (Number(chain.ticket) || 1));
+  const teamVisitsHour = staffOnService * 60 / minutesPerVisit;
+  const rushUnits = teamVisitsHour / PEAK_SHARE * (Number(chain.ticket) || 1) * 30.4;
+  const doorUnits = Math.max(0, Math.round(chain.unitsMonth));
+  const rushCapped = frontage && bindHours > 0 && rushUnits < doorUnits;
+  const wantedUnits = frontage ? (rushCapped ? Math.max(0, Math.round(rushUnits)) : doorUnits) : audience;
   const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: false });
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
@@ -146,7 +162,27 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const servedUnits = settledLimit === 'service' ? Math.round(soldUnits) : Math.round(serviceUnits);
   return { revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
     items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
-    chain: { ...chain, wantedUnits, unitsMonth: soldUnits, serviceUnits: servedUnits, lostUnits: Math.round(lostUnits), limit: settledLimit, frontage } };
+    chain: { ...chain, wantedUnits, unitsMonth: soldUnits, serviceUnits: servedUnits, lostUnits: Math.round(lostUnits), limit: settledLimit, frontage,
+      itemsPerHour: load > 0 ? Math.round(60 / load) : null, mixMinutes: Math.round(load * 100) / 100,
+      peakVisits: Math.round((Number(chain.visitsDay) || 0) * PEAK_SHARE), peakServed: Math.round(teamVisitsHour),
+      staffOnService: Math.round(staffOnService * 100) / 100, rushUnits: Math.round(rushUnits), doorUnits,
+      queueLost: rushCapped ? Math.max(0, doorUnits - wantedUnits) : 0 } };
+}
+
+/* v559 - WHAT ONE MORE PERSON IS WORTH. The hire screen used to say what a role was paid and nothing about what it
+   bought, so a chef who could not pay for himself looked the same as one who could. These are the same three figures
+   the month itself uses: the items one more head serves in the rush (or none, when the door is the limit), the items
+   that would pay the wage at this shop's own contribution per item, and the month the two leave behind. */
+const FLOOR_ROLES = ['waiter', 'server', 'chef', 'barista', 'cashier', 'staff', 'baker', 'cook'];
+export function hireFigures(biz, role, wage) {
+  const pl = biz?.lastPL, ch = pl?.chain;
+  if (!ch || !ch.frontage || !(Number(ch.staffOnService) > 0) || !(Number(ch.rushUnits) > 0)) return null;
+  const units = Number(ch.unitsMonth) || 0;
+  const contribution = units > 0 ? (Number(pl.revenue) - Number(pl.goods)) / units : 0;
+  const floorRole = FLOOR_ROLES.includes(String(role || '').toLowerCase());
+  const adds = floorRole ? Math.max(0, Math.round(Math.min(ch.doorUnits, ch.rushUnits / ch.staffOnService * (ch.staffOnService + 1)) - Math.min(ch.doorUnits, ch.rushUnits))) : 0;
+  const payItems = contribution > 0 && Number(wage) > 0 ? Math.ceil(Number(wage) / contribution) : null;
+  return { adds, contribution: Math.round(contribution * 100) / 100, payItems, month: Math.round(adds * contribution - (Number(wage) || 0)), floorRole };
 }
 
 /* ---------------------------------------------------------------- *
@@ -212,7 +248,7 @@ export function catalogCardHtml(S, biz, opts = {}) {
   const doorAdd = ch && ch.footfallShare ? Math.round((Number(ch.footfallDay) || 0) - (Number(ch.footfallBase) || 0)) : 0;
   const chainLines = ch ? `<div class="company-chain">${ch.frontage === false
     ? `<p>People who could use it: <strong>${Math.round(ch.wantedUnits || 0).toLocaleString('en-US')}</strong> a month</p>`
-    : `<p>People past the door: <strong>${Math.round(ch.footfallDay || 0).toLocaleString('en-US')}</strong> a day</p>${doorAdd ? `<p>On the street: <strong>${Math.round(ch.footfallBase || 0).toLocaleString('en-US')}</strong> a day</p>` : ''}<p>Came in: <strong>${Math.round(ch.visitsDay || 0).toLocaleString('en-US')}</strong> a day, ${pctIn} in every 100 who passed</p>`}<p>Items in 10 visits: <strong>${Math.round((Number(ch.ticket) || 1) * 10)}</strong></p><p>Staff can serve: <strong>${Math.round(ch.serviceUnits || 0).toLocaleString('en-US')}</strong> items a month</p><p>Sold: <strong>${Math.round(ch.unitsMonth || 0).toLocaleString('en-US')}</strong> items</p>${last && last.goodsShortfall && Number(last.goodsShortfall.needed) > 0 ? `<p>Goods the till could not cover: <strong>${Math.round(Number(last.goodsShortfall.needed) || 0).toLocaleString('en-US')}</strong></p>` : ''}${last && last.moveLostTrade ? `<p>Takings before the move: <strong>${Math.round(Number(last.revenueBeforeMove) || 0).toLocaleString('en-US')}</strong></p>` : ''}</div>` : '';
+    : `<p>People past the door: <strong>${Math.round(ch.footfallDay || 0).toLocaleString('en-US')}</strong> a day</p>${doorAdd ? `<p>On the street: <strong>${Math.round(ch.footfallBase || 0).toLocaleString('en-US')}</strong> a day</p>` : ''}<p>Came in: <strong>${Math.round(ch.visitsDay || 0).toLocaleString('en-US')}</strong> a day, ${pctIn} in every 100 who passed</p>`}<p>Items in 10 visits: <strong>${Math.round((Number(ch.ticket) || 1) * 10)}</strong></p><p>Staff can serve: <strong>${Math.round(ch.serviceUnits || 0).toLocaleString('en-US')}</strong> items a month</p><p>Sold: <strong>${Math.round(ch.unitsMonth || 0).toLocaleString('en-US')}</strong> items</p>${ch.itemsPerHour ? `<p>Items an hour, one person: <strong>${ch.itemsPerHour}</strong></p>` : ''}${ch.peakVisits != null ? `<p>Busiest hour: <strong>${ch.peakVisits}</strong> people</p><p>Served in that hour: <strong>${ch.peakServed}</strong></p>` : ''}${ch.queueLost ? `<p>Lost to the queue: <strong>${Math.round(ch.queueLost).toLocaleString('en-US')}</strong> items</p>` : ''}${last && last.goodsShortfall && Number(last.goodsShortfall.needed) > 0 ? `<p>Goods the till could not cover: <strong>${Math.round(Number(last.goodsShortfall.needed) || 0).toLocaleString('en-US')}</strong></p>` : ''}${last && last.moveLostTrade ? `<p>Takings before the move: <strong>${Math.round(Number(last.revenueBeforeMove) || 0).toLocaleString('en-US')}</strong></p>` : ''}</div>` : '';
   /* v559 - A LEVER AND ITS NUMBER. The card printed a sentence about each slice; the rule is that no prose explains a
      number on a player's screen, so each row is the lever's name and the figure it moved, and a slice with no figure
      has no row. */
