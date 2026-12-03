@@ -1,0 +1,80 @@
+/* v553 THE CHAIN. Demand is a count of people, in five steps the player can read:
+   footfall, conversion, ticket, what the staff can serve, and what is on the shelf.
+   Nothing multiplies revenue unseen: each step is a number on the business screen.
+   The rates below are ASSUMPTIONS with nothing measured behind them, chosen so a
+   neighbourhood shop serves a believable number of people and stated as such here,
+   never on a player screen. */
+import { DISTRICT_CENSUS, GROWTH } from '../data/supermarketDemand.js';
+import { cityForDistrict } from '../data/propertyMarket.js';
+
+export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 1 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
+export const CONVERSION = { base: 0.023, pricePower: 2, basis: 'ASSUMPTION: 2 in 100 of the people who pass come in, before price and quality move it. The old 10 in 100 made a three-person counter serve 320 drinks a day and left wages at 8 percent of takings, which no cafe does.' };
+export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
+export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
+/* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
+   same street would. Design decision: a home business must still trade (a business that earns nothing until it
+   rents a shop is the zero-capacity trap), but it must be visibly worse than premises so moving is worth it. */
+export const HOME_FRONTAGE = { share: 0.3, basis: 'ASSUMPTION: a home-run business with no shopfront sees 30% of the people a shopfront on the same street sees.' };
+export const DAYS_PER_MONTH = 30.4;
+export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 4.6, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one unit of work costs 4.6 minutes.' };
+
+/* Who walks past. District population from the CAPMAS census, grown to the year. */
+/* v554 — A SHOPFRONT WITH NO NAMED DISTRICT TRADES AS AN AVERAGE LOCATION IN ITS OWN CITY. It used to fall back to the
+   home figure of 60,000, so every rented unit in the game earned what a kitchen table earns: a 70 m² shop took 45,016
+   against 54,000 of rent, wages and bills and no staff plan could save it. The fallback is now the median population of
+   the city's own census districts, so a shop on a street in Alexandria trades like the middle of Alexandria. Home keeps
+   its 60,000 and its three in ten. */
+export function cityMedianDistrictPop(city, country = 'egy') {
+  const pops = Object.keys(DISTRICT_CENSUS)
+    .filter((d) => !city || cityForDistrict(d, country) === city)
+    .map((d) => Number(DISTRICT_CENSUS[d]?.pop) || 0)
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+  if (!pops.length) return 0;
+  const mid = pops.length >> 1;
+  return pops.length % 2 ? pops[mid] : Math.round((pops[mid - 1] + pops[mid]) / 2);
+}
+
+export function chainPopulation(S, b) {
+  const district = b?.premises?.district || null;
+  const row = district ? DISTRICT_CENSUS[district] : null;
+  if (row) {
+    const growth = Math.pow(1 + GROWTH.perYear, (Number(S.year) + .5) - (row.baseYear || GROWTH.censusYear));
+    return { pop: row.pop * growth, district, sourced: true };
+  }
+  const shopfront = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
+  if (shopfront) {
+    const median = cityMedianDistrictPop(b.city || b.premises?.city || null, b.country || 'egy');
+    if (median > 0) {
+      const growth = Math.pow(1 + GROWTH.perYear, (Number(S.year) + .5) - GROWTH.censusYear);
+      return { pop: median * growth, district: null, sourced: true, basis: 'median district of the city' };
+    }
+  }
+  return { pop: HOME_POP.pop, district: null, sourced: false };
+}
+
+/* The chain itself. Every argument is a figure the screen can name. */
+export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity } = {}) {
+  const who = chainPopulation(S, b);
+  /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
+     that district's census, and with no district yet it trades on the neighbourhood fallback at the full passing trade of
+     a shopfront on that street. Home sees three in ten of that. Requiring a district made every rented unit in the game
+     trade like a kitchen table, so moving out of home bought rent and nothing else. */
+  const frontage = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
+  const footfallDay = who.pop * FOOTFALL.sharePerDay * (frontage ? 1 : HOME_FRONTAGE.share);
+  const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
+  const qualityFit = Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));
+  const conversion = Math.max(0, Math.min(1, CONVERSION.base * priceFit * qualityFit * stockFit));
+  const visitsDay = footfallDay * conversion;
+  const unitsMonth = visitsDay * TICKET.unitsPerVisit * DAYS_PER_MONTH;
+  return { ...who, frontage, footfallDay, conversion, visitsDay, ticket: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit };
+}
+
+/* Which of the five steps stopped the month. Named in words, never a multiplier. */
+export function chainLimit({ staffFactor = 1, rows = [] } = {}) {
+  if (staffFactor <= 0) return 'staff';
+  const lost = { staff: 0, stock: 0, people: 0 };
+  for (const r of rows) if (r && r.lost > 0) lost[r.bound || 'people'] += r.lost;
+  if (!lost.staff && !lost.stock) return 'people';
+  return lost.staff >= lost.stock ? 'service' : 'stock';
+}

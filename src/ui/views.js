@@ -3527,6 +3527,20 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
      branch records from S.career.businesses. */
   const portfolioBusinesses = businesses.filter(b => b && !b.isBranch);
   const selectedBusiness=portfolioBusinesses.find(b=>b.id===uiState.bizCompany)||portfolioBusinesses[0];
+  /* v554 ONE LIST: the screen lists every business the portfolio total counts — a venture, a staged company and each
+     branch — in one place, parent first and its branches under it. The list used to draw the parents only while the total
+     summed parents and branches, so two shops were missing from a list of four. Nothing is listed that is not in the sum,
+     and nothing in the sum is unlisted. */
+  const listedBusinesses = (() => {
+    const out = [];
+    for (const b of portfolioBusinesses) {
+      if (!b || b.dead) continue;
+      out.push(b);
+      for (const br of listBranches(S, b)) if (br && !br.dead) out.push(br);
+    }
+    for (const b of businesses) if (b && b.isBranch && !b.dead && !out.includes(b)) out.push(b);
+    return out;
+  })();
   const businessTab=uiState.bizTab||'overview';
   const q = String(uiState.bizQuery || '').trim().toLowerCase();
   const replacedStartTypes=new Set(['cafe','restaurant','retail_shop','pharmacy','clinic','logistics','academy','software_startup','saas_ai_agency','factory','construction','farm']);
@@ -3695,7 +3709,7 @@ function businessMoveConfirmHtml(S, biz) {
       ${renderOperating(S,biz,businessTab)}${renderCompetition(S,biz,businessTab)}${renderCompliance(S,biz,businessTab)}${renderCustomers(S,biz,businessTab)}${renderLots(S,biz,businessTab)}${renderContracts(S,biz,businessTab)}
       ${renderCatalog(S,biz,businessTab)}
       ${renderInputs(S,biz,businessTab)}
-      ${isConstructionCompany(biz)?'':renderEquipment(S,biz,businessTab,operatingBase(S,biz))}
+      ${renderEquipment(S,biz,businessTab,operatingBase(S,biz))}
       ${businessTab==='overview'?`
       <div class="biz-period">LAST SETTLED MONTH ${pl?`· ${MONTH_NAMES[(biz.history?.at(-1)?.month||S.month)-1]} ${biz.history?.at(-1)?.year||S.year}`:''}</div>
       <div class="biz-kpis"><div>Sales<strong>${netR.hasPL?esc(formatMoney(netR.revenue,S.country)):'Pending'}</strong></div><div>Net profit<strong class="${(netR.net||0)<0?'text-bad':'text-good'}">${netR.hasPL?esc(formatMoney(netR.net,S.country)):'Pending'}</strong></div><div>Costs &amp; tax<strong>${netR.hasPL?esc(formatMoney(netR.costs+netR.tax,S.country)):'Pending'}</strong></div><div>${biz.tech||biz.enterprise?'Investor payout':'Repeat customers'}<strong>${biz.tech||biz.enterprise?esc(formatMoney(pl?.investorDistribution||0,S.country)):Math.round((biz.repeatRate??.5)*100)+'%'}</strong></div></div>
@@ -3832,8 +3846,8 @@ function businessMoveConfirmHtml(S, biz) {
         bizView==='detail' && selectedBusiness ? `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>${bizCard(selectedBusiness)}`
         : bizView==='plan' && uiState.bizPlan ? renderBusinessPlanScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' })
         : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness)
-        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, totals); })()
-        : renderBusinessesScreen(S, portfolioBusinesses, totals)
+        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, listedBusinesses, totals); })()
+        : renderBusinessesScreen(S, listedBusinesses, totals)
       ) : (totals.settled ? renderBusinessesScreen(S, [], totals) : `
       <p class="muted">No businesses</p>`)}
     </div>

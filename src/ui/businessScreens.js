@@ -15,6 +15,7 @@ import { formatMoney } from '../data/countries.js';
 import { BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, createBusiness } from '../systems/businessEngine.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
+import { businessCostLines } from '../systems/businessCostLines.js';
 import { techAction } from '../systems/techStartup.js';
 
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,12 +28,12 @@ const neg = (S, v) => (Math.round(Number(v) || 0) === 0 ? esc(formatMoney(0, S.c
    "on average" because the headline above it is last month's actual loss: two different numbers, each labelled, never one
    pretending to be the other. */
 function runwaySentence(S, rw, quietWhenProfitable = false) {
-  if (!rw.long) return quietWhenProfitable ? '' : `<p class="biz-left">Not losing money: nothing is counting down.</p>`;
+  if (!rw.long) return quietWhenProfitable ? '' : `<p class="biz-left">Not losing money.</p>`;
   const avg = esc(formatMoney(Math.round(rw.lossPerMonth || 0), S.country));
   const bank = esc(formatMoney(Math.round(rw.equity || 0), S.country));
   const head = rw.months === null
     ? 'No countdown'
-    : (rw.months > 120 ? 'Years of money left' : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of money left`);
+    : (rw.months > 120 ? `About ${Math.round(rw.months / 12)} years of money left` : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of money left`);
   return `<p class="biz-left ${rw.months !== null && rw.months <= 6 ? 'text-bad' : ''}">${head}. It has been losing about ${avg} a month on average, against ${bank} in the bank.</p>`;
 }
 
@@ -44,30 +45,56 @@ function standingLine(S, biz) {
      for the name itself. */
   const profit = net.hasPL ? signed(S, net.net) : 'No month yet';
   const left = rw.long
-    ? (rw.months === null ? '' : (rw.months > 120 ? 'years of money left' : `${rw.months} month${rw.months === 1 ? '' : 's'} left`))
+    ? (rw.months === null ? '' : (rw.months > 120 ? `${Math.round(rw.months / 12)} years of money left` : `${rw.months} month${rw.months === 1 ? '' : 's'} left`))
     : '';
   const detail = net.hasPL ? (left || 'profit last month') : '';
   return { profit, left, detail, net, rw };
 }
 
 /* ---------------------------------------------------------------- 1. the list */
+/* ONE LIST, EVERY BUSINESS. The rows are the whole portfolio — a venture, a staged company and a branch each get a row —
+   and the total underneath is the sum of those rows and nothing else, so the reader can add the rows up and land on it.
+   The total prints takings, costs, tax and what is kept as four lines: a net figure with no tax line beside it is a number
+   he cannot check. A business with no settled month is named in the note rather than silently left out of the sum. */
 export function renderBusinessesScreen(S, portfolio, totals = null) {
-  const rows = portfolio.map(biz => {
+  const listed = (portfolio || []).filter(b => b && !b.dead);
+  const parentName = new Map();
+  for (const b of listed) {
+    if (b.isBranch) continue;
+    for (const br of listBranches(S, b)) parentName.set(br.id, b.name);
+  }
+  const rows = listed.map(biz => {
     const st = standingLine(S, biz);
-    const branches = listBranches(S, biz);
+    const branches = biz.isBranch ? [] : listBranches(S, biz);
     /* "Cairo · Home + 1 branch": the shop's own place first, then the branches, so a home shop with a branch never reads as a
-       branch at home. */
+       branch at home. A branch row names the business it belongs to, so a row is never an orphan with no owner. */
     const place = biz.premises && biz.premises.kind === 'home' ? 'Home' : (biz.premises?.district || biz.premises?.label || '');
-    const where = biz.dead ? 'closed' : [biz.city || '', place, branches.length ? `${branches.length} branch${branches.length === 1 ? '' : 'es'}` : ''].filter(Boolean).join(' · ');
-    return `<button class="biz-row" data-action="biz-open" data-biz="${esc(biz.id)}">
-      <span class="biz-row-name"><span class="biz-row-title">${esc(biz.name)}${biz.dead ? ' (closed)' : ''}</span><small>${esc(where)}</small></span>
+    const where = biz.isBranch
+      ? [biz.city || '', place, `part of ${parentName.get(biz.id) || 'another business'}`].filter(Boolean).join(' · ')
+      : [biz.city || '', place, branches.length ? `${branches.length} branch${branches.length === 1 ? '' : 'es'}` : ''].filter(Boolean).join(' · ');
+    const open = biz.isBranch
+      ? `data-action="biz-branch" data-biz="${esc(biz.parentBusinessId || '')}" data-branch="${esc(biz.id)}"`
+      : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
+    return `<button class="biz-row${biz.isBranch ? ' biz-row-branch' : ''}" ${open}>
+      <span class="biz-row-name"><span class="biz-row-title">${esc(biz.name)}</span><small>${esc(where)}</small></span>
       <span class="biz-row-money"><strong class="${(st.net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${st.profit}</strong>${st.detail ? `<small>${esc(st.detail)}</small>` : ''}</span>
     </button>`;
   }).join('');
-  const totalLine = totals && totals.settled
-    ? `<p class="biz-left">Last month, all businesses together: <strong class="${totals.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, totals.net)}</strong> after tax, from ${money(S, totals.revenue)} of takings.</p>`
-    : '';
-  return `${totalLine}<div class="biz-list">${rows || '<p class="muted">No businesses yet.</p>'}</div>`;
+  /* The total is read off the same rows above it, through the same standingLine, so it cannot drift from them. */
+  const settled = listed.map(biz => standingLine(S, biz)).filter(st => st.net.hasPL);
+  const sum = settled.reduce((t, st) => ({
+    revenue: t.revenue + (st.net.revenue || 0),
+    costs: t.costs + (st.net.costs || 0),
+    tax: t.tax + (st.net.tax || 0),
+    net: t.net + (st.net.net || 0)
+  }), { revenue: 0, costs: 0, tax: 0, net: 0 });
+  const quiet = listed.length - settled.length;
+  const line = (label, value, cls = '') => `<div class="biz-line${cls}"><span class="biz-line-label">${esc(label)}</span><span class="biz-line-value mono ${value < 0 ? 'text-bad' : ''}">${signed(S, value)}</span></div>`;
+  const totalBlock = settled.length
+    ? `<div class="biz-pl">${line('Takings', sum.revenue)}${line('Costs', -sum.costs)}${line('Tax', -sum.tax)}${line('What you keep', sum.net, ' biz-line-total')}</div>
+      <p class="biz-left">Last month, ${settled.length} business${settled.length === 1 ? '' : 'es'} together${quiet > 0 ? `, ${quiet} with no month settled yet` : ''}. ${settled.length === 1 ? 'That is the row above.' : `That is the ${settled.length} rows above added up.`}</p>`
+    : (listed.length ? '<p class="biz-left">No month settled yet. The first profit-and-loss lands when this month ends.</p>' : '');
+  return `<div class="biz-list">${rows || '<p class="muted">No businesses yet.</p>'}</div>${totalBlock}`;
 }
 
 /* ---------------------------------------------------------------- 2. a business */
@@ -82,12 +109,33 @@ export function renderBusinessHomeScreen(S, biz) {
      figure from the settled month; the total is businessLastMonthNet, the same number the list row prints. */
   /* Rows, not a table: a table's minimum width is what pushes the money off the right edge of a 390 phone. */
   const line = (label, value, note = '') => `<div class="biz-line"><span class="biz-line-label">${esc(label)}${note ? ` <small class="muted">${esc(note)}</small>` : ''}</span><span class="biz-line-value mono">${value}</span></div>`;
+  /* Every cost is its own line, named. A single "other costs" line is a number he cannot check and cannot act on:
+     the goods he sold and each bill he pays are printed one by one, so a month that goes wrong says which line did it.
+     A business that still carries the old lump (a venture without a catalogue) prints that lump as its own line until
+     it moves onto the same bills. */
+  /* The cost rows are the settlement's own list (businessCostLines): one function owns the total, so the rows here
+     add up to the number the wallet moved. A saving prints with a plus, because it is money the month gave back. */
+  const costValue = a => (a < 0 ? `+${esc(formatMoney(Math.abs(a), S.country))}` : neg(S, a));
+  const costDetail = id => id === 'rent' ? (biz.premises?.label || (biz.premises?.kind === 'home' ? 'run from home' : ''))
+    : id === 'wages' ? `${staffCount} staff${pl?.manager ? ' + manager' : ''}` : '';
+  /* v554 — WHERE THE TAKINGS CAME FROM, in one short line, and what it costs him: a home business trades on the
+     neighbourhood at three in ten of the passing trade, so the card says so instead of leaving a low month unexplained.
+     A builder is not sold to people walking past: its card names the bids, the wins and the pipeline, and when there is
+     no pipeline it says that rather than printing a zero where the takings would be. */
+  const fromHome = !(biz.premises?.district) || String(biz.premises?.kind || '') === 'home';
+  const bids = biz.enterprise?.sector === 'construction' ? biz.enterprise.lastBids : null;
+  const noPipeline = !!(bids && (Number(bids.pipeline) || 0) === 0 && !(Number(pl?.revenue) > 0));
+  const takingsNote = bids
+    ? (bids.in === 0 && bids.pipeline > 0
+      ? `book full: ${bids.pipeline} in the pipeline, nothing new bid this month`
+      : bids.pipeline > 0
+        ? `bids ${bids.in}, ${bids.won} won, ${bids.pipeline} in the pipeline${(Number(pl?.revenue) || 0) === 0 ? ', none finished this month' : ''}`
+        : `bids ${bids.in}, nothing won`)
+    : (fromHome ? 'from home, no shopfront: a third of the passing trade' : '');
   const plRows = pl ? [
-    line('Takings', money(S, pl.revenue)),
-    line('Rent', neg(S, pl.rent), biz.premises?.label || (biz.premises?.kind === 'home' ? 'run from home' : '')),
-    line('Wages', neg(S, (pl.wages || 0) + (pl.manager || 0)), `${staffCount} staff${pl.manager ? ' + manager' : ''}`),
-    line('Other costs', neg(S, (pl.other || 0) + (pl.remote || 0) + (pl.reinvest || 0) + (pl.headOffice || 0) + (pl.regionalManager || 0)), 'supplies, utilities, marketing'),
-    (pl.tax || 0) > 0 ? line(pl.taxLabel || 'Tax', neg(S, pl.tax)) : '',
+    noPipeline ? '' : line('Takings', money(S, pl.revenue), takingsNote),
+    noPipeline ? '<div class="muted" style="margin:6px 0">No pipeline: nothing was won from the bids this month, so nothing was sold.</div>' : '',
+    businessCostLines(pl).map(l => line(l.label, costValue(l.amount), l.detail || costDetail(l.id))).join(''),
   ].join('') : '';
 
   const profitHead = net.hasPL
@@ -116,7 +164,10 @@ export function renderBusinessHomeScreen(S, biz) {
     <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ All businesses</button><h3>${esc(biz.name)}</h3></div>
     ${profitHead}
     ${leftHtml}
-    ${pl ? `<div class="biz-pl">${plRows}<div class="biz-line biz-line-total"><span class="biz-line-label">Profit</span><span class="biz-line-value mono ${net.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, net.net)}</span></div></div>` : ''}
+    ${pl ? `<div class="biz-pl">${plRows}
+      <div class="biz-line biz-line-total"><span class="biz-line-label">Profit</span><span class="biz-line-value mono ${(pl.profit || 0) < 0 ? 'text-bad' : 'text-good'}">${signed(S, pl.profit != null ? pl.profit : net.net)}</span></div>
+      ${(pl.tax || 0) > 0 ? `<div class="biz-line"><span class="biz-line-label">${esc(pl.taxLabel || 'Tax')}</span><span class="biz-line-value mono">${neg(S, pl.tax)}</span></div><div class="biz-line biz-line-total"><span class="biz-line-label">What you keep</span><span class="biz-line-value mono ${net.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, net.net)}</span></div>` : ''}
+    </div>` : ''}
     ${branches.length ? `<h4 class="biz-sub">Branches</h4>${branchRows}` : ''}
     <div class="biz-home-actions">
       <button class="btn btn-primary" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>

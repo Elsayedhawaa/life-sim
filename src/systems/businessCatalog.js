@@ -13,10 +13,12 @@
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
 import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
-export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym'];
+export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail'];
 const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice } from '../data/economy.js';
+import { settleItemLedger } from './companyItemLedger.js';
+import { demandChain, chainLimit } from './companyDemandChain.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
@@ -52,36 +54,67 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const baseRev = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * lp(i.priceUsd2026), 0);
   if (!(baseRev > 0)) return null;
   const demandIndex = baseRev > 0 ? Math.max(0, rawRevenueLocal) / baseRev : 0;
-  let revenueExact = 0, cogsExact = 0, cogsDefault = 0;
-  const items = c.items.map(i => {
-    const m = itemPriceMult(biz, i.id);
-    const price0 = lp(i.priceUsd2026);
-    const price = price0 * m;
-    const unitsExact = i.baselineUnitsPerMonth * demandIndex * Math.pow(m, i.elasticity);
-    const rev = unitsExact * price;
-    revenueExact += rev;
-    cogsExact += unitsExact * lp(i.unitCostUsd2026);
-    cogsDefault += i.baselineUnitsPerMonth * demandIndex * lp(i.unitCostUsd2026);
-    return { id: i.id, label: i.label, role: i.prepRole || null, price: Math.round(price * 100) / 100, unitCost: Math.round(lp(i.unitCostUsd2026) * 100) / 100,
-      units: Math.round(unitsExact * 100) / 100, revenue: Math.round(rev), cogs: Math.round(unitsExact * lp(i.unitCostUsd2026)), prepMinutes: unitsExact * i.prepMinutes, priceMult: m };
-  });
-  /* capacity per role */
-  const need = {};
-  for (const it of items) { const r = it.role || 'staff'; need[r] = (need[r] || 0) + it.prepMinutes; }
+  /* v553 ONE SELLING FUNCTION. This path used to settle from baselines and a demand index of its own.
+     It now builds the same ledger the enterprise path settles and hands it to settleItemLedger, so a
+     company's month is decided in one place. The staff's hours are the service cap, exactly as in the
+     chain, and a missing role is the cap rather than a warning: nothing is served without it. */
+  const items = c.items.map(i2 => ({
+    id: i2.id, name: i2.label, price: Math.max(1, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id))),
+    basePrice: Math.max(1, Math.round(lp(i2.priceUsd2026))), input: Math.max(1, Math.round(lp(i2.unitCostUsd2026))),
+    load: Math.max(.01, Number(i2.prepMinutes) || 1), weight: Math.max(.01, Number(i2.baselineUnitsPerMonth) || 1),
+    role: i2.prepRole || 'staff', cycle: 0, active: true, stock: 0, stockValue: 0, pending: null, wip: null, history: []
+  }));
+  const ledger = { version: 1, lastMonth: null, lastResult: null, items };
+  const weightSum = items.reduce((a, x) => a + x.weight, 0) || 1;
+  const load = items.reduce((a, x) => a + x.weight * x.load, 0) / weightSum;
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   const ownerMinutes = Math.max(0, Number(ownerHoursPerWeek) || 0) * WEEKS_PER_MONTH * 60;
   const shortages = [];
-  for (const role of Object.keys(need)) {
-    const have = staff.filter(s => String(s.role || '').toLowerCase() === role).length * STAFF_HOURS_PER_MONTH * 60 + ownerMinutes;
-    if (need[role] > have + 1e-6) {
-      const lackH = Math.ceil((need[role] - have) / 60);
-      shortages.push({ role, neededHours: Math.round(need[role] / 60), availableHours: Math.round(have / 60),
-        line: `Short of ${roleLabel(role)} hours: ${Math.round(need[role] / 60)} h of work this month, ${Math.round(have / 60)} h available. About ${lackH} h more, so hire a ${roleLabel(role)}.` });
-    }
+  let serviceUnits = Infinity;
+  for (const role of [...new Set(items.map(i2 => i2.role))]) {
+    const mine = items.filter(i2 => i2.role === role);
+    const roleLoad = mine.reduce((a, x) => a + x.weight * x.load, 0) / Math.max(.01, mine.reduce((a, x) => a + x.weight, 0));
+    const have = staff.filter(w => String(w.role || '').toLowerCase() === role).length * STAFF_HOURS_PER_MONTH * 60 + ownerMinutes;
+    const can = have / Math.max(.01, roleLoad);
+    if (can < 1) shortages.push({ role, neededHours: Math.round(roleLoad), availableHours: Math.round(have / 60),
+      line: `Nothing is served without a ${roleLabel(role)}: the staff have no hours for it. Hire one on the Team tab.` });
+    serviceUnits = Math.min(serviceUnits, can);
   }
-  for (const it of items) delete it.prepMinutes;
-  const best = items.reduce((b, it) => (!b || it.revenue > b.revenue ? it : b), null);
-  return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000, items, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages };
+  /* v553 the same chain as the enterprise path: people past the door, the share who come in, what a
+     visit buys, what the staff can serve. A venture with no frontage (a software studio) takes its
+     first step from its own market instead, and marketing is what moves it. */
+  const weightSum2 = items.reduce((a, x) => a + x.weight, 0) || 1;
+  const priceRatio = items.reduce((a, x) => a + x.weight * (x.price / Math.max(1, x.basePrice)), 0) / weightSum2;
+  const skill = staff.length ? staff.reduce((a, w) => a + (Number(w.skill) || 50), 0) / staff.length : 50;
+  const frontage = biz.typeId !== 'software_studio';
+  const marketing = staff.filter(w => ['marketing', 'sales'].includes(String(w.role || '').toLowerCase())).length;
+  /* v554 — a studio's audience no longer depends only on its own takings. Weights x demandIndex meant a studio with
+     a product and no marketing had revenue 0, so index 0, so audience 0, for ever: the zero-capacity trap in a new
+     hat. The floor is the owner's: a studio with a product but no reputation still reaches three in ten of its
+     catalogue base, and marketing moves the rest. The floor is on the audience, not on revenue, so a studio that
+     sells nothing still earns nothing — it just is not invisible. */
+  const reach = 0.3 + 0.7 * demandIndex;
+  const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
+  const chain = frontage
+    ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits })
+    : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
+  const wantedUnits = frontage ? Math.max(0, Math.round(chain.unitsMonth)) : audience;
+  const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: false });
+  const outItems = settled.rows.map(r => {
+    const it = items.find(x => x.id === r.id) || {};
+    return { id: r.id, label: it.name, role: it.role === 'staff' ? null : it.role, price: r.price, unitCost: Math.round(it.input || 0),
+      units: Math.round(r.units * 100) / 100, revenue: Math.round(r.revenue), cogs: Math.round(r.direct),
+      priceMult: itemPriceMult(biz, r.id), bound: r.bound || 'people' };
+  });
+  const revenueExact = outItems.reduce((a, x) => a + x.revenue, 0);
+  const cogsExact = outItems.reduce((a, x) => a + x.cogs, 0);
+  const cogsDefault = c.items.reduce((a, i2) => a + i2.baselineUnitsPerMonth * demandIndex * lp(i2.unitCostUsd2026), 0);
+  const best = outItems.reduce((b2, it) => (!b2 || it.revenue > b2.revenue ? it : b2), null);
+  const lostUnits = settled.rows.reduce((a, r) => a + (r.lost || 0), 0);
+  const limit = shortages.length ? 'staff' : (lostUnits > 0 ? (settled.rows.some(r => r.bound === 'staff') ? 'service' : 'stock') : 'people');
+  return { revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
+    items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
+    chain: { ...chain, wantedUnits, serviceUnits: Math.round(serviceUnits), limit: chainLimit({ staffFactor: 1, rows: settled.rows }), frontage } };
 }
 
 /* ---------------------------------------------------------------- *
@@ -126,7 +159,12 @@ export function catalogCardHtml(S, biz) {
   }).join('');
   const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(biz.mode === 'part_time' && Number(last.profit) < 0 ? String(x.line).replace(/, so hire an? [^.]*\.$/, ', but this month is already losing money, so fix the month before you hire.') : x.line)}</div>`).join('') : '';
   const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>` : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
-  return `<section class="prod-card"><h4>Products &amp; services</h4><p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.</p>${lines}${rows}${total}</section>`;
+  const ch = last && last.chain ? last.chain : null;
+  const limitWords = { staff: 'the roles you have not filled', service: 'what the staff can serve', stock: 'what was on the shelf', people: 'how many people came in' };
+  const chainLines = ch ? `<div class="company-chain">${ch.frontage === false
+    ? `<p>People who could use it: <strong>${Math.round(ch.wantedUnits || 0).toLocaleString('en-US')}</strong> a month</p>`
+    : `<p>People past the door: <strong>${Math.round(ch.footfallDay || 0).toLocaleString('en-US')}</strong> a day</p><p>Came in: <strong>${Math.round(ch.visitsDay || 0).toLocaleString('en-US')}</strong> a day</p>`}<p>Average visit: <strong>${ch.ticket || 1}</strong> items</p><p>Staff can serve: <strong>${Math.round(ch.serviceUnits || 0).toLocaleString('en-US')}</strong> items a month</p><p>The limit last month: <strong>${limitWords[ch.limit] || ch.limit || 'not settled yet'}</strong></p></div>` : '';
+  return `<section class="prod-card"><h4>Products &amp; services</h4>${chainLines}<p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.</p>${lines}${rows}${total}</section>`;
 }
 
 /* ---------------------------------------------------------------- *
@@ -136,8 +174,8 @@ export function catalogCardHtml(S, biz) {
    items it stood for (coffee and tea: the drinks, sandwich: the pastries; for software every old item stands for the
    whole studio, taken as their geometric mean), then the old list is put back to standard and flagged done.
    ---------------------------------------------------------------- */
-const DRINK_IDS = ['espresso', 'americano', 'cappuccino', 'latte', 'mocha'];
-const PASTRY_IDS = ['croissant', 'cake_slice'];
+export const DRINK_IDS = ['espresso', 'americano', 'cappuccino', 'latte', 'mocha'];
+export const PASTRY_IDS = ['croissant', 'cake_slice'];
 export function migrateLegacyPrices(biz) {
   if (!biz || !hasCatalog(biz.typeId) || biz.catalogMigrated) return false;
   const ratios = {};

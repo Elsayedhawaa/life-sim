@@ -10,15 +10,35 @@
    prepRole (step 2) is the staff role whose hours the item's prepMinutes draw on. */
 export const VENTURE_CATALOG = [
   {
+    /* v554 — RETAIL ON THE SHARED PATH. Design decision: where an item has no USD catalogue price, derive one from
+       the item's current local price through the same country conversion, so nothing jumps at the switch. These come
+       from the company retail menu, whose unitless multipliers ARE the local price divided by one USD of 2026 price
+       (a laundry liquid at 1.10 units sells for what USD 1.10 of 2026 price buys). Prices and costs are those
+       multipliers; the monthly quantities are set so the catalogue reproduces the venture's own monthly revenue (about
+       575,000 EGP at 2026 prices, roughly 490 items a day), which is the rule this file states for every venture. */
+    ventureId: 'retail',
+    items: [
+      { id: 'laundry',    label: 'Laundry liquid',      priceUsd2026: 1.10, unitCostUsd2026: 0.73, baselineUnitsPerMonth: 2290, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'dish',       label: 'Dishwashing liquid',  priceUsd2026: 0.55, unitCostUsd2026: 0.33, baselineUnitsPerMonth: 2120, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'paper',      label: 'Paper towel pack',    priceUsd2026: 0.80, unitCostUsd2026: 0.56, baselineUnitsPerMonth: 1930,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'tissue',     label: 'Toilet tissue pack',  priceUsd2026: 1.00, unitCostUsd2026: 0.72, baselineUnitsPerMonth: 2480, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'soap',       label: 'Hand soap',           priceUsd2026: 0.45, unitCostUsd2026: 0.25, baselineUnitsPerMonth: 1760,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'binbag',     label: 'Bin-bag roll',        priceUsd2026: 0.50, unitCostUsd2026: 0.31, baselineUnitsPerMonth: 1600,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'storage',    label: 'Storage container set', priceUsd2026: 1.70, unitCostUsd2026: 1.09, baselineUnitsPerMonth: 1050, prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' },
+      { id: 'cloth',      label: 'Cleaning cloth pack', priceUsd2026: 0.60, unitCostUsd2026: 0.32, baselineUnitsPerMonth: 1400,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' }
+    ],
+    fixedMonthlyUsd2026: 2343.5
+  },
+  {
     ventureId: 'cafe',
     items: [
-      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 2.40, unitCostUsd2026: 0.45, baselineUnitsPerMonth: 520, prepMinutes: 2,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'americano',  label: 'Americano',  priceUsd2026: 2.80, unitCostUsd2026: 0.55, baselineUnitsPerMonth: 260, prepMinutes: 2,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 3.30, unitCostUsd2026: 0.80, baselineUnitsPerMonth: 300, prepMinutes: 3,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'latte',      label: 'Latte',      priceUsd2026: 3.60, unitCostUsd2026: 0.90, baselineUnitsPerMonth: 220, prepMinutes: 3,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 3.90, unitCostUsd2026: 1.05, baselineUnitsPerMonth: 110, prepMinutes: 4,   elasticity: -1.0, prepRole: 'barista' },
-      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 2.90, unitCostUsd2026: 1.10, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
-      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 4.20, unitCostUsd2026: 1.60, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
+      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 2.40, unitCostUsd2026: 0.54, baselineUnitsPerMonth: 520, prepMinutes: 2,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'americano',  label: 'Americano',  priceUsd2026: 2.80, unitCostUsd2026: 0.66, baselineUnitsPerMonth: 260, prepMinutes: 2,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 3.30, unitCostUsd2026: 0.96, baselineUnitsPerMonth: 300, prepMinutes: 3,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'latte',      label: 'Latte',      priceUsd2026: 3.60, unitCostUsd2026: 1.08, baselineUnitsPerMonth: 220, prepMinutes: 3,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 3.90, unitCostUsd2026: 1.26, baselineUnitsPerMonth: 110, prepMinutes: 4,   elasticity: -1.0, prepRole: 'barista' },
+      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 2.90, unitCostUsd2026: 1.32, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
+      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 4.20, unitCostUsd2026: 1.92, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
     ],
     fixedMonthlyUsd2026: 2343.5
   },

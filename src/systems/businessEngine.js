@@ -43,6 +43,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
 import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor } from './businessStaff.js';
+import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
    gating can state the real constraint (your free hours vs a manager's
    salary), workload can skip managed businesses, the monthly tick can
@@ -390,6 +391,11 @@ export function ventureEraFactor(year = 2026) {
 }
 /* Local price of a USD 2026 catalogue figure (US prices), the game's own conversion for such figures. */
 export function catalogLocalPrice(S, usd, typeId) {
+  /* v554 — A SHOP SELLS TRADED GOODS. The catalogue's figures are USD 2026 shelf prices, and a bottle of detergent is
+     the same bottle everywhere: it converts at the country's own exchange rate, which is the one price scale, not at
+     the cost level used for local services. On the cost level a corner shop's whole month came to 3,091 EGP of takings
+     against a 45,840 wage bill, because 1.10 USD of shelf price became 5.9 EGP. */
+  if (typeId === 'retail' || typeId === 'retail_shop' || typeId === 'ecommerce') return convertCurrency(usd, 'usa', S.country, S.year);
   return (typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year);
 }
 export function ventureLocalPricing(S, bp) {
@@ -503,7 +509,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   const monthlyCostFullTimeHomeSelf = costLocal + wageEstimateLocal;
   /* Manager-run: the part-time cuts do not apply, so the estimate is the full-rate revenue against full-rate costs plus the manager. */
   const monthlyCostManagerRunHome = monthlyCostFullTimeHomeSelf + managerWageEstimateLocal;
-  return {
+  const result = {
     ok: locks.length === 0,
     locks,
     capitalLocal, revLocal, costLocal,
@@ -538,6 +544,33 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
     managerNote,
     constraintNote
   };
+  /* v554 — THE CARD QUOTES THE MONTH THE BUSINESS WOULD SETTLE. Every home figure above is a multiplier of the venture's
+     stored baseline; the month the player actually gets is a different calculation, and the two disagreed (a card quoting
+     108,104 of sales for a month that settles at 13,663). When the settlement is available it replaces the estimate on the
+     same fields, so the card and the first month come from one function. A staged company keeps its "no sales at launch"
+     figures, because it truly earns nothing until a market is opened. */
+  const staged = bp.id === 'tech_founder' || bp.id.startsWith('enterprise_');
+  const quoteFn = launchQuoteFnFor();
+  /* v554 — THE QUOTE DOES NOT DEPEND ON WHO IS ALLOWED TO SIGN FOR IT. This used to run only when the launch was
+     allowed, so a card refused for age, hours or residence fell back to the stored multiplier estimate and printed
+     94,331 of sales against 109,515 of costs for a business that settles at 10,664 against 6,948 the moment a family
+     member registers it. The month is a property of the business, not of the refusal, so it is quoted either way. */
+  if (!staged && quoteFn && launchPreviewState.depth === 0) {
+    const qSelf = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1 });
+    const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: 'part_time', months: 1 });
+    if (qSelf && Number(qSelf.revenue) > 0) {
+      result.firstMonth = { self: qSelf, manager: qMgr || null };
+      result.expectedRevPartTimeHome = qSelf.revenue;
+      result.expectedRevFullTimeHome = qSelf.revenue;
+      result.monthlyCostPartTimeHomeSelf = qSelf.costs;
+      result.monthlyCostFullTimeHomeSelf = qSelf.costs;
+      result.wageEstimateLocal = qSelf.wages;
+      result.costLocal = Math.max(0, qSelf.costs - qSelf.wages);
+      result.rentEstimateLocal = qSelf.rent;
+      if (qMgr) { result.monthlyCostPartTimeHomeManagerRun = qMgr.costs; result.monthlyCostManagerRunHome = qMgr.costs; }
+    }
+  }
+  return result;
 }
 
 /* ------------------------------------------------------------------ *
@@ -859,12 +892,25 @@ export function eligibleFronters(S) {
   return out;
 }
 
+/* v554 — the launch card asks what the month would settle to by building a throwaway business on a copy of the state.
+   This flag stops that preview from asking for a preview of its own. */
+export const launchPreviewState = { depth: 0 };
+/* v554 — the launch card must quote the month the business would settle, and only the settlement can say what that is. The
+   settlement registers itself here, so this module never imports it back. */
+export function registerLaunchQuote(fn) { globalThis.__wlLaunchQuote = typeof fn === 'function' ? fn : null; }
+function launchQuoteFnFor() { return typeof globalThis.__wlLaunchQuote === 'function' ? globalThis.__wlLaunchQuote : null; }
 export function createBusiness(S, typeId, customName = '', opts = {}) {
   ensureExtendedState(S);
   migrateBusinesses(S);
-  if ((S.player?.age ?? 0) < 19) return { ok: false, msg: 'Must be an adult to register a company.' };
+  /* v554 — A PREVIEW IS NOT A FILING. The launch card quotes the month a business would settle by building it on a
+     throwaway copy of the save and running the real settlement; the eligibility refusals below (age, residence, hours,
+     a duplicate) are about whether THIS player may sign, and they made the quote return nothing, so the card fell back
+     to the stored estimate and printed 94,331 of sales against 109,515 of costs for a month that settles at 10,664
+     against 6,948. The real launch still refuses in the same words; only the quote is allowed through. */
+  const preview = opts.preview === true;
+  if (!preview && (S.player?.age ?? 0) < 19) return { ok: false, msg: 'Must be an adult to register a company.' };
   let frontedBy = null;
-  if (!canLegallyEarnSalary(S)) {
+  if (!preview && !canLegallyEarnSalary(S)) {
     const fronter = opts.frontedBy ? (S.people || {})[opts.frontedBy] : null;
     if (fronter && eligibleFronters(S).some(f => f.id === fronter.id)) {
       frontedBy = fronter;
@@ -879,7 +925,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const bp = findVentureRow(S, typeId);
   if (!bp) return { ok: false, msg: 'Invalid venture type.' };
   const ev = evaluateBusinessLaunch(S, bp);
-  if (!ev.ok) return { ok: false, msg: ev.locks.join(' ') };
+  if (!preview && !ev.ok) return { ok: false, msg: ev.locks.join(' ') };
 
   const mode = opts.mode === 'full_time' ? 'full_time' : 'part_time';
   const modeHours = mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS;
@@ -916,14 +962,14 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      on purpose — an employed player has too few free hours for
      full-time anyway, but the job is the real reason, so the job is
      what the refusal names. */
-  if (!managerOpt && mode === 'full_time' && S.career.employed && S.career.job) {
+  if (!preview && !managerOpt && mode === 'full_time' && S.career.employed && S.career.job) {
     const employer = S.career.job.employer || 'your employer';
     return { ok: false, msg: `Running this full-time yourself means leaving your job at ${employer}. Either hire a manager to run it for ~${formatMoney(ev.managerWageEstimateLocal, S.country)}/month and keep your job, or resign from ${employer} first and then launch.` };
   }
-  if (opts.runBy === 'manager' && !managerOpt) {
+  if (!preview && opts.runBy === 'manager' && !managerOpt) {
     return { ok: false, msg: 'This launch needs a manager to run it. Hire a manager from the shortlist first.' };
   }
-  if (opts.runBy === 'self' && !managerOpt) {
+  if (!preview && opts.runBy === 'self' && !managerOpt) {
     const free = managementCapacityInfo(S).ownerHoursFree;
     if (free < modeHours) {
       return { ok: false, msg: `You have ${free}h/week free, not enough to run this yourself (${modeHours}h/week ${mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it (managers for a business this size ask about ${formatMoney(ev.managerWageRangeLocal.low, S.country)}–${formatMoney(ev.managerWageRangeLocal.high, S.country)}/month), or free up hours first.` };
@@ -936,7 +982,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      the second business gets its own name. Branches do not count —
      they share their parent's typeId. */
   const liveSameType = (S.career.businesses || []).find(b => b && !b.isBranch && !b.dead && b.typeId === bp.id);
-  if (liveSameType && !opts.allowDuplicate) {
+  if (!preview && liveSameType && !opts.allowDuplicate) {
     return { ok: false, msg: `You already own a ${bp.label} (${liveSameType.name}, opened ${MONTH_NAMES[(liveSameType.foundedMonth || 1) - 1]} ${liveSameType.foundedYear}). Open a second one?`, duplicateOf: liveSameType.id, needsDuplicateConfirm: true };
   }
 
@@ -994,7 +1040,15 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      died by construction (measured: 7/8 seeds dead by month 10 even
      after the helper-priced micro manager curve). A real stall is two
      people plus the owner's helper. */
-  const starterCount = businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3;
+  /* v554 — WHAT YOU LAUNCH IS WHAT YOU CAN AFFORD TO STAFF. A business opened from home starts with the owner and nobody
+     on the payroll: a helper costs 14,898 a month and a home kitchen's trade brings 12,824, so seeding one would open the
+     business at a loss of 9,621 in its first month (measured, Egypt 2027). The helper is the player's choice once the
+     takings carry it, which they do from premises. A launch into premises keeps the shopfront's seed, because that
+     traffic pays for it. A launch handed to a manager seeds one helper instead, because a manager who is not there to
+     serve needs somebody who is: with nobody on the payroll a manager-run month earns nothing at all. */
+  const fromHome = !(biz.premises?.district) && String(biz.premises?.kind || 'home') === 'home';
+  const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
+  const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
   if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, starterCount);
   if (frontedBy) {
     /* Fronted registration: the family member is the legal owner on
@@ -1338,7 +1392,19 @@ export function computeBusinessMonth(S, biz) {
   const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz));
   if (cat) revenue = cat.revenue;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
-  const other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
+  /* v554 — A CATALOGUE BUSINESS PAYS ITS GOODS AND ITS NAMED OVERHEADS. The old line was one lump plus a goods
+     delta, and the lump was a tenth of takings whatever the shop did. Now the goods it sold are charged in full and
+     the overheads are the named lines in businessOverheads: the card machine and waste move with trade because they
+     really do, and power, repairs and insurance are driven by the premises and the size of the business. */
+  let other;
+  let overheadLines = null;
+  if (cat && cat.cogs != null) {
+    const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs });
+    overheadLines = oh.lines;
+    other = Math.max(0, Math.round(cat.cogs + oh.total));
+  } else {
+    other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
+  }
   const costs = rent + wages + other + remoteCost + managerWage;
   const profit = revenue - costs;
   const taxInfo = computeBusinessTax(S, profit);
@@ -1347,11 +1413,11 @@ export function computeBusinessMonth(S, biz) {
 
   const pl = {
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId,
-    revenue, rent, wages, other, remote: remoteCost, manager: managerWage, costs, profit, tax,
+    revenue, rent, wages, other, goods: cat && cat.cogs != null ? cat.cogs : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
-  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; }
+  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain; }
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
   biz.lastPL = pl;
   biz.history.push(pl);

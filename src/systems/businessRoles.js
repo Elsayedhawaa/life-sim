@@ -218,7 +218,7 @@ export function personEffectText(S, biz, emp, precomputed) {
   const c = precomputed || roleEffectForEmployee(S, biz, emp);
   const name = emp?.name || 'This employee';
   const label = roleLabel(emp?.role);
-  const base = Math.max(0, Number(biz?.monthlyRev) || 0);
+  const base = Math.max(0, Number(biz?.lastPL?.revenue) || Number(biz?.monthlyRev) || 0);
   const parts = [];
   if (Math.abs(c.repeatRateDelta) >= 0.005) {
     /* v2.22 — name who actually comes back: clients for a firm,
@@ -286,6 +286,12 @@ export function roleEffects(S, biz) {
   out.revenueMult = Number(out.revenueMult.toFixed(4));
   out.revenueAdd = Math.round(out.revenueAdd);
   out.costAdd = Math.round(out.costAdd);
+  /* v554 — THE BASE IS REMEMBERED WITH THE EFFECT. A role's money is a share of the month's takings, and it was
+     priced on biz.monthlyRev, the business's own stored baseline. A catalogue business no longer settles on that
+     baseline (it sells what its catalogue sells), so the settlement re-prices these two figures on the takings it
+     actually made. Without this a corner shop billed a 26,571 "staff saving" and 106,514 of "extra sales" against
+     3,091 of real trade, because the share was taken off a number five times the shop's sales. */
+  out._roleBase = Math.max(0, Number(biz?.monthlyRev) || 0);
   out.repeatRateDelta = Number(out.repeatRateDelta.toFixed(4));
   out.moraleDelta = Number(out.moraleDelta.toFixed(1));
   return out;
@@ -312,6 +318,9 @@ export function stampMonthEffects(S, biz) {
     me.revenueMult = ((Number(me.revenueMult) || 1) / (Number(prev.revenueMult) || 1)) * fresh.revenueMult;
     me.revenueAdd = (Number(me.revenueAdd) || 0) - (Number(prev.revenueAdd) || 0) + fresh.revenueAdd;
     me.costAdd = (Number(me.costAdd) || 0) - (Number(prev.costAdd) || 0) + fresh.costAdd;
+    me._roleRevAdd = fresh.revenueAdd;
+    me._roleCostAdd = fresh.costAdd;
+    me._roleBase = fresh._roleBase;
     me.repeatRateDelta = (Number(me.repeatRateDelta) || 0) - (Number(prev.repeatRateDelta) || 0) + fresh.repeatRateDelta;
     me.moraleDelta = (Number(me.moraleDelta) || 0) - (Number(prev.moraleDelta) || 0) + fresh.moraleDelta;
     const prevNames = Array.isArray(prev.staffNames) ? prev.staffNames : [];
@@ -325,6 +334,9 @@ export function stampMonthEffects(S, biz) {
     me.revenueMult = (Number(me.revenueMult) || 1) * fresh.revenueMult;
     me.revenueAdd = (Number(me.revenueAdd) || 0) + fresh.revenueAdd;
     me.costAdd = (Number(me.costAdd) || 0) + fresh.costAdd;
+    me._roleRevAdd = fresh.revenueAdd;
+    me._roleCostAdd = fresh.costAdd;
+    me._roleBase = fresh._roleBase;
     me.repeatRateDelta = (Number(me.repeatRateDelta) || 0) + fresh.repeatRateDelta;
     me.moraleDelta = (Number(me.moraleDelta) || 0) + fresh.moraleDelta;
     me.notes.push(...(fresh.notes || []));

@@ -3,7 +3,8 @@ import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
 import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
 import{staffingRequirement}from './businessSafety.js';
 import{businessProfile}from './businessProfiles.js';
-import{hasCatalog,catalogCardHtml,migrateLegacyPrices}from './businessCatalog.js';
+import{hasCatalog,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,DRINK_IDS,PASTRY_IDS}from './businessCatalog.js';
+import{getVentureCatalog}from '../data/ventureCatalog.js';
 import{benefitsCost}from './businessBenefits.js';
 import{fulfillEmployeeRequest}from './businessPeople.js';
 /* ============================================================================
@@ -86,7 +87,8 @@ import { ensureExtendedState, nextId, recordJournal, walletMove } from '../core/
 import { getCountry, formatMoney,COUNTRY_IDS } from '../data/countries.js';
 import {
   industryForBusiness, businessMonthIndex, computeBusinessTax, expandBusiness, businessValuation
-} from './businessEngine.js';
+,
+  catalogLocalPrice} from './businessEngine.js';
 import { repairBusinessPremises, repairCostLocal } from './businessPremises.js';
 /* v2.20 I4 — branchSetupCost is gone with the second branch UI (below):
    the Branches section is the ONE branch offer UI now. openBranch stays
@@ -376,6 +378,47 @@ export function setPrice(S, biz, itemId, dir) {
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
+  /* v554 — A CATALOGUE BUSINESS PRICES ITS ITEMS, NOT THE OLD THREE-ITEM LIST. This wrote biz.prices, which the catalogue
+     settlement never reads, so the toast said the new price while the month went on selling at the old one; and the
+     legacy migration ran after the write and reset it as well. Now the migration runs first and the tap moves the item's
+     own price multiplier, which is the number the settlement and the Products tab both use. */
+  if (hasCatalog(biz.typeId)) {
+    migrateLegacyPrices(biz);
+    /* The old list's names stand for groups of catalogue items, the same groups the migration uses: coffee and tea are the
+       drinks, sandwich is the pastries. A tap on "Coffee +10%" moves every drink, which is what it always meant. */
+    const LEGACY_GROUP = { coffee: DRINK_IDS, tea: DRINK_IDS, sandwich: PASTRY_IDS };
+    const groupIds = LEGACY_GROUP[itemId] || [itemId];
+    const vItem = getVentureCatalog(biz.typeId)?.items.find(i => groupIds.includes(i.id));
+    if (vItem) {
+      const ledgerItem = (biz.catalog?.items || []).find(i => i.id === itemId);
+      /* the standard price is the catalogue's own local price for the item, from the one price scale, so the toast can
+         always name a real figure even before the first month has built the ledger */
+      const basePrice = Math.max(1, Math.round(Number(ledgerItem?.basePrice) || catalogLocalPrice(S, vItem.priceUsd2026, biz.typeId) || 0));
+      const curMult = itemPriceMult(biz, vItem.id);
+      const nextMult = dir === 'std' ? 1 : dir === 'up' ? curMult * 1.1 : dir === 'down' ? curMult * 0.9 : null;
+      if (nextMult === null) return { ok: false, msg: 'Raise, lower, or reset the price.' };
+      let set = { ok: true, mult: curMult };
+      for (const gid of groupIds) { const one = setItemPriceMult(biz, gid, nextMult); if (one.ok) set = one; }
+      if (!set.ok) return set;
+      const price = Math.max(1, Math.round(basePrice * set.mult));
+      const label = groupIds.length > 1 ? (itemId === 'sandwich' ? 'The pastries' : 'Every drink') : vItem.label;
+      const ratio = set.mult;
+      const state = ratio >= OPS_PRICE_HIGH_RATIO
+        ? 'priced high, more money per sale, but some customers stop coming back'
+        : ratio <= OPS_PRICE_LOW_RATIO
+          ? 'priced low, thinner margin, but customers come back'
+          : 'Usual price';
+      const eff = { revenueMult: 1, repeatRateDelta: 0 };
+      logOps(S, biz, `${label} at ${biz.name} is now ${fmt(S, price)} (usual ${fmt(S, basePrice)}), ${state}.`);
+      biz.opsEngaged = true;
+      return {
+        ok: true, itemId, item: label, price, standard: basePrice, ratio,
+        promised: `${label} at ${fmt(S, price)} (${state}). The whole price list moves next month's revenue ×${eff.revenueMult.toFixed(3)} and repeat customers ${eff.repeatRateDelta >= 0 ? '+' : ''}${(eff.repeatRateDelta * 100).toFixed(1)}%.`,
+        promisedNumbers: { price, standard: basePrice, ratio, revenueMult: eff.revenueMult, repeatRateDelta: eff.repeatRateDelta },
+        msg: `${label} at ${biz.name} is now ${fmt(S, price)}, ${state}.`
+      };
+    }
+  }
   const cat = operationsCatalogue(biz);
   const item = cat.items.find(i => i.id === itemId);
   if (!item) return { ok: false, msg: `This business prices: ${cat.items.map(i => i.label).join(', ')}.` };

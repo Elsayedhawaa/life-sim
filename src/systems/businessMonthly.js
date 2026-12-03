@@ -5,7 +5,10 @@ import{settleCompetitionMonth}from'./companyCompetition.js';
 import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
+import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLaunch}from './businessEngine.js';
 import{tickBusinessSafety}from './businessSafety.js';
+import{businessCostTotal}from './businessCostLines.js';
+import{OVERHEAD}from './businessOverheads.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -100,7 +103,7 @@ import{tickBusinessSafety}from './businessSafety.js';
 import { rand, clamp } from '../core/rng.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
-import { applyManagerEffects } from './businessManager.js';
+import { applyManagerEffects, managerShortlist } from './businessManager.js';
 import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecisions.js';
 import { applyOperationsEffects } from './businessOperations.js';
 import { franchiseIncome, reinvestBoost, consumeReinvestBoost } from './businessExits.js';
@@ -217,9 +220,17 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      applied after them, the role multiplier scaled the promise (a
      promised +66,996 settled as +67,238) and the flat role add broke
      the reinvest ×1.25 ratio (1.2593). */
+  /* v554 — A ROLE'S MONEY IS A SHARE OF THE MONTH'S OWN TAKINGS. The role effects are stamped with the base they were
+     priced on (biz.monthlyRev); a catalogue business no longer settles on that base, so the role part is re-priced on
+     the takings this month really made. Anything else stamped into the same object (a delivery, overtime, marketing)
+     is real money and lands exactly as it was stamped. */
+  const roleBase = Number(me._roleBase) || 0;
+  const roleScale = roleBase > 0 && Number(pl.revenue) > 0 ? Number(pl.revenue) / roleBase : 1;
+  const meRevAdd = (Number(me.revenueAdd) || 0) - (Number(me._roleRevAdd) || 0) + Math.round((Number(me._roleRevAdd) || 0) * roleScale);
+  const meCostAdd = (Number(me.costAdd) || 0) - (Number(me._roleCostAdd) || 0) + Math.round((Number(me._roleCostAdd) || 0) * roleScale);
   if (me.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * me.revenueMult);
-  if (me.revenueAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + me.revenueAdd));
-  if (me.costAdd !== 0) {
+  if (meRevAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + meRevAdd));
+  if (meCostAdd !== 0) {
     /* v2.20 I3 — ONE cost identity: costs = rent + wages + other +
        remote + manager + reinvest + headOffice + regionalManager −
        staffSavings (− supplyChainSaving). A negative costAdd (staff
@@ -229,12 +240,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
        while other stopped at 0, so costs fell BELOW the visible rows
        (kiosk: pl.costs 5,335 vs visible 5,379). A positive costAdd
        lands in other, as before — never floored. */
-    if (me.costAdd < 0) {
-      pl.staffSavings = (Number(pl.staffSavings) || 0) + (-me.costAdd);
-      pl.costs = (Number(pl.costs) || 0) + me.costAdd;
+    if (meCostAdd < 0) {
+      pl.staffSavings = (Number(pl.staffSavings) || 0) + (-meCostAdd);
+      pl.costs = (Number(pl.costs) || 0) + meCostAdd;
     } else {
-      pl.other = (Number(pl.other) || 0) + me.costAdd;
-      pl.costs = (Number(pl.costs) || 0) + me.costAdd;
+      pl.other = (Number(pl.other) || 0) + meCostAdd;
+      pl.costs = (Number(pl.costs) || 0) + meCostAdd;
     }
   }
   if (me.notes.length > 0) {
@@ -262,20 +273,14 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     pl.reinvestBoost = boost;
   }
 
-  /* v2.21 GAME DESIGN — volume costs. Revenue above the business's
-     own base row (brand, growth, decisions, boosts) needs stock,
-     materials, consumables and supplies, so 85% of the base other
-     costs scale with it. Without this a grown business kept its old
-     flat bill and ran 44% net. Reference is the larger of the row and the base other bill (a collapsed row cannot blow the cost up); growth counts up to 4x. Upside only: a bad month still leaves
-     the fixed bill in place. Tuned, not source-verified. */
-  {
-    const rowRev = Math.max(Number(biz.monthlyRev) || 0, otherBase);
-    const sold = pl.revenue - (Number(pl.franchise) || 0);
-    if (rowRev > 0 && otherBase > 0 && sold > rowRev) {
-      const vol = Math.round(otherBase * 0.85 * Math.min(3, sold / rowRev - 1));
-      if (vol > 0) { pl.other += vol; pl.costs += vol; pl.volumeCost = vol; }
-    }
-  }
+  /* v554 — THE VOLUME COST IS DELETED as a design decision, and it is not to be replaced with a cousin.
+     It charged 85% of the whole other-cost bill again for every multiple of the business's own assumed takings,
+     up to three times over, so a shop that sold well was billed for selling well: a cafe taking 622,674 against a
+     stored 18,100 base paid 382,186 for the privilege, which is what turned a real profit into 3,811. A shop's costs
+     are rent, wages and the goods it bought; goods already scale with the units sold and are already charged, and
+     nothing else in a real shop gets dearer per pound of sales. If overtime, waste or shrinkage is ever worth
+     modelling it goes in as its own named line with a stated rate on the card, never as a percentage of takings and
+     never against a cap that turns a good month into a disaster. */
 
   /* 9. Harvest cash-out comes out of the business's capital. */
   if (mfx.harvestCashOut > 0 && !alreadyFoldedThisMonth) {
@@ -349,7 +354,25 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     if (Array.isArray(pl.items)) for (const it of pl.items) { for (const k of ['units', 'revenue']) if (Number.isFinite(Number(it[k]))) it[k] = it[k] * f; }
   } else if (pl.districtCeiling) pl.districtCeiling.limited = false;
   if (pl.districtCeiling && pl.districtCeiling.pool > 0) pl.districtCeiling.shareOfPool = pl.revenue / pl.districtCeiling.pool;
-  pl.costs = Math.max(0, Math.round(Number(pl.costs) || 0));
+  /* v554 — THE CARD MACHINE TAKES ITS SHARE OF WHAT WAS REALLY TAKEN. The overheads are computed in the base month,
+     before a role's sales effect and a decision's promise have landed on the takings, so 2% of takings came out as 2%
+     of a smaller number (626 where 2% of the settled 37,088 is 742). It is re-priced here on the final takings and the
+     extra lands in other costs, so the line and the total move together. */
+  {
+    const fee = Array.isArray(pl.overheads) ? pl.overheads.find(o => o && o.id === 'cardFees') : null;
+    if (fee && Number(pl.revenue) > 0) {
+      const want = Math.round(Number(pl.revenue) * OVERHEAD.cardFees.rate);
+      const delta = want - (Number(fee.amount) || 0);
+      if (delta !== 0) {
+        fee.amount = want;
+        pl.other = Math.max(0, (Number(pl.other) || 0) + delta);
+        pl.costs = Math.max(0, (Number(pl.costs) || 0) + delta);
+      }
+    }
+  }
+  /* v554 — ONE FUNCTION OWNS THE COST TOTAL. The rows the card prints are the rows this total is made of, so the
+     number the player reads and the number the wallet moved cannot drift apart. */
+  pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
   pl.profit = pl.revenue - pl.costs;
   const ti = computeBusinessTax(S, pl.profit);
   pl.tax = ti.tax;
@@ -476,3 +499,46 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
 }
 
 export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(pl){settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);}return pl?applyReceivables(S,biz,pl,computeBusinessTax):pl;}
+
+
+/* v554 — THE LAUNCH CARD QUOTES THE MONTH IT WOULD SETTLE, not a multiplier of the venture's stored baseline. It builds the
+   business on a copy of the state and runs the same settlement the game runs, so the figure on the card and the first real
+   month come from one function. Nothing is written to the real state. */
+export function launchMonthPreview(S, bp, opts = {}) {
+  if (!S || !bp) return null;
+  if (launchPreviewState.depth > 0) return null;
+  const temp = typeof structuredClone === 'function' ? structuredClone(S) : JSON.parse(JSON.stringify(S));
+  launchPreviewState.depth++;
+  try {
+    let mgr = opts.manager || null;
+    if (opts.runBy === 'manager' && !mgr) {
+      const ev = evaluateBusinessLaunch(temp, bp);
+      mgr = managerShortlist(temp, { country: temp.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null })[0] || null;
+      if (!mgr) return null;
+    }
+    const res = createBusiness(temp, bp.id, 'Preview', {
+      runBy: opts.runBy === 'manager' ? 'manager' : 'self',
+      manager: mgr,
+      mode: opts.mode === 'full_time' ? 'full_time' : 'part_time',
+      preview: true
+    });
+    if (!res || !res.ok) return null;
+    const biz = temp.career.businesses[temp.career.businesses.length - 1];
+    let pl = null;
+    for (let i = 0; i < Math.max(1, Number(opts.months) || 1); i++) {
+      temp.month++;
+      if (temp.month > 12) { temp.month = 1; temp.year++; }
+      pl = computeBusinessMonthFull(temp, biz);
+    }
+    if (!pl) return null;
+    return {
+      revenue: Math.round(pl.revenue || 0), costs: Math.round(pl.costs || 0), net: Math.round(pl.net || 0),
+      wages: Math.round(pl.wages || 0), rent: Math.round(pl.rent || 0), manager: Math.round(pl.manager || 0),
+      staff: (biz.staff || []).length
+    };
+  } catch (e) { return null; }
+  finally { launchPreviewState.depth--; }
+}
+
+/* v554 — the launch screen's figures come from here: the same settlement the month runs. */
+registerLaunchQuote((S, bp, opts = {}) => launchMonthPreview(S, bp, opts));

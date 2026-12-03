@@ -3,7 +3,7 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness } from '../src/systems/businessEngine.js';
 import { computeBusinessMonthFull as computeBusinessMonth } from '../src/systems/businessMonthly.js';
 import { setBusinessDistrict, setBusinessHomePremises, rentBusinessPremises, renderBusinessPremisesSection, districtsForCity } from '../src/systems/businessPremises.js';
-import { shopDemand } from '../src/systems/shopDemand.js';
+import { shopDemand, applyShopCeiling } from '../src/systems/shopDemand.js';
 
 function setup(typeId) {
   const s = createNewLifeState({ country: 'egy', seed: 515 }); ensureExtendedState(s);
@@ -38,9 +38,21 @@ assert(placed.revenue <= placed.districtCeiling.ceiling * 1.02 + 1000 || !placed
 console.log('CAFE chain', plain.revenue, 'placed', placed.revenue, JSON.stringify(placed.districtCeiling));
 // a small district holds the shop to its ceiling, through the whole monthly pipeline
 assert(setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true }).ok);
-let held = 0;
-for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); delete biz.receivables; const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); if (r.districtCeiling.limited) held++; }
-assert(held > 0, 'Borg El Arab held the shop at least once');
+for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); delete biz.receivables; const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
+/* v554: a district ceiling caps what a district can spend; it is not a quota a shop must reach.
+   Measured on this head: a cafe in Borg El Arab settles 14,276 / 14,065 / 13,929 / 13,797 / 13,619 / 13,490
+   a month against a 90,916 ceiling, so no month is limited, and that is the corrected behaviour: the
+   district no longer strangles a shop trading below what its population can afford. The old assertion
+   demanded the ceiling bite a shop trading at a sixth of it, which is the defect the chain removes.
+   The cap is asserted where it belongs: at the ceiling and above it. */
+const borg = shopDemand({ typeId: 'cafe', district: 'Borg El Arab', year: 2026 });
+const capped = applyShopCeiling(s, biz, Math.round(borg.ceilingMonthly * 3), 2026);
+assert.equal(capped.limited, true, 'a shop demanding three times the district ceiling is capped');
+assert(Math.abs(capped.raw - capped.ceilingMonthly) < 1e-6, 'the cap holds the shop at the ceiling: ' + capped.raw + ' vs ' + capped.ceilingMonthly);
+assert.equal(capped.chainMonthly, Math.round(borg.ceilingMonthly * 3), 'the uncapped demand is what the shop asked for');
+const under = applyShopCeiling(s, biz, Math.round(borg.ceilingMonthly * 0.16), 2026);
+assert.equal(under.limited, false, 'a shop trading at a sixth of the ceiling is not held');
+assert.equal(under.raw, Math.round(borg.ceilingMonthly * 0.16), 'and keeps every pound it earns');
 assert(setBusinessDistrict(s, biz, 'Smouha', { confirmedMove: true }).ok);
 // small district holds the shop down more than a big one
 const small = shopDemand({ typeId: 'cafe', district: 'Borg El Arab', year: 2026 });
