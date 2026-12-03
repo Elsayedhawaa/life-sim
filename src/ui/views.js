@@ -196,7 +196,7 @@ import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel }
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote } from '../systems/completeLifeSystems.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
-import { renderBusinessLoanSection } from '../systems/businessLoans.js';
+import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
 import { renderBusinessWillSection, renderWillHeirSection } from '../systems/businessLegacy.js';
 import { isSeriousCondition, treatmentOptions, oddsInWords } from '../systems/mortalityModel.js';
 const monthNameOf = (m) => MONTH_NAMES[(Number(m) || 1) - 1] || '';
@@ -5223,7 +5223,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
           <h3>Personal Loan Facilities (3 sizes)</h3>
           <span class="muted">${S.money.loans.length} active loan(s)</span>
         </div>
-        ${S.money.loans.map(l => `
+        ${repairExitDebtLabels(S) && S.money.loans.map(l => `
           <div class="muted" style="margin-bottom:6px">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'deferred while enrolled, no interest':l.inCollections ? 'collections, no new interest' : `${l.remainingMonths}m left`})</div>
         `).join('')}
         ${[3, 8, 18].map((mult, idx) => {
