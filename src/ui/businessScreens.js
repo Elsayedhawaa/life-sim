@@ -441,11 +441,14 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     const reserve = Math.max(0, Math.round(Number(t.reserve) || 0));
     const owed = Math.max(0, Math.round(Number(t.arrears) || 0));
     if (burn > 0 && (reserve < burn || (biz.fundingStage || 0) > 0)) {
-      const ask = Math.max(1, burn * 3);
+      /* v589 — THE OFFER HAS TO CLEAR THE HOLE. The button asked for three months at last month's loss while the same card
+         said the startup had bills it could not pay, so funding 36,336 left the 12,112 of unpaid bills exactly where it was.
+         The ask now covers the unpaid bills and then three months at last month's loss, and the button says so. */
+      const ask = Math.max(1, owed + burn * 3);
       fundHtml = `<div class="bd-fund" style="margin:10px 0 84px;padding:10px;border:1px solid var(--line);border-radius:10px">
         <strong>${(biz.fundingStage || 0) > 0 ? 'No runway left' : 'The reserve does not cover a month'}</strong>
-        <p>This startup loses ${money(S, burn)} a month. Its reserve holds ${money(S, reserve)}${owed > 0 ? ` and it could not pay ${money(S, owed)} of its bills` : ''}. Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
-        <button class="btn btn-primary" data-action="tech-action" data-biz="${esc(biz.id)}" data-kind="fund-runway" data-value="${ask}">Fund it: ${money(S, ask)} (three months at last month's loss)</button>
+        <p>This startup loses ${money(S, burn)} a month. Its reserve holds ${money(S, reserve)}${owed > 0 ? ` and ${money(S, owed)} of its bills went unpaid last month` : ''}. Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
+        <button class="btn btn-primary" data-action="tech-action" data-biz="${esc(biz.id)}" data-kind="fund-runway" data-value="${ask}">Fund it: ${money(S, ask)} (${owed > 0 ? `the ${money(S, owed)} of unpaid bills, then ` : ''}three months at last month's loss)</button>
         <p class="muted">That comes out of your cash (${money(S, Math.round(Number(S.money.cash) || 0))}) and into the reserve, and any unpaid bills are paid from it first.</p>
       </div>`;
     }
@@ -477,6 +480,23 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${row('Kept', signed(S, keep, country), 'total')}
     ${pl.stockOrder ? row('Stock ordered', cost(S, pl.stockOrder.cost, country), '', `${num(pl.stockOrder.units)} units, moved out of the shop's cash into stock`) : ''}
     ${(() => {
+      /* v589 — ONE TRUTH FOR THE MONEY, AND THE ROW SAYS WHICH POT IT IS. The row read capitalInvested + retainedEarnings and
+         called it "the shop's money in cash", so a software company with a 0 reserve printed -343,247 in cash: a figure the
+         month never pays, because a startup's losses come out of its reserve and whatever the reserve cannot cover becomes
+         unpaid bills. A construction company's money is its account, not that bookkeeping figure either (-195,807 beside an
+         account that holds money). Each kind of business now prints the money it actually has, and the row is named for it. */
+      if (biz.tech) {
+        const reserve = Math.max(0, Math.round(Number(biz.tech.reserve) || 0));
+        const owed = Math.max(0, Math.round(Number(biz.tech.arrears) || 0));
+        return row('The money it has', money(S, reserve, country), reserve > 0 ? 'total' : 'neg',
+          `its funding reserve${owed > 0 ? `, and ${money(S, owed, country)} of bills it could not pay` : ''}. Losses are paid from the reserve, and when it is empty the bills go unpaid, so this figure never goes below zero`);
+      }
+      if (biz.construction && biz.construction.treasury) {
+        const acct = Math.round(Number(biz.construction.treasury.balance) || 0);
+        const owed = Math.max(0, Math.round(Number(biz.construction.treasury.arrears) || 0));
+        return row('The company account', money(S, acct, country), acct >= 0 ? 'total' : 'neg',
+          `the company's own account${owed > 0 ? `, and ${money(S, owed, country)} of wages and bills it could not cover` : ''}`);
+      }
       /* v575 - THE SHOP'S MONEY IS ITS CASH PLUS ITS STOCK, and the two rows above it agree: buying stock moves money from
          one into the other, so what it bought does not change the total, and the month's kept is the whole change. */
       const shelf = Number(biz.shelfValueLocal) || 0;
@@ -554,7 +574,10 @@ function teamHtml(S, biz, pl) {
      tile, the number the roster prints is the one that prints here; biz.manager is only read when nobody on the roster
      holds the manager's role. */
   const mgrRow = rosterManager(biz);
-  const mgrWage = mgrRow ? (Number(mgrRow.wageLocal) || 0) : (biz.manager ? (Number(biz.manager.wage) || 0) : null);
+  /* v589 — THE TILE AND THE LINE ARE ONE FIGURE. The header printed the roster's manager wage (375) while the payroll block
+     under it printed the month's manager charge (0), so one screen carried two manager figures. Both now read payManager:
+     the settled charge when there is a month, the roster wage before the first month settles. */
+  const mgrWage = payManager;
   const selected = S.career?.businesses?.length ? null : null;
   return `
     <div class="bd-tiles">
