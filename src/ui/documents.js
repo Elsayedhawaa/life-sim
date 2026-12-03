@@ -435,7 +435,16 @@ export function renderMonthlyCashflowSlipHtml(S) {
   }
   // Minors have no settlement net (no bills are charged to them): the net
   // shown is just their own income for the month.
-  const netTotal = isMinor ? incomeTotal : sum.net;
+  /* v592 - THE TOTAL IS THE SUM OF THE LINES ABOVE IT. April 1997 printed Total income 444,012 and the bills under it, then a
+     net 971 above what those lines come to: the 971 was home service charges, settled every month and never given a row. The
+     charge has its row now, and the net is computed from the rows, so a settled item without a row can never hide inside a
+     total again. Anything the settlement carries that still has no row prints as its own line rather than moving the total. */
+  const serviceCharge = Math.round(Number(sum.service) || 0);
+  const printedOut = (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0)
+    + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge;
+  const printedNet = Math.round(incomeTotal - printedOut);
+  const remainder = isMinor ? 0 : Math.round((Number(sum.net) || 0) - printedNet);
+  const netTotal = printedNet + remainder;
   // v2.7: every income line names its source in plain words — never a bare
   // "(Salary, Enterprise, Rentals, Yields)" lump, and never a bare "salary"
   // for a schoolboy. A minor's only recurring income is pocket money from
@@ -476,6 +485,8 @@ export function renderMonthlyCashflowSlipHtml(S) {
       <div class="doc-slip-row"><span>Living Basket, Tuition, Insurance &amp; Vehicles</span><strong class="mono">${sum.living > 0 ? '−' : ''}${formatMoney(sum.living, S.country)}</strong></div>
       ${sum.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="mono">−${formatMoney(sum.support, S.country)}</strong></div>` : ''}
       ${sum.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split Installments</span><strong class="mono">−${formatMoney(sum.debt, S.country)}</strong></div>` : ''}
+      ${serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home service charges</span><strong class="mono">−${formatMoney(serviceCharge, S.country)}</strong></div>` : ''}
+      ${remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="mono">${remainder > 0 ? '+' : '−'}${formatMoney(Math.abs(remainder), S.country)}</strong></div>` : ''}
       <div class="doc-slip-total">
         <span>Monthly Net Cashflow</span>
         <strong class="mono ${netTotal >= 0 ? 'text-good' : 'text-bad'}">${netTotal >= 0 ? '+' : ''}${formatMoney(netTotal, S.country)}</strong>
