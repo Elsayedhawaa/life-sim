@@ -42,7 +42,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    fires the team through the one staff function, revenue uses W2's
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
-import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor } from './businessStaff.js';
+import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce } from './businessStaff.js';
 import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
    gating can state the real constraint (your free hours vs a manager's
@@ -57,7 +57,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    (businessPremises.js): a home business caps at level 2, a rented or
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
-import { businessLevelCap } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -779,6 +779,7 @@ export function migrateBusinesses(S) {
     }
   }
   S.career.businesses = S.career.businesses.map(b => normalizeBusiness(S, b)).filter(Boolean);
+  repriceStaffWagesOnce(S);
   /* v557 - A ROW WHOSE PARENT IS GONE STILL OPENS. Two of his businesses point at a parent that was deleted, so a tap on
      the row asked for a business that is not there and the app fell back to the list. The pointer is repaired on load:
      the branch keeps its own record and the dead parent id is kept beside it for the record. */
@@ -1137,6 +1138,11 @@ export function expandBusiness(S, bizRef) {
   if (biz.isBranch) {
     const parent = (S.career.businesses || []).find(b => b && b.id === biz.parentBusinessId);
     return { ok: false, msg: `A branch cannot expand on its own, expand ${parent ? parent.name : 'the parent business'} instead, or open a new branch.` };
+  }
+  /* v557 - A HOME HAS NO SHOPFRONT, SO A SHOP AT HOME DOES NOT GROW. His roastery sits at home with eleven people; it is
+     left exactly where it is (nobody is thrown out and no rent is invented), but it cannot expand until he signs a lease. */
+  if (biz.premises && biz.premises.kind === 'home' && !homeAllowedForType(biz.typeId)) {
+    return { ok: false, msg: `${biz.name} runs from home, and a home has no shopfront. Sign a lease to grow.` };
   }
   /* v2.20 I4 — the cap is ONE number, businessLevelCap(biz): a home
      business cannot grow past level 2, a rented or owned unit has no

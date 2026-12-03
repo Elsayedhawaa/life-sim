@@ -396,6 +396,41 @@ export function teamMoraleFactor(biz) {
 /* ------------------------------------------------------------------ */
 export const MAX_STAFF_PER_BUSINESS = 12;
 
+/* v557 - ONE-TIME CORRECTION OF EVERY WAGE PAID ON THE OLD COUNTRY BAND. His manager sits on 1,737 a month because the
+   manager's wage was priced off a country band that put a cafe's staff two to four times above what the same jobs pay.
+   A contract signed under a wrong price is not a contract: on the first load after this, every employee and every
+   manager is moved to the sourced posting for the role, in either direction, once, and the business log says so. */
+export function repriceStaffWagesOnce(S) {
+  if (!S || !Array.isArray(S.career?.businesses)) return 0;
+  let changed = 0;
+  for (const biz of S.career.businesses) {
+    if (!biz || biz.dead || biz.wageRepriceV557) continue;
+    const book = biz.figuresCurrency || biz.country || S.country;
+    const from = biz.country || S.country;
+    /* Only the roles we actually mispriced are touched: the food roles that now have a dated Egyptian posting, and the
+       manager who was priced off the same wrong band. Every other role keeps the contract it was signed on. */
+    const food = from === 'egy' && (FOOD_BIZ_TYPES.includes(biz.typeId) || biz.enterprise?.sector === 'food');
+    const want = role => Math.round(convertCurrency(roleWageLocal(S, role, from, biz), from, book, S.year));
+    let moved = 0;
+    for (const emp of biz.staff || []) {
+      if (!emp || !emp.role) continue;
+      if (!(food && foodWage(emp.role))) continue;
+      const w = want(emp.role);
+      if (Number.isFinite(w) && w > 0 && Math.round(Number(emp.wageLocal) || 0) !== w) { emp.wageLocal = w; moved++; }
+    }
+    if (food && biz.manager && Number.isFinite(Number(biz.manager.wage))) {
+      const w = want('manager');
+      if (w > 0 && Math.round(Number(biz.manager.wage)) !== w) { biz.manager.wage = w; moved++; }
+    }
+    biz.wageRepriceV557 = true;
+    if (moved > 0) {
+      changed += moved;
+      recordJournal(S, `${biz.name}: ${moved} ${moved === 1 ? 'wage was' : 'wages were'} moved to the sourced posting for the role. A one-time correction; the old figures came from a country band.`, 'career');
+    }
+  }
+  return changed;
+}
+
 export function hireBusinessEmployee(S, biz, roleId, tierId) {
   if (!biz) return { ok: false, msg: 'No business selected.' };
   const staff = ensureStaffArray(S, biz);
