@@ -33,7 +33,7 @@ function runwaySentence(S, rw, quietWhenProfitable = false) {
   const bank = esc(formatMoney(Math.round(rw.equity || 0), S.country));
   const head = rw.months === null
     ? 'No countdown'
-    : (rw.months > 120 ? 'Years of money left' : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of money left`);
+    : (rw.months > 120 ? `About ${Math.round(rw.months / 12)} years of money left` : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of money left`);
   return `<p class="biz-left ${rw.months !== null && rw.months <= 6 ? 'text-bad' : ''}">${head}. It has been losing about ${avg} a month on average, against ${bank} in the bank.</p>`;
 }
 
@@ -45,7 +45,7 @@ function standingLine(S, biz) {
      for the name itself. */
   const profit = net.hasPL ? signed(S, net.net) : 'No month yet';
   const left = rw.long
-    ? (rw.months === null ? '' : (rw.months > 120 ? 'years of money left' : `${rw.months} month${rw.months === 1 ? '' : 's'} left`))
+    ? (rw.months === null ? '' : (rw.months > 120 ? `${Math.round(rw.months / 12)} years of money left` : `${rw.months} month${rw.months === 1 ? '' : 's'} left`))
     : '';
   const detail = net.hasPL ? (left || 'profit last month') : '';
   return { profit, left, detail, net, rw };
@@ -126,7 +126,11 @@ export function renderBusinessHomeScreen(S, biz) {
   const bids = biz.enterprise?.sector === 'construction' ? biz.enterprise.lastBids : null;
   const noPipeline = !!(bids && (Number(bids.pipeline) || 0) === 0 && !(Number(pl?.revenue) > 0));
   const takingsNote = bids
-    ? (bids.pipeline > 0 ? `bids ${bids.in}, ${bids.won} won, ${bids.pipeline} in the pipeline` : `bids ${bids.in}, nothing won`)
+    ? (bids.in === 0 && bids.pipeline > 0
+      ? `book full: ${bids.pipeline} in the pipeline, nothing new bid this month`
+      : bids.pipeline > 0
+        ? `bids ${bids.in}, ${bids.won} won, ${bids.pipeline} in the pipeline${(Number(pl?.revenue) || 0) === 0 ? ', none finished this month' : ''}`
+        : `bids ${bids.in}, nothing won`)
     : (fromHome ? 'from home, no shopfront: a third of the passing trade' : '');
   const plRows = pl ? [
     noPipeline ? '' : line('Takings', money(S, pl.revenue), takingsNote),
