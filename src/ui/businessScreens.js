@@ -537,7 +537,11 @@ function teamHtml(S, biz, pl) {
   const settledPay = !!(pl && pl.staffWages != null);
   const payWages = settledPay ? Math.round(Number(pl.staffWages) || 0) : rosterPay;
   const payBenefits = settledPay ? Math.round(Number(pl.benefits) || 0) : Math.round(benefitsCost(biz) || 0);
-  const payManager = settledPay ? Math.round(Number(pl.manager) || 0) : (mgrRow0 ? Math.round(Number(mgrRow0.wageLocal) || 0) : 0);
+  /* v590 - THE MANAGER IS PAID WHETHER OR NOT HE IS ON THE ROSTER. Amina Mansour is biz.manager, not a staff row, so this
+     line printed 0 while the settled month charged his 375: the payroll tile said 4,066 over a payroll that was 4,441. The
+     fallback is his contracted wage, the same figure the month charges. */
+  const payManager = settledPay ? Math.round(Number(pl.manager) || 0)
+    : (mgrRow0 ? Math.round(Number(mgrRow0.wageLocal) || 0) : (biz.manager ? Math.round(Number(biz.manager.wage) || 0) : 0));
   const wages = payWages + payBenefits + payManager;
   const avgSkill = staff.length ? Math.round(staff.reduce((n, e) => n + (Number(e.skill) || 0), 0) / staff.length) : 0;
   const roles = staffRolesForType(biz.typeId) || [];
@@ -598,7 +602,7 @@ function teamHtml(S, biz, pl) {
     ${sectionHead('Hire')}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
     ${sectionHead('Manager')}
-    ${row('Runs it', mgrRow ? esc(mgrRow.name) : (biz.manager ? esc(biz.manager.name) : 'Nobody'), (mgrRow || biz.manager) ? '' : 'warn')}
+    ${row('Runs it', mgrRow ? esc(mgrRow.name) : (biz.manager ? esc(biz.manager.name) : 'Nobody'), (mgrRow || biz.manager) ? '' : 'warn', (mgrRow || biz.manager) ? `${money(S, mgrWage, country)} a month` : '')}
     <button class="bd-link" data-action="biz-tab" data-area="more-manager">Manager desk</button>`;
 }
 
