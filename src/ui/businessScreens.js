@@ -27,7 +27,7 @@ import { techAction } from '../systems/techStartup.js';
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
-import { itemPriceMult, catalogVentureId, hasCatalog, catalogCardHtml } from '../systems/businessCatalog.js';
+import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml } from '../systems/businessCatalog.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
@@ -345,12 +345,12 @@ function readOnlyCard(html) {
 
 function productsHtml(S, biz, pl) {
   const country = biz.country || S.country;
-  /* A VENTURE WITH A CATALOGUE SHOWS THE CATALOGUE CARD. The type is resolved through the catalogue alias first: a
-     roastery is a cafe that roasts, so roastery_chain reads the cafe list. Without that resolution the catalogue came
-     back null and the screen said "This business sells no listed items" over a business that sells seven of them. The
-     card carries every item, its cost, its margin, what sold and its own price control; the prose around it goes the
-     way of every other player screen. */
-  if (hasCatalog(catalogVentureId(biz.typeId))) return stripProse(readOnlyCard(catalogCardHtml(S, biz, { display: true })));
+  /* A VENTURE THAT SETTLES FROM ITS CATALOGUE, OR SHOWS ANOTHER'S LIST, SHOWS THE CARD. A roastery is a cafe that roasts:
+     it shows the cafe's items while its month still comes from the door chain, so the catalogue module makes its card
+     read-only from the type itself. Asking hasCatalog for the raw type id was the bug: a roastery has no catalogue of
+     its own, so the screen said "This business sells no listed items" over a business that sells seven. The prose around
+     the card goes the way of every other player screen. */
+  if (settlesFromCatalog(biz.typeId) || displayCatalogFor(biz.typeId)) return stripProse(catalogCardHtml(S, biz, { display: true }));
   const roles = staffRolesForType(biz.typeId) || [];
   return `<div class="bd-empty">This business sells no listed items</div>
     ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
