@@ -1610,11 +1610,14 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      the goods it sold and the stock that spoiled come out at the same figures the month charges, so the shop's money moves
      by exactly what the month kept and never by a piastre of rounding. Buying stock moves money from cash into stock and
      changes this total by nothing. */
+  /* what left the shelf this month, at cost: the goods it sold and the stock that spoiled. The cash side of the month adds
+     exactly these two back, so the shop's money moves by the month's kept and by nothing else. */
+  const shelfDraw = cat ? { goods: Math.round(Number(cat.cogs) || 0), spoilage: Math.round(Number(cat.spoilage) || 0) } : null;
   if (settlesFromCatalog(biz.typeId)) {
     const before = Number.isFinite(Number(biz.shelfValueLocal)) && biz.shelfValueLocal !== null
       ? Number(biz.shelfValueLocal)
       : shelfValueLocal(S, biz);
-    biz.shelfValueLocal = Math.round(before + (stockOrder ? stockOrder.cost : 0) - (Number(cat && cat.cogs) || 0) - (Number(cat && cat.spoilage) || 0));
+    biz.shelfValueLocal = Math.round(before + (stockOrder ? stockOrder.cost : 0) - (shelfDraw ? shelfDraw.goods + shelfDraw.spoilage : 0));
   }
   /* v574 - WHEN THE SHELF STILL WILL NOT LAST THE WEEK, THE SHOP SAYS SO. The order above keeps thirty days on the shelf
      when the shop can pay for it; when its own money cannot, this is the line that tells him what is left and what it
@@ -1662,6 +1665,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
   if (stockOrder) pl.stockOrder = stockOrder;
+  if (shelfDraw) pl.shelfDraw = shelfDraw;
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain; }
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
