@@ -1057,6 +1057,11 @@ export function yearAhead(S, b) {
   const h = (c.treasury.history || [])[0] || null;
   const trading = h ? Math.round(Number(h.revenue) || 0) : 0;
   let instalments = 0, materialsToCome = 0;
+  /* v561 - A STOPPED SITE PAYS NOTHING. The twelve-month line used to project a suspended build's remaining instalments
+     and materials as if those months would run, so a site that had stopped still read as 474,720 EGP going out. A
+     suspended build adds nothing to the guess; the short line names what it needs to start again instead. */
+  const stopped = [];
+  /* the stopped sites are named on the card itself, from suspensionCost, so the card and the line under it read one number */
   for (const job of c.jobs || []) {
     if (job.done) continue;
     instalments += Math.max(0, (Number(job.price) || 0) - (Number(job.paid) || 0));
@@ -1064,6 +1069,7 @@ export function yearAhead(S, b) {
   }
   for (const p of (S.propertyDev?.projects || [])) {
     if (p.companyId !== b.id || p.done) continue;
+    if (p.suspended) { stopped.push(p); continue; }
     instalments += Math.max(0, (Number(p.companyContract) || 0) - (Number(p.companyPaid) || 0));
     materialsToCome += Math.max(0, Math.round((Number(p.materialsPerMonth) || 0) * (Number(p.monthsLeft) || 0)));
   }

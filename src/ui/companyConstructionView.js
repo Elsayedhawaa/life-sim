@@ -226,6 +226,17 @@ function exitCard(S, biz) {
 /* 1b. THE YEAR AHEAD — one line, the guess behind the tap. */
 function projectionCard(S, biz) {
   const y = yearAhead(S, biz);
+  /* v561 - A STOPPED SITE DOES NOT SPEND. The guess left a suspended build's months out of its numbers; the line itself
+     now says why, and what the site needs to start again, instead of projecting a year it will not pay. */
+  const stopped = projectsOf(S, biz).filter(p => !p.done && p.suspended);
+  if (stopped.length) {
+    const need = stopped.map(p => { const c = suspensionCost(S, p); return `${p.name || 'your build'} needs ${money(S, biz, c ? c.total : 0)} to start again`; }).join('; ');
+    return `<div class="card">
+    <h3>Next twelve months</h3>
+    <p>Stopped: ${esc(need)}. Nothing is paid while it is stopped.</p>
+    ${why('What the guess counts', `<p>A stopped site spends nothing, so its remaining instalments and materials are left out of the year until it starts again.</p>`)}
+  </div>`;
+  }
   return `<div class="card">
     <h3>Next twelve months</h3>
     <p>${esc(y.short)}</p>
