@@ -163,7 +163,12 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   const plural = kindId === 'apartments' || kindId === 'mixed';
   const noun = kindId === 'offices' ? 'An office' : kindId === 'shops' ? 'A shop' : kindId === 'mall' ? 'A mall' : kindId === 'supermarket' ? 'A supermarket' : 'Flats';
   const noGo = `${noun} here ${plural ? 'do not' : 'does not'} cover the land and the build, so nothing goes up on this plot.`;
-  const tooRich = `${noun} at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} would be worth far more than the land and the build, so nothing goes up on this plot.`;
+  /* v552b — "worth far more" reads as good news, so a refusal built on it makes no sense to him. The line says what he
+     would say: at that many floors the plot stops adding up. */
+  const nFloors = Number(floors) || 1;
+  const tooRich = plural
+    ? `At ${nFloors} floors this plot stops adding up, so nothing goes up on it.`
+    : `${noun} at ${nFloors} floors stops adding up on this plot, so nothing goes up.`;
   const cost = buildKindCost(districtName, kindId, country, era);
   if (kindId === 'gym') return 'A gym is mostly equipment. The only dated figure is a supplier\'s range, EGP 1.5M-3M of equipment for a 300 m² mid-market gym (Union Sport, 25 Jun 2026, unionsport.store/blogs/news/buying-commercial-gym-equipment-in-egypt-a-buyers-guide-for-gym-owners), and the sheet has no dated membership income to set it against, so no margin or yield is shown. It is not priced here rather than guessed.';
   if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the residential figure for it.`;
