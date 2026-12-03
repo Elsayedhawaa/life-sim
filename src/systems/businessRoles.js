@@ -531,7 +531,7 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
       <div class="biz-staff-row" style="padding:6px 0;border-bottom:1px solid var(--hatch-widget-border, #ddd);">
         <div>
           <span style="float:left;margin-right:8px">${renderPortraitSvg(employeePerson(S,biz,emp),44)}</span><strong>${escHtml(emp.name)}</strong> · ${escHtml(roleLabel(emp.role))}
-          <span class="muted">, ${formatMoney(emp.wageLocal, countryId)}/mo · ${escHtml(skillWord(emp.skill))} · ${escHtml(moraleWord(emp.morale))}</span>
+          <span class="muted">· ${formatMoney(emp.wageLocal, countryId)}/mo · ${escHtml(skillWord(emp.skill))} · ${escHtml(moraleWord(emp.morale))}</span>
           <div class="muted">${escHtml(staffPreference(S,biz,emp))}${emp.request?` · Wants ${emp.request.kind==='raise'?'pay review':emp.request.kind==='rest'?'time off':'training'}`:''}</div>
           ${emp.request?.kind==='raise'?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="yes">Raise 10% · ${formatMoney(Math.round(emp.wageLocal*1.1),countryId)}/mo</button>`:''}
           ${emp.request?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="no">Decline request</button>`:''}

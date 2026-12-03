@@ -632,7 +632,15 @@ function stripProse(html) {
     const cut = labelFigure(text);
     if (cut && sentence(text)) { el.textContent = cut; continue; }
     const muted = /(^|\s)muted(\s|$)/.test(el.className || '');
-    if ((muted && words(text) >= 6) || (words(text) >= 8 && sentence(text)) || /^[·✓•]/.test(text)) el.remove();
+    if (!((muted && words(text) >= 6) || (words(text) >= 8 && sentence(text)) || /^[·✓•]/.test(text))) continue;
+    /* v560 - A LINE THAT CARRIES A FIGURE IS NOT PROSE. The filter was deleting the payroll figure with the team's state,
+       the staff's added revenue and saving, the training effects, a branch's own monthly P&L, the loan range and the
+       manager's skill and wage, because each of those is a sentence and most of them were drawn muted. A player cannot
+       weigh a decision on a number he never sees, so a sentence with a figure in it stays, and so does a rule that has
+       money behind it (pay cuts, severance) even without one. Sentences with no figure and no money in them are still
+       filler and still go. */
+    if (/\d/.test(text) || /pay cut|severance|fee|collections|penalt|already have a branch/i.test(text)) continue;
+    el.remove();
   }
   /* A lead-in left with nothing under it ("Breaking out, what it takes:") goes with the list it introduced. */
   for (const el of Array.from(root.querySelectorAll('div, p'))) {
