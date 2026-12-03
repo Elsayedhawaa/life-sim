@@ -6,12 +6,12 @@
    never on a player screen. */
 import { DISTRICT_CENSUS, GROWTH } from '../data/supermarketDemand.js';
 
-export const FOOTFALL = { sharePerDay: 0.03, basis: 'ASSUMPTION: 3 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
-export const CONVERSION = { base: 0.11, pricePower: 1.2, basis: 'ASSUMPTION: 11 in 100 of the people who pass come in, before price and quality move it.' };
+export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 3 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
+export const CONVERSION = { base: 0.10, pricePower: 2, basis: 'ASSUMPTION: 11 in 100 of the people who pass come in, before price and quality move it.' };
 export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
 export const DAYS_PER_MONTH = 30.4;
-export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 3.4, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one unit of work costs 3.4 minutes.' };
+export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 4.6, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one unit of work costs 3.4 minutes.' };
 
 /* Who walks past. District population from the CAPMAS census, grown to the year. */
 export function chainPopulation(S, b) {
@@ -39,7 +39,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
 /* Which of the five steps stopped the month. Named in words, never a multiplier. */
 export function chainLimit({ staffFactor = 1, serviceUnits = Infinity, wanted = 0, served = 0 } = {}) {
   if (staffFactor <= 0) return 'staff';
-  if (serviceUnits < wanted) return 'service';
-  if (served < wanted) return 'stock';
-  return 'people';
+  if (wanted <= serviceUnits) return 'people';
+  if (served < serviceUnits * .98) return 'stock';
+  return 'service';
 }
