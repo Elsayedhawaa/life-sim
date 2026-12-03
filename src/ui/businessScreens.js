@@ -1254,7 +1254,15 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* v573 - THE CARD ASKS THE SETTLE, TWICE. The month at the top is the month the engine settles for the shop as he opens
      it; each district row is the same settle with the counter hired to serve that district's own door, and it says how many
      people that takes. No arithmetic is copied onto this screen. */
-  const preview = !company && districtQuote.ok && launchDistrict ? launchPreviewMonth(S, bp.id, launchDistrict) : null;
+  /* THE HEADLINE IS A WAY HE CAN ACTUALLY RUN IT. A figure at the top for a way the engine will refuse is a lie with a
+     button next to it: with 16 free hours the self-run ways are not open to him, so the top of the card is the manager way
+     and the rows below say why the others are not available instead of quoting a month he cannot have. */
+  const mgrPicked = (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null;
+  const mgrFirst = !company ? (mgrPicked || (launchManagers(S, ev)[0] || null)) : null;
+  const headlineWay = ev.selfRunFullTimeOk ? { mode: 'full_time', runBy: 'self' }
+    : ev.selfRunPartTimeOk ? { mode: 'part_time', runBy: 'self' }
+      : (mgrFirst ? { mode: 'full_time', runBy: 'manager', manager: { name: mgrFirst.name, skill: mgrFirst.skill, wage: mgrFirst.wage, loyalty: mgrFirst.loyalty, personId: mgrFirst.personId } } : { mode: 'part_time', runBy: 'self' });
+  const preview = !company && districtQuote.ok && launchDistrict ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
   const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
@@ -1375,22 +1383,28 @@ export function renderLaunchScreen(S, bp, uiState) {
     </button>`; }).join('')}` : ''}
     ${sectionHead('How you run it')}
     ${ways.map(([mode, runBy, label]) => {
-      const wp = wayPreview(mode, runBy);
-      const m = wp !== null ? { net: wp, hasPL: true } : monthOfWay(mode, runBy);
       const hrs = mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS;
-      const canRun = runBy === 'manager' ? !!mgrPick : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
+      const mgrForRow = runBy === 'manager' ? (mgrPicked || mgrFirst) : null;
+      const canRun = runBy === 'manager' ? !!mgrForRow : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
+      const sameAsHeadline = headlineWay.mode === mode && headlineWay.runBy === runBy;
+      const wp = !canRun ? null
+        : sameAsHeadline && preview && preview.pl ? Math.round(preview.pl.net)
+          : launchPreviewMonth(S, bp.id, launchDistrict, { mode, runBy, manager: mgrForRow ? { name: mgrForRow.name, skill: mgrForRow.skill, wage: mgrForRow.wage, loyalty: mgrForRow.loyalty, personId: mgrForRow.personId } : null, stockMonthUnits: preview && preview.monthUnits })?.pl?.net;
+      const m = wp !== null && wp !== undefined ? { net: Math.round(wp), hasPL: true } : monthOfWay(mode, runBy);
       /* A PRESS THAT CANNOT SUCCEED IS NOT RENDERED. The engine refuses a self-run launch without the free hours, and a
          manager launch with no manager picked, with a toast at the top of the page: on a phone the player pressed Open and
          saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
          and the manager way opens the shortlist instead of a button the engine will refuse. */
       const act = canRun
-        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrPick ? ` data-mgr-name="${esc(mgrPick.name)}" data-mgr-skill="${Number(mgrPick.skill) || 50}" data-mgr-wage="${Number(mgrPick.wage) || 0}" data-mgr-loyalty="${Number(mgrPick.loyalty) || 60}" data-mgr-person="${esc(mgrPick.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${preview && preview.monthUnits ? Math.round(preview.monthUnits) : 0}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
+        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${preview && preview.monthUnits ? Math.round(preview.monthUnits) : 0}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
         : runBy === 'manager'
           ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
           : `<em class="bd-why">${num(ev.ownerHoursFree)} h free</em>`;
       return `<div class="bd-way">
         <span>${esc(runBy === 'manager' && mgrPick ? `A manager runs it · ${mgrPick.name}` : label)}</span>
-        ${company ? '' : `<strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>`}
+        ${company ? '' : (canRun
+          ? `<strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>`
+          : `<em class="bd-why">${runBy === 'manager' ? 'No manager picked' : `${num(ev.ownerHoursFree)} h free, not enough for it`}</em>`)}
         ${act}
       </div>`;
     }).join('')}
@@ -1436,16 +1450,20 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
     /* FIRST WHAT IT SELLS IN A MONTH WITH NOTHING IN THE WAY, on a copy that is thrown away, then the shelf that covers
        six weeks of it. Same sample the legacy shelf seed takes, so the stock he buys at the opening is the stock his own
        counter will use. The real business then settles once, with that shelf, and the card prints that month. */
-    const step = () => { if (copy.month === 12) { copy.month = 1; copy.year += 1; } else copy.month += 1; };
-    step();
+    const step = (st) => { if (st.month === 12) { st.month = 1; st.year += 1; } else st.month += 1; };
+    /* the sample runs on its own copy of the whole state, so it cannot move the dice the real month is about to roll */
+    const sampleState = JSON.parse(JSON.stringify(copy));
+    sampleState.career.businesses = [biz];
+    step(sampleState);
     const probe = JSON.parse(JSON.stringify(biz));
     probe.shelf = {}; for (const id of Object.keys(biz.shelf || {})) probe.shelf[id] = 1000000;
     probe.shelfSeeded = true; probe.rngLock = 1;
-    const open = computeBusinessMonthFull(copy, probe);
+    const open = computeBusinessMonthFull(sampleState, probe);
     const monthUnits = (open && Array.isArray(open.items) ? open.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
     const plan = openingStockPlan(copy, typeId, { unitsPerMonth: monthUnits });
     if (plan.ok) { biz.shelf = Object.assign({}, plan.lines); biz.shelfSeeded = true; }
     biz.shelfMonthKey = null; biz.shelfMonthStart = null;
+    step(copy);
     const pl = computeBusinessMonthFull(copy, biz);
     return { pl, quote, biz, plan, monthUnits };
   } catch (e) { return null; }
