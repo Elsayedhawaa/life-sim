@@ -404,6 +404,22 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
         it.cogs = Math.round((Number(it.unitCost) || 0) * it.units);
         goods += it.cogs;
       }
+      /* v557 - WHOLE UNITS. He cannot sell 0.14 of an espresso. Each line is a whole number of items, allocated by the
+         largest remainder so the total stays the total, and the last penny of rounding lands on the biggest line so the
+         item lines still add to the takings exactly. */
+      const whole = pl.items.map(i => Math.floor(Number(i.units) || 0));
+      const wantTotal = Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0));
+      let short = wantTotal - whole.reduce((n, x) => n + x, 0);
+      const order = pl.items.map((i, idx) => ({ idx, frac: (Number(i.units) || 0) - Math.floor(Number(i.units) || 0) }))
+        .sort((a, b) => b.frac - a.frac);
+      for (const o of order) { if (short <= 0) break; whole[o.idx] += 1; short--; }
+      goods = 0;
+      pl.items.forEach((it, idx) => {
+        it.units = whole[idx];
+        it.revenue = Math.round((Number(it.price) || 0) * it.units);
+        it.cogs = Math.round((Number(it.unitCost) || 0) * it.units);
+        goods += it.cogs;
+      });
       const drift = Math.round(pl.revenue - pl.items.reduce((n, i) => n + i.revenue, 0));
       if (drift) {
         const big = pl.items.slice().sort((a, b) => b.revenue - a.revenue)[0];

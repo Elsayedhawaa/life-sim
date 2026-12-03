@@ -9,7 +9,12 @@ import { cityForDistrict } from '../data/propertyMarket.js';
 import { shopDemand } from './shopDemand.js';
 
 export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 1 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
-export const CONVERSION = { base: 0.023, pricePower: 2, basis: 'ASSUMPTION: 2 in 100 of the people who pass come in, before price and quality move it. The old 10 in 100 made a three-person counter serve 320 drinks a day and left wages at 8 percent of takings, which no cafe does.' };
+/* v557 - WHAT A DOOR DOES. The old base was 2 in 100, which put a shop on a street with 180 passers-by a day at four
+   and a half customers: a rumour, not a shop. A street-facing cafe converts 15 to 30 in 100 of the people who pass its
+   door; this takes the bottom of that range, 15 in 100, before price and quality move it. The earlier 10 in 100 was
+   abandoned because it left wages at 8 percent of takings, and that was true of the prices of the time, not of the
+   conversion: with the menu priced in the played year's money the ratio is nothing like it was. */
+export const CONVERSION = { base: 0.15, pricePower: 2, basis: 'ASSUMPTION: 15 in 100 of the people who pass a street-facing shop come in, the bottom of the 15-30% range for a cafe frontage, before price and quality move it.' };
 export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
@@ -17,7 +22,10 @@ export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no
    rents a shop is the zero-capacity trap), but it must be visibly worse than premises so moving is worth it. */
 export const HOME_FRONTAGE = { share: 0.3, basis: 'ASSUMPTION: a home-run business with no shopfront sees 30% of the people a shopfront on the same street sees.' };
 export const DAYS_PER_MONTH = 30.4;
-export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 4.6, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one unit of work costs 4.6 minutes.' };
+/* v557 - WHAT AN ITEM COSTS IN LABOUR. At 4.6 minutes a person served 328 items a day, so four staff ran a 600,000 EGP
+   month and wages came to 4 percent of takings, which no cafe does. Serving one item is the order, the make, the carry
+   and the clean: 12 minutes is the working figure for a counter cafe, and it makes the rota a real constraint. */
+export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 12, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one item sold costs 12 minutes of staff time (order, make, carry, clean).' };
 
 /* Who walks past. District population from the CAPMAS census, grown to the year. */
 /* v554 — A SHOPFRONT WITH NO NAMED DISTRICT TRADES AS AN AVERAGE LOCATION IN ITS OWN CITY. It used to fall back to the
