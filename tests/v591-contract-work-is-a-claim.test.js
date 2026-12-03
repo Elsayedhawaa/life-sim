@@ -31,8 +31,8 @@ const nowKey = 1997 * 12 + 4;
   assert.match(html, /Claimed on the jobs, not paid yet/, 'the claim is named on the money tab');
   assert.match(html, /18,620 EGP/, 'the claim prints what is due after the hold-back');
   assert.match(html, /Cairo North School, 58,800 EGP over 3 months/, 'the row names the job and its price');
-  assert.match(html, /held back until handover/, 'the hold-back is explained');
-  assert.match(html, /due Jun 1997/, 'the due month is the claim month plus the 60-day lag');
+  assert.match(html, /980 EGP held until handover/, 'the hold-back prints its own figure');
+  assert.match(html, /First payment Jun 1997, 2 months away/, 'the due month is the claim month plus the 60-day lag');
   assert.ok(!/Claimed on the jobs/.test(renderBusinessWorkspace(con(null).S, con(null).biz, 'money')), 'no job, no row');
 }
 /* on site with nothing claimed yet: the screen says the job adds nothing this month, and why */
@@ -41,6 +41,6 @@ const nowKey = 1997 * 12 + 4;
   const { S, biz } = con(job);
   const html = renderBusinessWorkspace(S, biz, 'money');
   assert.match(html, /On site, nothing claimed yet/, 'a job that has not claimed says so');
-  assert.match(html, /the job adds nothing to the account this month/, 'and says why the takings do not include it');
+  assert.match(html, /First claim at the end of Apr 1997, paid 60 days later/, 'and names when the first claim is raised');
 }
 console.log('v591: contract work shows as a claim with a due month, not as missing money.');

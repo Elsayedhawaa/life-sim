@@ -500,9 +500,9 @@ function moneyHtml(S, biz, net, pl, hasPL) {
         if (dueSoon === null || Number(cl.dueMonth) < dueSoon) dueSoon = Number(cl.dueMonth);
       }
       if (claimed > 0) return row('Claimed on the jobs, not paid yet', money(S, claimed, country), 'total',
-        `on ${onSite}. The first payment is due ${when(dueSoon)}${dueSoon > nowKey ? `, ${dueSoon - nowKey} month${dueSoon - nowKey === 1 ? '' : 's'} away` : ''}: a claim is paid 60 days after the month it covers, and ${money(S, held, country)} is held back until handover. It reaches the account then, not before`);
+        `on ${onSite}. First payment ${when(dueSoon)}${dueSoon > nowKey ? `, ${dueSoon - nowKey} month${dueSoon - nowKey === 1 ? '' : 's'} away` : ''}; ${money(S, held, country)} held until handover`);
       return row('On site, nothing claimed yet', money(S, 0, country), '',
-        `on ${onSite}. The first claim is raised at the end of a month on site, and the client pays it 60 days later, so the job adds nothing to the account this month`);
+        `on ${onSite}. First claim at the end of ${when(nowKey)}, paid 60 days later`);
     })()}
     ${pl.stockOrder ? row('Stock ordered', cost(S, pl.stockOrder.cost, country), '', `${num(pl.stockOrder.units)} units, moved out of the shop's cash into stock`) : ''}
     ${(() => {
@@ -623,8 +623,7 @@ function teamHtml(S, biz, pl) {
     ${row('Payroll a month', money(S, wages, country), 'total')}` : ''}
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
     ${capacityHtml}
-    ${sectionHead('Hire')}
-    ${hireRows ? '<div class="bd-note">The wages above are what a new person costs today, not what the people already here are paid.</div>' : ''}
+    ${sectionHead('Hire', hireRows ? "today's rate for a new hire" : '')}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
     ${sectionHead('Manager')}
     ${row('Runs it', mgrRow ? esc(mgrRow.name) : (biz.manager ? esc(biz.manager.name) : 'Nobody'), (mgrRow || biz.manager) ? '' : 'warn', (mgrRow || biz.manager) ? `${money(S, mgrWage, country)} a month, what he was hired at` : '')}
