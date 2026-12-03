@@ -26,7 +26,11 @@ export const DAYS_PER_MONTH = 30.4;
 /* v557 - WHAT AN ITEM COSTS IN LABOUR. At 4.6 minutes a person served 328 items a day, so four staff ran a 600,000 EGP
    month and wages came to 4 percent of takings, which no cafe does. Serving one item is the order, the make, the carry
    and the clean: 12 minutes is the working figure for a counter cafe, and it makes the rota a real constraint. */
-export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 12, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one item sold costs 12 minutes of staff time (order, make, carry, clean).' };
+/* v560 - WHAT ONE PAIR OF HANDS DOES IN AN HOUR. Twelve minutes an item was a sit-down restaurant's figure carried into a
+   counter, and it made a shop's rota read as three people however busy the door was. A counter trade hands over about
+   twelve items an hour: take the order, make it, hand it over, clear. Five minutes an item, and every part of it is an
+   assumption with nothing measured behind it. */
+export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 5, itemsPerHourOne: 12, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one item sold costs 5 minutes of staff time (about twelve items an hour at a counter).' };
 
 /* Who walks past. District population from the CAPMAS census, grown to the year. */
 /* v554 — A SHOPFRONT WITH NO NAMED DISTRICT TRADES AS AN AVERAGE LOCATION IN ITS OWN CITY. It used to fall back to the
@@ -150,13 +154,19 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   /* the street it takes to serve them: the same visits divided by the share of passers-by who come in */
   const footfallDay = visitsDay / Math.max(0.02, conversion);
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
-  const unitsMonth = visitsDay * ticket * DAYS_PER_MONTH;
+  /* v560 - NOBODY SELLS WHAT NOBODY CAN HAND OVER. The month used to be the door's own arithmetic with the service cap
+     carried alongside as a display: a shop with two on the payroll sold as if it had fourteen. The month is now the lesser
+     of what the door brings and what the staff can serve, and which of the two stopped it is stated with it. */
+  const wantedMonth = visitsDay * ticket * DAYS_PER_MONTH;
+  const servedMonth = Number.isFinite(serviceUnits) ? Math.min(wantedMonth, Math.max(0, Number(serviceUnits) || 0)) : wantedMonth;
+  const unitsMonth = Math.max(0, servedMonth);
   /* v560 - THE ROTA THE TRADE ASKS FOR, NOT A NUMBER THE GAME DECIDED. What one person can hand over in a month comes from
      the same 12 minutes an item the service cap already uses (order, make, carry, clean), and the rota is the month's items
      divided by it. A shop serving three hundred people a day does not run on three people, and this is the figure that says
      so: customers a day, times items a visit, times the days in the month, divided by what one pair of hands can do. */
   const itemsPerPersonMonth = Math.max(1, SERVICE.minutesPerMonth / SERVICE.minutesPerPoint);
-  const rotaNeeded = Math.max(0, Math.ceil(unitsMonth / itemsPerPersonMonth));
+  /* the rota the door asks for, not the rota the current staff can carry: what it would take to serve what comes in */
+  const rotaNeeded = Math.max(0, Math.ceil(wantedMonth / itemsPerPersonMonth));
   return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, rotaNeeded, itemsPerPersonMonth: Math.round(itemsPerPersonMonth), priceFit, qualityFit, stockFit,
     demandMult: Math.round((Number(demandMult) || 1) * 1000) / 1000,
     footfallShare: Math.round((Number(footfallShare) || 0) * 1000) / 1000,

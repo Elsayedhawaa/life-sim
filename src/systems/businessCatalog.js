@@ -24,7 +24,7 @@ const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_C
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
-import { demandChain, chainLimit } from './companyDemandChain.js';
+import { demandChain, chainLimit, SERVICE } from './companyDemandChain.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
@@ -273,7 +273,10 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
        price equal the cost and every item sold at a zero margin. Price and input keep the piastres. */
     id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
     basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * 100) / 100),
-    load: Math.max(.01, Number(i2.prepMinutes) || 1), weight: Math.max(.01, Number(i2.baselineUnitsPerMonth) || 1),
+    /* v560 - ONE THROUGHPUT FIGURE. The rota was priced off each item's own prep minutes, which made a person able to hand
+       over a dozen items an hour, so two on the payroll served what fourteen would. The trade's own minutes an item is the
+       figure the service cap uses, and it is the figure the rota is sized on. */
+    load: Math.max(.01, SERVICE.minutesPerPoint), weight: Math.max(.01, Number(i2.baselineUnitsPerMonth) || 1),
     role: itemRoleFor(biz.typeId, i2.prepRole || 'staff'), cycle: 0, active: true,
     /* v566 - THE SHELF. A door-chain shop used to rebuild this ledger with stock 0 every month, so its coffee could
        never be ordered, could never spoil and could never run out. The shelf he buys is stored on the business and read
