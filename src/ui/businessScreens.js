@@ -22,6 +22,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
 import { evaluateBusinessLaunch, createBusiness, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
+import { renderSiteTabHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
 import { getCountry } from '../data/countries.js';
@@ -787,6 +788,7 @@ function moreHtml(S, biz, area) {
   const wrap = (title, html) => `<div class="bd-deep">${back}${sectionHead(title)}<div class="bd-legacy">${stripProse(html) || '<div class="bd-empty">Nothing here for this business</div>'}</div></div>`;
   const base = biz;
   const deskHtml = (id) => {
+    if (id === 'more-site') return renderSiteTabHtml(S, base);
     if (id === 'more-operating') return [renderOperating(S, base, 'operations'), catalogDoorHtml(S, base), renderInputs(S, base, 'operations'), renderLots(S, base, 'operations')].join('');
     if (id === 'more-team') return renderStaffListHtml(S, base, S.uiState?.bizEmployee);
     if (id === 'more-manager') return renderManagerSectionHtml(S, base);
@@ -814,6 +816,11 @@ function moreHtml(S, biz, area) {
     return '';
   };
   const DESKS = [
+    /* v560 - THE SITE DESK. renderSiteTabHtml was written and never mounted anywhere, so a builder's own sites, the
+       money on them, the tenders, the crews and the gear had no screen at all: a suspended build stopped in silence.
+       It is the first desk on a construction company and it renders nothing for every other business, so the menu
+       drops it there. */
+    ['more-site', 'Site', 'plots, sites, crews, tenders'],
     ['more-operating', 'Operating', 'suppliers, stock, quality, production'],
     ['more-team', 'Hiring and shifts', 'search, interview, train, promote'],
     ['more-manager', 'Manager', 'who runs it, on what wage'],
