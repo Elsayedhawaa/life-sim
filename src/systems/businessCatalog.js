@@ -127,7 +127,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: false });
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
-    return { id: r.id, label: it.name, role: it.role === 'staff' ? null : it.role, price: r.price, unitCost: Math.round(it.input || 0),
+    return { id: r.id, label: it.name, role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
       units: Math.round(r.units * 100) / 100, revenue: Math.round(r.revenue), cogs: Math.round(r.direct),
       priceMult: itemPriceMult(biz, r.id), bound: r.bound || 'people' };
   });
@@ -170,8 +170,8 @@ export function setItemPrice(S, biz, itemId, priceLocal) {
   const price0 = localPrice0(S, item.priceUsd2026, biz.typeId);
   const r = setItemPriceMult(biz, itemId, p / price0);
   if (!r.ok) return r;
-  /* v558 - say the price the month will charge: the ledger takes a whole pound a unit */
-  const charged = Math.max(1, Math.round(price0 * r.mult));
+  /* v558 - say the price the month will charge, to the piastre the ledger charges */
+  const charged = Math.max(0.01, Math.round(price0 * r.mult * 100) / 100);
   const clamped = Math.abs(r.mult - p / price0) > 1e-9;
   return { ok: true, msg: clamped ? `${item.label} price limited to ${formatMoney(charged, S.country)} (half to double the usual price).` : `${item.label} now ${formatMoney(charged, S.country)}. Customers react from next month.` };
 }
@@ -183,21 +183,22 @@ export function catalogCardHtml(S, biz, opts = {}) {
   const readOnly = opts.readOnly === true || !settlesFromCatalog(biz?.typeId);
   const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL : null;
   const money = v => esc(formatMoney(Math.round(v * 100) / 100, S.country));
+  /* unit prices and costs keep their piastres; totals print whole */
+  const num2 = v => esc((Math.round(Number(v) * 100) / 100).toFixed(2));
   const rows = c.items.map(i => {
     const m = itemPriceMult(biz, i.id);
-    /* v558 - THE PRICE PRINTED IS THE PRICE CHARGED, and the cost printed is the cost charged. The ledger takes a whole
-       pound a unit (settleItemLedger rounds the price and the input, with a floor of one), so the card rounds the same
-       way. A card that printed the unrounded local price would have a player multiply his price by his units and get
-       three quarters of his own takings, and a margin the month does not run is a second lie even when the price is right. */
-    const price = Math.max(1, Math.round(localPrice0(S, i.priceUsd2026, biz.typeId) * m));
-    const cost = Math.max(1, Math.round(localPrice0(S, i.unitCostUsd2026, biz.typeId)));
+    /* v558 - THE PRICE PRINTED IS THE PRICE CHARGED, and the cost printed is the cost charged, to the piastre.
+       settleItemLedger keeps the piastres (a coffee's goods cost 0.89 in 1997 Cairo, not 1), so the card keeps them
+       too: rounding either side to the pound printed a margin the month does not run. Totals stay whole. */
+    const price = Math.max(0.01, Math.round(localPrice0(S, i.priceUsd2026, biz.typeId) * m * 100) / 100);
+    const cost = Math.max(0.01, Math.round(localPrice0(S, i.unitCostUsd2026, biz.typeId) * 100) / 100);
     const margin = price > 0 ? Math.round((price - cost) / price * 100) : 0;
     const sold = last ? last.items.find(x => x.id === i.id) : null;
     const best = last && last.bestSellerId === i.id;
-    const priceStr = (Math.round(price * 100) / 100).toString();
+    const priceStr = price.toFixed(2);
     return `<div class="prod-row${best ? ' prod-best' : ''}" data-item="${esc(i.id)}">
       <div class="prod-name"><strong>${esc(i.label)}</strong>${best ? '<span class="prod-tag">Best seller</span>' : ''}</div>
-      <div class="prod-nums"><span>Cost <b>${money(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : 'none yet'}</b></span></div>
+      <div class="prod-nums"><span>Cost <b>${num2(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : 'none yet'}</b></span></div>
       ${readOnly ? '' : `<div class="prod-price"><label>Price<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}
     </div>`;
   }).join('');
