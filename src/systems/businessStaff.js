@@ -457,6 +457,10 @@ export function fireBusinessEmployee(S, biz, staffId) {
   for (const other of staff) other.morale = clamp((Number(other.morale) || 0) - 8, 5, 100);
   recordJournal(S, `Let ${emp.name} (${emp.role}) go from ${biz.name}. Severance ${formatMoney(charge,S.country)} came out of your own pocket; the remaining team is shaken (morale −8).`, 'career');
   stampMonthEffects(S, biz);
+  /* v554 — a firing by hand is a decision the manager does not undo: the role
+     is held for six months, and the manager says so in its monthly line. */
+  biz.staffHolds = biz.staffHolds || {};
+  biz.staffHolds[emp.role] = (S.year * 12 + S.month) + 6;
   return { ok: true, msg: `Fired ${emp.name}. Severance ${formatMoney(charge,S.country)} paid from your cash.`, severance: charge, severanceMonths: sev.months };
 }
 

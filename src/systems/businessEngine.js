@@ -568,6 +568,16 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
       result.costLocal = Math.max(0, qSelf.costs - qSelf.wages);
       result.rentEstimateLocal = qSelf.rent;
       if (qMgr) { result.monthlyCostPartTimeHomeManagerRun = qMgr.costs; result.monthlyCostManagerRunHome = qMgr.costs; }
+      /* v554 — A MANAGER IS SIZED ON WHAT THE BUSINESS ACTUALLY TAKES. The stored venture baseline says a cafe takes
+         167,969 a month; the cafe itself settles 10,664 at home. Sizing the manager on the baseline asked 23,800 a month
+         from a business taking 10,664, so a manager-run launch lost 31,987 a month before a single wage was questioned.
+         The settled month is the figure the manager's ask, the shortlist and the new business's own monthlyRev are all
+         built from now, so the wage and the takings come from one function. */
+      if (Number(qSelf.revenue) > 0) {
+        result.revLocal = Number(qSelf.revenue);
+        result.managerWageRangeLocal = managerWageRangeForVenture(S, result.revLocal, capitalLocal, S.country);
+        result.managerWageEstimateLocal = managerWageForBusiness(S, { monthlyRev: result.revLocal, capitalInvested: capitalLocal, country: S.country }, 45);
+      }
     }
   }
   return result;

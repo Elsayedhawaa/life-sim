@@ -1,5 +1,6 @@
 import{employeePerson}from './businessPeople.js';
 import{convertCurrency}from '../data/economy.js';
+import{hireBusinessEmployee,fireBusinessEmployee,staffRolesForType}from './businessStaff.js';
 /* ============================================================================
    World Life 2.0 — Business Manager (v2.14 §2, Worker 2)
    A manager is a person, not a toggle: named, skilled, paid, loyal (or
@@ -156,9 +157,16 @@ export function takeOverBusiness(S, biz) {
    ------------------------------------------------------------------ */
 export function businessSizeScore(S, biz) {
   const mid=Math.max(1,Math.round(convertCurrency(monthlyMidSalary(S,biz.country||S.country),biz.country||S.country,biz.figuresCurrency||biz.country||S.country,S.year)));
-  const revScore = (Number(biz.monthlyRev) || 0) / mid;
+  /* v554 — TAKINGS, NOT THE STORED BASELINE. biz.monthlyRev is the venture's launch baseline, which says a cafe takes
+     167,969 a month while the cafe settles 10,664 at home; the manager's ask was built on the baseline, so the ask was
+     twice what the shop took. The last settled month is what the business really takes, and it wins whenever it exists.
+     Capital still counts, but it can no longer make a small shop look like a big one on its own (a cafe's opening
+     capital alone scored it medium). */
+  const settledRev = Number(biz?.lastPL?.revenue);
+  const takings = settledRev > 0 ? settledRev : (Number(biz.monthlyRev) || 0);
+  const revScore = takings / mid;
   const capScore = (Number(biz.capitalInvested) || 0) / mid;
-  return revScore + Math.min(10, capScore * 0.2);
+  return revScore + Math.min(3, capScore * 0.1);
 }
 
 export function businessSizeTier(S, biz) {
@@ -1000,6 +1008,151 @@ export function renderManagerSectionHtml(S, biz) {
       <button class="btn btn-sm" data-action="biz-fire-manager" data-biz="${esc(biz.id)}">Fire manager</button>
       <span class="muted" style="font-size:12px;">Severance under ${esc(getCountry(countryId).name || countryId)} law, from your own cash; the team is shaken (morale −8).</span>
     </div>
+    ${managerStaffReportHtml(S, biz)}
     <div style="margin-top:8px;"><strong>Requests</strong>${askRows}</div>
     ${clueRows}${sueRow}</div>`;
+}
+
+/* ============================================================================
+   v554 — THE MANAGER RUNS THE STAFFING.
+   His words: "hiring manager he should take care of shifts and employees and
+   these things without my supervisions", and later "the manager deals with
+   everything you can watch and intervene. No budget he does what is right."
+   So there is no budget to set. Each month, before the P&L is computed, the
+   manager looks at the business and does the two things a person running a
+   shop does:
+
+     1. If the business cannot serve anybody because a role is empty, hire one
+        into that role. A manager-run business with nobody on the payroll must
+        never sit there earning zero.
+     2. If the staff cannot serve the people who come in, hire one more into
+        the role that is short. If the month is losing money and a role is
+        overstaffed, let the newest one go.
+
+   WHAT IT MAY NOT DO: hire past what the month can pay. Every candidate hire
+   and every candidate firing is tried on a throwaway copy of the save through
+   the real settlement (computeBusinessMonthFull), and only kept when that
+   month's own arithmetic says it works: revenue rises, and the month still
+   pays its bills, or the business was serving nobody at all and the hire is
+   the only way it ever earns. One function decides what a month costs, and
+   the manager's decision is judged by it, not by a second wage model.
+
+   THE PLAYER ALWAYS WINS: firing somebody by hand puts a hold on that role
+   (biz.staffHolds[role] = month index), and the manager will not rehire it
+   until the hold expires, and says so in one line. What the player changes
+   stays changed.
+   ============================================================================ */
+const STAFF_HOLD_MONTHS = 6;
+export function registerStaffTrial(fn) { globalThis.__wlStaffTrial = typeof fn === 'function' ? fn : null; }
+function staffTrialFn() { return typeof globalThis.__wlStaffTrial === 'function' ? globalThis.__wlStaffTrial : null; }
+export function holdStaffRole(S, biz, role) {
+  if (!biz || !role) return;
+  biz.staffHolds = biz.staffHolds || {};
+  biz.staffHolds[role] = monthIndex(S) + STAFF_HOLD_MONTHS;
+}
+function heldNow(S, biz, role) {
+  const until = Number((biz.staffHolds || {})[role] || 0);
+  return until > monthIndex(S);
+}
+
+export function managerStaffingMonth(S, biz) {
+  ensureExtendedState(S);
+  normalizeManagerState(S, biz);
+  if (!biz || !biz.manager || biz.dead) return null;
+  const now = monthIndex(S);
+  /* Once a month, and never inside its own trial settlements. */
+  if (biz.managerStaffMonth === now) return biz.managerStaffReport || null;
+  biz.managerStaffMonth = now;
+  const trial = staffTrialFn();
+  if (!trial) return null;
+  const report = { month: now, hired: [], fired: [], held: [], line: '', declined: '' };
+  const countryId = biz.figuresCurrency || biz.country || S.country;
+  const runMonth = (mutate) => {
+    const c = typeof structuredClone === 'function' ? structuredClone(S) : JSON.parse(JSON.stringify(S));
+    const b = (c.career?.businesses || []).find(x => x && x.id === biz.id);
+    if (!b) return null;
+    try { if (mutate) mutate(c, b); } catch (e) { return null; }
+    const pl = trial(c, b);
+    if (!pl) return null;
+    return { revenue: Math.round(pl.revenue || 0), net: Math.round(pl.net || 0), costs: Math.round(pl.costs || 0), chain: pl.chain || null, capacity: pl.capacity || [] };
+  };
+  let base = runMonth(null);
+  if (!base) return null;
+  /* The roles a manager may hire are the ones that serve customers. A staff-role
+     "manager" or an owner is not a hire the manager makes for itself, and an
+     office role does not put a single cup on the counter. */
+  const NO_HIRE_ROLES = ['manager', 'owner', 'bookkeeper', 'accountant'];
+  const roles = [...new Set((staffRolesForType(biz.typeId) || []).filter(r => r && !NO_HIRE_ROLES.includes(String(r))))];
+  if (roles.length === 0) return null;
+  const staff = biz.staff || [];
+  const countOf = (role) => staff.filter(w => String(w.role || '') === role).length;
+  const tier = biz.catalog ? 'mid' : undefined;
+  const cash = Number(S.money?.cash) || 0;
+  const cannotTrade = base.revenue <= 0;
+  const shortOfPeople = cannotTrade
+    || (base.chain && (base.chain.limit === 'service' || base.chain.limit === 'staff'))
+    || (base.capacity || []).length > 0;
+  let hires = 0;
+  if (shortOfPeople && hires < 2) {
+    /* Who to hire: an empty production role first (nothing is served without
+       it), then the role with the fewest people. */
+    const order = [...roles].sort((a, b) => countOf(a) - countOf(b));
+    for (const role of order) {
+      if (hires >= 2) break;
+      if (heldNow(S, biz, role)) { if (!report.held.includes(role)) report.held.push(role); continue; }
+      const tried = runMonth((c, b) => { hireBusinessEmployee(c, b, role, tier); });
+      if (!tried) continue;
+      const pays = tried.net >= 0 || (cannotTrade && tried.revenue > 0);
+      const better = tried.revenue > base.revenue && (tried.net >= base.net || (cannotTrade && tried.revenue > 0));
+      if (!(pays && better)) { if (cannotTrade || tried.revenue <= base.revenue) continue; continue; }
+      const res = hireBusinessEmployee(S, biz, role, tier);
+      if (!res.ok) {
+        if (/not enough cash/i.test(res.msg || '')) report.declined = `I could not hire a ${role}: there is not enough cash to cover the first month's wage.`;
+        continue;
+      }
+      hires++;
+      report.hired.push({ role, name: res.employee.name, wage: res.employee.wageLocal });
+      base = runMonth(null) || base;
+      if (cannotTrade) break;
+    }
+  }
+  /* Overstaffed and losing money: let the newest one go, if the month is
+     better without them and the work still gets served. */
+  if (report.hired.length === 0 && base.net < 0 && staff.length >= 2) {
+    const roleByCount = [...new Set(staff.map(w => String(w.role || '')))]
+      .map(r => ({ role: r, n: countOf(r) })).sort((a, b) => b.n - a.n)[0];
+    if (roleByCount && roleByCount.n >= 2) {
+      const newest = [...staff].filter(w => String(w.role || '') === roleByCount.role).sort((a, b) => (b.hiredYear || 0) * 12 + (b.hiredMonth || 0) - ((a.hiredYear || 0) * 12 + (a.hiredMonth || 0)))[0];
+      if (newest) {
+        const tried = runMonth((c, b) => {
+          const bb = b; const emp = (bb.staff || []).find(w => w.id === newest.id);
+          if (emp) fireBusinessEmployee(c, bb, emp.id);
+        });
+        if (tried && tried.net > base.net && tried.revenue >= base.revenue * 0.9) {
+          const res = fireBusinessEmployee(S, biz, newest.id);
+          if (res.ok) report.fired.push({ role: newest.role, name: newest.name });
+        }
+      }
+    }
+  }
+  /* One plain line, the manager speaking. */
+  const lines = [];
+  for (const h of report.hired) {
+    lines.push(cannotTrade
+      ? `I hired ${h.name} as a ${h.role}, ${formatMoney(h.wage, countryId)} a month. Nothing was being served without one.`
+      : `I hired ${h.name} as a ${h.role}, ${formatMoney(h.wage, countryId)} a month. The people coming in were more than the staff could serve.`);
+  }
+  for (const f of report.fired) lines.push(`I let ${f.name} (${f.role}) go. The month was losing money and we could not carry them.`);
+  for (const role of report.held) lines.push(`You let the ${role} go, so I have not replaced them.`);
+  if (report.declined) lines.push(report.declined);
+  if (lines.length === 0 && base.net < 0 && staff.length > 0) lines.push('Nobody hired or let go: another wage would not be covered by what the month brings in.');
+  report.line = lines.join(' ');
+  biz.managerStaffReport = report;
+  return report;
+}
+
+export function managerStaffReportHtml(S, biz) {
+  const r = biz?.managerStaffReport;
+  if (!r || !r.line) return '';
+  return `<div class="biz-manager-staff"><strong>This month's staffing</strong><div class="muted" style="font-size:12px;">${esc(r.line)}</div></div>`;
 }

@@ -103,7 +103,7 @@ import{OVERHEAD}from './businessOverheads.js';
 import { rand, clamp } from '../core/rng.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
-import { applyManagerEffects, managerShortlist } from './businessManager.js';
+import { applyManagerEffects, managerShortlist, managerStaffingMonth, registerStaffTrial } from './businessManager.js';
 import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecisions.js';
 import { applyOperationsEffects } from './businessOperations.js';
 import { franchiseIncome, reinvestBoost, consumeReinvestBoost } from './businessExits.js';
@@ -149,6 +149,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const me = readMonthEffects(biz);
 
   /* 1. Manager morale moves the team before the base P&L. */
+  /* v554 — the manager staffs the business before the month is computed, so a
+     hire they make is on the payroll of the month it serves. Judged by the
+     settlement itself (see managerStaffingMonth). */
+  if (biz.manager && !biz._staffTrialMonth) managerStaffingMonth(S, biz);
   const mfx = applyManagerEffects(S, biz);
   if (mfx.moraleDelta !== 0 && !alreadyFoldedThisMonth) {
     for (const e of (biz.staff || [])) {
@@ -542,3 +546,5 @@ export function launchMonthPreview(S, bp, opts = {}) {
 
 /* v554 — the launch screen's figures come from here: the same settlement the month runs. */
 registerLaunchQuote((S, bp, opts = {}) => launchMonthPreview(S, bp, opts));
+/* v554 — the manager's hiring is judged by the settlement, so the settlement hands itself over. */
+registerStaffTrial((S, biz) => computeBusinessMonthFull(S, biz));
