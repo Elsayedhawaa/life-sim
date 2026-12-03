@@ -451,6 +451,78 @@ export function checkDistressAndDeath(S, biz, pl) {
   return { died: false, stage: Number(biz.distressStage) || 0, streak };
 }
 
+/* v576 - A BUSINESS THAT LOSES MONEY HAS TO COST SOMEBODY MONEY. A startup and a company settle through their own month
+   functions and returned before the shop's distress check ever ran, so neither could be closed by losses at all: Tech had
+   been losing about 12,000 a month for years with a reserve of 0 and an equity of -331,135, and nothing asked. This is the
+   same two-warnings-then-close ladder a shop gets, with the fund each kind actually runs on: a startup's reserve, a
+   company's account. The month's loss comes out of that fund first; whatever the fund cannot cover is the shortfall that
+   earns the warning. Nothing is closed on the first warning, and nothing is closed silently: the journal says it closed for
+   want of funding, with the monthly loss and the fund it had. */
+export function checkFundingDistress(S, biz, pl) {
+  if (!biz || biz.dead || !pl) return pl;
+  const tech = !!biz.tech;
+  const company = !tech && !!(biz.construction && biz.construction.treasury);
+  if (!tech && !company) return pl; /* shops keep checkDistressAndDeath */
+  const net = Number(pl.net) || 0;
+  if (net >= 0) {
+    /* v576 - A PROFIT LANDS SOMEWHERE TOO. A company's month credited nothing: its account only ever went down, so a good
+       month's money disappeared the same way a startup's bad month's loss did. What a business keeps stays in the fund it
+       runs on. */
+    if (net > 0) {
+      if (tech) {
+        biz.tech.reserve = Math.max(0, Math.round((Number(biz.tech.reserve) || 0) + net));
+        pl.reserveAdded = net;
+      } else {
+        biz.construction.treasury.balance = Math.round(accountBalance(biz) + net);
+        pl.accountAdded = net;
+      }
+    }
+    if ((biz.fundingStage || 0) > 0) {
+      biz.fundingStage = 0;
+      recordJournal(S, `${biz.name} is paying for itself again. The funding warning is cleared.`, 'money');
+    }
+    return pl;
+  }
+  /* How many months the funding rule has looked at this business. It is the guard that keeps the rule from closing anything
+     on the month it first sees it: a business always gets its warning on the screen before a closure. */
+  biz.fundingRuleMonths = (Number(biz.fundingRuleMonths) || 0) + 1;
+  const loss = Math.round(-net);
+  const fundWord = tech ? 'reserve' : 'account';
+  let fund = tech ? Math.max(0, Math.round(Number(biz.tech.reserve) || 0)) : Math.max(0, accountBalance(biz));
+  let draw = 0;
+  if (tech) draw = Math.max(0, Math.round(Number(pl.fundingUsed) || 0));
+  else {
+    draw = Math.min(fund, loss);
+    if (draw > 0) {
+      biz.construction.treasury.balance = fund - draw;
+      pl.accountDraw = draw;
+      fund -= draw;
+    }
+  }
+  const unfunded = Math.max(0, loss - draw);
+  if (unfunded <= 0) {
+    if ((biz.fundingStage || 0) > 0) { biz.fundingStage = 0; }
+    return pl;
+  }
+  const stage = Math.min(3, (Number(biz.fundingStage) || 0) + 1);
+  biz.fundingStage = stage;
+  biz.fundingShortfall = unfunded;
+  const monthly = formatMoney(loss, S.country);
+  const held = formatMoney(fund, S.country);
+  if (stage === 1) {
+    recordJournal(S, `${biz.name} has no runway left. It loses ${monthly} a month and its ${fundWord} holds ${held}. Put money in, or shut it down: if nothing is put in, it closes on its own.`, 'money');
+  } else if (stage === 2) {
+    recordJournal(S, `${biz.name} still has nothing to run on. This is the second warning: it loses ${monthly} a month and its ${fundWord} holds ${held}. One more month like this and it closes.`, 'money');
+  } else if ((biz.fundingRuleMonths || 0) <= 1) {
+    biz.fundingStage = 2;
+    recordJournal(S, `${biz.name} loses ${monthly} a month and its ${fundWord} holds ${held}. The funding rule is new to this business: it warns now and closes only after a full month of warnings.`, 'money');
+  } else {
+    const killed = killBusiness(S, biz, `closed for want of funding. It lost ${monthly} a month and its ${fundWord} held ${held}`);
+    return { ...pl, ...(killed || {}) };
+  }
+  return pl;
+}
+
 /* v532 — HOW MANY MONTHS OF CAPITAL ARE LEFT, in one place so the card, the notice and the test read the same figure.
    The rule that closes a business is the equity one: capital in plus retained earnings, and a losing month that leaves it at
    or below zero ends it. So the runway is that equity divided by the average monthly loss of the last settled months (up to
@@ -466,8 +538,12 @@ export function businessRunway(S, biz) {
      million pounds in the bank "0 months of money left ... against 0 EGP". This reads accountBalance, the same figure
      the Cash row prints. */
   const company = !tech && !!(biz.construction && biz.construction.treasury);
+  /* v576 - A STARTUP'S MONEY IS ITS RESERVE, NOT HIS HOUSEHOLD CASH. The runway used to add his cash to the reserve, so a
+     startup with nothing left and no fund behind it read "78 months left" against 882,425 of his own money, and every
+     month's loss was booked as negative retained earnings that nothing ever paid. A business that loses money has to cost
+     somebody money: the reserve is what funds it, and when the reserve is gone the screen says so and he decides. */
   const equity = tech
-    ? Math.max(0, Math.round((Number(S?.money?.cash) || 0) + (Number(biz.tech?.reserve) || 0)))
+    ? Math.max(0, Math.round(Number(biz.tech?.reserve) || 0))
     : company
       ? Math.max(0, accountBalance(biz))
       : Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
@@ -478,7 +554,10 @@ export function businessRunway(S, biz) {
   const last = nets.length ? nets[nets.length - 1] : 0;
   const losing = last < 0;
   const months = losing && avgLoss < 0 ? Math.max(0, Math.floor(equity / Math.abs(avgLoss))) : null;
-  return { months, equity, lossPerMonth: Math.abs(avgLoss), losing, lastNet: last, tech, company };
+  /* v576 - THE LINE SAYS WHOSE MONEY IT IS AND OVER WHICH MONTHS. "78 months left" on a business with negative equity is a
+     number he cannot check; the fund and the window are part of the figure, not a footnote. */
+  const fund = tech ? 'reserve' : company ? 'account' : 'capital';
+  return { months, equity, lossPerMonth: Math.abs(avgLoss), losing, lastNet: last, tech, company, fund, window: nets.length };
 }
 
 /* v532 — the countdown in words, from the one function above, so the card and the stake panel cannot disagree. A runway past
@@ -486,15 +565,17 @@ export function businessRunway(S, biz) {
 export function businessRunwayText(S, biz) {
   const rw = businessRunway(S, biz);
   if (!rw.losing) return { months: null, short: '', long: '' };
-  const basis = rw.tech ? 'reserve and cash' : 'capital';
+  const basis = rw.tech ? 'reserve' : 'capital';
   /* v553 — a construction company's money is its account, and the sentence says so instead of calling the account "capital". */
   const funds = rw.company ? 'money in the account' : basis;
   const against = rw.company ? 'in the account' : `of ${basis}`;
   if (rw.months === null) return { months: null, short: 'Losing money', long: '' };
-  const short = rw.months > 120 ? 'No end in sight' : `${rw.months} mo`;
+  /* v576 - what fund, over which months */
+  const window = `the last ${rw.window} settled month${rw.window === 1 ? '' : 's'}`;
+  const short = rw.months > 120 ? 'No end in sight' : `${rw.months} mo · ${rw.fund}`;
   const long = rw.months > 120
     ? `It loses about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: that is more than ten years at this rate, so the money is not what will stop it.`
-    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${funds} left. It has been losing about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
+    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${funds} left, at the average loss of ${window}. It has been losing about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
   return { months: rw.months, short, long, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech };
 }
 
