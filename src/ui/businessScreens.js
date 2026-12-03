@@ -37,6 +37,7 @@ import { renderBusinessLoanSection } from '../systems/businessLoans.js';
 import { renderExitsHtml } from '../systems/businessExits.js';
 import { renderDecisionsHtml } from '../systems/businessDecisions.js';
 import { renderBrandHtml } from '../systems/businessGrowth.js';
+import { renderMarketingSectionHtml } from '../systems/businessOperations.js';
 import { renderOperating } from '../systems/companyOperatingContent.js';
 import { renderCatalog } from '../systems/companyCatalog.js';
 import { renderInputs } from '../systems/companyInputUI.js';
@@ -54,8 +55,10 @@ const code = country => { try { return getCountry(country).currency; } catch (_)
 /* Money on a player screen: whole units, separators, the sign in front, and no decimals anywhere. */
 const money = (S, v, cur) => { const n = Math.round(Number(v) || 0); return `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}`; };
 const num = v => Math.round(Number(v) || 0).toLocaleString('en-US');
-/* A cost reads as a cost: −1,200. A saving reads as a saving: +800. Zero prints 0, never −0. */
-const cost = (S, v, cur) => (Math.round(Number(v) || 0) === 0 ? money(S, 0, cur) : `${(Number(v) || 0) < 0 ? '+' : '−'}${Math.abs(Math.round(Number(v) || 0)).toLocaleString('en-US')} ${code(cur || S.country)}`);
+/* ONE CONVENTION FOR COSTS, ON EVERY SCREEN. A cost is a positive figure and the profit is the subtraction; a saving is
+   the only thing that carries a plus, and zero prints 0. The portfolio tiles used to print −13,443 while a business's own
+   screen printed 13,443, which is two conventions for one number. */
+const cost = (S, v, cur) => { const n = Math.round(Number(v) || 0); return n < 0 ? `+${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}` : money(S, Math.abs(n), cur); };
 const signed = (S, v, cur) => { const n = Math.round(Number(v) || 0); return n === 0 ? money(S, 0, cur) : `${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}`; };
 const monthShort = m => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))];
 
@@ -451,47 +454,155 @@ function growthHtml(S, biz, net, cap) {
     <button class="bd-link" data-action="biz-tab" data-area="more-decisions">Company decisions</button>`;
 }
 
+/* NO PROSE ON A PLAYER SCREEN. A sentence is not a figure and not a control, so the deep screens drop it, whichever
+   section wrote it: the brand paragraph, the loans note, the premises sentence, the decisions line, the equipment
+   explanation, the bullet conditions. A line that leads with a label and a figure keeps just that ("Brand value: 1,000
+   EGP"), and anything holding a button, a select, a field or a details block stays whole. This runs on the markup the
+   sections return, so it holds for every desk without editing the systems that write them. */
+function stripProse(html) {
+  if (!html) return '';
+  if (typeof DOMParser === 'undefined') return String(html);
+  const doc = new DOMParser().parseFromString(`<div id="bd-prose-root">${html}</div>`, 'text/html');
+  const root = doc.getElementById('bd-prose-root');
+  if (!root) return String(html);
+  const words = t => String(t || '').trim().split(/\s+/).filter(Boolean).length;
+  const sentence = t => /[.;:]\s/.test(`${String(t || '').trim()} `);
+  /* "Brand value: 1,000 EGP" is a figure with a label. Keep the label and the figure, drop what follows it. */
+  const labelFigure = t => {
+    const m = String(t || '').trim().match(/^([^:]{1,40}:)\s*([−+-]?[\d,]+\s*[A-Z]{2,3})\b/);
+    return m ? `${m[1]} ${m[2]}` : null;
+  };
+  const blocks = Array.from(root.querySelectorAll('p, div, li, span, small'));
+  for (const el of blocks) {
+    if (!el.isConnected) continue;
+    /* A row this file drew is already a label and a figure, even when its label opens with a tick. */
+    if (el.closest && el.closest('.bd-row, .bd-section-head, .bd-flat-head, .bd-note, .bd-link, .bd-cta, .bd-back')) continue;
+    if (el.querySelector('button, select, input, textarea, details, progress, a')) continue;
+    if (el.querySelector('div, p, li, ul, ol, section, table, h4, h5, details')) continue;
+    const text = (el.textContent || '').trim();
+    if (!words(text)) continue;
+    const cut = labelFigure(text);
+    if (cut && sentence(text)) { el.textContent = cut; continue; }
+    const muted = /(^|\s)muted(\s|$)/.test(el.className || '');
+    if ((muted && words(text) >= 6) || (words(text) >= 8 && sentence(text)) || /^[·✓•]/.test(text)) el.remove();
+  }
+  /* A lead-in left with nothing under it ("Breaking out, what it takes:") goes with the list it introduced. */
+  for (const el of Array.from(root.querySelectorAll('div, p'))) {
+    const t = (el.textContent || '').trim();
+    if (!t.endsWith(':') || words(t) > 8) continue;
+    let sib = el.nextElementSibling;
+    let any = false;
+    while (sib) {
+      if ((sib.textContent || '').trim() || sib.querySelector('button, input, select')) { any = true; break; }
+      sib = sib.nextElementSibling;
+    }
+    if (!any) el.remove();
+  }
+  /* A sentence typed straight into a box beside a button is still a sentence. */
+  const walker = doc.createTreeWalker(root, 4 /* SHOW_TEXT */);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    if (!node.isConnected) continue;
+    const text = node.nodeValue || '';
+    if (words(text) >= 12 && !/\d/.test(text) && sentence(text)) node.nodeValue = '';
+  }
+  return root.innerHTML;
+}
+
 /* ---- more: the deep desks, one screen each */
+
+/* A marketing screen is the marketing. The actions live in the operations marketing section (radio, local paper, flyers),
+   each already carrying its price and the revenue it brings next month; the brand number is one row, not a paragraph.
+   The breakout conditions the growth section writes as bullets become rows, one per condition, so the screen is figures
+   and controls with nothing to read. */
+function unwrapDetails(html) {
+  return String(html || '')
+    .replace(/<details\b[^>]*>/g, '<section class="bd-flat">')
+    /* A summary reads "Marketing, spend on a channel now": the title survives, the muted explanation and the comma
+       that joined it do not, so no heading ends in a dangling comma. */
+    .replace(/<summary>([\s\S]*?)<\/summary>/g, (m, inner) => `<div class="bd-flat-head">${String(inner).replace(/<span class="muted">[\s\S]*?<\/span>/g, '').replace(/[\s,·]+$/, '')}</div>`)
+    .replace(/<\/details>/g, '</section>');
+}
+function brandConditionsHtml(html) {
+  if (!html || typeof DOMParser === 'undefined') return '';
+  const doc = new DOMParser().parseFromString(`<div id="bd-brand-root">${html}</div>`, 'text/html');
+  const root = doc.getElementById('bd-brand-root');
+  if (!root) return '';
+  const out = [];
+  for (const el of Array.from(root.querySelectorAll('div, li'))) {
+    if (el.querySelector('div, li, button, input, select, details')) continue;
+    const t = (el.textContent || '').trim();
+    if (!/^[·✓•]\s/.test(t)) continue;
+    const met = t.startsWith('✓');
+    const body = t.replace(/^[·✓•]\s*/, '');
+    const m = body.match(/^(.*?)\s*\(needs\s*(.+?)\)\s*$/);
+    /* "1 profitable months in a row" is wrong at one: the count is one, the noun is singular. */
+    const label = (m ? m[1] : body).replace(/\s+$/, '').replace(/\b1\s+((?:[A-Za-z]+\s+)*?)([A-Za-z]+?)s\b/g, (mm, pre, w) => `1 ${pre}${w}`);
+    out.push(row(`${met ? '✓ ' : ''}${label}`, m ? `needs ${esc(m[2])}` : met ? 'met' : 'not yet'));
+  }
+  return out.join('');
+}
+function brandDeskHtml(S, biz) {
+  const country = biz.country || S.country;
+  const brand = Number(biz.brandValue);
+  const value = Number.isFinite(brand) ? brand : 1000;
+  const growth = renderBrandHtml(S, biz);
+  return [
+    row('Brand value', money(S, value, country)),
+    unwrapDetails(renderMarketingSectionHtml(S, biz)),
+    brandConditionsHtml(growth) ? sectionHead('Breaking out') + brandConditionsHtml(growth) : ''
+  ].join('');
+}
 function moreHtml(S, biz, area) {
   const back = `<button class="bd-back" data-action="biz-tab" data-area="more">‹ More</button>`;
-  const wrap = (title, html) => `<div class="bd-deep">${back}${sectionHead(title)}<div class="bd-legacy">${html || '<div class="bd-empty">Nothing here for this business</div>'}</div></div>`;
+  const wrap = (title, html) => `<div class="bd-deep">${back}${sectionHead(title)}<div class="bd-legacy">${stripProse(html) || '<div class="bd-empty">Nothing here for this business</div>'}</div></div>`;
+  const base = biz;
+  const deskHtml = (id) => {
+    if (id === 'more-operating') return [renderOperating(S, base, 'operations'), renderCatalog(S, base, 'products'), renderInputs(S, base, 'operations'), renderLots(S, base, 'operations')].join('');
+    if (id === 'more-team') return renderStaffListHtml(S, base, S.uiState?.bizEmployee);
+    if (id === 'more-manager') return renderManagerSectionHtml(S, base);
+    if (id === 'more-premises') return renderBusinessPremisesSection(S, base) + renderBranchesHtml(S, base);
+    if (id === 'more-brand') return brandDeskHtml(S, base) + renderCompetition(S, base, 'growth') + renderCustomers(S, base, 'growth');
+    if (id === 'more-loans') return renderBusinessLoanSection(S, base) + renderExitsHtml(S, base);
+    if (id === 'more-decisions') return renderDecisionsHtml(S, base);
+    if (id === 'more-contracts') return renderContracts(S, base, 'products');
+    if (id === 'more-lots') return renderLots(S, base, 'operations');
+    if (id === 'more-risk') return renderCompliance(S, base, 'money');
+    if (id === 'more-rivals') return renderCompetition(S, base, 'growth');
+    if (id === 'more-customers') return renderCustomers(S, base, 'growth');
+    /* The panel prices every buy and lease off the company's own operating base (a month's wage for its country), which
+       is the fourth argument. Without it the quote multiplies an undefined base and every tier prints 0 EGP. */
+    if (id === 'more-equipment') return renderEquipment(S, base, 'money', operatingBase(S, base));
+    if (id === 'more-succession') return renderOwnership(S, biz);
+    return '';
+  };
+  const DESKS = [
+    ['more-operating', 'Operating', 'suppliers, stock, quality, production'],
+    ['more-team', 'Hiring and shifts', 'search, interview, train, promote'],
+    ['more-manager', 'Manager', 'who runs it, on what wage'],
+    ['more-premises', 'Premises', 'rent, move, repair'],
+    ['more-brand', 'Brand and marketing', 'spend, reach, customers'],
+    ['more-loans', 'Loans and exits', 'borrow, sell, close'],
+    ['more-decisions', 'Company decisions', 'the calls only you can make'],
+    ['more-contracts', 'Contracts', 'customer orders and backlog'],
+    ['more-lots', 'Lots', 'supplier lots, quarantine, recall'],
+    ['more-risk', 'Risk and insurance', 'audits, policy, incidents'],
+    ['more-rivals', 'Competitors', 'rivals, responses, share'],
+    ['more-customers', 'Customers', 'campaigns, reviews, repeat'],
+    ['more-equipment', 'Equipment', 'desks, tools, machines'],
+    ['more-succession', 'Ownership', 'will, heir, registered owner']
+  ];
   if (area === 'more') {
-    const rows = [
-      ['more-operating', 'Operating', 'suppliers, stock, quality, production'],
-      ['more-team', 'Hiring and shifts', 'search, interview, train, promote'],
-      ['more-manager', 'Manager', 'who runs it, on what wage'],
-      ['more-premises', 'Premises', 'rent, move, repair'],
-      ['more-brand', 'Brand and marketing', 'spend, reach, customers'],
-      ['more-loans', 'Loans and exits', 'borrow, sell, close'],
-      ['more-decisions', 'Company decisions', 'the calls only you can make'],
-      ['more-contracts', 'Contracts', 'customer orders and backlog'],
-      ['more-lots', 'Lots', 'supplier lots, quarantine, recall'],
-      ['more-risk', 'Risk and insurance', 'audits, policy, incidents'],
-      ['more-rivals', 'Competitors', 'rivals, responses, share'],
-      ['more-customers', 'Customers', 'campaigns, reviews, repeat'],
-      ['more-equipment', 'Equipment', 'desks, tools, machines'],
-      ['more-succession', 'Ownership', 'will, heir, registered owner'],
-    ];
+    /* One row per desk this business actually has. A desk that renders nothing is not offered, so no row opens onto
+       "Nothing here for this business": a plain shop has no operating log, lots, contracts, insurance, rivals or gear,
+       and a company does. */
+    const rows = DESKS.filter(([id]) => String(deskHtml(id) || '').trim().length > 0);
     return `<div class="bd-menu">${rows.map(([id, label, sub]) => `<button class="bd-menu-row" data-action="biz-tab" data-area="${id}"><span>${esc(label)}<small>${esc(sub)}</small></span><i>›</i></button>`).join('')}</div>`;
   }
-  const base = biz;
-  if (area === 'more-operating') return wrap('Operating', [renderOperating(S, base, 'operations'), renderCatalog(S, base, 'products'), renderInputs(S, base, 'operations'), renderLots(S, base, 'operations')].join(''));
-  if (area === 'more-team') return wrap('Hiring and shifts', renderStaffListHtml(S, base, S.uiState?.bizEmployee));
-  if (area === 'more-manager') return wrap('Manager', renderManagerSectionHtml(S, base));
-  if (area === 'more-premises') return wrap('Premises', renderBusinessPremisesSection(S, base) + renderBranchesHtml(S, base));
-  if (area === 'more-brand') return wrap('Brand and marketing', renderBrandHtml(S, base) + renderCompetition(S, base, 'growth') + renderCustomers(S, base, 'growth'));
-  if (area === 'more-loans') return wrap('Loans and exits', renderBusinessLoanSection(S, base) + renderExitsHtml(S, base));
-  if (area === 'more-decisions') return wrap('Company decisions', renderDecisionsHtml(S, base));
-  if (area === 'more-contracts') return wrap('Contracts', renderContracts(S, base, 'products'));
-  if (area === 'more-lots') return wrap('Lots', renderLots(S, base, 'operations'));
-  if (area === 'more-risk') return wrap('Risk and insurance', renderCompliance(S, base, 'money'));
-  if (area === 'more-rivals') return wrap('Competitors', renderCompetition(S, base, 'growth'));
-  if (area === 'more-customers') return wrap('Customers', renderCustomers(S, base, 'growth'));
-  /* The panel prices every buy and lease off the company's own operating base (a month's wage for its country), which
-     is the fourth argument. Without it the quote multiplies an undefined base and every tier prints 0 EGP. */
-  if (area === 'more-equipment') return wrap('Equipment', renderEquipment(S, base, 'money', operatingBase(S, base)));
-  if (area === 'more-succession') return wrap('Ownership', renderOwnership(S, base));
-  return moreHtml(S, biz, 'more');
+  const found = DESKS.find(([id]) => id === area);
+  if (!found) return moreHtml(S, biz, 'more');
+  return wrap(found[1], deskHtml(area));
 }
 
 function renderOwnership(S, biz) {
@@ -522,15 +633,20 @@ function renderBranchArea(S, branch, area) {
     </div>
     ${units ? row('Sold last month', num(units)) : ''}
     ${barsHtml(S, branch)}
-    <button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId || '')}">Open the parent business</button>`;
+    ${branch.parentBusinessId ? `<button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId)}">Open the parent business</button>` : ''}`;
 }
 
 export function renderBranchScreen(S, parent, branch, area = 'overview') {
   const { net, hasPL } = monthOf(S, branch);
   const country = branch.country || S.country;
+  /* A branch whose parent record is gone (sold, or an old save's leftover id) still opens: the back button goes to the
+     portfolio instead of naming a business that is not there. */
+  const backTo = parent && parent.id
+    ? `<button class="bd-back" data-action="biz-open" data-biz="${esc(parent.id)}">‹ ${esc(parent.name)}</button>`
+    : `<button class="bd-back" data-action="biz-desk" data-desk="owned">‹ Portfolio</button>`;
   return `<div class="bd">
     <div class="bd-head">
-      <button class="bd-back" data-action="biz-open" data-biz="${esc(parent.id)}">‹ ${esc(parent.name)}</button>
+      ${backTo}
       <h2>${esc(branch.name)}</h2>
       <p class="bd-meta">${esc([branch.city || '', branch.premises?.label || '', 'Branch'].filter(Boolean).join(' · '))}</p>
     </div>
@@ -717,6 +833,10 @@ export function renderLaunchScreen(S, bp, uiState) {
     ['full_time', 'manager', 'A manager runs it']
   ];
   const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };
+  /* WHAT HE ALREADY RUNS, ON THE SCREEN HE OPENS IT FROM. Pressing Open used to leave this screen exactly as it was, so the
+     same three buttons offered a second press for a business that already existed. Every business he runs of this venture is
+     listed here with its own figure and its own way in, so the press has a visible result and a second one is not blind. */
+  const owned = (S.career?.businesses || []).filter(b => b && !b.dead && b.typeId === bp.id);
   /* Every cost on this screen is a positive figure and the profit is the subtraction: the player is reading a bill, and a
      bill with minus signs in front of every line is not how he would write it. */
   const opens = (m) => m ? `
@@ -740,11 +860,16 @@ export function renderLaunchScreen(S, bp, uiState) {
     </div>`}
     ${company ? '' : `${sectionHead('The month')}
     ${opens(headMonth)}`}
+    ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
+    ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
+      <span class="bd-biz-name">${esc(b.name)}<small>${esc([b.city || '', b.isBranch ? 'Branch' : ''].filter(Boolean).join(' · '))}</small></span>
+      <span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong><small>${bm.hasPL ? 'last month' : 'no month yet'}</small></span>
+    </button>`; }).join('')}` : ''}
     ${sectionHead('How you run it')}
     ${ways.map(([mode, runBy, label]) => { const m = monthOfWay(mode, runBy); return `<div class="bd-way">
         <span>${esc(label)}</span>
         ${company ? '' : `<strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>`}
-        <button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}" ${ev.ok ? '' : 'disabled'}>Open</button>
+        <button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}" ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>
       </div>`; }).join('')}
     ${ev.locks && ev.locks.length ? `<div class="bd-note warn">${ev.locks.map(esc).join(' · ')}</div>` : ''}
     <button class="bd-link" data-action="biz-back">‹ All businesses</button>
