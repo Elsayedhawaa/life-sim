@@ -42,7 +42,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    fires the team through the one staff function, revenue uses W2's
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
-import { openingRampShare } from './companyDemandChain.js';
+import { openingRampShare , HOME_FRONTAGE } from './companyDemandChain.js';
 import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce, hireBusinessEmployee } from './businessStaff.js';
 import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
@@ -59,7 +59,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    (businessPremises.js): a home business caps at level 2, a rented or
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -837,25 +837,13 @@ export function migrateBusinesses(S) {
     if (bp && !biz.catalog) { const q = ventureLocalPricingIn(S, bp, country); biz.monthlyCost = Math.max(otherCostsFloor(Math.round(Number(biz.monthlyRev) || 0)), q.costLocal); }
     for (const e of biz.staff || []) e.wageLocal = roleWageLocal(S, e.role, country, biz);
   }
-  /* v581 - NO BUSINESS TRADES FROM A HOME OR A GARAGE. A home address is not licensed commercial premises, so a business found
-     on one is moved onto the median street of its own city at that street's rent. Nothing is taken from the player's cash:
-     the rent runs from the next month, and the move is written in the log so it is not a silent change to his books. */
-  for (const biz of S.career.businesses) {
-    if (!biz || biz.dead) continue;
-    if (!biz.premises || String(biz.premises.kind || 'home') !== 'home') continue;
-    const cityHere = biz.city || S.city;
-    const book = biz.figuresCurrency || biz.country || S.country;
-    const unit = ((() => { try { return listCommercialPremises(S, cityHere, biz.country || S.country, book, biz) || []; } catch (e) { return []; } })()).filter(u => u.kind === 'rented')[0] || null;
-    if (!unit) continue;
-    biz.premises = {
-      district: unit.district || null, districtFromUnit: !!unit.district, kind: 'rented', unitId: unit.unitId, label: unit.label,
-      monthlyRentLocal: unit.monthlyRentLocal, conditionPct: unit.conditionPct, valueLocal: unit.valueLocal,
-      rentedYear: Number(biz.premises.rentedYear) || Number(biz.foundedYear) || S.year,
-      rentedMonth: Number(biz.premises.rentedMonth) || Number(biz.foundedMonth) || S.month,
-      lastDecayYear: S.year, leaseMonthsLeft: 12, lastReviewYear: null, lastReviewMonth: null, pendingReview: null
-    };
-    recordJournal(S, `${biz.name} moved off a home address into ${unit.label}${unit.district ? `, ${unit.district}` : ''}, ${formatMoney(unit.monthlyRentLocal, book)} a month, charged from the next month.`, 'business');
-  }
+  /* v560 - THE ROASTERY DOES NOT MOVE BY ITSELF. This block used to take every business found at home and move it onto the
+     median street of its city at that street's rent. The rent was not taken from his cash, but it was invented: his
+     roastery went from "Run from home" at 0 to a roasting room at 1,320 a month, dated 1997, and then the footfall was
+     priced off an address he never agreed to. A save is not changed under the player. The choice is offered instead, once,
+     with both figures on it (offerHomeLease below). */
+  /* v560 - and the choice is offered, once, instead of taken. */
+  for (const biz of S.career.businesses) { try { offerHomeLease(S, biz); } catch (e) {} }
   /* v557 - A ROW WHOSE PARENT IS GONE STILL OPENS. Two of his businesses point at a parent that was deleted, so a tap on
      the row asked for a business that is not there and the app fell back to the list. The pointer is repaired on load:
      the branch keeps its own record and the dead parent id is kept beside it for the record. */
@@ -869,6 +857,32 @@ export function migrateBusinesses(S) {
   }
   syncBusinessMirror(S);
   return S;
+}
+
+/* v560 - A HOME IS NOT A SHOPFRONT, AND THAT IS HIS DECISION TO MAKE. A business trading from home is offered the lease
+   once: what it would cost a month, and what the door is worth where it stands against a shopfront on the same street.
+   Two choices, both real, neither taken for him. */
+export function offerHomeLease(S, biz) {
+  if (!biz || biz.dead || String(biz.premises?.kind || 'home') !== 'home') return null;
+  if (homeAllowedForType(biz.typeId)) return null;
+  biz.fate = biz.fate || {};
+  if (biz.fate.homeLeaseAsked) return null;
+  const book = biz.figuresCurrency || biz.country || S.country;
+  const unit = (() => { try { return (listCommercialPremises(S, biz.city || S.city, biz.country || S.country, book, biz) || []).filter(u => u.kind === 'rented')[0] || null; } catch (e) { return null; } })();
+  if (!unit) return null;
+  biz.fate.homeLeaseAsked = true;
+  const share = Math.round(HOME_FRONTAGE.share * 100);
+  queueScene(S, {
+    key: `biz_home_lease_${biz.id}`,
+    category: 'business',
+    title: `${biz.name} trades from home`,
+    text: `${biz.name} runs from home. A home has no shopfront, so it sees ${share} in every 100 of the people a shopfront on the same street sees. ${unit.label}${unit.district ? `, ${unit.district}` : ''}: ${formatMoney(unit.monthlyRentLocal, book)} a month.`,
+    choices: [
+      { label: `Rent the ${unit.label}, ${formatMoney(unit.monthlyRentLocal, book)} a month`, effect: () => { rentBusinessPremises(S, biz, unit.unitId, { confirmedMove: true }); } },
+      { label: 'Keep trading from home', effect: () => {} }
+    ]
+  });
+  return unit;
 }
 
 export function syncBusinessMirror(S) {
