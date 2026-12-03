@@ -245,6 +245,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   return `
     ${money2}
     ${barsHtml(S, biz)}
+    ${onSiteHtml(S, biz)}
     ${sectionHead('The business')}
     ${row('People', `${num(staff)}${biz.manager && !rosterManager(biz) ? ' + manager' : ''}`)}
     ${row('Branches', num(branches.length))}
@@ -253,6 +254,36 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
     ${stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : ''}
     <button class="bd-cta" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>`;
+}
+
+/* A builder's month is a job: it starts, it runs for its cycle, and only the delivery month books takings. A month with
+   nothing on site is not a broken month, so it says what is true instead of leaving the costs unexplained. */
+function onSiteHtml(S, biz) {
+  if (!isConstructionCompany(biz)) return '';
+  /* The job, the bid book and the pipeline are the enterprise record's own fields, not the site log's. */
+  const c = biz.enterprise || {};
+  const country = biz.country || S.country;
+  const j = c.jobRecord;
+  if (j) {
+    const left = Math.max(0, (Number(j.cycleMonths) || 0) - (Number(j.monthOf) || 1) + 1);
+    return `${sectionHead('On site')}
+      ${row('Job', `${esc(String(j.label || 'Job'))}, ${num(Number(j.m2) || 0)} m²`)}
+      ${row('Month', `${num(Number(j.monthOf) || 1)} of ${num(Number(j.cycleMonths) || 1)}`)}
+      ${row('It will pay', money(S, Number(j.price) || 0, country))}
+      ${row('Costs still to come', `${num(left)} month${left === 1 ? '' : 's'}`)}`;
+  }
+  const b = c.lastBids || {};
+  const won = Number(b.won) || 0;
+  const inBids = Number(b.in) || 0;
+  const book = b.pipeline != null ? Number(b.pipeline) || 0 : Number(c.pipeline) || 0;
+  const last = (Array.isArray(c.jobHistory) ? c.jobHistory : []).slice(-1)[0];
+  const handedOver = !!last && Number(last.deliveredYear) === Number(S.year) && Number(last.deliveredMonth) === Number(S.month);
+  return `${sectionHead('On site')}
+    ${handedOver ? row('Delivered this month', `${esc(String(last.label || 'Job'))}, ${num(Number(last.m2) || 0)} m²`) : (last ? row('Last delivered', `${esc(String(last.label || 'Job'))}, ${num(Number(last.m2) || 0)} m²`) : '')}
+    ${last ? row('It paid', money(S, Number(last.booked) || 0, country)) : ''}
+    ${row('No job on site', won ? 'a tender won, not started yet' : 'no tender won yet', 'warn')}
+    ${row('Bids last month', `${num(inBids)}, ${num(won)} won`)}
+    ${row('Jobs in the book', num(book))}`;
 }
 
 /* ---- money */
@@ -625,7 +656,17 @@ function siteGearHtml(S, biz, base) {
     ${row('Tools, one per crew', `${num(gear.tools)} of ${num(crews)}`)}
     ${row('Machines, one per crew', `${num(gear.machines)} of ${num(crews)}`)}
     ${row('Gear to field every crew', crewGearCost ? money(S, crewGearCost, country) : 'enough', crewGearCost ? 'warn' : '')}
-    ${allShort ? row('Shortfall, every line', money(S, allShort, country)) : ''}`;
+    ${allShort ? row('Shortfall, every line', money(S, allShort, country)) : ''}
+    ${(() => {
+      /* Only the three lines that put a crew on site gate capacity: a tools lot, a machine and the fit-out kit.
+         Desks and computers are in the panel above and in the every-line figure, but they field nobody, so they are
+         not counted here and must not read as progress toward a second crew. */
+      const gate = ['tools', 'machine', 'fitout'];
+      const rows = (plan.rows || []).filter(r => gate.includes(String(r.type)) && (Number(r.short) || 0) > 0);
+      if (!rows.length) return row('Short of the staff lines', 'enough');
+      const name = { tools: 'Tools', machine: 'Machines', fitout: 'Fit-out' };
+      return row('Short of the staff lines', rows.map(r => `${name[String(r.type)]} ${num(Number(r.short) || 0)}`).join(' · '), 'warn');
+    })()}`;
 }
 
 /* A construction company that carries its sector only on customProfile has no enterprise object, and the equipment panel
