@@ -627,7 +627,7 @@ export function renderBrandHtml(S, biz) {
   const check = breakoutCheck(S, biz);
   const rows = [
     [`Level ${biz.level} (needs ${BREAKOUT_MIN_LEVEL})`, biz.level >= BREAKOUT_MIN_LEVEL],
-    [`${check.profitableMonths} profitable months in a row (needs ${BREAKOUT_MIN_PROFITABLE_MONTHS})`, check.profitableMonths >= BREAKOUT_MIN_PROFITABLE_MONTHS],
+    [`${check.profitableMonths} profitable ${check.profitableMonths === 1 ? 'month' : 'months'} in a row (needs ${BREAKOUT_MIN_PROFITABLE_MONTHS})`, check.profitableMonths >= BREAKOUT_MIN_PROFITABLE_MONTHS],
     [`${Math.round((Number(biz.repeatRate ?? 0.5)) * 100)}% repeat customers (needs ${Math.round(BREAKOUT_MIN_REPEAT_RATE * 100)}%)`, (Number(biz.repeatRate ?? 0.5)) >= BREAKOUT_MIN_REPEAT_RATE],
     [`Team skill ${Math.round(check.staffSkill)} (needs ${BREAKOUT_MIN_STAFF_SKILL})`, check.staffSkill >= BREAKOUT_MIN_STAFF_SKILL],
     [`Brand value ${formatMoney(brand, S.country)} (needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)})`, brand >= BREAKOUT_MIN_BRAND_VALUE]
@@ -638,7 +638,7 @@ export function renderBrandHtml(S, biz) {
   return `
   <div class="biz-brand-section" style="margin-top:10px;">
     <h4>Brand, ${escText(biz.name)}</h4>
-    <div>Brand value: <strong>${escText(formatMoney(brand, S.country))}</strong>${escText(deltaText)}, worth <strong>${pct > 0 ? `+${pct}%` : 'no extra'} revenue</strong>${pct > 0 ? ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% per ${formatMoney(1000, S.country)}, up to +50%)` : ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% revenue per ${formatMoney(1000, S.country)})`}.</div>
+    <div>Brand value: <strong>${escText(formatMoney(brand, S.country))}</strong>${escText(deltaText)}, worth <strong>${pct > 0 ? `+${pct}% revenue` : 'nothing extra yet'}</strong>${pct > 0 ? ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% per ${formatMoney(1000, S.country)}, up to +50%)` : ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% revenue per ${formatMoney(1000, S.country)})`}.</div>
     <div class="muted" style="font-size:12px;">A profitable month grows the brand (+${formatMoney(BRAND_PROFIT_BASE, S.country)} + 2% of the profit); a losing month shrinks it.</div>
     ${groupNote}
     <div style="margin-top:6px;"><strong>Breaking out, what it takes:</strong></div>
