@@ -1313,10 +1313,14 @@ export function renderLaunchScreen(S, bp, uiState) {
       <p class="bd-meta">${esc([getCountry(country).name, S.city || ''].filter(Boolean).join(' · '))}</p>
     </div>
     ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
-    : `<div class="bd-hero ${headMonth ? (headMonth.net < 0 ? 'is-bad' : 'is-good') : ''}">
-      <div><span>A month</span><strong>${headMonth ? signed(S, headMonth.net, country) : '—'}</strong></div>
-      <em>${esc(headMonth ? `${money(S, openTotal, country)} to open` : '')}</em>
-    </div>`}
+    : (() => {
+      /* the figure at the top is the figure for the place he has picked, not a districtless projection */
+      const shown = districtQuote.ok && districtQuote.district ? districtQuote.after : (headMonth ? headMonth.net : null);
+      return `<div class="bd-hero ${shown === null ? '' : (shown < 0 ? 'is-bad' : 'is-good')}">
+      <div><span>A month</span><strong>${shown === null ? '—' : signed(S, shown, country)}</strong></div>
+      <em>${esc(shown === null ? '' : `${money(S, openTotal, country)} to open${districtQuote.ok && districtQuote.district ? ` · ${esc(districtQuote.district)}` : ''}`)}</em>
+    </div>`;
+    })()}
     ${stockNote}
     ${rentNote}
     ${staffNote}

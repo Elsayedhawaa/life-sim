@@ -1207,10 +1207,10 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
       <h2>${de(a.label||a.id)}</h2>
       <p class="bd-meta">${de([B(r).name,e.city||""].filter(Boolean).join(" \xB7 "))}</p>
     </div>
-    ${n?`<div class="bd-hero"><div><span>To open</span><strong>${Ce(e,f,r)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`:`<div class="bd-hero ${A?A.net<0?"is-bad":"is-good":""}">
-      <div><span>A month</span><strong>${A?lt(e,A.net,r):"\u2014"}</strong></div>
-      <em>${de(A?`${Ce(e,f,r)} to open`:"")}</em>
-    </div>`}
+    ${n?`<div class="bd-hero"><div><span>To open</span><strong>${Ce(e,f,r)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`:(()=>{let I=c.ok&&c.district?c.after:A?A.net:null;return`<div class="bd-hero ${I===null?"":I<0?"is-bad":"is-good"}">
+      <div><span>A month</span><strong>${I===null?"\u2014":lt(e,I,r)}</strong></div>
+      <em>${de(I===null?"":`${Ce(e,f,r)} to open${c.ok&&c.district?` \xB7 ${de(c.district)}`:""}`)}</em>
+    </div>`})()}
     ${k}
     ${b}
     ${v}
