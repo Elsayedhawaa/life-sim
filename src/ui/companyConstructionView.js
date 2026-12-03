@@ -785,6 +785,7 @@ function statementCard(S, biz) {
       ${st.tax ? line('Tax', `−${money(S, biz, st.tax)}`) : ''}
       ${line('Kept this month', money(S, biz, st.kept), true)}
       ${st.build ? line('To your own build', `−${money(S, biz, st.build)}`) : ''}
+      ${st.left > 0 ? line(st.leftLabel, `−${money(S, biz, st.left)}`) : st.left < 0 ? line(st.leftLabel, `+${money(S, biz, -st.left)}`) : ''}
       ${line('The account closed at', money(S, biz, st.closesAt), true)}
     </table>
     ${st.arrears ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, st.arrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}

@@ -896,11 +896,24 @@ export function companyStatement(S, b) {
      and what it closed with. The closing figure is the account itself, the same number the Cash row prints. */
   const build = Math.round(Number(h.build) || 0);
   const closesAt = h.closesAt == null ? Math.round(Number(h.balance) || 0) : Math.round(Number(h.closesAt) || 0);
+  /* v560 - THE STATEMENT CLOSES ON THE ACCOUNT THE CASH ROW PRINTS. The month's history entry closed at 524,301 while the
+     live account held 315,882: 208,419 left the same account after the month closed, and no line on the page named it, so
+     the page told him a balance the next month did not open at. The gap prints as its own line and the statement closes
+     on the live account, so the two figures are one figure. It is named as his own build only where the company has an
+     open build of its own and the log names that instalment; otherwise it says only that the money left.
+     STOPGAP until companyConstruction records the payment against the month it left in. */
+  const live = Math.round(Number(c.treasury.balance) || 0);
+  const gap = Math.round(live - closesAt);
+  const left = gap === 0 ? 0 : -gap;
+  const ownBuild = (S.propertyDev?.projects || []).some(p => p && p.companyId === b.id && !p.done);
+  const leftLabel = left === 0 ? '' : (left > 0 && ownBuild ? 'To your own build' : left > 0 ? 'Left this account, not shown above' : 'Came into this account, not shown above');
+  const closesOn = gap === 0 ? closesAt : live;
   const opening = closesAt - kept + build;
   const running = sites ? `${sites} site${sites === 1 ? '' : 's'} running. ` : '';
   const buildBit = build > 0 ? `, and ${money(build)} went to your own build` : '';
-  const line = `${MONTH_LABEL(h.month)} ${h.year}: ${running}${income}. ${spend}. ${kept >= 0 ? money(kept) + ' kept' : money(-kept) + ' short'}${buildBit}. The account closed at ${money(closesAt)}.`;
-  return { ...h, kept, line, sites, build, opening, closesAt };
+  const leftBit = left > 0 ? `, and ${money(left)} left the account after the month closed` : left < 0 ? `, and ${money(-left)} came into it after the month closed` : '';
+  const line = `${MONTH_LABEL(h.month)} ${h.year}: ${running}${income}. ${spend}. ${kept >= 0 ? money(kept) + ' kept' : money(-kept) + ' short'}${buildBit}${leftBit}. The account closed at ${money(closesOn)}.`;
+  return { ...h, kept, line, sites, build, opening, closesAt: closesOn, left, leftLabel };
 }
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
