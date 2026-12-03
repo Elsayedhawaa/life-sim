@@ -31,6 +31,10 @@ export const OVERHEAD = {
      chamber minimum of 60 EGP a year, so the honest bill is about 2,200 for a small shop, not 8,360. */
   insurance: { label: 'Insurance and accounting', basis: 'Bookkeeping 1,200-2,500 EGP a month for a Cairo small business (Nyrow, 2026), plus a policy at a few days of profit a year (Elfolos, 23 November 2026) and the Cairo chamber minimum of 60 EGP a year: about 2,200 EGP a month for a small shop in 2026 money.' },
   marketing: { rate: 0, label: 'Marketing', basis: 'What the player chooses to spend promoting the shop this month, never a share of takings.' },
+  /* v567 - SPOILAGE, COUNTED RATHER THAN ASSUMED. A shop with a shelf knows which units expired, so its write-off is those
+     units at what they cost, not a share of what it bought. The modelled 4% waste line is replaced by the counted one, never
+     added to it: stock lands once as goods sold or once as spoilage, and the cash that bought it left when it was ordered. */
+  spoilageWriteOff: { label: 'Spoilage write-off', basis: 'Stock that expired before it sold, at what it cost the shop.' },
   insuranceBase: { egp2026: 2200, label: 'Insurance and accounting', basis: 'Bookkeeping 1,200-2,500 EGP a month for a Cairo small business (Nyrow, 2026), plus a policy at a few days of profit a year (Elfolos, 23 November 2026): about 2,200 EGP a month for a small shop in 2026 money.', url: 'https://nyrow.com/plans.html' },
   insuranceByBand: [0.55, 0.8, 1, 1.9]
 };
@@ -49,7 +53,7 @@ export function premisesSize(biz) {
 
 /* One function owns the overhead bill: the settlement and the screen both read it, so they cannot disagree.
    takings and goods are the settled month; marketing is what the player chose to spend. */
-export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 0 } = {}) {
+export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 0, spoilage = null } = {}) {
   const rev = Math.max(0, Math.round(Number(takings) || 0));
   const g = Math.max(0, Math.round(Number(goods) || 0));
   const size = premisesSize(biz);
@@ -75,7 +79,8 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
     ['utilities', utilities],
     ['repairs', repairs],
     ['insurance', insurance],
-    ['waste', Math.round(g * OVERHEAD.waste.rate)],
+    /* a shelf shop counts its spoilage; a shop without one keeps the modelled 4% */
+    [spoilage == null ? 'waste' : 'spoilageWriteOff', spoilage == null ? Math.round(g * OVERHEAD.waste.rate) : Math.max(0, Math.round(Number(spoilage) || 0))],
     ['marketing', Math.max(0, Math.round(Number(marketing) || 0))]
   ];
   const lines = rows.map(([id, amount]) => ({ id, label: OVERHEAD[id].label, amount, basis: OVERHEAD[id].basis })).filter(l => l.id !== 'marketing' || l.amount > 0);

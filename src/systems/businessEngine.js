@@ -1385,7 +1385,14 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   normalizeBusiness(S, biz);
   const now = businessMonthIndex(S);
   const staff = ensureStaffArray(S,biz);
-  const wages=staff.reduce((sum,st)=>sum+(Number(st.wageLocal)||0),0)+benefitsCost(biz);
+  /* v568 - THE MANAGER IS PAID ONCE. The roster carries the manager as a staff row, and pl.manager used to add his wage on
+     top of a roster sum that already held it, so the shop paid Hassan Badawy twice: 5,656 of wages with his 940 inside it,
+     then 940 again as the manager line. The roster row is his pay; he is taken out of the wages sum and charged once, as
+     the manager, so the three payroll lines add up to the payroll and the payroll is what leaves the till. */
+  const rosterManagerRow = staff.find(st => String(st.role || '').toLowerCase() === 'manager') || null;
+  const staffWages = staff.reduce((sum,st)=>sum+(rosterManagerRow && st === rosterManagerRow ? 0 : (Number(st.wageLocal)||0)),0);
+  const benefits = benefitsCost(biz);
+  const wages=staffWages+benefits;
   const rent = Number(biz.premises?.monthlyRentLocal) || 0;
   const otherBase = Number(biz.monthlyCost) || 0;
 
@@ -1438,7 +1445,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      coordinator wires it in, fold in ONLY its revenueMult /
      moraleDelta / reinvestment part — adding costDelta on top of
      pl.manager would charge the salary twice. */
-  const managerWage = biz.manager ? Math.max(0, Math.round(Number(biz.manager.wage) || 0)) : 0;
+  const managerWage = rosterManagerRow
+    ? Math.max(0, Math.round(Number(rosterManagerRow.wageLocal) || 0))
+    : (biz.manager ? Math.max(0, Math.round(Number(biz.manager.wage) || 0)) : 0);
 
   const iqEdge = ((S.skills?.financialIq || 45) - 45) * 0.0025;
   /* v2.17: the revenue effect of the deleted score is the repeat rate
@@ -1501,7 +1510,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   let other;
   let overheadLines = null;
   if (cat && cat.cogs != null) {
-    const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs });
+    const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs, spoilage: cat.spoilage });
     overheadLines = oh.lines;
     other = Math.max(0, Math.round(cat.cogs + oh.total));
   } else {
@@ -1515,7 +1524,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
 
   const pl = {
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId,
-    revenue, rent, wages, other, goods: cat && cat.cogs != null ? cat.cogs : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, costs, profit, tax,
+    revenue, rent, wages, other, goods: cat && cat.cogs != null ? cat.cogs : null, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */

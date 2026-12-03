@@ -16,6 +16,7 @@ import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
 import { businessCostLines } from '../systems/businessCostLines.js';
+import { benefitsCost } from '../systems/businessBenefits.js';
 import { businessLevelCap, districtsForCity, HOME_STAFF_CAP } from '../systems/businessPremises.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
@@ -251,15 +252,37 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     const ch = pl && pl.chain ? pl.chain : null;
     const visits = ch ? Math.round(Number(ch.visitsDay) || 0) : null;
     const passed = ch ? Math.round(Number(ch.footfallDay) || 0) : null;
-    const wage = Math.round(Number(pl && pl.wages) || 0);
-    const took = Math.round(Number(pl && pl.revenue) || 0);
-    const cash = v => esc(`${Math.round(Number(v) || 0).toLocaleString('en-US')} ${code(biz.figuresCurrency || S.country)}`);
-    /* the two figures always print, including a zero: a month of no takings beside a month of wages is the comparison
-       that makes the point, and hiding it when one side is zero hides the worst case */
     const rows = [`This shop runs from home with ${num(staff)} on the payroll. A home carries ${HOME_STAFF_CAP}.`];
     if (visits !== null) rows.push(`The door brings ${num(visits)} in a day out of ${num(passed)} who pass.`);
-    rows.push(`Wages ${cash(wage)} against takings ${cash(took)} last month.`);
     rows.push('Sign a lease on Places to trade from a street.');
+    return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
+  })();
+  /* v568 - THE PAYROLL AND WHAT THE MONTH TOOK, on the screen he opens. Three rows, then the comparison. A month from before
+     the item record carries no wage bill of its own, so it says that instead of printing 2,681 of wages the roster no longer
+     produces beside 33,751 of takings. */
+  const payrollNote = (() => {
+    const team = Array.isArray(biz.staff) ? biz.staff : [];
+    if (!team.length) return '';
+    const cash = v => esc(`${Math.round(Number(v) || 0).toLocaleString('en-US')} ${code(biz.figuresCurrency || S.country)}`);
+    const settled = !!(pl && pl.staffWages != null);
+    const mgr = rosterManager(biz);
+    const rosterSum = team.filter(e => e !== mgr).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
+    const w = settled ? Math.round(Number(pl.staffWages) || 0) : rosterSum;
+    const b = settled ? Math.round(Number(pl.benefits) || 0) : Math.round(benefitsCost(biz) || 0);
+    const m = settled ? Math.round(Number(pl.manager) || 0) : (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
+    const took = Math.round(Number(pl && pl.revenue) || 0);
+    const legacy = !!(pl && !Array.isArray(pl.items));
+    const rows = [
+      `Payroll ${cash(w + b + m)} a month.`,
+      `Wages to the roster ${cash(w)}.`,
+      `Benefits ${cash(b)}.`,
+      `Manager ${cash(m)}.`
+    ];
+    /* the two figures always print, including a zero: a month of no takings beside a month of wages is the comparison
+       that makes the point, and hiding it when one side is zero hides the worst case */
+    rows.push(legacy
+      ? `Last month predates the item record, so it carries no wage bill of its own. Takings were ${cash(took)}.`
+      : `Wages charged last month ${cash(w + b + m)} against takings ${cash(took)}.`);
     return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
   })();
   const next = !hasPL
@@ -304,6 +327,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${sectionHead('The business')}
     ${row('People', `${num(staff)}${biz.manager && !rosterManager(biz) ? ' + manager' : ''}`)}
     ${homePayrollNote}
+    ${payrollNote}
     ${row('Branches', num(branches.length))}
     ${row('Run by', (() => { const m = rosterManager(biz); return m ? esc(m.name) : (biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody')); })())}
     ${row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
@@ -359,7 +383,13 @@ function moneyHtml(S, biz, net, pl, hasPL) {
   const country = biz.country || S.country;
   if (!hasPL) return `<div class="bd-empty">No month settled yet</div>
     <button class="bd-cta" data-action="biz-tab" data-area="team">Check the team</button>`;
-  const lines = businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
+  /* v568 - A MONTH FROM BEFORE THE ITEM RECORD SAYS SO. It was settled by the old model, so its wage bill is not the roster's
+     and its goods line does not exist; printing 2,681 of wages as "wages charged last month" beside a 5,426 payroll reads as
+     the payroll changing its mind. The month keeps its takings, costs, tax and what it kept, and says what it is. */
+  const legacy = !Array.isArray(pl.items);
+  const lines = legacy
+    ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
+    : businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
   const profit = Number(pl.profit != null ? pl.profit : net.net) || 0;
   const keep = Number(net.net) || 0;
   const history = (Array.isArray(biz.history) ? biz.history : []).slice(-6).reverse();
@@ -399,7 +429,16 @@ function teamHtml(S, biz, pl) {
      twice: 5,426 of posted wages plus a 1,737 manager figure carried from an old record printed 7,163 over a roster that
      adds up to 5,426. This is the roster at posted wages, a plan; the settled charge is "Wages charged last month" on the
      Money tab. */
-  const wages = staff.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
+  const mgrRow0 = rosterManager(biz);
+  /* v568 - THE TILE IS THE PAYROLL HE ACTUALLY PAYS, three rows under it: the roster's wages, the benefits on them, and the
+     manager, each charged once. The settled month's own figures print when there is one; before that it is the roster at
+     posted wages plus the manager standing on it. */
+  const rosterPay = staff.filter(e => e !== mgrRow0).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
+  const settledPay = !!(pl && pl.staffWages != null);
+  const payWages = settledPay ? Math.round(Number(pl.staffWages) || 0) : rosterPay;
+  const payBenefits = settledPay ? Math.round(Number(pl.benefits) || 0) : Math.round(benefitsCost(biz) || 0);
+  const payManager = settledPay ? Math.round(Number(pl.manager) || 0) : (mgrRow0 ? Math.round(Number(mgrRow0.wageLocal) || 0) : 0);
+  const wages = payWages + payBenefits + payManager;
   const avgSkill = staff.length ? Math.round(staff.reduce((n, e) => n + (Number(e.skill) || 0), 0) / staff.length) : 0;
   const roles = staffRolesForType(biz.typeId) || [];
   const roster = staff.map(e => `<div class="bd-person">
@@ -428,11 +467,15 @@ function teamHtml(S, biz, pl) {
   return `
     <div class="bd-tiles">
       ${tile('People', num(staff.length))}
-      ${tile('Payroll on the roster', money(S, wages, country))}
+      ${tile('Payroll a month', money(S, wages, country))}
       ${tile('Manager', mgrWage === null ? '—' : money(S, mgrWage, country))}
       ${tile('Skill', num(avgSkill))}
     </div>
     ${sectionHead('On the payroll')}
+    ${staff.length ? `${row('Wages to the roster', money(S, payWages, country))}
+    ${row('Benefits on the wages', money(S, payBenefits, country))}
+    ${row('Manager', money(S, payManager, country))}
+    ${row('Payroll a month', money(S, wages, country), 'total')}` : ''}
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
     ${sectionHead('Hire')}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}

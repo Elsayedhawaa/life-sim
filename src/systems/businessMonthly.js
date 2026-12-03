@@ -194,6 +194,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:
      the supply-chain discount (step 9.5) cuts only this line, never a
      decision's cost or a breakdown. */
+  /* v568 - WHAT THE SERVICES HE RUNS COST THIS MONTH, AS ITS OWN LINE. The decisions' monthly cost (a delivery service, a
+     wholesale run, the spoilage measures' saving) landed inside "other" with no name, so the cost rows did not add up to the
+     costs line: 651 of a 17,171 month had no row on the screen. It is named here so every pound of the month has one. */
+  pl.decisionCost = Math.round(Number(effPre && effPre.costDelta) || 0);
   const otherBase = Number(pl.other) || 0;
 
   /* v2.15 W4 — world events move business revenue: the one multiplier

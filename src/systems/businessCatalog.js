@@ -166,7 +166,13 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     /* v566 - THE SHELF. A door-chain shop used to rebuild this ledger with stock 0 every month, so its coffee could
        never be ordered, could never spoil and could never run out. The shelf he buys is stored on the business and read
        here; the settle then sells what is on it, spoils a share of what it did not sell, and stops at the empty shelf. */
-    stock: Math.max(0, Number((biz.shelf || {})[i2.id]) || 0), stockValue: 0, pending: null, wip: null, history: []
+    /* v567 - THE GOODS SOLD ARE CHARGED. The shelf was written with stockValue 0, and the settle prices what it sells at
+       stockValue / stock, so every month sold its coffee with goods at zero: 1,686 units went out and COSTS carried none
+       of what they cost. The shelf now carries its value at the item's own unit cost, so the month is charged for the
+       goods it sold. */
+    stock: Math.max(0, Number((biz.shelf || {})[i2.id]) || 0),
+    stockValue: Math.round(Math.max(0, Number((biz.shelf || {})[i2.id]) || 0) * Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * 100) / 100) * 100) / 100,
+    pending: null, wip: null, history: []
   }));
   const ledger = { version: 1, lastMonth: null, lastResult: null, items };
   const weightSum = items.reduce((a, x) => a + x.weight, 0) || 1;
@@ -215,6 +221,9 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
       priceMult: itemPriceMult(biz, r.id), bound: r.bound || 'people' };
   });
   const revenueExact = outItems.reduce((a, x) => a + x.revenue, 0);
+  /* v567 - WHAT THE SHELF LOST, IN MONEY. The settle counts the units that expired; this is those units at their own unit
+     cost, so the month carries the loss as its own line. */
+  const spoilageExact = outItems.reduce((a, x) => a + (Number(x.expired) || 0) * (Number(x.unitCost) || 0), 0);
   const cogsExact = outItems.reduce((a, x) => a + x.cogs, 0);
   const cogsDefault = c.items.reduce((a, i2) => a + i2.baselineUnitsPerMonth * demandIndex * lp(i2.unitCostUsd2026), 0);
   const best = outItems.reduce((b2, it) => (!b2 || it.revenue > b2.revenue ? it : b2), null);
@@ -233,7 +242,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     shelfAfter[r.id] = Math.max(0, Math.round((stockBefore[r.id] || 0) - (Number(r.units) || 0) - (Number(r.expired) || 0) + (Number(r.received) || 0)));
   }
   return { shelfAfter, shelfRate: hasShelf ? shelfSpoilageRate(biz.typeId) : 0,
-    revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
+    revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), spoilage: hasShelf ? Math.round(spoilageExact) : null, cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
     items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
     chain: { ...chain, wantedUnits, unitsMonth: soldUnits, serviceUnits: servedUnits, lostUnits: Math.round(lostUnits), limit: settledLimit, frontage } };
 }
