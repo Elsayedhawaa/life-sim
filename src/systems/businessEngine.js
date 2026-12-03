@@ -836,6 +836,25 @@ export function migrateBusinesses(S) {
     if (bp && !biz.catalog) { const q = ventureLocalPricingIn(S, bp, country); biz.monthlyCost = Math.max(otherCostsFloor(Math.round(Number(biz.monthlyRev) || 0)), q.costLocal); }
     for (const e of biz.staff || []) e.wageLocal = roleWageLocal(S, e.role, country, biz);
   }
+  /* v581 - NO BUSINESS TRADES FROM A HOME OR A GARAGE. A home address is not licensed commercial premises, so a business found
+     on one is moved onto the median street of its own city at that street's rent. Nothing is taken from the player's cash:
+     the rent runs from the next month, and the move is written in the log so it is not a silent change to his books. */
+  for (const biz of S.career.businesses) {
+    if (!biz || biz.dead) continue;
+    if (!biz.premises || String(biz.premises.kind || 'home') !== 'home') continue;
+    const cityHere = biz.city || S.city;
+    const book = biz.figuresCurrency || biz.country || S.country;
+    const unit = ((() => { try { return listCommercialPremises(S, cityHere, biz.country || S.country, book, biz) || []; } catch (e) { return []; } })()).filter(u => u.kind === 'rented')[0] || null;
+    if (!unit) continue;
+    biz.premises = {
+      district: unit.district || null, districtFromUnit: !!unit.district, kind: 'rented', unitId: unit.unitId, label: unit.label,
+      monthlyRentLocal: unit.monthlyRentLocal, conditionPct: unit.conditionPct, valueLocal: unit.valueLocal,
+      rentedYear: Number(biz.premises.rentedYear) || Number(biz.foundedYear) || S.year,
+      rentedMonth: Number(biz.premises.rentedMonth) || Number(biz.foundedMonth) || S.month,
+      lastDecayYear: S.year, leaseMonthsLeft: 12, lastReviewYear: null, lastReviewMonth: null, pendingReview: null
+    };
+    recordJournal(S, `${biz.name} moved off a home address into ${unit.label}${unit.district ? `, ${unit.district}` : ''}, ${formatMoney(unit.monthlyRentLocal, book)} a month, charged from the next month.`, 'business');
+  }
   /* v557 - A ROW WHOSE PARENT IS GONE STILL OPENS. Two of his businesses point at a parent that was deleted, so a tap on
      the row asked for a business that is not there and the app fell back to the list. The pointer is repaired on load:
      the branch keeps its own record and the dead parent id is kept beside it for the record. */
@@ -1080,7 +1099,13 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      commits, and refused here in plain words when the cash does not cover both. */
   /* The rota it takes to run at that door, hired at the opening: one month's wage each is what onboarding costs, so a
      coffee roastery does not open with an empty payroll and a service limit on its first month. */
-  const launchRoles = !preview && opts.unitId ? [...new Set(staffRolesForType(bp.id) || [])].filter(r => r && r !== 'manager') : [];
+  /* v581 - THERE IS NO HOME OR GARAGE LAUNCH. Every business opens on commercial premises. When the card names no unit, the
+     business opens in the smallest unit of its own trade on its city's MEDIAN street, and that rent is part of the bill he
+     agrees to, printed on the card like the first stock and the onboarding wages. */
+  const defaultUnit = (!preview && !opts.unitId)
+    ? ((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented')[0] || null)
+    : null;
+  const launchRoles = !preview && (opts.unitId || defaultUnit) ? [...new Set(staffRolesForType(bp.id) || [])].filter(r => r && r !== 'manager') : [];
   /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
      with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
      The shelf it opens with is six weeks of what this rota can actually hand over. */
@@ -1089,7 +1114,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: rotaUnits });
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
-  const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || 0));
+  const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || (defaultUnit ? defaultUnit.monthlyRentLocal : 0)));
   const staffUpfront = launchRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, S.country, { typeId: bp.id, country: S.country, figuresCurrency: S.country })) || 0), 0);
   const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
   if (!preview && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
@@ -1174,6 +1199,18 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     if (rent > 0) walletMove(S, -rent, `First month's rent, ${biz.premises.label} for ${name}`, 'business');
     for (const role of launchRoles) hireBusinessEmployee(S, biz, role, null);
     recordJournal(S, `${biz.name} opened in ${biz.premises.label}${biz.premises.district ? `, ${biz.premises.district}` : ''}${rent > 0 ? `, ${formatMoney(rent, S.country)} a month` : ''}.`, 'business');
+  }
+  /* v581 - the unit it opens in when the card named none: the median street of its own city, at that street's rent */
+  if (!preview && !opts.unitId && defaultUnit) {
+    biz.premises = {
+      district: defaultUnit.district || null, districtFromUnit: !!defaultUnit.district, kind: 'rented', unitId: defaultUnit.unitId,
+      label: defaultUnit.label, monthlyRentLocal: defaultUnit.monthlyRentLocal, conditionPct: defaultUnit.conditionPct,
+      valueLocal: defaultUnit.valueLocal, rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
+      lastReviewYear: null, lastReviewMonth: null, pendingReview: null
+    };
+    if (rentUpfront > 0) walletMove(S, -rentUpfront, `First month's rent, ${defaultUnit.label} for ${name}`, 'business');
+    for (const role of launchRoles) hireBusinessEmployee(S, biz, role, null);
+    recordJournal(S, `${name} opened in ${defaultUnit.label}${defaultUnit.district ? `, ${defaultUnit.district}` : ''}, ${formatMoney(defaultUnit.monthlyRentLocal, S.country)} a month.`, 'business');
   }
   /* v572 - the first stock, bought and paid for, so the shop can trade in its first month instead of opening empty */
   if (!preview && stockCost > 0 && stockPlan.units > 0) {

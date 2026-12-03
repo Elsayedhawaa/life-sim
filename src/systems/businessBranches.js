@@ -227,12 +227,6 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   if (parent.isBranch) {
     return { ok: false, msg: 'A branch cannot have its own branch. Open a new branch from the parent business, not from a branch.' };
   }
-  /* v579 - A CHAIN DOES NOT RUN OUT OF A HOUSE. A home address is not licensed commercial premises, so a branch opens off a
-     commercial address and not off a kitchen. The flagship signs a lease first, and branching opens with it. Branches that
-     already exist are untouched: this gates a NEW branch, never an old one. The line says what is missing and nothing else. */
-  if (parent.premises && String(parent.premises.kind || 'home') === 'home') {
-    return { ok: false, needsCommercialAddress: true, msg: `${parent.name} trades from a home address. A branch opens off commercial premises: sign a lease for ${parent.name} and the branch control opens.` };
-  }
   const countryId = parent.country || S.country;
   const knownCities = getCountry(countryId).cities || [];
   if (!cityId || !knownCities.includes(cityId)) {
@@ -360,10 +354,14 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   if (unit) {
     const rented = rentBusinessPremises(S, branch, unit.unitId);
     if (!rented.ok) {
-      /* Rent failed after setup was paid (should not happen — the
-         cash was checked up front). Say so plainly; the branch
-         stays run-from-home rather than vanishing. */
-      recordJournal(S, `The ${cityId} ${type.label.toLowerCase()} of ${parent.name} could not take a ${unit.label.toLowerCase()} (${rented.msg}). It runs from home for now, at lower revenue.`, 'business');
+      /* v581 - A BRANCH THAT CANNOT RENT DOES NOT FALL BACK TO A HOUSE. There is no home launch any more, so the branch is
+         undone and the setup money comes back rather than leaving a shop trading from a kitchen nobody licensed. */
+      const refund = Math.round(Number(costing.setupCost) || 0);
+      branch.dead = true;
+      const at = (S.career.businesses || []).indexOf(branch);
+      if (at >= 0) S.career.businesses.splice(at, 1);
+      if (refund > 0) walletMove(S, refund, `Setup refunded, ${cityId} ${type.label.toLowerCase()} of ${parent.name}: no premises`, 'business');
+      return { ok: false, msg: `The ${cityId} ${type.label.toLowerCase()} needs a ${unit.label.toLowerCase()} and the rent could not be taken: ${rented.msg} The setup money was returned.` };
     }
   }
   /* Staff moved from the parent, if asked: removed from the parent's
@@ -499,12 +497,7 @@ export function renderBranchesHtml(S, biz) {
      through to openBranchOfType (wiring point for the coordinator).
      A franchise outlet costs you only the first month's rent — the
      franchisee funds the fit-out. */
-  /* v579 - THE BRANCH BUTTONS ARE NOT OFFERED FROM A HOUSE. The engine refuses the branch (openBranchOfType); this is the
-     same rule on the screen, said once, naming what is missing and nothing else. */
-  const homeParent = !!(parent.premises && String(parent.premises.kind || 'home') === 'home');
-  const openBtns = homeParent
-    ? `<div class="muted" style="font-size:12px;">A branch opens off commercial premises. ${escHtml(parent.name)} trades from a home address: sign a lease for it and the branch buttons appear here.</div>`
-    : knownCities.map(c => {
+  const openBtns = knownCities.map(c => {
     if (hasBranchInCity(S, c)) {
       return `<div class="muted" style="font-size:12px;margin-top:4px;">${escHtml(c)}, you already have a branch there (one branch per city).</div>`;
     }

@@ -21,13 +21,6 @@ export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no
    same street would. Design decision: a home business must still trade (a business that earns nothing until it
    rents a shop is the zero-capacity trap), but it must be visibly worse than premises so moving is worth it. */
 export const HOME_FRONTAGE = { share: 0.3, basis: 'ASSUMPTION: a home-run business with no shopfront sees 30% of the people a shopfront on the same street sees.' };
-/* v579 - A HOUSE DOOR DOES NOT CONVERT LIKE A SHOPFRONT. The home handicap was footfall only, so a home business with enough
-   marketing and reputation reached the shopfront's own ceiling of 30 in 100 and took a shopfront's money through a kitchen
-   door. A house has no window, no sign and no counter: people knock because they know you, not because they walked past.
-   The ceiling for a home is 12 in 100, below the 15 in 100 a street frontage starts at and well below the 30 it can reach.
-   ASSUMPTION, unsourced, stated as one: the number is a design floor chosen so a home business still trades and a shopfront
-   is plainly the better door. */
-export const HOME_CONVERSION = { max: 0.12, basis: 'ASSUMPTION: a house door takes at most 12 in 100 of the people who pass it, against a shopfront that starts at 15 and can reach 30.' };
 export const DAYS_PER_MONTH = 30.4;
 /* v557 - WHAT AN ITEM COSTS IN LABOUR. At 4.6 minutes a person served 328 items a day, so four staff ran a 600,000 EGP
    month and wages came to 4 percent of takings, which no cafe does. Serving one item is the order, the make, the carry
@@ -104,7 +97,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      through the same door; they do not print takings. The demand multiplier moves the conversion, and it stops at the
      top of the range a shopfront really converts at, so no pile of promises can sell more people than walk past. */
   const want = Math.max(0, CONVERSION.base * priceFit * qualityFit * stockFit * Math.max(0, Number(demandMult) || 1) * (1 + Math.max(0, Number(conversionShare) || 0)));
-  const convMax = frontage ? CONVERSION.max : Math.min(CONVERSION.max, HOME_CONVERSION.max);
+  const convMax = CONVERSION.max;
   const conversion = Math.max(0, Math.min(convMax, want));
   const visitsDay = footfallDay * conversion * Math.min(1, Math.max(0, Number(rampShare) || 1));
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
