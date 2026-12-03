@@ -151,7 +151,13 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   const footfallDay = visitsDay / Math.max(0.02, conversion);
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   const unitsMonth = visitsDay * ticket * DAYS_PER_MONTH;
-  return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit,
+  /* v560 - THE ROTA THE TRADE ASKS FOR, NOT A NUMBER THE GAME DECIDED. What one person can hand over in a month comes from
+     the same 12 minutes an item the service cap already uses (order, make, carry, clean), and the rota is the month's items
+     divided by it. A shop serving three hundred people a day does not run on three people, and this is the figure that says
+     so: customers a day, times items a visit, times the days in the month, divided by what one pair of hands can do. */
+  const itemsPerPersonMonth = Math.max(1, SERVICE.minutesPerMonth / SERVICE.minutesPerPoint);
+  const rotaNeeded = Math.max(0, Math.ceil(unitsMonth / itemsPerPersonMonth));
+  return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, rotaNeeded, itemsPerPersonMonth: Math.round(itemsPerPersonMonth), priceFit, qualityFit, stockFit,
     demandMult: Math.round((Number(demandMult) || 1) * 1000) / 1000,
     footfallShare: Math.round((Number(footfallShare) || 0) * 1000) / 1000,
     ticketShare: Math.round((Number(ticketShare) || 0) * 1000) / 1000,
