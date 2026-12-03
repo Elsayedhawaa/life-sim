@@ -6,7 +6,12 @@ import{hireBusinessEmployee}from'../src/systems/businessStaff.js';
 import{settleHouseholdMonth}from'../src/systems/economyEngine.js';
 /* Bigger premises need a bigger crew: the same crew covers a site at the sector's operating size but not one two sizes up. A company saved before this rule (no crewScaled flag) keeps the old behaviour. */
 function run(scaled){const p=COMPANY_SECTORS.farming;const s=createNewLifeState({country:'usa',seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e10;
-const b=createBusiness(s,'enterprise_farming','F',{mode:'full_time'}).biz;b.premises={kind:'rented',unitId:'comm_shop',label:'Small shop',monthlyRentLocal:5000,conditionPct:90,leaseMonthsLeft:12};assert.ok(companyAction(s,b,'niche',0).ok);if(!scaled)delete b.enterprise.crewScaled;b.enterprise.progress=100;b.enterprise.stage='ready';
+const b=createBusiness(s,'enterprise_farming','F',{mode:'full_time'}).biz;
+/* v581: a new company opens in a rented unit that comes with its own roster of six, and this test is about three
+   production staff against a premises two sizes above operating size, so the roster is cleared to leave exactly those
+   three. A home office, which started empty, no longer exists. */
+b.staff=[];
+b.premises={kind:'rented',unitId:'comm_shop',label:'Small shop',monthlyRentLocal:5000,conditionPct:90,leaseMonthsLeft:12};assert.ok(companyAction(s,b,'niche',0).ok);if(!scaled)delete b.enterprise.crewScaled;b.enterprise.progress=100;b.enterprise.stage='ready';
 for(const r of p.production)assert.ok(hireBusinessEmployee(s,b,r).ok);assert.ok(companyAction(s,b,'premises').ok);s.month=2;assert.ok(companyAction(s,b,'premises').ok);assert.ok(companyAction(s,b,'open').ok);
 for(let m=0;m<3;m++){s.month=m+3;settleHouseholdMonth(s);}return b.enterprise.lastTeam;}
 const fresh=run(true),old=run(false);

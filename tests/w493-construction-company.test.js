@@ -37,11 +37,13 @@ function constructionCompany(S, name = 'Hawaa Contracting') {
 
 const S = fresh();
 const b = constructionCompany(S);
-assert.equal(siteBase(b).crews, 0, 'a home office runs no crew on site');
-/* v498: space limits how many crews can be ON SITE at once, never whether a crew can exist. A home-office company is
-   told it cannot put a crew on a site, not that it cannot have one. */
-assert.notEqual((crewFormBlocker(S, b) || {}).code, 'base', 'forming a crew is no longer refused for want of a base');
-assert.equal(siteCapacityBlocker(S, b).code, 'capacity', 'the site refusal names the base');
+/* v581 removed the home office. A new company opens in the smallest rented unit of its own trade, which for a builder
+   is the trade workshop, and that unit runs one crew on site. This block used to assert that a home office ran none. */
+assert.equal(siteBase(b).label, 'Trade workshop', 'a new construction company opens in a rented trade workshop');
+assert.equal(siteBase(b).crews, 1, 'the trade workshop it opens in runs one crew on site');
+/* v498: space limits how many crews can be ON SITE at once, never whether a crew can exist. */
+assert.notEqual((crewFormBlocker(S, b) || {}).code, 'base', 'forming a crew is never refused for want of a base');
+assert.equal(siteCapacityBlocker(S, b), null, 'the workshop can put its one crew on site');
 
 /* The company account is its own book: money only crosses when the player moves it. */
 const cashBefore = S.money.cash;
@@ -50,8 +52,9 @@ assert.equal(S.money.cash, cashBefore - 30e6, 'the player paid for the deposit')
 assert.equal(accountBalance(b), 30e6, 'the company holds it');
 
 /* The base is rented through the company's premises, and it is what limits crews. */
-assert.ok(companyAction(S, b, 'premises', '').ok, 'moved into the trade workshop');
-assert.equal(siteBase(b).crews, 1, 'a trade workshop holds one crew');
+/* the company already opened in the workshop, so this takes the next size up, which holds two crews */
+assert.ok(companyAction(S, b, 'premises', '').ok, 'took the next size of base');
+assert.equal(siteBase(b).crews, 2, 'the next size up holds two crews');
 assert.ok(siteBase(b).rent > 0, 'the base costs rent every month');
 
 /* Gear: a crew needs tools and a machine, and it is paid from the company account. */
@@ -64,7 +67,9 @@ assert.equal(gearCoverage(b).crews, 1, 'one crew is covered by gear');
 /* Staff: engineers, workers and a supervisor on the company payroll. */
 const beforeHire = accountBalance(b);
 for (const role of ['architect', 'technician', 'worker', 'worker', 'worker']) assert.ok(hireSiteStaff(S, b, role).ok, role);
-assert.equal(b.staff.length, 5);
+/* v581: the rented unit comes with its own roster of six, so the five hires sit on top of it. A home office, which
+   started empty, no longer exists. */
+assert.equal(b.staff.length, 11, 'the workshop roster and the five hires');
 assert.ok(accountBalance(b) < beforeHire, 'onboarding came out of the company account');
 assert.equal(crewFormBlocker(S, b), null, 'a base, people and gear make a crew possible');
 const crew = formCrew(S, b).crew;
@@ -99,8 +104,14 @@ assert.equal(second.ok, false);
 assert.match(second.msg, /on site at a time|no free crew/, 'the refusal says the workshop runs one crew at a time and it is already on a site');
 
 /* Run the build: each month the instalment is banked in the company account and materials leave it. */
+/* THE CLOCK RUNS. This loop used to call advancePropertyDevelopment without moving the calendar, so every pass was the
+   same month: the supplier's delivery roll answered "late" in that month every time and the build never took an
+   instalment. A build is 6 + floors months (11 here, and 11 on his own El Rehab Court), so the loop moves the month the
+   way the game does and the guard is the horizon, not the duration. */
 let guard = 0;
-while (!project.done && guard < 40) { advancePropertyDevelopment(S); guard++; }
+while (!project.done && guard < 40) { S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } advancePropertyDevelopment(S); guard++; }
+assert.equal(project.totalMonths, 11, 'a five-floor build is 6 + 5 months');
+assert.ok(guard <= 11, `the build takes its stated months, not the horizon (took ${guard})`);
 assert.ok(project.done, 'the company finishes the build');
 assert.equal(S.propertyDev.units.length, project.unitsPlanned, 'the units hand over');
 assert.ok(accountBalance(b) > 0, 'the company account kept its margin');
@@ -163,7 +174,8 @@ assert.equal(supplierFor('bulk').priceIndex < 1, true);
 /* ---- the company as a business, not a settings page ---- */
 
 /* Named people carry a history: who they worked with and what happened to them. */
-const engineer = b.staff.find(e => e.role === 'technician') || b.staff[0];
+/* the workshop's roster comes before the hires, so take the last technician, which is one of the five hired here */
+const engineer = b.staff.filter(e => e.role === 'technician').pop() || b.staff[0];
 assert.ok(Array.isArray(engineer.history) && engineer.history.length, 'a worker carries their own history');
 assert.match(engineer.history.map(h => h.text).join(' '), /Crew|Hired/, 'the history says what they did');
 
@@ -184,16 +196,25 @@ assert.doesNotMatch(bigReq.line, /reputation/i, 'the requirement is crews and ge
 /* Bidding needs a free crew and can be won or lost; a won job puts a crew on it and pays into the account. */
 const freeCrew = b.construction.crews.find(c => !c.projectId);
 assert.ok(freeCrew, 'the crew came off the last build');
-const odds = bidOdds(S, b, board[0], 0);
+/* THE BOARD IS DEALT FOR THE MONTH. The build above moved the calendar eleven months, so this deals the current board,
+   and because a bid is a roll rather than a certainty it keeps bidding across the months a real player would, pricing
+   10% under first because that is where the odds are best. The horizon is six months; a company that cannot win inside
+   six months of bidding is the thing this test would want to know about. */
+rollTenders(S, b);
+const odds = bidOdds(S, b, (b.construction.tenders || []).filter(t => !t.taken)[0], 0);
 assert.ok(odds.chance > 0 && odds.chance <= 0.9, 'a bid has a real chance');
 let won = null;
-for (const t of board) {
-  for (const d of [0, 0.05, 0.1]) {
-    const bid = bidTender(S, b, t.id, d);
-    if (bid.ok && bid.won) { won = bid.job; break; }
-    if (bid.ok) break; /* a lost bid on this tender closes it for the month */
+for (let attempt = 0; attempt < 6 && !won; attempt++) {
+  rollTenders(S, b);
+  for (const t of (b.construction.tenders || []).filter(t => !t.taken)) {
+    for (const d of [0.1, 0.05, 0]) {
+      const bid = bidTender(S, b, t.id, d);
+      if (bid.ok && bid.won) { won = bid.job; break; }
+      if (bid.ok) break; /* a lost bid on this tender closes it for the month */
+    }
+    if (won) break;
   }
-  if (won) break;
+  if (!won) { S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } }
 }
 assert.ok(won, 'a bid wins at some price with a free crew');
 assert.equal(freeCrew.projectId, won.id, 'the crew is on the won job');
@@ -272,6 +293,9 @@ assert.notEqual(companyHealth(S, b).word, 'growing', 'and never calls a short co
 
 /* ---- a top-up pays the arrears down, clears the card, and cannot be paid twice ---- */
 {
+  /* this section is about the arrears ladder, so the site is cleared first: a job on site asks for its own materials on
+     a card of its own, which would make a second press look like the same debt paid twice */
+  b.construction.jobs = [];
   const t = b.construction.treasury;
   t.balance = 0;
   t.arrears = 3500;
@@ -286,7 +310,10 @@ assert.notEqual(companyHealth(S, b).word, 'growing', 'and never calls a short co
   assert.equal(t.arrears, 0, 'the arrears are paid down');
   assert.equal(t.balance, 0, 'the money went to the people it was owed to, not into the account');
   assert.equal(Number(S.money.cash), cashBefore - 3500, 'the player paid exactly the debt, not more');
-  assert.ok(!nextActions(S, b).some(x => x.code === 'topup'), 'the card is gone once the money covers it');
+  /* the arrears card is gone. A job on site still asks for its own materials on a card of its own, which is a different
+     debt and says what it is for, so this reads the arrears card by its amount rather than the code alone. */
+  assert.equal(companyShortfall(S, b).owed, 0, 'nothing is owed once the debt is paid');
+  assert.ok(!nextActions(S, b).some(x => x.code === 'topup' && x.amount === 3500), 'the arrears card is gone once the money covers it');
   assert.notEqual(companyHealth(S, b).word, 'crisis', 'and the health word recovers with it');
 
   /* a second press cannot pay the same debt twice */
