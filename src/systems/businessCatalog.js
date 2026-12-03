@@ -39,6 +39,34 @@ export function hasCatalog(typeId) { return !!getVentureCatalog(typeId); }
    card says it is an estimate. No new number is invented here. */
 export const SHELF_SPOILAGE_FOOD = 0.15;
 export function shelfSpoilageRate(typeId) { return usesFoodDrinkLevel(typeId) ? SHELF_SPOILAGE_FOOD : 0; }
+/* v567 - OPENING STOCK, ONCE. Every shop that predates the shelf opens with nothing on it, so the first month after
+   the shelf ships would sell nothing and read stock as its limiter: a coffee business dead on load, with no warning
+   before he arrived. The first month a shop is seen with no shelf at all, it is given one month of its own recent trade
+   on every line it sells, as opening stock: given, not charged, because he never ordered it and it is the game that
+   changed the rules under him. The journal says so once. */
+export function seedShelfIfNeeded(S, biz) {
+  if (!biz || biz.shelfSeeded) return false;
+  if (biz.shelf && Object.keys(biz.shelf).length) { biz.shelfSeeded = true; return false; }
+  const vc = getVentureCatalog(catalogVentureId(biz.typeId));
+  if (!vc || !Array.isArray(vc.items) || !vc.items.length) return false;
+  const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items : [];
+  const shelf = {};
+  let total = 0;
+  for (const line of vc.items) {
+    const sold = last.find(x => x.id === line.id);
+    const monthUnits = Math.max(Number(line.baselineUnitsPerMonth) || 0, Number(sold && sold.units) || 0);
+    /* a month of trade, plus what spoils before it sells, so the opening month is not short on day one */
+    const keep = Math.max(0.01, 1 - shelfSpoilageRate(biz.typeId));
+    const units = Math.ceil((monthUnits * 1.5) / keep);
+    if (units > 0) { shelf[line.id] = units; total += units; }
+  }
+  if (!total) return false;
+  biz.shelf = shelf;
+  biz.shelfSeeded = true;
+  recordJournal(S, `${biz.name}: opening stock arrived, ${total} units across ${Object.keys(shelf).length} lines, about six weeks of its own trade. Nothing was charged. Stock is bought from the Products tab from now on.`, 'business');
+  return true;
+}
+
 /* Buy days of cover for one line, at that line's own unit cost, and say what it costs before it is committed. The shop
    pays from the household cash it already pays wages from; nothing here is free. */
 export function shelfOrderQuote(S, biz, itemId, days) {
@@ -47,7 +75,9 @@ export function shelfOrderQuote(S, biz, itemId, days) {
   if (!line) return { ok: false, msg: 'No such line on this menu.' };
   const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items.find(x => x.id === itemId) : null;
   const perDay = last && Number(last.units) > 0 ? Number(last.units) / 30.4 : Number(line.baselineUnitsPerMonth || 0) / 30.4;
-  const units = Math.max(1, Math.ceil(perDay * Math.max(1, Number(days) || 1)));
+  /* cover means cover: a share of what he buys spoils before it sells, so the order carries that much more */
+  const keep = Math.max(0.01, 1 - shelfSpoilageRate(biz.typeId));
+  const units = Math.max(1, Math.ceil((perDay * Math.max(1, Number(days) || 1)) / keep));
   const unitCost = localPrice0(S, line.unitCostUsd2026, biz.typeId);
   const cost = Math.round(units * unitCost);
   const onShelf = Math.max(0, Number((biz.shelf || {})[itemId]) || 0);
@@ -270,7 +300,7 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const orderBtns = (opts.readOnly === true) ? '' : [7, 30].map(d => {
       const q = shelfOrderQuote(S, biz, i.id, d);
       if (!q.ok) return '';
-      return `<button class="btn btn-sm" data-action="catalog-shelf-order" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-days="${d}">Order ${d} days · ${num2(q.cost)} for ${q.units}</button>`;
+      return `<button class="btn btn-sm" data-action="catalog-shelf-order" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-days="${d}">Order ${d} days of ${esc(String(i.label).toLowerCase())} · ${num2(q.cost)} for ${q.units}</button>`;
     }).join('');
     const best = last && last.bestSellerId === i.id;
     const priceStr = price.toFixed(2);
