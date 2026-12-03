@@ -5,6 +5,7 @@
    neighbourhood shop serves a believable number of people and stated as such here,
    never on a player screen. */
 import { DISTRICT_CENSUS, GROWTH } from '../data/supermarketDemand.js';
+import { cityForDistrict } from '../data/propertyMarket.js';
 
 export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 1 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
 export const CONVERSION = { base: 0.023, pricePower: 2, basis: 'ASSUMPTION: 2 in 100 of the people who pass come in, before price and quality move it. The old 10 in 100 made a three-person counter serve 320 drinks a day and left wages at 8 percent of takings, which no cafe does.' };
@@ -18,12 +19,36 @@ export const DAYS_PER_MONTH = 30.4;
 export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 4.6, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one unit of work costs 4.6 minutes.' };
 
 /* Who walks past. District population from the CAPMAS census, grown to the year. */
+/* v554 — A SHOPFRONT WITH NO NAMED DISTRICT TRADES AS AN AVERAGE LOCATION IN ITS OWN CITY. It used to fall back to the
+   home figure of 60,000, so every rented unit in the game earned what a kitchen table earns: a 70 m² shop took 45,016
+   against 54,000 of rent, wages and bills and no staff plan could save it. The fallback is now the median population of
+   the city's own census districts, so a shop on a street in Alexandria trades like the middle of Alexandria. Home keeps
+   its 60,000 and its three in ten. */
+export function cityMedianDistrictPop(city, country = 'egy') {
+  const pops = Object.keys(DISTRICT_CENSUS)
+    .filter((d) => !city || cityForDistrict(d, country) === city)
+    .map((d) => Number(DISTRICT_CENSUS[d]?.pop) || 0)
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+  if (!pops.length) return 0;
+  const mid = pops.length >> 1;
+  return pops.length % 2 ? pops[mid] : Math.round((pops[mid - 1] + pops[mid]) / 2);
+}
+
 export function chainPopulation(S, b) {
   const district = b?.premises?.district || null;
   const row = district ? DISTRICT_CENSUS[district] : null;
   if (row) {
     const growth = Math.pow(1 + GROWTH.perYear, (Number(S.year) + .5) - (row.baseYear || GROWTH.censusYear));
     return { pop: row.pop * growth, district, sourced: true };
+  }
+  const shopfront = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
+  if (shopfront) {
+    const median = cityMedianDistrictPop(b.city || b.premises?.city || null, b.country || 'egy');
+    if (median > 0) {
+      const growth = Math.pow(1 + GROWTH.perYear, (Number(S.year) + .5) - GROWTH.censusYear);
+      return { pop: median * growth, district: null, sourced: true, basis: 'median district of the city' };
+    }
   }
   return { pop: HOME_POP.pop, district: null, sourced: false };
 }

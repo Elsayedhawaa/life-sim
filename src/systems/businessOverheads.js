@@ -16,13 +16,23 @@ import { getCountry } from '../data/countries.js';
 export const OVERHEAD = {
   cardFees: { rate: 0.02, label: 'Card machine', basis: 'ASSUMPTION: 2% of takings, what a card acquirer keeps on a small merchant.' },
   waste: { rate: 0.04, label: 'Waste and spoilage', basis: 'ASSUMPTION: 4% of the goods bought, what does not sell before it turns.' },
-  utilitiesPerSqmHour: { rate: 0.42, label: 'Power, water and gas', basis: 'ASSUMPTION: 0.42 EGP of 2026 money per square metre per open hour, for lights, coffee machines, refrigeration and water.' },
+  /* v554 — THE POWER BILL IS PRICED AT THE PUBLISHED TARIFF, not at a money figure per square metre. The intensity is
+     the assumption (0.153 kWh per square metre per open hour: lights, refrigeration, a coffee machine and air
+     conditioning); the price of a kWh is not. 0.153 x 2.74 is the 0.42 the old line charged, so no amount moved, but
+     the number now rests on a tariff anyone can check. */
+  utilitiesPerSqmHour: { rate: 0.153, label: 'Power, water and gas', basis: 'ASSUMPTION: 0.153 kWh per square metre per open hour, for lights, coffee machines, refrigeration and air conditioning, priced at the published commercial tariff.' },
+  commercialTariffPerKwh: { rate: 2.74, label: 'Power, water and gas', basis: 'Egypt commercial electricity tariff, 601-1,000 kW bracket and other commercial subscribers: 2.74 EGP a kWh (April 2026).', url: 'https://see.news/egypt-increases-electricity-prices-for-commercial-sector-between-20-to-90' },
   repairsShareOfPremises: { rate: 0.30, label: 'Repairs and upkeep', basis: 'ASSUMPTION: repairs run at 30% of what the premises cost a month while it is in good condition, and more as it wears.' },
   utilities: { label: 'Power, water and gas', basis: 'ASSUMPTION: 0.42 EGP of 2026 money per square metre per open hour, for lights, coffee machines, refrigeration and water.' },
   repairs: { label: 'Repairs and upkeep', basis: 'ASSUMPTION: repairs run at 30% of what the premises cost a month while it is in good condition, and more as it wears.' },
-  insurance: { label: 'Insurance and accounting', basis: 'ASSUMPTION: a fixed monthly bill of 0.22 of the country mid monthly salary for a small shop, stepping with the size of the business.' },
+  /* v554 — INSURANCE AND ACCOUNTING WAS THE BILL THAT WAS WRONG. It charged 0.22 of the country's mid monthly salary,
+     which on an Egyptian shop came to 8,360 EGP a month against 45,000 of takings. Bookkeeping for a Cairo small
+     business is published at 1,200-2,500 EGP a month, and a small shop's policy runs at a few days' profit a year with a
+     chamber minimum of 60 EGP a year, so the honest bill is about 2,200 for a small shop, not 8,360. */
+  insurance: { label: 'Insurance and accounting', basis: 'Bookkeeping 1,200-2,500 EGP a month for a Cairo small business (Nyrow, 2026), plus a policy at a few days of profit a year (Elfolos, 23 November 2026) and the Cairo chamber minimum of 60 EGP a year: about 2,200 EGP a month for a small shop in 2026 money.' },
   marketing: { rate: 0, label: 'Marketing', basis: 'What the player chooses to spend promoting the shop this month, never a share of takings.' },
-  insuranceBase: { rate: 0.22, label: 'Insurance and accounting', basis: 'ASSUMPTION: a fixed monthly bill of 0.22 of the country mid monthly salary for a small shop, stepping with the size of the business.' }
+  insuranceBase: { egp2026: 2200, label: 'Insurance and accounting', basis: 'Bookkeeping 1,200-2,500 EGP a month for a Cairo small business (Nyrow, 2026), plus a policy at a few days of profit a year (Elfolos, 23 November 2026): about 2,200 EGP a month for a small shop in 2026 money.', url: 'https://nyrow.com/plans.html' },
+  insuranceByBand: [0.55, 0.8, 1, 1.9]
 };
 
 /* Premises as a size and a condition. A venture carries the label of its premises and the rent it pays; the size
@@ -54,12 +64,12 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
       return mid > 0 ? Math.max(0.2, Math.min(6, now / mid)) : 1;
     } catch (e) { return 1; }
   })();
-  const utilities = Math.round(size.area * size.hours * OVERHEAD.utilitiesPerSqmHour.rate * yearIndex);
+  const utilities = Math.round(size.area * size.hours * OVERHEAD.utilitiesPerSqmHour.rate * OVERHEAD.commercialTariffPerKwh.rate * yearIndex);
   const premisesCost = Math.max(0, Math.round(Number(biz?.premises?.monthlyRentLocal) || 0));
   /* A shop that owns nothing still repairs something: the floor of the bill is the home-sized premises cost. */
   const repairBase = Math.max(premisesCost, Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid / 12, S.country, S.year) * 0.12));
   const repairs = Math.round(repairBase * OVERHEAD.repairsShareOfPremises.rate * condMult);
-  const insurance = Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid / 12, S.country, S.year) * OVERHEAD.insuranceBase.rate * (1 + size.band * 0.45));
+  const insurance = Math.round(OVERHEAD.insuranceBase.egp2026 * (OVERHEAD.insuranceByBand[size.band] ?? 1) * yearIndex);
   const rows = [
     ['cardFees', Math.round(rev * OVERHEAD.cardFees.rate)],
     ['utilities', utilities],

@@ -1030,12 +1030,15 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      died by construction (measured: 7/8 seeds dead by month 10 even
      after the helper-priced micro manager curve). A real stall is two
      people plus the owner's helper. */
-  /* v554 — WHAT YOU LAUNCH IS WHAT YOU CAN AFFORD TO STAFF. A business opened from home starts with the owner and one
-     helper: three staff and a manager is a shopfront's payroll, and a house's traffic cannot carry it (measured: 190 units
-     a month against 66,800 of pay). A launch into premises with a shopfront keeps the shopfront's seed, because that
-     traffic can carry it. Hiring past one helper is the player's choice once the takings are there. */
+  /* v554 — WHAT YOU LAUNCH IS WHAT YOU CAN AFFORD TO STAFF. A business opened from home starts with the owner and nobody
+     on the payroll: a helper costs 14,898 a month and a home kitchen's trade brings 12,824, so seeding one would open the
+     business at a loss of 9,621 in its first month (measured, Egypt 2027). The helper is the player's choice once the
+     takings carry it, which they do from premises. A launch into premises keeps the shopfront's seed, because that
+     traffic pays for it. A launch handed to a manager seeds one helper instead, because a manager who is not there to
+     serve needs somebody who is: with nobody on the payroll a manager-run month earns nothing at all. */
   const fromHome = !(biz.premises?.district) && String(biz.premises?.kind || 'home') === 'home';
-  const starterCount = fromHome ? 1 : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
+  const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
+  const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
   if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, starterCount);
   if (frontedBy) {
     /* Fronted registration: the family member is the legal owner on
