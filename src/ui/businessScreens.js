@@ -815,20 +815,27 @@ function leaseCardHtml(S, biz, pl) {
   const staffNow = (biz.staff || []).length;
   const visitsPerStaff = Math.round((SERVICE.minutesPerMonth / SERVICE.minutesPerPoint) / TICKET.unitsPerVisit);
   const rotaVisits = staffNow * visitsPerStaff;
-  /* any two streets paying the same is the rota binding, not a coincidence */
-  const sameTop = rows.length > 1 && rows.some((r, i) => i > 0 && r.quote.revenue === rows[0].quote.revenue);
-  /* v580b - NAME THE REAL CAP. Two streets paying the same is a cap, but the cap is not always the team: his shop sells only what
-     is on its shelf this month, so every street paid 11,786 and the rota was never the limit. The line names whichever cap the
-     month actually reports - the rota when the shop is serving its team's full capacity, the shelf when the month says so -
-     and says nothing about a cap it cannot see. */
+  /* v588 — A NOTE THAT GENERALISES MUST BE TRUE OF EVERY ROW IT SITS UNDER. sameTop was true when any one street tied the
+     top street, so four rows reading 65,841 / 65,841 / 54,114 / 48,745 printed "every street pays the same this month".
+     Two of the four tied and the sentence was false against the rows directly above it. The same-everywhere note now needs
+     every row to pay the same, and it names the cap the month can actually show: the rota, the shelf, or the premises
+     level. When none of them binds, nothing is printed and the rows speak for themselves. */
+  const revenues = rows.map(r => Math.round(r.quote.revenue));
+  const sameEverywhere = rows.length > 1 && revenues.every(v => v === revenues[0]);
   const rotaTakings = perVisit > 0 ? Math.round(rotaVisits * perVisit) : 0;
-  const rotaBinds = sameTop && rotaTakings > 0 && Math.round(rows[0].quote.revenue) >= Math.round(rotaTakings * 0.95);
+  const rotaBinds = sameEverywhere && rotaTakings > 0 && revenues[0] >= Math.round(rotaTakings * 0.95);
   const shelfNote = (rows[0].quote.notes || []).find(n => /stock|shelf/i.test(String(n))) || null;
-  const rotaNote = rotaBinds
-    ? `<div class="bd-note">The team is the limit, not the street: ${num(staffNow)} staff can serve about ${num(rotaVisits)} visits a month, and the top streets here ask for more than that. One more hire serves about ${num(visitsPerStaff)} more visits a month, ${money(S, Math.round(visitsPerStaff * perVisit), country)} of takings at what your shop takes a visit.</div>`
-    : (sameTop && shelfNote)
-      ? `<div class="bd-note">Every street pays the same this month because the shop sells only what it has on the shelf. The street is not the limit yet: stock is. ${esc(shelfNote)}</div>`
-      : (sameTop ? `<div class="bd-note">Every street pays the same this month: something other than the address is capping this shop, so moving it changes the rent and not the trade.</div>` : '');
+  const levelCap = Number(unit.levelCap) || null;
+  const levelBinds = sameEverywhere && levelCap != null && Number(biz.level) >= levelCap;
+  const rotaNote = !sameEverywhere
+    ? ''
+    : rotaBinds
+      ? `<div class="bd-note">The team is the limit, not the street: ${num(staffNow)} staff can serve about ${num(rotaVisits)} visits a month, and the top streets here ask for more than that. One more hire serves about ${num(visitsPerStaff)} more visits a month, ${money(S, Math.round(visitsPerStaff * perVisit), country)} of takings at what your shop takes a visit.</div>`
+      : shelfNote
+        ? `<div class="bd-note">Every street pays the same this month because the shop sells only what it has on the shelf. The street is not the limit yet: stock is. ${esc(shelfNote)}</div>`
+        : levelBinds
+          ? `<div class="bd-note">Every street pays the same this month because the ${esc(String(unit.label || 'unit').toLowerCase())} is at its level ${num(levelCap)} ceiling: what the unit can hold caps the trade, not the address. A bigger unit lifts the ceiling.</div>`
+          : '';
   /* v578 - THE SIZE LADDER IS A CHOICE, NOT A FOOTNOTE. The units table has three sizes for his trade and the card only ever
      offered the smallest, so 90 and 180 were real numbers with no control. One row per size: area, the level it lifts the
      business to, its rent, and a button that signs it. */
