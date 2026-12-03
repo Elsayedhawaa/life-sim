@@ -50,7 +50,7 @@ import { businessOverheads } from './businessOverheads.js';
    decay unmanaged businesses, and the P&L can charge the manager's
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -1464,7 +1464,20 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   migrateLegacyPrices(biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
-  seedShelfIfNeeded(S, biz);
+  seedShelfIfNeeded(S, biz, () => {
+    /* the same month, priced on a copy with nothing on the shelf: the units it would sell tell the seed how big the
+       shop's trade is now. The copy is thrown away. */
+    const probe = JSON.parse(JSON.stringify(biz));
+    probe.shelf = {};
+    const ids = catalogItemIds(biz.typeId);
+    if (!ids.length) return null;
+    for (const id of ids) probe.shelf[id] = 1000000;
+    const p = catalogMonth(probe, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, opts.chainLevers || {});
+    if (!p || !Array.isArray(p.items)) return null;
+    const out = {};
+    for (const it of p.items) out[it.id] = Number(it.units) || 0;
+    return out;
+  });
   /* v567 - ONE SHELF, ONE MONTH. The month can be settled more than once on the player path (a preview run, then the
      real one). Feeding the second run the shelf the first run left behind sold the stock twice and emptied a seeded
      shop before the month was even shown. The shelf now goes back to where the month started, so every run of the same

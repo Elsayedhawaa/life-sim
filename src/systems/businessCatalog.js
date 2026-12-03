@@ -33,6 +33,8 @@ const STAFF_HOURS_PER_MONTH = 160;
 const WEEKS_PER_MONTH = 4.345;
 
 export function hasCatalog(typeId) { return !!getVentureCatalog(typeId); }
+/* the lines a shop sells, for a caller that needs to size a shelf without settling a month */
+export function catalogItemIds(typeId) { const vc = getVentureCatalog(catalogVentureId(typeId)); return vc && Array.isArray(vc.items) ? vc.items.map(i => i.id) : []; }
 /* v566 - SPOILAGE ON A SHOP'S OWN SHELF. The game already carries two figures and neither is sourced: the food
    catalogue's 15% (catalogSpoilage, for enterprise companies) and the overheads model's 4%, which the code itself
    labels an assumption. A cafe and a roastery are food, so they take the food figure the game already uses, and the
@@ -44,17 +46,22 @@ export function shelfSpoilageRate(typeId) { return usesFoodDrinkLevel(typeId) ? 
    before he arrived. The first month a shop is seen with no shelf at all, it is given one month of its own recent trade
    on every line it sells, as opening stock: given, not charged, because he never ordered it and it is the game that
    changed the rules under him. The journal says so once. */
-export function seedShelfIfNeeded(S, biz) {
+export function seedShelfIfNeeded(S, biz, sample) {
   if (!biz || biz.shelfSeeded) return false;
   if (biz.shelf && Object.keys(biz.shelf).length) { biz.shelfSeeded = true; return false; }
   const vc = getVentureCatalog(catalogVentureId(biz.typeId));
   if (!vc || !Array.isArray(vc.items) || !vc.items.length) return false;
   const last = biz.lastPL && Array.isArray(biz.lastPL.items) ? biz.lastPL.items : [];
+  /* THE TRADE THAT MATTERS IS THE ONE THE SHOP DOES NOW, not the one it did under the old rules: last month's units were
+     counted without a shelf, and they are a fraction of what the door chain asks for. Where the engine can price this
+     month, it is asked first, and the seed is sized from the units it would sell with nothing in the way. */
+  let thisMonth = null;
+  try { thisMonth = typeof sample === 'function' ? sample() : null; } catch (_) { thisMonth = null; }
   const shelf = {};
   let total = 0;
   for (const line of vc.items) {
     const sold = last.find(x => x.id === line.id);
-    const monthUnits = Math.max(Number(line.baselineUnitsPerMonth) || 0, Number(sold && sold.units) || 0);
+    const monthUnits = Math.max(Number(line.baselineUnitsPerMonth) || 0, Number(sold && sold.units) || 0, Number(thisMonth && thisMonth[line.id]) || 0);
     /* a month of trade, plus what spoils before it sells, so the opening month is not short on day one */
     const keep = Math.max(0.01, 1 - shelfSpoilageRate(biz.typeId));
     const units = Math.ceil((monthUnits * 1.5) / keep);
@@ -284,7 +291,11 @@ export function catalogCardHtml(S, biz, opts = {}) {
        news was a month that sold nothing. Every line now carries what is left and the cover it gives at last month's
        trade, and the card names the line that is about to run out before the month that it does. */
     /* the shelf the ledger wrote last month is the shelf that exists; the venture's static catalogue carries no stock */
-    const onShelf = Math.max(0, Number(sold && sold.stock != null ? sold.stock : i.stock) || 0);
+    /* v567 - THE SHELF ON THE CARD IS THE SHELF HE OWNS. This read last month's row first, and that row's stock is the
+       stock the settle consumed, so a shop with 906 on the shelf printed "On the shelf 0" the moment he ordered. The
+       live shelf comes first now; the settled row is the fallback for a business that has none. */
+    const liveShelf = biz.shelf && biz.shelf[i.id] != null ? Number(biz.shelf[i.id]) : null;
+    const onShelf = Math.max(0, Number(liveShelf != null ? liveShelf : (sold && sold.stock != null ? sold.stock : i.stock)) || 0);
     const soldUnits = sold ? Number(sold.units) || 0 : 0;
     const expired = sold ? Number(sold.expired) || 0 : 0;
     const cover = soldUnits > 0 ? onShelf / soldUnits : null;
