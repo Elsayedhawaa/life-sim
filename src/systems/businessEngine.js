@@ -1598,6 +1598,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   migrateLegacyPrices(biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
+<<<<<<< HEAD
   seedShelfIfNeeded(S, biz, () => {
     /* the same month, priced on a copy with nothing on the shelf: the units it would sell tell the seed how big the
        shop's trade is now. The copy is thrown away. */
