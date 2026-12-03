@@ -1271,7 +1271,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     const net = pl ? Math.round(pl.net) : null;
     const heads = r.run ? r.run.needed : 0;
     return `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
-      <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day · about ${heads} people to serve it</small></span>
+      <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day · ${heads} people</small></span>
       <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>staffed for its door</small></span>
     </button>`;
   }).join('');
