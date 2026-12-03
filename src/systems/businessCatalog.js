@@ -16,7 +16,7 @@ import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
 export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail'];
 const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
 import { formatMoney } from '../data/countries.js';
-import { eraUsdCost, eraUsdPrice } from '../data/economy.js';
+import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { demandChain, chainLimit } from './companyDemandChain.js';
 
@@ -198,4 +198,32 @@ export function migrateLegacyPrices(biz) {
   for (const p of Object.values(biz.prices || {})) if (p && Number(p.standard) > 0) p.price = p.standard;
   biz.catalogMigrated = true;
   return moved.length > 0;
+}
+
+/* v556 - WHAT ONE ITEM SELLS FOR, the figure the card prints, so a district table can be priced at the shop's own
+   ticket instead of a default. A live shop answers from its own catalogue (unit-weighted, so the items it actually
+   sells carry the weight). A venture that has not launched yet answers from its catalogue at this country's prices. */
+export function shopTicketLocal(S, bizOrTypeId) {
+  const biz = bizOrTypeId && typeof bizOrTypeId === 'object' ? bizOrTypeId : null;
+  const typeId = biz ? biz.typeId : (typeof bizOrTypeId === 'string' ? bizOrTypeId : null);
+  const items = biz && Array.isArray(biz.catalog?.items) ? biz.catalog.items.filter(i => i && Number(i.price) > 0) : [];
+  if (items.length) {
+    const weighted = items.every(i => Number(i.baselineUnitsPerMonth) > 0);
+    const w = i => weighted ? Number(i.baselineUnitsPerMonth) : 1;
+    const sum = items.reduce((n, i) => n + Number(i.price) * w(i), 0);
+    const den = items.reduce((n, i) => n + w(i), 0);
+    if (sum > 0 && den > 0) return Math.round(sum / den);
+  }
+  const cat = typeId ? getVentureCatalog(typeId) : null;
+  if (!cat || !Array.isArray(cat.items) || !cat.items.length) return 0;
+  const rows = cat.items.filter(i => Number(i.priceUsd2026) > 0);
+  const den = rows.reduce((n, i) => n + Math.max(1, Number(i.baselineUnitsPerMonth) || 1), 0);
+  if (!den) return 0;
+  /* The same conversion the card prices its items with: shelf goods at the exchange rate, food and drink at the price
+     level, everything else at the cost level. */
+  const localOf = usd => (typeId === 'retail' || typeId === 'retail_shop' || typeId === 'ecommerce')
+    ? convertCurrency(usd, 'usa', S.country, S.year)
+    : ((typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year));
+  const sum = rows.reduce((n, i) => n + localOf(i.priceUsd2026) * Math.max(1, Number(i.baselineUnitsPerMonth) || 1), 0);
+  return Math.round(sum / den);
 }
