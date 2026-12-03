@@ -30,7 +30,7 @@ const html = renderBusinessWorkspace(S, biz, 'money');
 assert.match(html, /The money it has/, 'a startup money row is named for the money it has');
 assert.ok(!/The shop's money/.test(html), 'a software company does not call its money the shop\'s');
 assert.match(html, /its funding reserve, and 12,112 EGP of bills it could not pay/, 'the row names the reserve and the unpaid bills');
-assert.match(html, /Fund it: 48,448 EGP \(the 12,112 EGP of unpaid bills, then three months at last month's loss\)/,
+assert.match(html, /Fund it: 48,448 EGP \(12,112 EGP of unpaid bills, then three months at 12,112 EGP a month\)/,
   'the offer clears the unpaid bills as well as three months of losses');
 /* the money row is never a negative cash figure: the month pays losses from the reserve and leaves the rest as unpaid bills */
 const rowLine = html.split('\n').find(l => /The money it has/.test(l)) || '';
