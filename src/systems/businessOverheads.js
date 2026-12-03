@@ -22,9 +22,9 @@ export const OVERHEAD = {
      the number now rests on a tariff anyone can check. */
   utilitiesPerSqmHour: { rate: 0.153, label: 'Power, water and gas', basis: 'ASSUMPTION: 0.153 kWh per square metre per open hour, for lights, coffee machines, refrigeration and air conditioning, priced at the published commercial tariff.' },
   commercialTariffPerKwh: { rate: 2.74, label: 'Power, water and gas', basis: 'Egypt commercial electricity tariff, 601-1,000 kW bracket and other commercial subscribers: 2.74 EGP a kWh (April 2026).', url: 'https://see.news/egypt-increases-electricity-prices-for-commercial-sector-between-20-to-90' },
-  repairsShareOfPremises: { rate: 0.30, label: 'Repairs and upkeep', basis: 'ASSUMPTION: repairs run at 30% of what the premises cost a month while it is in good condition, and more as it wears.' },
-  utilities: { label: 'Power, water and gas', basis: 'ASSUMPTION: 0.42 EGP of 2026 money per square metre per open hour, for lights, coffee machines, refrigeration and water.' },
-  repairs: { label: 'Repairs and upkeep', basis: 'ASSUMPTION: repairs run at 30% of what the premises cost a month while it is in good condition, and more as it wears.' },
+  repairsShareOfPremises: { rate: 0.10, label: 'Repairs and upkeep', basis: 'ASSUMPTION: repairs run at 10% of what the premises cost a month while it is in good condition, and more as it wears.' },
+  utilities: { label: 'Power, water and gas', basis: 'ASSUMPTION: 0.153 kWh a square metre an open hour where the place cooks, refrigerates or displays goods, 0.05 where it is an office, workshop, depot or yard, priced at the published commercial tariff.' },
+  repairs: { label: 'Repairs and upkeep', basis: 'ASSUMPTION: repairs run at 10% of what the premises cost a month while it is in good condition, and more as it wears.' },
   /* v554 — INSURANCE AND ACCOUNTING WAS THE BILL THAT WAS WRONG. It charged 0.22 of the country's mid monthly salary,
      which on an Egyptian shop came to 8,360 EGP a month against 45,000 of takings. Bookkeeping for a Cairo small
      business is published at 1,200-2,500 EGP a month, and a small shop's policy runs at a few days' profit a year with a
@@ -44,11 +44,17 @@ export const OVERHEAD = {
 export function premisesSize(biz) {
   const label = String(biz?.premises?.label || '').toLowerCase();
   const kind = biz?.premises?.kind || 'home';
-  if (kind === 'home' || /home|kitchen at home|run from home/.test(label)) return { band: 0, area: 18, hours: 200, name: 'home' };
-  if (/stall|kiosk|cart|market/.test(label)) return { band: 1, area: 12, hours: 220, name: 'stall' };
-  if (/warehouse|depot|yard|factory|production|farm|estate/.test(label)) return { band: 3, area: 400, hours: 260, name: 'large' };
-  if (/restaurant|centre|center|campus|clinic|hotel|showroom/.test(label)) return { band: 3, area: 220, hours: 320, name: 'large' };
-  return { band: 2, area: 70, hours: 300, name: 'shop' };
+  /* v559 - A DEPOT IS NOT A KITCHEN. The power bill was priced at a shop front's intensity (0.153 kWh a square metre an
+     hour: lights, refrigeration, a coffee machine, air conditioning) on every premises, so a builder's depot paid 8,720
+     a month for power, 44% of what its job took. Only a place that cooks, refrigerates or displays goods draws that;
+     an office, a workshop, a depot or a yard draws lights, tools and machines. Each premises now carries its own
+     intensity, and it is a stated assumption in both places. */
+  if (kind === 'home' || /home|kitchen at home|run from home/.test(label)) return { band: 0, area: 18, hours: 200, name: 'home', kwh: 0.10 };
+  if (/stall|kiosk|cart|market/.test(label)) return { band: 1, area: 12, hours: 220, name: 'stall', kwh: 0.15 };
+  if (/warehouse|depot|yard|factory|production|farm|estate/.test(label)) return { band: 3, area: 400, hours: 260, name: 'large', kwh: 0.05 };
+  if (/campus|office|studio|clinic|showroom/.test(label)) return { band: 3, area: 220, hours: 320, name: 'large', kwh: 0.05 };
+  if (/restaurant|centre|center|hotel/.test(label)) return { band: 3, area: 220, hours: 320, name: 'large', kwh: 0.153 };
+  return { band: 2, area: 70, hours: 300, name: 'shop', kwh: 0.153 };
 }
 
 /* One function owns the overhead bill: the settlement and the screen both read it, so they cannot disagree.
@@ -68,7 +74,7 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
       return mid > 0 ? Math.max(0.2, Math.min(6, now / mid)) : 1;
     } catch (e) { return 1; }
   })();
-  const utilities = Math.round(size.area * size.hours * OVERHEAD.utilitiesPerSqmHour.rate * OVERHEAD.commercialTariffPerKwh.rate * yearIndex);
+  const utilities = Math.round(size.area * size.hours * (size.kwh ?? OVERHEAD.utilitiesPerSqmHour.rate) * OVERHEAD.commercialTariffPerKwh.rate * yearIndex);
   const premisesCost = Math.max(0, Math.round(Number(biz?.premises?.monthlyRentLocal) || 0));
   /* A shop that owns nothing still repairs something: the floor of the bill is the home-sized premises cost. */
   const repairBase = Math.max(premisesCost, Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid / 12, S.country, S.year) * 0.12));

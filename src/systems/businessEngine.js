@@ -393,7 +393,7 @@ export function ventureEraFactor(year = 2026) {
 }
 /* v558 - the conversion lives in catalogPrice.js so the Products card and the settled month cannot drift apart. */
 export { catalogLocalPrice } from './catalogPrice.js';
-import { catalogLocalPrice } from './catalogPrice.js';
+import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 /* v577 - the same pricing for a country that is not the player's: a shop abroad is priced at its own country's pay and
    costs, not Egypt's. */
 export function ventureLocalPricingIn(S, bp, countryId) {
@@ -406,8 +406,7 @@ export function ventureLocalPricingIn(S, bp, countryId) {
     revLocal,
     costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(bp.monthlyCostUsd2026, 'usa', country, S.year) * scale))
   };
-}
-export function ventureLocalPricing(S, bp) {
+}export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
   const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale);
   return {
@@ -1607,7 +1606,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const ids = catalogItemIds(biz.typeId);
     if (!ids.length) return null;
     for (const id of ids) probe.shelf[id] = 1000000;
-    const p = catalogMonth(probe, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
+    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
     if (!p || !Array.isArray(p.items)) return null;
     const out = {};
     for (const it of p.items) out[it.id] = Number(it.units) || 0;
@@ -1620,7 +1619,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const shelfMonthKey = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
   if (biz.shelfMonthKey === shelfMonthKey && biz.shelfMonthStart) biz.shelf = Object.assign({}, biz.shelfMonthStart);
   else biz.shelfMonthStart = biz.shelf ? Object.assign({}, biz.shelf) : null;
-  const cat = catalogMonth(biz, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
+  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
   /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
      sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
      so the shelf came back empty and the month after the move traded from nothing. The move month now keeps the shelf it
@@ -1632,8 +1631,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     cat.spoilage = 0; cat.cogs = 0; cat.revenue = 0;
     if (Array.isArray(cat.items)) for (const it of cat.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
     if (cat.chain) cat.chain = Object.assign({}, cat.chain, { unitsMonth: 0, limit: 'moved' });
-  }
-  if (cat) revenue = cat.revenue;
+  }  if (cat) revenue = cat.revenue;
   /* v566 - the shelf the month sold from and spoiled is written back, so next month starts with what is really left */
   if (cat && cat.shelfAfter) { biz.shelf = cat.shelfAfter; biz.shelfMonthKey = shelfMonthKey; }
   /* v574 - A SHOP BUYS ITS OWN STOCK, OUT OF ITS OWN MONEY, ONCE THE MONTH HAS TRADED. The month sells only what is on the

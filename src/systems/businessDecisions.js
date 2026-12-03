@@ -455,6 +455,38 @@ export function leverPhrase(S, biz, id, pctOverride = null) {
   if (spec.lever === 'goods') return `${Math.round(pct * 100)} in every 100 off what the goods cost`;
   return '';
 }
+/* v559 - A LEVER AND ITS NUMBER, and nothing else. The card prints the lever's name with the figure beside it; a slice
+   that cannot move its lever has no number, so it has no row. No sentence explains a number on a player's screen. */
+export function leverFigure(S, biz, id, pctOverride = null) {
+  const spec = SLICE_LEVER[id];
+  if (!spec) return null;
+  const pct = Number(pctOverride != null ? pctOverride : spec.pct) || 0;
+  if (pct === 0) return null;
+  const ch = demandChain({ year: biz?.foundedYear || 2026 }, { premises: biz?.premises }, {});
+  if (spec.lever === 'footfall') {
+    const n = Math.round(pct * ch.footfallBase);
+    if (n === 0) return null;
+    return { lever: 'Footfall', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} a day` };
+  }
+  if (spec.lever === 'ticket') {
+    const extra = pct * ch.ticketBase;
+    if (!(Math.abs(extra) > 0)) return null;
+    const every = Math.max(2, Math.round(1 / Math.abs(extra)));
+    return { lever: 'Ticket', value: `${extra > 0 ? '+' : '-'}1 item in ${every} visits` };
+  }
+  if (spec.lever === 'conversion') {
+    const n = Math.round(pct * CONVERSION.base * 100);
+    if (n === 0) return null;
+    return { lever: 'Conversion', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} in 100` };
+  }
+  if (spec.lever === 'goods') {
+    const n = Math.round(pct * 100);
+    if (n === 0) return null;
+    return { lever: 'Goods', value: `${n > 0 ? '-' : '+'}${Math.abs(n)} in 100` };
+  }
+  return null;
+}
+
 const leverShareFor = (id, pctOverride = null) => {
   const spec = SLICE_LEVER[id];
   if (!spec) return null;
@@ -1639,6 +1671,7 @@ export function applyDecisionEffects(S, biz) {
   let revenueDelta = 0, costDelta = 0, repeatRateDelta = 0;
   let revenueMult = null;
   const notes = [];
+  const figures = [];
   /* v558 - A SLICE ON A SHOP THAT SELLS FROM ITS ITEM LIST BUYS A LEVER, NOT A POUND. The money a slice used to promise
      is added to the lever the decision really pulls: more people past the door, a bigger basket, a higher share of the
      people who pass, or less lost on the goods. A slice on a business that still settles on a revenue line keeps the
@@ -1712,6 +1745,7 @@ export function applyDecisionEffects(S, biz) {
       levers.slices.push({ id: eff.decisionId, label: eff.label, lever: spec.lever, pct: Math.round(pct * 1000) / 1000, monthsLeft: Math.max(0, Number(eff.monthsLeft) || 0) });
       const months = Math.max(0, Number(eff.monthsLeft) || 0);
       notes.push(`${eff.label}: ${leverPhrase(S, biz, eff.decisionId, pct)}${months > 1 ? ` for ${months} months` : ' this month'}.`);
+
     } else {
       revenueDelta += eff.monthlyRevenue || 0;
     }
@@ -1752,7 +1786,14 @@ export function applyDecisionEffects(S, biz) {
     }
     if ((eff.monthsLeft || 0) <= 0) biz.decisionEffects = (biz.decisionEffects || []).filter(e => e !== eff);
   }
-  return { revenueDelta, costDelta, repeatRateDelta, revenueMult, notes, levers };
+  /* v559 - ONE ROW A LEVER. Twelve slices that all move the door are one figure on the card, the same figure the chain
+     used, so a player never reads two footfall numbers that disagree. */
+  const chFig = demandChain({ year: biz?.foundedYear || 2026 }, { premises: biz?.premises }, {});
+  if (levers.footfallShare) { const n = Math.round(levers.footfallShare * chFig.footfallBase); if (n !== 0) figures.push({ lever: 'Footfall', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} a day` }); }
+  if (levers.ticketShare) { const extra = levers.ticketShare * chFig.ticketBase; if (Math.abs(extra) > 0) { const every = Math.max(2, Math.round(1 / Math.abs(extra))); figures.push({ lever: 'Ticket', value: `${extra > 0 ? '+' : '-'}1 item in ${every} visits` }); } }
+  if (levers.conversionShare) { const n = Math.round(levers.conversionShare * CONVERSION.base * 100); if (n !== 0) figures.push({ lever: 'Conversion', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} in 100` }); }
+  if (levers.goodsShare) { const n = Math.round(levers.goodsShare * 100); if (n !== 0) figures.push({ lever: 'Goods', value: `${n > 0 ? '-' : '+'}${Math.abs(n)} in 100` }); }
+  return { revenueDelta, costDelta, repeatRateDelta, revenueMult, notes, figures, levers };
 }
 
 /* Fold helper (the coordinator's fold, in one place so the test and

@@ -18,18 +18,18 @@ export function businessCostLines(pl) {
   push('benefits', 'Benefits on the wages', pl?.benefits || 0);
   push('manager', 'Manager', pl?.manager || 0);
   push('goods', 'Goods', pl?.goods || 0, 'what the items sold cost');
+  /* v559 - A SOFTWARE COMPANY'S BILLS HAVE NAMES TOO. Hosting and the platform fee sat inside one lump called other costs,
+     so a studio with a 3,015 cloud bill read as 3,158 of nothing in particular. */
+  push('cloud', 'Hosting and servers', pl?.cloud || 0, 'what the servers cost a month');
+  push('platform', 'Platform and tools', pl?.fixed || 0, 'the software the product runs on');
   const oh = Array.isArray(pl?.overheads) ? pl.overheads : [];
   const ohTotal = oh.reduce((s, o) => s + (Number(o.amount) || 0), 0);
   for (const o of oh) push(o.id || o.label, o.label, o.amount, '');
-  const named = (Number(pl?.goods) || 0) + ohTotal;
+  const named = (Number(pl?.goods) || 0) + ohTotal + (Number(pl?.cloud) || 0) + (Number(pl?.fixed) || 0);
   /* the decisions he runs carry their own monthly cost; it sits inside other, and it is named before anything is left over */
   push('decisions', 'Services you run, fixed each month', pl?.decisionCost || 0);
-  /* v574 - WHAT WAS TAKEN IS ITS OWN LINE. A robbery lands inside other, and a month that books 154 he cannot find on the
-     screen is the same defect as any other number he cannot reconcile: the month must add up against the card it was
-     priced at. */
   push('safety', 'Robbery loss', pl?.safetyCost || 0, 'taken, after what security stopped');
-  push('other', 'Other costs', (Number(pl?.other) || 0) - named - (Number(pl?.decisionCost) || 0) - (Number(pl?.safetyCost) || 0));
-  push('remote', 'Remote management', pl?.remote || 0);
+  push('other', 'Other costs', (Number(pl?.other) || 0) - named - (Number(pl?.decisionCost) || 0) - (Number(pl?.safetyCost) || 0));  push('remote', 'Remote management', pl?.remote || 0);
   push('reinvest', 'Growth reinvestment', pl?.reinvest || 0);
   push('headOffice', 'Head office', pl?.headOffice || 0);
   push('regionalManager', 'Regional manager', pl?.regionalManager || 0);

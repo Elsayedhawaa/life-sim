@@ -309,6 +309,8 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   foldDecisionEffectsIntoPL(S, pl, eff, taxFor);
   /* what each slice changes, in the model's own words, kept on the month so the card can print it */
   if (eff && Array.isArray(eff.notes) && eff.notes.length) pl.decisionNotes = [...(pl.decisionNotes || []), ...eff.notes];
+  /* v559 - the card prints a lever and its figure, never the sentence beside it */
+  if (eff && Array.isArray(eff.figures) && eff.figures.length) pl.decisionFigures = [...(pl.decisionFigures || []), ...eff.figures];
 
   /* 7. Franchise royalties are revenue. */
   const fr = franchiseIncome(S, biz);
