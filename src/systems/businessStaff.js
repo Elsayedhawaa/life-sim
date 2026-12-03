@@ -52,6 +52,7 @@ import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { sourcedWage } from '../data/supermarketWages.js';
+import { foodWage, FOOD_BIZ_TYPES } from '../data/foodWages.js';
 import { wageFactor } from '../data/economy.js';
 import { eraSalary, noticeAndSeveranceFor, convertCurrency } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
@@ -227,6 +228,11 @@ export function roleWageLocal(S, role, countryId, biz = null) {
      index as everything else; every other role keeps the calibrated factor below */
   const sw = biz && biz.typeId === 'supermarket' && (countryId || S.country) === 'egy' ? sourcedWage(role) : null;
   if (sw) return Math.round(sw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026));
+  /* v556 - A CAFE PAYS A CAFE WAGE. These roles were priced off the country's mid salary band, which put a barista on
+     0.65 of 35,891 = 23,329 and a chef on the full band at 35,890, two to four times what the Ministry of Labour
+     advertises for the same jobs in Cairo in the same month. A role with a dated posting is paid that posting. */
+  const fw = biz && (countryId || S.country) === 'egy' && (FOOD_BIZ_TYPES.includes(biz.typeId) || biz.enterprise?.sector === 'food') ? foodWage(role) : null;
+  if (fw) return Math.round(fw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026));
   const base = monthlyMidSalary(S, countryId);
   return Math.max(1, Math.round(base * roleWageFactor(role)));
 }

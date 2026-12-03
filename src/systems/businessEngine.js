@@ -412,7 +412,7 @@ export function ventureLocalPricing(S, bp) {
 /* ventureLocalPricing, then the labour-share repricing for the types that have a published labour share. Launch and purchase both call this so a venture costs the same founded or bought. */
 export function ventureRepriced(S, bp) {
   const roles = bp && bp.id ? staffRolesForType(bp.id) : [];
-  const wageBill = roles.length > 0 ? roles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, S.country), 0) : 0;
+  const wageBill = roles.length > 0 ? roles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, S.country, { typeId: bp.id }), 0) : 0;
   return labourShareRepricing(bp, ventureLocalPricing(S, bp), wageBill);
 }
 
@@ -494,7 +494,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      seeds (micro businesses seed two floor staff, not three). */
   const starterCountEst = businessSizeTier(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country }) === 'micro' ? 2 : 3;
   const wageEstimateLocal = bp.id==='tech_founder'||bp.id.startsWith('enterprise_')?0:starterRoles.length > 0
-    ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, S.country), 0)
+    ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, S.country, { typeId: bp.id }), 0)
     : Math.round(midMonthly * 0.6) * starterCountEst;
   const rentEstimateLocal = Math.round(eraSalary(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year) * 0.8);
   const trueMonthlyCostLocal = costLocal + wageEstimateLocal + rentEstimateLocal;
