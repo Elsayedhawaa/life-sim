@@ -74,6 +74,16 @@ export function seedShelfIfNeeded(S, biz, sample) {
   return true;
 }
 
+/* v572 - WHAT AN EMPTY SHELF COSTS HIM, IN ONE PLACE. Overview and Products both warn about it, and two screens must not
+   price the same empty shelf at two different figures: the month a month of his trade is worth, from the last settled
+   month, or the venture's own expectation when there is no month yet. */
+export function emptyShelfMonth(S, biz) {
+  const ids = Object.keys((biz && biz.shelf) || {});
+  const held = ids.reduce((n, k) => n + (Number(biz.shelf[k]) || 0), 0);
+  const worth = Math.round(Number(biz && biz.lastPL && biz.lastPL.revenue) || 0) || Math.round(Number(biz && biz.monthlyRev) || 0);
+  return { empty: ids.length > 0 && held === 0, held, worth };
+}
+
 /* v572 - A NEW SHOP BUYS ITS FIRST STOCK. The free opening shelf stays for shops that existed before the shelf system
    (seedShelfIfNeeded above), but a shop launched now starts with a month of its own expected trade on the shelf and pays
    for it out of the launch money. Nothing is given: a shop that opens empty sells nothing and reads stock as its limiter
@@ -379,7 +389,12 @@ export function catalogCardHtml(S, biz, opts = {}) {
   if (last && last.goodsShortfall && Number(last.goodsShortfall.needed) > 0) monthNotes.push(last.goodsShortfall.note);
   const monthLines = monthNotes.length
     ? `<div class="company-chain"><p><strong>Why the month went the way it did</strong></p>${monthNotes.map(n => `<p class="muted">${esc(n)}</p>`).join('')}</div>` : '';
-  return `<section class="prod-card"><h4>Products &amp; services</h4>${chainLines}${decisionLines}${monthLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;
+  /* v572 - AN EMPTY SHELF SAYS WHAT IT WILL COST BEFORE THE MONTH RUNS, on the screen where the stock is bought */
+  const emptyShelf = emptyShelfMonth(S, biz);
+  const emptyNote = !readOnly && emptyShelf.empty
+    ? `<div class="biz-alert">The shelf is empty: this month sells nothing and costs you about ${money(emptyShelf.worth)} of takings. Order stock below before the month ends.</div>`
+    : '';
+  return `<section class="prod-card"><h4>Products &amp; services</h4>${emptyNote}${chainLines}${decisionLines}${monthLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;
 }
 
 /* ---------------------------------------------------------------- *

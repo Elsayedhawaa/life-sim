@@ -30,7 +30,7 @@ import { districtDoorTable, DISTRICTS_NOT_ON_CARD } from '../systems/companyDema
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
-import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan } from '../systems/businessCatalog.js';
+import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan, emptyShelfMonth } from '../systems/businessCatalog.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
@@ -306,6 +306,13 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
       ${tile(rw.losing ? 'Money left' : 'Kept', rw.losing ? (rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`) : money(S, net.net, country), rw.losing ? (rw.months !== null && rw.months <= 6 ? 'neg' : '') : 'pos')}
     </div>` : `<div class="bd-empty">The first month settles when this month ends</div>`;
   const stockOut = pl && Array.isArray(pl.items) && pl.items.length && (Number(pl.revenue) || 0) === 0;
+  /* v572 - AN EMPTY SHELF IS A MONTH OF NOTHING, SAID BEFORE THE MONTH RUNS. The warning used to arrive as "nothing sold
+     last month", which is the month already gone. An empty shelf now says what it will cost him if he lets the month run:
+     the takings a month of his trade is worth, taken from the last settled month, or the venture's own expectation when
+     there is no month yet. */
+  const emptyShelf = emptyShelfMonth(S, biz);
+  const shelfEmpty = settlesFromCatalog(biz.typeId) && emptyShelf.empty;
+  const shelfMonthWorth = emptyShelf.worth;
   /* v565 - THE SHELF WARNS BEFORE IT BITES. A line about to run out is named here, on the screen he opens, with what is
      left and the cover it gives; the month it runs dry says which line did it, instead of only "no stock" after the fact. */
   const shelfRows = pl && Array.isArray(pl.items) ? pl.items.map(it => {
@@ -340,7 +347,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${row('Run by', (() => { const m = rosterManager(biz); return m ? esc(m.name) : (biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody')); })())}
     ${row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
     ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
-    ${stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
+    ${shelfEmpty ? `<button class="bd-alert" data-action="biz-tab" data-area="products">The shelf is empty: this month sells nothing and costs you about ${money(S, shelfMonthWorth, country)} of takings. Order stock on Products before the month ends.</button>` : stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
     ${expiredLine}
     <button class="bd-cta" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>`;
 }
