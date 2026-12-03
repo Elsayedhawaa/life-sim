@@ -309,12 +309,19 @@ function teamHtml(S, biz, pl) {
       : `<button class="bd-mini" data-action="biz-hire" data-biz="${esc(biz.id)}" data-role="${esc(role)}">Hire</button>`;
     return `<div class="bd-hire${takesTier ? '' : ' is-plain'}"><span>${esc(role)}</span><span class="bd-hire-wage">${money(S, base, country)}</span>${tierBtns}</div>`;
   }).join('');
+  /* THE MANAGER TILE IS THE MAN ON THE ROSTER. biz.manager.wage is a figure stored when he was hired and no month re-writes
+     it, so it drifts from what he is paid today: 1,737 on the record against 940 on the roster row. Same rule as the payroll
+     tile, the number the roster prints is the one that prints here; biz.manager is only read when nobody on the roster
+     holds the manager's role. */
+  const mgrRow = staff.find(e => String(e.role || '').toLowerCase() === 'manager')
+    || (biz.manager && biz.manager.personId ? staff.find(e => e.personId && e.personId === biz.manager.personId) : null);
+  const mgrWage = mgrRow ? (Number(mgrRow.wageLocal) || 0) : (biz.manager ? (Number(biz.manager.wage) || 0) : null);
   const selected = S.career?.businesses?.length ? null : null;
   return `
     <div class="bd-tiles">
       ${tile('People', num(staff.length))}
       ${tile('Payroll on the roster', money(S, wages, country))}
-      ${tile('Manager', biz.manager ? money(S, biz.manager.wage, country) : '—')}
+      ${tile('Manager', mgrWage === null ? '—' : money(S, mgrWage, country))}
       ${tile('Skill', num(avgSkill))}
     </div>
     ${sectionHead('On the payroll')}
