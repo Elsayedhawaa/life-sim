@@ -1465,10 +1465,17 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
   seedShelfIfNeeded(S, biz);
+  /* v567 - ONE SHELF, ONE MONTH. The month can be settled more than once on the player path (a preview run, then the
+     real one). Feeding the second run the shelf the first run left behind sold the stock twice and emptied a seeded
+     shop before the month was even shown. The shelf now goes back to where the month started, so every run of the same
+     month lands on the same shelf. */
+  const shelfMonthKey = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
+  if (biz.shelfMonthKey === shelfMonthKey && biz.shelfMonthStart) biz.shelf = Object.assign({}, biz.shelfMonthStart);
+  else biz.shelfMonthStart = biz.shelf ? Object.assign({}, biz.shelf) : null;
   const cat = catalogMonth(biz, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, opts.chainLevers || {});
   if (cat) revenue = cat.revenue;
   /* v566 - the shelf the month sold from and spoiled is written back, so next month starts with what is really left */
-  if (cat && cat.shelfAfter) biz.shelf = cat.shelfAfter;
+  if (cat && cat.shelfAfter) { biz.shelf = cat.shelfAfter; biz.shelfMonthKey = shelfMonthKey; }
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
   /* v554 — A CATALOGUE BUSINESS PAYS ITS GOODS AND ITS NAMED OVERHEADS. The old line was one lump plus a goods
      delta, and the lump was a tenth of takings whatever the shop did. Now the goods it sold are charged in full and

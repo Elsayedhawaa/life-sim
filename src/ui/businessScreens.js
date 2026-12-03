@@ -261,7 +261,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const shelfSoon = pl && Array.isArray(pl.items) ? pl.items.map(it => {
     const left = Math.max(0, Number(it.stock) || 0);
     const units = Number(it.units) || 0;
-    return { name: it.name, left, cover: units > 0 ? left / units : null, expired: Number(it.expired) || 0 };
+    return { name: it.name || it.label || it.id, left, cover: units > 0 ? left / units : null, expired: Number(it.expired) || 0 };
   }).filter(x => x.cover !== null && x.cover < 1) : [];
   const shelfLine = shelfSoon.length
     ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Runs out next month: ${esc(shelfSoon.slice(0, 3).map(x => `${x.name}, ${x.left} left`).join(' · '))}</button>`
