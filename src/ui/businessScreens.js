@@ -439,7 +439,9 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     const t = biz.tech;
     const burn = Math.max(0, Math.round(-(Number(pl && pl.net) || 0)));
     const reserve = Math.max(0, Math.round(Number(t.reserve) || 0));
-    const owed = Math.max(0, Math.round(Number(t.arrears) || 0));
+    /* the bills the month could not pay: the recorded arrears, and at least the part of last month's loss the reserve could
+       not cover, so an old save with no arrears field still offers to clear the hole it is standing in */
+    const owed = Math.max(Math.max(0, Math.round(Number(t.arrears) || 0)), Math.max(0, burn - reserve));
     if (burn > 0 && (reserve < burn || (biz.fundingStage || 0) > 0)) {
       /* v589 — THE OFFER HAS TO CLEAR THE HOLE. The button asked for three months at last month's loss while the same card
          said the startup had bills it could not pay, so funding 36,336 left the 12,112 of unpaid bills exactly where it was.

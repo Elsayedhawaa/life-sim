@@ -1077,7 +1077,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     ${s?be("It paid",ge(e,Number(s.booked)||0,r)):""}
     ${be("No job on site",i?"a tender won, not started yet":"no tender won yet","warn")}
     ${be("Bids last month",`${Re(l)}, ${Re(i)} won`)}
-    ${be("Jobs in the book",Re(c))}`}function rZ(e,a,t,r,o){let n=a.country||e.country,i="";if(a.tech){let p=a.tech,f=Math.max(0,Math.round(-(Number(r&&r.net)||0))),g=Math.max(0,Math.round(Number(p.reserve)||0)),v=Math.max(0,Math.round(Number(p.arrears)||0));if(f>0&&(g<f||(a.fundingStage||0)>0)){let b=Math.max(1,v+f*3);i=`<div class="bd-fund" style="margin:10px 0 84px;padding:10px;border:1px solid var(--line);border-radius:10px">
+    ${be("Jobs in the book",Re(c))}`}function rZ(e,a,t,r,o){let n=a.country||e.country,i="";if(a.tech){let p=a.tech,f=Math.max(0,Math.round(-(Number(r&&r.net)||0))),g=Math.max(0,Math.round(Number(p.reserve)||0)),v=Math.max(Math.max(0,Math.round(Number(p.arrears)||0)),Math.max(0,f-g));if(f>0&&(g<f||(a.fundingStage||0)>0)){let b=Math.max(1,v+f*3);i=`<div class="bd-fund" style="margin:10px 0 84px;padding:10px;border:1px solid var(--line);border-radius:10px">
         <strong>${(a.fundingStage||0)>0?"No runway left":"The reserve does not cover a month"}</strong>
         <p>This startup loses ${ge(e,f)} a month. Its reserve holds ${ge(e,g)}${v>0?` and ${ge(e,v)} of its bills went unpaid last month`:""}. Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
         <button class="btn btn-primary" data-action="tech-action" data-biz="${de(a.id)}" data-kind="fund-runway" data-value="${b}">Fund it: ${ge(e,b)} (${v>0?`the ${ge(e,v)} of unpaid bills, then `:""}three months at last month's loss)</button>
