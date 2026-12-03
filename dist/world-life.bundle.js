@@ -1079,7 +1079,7 @@ ${d.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     ${fe("Bids last month",`${Re(l)}, ${Re(i)} won`)}
     ${fe("Jobs in the book",Re(d))}`}function rZ(e,a,t,r,o){let n=a.country||e.country,i="";if(a.tech){let f=a.tech,g=Math.max(0,Math.round(-(Number(r&&r.net)||0))),v=Math.max(0,Math.round(Number(f.reserve)||0)),b=Math.max(Math.max(0,Math.round(Number(f.arrears)||0)),Math.max(0,g-v));if(g>0&&(v<g||(a.fundingStage||0)>0)){let w=Math.max(1,b+g*3);i=`<div class="bd-fund" style="margin:10px 0 84px;padding:10px;border:1px solid var(--line);border-radius:10px">
         <strong>${(a.fundingStage||0)>0?"No runway left":"The reserve does not cover a month"}</strong>
-        <p>This startup loses ${ye(e,g)} a month. Its reserve holds ${ye(e,v)}.${b>0?` ${ye(e,b)} of its bills are unpaid, carried from the months the reserve could not cover them.`:""} Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
+        <p>This startup loses ${ye(e,g)} a month. Its reserve holds ${ye(e,v)}.${b>0?` ${ye(e,b)} of its bills are unpaid so far.`:""} Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
         <button class="btn btn-primary" data-action="tech-action" data-biz="${de(a.id)}" data-kind="fund-runway" data-value="${w}">Fund it: ${ye(e,w)} (${b>0?`${ye(e,b)} of unpaid bills, then `:""}three months at ${ye(e,g)} a month)</button>
         <p class="muted">That comes out of your cash (${ye(e,Math.round(Number(e.money.cash)||0))}) and into the reserve, and any unpaid bills are paid from it first.</p>
       </div>`}}if(!o)return`${i}<div class="bd-empty">No month settled yet</div>
