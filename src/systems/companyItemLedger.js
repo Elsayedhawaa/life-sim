@@ -5,6 +5,35 @@ import{catalogFor}from'./companyCatalogData.js';
 /* Pure monthly item subledger. Caller owns cash settlement and shared fixed cost.
    Not connected to existing saves until the explicit migration boundary is built. */
 export function createItemLedger(b,basePrice){return{version:1,lastMonth:null,lastResult:null,items:catalogFor(b).map((r,i)=>({id:'item_'+i,name:r[0],price:Math.max(1,Math.round(basePrice*r[1])),basePrice:Math.max(1,Math.round(basePrice*r[1])),input:Math.max(1,Math.round(basePrice*r[1]*r[2])),load:r[3],weight:r[4],role:r[5],cycle:r[6],active:i<2,stock:0,stockValue:0,pending:null,wip:null,history:[]}))};}
+/* What this line would sell in a month with stock on hand. Mirrors settleItemLedger's
+   allocation exactly (same shares, same rotation, same demand decrements) but ignores
+   stock, because the order being sized is what puts stock on the shelf. */
+export function expectedItemSales(ledger,{month,capacity,demand,workforceFactor=1}){
+ const items=ledger.items,active=items.filter(x=>x.active),weight=active.reduce((s,x)=>s+x.weight,0);
+ const planned=Math.max(0,capacity)*Math.max(0,Math.min(1,workforceFactor)),pool=Math.max(0,Math.floor(demand));
+ const reserved=items.filter(x=>x.wip).reduce((s,x)=>s+x.wip.quantity*x.load,0);
+ let remaining=Math.max(0,planned-reserved),remainingDemand=pool;
+ const shares=new Map(active.map(x=>[x.id,weight?remaining*x.weight/weight:0]));
+ const demandShares=new Map();let allocated=0;
+ for(const x of active){const n=Math.floor(pool*x.weight/Math.max(1,weight));demandShares.set(x.id,n);allocated+=n;}
+ const rotated=active.length?[...active.slice(month%active.length),...active.slice(0,month%active.length)]:[];
+ for(const x of rotated.sort((a,b)=>(pool*b.weight/Math.max(1,weight)%1)-(pool*a.weight/Math.max(1,weight)%1))){if(allocated>=pool)break;demandShares.set(x.id,demandShares.get(x.id)+1);allocated++;}
+ const ordered=active.length?[...items.filter(x=>x.wip),...rotated.filter(x=>!x.wip),...items.filter(x=>!x.active&&!x.wip)]:items;
+ const out=new Map();
+ for(const item of ordered){
+  const ratio=item.price/Math.max(1,item.basePrice);
+  const wanted=item.active?Math.min(remainingDemand,Math.max(0,Math.floor((demandShares.get(item.id)||0)/Math.max(.5,ratio**1.2)))):0;
+  remainingDemand-=wanted;
+  if(item.wip){out.set(item.id,{wanted,capQty:0,units:0,capacityBound:false,inProgress:true});continue;}
+  if(!item.active){out.set(item.id,{wanted:0,capQty:0,units:0,capacityBound:false});continue;}
+  const maxPoints=Math.min(remaining,Math.max(shares.get(item.id)||0,item.load));
+  const capQty=Math.max(0,Math.floor(maxPoints/item.load));
+  const units=Math.min(wanted,capQty);
+  remaining-=units*item.load;
+  out.set(item.id,{wanted,capQty,units,capacityBound:capQty<wanted});
+ }
+ return out;
+}
 export function quoteItemOrder(item,quantity,inputFactor=1,reliability=1){const q=Math.max(0,Math.floor(quantity)),unit=Math.max(1,Math.round(item.input*inputFactor));if(!q||item.pending||!item.active)return null;return{quantity:q,unit,cost:q*unit,reliability};}
 export function settleItemLedger(ledger,{month,capacity,demand,inputFactor=1,priceFactor=1,stocked=false,deliveryRoll=0,spoilageRate=0,workforceFactor=1,inputLedger=null,recipes=null,meteredInputs=false}){if(ledger.lastMonth===month&&ledger.lastResult)return ledger.lastResult;const items=ledger.items,active=items.filter(x=>x.active),weight=active.reduce((sum,x)=>sum+x.weight,0),planned=Math.max(0,capacity)*Math.max(0,Math.min(1,workforceFactor)),pool=Math.max(0,Math.floor(demand)),rows=[];let remaining=planned,remainingDemand=pool,invoice=0,spending=0;
  // Equal-weight capacity allocation is computed before production. Spare capacity
