@@ -55,6 +55,7 @@ import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './business
    computeBusinessMonth stays untouched for the worker verify scripts. */
 import { computeBusinessMonthFull } from './businessMonthly.js';
 import { ensureConstruction, isConstructionCompany, tickCompanyMonth } from './companyConstruction.js';
+import { checkFundingAfterMonth } from './businessGrowth.js';
 /* v2.15 W3 — social energy: the monthly settlement refills the budget. */
 import { refillSocialEnergy } from './socialEnergy.js'; /* v2.15 W3 */
 import { tickManagerMonth } from './businessManager.js';
@@ -1097,6 +1098,8 @@ export function settleHouseholdMonth(S) {
         ensureConstruction(S, biz);
         tickCompanyMonth(S, biz, pl);
         biz.monthsLosing = pl.net >= 0 ? 0 : (biz.monthsLosing || 0) + 1;
+        /* v576 - the company's month has settled into its own account; now ask whether that account could carry it. */
+        checkFundingAfterMonth(S, biz, pl);
       } else if (pl.net >= 0) {
         biz.monthsLosing = 0;
         netDelta += pl.net;
@@ -1120,6 +1123,20 @@ export function settleHouseholdMonth(S) {
            keeps its miss count — the old unconditional reset hid the
            debt ("14,294 owed, 0 missed months"). */
         if((biz.debtLocal||0)<=0)biz.misses=0;
+      } else if (biz.tech) {
+        /* v576 - A STARTUP'S MONEY IS ITS RESERVE. Its month's loss comes out of the reserve; the part the reserve cannot
+           cover is not quietly taken out of his own cash, because funding it is his choice and it is made on the startup's
+           own screen. That unpaid part is recorded against the startup and the warning ladder runs. */
+        biz.monthsLosing = (biz.monthsLosing || 0) + 1;
+        const unfunded = Math.max(0, Math.round(-pl.net - (pl.fundingUsed || 0)));
+        netDelta += pl.revenue;
+        addIncome(pl.revenue, `Business revenue: ${biz.name}`);
+        bizSettlePLs.push(pl);
+        if (unfunded > 0) {
+          biz.tech.arrears = Math.round((Number(biz.tech.arrears) || 0) + unfunded);
+          pl.unfunded = unfunded;
+        }
+        checkFundingAfterMonth(S, biz, pl);
       } else {
         /* v2.21 — a staged company that has not opened yet cannot earn: its preparation months are a startup cost, not a losing streak (the streak feeds the failing-business flag and staff morale). */
         biz.monthsLosing = (biz.enterprise && biz.enterprise.stage && biz.enterprise.stage !== 'trading') ? 0 : (biz.monthsLosing || 0) + 1;

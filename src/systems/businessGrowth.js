@@ -451,80 +451,52 @@ export function checkDistressAndDeath(S, biz, pl) {
   return { died: false, stage: Number(biz.distressStage) || 0, streak };
 }
 
-/* v576 - A BUSINESS THAT LOSES MONEY HAS TO COST SOMEBODY MONEY. A startup and a company settle through their own month
-   functions and returned before the shop's distress check ever ran, so neither could be closed by losses at all: Tech had
-   been losing about 12,000 a month for years with a reserve of 0 and an equity of -331,135, and nothing asked. This is the
-   same two-warnings-then-close ladder a shop gets, with the fund each kind actually runs on: a startup's reserve, a
-   company's account. The month's loss comes out of that fund first; whatever the fund cannot cover is the shortfall that
-   earns the warning. Nothing is closed on the first warning, and nothing is closed silently: the journal says it closed for
-   want of funding, with the monthly loss and the fund it had. */
-export function checkFundingDistress(S, biz, pl) {
+/* v576 - A BUSINESS THAT LOSES MONEY HAS TO COST SOMEBODY MONEY, AND A BUSINESS NOBODY IS PAYING FOR CANNOT RUN FOREVER.
+   This runs AFTER the month has settled, so the money has already moved on the books that own it: a construction company's
+   month settles into its own account, and a startup's loss comes out of its reserve first. What this decides is only the
+   part no fund could cover, and what happens when that keeps happening: one warning, a second warning, then a closure that
+   says why. It never moves money itself, so no month can be charged twice. */
+export function checkFundingAfterMonth(S, biz, pl) {
   if (!biz || biz.dead || !pl) return pl;
   const tech = !!biz.tech;
   const company = !tech && !!(biz.construction && biz.construction.treasury);
   if (!tech && !company) return pl; /* shops keep checkDistressAndDeath */
-  const net = Number(pl.net) || 0;
-  /* THE MONTH'S MONEY MOVES ONCE. A company's month is settled more than once on the player path (the screen settles it,
-     then the month does), and an unguarded draw took the loss out of the account twice: Construction's account fell 288,263
-     in a month that lost 39,922 and paid a 208,419 build instalment. The fund is touched once per month, whatever else asks. */
   const nowIdx = (S.year || 0) * 12 + (S.month || 0);
   if (biz.fundingAppliedMonth === nowIdx) return pl;
   biz.fundingAppliedMonth = nowIdx;
+  const net = Math.round(Number(pl.net) || 0);
   if (net >= 0) {
-    /* v576 - A PROFIT LANDS SOMEWHERE TOO. A company's month credited nothing: its account only ever went down, so a good
-       month's money disappeared the same way a startup's bad month's loss did. What a business keeps stays in the fund it
-       runs on. */
-    if (net > 0) {
-      if (tech) {
-        biz.tech.reserve = Math.max(0, Math.round((Number(biz.tech.reserve) || 0) + net));
-        pl.reserveAdded = net;
-      } else {
-        biz.construction.treasury.balance = Math.round(accountBalance(biz) + net);
-        pl.accountAdded = net;
-      }
-    }
     if ((biz.fundingStage || 0) > 0) {
       biz.fundingStage = 0;
+      biz.fundingShortfall = 0;
       recordJournal(S, `${biz.name} is paying for itself again. The funding warning is cleared.`, 'money');
     }
     return pl;
   }
-  /* How many months the funding rule has looked at this business. It is the guard that keeps the rule from closing anything
-     on the month it first sees it: a business always gets its warning on the screen before a closure. */
-  biz.fundingRuleMonths = (Number(biz.fundingRuleMonths) || 0) + 1;
-  const loss = Math.round(-net);
+  const loss = -net;
   const fundWord = tech ? 'reserve' : 'account';
-  let fund = tech ? Math.max(0, Math.round(Number(biz.tech.reserve) || 0)) : Math.max(0, accountBalance(biz));
-  let draw = 0;
-  if (tech) draw = Math.max(0, Math.round(Number(pl.fundingUsed) || 0));
-  else {
-    draw = Math.min(fund, loss);
-    if (draw > 0) {
-      biz.construction.treasury.balance = fund - draw;
-      pl.accountDraw = draw;
-      fund -= draw;
-    }
-  }
-  const unfunded = Math.max(0, loss - draw);
+  const fund = tech ? Math.max(0, Math.round(Number(biz.tech.reserve) || 0)) : Math.max(0, accountBalance(biz));
+  const unpaid = tech ? Math.max(0, Math.round(Number(biz.tech.arrears) || 0))
+    : Math.max(0, Math.round(Number(biz.construction.treasury.arrears) || 0));
+  /* What the month could not pay. A startup records its own unfunded part on the month; a company's account says so by
+     being empty with arrears standing against it. */
+  const unfunded = tech ? Math.max(0, Math.round(Number(pl.unfunded) || 0))
+    : (fund <= 0 && loss > 0 ? loss : unpaid);
   if (unfunded <= 0) {
-    if ((biz.fundingStage || 0) > 0) { biz.fundingStage = 0; }
+    if ((biz.fundingStage || 0) > 0) { biz.fundingStage = 0; biz.fundingShortfall = 0; }
     return pl;
   }
   const stage = Math.min(3, (Number(biz.fundingStage) || 0) + 1);
   biz.fundingStage = stage;
   biz.fundingShortfall = unfunded;
-  const monthly = formatMoney(loss, S.country);
+  const monthly = formatMoney(unfunded, S.country);
   const held = formatMoney(fund, S.country);
   if (stage === 1) {
-    recordJournal(S, `${biz.name} has no runway left. It loses ${monthly} a month and its ${fundWord} holds ${held}. Put money in, or shut it down: if nothing is put in, it closes on its own.`, 'money');
+    recordJournal(S, `${biz.name} cannot cover its month: ${monthly} of it has no fund behind it, and its ${fundWord} holds ${held}. Put money in, or shut it down: if nothing is put in, it closes on its own.`, 'money');
   } else if (stage === 2) {
-    recordJournal(S, `${biz.name} still has nothing to run on. This is the second warning: it loses ${monthly} a month and its ${fundWord} holds ${held}. One more month like this and it closes.`, 'money');
-  } else if ((biz.fundingRuleMonths || 0) <= 1) {
-    biz.fundingStage = 2;
-    recordJournal(S, `${biz.name} loses ${monthly} a month and its ${fundWord} holds ${held}. The funding rule is new to this business: it warns now and closes only after a full month of warnings.`, 'money');
+    recordJournal(S, `${biz.name} still cannot cover its month. This is the second warning: ${monthly} short and its ${fundWord} holds ${held}. One more month like this and it closes.`, 'money');
   } else {
-    const killed = killBusiness(S, biz, `closed for want of funding. It lost ${monthly} a month and its ${fundWord} held ${held}`);
-    return { ...pl, ...(killed || {}) };
+    return { ...pl, ...(killBusiness(S, biz, `closed for want of funding. It was ${monthly} short a month and its ${fundWord} held ${held}`) || {}) };
   }
   return pl;
 }

@@ -112,7 +112,7 @@ import { businessIsManaged, unmanagedRevenueMult } from './businessCapacity.js';
 import {
   ensureGrowthState, brandRevenueMult, regionalManagerRevenueMult, regionalManagerWage,
   headOfficeCost, supplyChainDiscount, groupBrandValue, applyBrandMonth,
-  applyMarketShock, checkDistressAndDeath, checkFundingDistress, breakoutCheck, formGroup, readMonthEffects,
+  applyMarketShock, checkDistressAndDeath, breakoutCheck, formGroup, readMonthEffects,
   LOSING_MONTH_MORALE_DROP
 } from './businessGrowth.js';
 
@@ -135,10 +135,8 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     return deadPl;
   }
   const taxFor = (Sx, profit) => computeBusinessTax(Sx, profit, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
-  /* v576 - a company and a startup settle through their own months, and now they get the funding check the shop path has:
-     the loss comes out of the fund each one runs on, and a fund that cannot cover it earns two warnings before it closes. */
-  if(biz.enterprise)return checkFundingDistress(S,biz,computeCompanyMonth(S,biz,taxFor,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz)));
-  if(biz.tech)return checkFundingDistress(S,biz,computeTechMonth(S,biz,taxFor,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz)));
+  if(biz.enterprise)return computeCompanyMonth(S,biz,taxFor,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz));
+  if(biz.tech)return computeTechMonth(S,biz,taxFor,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz));
   /* v2.17 merge — W4's settlement-resolved operations effects (stock
      deliveries, prices, stock on hand) merge into biz.monthEffects
      BEFORE the snapshot below, so the fold at step 5.5 reads them
