@@ -1,4 +1,5 @@
 import{rand}from'../core/rng.js';
+import { holdsDegree } from './qualifications.js';
 /* v560 - THE PLAYER COUNTS IF HE HOLDS IT. A licensed trade needs the role filled, not a particular person filling it: a
    doctor can work in his own clinic, a lawyer in his own practice, an accountant in his own firm. This reads the player's
    own record - degrees and licences - for the role's qualification. Approximate matching is deliberate: the standard is
@@ -17,8 +18,7 @@ export function playerHoldsRole(S, role) {
   const r = String(role || '').toLowerCase();
   if (!r) return false;
   const words = ROLE_QUALIFICATION[r] || [r];
-  const degrees = (S?.education?.degrees || []).map(d => String(d || '').toLowerCase()).join(' ');
-  if (degrees && words.some(w => degrees.includes(w))) return true;
+  if (holdsDegree(S, r) || words.some(w => holdsDegree(S, w))) return true;
   const licences = (S?.credentials?.licenses || []).map(l => String(l || '').toLowerCase());
   if (licences.some(l => words.some(w => l.includes(w)) || l.includes(r))) return true;
   const roles = (S?.career?.qualifiedRoles || []).map(x => String(x || '').toLowerCase());

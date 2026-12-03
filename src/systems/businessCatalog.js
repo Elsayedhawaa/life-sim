@@ -253,6 +253,11 @@ export function setItemPriceMult(biz, itemId, mult) {
   return { ok: true, mult: m };
 }
 
+/* v560 - WHAT THE GOODS REALLY COST. The catalogue's unit cost is the invoice, and a counter loses a share of what it buys
+   to trim, breakage, over-pour and staff meals before it ever sells. Six per cent is the assumption, it is small on purpose,
+   and it is the only change made here: the catalogue's own costs and prices are untouched. */
+const GOODS_HANDLING = 1.06;
+
 function roleLabel(role) { return String(role || 'staff'); }
 
 /* rawRevenueLocal: the old chain's revenue for the month (unrounded). localOf(usd): the local price of a USD 2026 figure.
@@ -272,7 +277,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     /* v557 - PIASTRES. In 1997 money a coffee is 1.20 and its goods cost 0.55; rounding both to whole pounds made the
        price equal the cost and every item sold at a zero margin. Price and input keep the piastres. */
     id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
-    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * 100) / 100),
+    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * GOODS_HANDLING * 100) / 100),
     /* v560 - ONE THROUGHPUT FIGURE. The rota was priced off each item's own prep minutes, which made a person able to hand
        over a dozen items an hour, so two on the payroll served what fourteen would. The trade's own minutes an item is the
        figure the service cap uses, and it is the figure the rota is sized on. */

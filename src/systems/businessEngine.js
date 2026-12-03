@@ -60,6 +60,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
+import { holdsDegree } from './qualifications.js';
 import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
@@ -438,7 +439,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   migrateBusinesses(S);
   const locks = [];
   if ((S.player?.age ?? 0) < 19) locks.push('You must be 19 or older to register a company.');
-  if (bp.reqMajor && !S.education.degrees.includes(bp.reqMajor)) {
+  if (bp.reqMajor && !holdsDegree(S, bp.reqMajor)) {
     locks.push(`Licensing requires a ${String(bp.reqMajor).toUpperCase()} qualification.`);
   }
   /* v2.18 W4 — repriced per country (ventureWageScale above): the

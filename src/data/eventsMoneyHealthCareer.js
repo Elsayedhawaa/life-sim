@@ -1,4 +1,5 @@
 import {ramadanBeginsNow} from './ramadanDates.js';
+import { holdsDegree } from '../systems/qualifications.js';
 import{ALL_VACATIONS}from'./megaCareerEduMedical.js';
 import{childSchoolQuote,enrollChildSchoolYear}from'../systems/educationFunding.js';
 import{permitRenewalQuote,renewCurrentPermit,returnToHomeCountry,premiumResidencyQuote,applyPremiumOrGoldenResidency}from'../systems/visaMigrationEngine.js';
@@ -66,7 +67,7 @@ function cheapestMobilePhone(S) {
    the launcher would refuse). */
 function cheapestLaunchableVenture(S) {
   const all = listAllBusinessVentures(S) || [];
-  const ok = all.filter((b) => (!b.reqMajor || (S.education.degrees || []).includes(b.reqMajor)));
+  const ok = all.filter((b) => (!b.reqMajor || holdsDegree(S, b.reqMajor)));
   ok.sort((a, b) => (Number(a.capitalUsd2026 || 0)) - (Number(b.capitalUsd2026 || 0)));
   return ok[0] || null;
 }
