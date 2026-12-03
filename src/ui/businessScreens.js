@@ -801,9 +801,18 @@ function leaseCardHtml(S, biz, pl) {
   const rotaVisits = staffNow * visitsPerStaff;
   /* any two streets paying the same is the rota binding, not a coincidence */
   const sameTop = rows.length > 1 && rows.some((r, i) => i > 0 && r.quote.revenue === rows[0].quote.revenue);
-  const rotaNote = sameTop
-    ? `<div class="bd-note">The team is the limit, not the street: ${num(staffNow)} staff can serve about ${num(rotaVisits)} visits a month, and the top streets here ask for more than that.${perVisit > 0 ? ` One more hire serves about ${num(visitsPerStaff)} more visits a month, ${money(S, Math.round(visitsPerStaff * perVisit), country)} of takings at what your shop takes a visit.` : ''}</div>`
-    : '';
+  /* v580b - NAME THE REAL CAP. Two streets paying the same is a cap, but the cap is not always the team: his shop sells only what
+     is on its shelf this month, so every street paid 11,786 and the rota was never the limit. The line names whichever cap the
+     month actually reports - the rota when the shop is serving its team's full capacity, the shelf when the month says so -
+     and says nothing about a cap it cannot see. */
+  const rotaTakings = perVisit > 0 ? Math.round(rotaVisits * perVisit) : 0;
+  const rotaBinds = sameTop && rotaTakings > 0 && Math.round(rows[0].quote.revenue) >= Math.round(rotaTakings * 0.95);
+  const shelfNote = (rows[0].quote.notes || []).find(n => /stock|shelf/i.test(String(n))) || null;
+  const rotaNote = rotaBinds
+    ? `<div class="bd-note">The team is the limit, not the street: ${num(staffNow)} staff can serve about ${num(rotaVisits)} visits a month, and the top streets here ask for more than that. One more hire serves about ${num(visitsPerStaff)} more visits a month, ${money(S, Math.round(visitsPerStaff * perVisit), country)} of takings at what your shop takes a visit.</div>`
+    : (sameTop && shelfNote)
+      ? `<div class="bd-note">Every street pays the same this month because the shop sells only what it has on the shelf. The street is not the limit yet: stock is. ${esc(shelfNote)}</div>`
+      : (sameTop ? `<div class="bd-note">Every street pays the same this month: something other than the address is capping this shop, so moving it changes the rent and not the trade.</div>` : '');
   /* v578 - THE SIZE LADDER IS A CHOICE, NOT A FOOTNOTE. The units table has three sizes for his trade and the card only ever
      offered the smallest, so 90 and 180 were real numbers with no control. One row per size: area, the level it lifts the
      business to, its rent, and a button that signs it. */

@@ -80,6 +80,8 @@ function quoteUncached(S, biz, unitId, district) {
     costs: num(pl.costs),
     net: num(pl.net),
     tax: num(pl.tax),
+    notes: Array.isArray(pl.monthEffectNotes) ? pl.monthEffectNotes.slice(0, 6) : [],
+    goodsShortfall: pl.goodsShortfall || null,
     year: Number(pl.year),
     month: Number(pl.month)
   };
