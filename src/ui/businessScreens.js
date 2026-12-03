@@ -246,9 +246,9 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${money2}
     ${barsHtml(S, biz)}
     ${sectionHead('The business')}
-    ${row('People', `${num(staff)}${biz.manager ? ' + manager' : ''}`)}
+    ${row('People', `${num(staff)}${biz.manager && !rosterManager(biz) ? ' + manager' : ''}`)}
     ${row('Branches', num(branches.length))}
-    ${row('Run by', biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody'))}
+    ${row('Run by', (() => { const m = rosterManager(biz); return m ? esc(m.name) : (biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody')); })())}
     ${row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
     ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
     ${stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : ''}
@@ -282,6 +282,16 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${sectionHead('Money desk', `<button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`)}`;
 }
 
+/* WHO RUNS IT IS THE MAN ON THE ROSTER. If a roster row holds the manager role, that person is the manager: the roster is
+   what he employs and pays today. biz.manager is the record the engine reads and the figure April really charged, but it is
+   history, so the screen only falls back to it when nobody on the roster holds the role. */
+function rosterManager(biz) {
+  const staff = Array.isArray(biz?.staff) ? biz.staff : [];
+  return staff.find(e => String(e.role || '').toLowerCase() === 'manager')
+    || (biz?.manager && biz.manager.personId ? staff.find(e => e.personId && e.personId === biz.manager.personId) : null)
+    || null;
+}
+
 /* ---- team */
 function teamHtml(S, biz, pl) {
   const country = biz.country || S.country;
@@ -313,8 +323,7 @@ function teamHtml(S, biz, pl) {
      it, so it drifts from what he is paid today: 1,737 on the record against 940 on the roster row. Same rule as the payroll
      tile, the number the roster prints is the one that prints here; biz.manager is only read when nobody on the roster
      holds the manager's role. */
-  const mgrRow = staff.find(e => String(e.role || '').toLowerCase() === 'manager')
-    || (biz.manager && biz.manager.personId ? staff.find(e => e.personId && e.personId === biz.manager.personId) : null);
+  const mgrRow = rosterManager(biz);
   const mgrWage = mgrRow ? (Number(mgrRow.wageLocal) || 0) : (biz.manager ? (Number(biz.manager.wage) || 0) : null);
   const selected = S.career?.businesses?.length ? null : null;
   return `
@@ -329,7 +338,7 @@ function teamHtml(S, biz, pl) {
     ${sectionHead('Hire')}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
     ${sectionHead('Manager')}
-    ${row('Runs it', biz.manager ? esc(biz.manager.name) : 'Nobody', biz.manager ? '' : 'warn')}
+    ${row('Runs it', mgrRow ? esc(mgrRow.name) : (biz.manager ? esc(biz.manager.name) : 'Nobody'), (mgrRow || biz.manager) ? '' : 'warn')}
     <button class="bd-link" data-action="biz-tab" data-area="more-manager">Manager desk</button>`;
 }
 
