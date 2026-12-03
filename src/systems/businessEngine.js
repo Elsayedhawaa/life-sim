@@ -1462,7 +1462,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   migrateLegacyPrices(biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
-  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, opts.chainLevers || {});
+  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, opts.chainLevers || {}, { year: S.year });
   if (cat) revenue = cat.revenue;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
   /* v554 — A CATALOGUE BUSINESS PAYS ITS GOODS AND ITS NAMED OVERHEADS. The old line was one lump plus a goods

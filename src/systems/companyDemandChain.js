@@ -20,6 +20,7 @@ export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
    same street would. Design decision: a home business must still trade (a business that earns nothing until it
    rents a shop is the zero-capacity trap), but it must be visibly worse than premises so moving is worth it. */
+export const CITY_FALLBACK = { pop: 60000, basis: 'ASSUMPTION: the district census covers Egypt only, so a shopfront in another country trades as if 60,000 people lived around it.' };
 export const HOME_FRONTAGE = { share: 0.3, basis: 'ASSUMPTION: a home-run business with no shopfront sees 30% of the people a shopfront on the same street sees.' };
 export const DAYS_PER_MONTH = 30.4;
 /* v557 - WHAT AN ITEM COSTS IN LABOUR. At 4.6 minutes a person served 328 items a day, so four staff ran a 600,000 EGP
@@ -34,8 +35,11 @@ export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 12, basis: 
    the city's own census districts, so a shop on a street in Alexandria trades like the middle of Alexandria. Home keeps
    its 60,000 and its three in ten. */
 export function cityMedianDistrictPop(city, country = 'egy') {
+  /* v560 - A CITY WITH NO NAME IS STILL A CITY IN SOME COUNTRY. Without the country filter this returned the median of
+     every district in the table whatever country was asked for, so a shop in Manchester or Edinburgh traded on the
+     population of an Egyptian district. */
   const pops = Object.keys(DISTRICT_CENSUS)
-    .filter((d) => !city || cityForDistrict(d, country) === city)
+    .filter((d) => { const c = cityForDistrict(d, country); return c && (!city || c === city); })
     .map((d) => Number(DISTRICT_CENSUS[d]?.pop) || 0)
     .filter((n) => n > 0)
     .sort((a, b) => a - b);
@@ -52,12 +56,16 @@ export function chainPopulation(S, b) {
     return { pop: row.pop * growth, district, sourced: true };
   }
   const shopfront = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
+  const country = b?.country || 'egy';
   if (shopfront) {
-    const median = cityMedianDistrictPop(b.city || b.premises?.city || null, b.country || 'egy');
+    const median = cityMedianDistrictPop(b.city || b.premises?.city || null, country);
     if (median > 0) {
       const growth = Math.pow(1 + GROWTH.perYear, (Number(S.year) + .5) - GROWTH.censusYear);
       return { pop: median * growth, district: null, sourced: true, basis: 'median district of the city' };
     }
+    /* v560 - NO CENSUS FOR THIS COUNTRY. The district table is Egypt's; a shopfront in a country it does not cover used
+       to trade on an Egyptian median. It now says so: a named assumption, not a borrowed census. */
+    return { pop: CITY_FALLBACK.pop, district: null, sourced: false, basis: CITY_FALLBACK.basis };
   }
   return { pop: HOME_POP.pop, district: null, sourced: false };
 }

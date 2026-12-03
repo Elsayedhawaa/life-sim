@@ -70,7 +70,7 @@ function roleLabel(role) { return String(role || 'staff'); }
 
 /* rawRevenueLocal: the old chain's revenue for the month (unrounded). localOf(usd): the local price of a USD 2026 figure.
    ownerHoursPerWeek: the owner's allocated weekly hours. Returns null when the venture has no catalogue. */
-export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 0, demandMult = 1, levers = {}) {
+export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 0, demandMult = 1, levers = {}, ctx = {}) {
   const c = getVentureCatalog(biz?.typeId);
   if (!c || typeof localOf !== 'function') return null;
   const lp = usd => Math.max(0.01, Number(localOf(usd)) || 0);
@@ -126,7 +126,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const reach = 0.3 + 0.7 * demandIndex;
   const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
   const chain = frontage
-    ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
+    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
     : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
   /* v559 - THE RUSH. A day's visits do not arrive evenly: the busiest hour carries about a fifth of them, and a team that
      serves N people an hour serves at most N divided by that share in a day. A shop whose door brings more turns them
