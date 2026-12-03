@@ -13,13 +13,13 @@
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
 import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
-export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail'];
+export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'roastery_chain'];
 /* v557: a roastery is a cafe that roasts. It carries the cafe's product list (drinks and pastries) so the owner can
    build and price a product list at all; before this the Products tab of a roastery had no catalogue to render and
    printed an empty list with no way to add anything. */
 const CATALOG_ALIAS = { roastery_chain: 'cafe' };
 export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || typeId; }
-const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
+const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null; };
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
@@ -35,6 +35,14 @@ export function hasCatalog(typeId) { return !!getVentureCatalog(typeId); }
    see what it sells, but its month is still the door-chain month; a price box on a list the month does not read is a
    lie. Only a venture whose own id is wired settles from its catalogue. */
 export function settlesFromCatalog(typeId) { return WIRED_CATALOG_VENTURE_IDS.includes(String(typeId || '')); }
+/* v557 - A ROASTERY SELLS WHAT A ROASTERY SELLS. It settles from the cafe's item list, and the people who make those
+   items are the ones it hires: a chef makes the coffee and the food in a roastery, so an item that asks for a barista is
+   served by the chef on the rota. Without this the roastery's chain reported zero service and sold nothing. */
+const ITEM_ROLE_BY_TYPE = { roastery_chain: { barista: 'chef', waiter: 'chef' } };
+export function itemRoleFor(typeId, role) {
+  const map = ITEM_ROLE_BY_TYPE[typeId];
+  return (map && map[String(role || '').toLowerCase()]) || String(role || '').toLowerCase();
+}
 /* The list a type shows without settling from it: a roastery shows the cafe's items. */
 export function displayCatalogFor(typeId) {
   const v = catalogVentureId(typeId);
@@ -73,10 +81,12 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      company's month is decided in one place. The staff's hours are the service cap, exactly as in the
      chain, and a missing role is the cap rather than a warning: nothing is served without it. */
   const items = c.items.map(i2 => ({
-    id: i2.id, name: i2.label, price: Math.max(1, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id))),
-    basePrice: Math.max(1, Math.round(lp(i2.priceUsd2026))), input: Math.max(1, Math.round(lp(i2.unitCostUsd2026))),
+    /* v557 - PIASTRES. In 1997 money a coffee is 1.20 and its goods cost 0.55; rounding both to whole pounds made the
+       price equal the cost and every item sold at a zero margin. Price and input keep the piastres. */
+    id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
+    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * 100) / 100),
     load: Math.max(.01, Number(i2.prepMinutes) || 1), weight: Math.max(.01, Number(i2.baselineUnitsPerMonth) || 1),
-    role: i2.prepRole || 'staff', cycle: 0, active: true, stock: 0, stockValue: 0, pending: null, wip: null, history: []
+    role: itemRoleFor(biz.typeId, i2.prepRole || 'staff'), cycle: 0, active: true, stock: 0, stockValue: 0, pending: null, wip: null, history: []
   }));
   const ledger = { version: 1, lastMonth: null, lastResult: null, items };
   const weightSum = items.reduce((a, x) => a + x.weight, 0) || 1;

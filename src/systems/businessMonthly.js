@@ -9,6 +9,7 @@ import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLau
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD}from './businessOverheads.js';
+import{settlesFromCatalog}from './businessCatalog.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -157,8 +158,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     }
   }
 
-  /* 2. Base P&L. */
-  const pl = computeBusinessMonth(S, biz);
+  /* 2. Base P&L. v557 - A CATALOGUE BUSINESS BUYS VISITORS, NOT TAKINGS. The marketing and role money that used to be
+     added straight onto the takings line now goes in as demand before the chain settles: a flyer brings more people
+     through the door, and the items they buy make the takings. The month's revenue is then exactly the sum of its item
+     lines, which is the only version of it that can be checked. */
+  const catalogueBiz = settlesFromCatalog(biz.typeId);
+  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 } } : {});
   const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:
@@ -242,8 +247,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const roleScale = roleBase > 0 && Number(pl.revenue) > 0 ? Number(pl.revenue) / roleBase : 1;
   const meRevAdd = (Number(me.revenueAdd) || 0) - (Number(me._roleRevAdd) || 0) + Math.round((Number(me._roleRevAdd) || 0) * roleScale);
   const meCostAdd = (Number(me.costAdd) || 0) - (Number(me._roleCostAdd) || 0) + Math.round((Number(me._roleCostAdd) || 0) * roleScale);
-  if (me.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * me.revenueMult);
-  if (meRevAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + meRevAdd));
+  if (!catalogueBiz && me.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * me.revenueMult);
+  if (!catalogueBiz && meRevAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + meRevAdd));
+  if (catalogueBiz) pl.demandBoostApplied = { mult: Number(me.revenueMult) || 1, add: Math.round(Number(me.revenueAdd) || 0) };
   if (meCostAdd !== 0) {
     /* v2.20 I3 — ONE cost identity: costs = rent + wages + other +
        remote + manager + reinvest + headOffice + regionalManager −
@@ -381,6 +387,35 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
         fee.amount = want;
         pl.other = Math.max(0, (Number(pl.other) || 0) + delta);
         pl.costs = Math.max(0, (Number(pl.costs) || 0) + delta);
+      }
+    }
+  }
+  /* v557 - THE ITEM LINES ARE THE TAKINGS. Money the month adds after the chain settled (a decision's promise, the
+     reinvest boost) buys more of the same items rather than printing takings, so the units rise with it and the item
+     lines still add up to the revenue to the pound. */
+  if (catalogueBiz && Array.isArray(pl.items) && pl.items.length) {
+    const sum = pl.items.reduce((n, i) => n + (Number(i.revenue) || 0), 0);
+    if (sum > 0 && Math.abs(sum - pl.revenue) > 0.5) {
+      const k = pl.revenue / sum;
+      let goods = 0;
+      for (const it of pl.items) {
+        it.units = Math.round((Number(it.units) || 0) * k * 100) / 100;
+        it.revenue = Math.round((Number(it.price) || 0) * it.units);
+        it.cogs = Math.round((Number(it.unitCost) || 0) * it.units);
+        goods += it.cogs;
+      }
+      const drift = Math.round(pl.revenue - pl.items.reduce((n, i) => n + i.revenue, 0));
+      if (drift) {
+        const big = pl.items.slice().sort((a, b) => b.revenue - a.revenue)[0];
+        big.revenue += drift;
+      }
+      pl.goods = goods;
+      pl.demandRescale = Math.round(k * 1000) / 1000;
+      /* the chain block the card prints must count what the shop actually sold, not the pre-boost door count */
+      if (pl.chain && typeof pl.chain === 'object') {
+        const sold = Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0));
+        pl.chain.unitsMonth = sold;
+        pl.chain.wantedUnits = sold;
       }
     }
   }

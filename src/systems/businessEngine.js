@@ -396,7 +396,8 @@ export function catalogLocalPrice(S, usd, typeId) {
      the cost level used for local services. On the cost level a corner shop's whole month came to 3,091 EGP of takings
      against a 45,840 wage bill, because 1.10 USD of shelf price became 5.9 EGP. */
   if (typeId === 'retail' || typeId === 'retail_shop' || typeId === 'ecommerce') return convertCurrency(usd, 'usa', S.country, S.year);
-  return (typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year);
+  /* v557 - a roastery sells food and drink, so its items convert at the price level like a cafe's, not at the cost level. */
+  return (typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery' || typeId === 'roastery_chain') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year);
 }
 export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
@@ -1382,7 +1383,7 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
    the counter). The result is stored on the business (lastPL + history)
    so the card can show it without re-rolling the month.
    ------------------------------------------------------------------ */
-export function computeBusinessMonth(S, biz) {
+export function computeBusinessMonth(S, biz, opts = {}) {
   ensureExtendedState(S);
   normalizeBusiness(S, biz);
   const now = businessMonthIndex(S);
@@ -1452,12 +1453,18 @@ export function computeBusinessMonth(S, biz) {
   const staffQualityEffect = avgSkill === null ? 0 : (avgSkill - 50) * 0.002;
   const wave = clamp(1 + (rand(S) - 0.5) * 2 * (biz.volatility ?? 0.25) + repeatEffect + staffQualityEffect + iqEdge, 0.5, 1.6);
 
-  let revenue = Math.max(0, Math.round(biz.monthlyRev * wave * revMult));
+  /* v557 - demand first, money second: the marketing and role money of the month is spent on getting people through the
+     door, so it goes into the revenue base the chain reads before the items are priced. */
+  const boost = opts.demandBoost || null;
+  const demandBase = boost
+    ? Math.max(0, biz.monthlyRev * wave * revMult * (Number(boost.mult) || 1) + (Number(boost.add) || 0))
+    : biz.monthlyRev * wave * revMult;
+  let revenue = Math.max(0, Math.round(demandBase));
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
-  const cat = catalogMonth(biz, biz.monthlyRev * wave * revMult, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz));
+  const cat = catalogMonth(biz, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz));
   if (cat) revenue = cat.revenue;
   /* v476: goods cost follows units sold. At default prices cogsDelta is 0, so the old total cost is unchanged; a price move changes units, so cost moves with revenue. */
   /* v554 — A CATALOGUE BUSINESS PAYS ITS GOODS AND ITS NAMED OVERHEADS. The old line was one lump plus a goods
