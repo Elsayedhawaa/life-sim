@@ -18,6 +18,7 @@ const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCat
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
+import { demandChain, chainLimit } from './companyDemandChain.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
@@ -79,7 +80,19 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
       line: `Nothing is served without a ${roleLabel(role)}: the staff have no hours for it. Hire one on the Team tab.` });
     serviceUnits = Math.min(serviceUnits, can);
   }
-  const wantedUnits = Math.round(items.reduce((a, x) => a + x.weight, 0) * demandIndex);
+  /* v553 the same chain as the enterprise path: people past the door, the share who come in, what a
+     visit buys, what the staff can serve. A venture with no frontage (a software studio) takes its
+     first step from its own market instead, and marketing is what moves it. */
+  const weightSum2 = items.reduce((a, x) => a + x.weight, 0) || 1;
+  const priceRatio = items.reduce((a, x) => a + x.weight * (x.price / Math.max(1, x.basePrice)), 0) / weightSum2;
+  const skill = staff.length ? staff.reduce((a, w) => a + (Number(w.skill) || 50), 0) / staff.length : 50;
+  const frontage = biz.typeId !== 'software_studio';
+  const marketing = staff.filter(w => ['marketing', 'sales'].includes(String(w.role || '').toLowerCase())).length;
+  const audience = Math.round(weightSum2 * demandIndex * (1 + .3 * marketing));
+  const chain = frontage
+    ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits })
+    : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
+  const wantedUnits = frontage ? Math.max(0, Math.round(chain.unitsMonth)) : audience;
   const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: false });
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
@@ -95,7 +108,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const limit = shortages.length ? 'staff' : (lostUnits > 0 ? (settled.rows.some(r => r.bound === 'staff') ? 'service' : 'stock') : 'people');
   return { revenue: Math.max(0, Math.round(revenueExact)), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
     items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
-    chain: { wantedUnits, serviceUnits: Math.round(serviceUnits), limit } };
+    chain: { ...chain, wantedUnits, serviceUnits: Math.round(serviceUnits), limit: chainLimit({ staffFactor: 1, rows: settled.rows }), frontage } };
 }
 
 /* ---------------------------------------------------------------- *
@@ -140,7 +153,12 @@ export function catalogCardHtml(S, biz) {
   }).join('');
   const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(biz.mode === 'part_time' && Number(last.profit) < 0 ? String(x.line).replace(/, so hire an? [^.]*\.$/, ', but this month is already losing money, so fix the month before you hire.') : x.line)}</div>`).join('') : '';
   const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>` : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
-  return `<section class="prod-card"><h4>Products &amp; services</h4><p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.</p>${lines}${rows}${total}</section>`;
+  const ch = last && last.chain ? last.chain : null;
+  const limitWords = { staff: 'the roles you have not filled', service: 'what the staff can serve', stock: 'what was on the shelf', people: 'how many people came in' };
+  const chainLines = ch ? `<div class="company-chain">${ch.frontage === false
+    ? `<p>People who could use it: <strong>${Math.round(ch.wantedUnits || 0).toLocaleString('en-US')}</strong> a month</p>`
+    : `<p>People past the door: <strong>${Math.round(ch.footfallDay || 0).toLocaleString('en-US')}</strong> a day</p><p>Came in: <strong>${Math.round(ch.visitsDay || 0).toLocaleString('en-US')}</strong> a day</p>`}<p>Average visit: <strong>${ch.ticket || 1}</strong> items</p><p>Staff can serve: <strong>${Math.round(ch.serviceUnits || 0).toLocaleString('en-US')}</strong> items a month</p><p>The limit last month: <strong>${limitWords[ch.limit] || ch.limit || 'not settled yet'}</strong></p></div>` : '';
+  return `<section class="prod-card"><h4>Products &amp; services</h4>${chainLines}<p class="muted">Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.</p>${lines}${rows}${total}</section>`;
 }
 
 /* ---------------------------------------------------------------- *
