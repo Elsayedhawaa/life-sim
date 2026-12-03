@@ -198,11 +198,23 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const cost = Math.max(0.01, Math.round(localPrice0(S, i.unitCostUsd2026, biz.typeId) * 100) / 100);
     const margin = price > 0 ? Math.round((price - cost) / price * 100) : 0;
     const sold = last ? last.items.find(x => x.id === i.id) : null;
+    /* v565 - WHAT IS ON THE SHELF, AND HOW LONG IT LASTS. Stock expired and a shop ran dry with nothing said: the first
+       news was a month that sold nothing. Every line now carries what is left and the cover it gives at last month's
+       trade, and the card names the line that is about to run out before the month that it does. */
+    const onShelf = Math.max(0, Number(i.stock) || 0);
+    const soldUnits = sold ? Number(sold.units) || 0 : 0;
+    const expired = sold ? Number(sold.expired) || 0 : 0;
+    const cover = soldUnits > 0 ? onShelf / soldUnits : null;
+    const coverWords = cover === null ? '' : cover >= 1 ? `about ${Math.round(cover * 10) / 10} month${cover >= 1.95 ? 's' : ''} at last month's trade` : `less than a month at last month's trade`;
+    const shelfLine = (onShelf > 0 || expired > 0 || soldUnits > 0)
+      ? `<span>On the shelf <b>${esc(onShelf.toLocaleString('en-US'))}</b>${coverWords ? ` · ${esc(coverWords)}` : ''}${expired > 0 ? ` · <b>${esc(String(expired))}</b> expired last month` : ''}</span>`
+      : '';
     const best = last && last.bestSellerId === i.id;
     const priceStr = price.toFixed(2);
     return `<div class="prod-row${best ? ' prod-best' : ''}" data-item="${esc(i.id)}">
       <div class="prod-name"><strong>${esc(i.label)}</strong>${best ? '<span class="prod-tag">Best seller</span>' : ''}</div>
       <div class="prod-nums"><span>Cost <b>${num2(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : (legacy ? 'not recorded' : 'none yet')}</b></span></div>
+      ${shelfLine ? `<div class="prod-nums">${shelfLine}</div>` : ''}
       ${readOnly ? '' : `<div class="prod-price"><label>Price<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}
     </div>`;
   }).join('');
