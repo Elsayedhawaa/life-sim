@@ -38,8 +38,11 @@ function download(name, text) {
 }
 function afterImport(r) {
   if (!r.ok) { note = r.error; noteBad = true; renderSaveNotice(); return; }
-  note = 'Imported' + (r.name ? ' ' + r.name : '') + (r.age != null ? ', age ' + r.age : '') + '. Opening it now.'; noteBad = false; renderSaveNotice();
-  setTimeout(() => location.reload(), 600);
+  /* THE IMPORT RELOADS ITSELF, NOW. The life in memory is still the old one until the page comes back, so anything that
+     runs in between - a render, a queued save - can put the old life back over the imported one. The write has already
+     landed in storage when importText returns, so the page goes straight to it: no delay, no render, nothing in between. */
+  note = 'Imported' + (r.name ? ' ' + r.name : '') + (r.age != null ? ', age ' + r.age : '') + '. Reloading now.'; noteBad = false;
+  location.reload();
 }
 
 export function initSaveUi(getS) {
