@@ -1,5 +1,6 @@
 import{equipmentLeaseClose}from'./companyEquipment.js';
 import { businessSalvage } from '../data/businessValuation.js';
+import { companyRunway } from './companyConstruction.js'; /* v586 - one runway for a company, read by its card and its portfolio row */
 /* ============================================================================
    World Life 2.0 — Business Growth (v2.17 W2: §3 outcome distribution +
    §6 expansion — a store becomes a chain/group).
@@ -520,6 +521,19 @@ export function businessRunway(S, biz) {
      startup with nothing left and no fund behind it read "78 months left" against 882,425 of his own money, and every
      month's loss was booked as negative retained earnings that nothing ever paid. A business that loses money has to cost
      somebody money: the reserve is what funds it, and when the reserve is gone the screen says so and he decides. */
+  /* v586 — ONE RUNWAY FOR A COMPANY. The portfolio row used to divide the account by the average loss of the generic
+     business history while the company's own card divided it by last month's wages and bills, so one company showed
+     25 months on one screen and 17 on the other. A construction company now reads the company's own runway, the same
+     function its card reads, and that runway names the bills and the build instalment in its burn. */
+  if (company) {
+    const rw = companyRunway(S, biz);
+    return {
+      months: rw.months == null ? null : Math.floor(rw.months),
+      equity: rw.cash, lossPerMonth: rw.burn, losing: rw.burn > 0, lastNet: -rw.burn,
+      tech: false, company: true, fund: 'account', window: (biz.construction?.treasury?.history || []).length,
+      bills: rw.bills, build: rw.build, line: rw.line, short: rw.short
+    };
+  }
   const equity = tech
     ? Math.max(0, Math.round(Number(biz.tech?.reserve) || 0))
     : company
@@ -542,6 +556,9 @@ export function businessRunway(S, biz) {
    ten years is not a countdown the player can act on, so it says so instead of printing six figures of months. */
 export function businessRunwayText(S, biz) {
   const rw = businessRunway(S, biz);
+  /* v586 — a company's sentence is the company runway's own sentence, so the row and the card say the same thing about
+     the same burn */
+  if (rw.company) return { months: rw.months, short: rw.short || '', long: rw.line || '', equity: rw.equity, lossPerMonth: rw.lossPerMonth, company: true };
   if (!rw.losing) return { months: null, short: '', long: '' };
   const basis = rw.tech ? 'reserve' : 'capital';
   /* v553 — a construction company's money is its account, and the sentence says so instead of calling the account "capital". */

@@ -1031,6 +1031,33 @@ export function resumeSuspendedBuilds(S, company) {
 }
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/* WHAT THE BUILD WILL ASK THE ACCOUNT FOR NEXT MONTH — one place, so the payment and the runway cannot drift apart.
+   The instalment is fixed in the money of the year the build started and charged at the year index the sale uses; the
+   finance interest is spread over the build's own months. A build in its last month is asked for whatever is left. */
+export function nextBuildInstalment(S, p) {
+  const remaining = p.buildCostTotal - p.paidSoFar;
+  const draw = p.monthsLeft <= 1 ? remaining : Math.min(p.monthlyInstalment, remaining);
+  const awaitingSoft = p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal;
+  const r = projectIndex(S, p);
+  const drawCash = Math.round(draw * r);
+  const finDue = (p.financeTotal > 0 && !awaitingSoft)
+    ? (p.monthsLeft <= 1 ? Math.max(0, p.financeTotal - (p.financePaid || 0)) : Math.min(Math.round(p.financeTotal / Math.max(1, p.totalMonths)), Math.max(0, p.financeTotal - (p.financePaid || 0))))
+    : 0;
+  const finCash = Math.round(finDue * r);
+  return { draw, drawCash, finDue, finCash, need: drawCash + finCash, awaitingSoft, index: r };
+}
+
+/* Every running build a company owns, and what each will ask its account for next month. */
+export function companyBuildDueNextMonth(S, companyId) {
+  let due = 0; const lines = [];
+  for (const p of ensurePropertyDev(S).projects || []) {
+    if (p.done || p.companyId !== companyId || !p.ownerPays || p.suspended) continue;
+    const inst = nextBuildInstalment(S, p);
+    if (inst.need > 0) { due += inst.need; lines.push({ id: p.id, name: p.name, need: inst.need }); }
+  }
+  return { due: Math.round(due), lines };
+}
+
 /* One month of every build: pay the instalment, then finish and hand over the units. Rented units pay rent. */
 export function advancePropertyDevelopment(S) {
   const dev = ensurePropertyDev(S);
@@ -1048,18 +1075,11 @@ export function advancePropertyDevelopment(S) {
         continue;
       }
     }
-    const remaining = p.buildCostTotal - p.paidSoFar;
-    const draw = p.monthsLeft <= 1 ? remaining : Math.min(p.monthlyInstalment, remaining);
-    const awaitingSoft = p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal;
     /* ONE INDEX FOR BOTH SIDES. The instalments are fixed in the money of the year the build started; the sale is priced
        in the money of the year it finishes. So every instalment, the finance and the soft costs are charged at the same
-       year index the sale uses, and a build that crosses a year boundary pays 2027 money for what it spends in 2027. */
-    const r = projectIndex(S, p);
-    const drawCash = Math.round(draw * r);
-    const finDue = (p.financeTotal > 0 && !awaitingSoft)
-      ? (p.monthsLeft <= 1 ? Math.max(0, p.financeTotal - (p.financePaid || 0)) : Math.min(Math.round(p.financeTotal / Math.max(1, p.totalMonths)), Math.max(0, p.financeTotal - (p.financePaid || 0))))
-      : 0;
-    const finCash = Math.round(finDue * r);
+       year index the sale uses, and a build that crosses a year boundary pays 2027 money for what it spends in 2027.
+       v586: the figures come from nextBuildInstalment, the same helper the company runway divides by. */
+    const { draw, drawCash, finDue, finCash, awaitingSoft, index: r } = nextBuildInstalment(S, p);
     if (awaitingSoft) {
       /* the build is paid and handed over once the soft costs are paid, below */
     } else if (!p.ownerPays && finDue > 0 && S.money.cash < drawCash + finCash) {

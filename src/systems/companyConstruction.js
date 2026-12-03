@@ -21,6 +21,7 @@ import { roleWageLocal, makeEmployee, severanceFor } from './businessStaff.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { employeePerson } from './businessPeople.js';
 import { equipmentQuote, ASSET_TYPES, ASSET_TIERS, gearBookNow } from './companyEquipment.js';
+import { companyBuildDueNextMonth } from './propertyDev.js'; /* v586 - the runway's build part is the payment's own figure */
 import { operatingBase } from './companyOperatingContent.js';
 import { businessLoanTerms, takeBusinessLoan } from './businessLoans.js';
 import { eraDepositRates, wageFactor } from '../data/economy.js';
@@ -1341,21 +1342,30 @@ export function companyRunway(S, b, extra = 0) {
   const money = v => formatMoney(Math.round(Number(v) || 0), book);
   const h = (t.history || [])[0] || null;
   const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
-  /* v553 — ONE CASH FIGURE. The Cash row prints accountBalance(b). This line used to divide (balance minus arrears), so a
-     company holding 991,815 EGP in the account read "0 EGP covers less than a month of bills": the same company showed
-     two different piles of money on one card. The months now divide exactly the figure the Cash row prints, and unpaid
-     wages and bills are named in the line instead of being taken off the top in silence. */
+  /* v586 — ONE BURN, NAMED. A company building on its own plot is asked for that instalment out of the same account its
+     trading settles into, so a runway that counted only wages and bills read 17 months on a company whose own build was
+     about to take 208,419 out of it. The burn is the bills plus what the builds will ask for next month, from the same
+     helper the payment uses, and the line names both parts so the number cannot read as the company dying when what is
+     happening is his own build calling for cash. */
+  const build = companyBuildDueNextMonth(S, b.id);
   const owed = Math.round(Number(t.arrears) || 0);
   const cash = accountBalance(b) + Math.round(Number(extra) || 0);
+  const burn = bills + build.due;
   const unpaid = owed > 0 ? `, and ${money(owed)} of wages and bills is already unpaid` : '';
-  if (bills <= 0) return { bills, months: null, cash, owed, short: 'no bills due yet', line: 'No wages or bills are due yet, so there is nothing to run out of.' };
-  const months = cash / bills;
+  if (burn <= 0) return { bills, build: build.due, burn: 0, months: null, cash, owed, short: 'no bills due yet', line: 'No wages or bills are due yet, so there is nothing to run out of.' };
+  const months = cash / burn;
   const whole = Math.floor(months);
-  const short = `${money(cash)} · ${months < 1 ? 'under a month of bills' : `about ${whole} month${whole === 1 ? '' : 's'} of bills`}`;
+  const parts = build.due > 0
+    ? `${money(bills)} of wages and bills and ${money(build.due)} for the next instalment of your own build`
+    : `${money(bills)} of wages and bills`;
+  const short = `${money(cash)} · ${months < 1 ? 'under a month' : `about ${whole} month${whole === 1 ? '' : 's'}`} of bills and build`;
+  const buildNote = build.due > 0 && build.due > cash
+    ? ` The build's next instalment alone is ${money(build.due)} and the account holds ${money(cash)}, so that instalment is the one to look at: without money in, the build waits rather than the company closing.`
+    : '';
   const line = months < 1
-    ? `${money(cash)} covers less than a month of wages and bills (${money(bills)} a month)${unpaid}. When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`
-    : `${money(cash)} covers about ${whole} month${whole === 1 ? '' : 's'} of wages and bills at ${money(bills)} a month${unpaid}. When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`;
-  return { bills, months, cash, owed, short, line };
+    ? `${money(cash)} covers less than a month of ${parts}${unpaid}.${buildNote} When the bills cannot be paid the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`
+    : `${money(cash)} covers about ${whole} month${whole === 1 ? '' : 's'} of ${parts} a month${unpaid}.${buildNote} When the bills cannot be paid the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`;
+  return { bills, build: build.due, burn, months, cash, owed, short, line, buildLines: build.lines };
 }
 
 /* Gear sold on at what is left in it: a used price of 60% of the book value at its condition (a model, and plainly
