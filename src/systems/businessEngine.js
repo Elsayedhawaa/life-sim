@@ -57,7 +57,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    (businessPremises.js): a home business caps at level 2, a rented or
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
-import { businessLevelCap, homeAllowedForType } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, ensurePremisesSize } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -803,6 +803,8 @@ export function migrateBusinesses(S) {
     }
   }
   S.career.businesses = S.career.businesses.map(b => normalizeBusiness(S, b)).filter(Boolean);
+  /* v560 - every premises carries the floor it is paying for, including the ones saved before there was an area. */
+  for (const b of S.career.businesses) ensurePremisesSize(b);
   repriceStaffWagesOnce(S);
   /* v557 - A ROW WHOSE PARENT IS GONE STILL OPENS. Two of his businesses point at a parent that was deleted, so a tap on
      the row asked for a business that is not there and the app fell back to the list. The pointer is repaired on load:

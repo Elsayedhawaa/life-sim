@@ -82,7 +82,12 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      a shopfront on that street. Home sees three in ten of that. Requiring a district made every rented unit in the game
      trade like a kitchen table, so moving out of home bought rent and nothing else. */
   const frontage = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
-  const footfallBase = who.pop * FOOTFALL.sharePerDay * (frontage ? 1 : HOME_FRONTAGE.share);
+  /* v560 - A SHOP CATCHES WHAT WALKS PAST ITS WIDTH, NOT ITS FLOOR. Passing trade is spread along the street, so the
+     share a shop catches is its frontage against a small shop's frontage, and a 200 m2 unit catches more of the same
+     street than a 45 m2 one. The rent already moves with the floor area; this is the other dimension. */
+  const areaM2 = Number(b?.premises?.areaM2) || null;
+  const frontageFactor = frontage && areaM2 > 0 ? Math.max(0.5, Math.min(2, Math.sqrt(areaM2 / 45))) : 1;
+  const footfallBase = who.pop * FOOTFALL.sharePerDay * (frontage ? 1 : HOME_FRONTAGE.share) * frontageFactor;
   const footfallDay = Math.max(0, footfallBase * (1 + (Number(footfallShare) || 0)));
   const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
   const qualityFit = Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));
@@ -94,7 +99,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   const visitsDay = footfallDay * conversion;
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   const unitsMonth = visitsDay * ticket * DAYS_PER_MONTH;
-  return { ...who, frontage, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit,
+  return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit,
     demandMult: Math.round((Number(demandMult) || 1) * 1000) / 1000,
     footfallShare: Math.round((Number(footfallShare) || 0) * 1000) / 1000,
     ticketShare: Math.round((Number(ticketShare) || 0) * 1000) / 1000,
