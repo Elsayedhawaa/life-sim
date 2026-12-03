@@ -51,6 +51,7 @@ import { businessOverheads } from './businessOverheads.js';
    decay unmanaged businesses, and the P&L can charge the manager's
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
+import { alignBusinessBooksToCountry } from './businessLegacy.js';
 import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, SHOP_COVER_WARN_DAYS } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
@@ -58,7 +59,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    (businessPremises.js): a home business caps at level 2, a rented or
    owned unit has no cap. businessPremises.js never imports this file,
    so this import cannot cycle. */
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -393,6 +394,19 @@ export function ventureEraFactor(year = 2026) {
 /* v558 - the conversion lives in catalogPrice.js so the Products card and the settled month cannot drift apart. */
 export { catalogLocalPrice } from './catalogPrice.js';
 import { catalogLocalPrice } from './catalogPrice.js';
+/* v577 - the same pricing for a country that is not the player's: a shop abroad is priced at its own country's pay and
+   costs, not Egypt's. */
+export function ventureLocalPricingIn(S, bp, countryId) {
+  const country = countryId || S.country;
+  const scale = ventureWageScale(country, S.year) * ventureEraFactor(S.year);
+  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', country, S.year) * scale);
+  return {
+    scale,
+    capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', country, S.year) * scale),
+    revLocal,
+    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(bp.monthlyCostUsd2026, 'usa', country, S.year) * scale))
+  };
+}
 export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
   const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale);
@@ -805,6 +819,23 @@ export function migrateBusinesses(S) {
   }
   S.career.businesses = S.career.businesses.map(b => normalizeBusiness(S, b)).filter(Boolean);
   repriceStaffWagesOnce(S);
+  /* v577 - A SHOP ABROAD KEEPS ITS OWN BOOKS. Once, on load: a business trading in a country other than the currency its books
+     are kept in moves onto that country's money, at that year's rate; its rent is re-derived from its own city's rent table;
+     its fixed other-cost line is priced at that country's scale; and its roster's wages are brought onto the current formula
+     for its role and country. The month then runs in the book's currency and repatriation is where the rate bites. */
+  for (const biz of S.career.businesses) {
+    if (!biz || biz.dead) continue;
+    const country = biz.country || S.country;
+    if (country === (biz.figuresCurrency || S.country)) continue;
+    alignBusinessBooksToCountry(S, biz);
+    try {
+      const unit = listCommercialPremises(S, biz.city, country, country, biz).find(u => u.unitId === biz.premises?.unitId);
+      if (unit && biz.premises) { biz.premises.monthlyRentLocal = unit.monthlyRentLocal; biz.premises.valueLocal = unit.valueLocal; }
+    } catch (_) { /* a city with no rent table keeps the converted rent */ }
+    const bp = findVentureRow(S, biz.typeId);
+    if (bp && !biz.catalog) { const q = ventureLocalPricingIn(S, bp, country); biz.monthlyCost = Math.max(otherCostsFloor(Math.round(Number(biz.monthlyRev) || 0)), q.costLocal); }
+    for (const e of biz.staff || []) e.wageLocal = roleWageLocal(S, e.role, country, biz);
+  }
   /* v557 - A ROW WHOSE PARENT IS GONE STILL OPENS. Two of his businesses point at a parent that was deleted, so a tap on
      the row asked for a business that is not there and the app fell back to the list. The pointer is repaired on load:
      the branch keeps its own record and the dead parent id is kept beside it for the record. */

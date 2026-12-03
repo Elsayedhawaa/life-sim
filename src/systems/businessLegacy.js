@@ -346,6 +346,22 @@ export function convertBusinessFiguresCurrency(S, biz, toCountry) {
   biz.figuresCurrency = toCountry;
   return { ok: true, converted: true, from, to: toCountry };
 }
+/* v577 - A SHOP ABROAD KEEPS ITS OWN BOOKS. Every business was opened with `figuresCurrency: S.country`, so a Manchester
+   shop's takings, wages, rent and tax were Egyptian-pound numbers wearing a UK name and the exchange rate was never used.
+   A business whose country is not the currency it keeps its books in is moved onto its own money once: the figures are
+   converted at that year's rate, the rent is re-derived from its own city's rent table, the fixed other-cost line is set
+   from the venture's own cost at that country's scale, and the roster's wages are brought onto the current formula for its
+   role and country. It runs on load and settles nothing; the month then runs in the book's currency and repatriation is
+   where the rate bites. */
+export function alignBusinessBooksToCountry(S, biz) {
+  if (!S || !biz || biz.dead) return { ok: false, changed: false };
+  const country = biz.country || S.country;
+  const book = biz.figuresCurrency || S.country;
+  if (!country || country === book) return { ok: true, changed: false };
+  convertBusinessFiguresCurrency(S, biz, country);
+  return { ok: true, changed: true, from: book, to: country };
+}
+
 
 /* KEEP — manage from abroad. biz.country stays the origin country.
    monthlyRev is NOT cut here: W1's computeBusinessMonth multiplies
