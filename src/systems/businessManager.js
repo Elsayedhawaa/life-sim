@@ -93,6 +93,26 @@ export function normalizeManagerState(S, biz) {
   if (!biz || typeof biz !== 'object') return null;
   if (biz.manager === undefined) biz.manager = null;
   if (!Array.isArray(biz.managerAsks)) biz.managerAsks = [];
+  /* v557 - A REQUEST LAPSES. His managers still carry asks from August 1995, August 1996 and February 1996: a bonus, a
+     month off and a pay rise, waiting years for an answer nobody can give. A request is about the month it was made in.
+     After two months it lapses and the queue is clean; the manager is not punished for a question that went unanswered
+     while the player was elsewhere. */
+  if (biz.managerAsks.length && S && Number.isFinite(Number(S.year))) {
+    const nowIdx = Number(S.year) * 12 + (Number(S.month) || 1);
+    const keep = [];
+    const lapsed = [];
+    for (const a of biz.managerAsks) {
+      const made = Number.isFinite(Number(a.createdMonthIndex))
+        ? Number(a.createdMonthIndex)
+        : (Number(a.createdYear) * 12 + (Number(a.createdMonth) || 1));
+      if (Number.isFinite(made) && nowIdx - made >= 2) lapsed.push(a); else keep.push(a);
+    }
+    if (lapsed.length) {
+      biz.managerAsks = keep;
+      const who = biz.manager?.name || 'The manager';
+      recordJournal(S, `${lapsed.length} old ${lapsed.length === 1 ? 'request' : 'requests'} at ${biz.name} ${lapsed.length === 1 ? 'lapsed' : 'lapsed'} unanswered (${who} asked months ago and has moved on). Nothing was paid and no loyalty was lost.`, 'career');
+    }
+  }
   if (!biz.embezzlement || typeof biz.embezzlement !== 'object') {
     biz.embezzlement = { stolenTotal: 0, clues: [], investigated: false, caught: null, lastSkimMonth: null };
   }

@@ -725,6 +725,23 @@ export function normalizeBusiness(S, biz) {
   } else {
     biz.ownerAbroad = false;
   }
+  /* v557 - A REQUEST LAPSES AFTER TWO MONTHS. His managers still carry asks from August 1995, August 1996 and February
+     1996. A request is about the month it was made in; after two months it lapses with nothing paid and no loyalty lost. */
+  if (Array.isArray(biz.managerAsks) && biz.managerAsks.length && Number.isFinite(Number(S.year))) {
+    const nowIdx = Number(S.year) * 12 + (Number(S.month) || 1);
+    const keep = [];
+    let lapsed = 0;
+    for (const a of biz.managerAsks) {
+      const made = Number.isFinite(Number(a.createdMonthIndex))
+        ? Number(a.createdMonthIndex)
+        : (Number(a.createdYear) * 12 + (Number(a.createdMonth) || 1));
+      if (Number.isFinite(made) && nowIdx - made >= 2) lapsed++; else keep.push(a);
+    }
+    if (lapsed) {
+      biz.managerAsks = keep;
+      recordJournal(S, `${lapsed} old ${lapsed === 1 ? 'request' : 'requests'} at ${biz.name} ${lapsed === 1 ? 'lapsed' : 'lapsed'} unanswered (${biz.manager?.name || 'the manager'} asked months ago and has moved on). Nothing was paid and no loyalty was lost.`, 'career');
+    }
+  }
   if (typeof biz.unmanagedMonths !== 'number') biz.unmanagedMonths = 0;
   if (biz.atRisk === undefined) biz.atRisk = (biz.unmanagedMonths || 0) >= 3;
   if (!Array.isArray(biz.staff)) biz.staff = [];
