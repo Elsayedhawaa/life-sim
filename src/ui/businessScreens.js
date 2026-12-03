@@ -27,7 +27,7 @@ import { techAction } from '../systems/techStartup.js';
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
-import { itemPriceMult } from '../systems/businessCatalog.js';
+import { itemPriceMult, catalogVentureId, hasCatalog, catalogCardHtml } from '../systems/businessCatalog.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
@@ -61,6 +61,8 @@ const num = v => Math.round(Number(v) || 0).toLocaleString('en-US');
 const cost = (S, v, cur) => { const n = Math.round(Number(v) || 0); return n < 0 ? `+${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}` : money(S, Math.abs(n), cur); };
 const signed = (S, v, cur) => { const n = Math.round(Number(v) || 0); return n === 0 ? money(S, 0, cur) : `${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}`; };
 const monthShort = m => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))];
+/* The settled month by name: "April 1997". A card that says only "Last month" cannot be checked against the ledger. */
+const monthName = (y, m) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))]} ${Number(y) || ''}`.trim();
 
 const TABS = [['overview', 'Overview'], ['money', 'Money'], ['team', 'Team'], ['products', 'Products'], ['places', 'Places'], ['growth', 'Growth'], ['more', 'More']];
 
@@ -111,11 +113,13 @@ function monthOf(S, biz) {
    so instead of printing a figure nobody can read. Ten years is the horizon businessRunwayText already uses. */
 const RUNWAY_HORIZON_MONTHS = 120;
 
-function runwayWords(rw) {
-  if (!rw.losing) return '';
-  if (rw.months === null) return 'Losing money';
-  if (rw.months > RUNWAY_HORIZON_MONTHS) return 'Never runs out';
-  return `${rw.months} month${rw.months === 1 ? '' : 's'} left`;
+/* EVERY ROW SAYS WHAT ITS FIGURE IS. A profitable row used to carry nothing and a losing one said "Never runs out", which
+   is not true of a business losing money: what it means is that the loss outlives the ten-year horizon, so it says
+   "losing money" and stops. No row is left without a label. */
+function rowNote(m, rw) {
+  if (m.net >= 0) return 'profit last month';
+  if (rw && rw.losing && rw.months !== null && rw.months <= RUNWAY_HORIZON_MONTHS) return `${rw.months} month${rw.months === 1 ? '' : 's'} left`;
+  return 'losing money';
 }
 
 /* ONE LIST, ONE SET OF FIGURES. The rows, the count and the three tiles are all read off this one array, so a business
@@ -135,7 +139,7 @@ export function renderBusinessesScreen(S, listed, totals) {
     const branches = biz.isBranch ? 0 : listBranches(S, biz).length;
     const place = biz.premises?.kind === 'home' ? 'Home' : (biz.premises?.district || biz.premises?.label || '');
     const meta = [biz.city || '', place, branches ? `${branches} branch${branches === 1 ? '' : 'es'}` : '', biz.isBranch ? 'Branch' : ''].filter(Boolean).join(' · ');
-    const left = hasPL ? runwayWords(rw) : 'No month yet';
+    const left = hasPL ? rowNote(m, rw) : 'No month yet';
     const open = biz.isBranch
       ? `data-action="biz-branch" data-biz="${esc(biz.parentBusinessId || '')}" data-branch="${esc(biz.id)}"`
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
@@ -177,9 +181,11 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   const country = biz.country || S.country;
   const place = biz.premises?.kind === 'home' ? 'Home' : (biz.premises?.district || biz.premises?.label || '');
   const meta = [getCountry(country).name, biz.city || '', place, biz.isBranch ? 'Branch' : `Level ${biz.level}${Number.isFinite(cap) ? `/${cap}` : ''}`].filter(Boolean).join(' · ');
-  const leftNote = hasPL && rw.losing && rw.months !== null
-    ? (rw.months > 120 ? `${Math.round(rw.months / 12)} years of money` : `${rw.months} month${rw.months === 1 ? '' : 's'} of money`)
-    : (hasPL ? (net.net >= 0 ? 'profit' : 'loss') : 'no month yet');
+  /* A MONTH CARD NAMES ITS MONTH. "70 months of money" beside a losing month is a countdown nobody asked for and it was
+     printed on branches whose loss the parent covers; the card says what the month did and the Money desk keeps the
+     countdown under its own label. Sign and colour come from the same field, net.net. */
+  const settledMonth = hasPL && pl ? monthName(pl.year, pl.month) : null;
+  const leftNote = !hasPL ? 'the first result lands when this month ends' : (net.net < 0 ? 'losing money this month' : 'profit');
   const alerts = [];
   if (!managed) alerts.push(['Nobody runs it', 'team']);
   if (!canLegallyEarn(S)) alerts.push(['No valid work status', '']);
@@ -202,7 +208,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
       <p class="bd-meta">${esc(meta)}</p>
     </div>
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}">
-      <div><span>Last month</span><strong>${hasPL ? signed(S, net.net) : '—'}</strong></div>
+      <div><span>${hasPL ? `Last month, ${esc(settledMonth || '')}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net) : '—'}</strong></div>
       <em>${esc(leftNote)}</em>
     </div>
     ${alerts.map(([label, target]) => target
@@ -302,7 +308,7 @@ function teamHtml(S, biz, pl) {
   return `
     <div class="bd-tiles">
       ${tile('People', num(staff.length))}
-      ${tile('Wages a month', money(S, wages, country))}
+      ${tile('Payroll now', money(S, wages, country))}
       ${tile('Manager', biz.manager ? money(S, biz.manager.wage, country) : '—')}
       ${tile('Skill', num(avgSkill))}
     </div>
@@ -322,60 +328,16 @@ function teamHtml(S, biz, pl) {
    reads. An item with no settled month prints no figures rather than a guess. */
 function productsHtml(S, biz, pl) {
   const country = biz.country || S.country;
-  const cat = getVentureCatalog(biz.typeId);
-  const lastRows = Array.isArray(pl?.items) ? pl.items : [];
-  const byId = new Map(lastRows.map(r => [r.id, r]));
-  const ledger = new Map(((biz.catalog && Array.isArray(biz.catalog.items)) ? biz.catalog.items : []).map(i => [i.id, i]));
-  if (!cat || !Array.isArray(cat.items) || !cat.items.length) {
-    const roles = staffRolesForType(biz.typeId) || [];
-    return `<div class="bd-empty">This business sells no listed items</div>
-      ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
-      <button class="bd-link" data-action="biz-tab" data-area="more-operating">Operating desk</button>`;
-  }
-  const items = cat.items.map(it => {
-    const r = byId.get(it.id) || null;
-    const led = ledger.get(it.id) || null;
-    const mult = itemPriceMult(biz, it.id);
-    const price = r ? Number(r.price) : null;
-    const unitCost = r ? Number(r.unitCost) : null;
-    const units = r ? Math.round(Number(r.units) || 0) : null;
-    const stock = led ? Math.round(Number(led.stock) || 0) : null;
-    const expired = r ? Math.round(Number(r.expired) || 0) : 0;
-    const lost = r ? Math.round(Number(r.lost) || 0) : 0;
-    const margin = price !== null && unitCost !== null ? price - unitCost : null;
-    return { id: it.id, label: it.label, price, unitCost, units, stock, expired, lost, margin, mult };
-  });
-  const sold = items.reduce((n, i) => n + (i.units || 0), 0);
-  const revenue = lastRows.reduce((n, r) => n + (Number(r.revenue) || 0), 0);
-  const best = items.reduce((b, i) => (!b || (i.units || 0) > (b.units || 0) ? i : b), null);
-  const rows = items.map(i => `<div class="bd-item">
-      <div class="bd-item-top"><strong>${esc(i.label)}</strong><span class="bd-item-price">${i.price === null ? '—' : money(S, i.price, country)}</span></div>
-      <div class="bd-item-fig">
-        ${i.units === null ? '<span>no month yet</span>' : `<span>${num(i.units)} sold</span>`}
-        ${i.margin === null ? '' : `<span class="${i.margin < 0 ? 'warn' : ''}">${i.margin >= 0 ? '+' : ''}${money(S, i.margin, country)} each</span>`}
-        ${i.stock === null ? '' : (i.stock > 0 ? `<span>${num(i.stock)} in stock</span>` : `<span class="warn">out of stock</span>`)}
-        ${i.lost ? `<span class="warn">${num(i.lost)} unsold</span>` : ''}
-        ${i.expired ? `<span class="warn">${num(i.expired)} expired</span>` : ''}
-        ${Math.round(i.mult * 100) !== 100 ? `<span>${Math.round(i.mult * 100)}% of standard</span>` : ''}
-      </div>
-      <div class="bd-item-acts">
-        <button class="bd-mini" data-action="biz-ops-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-dir="down">−10%</button>
-        <button class="bd-mini" data-action="biz-ops-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-dir="up">+10%</button>
-        <button class="bd-mini" data-action="biz-ops-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-dir="std">Standard</button>
-      </div>
-    </div>`).join('');
-  const capacity = pl && Array.isArray(pl.capacity) ? pl.capacity : [];
-  return `
-    <div class="bd-tiles">
-      ${tile('Items', num(items.length))}
-      ${tile('Sold last month', num(sold))}
-      ${tile('Takings', money(S, revenue, country))}
-      ${tile('Best line', best && best.units ? esc(best.label) : '—')}
-    </div>
-    ${capacity.length ? `<div class="bd-note warn">${capacity.map(c => `${esc(c.role)}: ${num(c.availableHours)} of ${num(c.neededHours)} hours`).join(' · ')}</div>` : ''}
-    ${sectionHead('Price list')}
-    ${rows}
-    <button class="bd-link" data-action="biz-tab" data-area="more-operating">Suppliers, stock and lots</button>`;
+  /* A VENTURE WITH A CATALOGUE SHOWS THE CATALOGUE CARD. The type is resolved through the catalogue alias first: a
+     roastery is a cafe that roasts, so roastery_chain reads the cafe list. Without that resolution the catalogue came
+     back null and the screen said "This business sells no listed items" over a business that sells seven of them. The
+     card carries every item, its cost, its margin, what sold and its own price control; the prose around it goes the
+     way of every other player screen. */
+  if (hasCatalog(biz.typeId)) return stripProse(catalogCardHtml(S, biz));
+  const roles = staffRolesForType(biz.typeId) || [];
+  return `<div class="bd-empty">This business sells no listed items</div>
+    ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
+    <button class="bd-link" data-action="biz-tab" data-area="more-operating">Operating desk</button>`;
 }
 
 /* ---- places */
@@ -425,12 +387,13 @@ function placesHtml(S, biz, pl) {
       ${tile('Branches', num(branches.length))}
     </div>
     ${home ? `<div class="bd-note">Run from home: no rent, a house's passing trade.</div>` : ''}
+    ${home ? `<div class="bd-note">A home has no shopfront. Sign a lease to grow.</div>` : ''}
     ${movePreviewHtml(S, biz)}
-    ${sectionHead('District')}
+    ${home ? '' : `${sectionHead('District')}
     <div class="bd-picker">
       <select id="biz-district-${esc(biz.id)}" aria-label="District">${options || '<option value="">No districts</option>'}</select>
       <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button>
-    </div>
+    </div>`}
     ${branches.length ? sectionHead('Branches') + branches.map(br => { const bm = monthOf(S, br).net; return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc(br.city || '')}${br.premises?.label ? ` · ${esc(br.premises.label)}` : ''}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong></span></button>`; }).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Premises desk: rent, move, repair</button>`;
 }
@@ -619,9 +582,11 @@ function renderBranchArea(S, branch, area) {
   const staff = (branch.staff || []).length;
   const pl = branch.lastPL || null;
   if (area === 'money' && hasPL) {
-    return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, pl.profit != null ? pl.profit : net.net, country), 'total')}`;
+    /* THE ROWS ADD UP TO THE HEADER. A branch's month carries tax the same way its parent's does; leaving it out made the
+       ledger stop short of the figure on the card (Manchester: profit +49,522, tax 13,403, kept +36,119). */
+    return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, pl.profit != null ? pl.profit : net.net, country), 'total')}${Number(net.tax) ? row('Tax', cost(S, net.tax, country)) : ''}${row('Kept', signed(S, net.net, country), 'total')}`;
   }
-  if (area === 'team') return `${row('People', num(staff))}${row('Wages a month', money(S, pl?.wages || 0, country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
+  if (area === 'team') return `${row('People', num(staff))}${row('Wages, last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
   if (area === 'places') return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}`;
   if (area.startsWith('more')) return moreHtml(S, branch, area);
   const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
@@ -639,6 +604,7 @@ function renderBranchArea(S, branch, area) {
 export function renderBranchScreen(S, parent, branch, area = 'overview') {
   const { net, hasPL } = monthOf(S, branch);
   const country = branch.country || S.country;
+  const pl = branch.lastPL || null;
   /* A branch whose parent record is gone (sold, or an old save's leftover id) still opens: the back button goes to the
      portfolio instead of naming a business that is not there. */
   const backTo = parent && parent.id
@@ -650,7 +616,7 @@ export function renderBranchScreen(S, parent, branch, area = 'overview') {
       <h2>${esc(branch.name)}</h2>
       <p class="bd-meta">${esc([branch.city || '', branch.premises?.label || '', 'Branch'].filter(Boolean).join(' · '))}</p>
     </div>
-    <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>Last month</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
+    <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `Last month, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
     ${tabsHtml(branch, area)}
     <section class="bd-screen">${renderBranchArea(S, branch, area)}</section>
   </div>`;
