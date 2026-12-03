@@ -259,7 +259,9 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   /* v565 - THE SHELF WARNS BEFORE IT BITES. A line about to run out is named here, on the screen he opens, with what is
      left and the cover it gives; the month it runs dry says which line did it, instead of only "no stock" after the fact. */
   const shelfRows = pl && Array.isArray(pl.items) ? pl.items.map(it => {
-    const left = Math.max(0, Number(it.stock) || 0);
+    /* the settled row's stock is what the settle consumed; the shelf he owns is the live one */
+    const live = biz.shelf && biz.shelf[it.id] != null ? Number(biz.shelf[it.id]) : null;
+    const left = Math.max(0, Number(live != null ? live : (Number(it.stock) || 0)) || 0);
     const units = Number(it.units) || 0;
     return { name: it.name || it.label || it.id, left, cover: units > 0 ? left / units : null, expired: Number(it.expired) || 0 };
   }) : [];
