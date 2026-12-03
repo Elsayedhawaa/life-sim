@@ -830,7 +830,9 @@ function moreHtml(S, biz, area) {
   }
   const found = DESKS.find(([id]) => id === area);
   if (!found) return moreHtml(S, biz, 'more');
-  return wrap(found[1], deskHtml(area));
+  /* v560 - ONE HEADING PER DESK. The Manager panel draws its own "Manager" heading, so the desk wrapper was printing a
+     second one above it: two MANAGER lines stacked on the same screen. */
+  return wrap(area === 'more-manager' ? '' : found[1], deskHtml(area));
 }
 
 function renderOwnership(S, biz) {
