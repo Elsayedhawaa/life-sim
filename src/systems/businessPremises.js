@@ -386,7 +386,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
         areaM2: sz.areaM2,
         levelCap: sz.levelCap,
         rentPerSqm: perSqm,
-        rentBasis: rate ? rate.source : 'the game\'s own USD baseline for this unit kind, no per-sqm source for this city',
+        rentBasis: rate ? rate.source : 'a USD baseline for this unit kind, no per-sqm source for this city',
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
         valueLocal: Math.round(convertCurrency(rentLocal * 180, countryId, figuresCurrency, S.year)),
         conditionPct: 90,
