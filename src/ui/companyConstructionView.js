@@ -81,6 +81,27 @@ function nextCard(S, biz) {
     if (it.requirement && !it.requirement.met) return `<button class="btn btn-sm" disabled>${esc(it.label)}</button>`;
     return map[it.action] || `<button class="btn btn-sm" data-action="${esc(it.action)}" data-biz="${esc(biz.id)}">${esc(it.label)}</button>`;
   };
+  /* v562 - THE NEXT MOVE NAMES THE THING THAT IS ACTUALLY STOPPING THE SITE. A stopped build used to fall through to the
+     calm line, which read "Every crew is on a site" while the site underneath wanted 132,078 and the account held 27,619:
+     true about the crews, useless about the money, and the money is the next move. A stopped build, and a finished one
+     held for its soft costs, are named here with their amount, before anything about crews or tenders. */
+  const halted = projectsOf(S, biz).filter(p => !p.done && (p.suspended || (p.stalled && p.stalled.code === 'handover')));
+  if (halted.length) {
+    const p = halted[0];
+    const cost = p.suspended ? suspensionCost(S, p) : null;
+    const need = p.suspended ? (cost ? cost.total : 0) : (Number(p.stalled.amountDue) || 0);
+    const held = accountBalance(biz);
+    const name = p.name || 'Your build';
+    const words = p.suspended
+      ? `${name} is stopped: it needs ${money(S, biz, need)} to start again and the account holds ${money(S, biz, held)}.`
+      : `${name} is built and waiting on ${money(S, biz, need)} of soft costs. The account holds ${money(S, biz, held)}.`;
+    return `<div class="card" id="cc-next">
+      <h3>What to do next</h3>
+      <p>${esc(words)}</p>
+      <button class="btn btn-sm btn-primary" data-action="cc-jump" data-target="cc-work">See the build</button>
+      ${why('Why this is the next move', `<p>Nothing is charged on a stopped site, and no month of it runs, until the money is in the company account. Moving money in is never refused.</p>`)}
+    </div>`;
+  }
   if (ladder.length) {
     return `<div class="card" id="cc-next">
       <h3>What to do next</h3>
