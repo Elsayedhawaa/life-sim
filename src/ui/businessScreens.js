@@ -1,295 +1,756 @@
-/* v533 — THE BUSINESS SCREENS.
-   Four screens, and nothing else on them:
-     1. Your businesses  — one row per business: what it makes or loses a month, how many months of capital it has left.
-     2. A business       — last month's profit at the top, the lines that add up to it under it, its branches as rows.
-     3. A branch         — where it is, rent, staff, customers, profit, months left, and what it can do next.
-     4. Before opening   — what it would make in that place, and how many months it survives a bad start.
-   The rule at the top of the business views in views.js holds here: every line tells him about his own money, his own hours,
-   or what happens next, or it is deleted. Every figure comes from the one function that owns it — businessLastMonthNet for
-   profit, businessRunwayText for months left, the engine itself (computeBusinessMonthFull on a throwaway copy of the save) for
-   the projection before opening. Nothing here invents a number. */
+/* v554 — THE BUSINESS DESK.
+   A business is a place you run, so the desk is laid out like one: a portfolio you read in one glance, one business at a
+   time, and a row of tabs where each tab is one job and nothing else is on it.
+     Portfolio  — every business as one row: what it made last month and how long its money lasts.
+     Overview   — the month at a glance: four figures, the year's bars, and the one thing to do next.
+     Money      — the statement: takings, every cost by name, tax, what you keep.
+     Team       — the people and what they cost.
+     Products   — the price list, the stock, and what stopped a sale.
+     Places     — where it stands, and where else it could stand.
+     Growth     — level, room to grow, and the branch or the bigger site.
+     More       — the deep desks (contracts, lots, compliance, equipment, succession), each on its own screen.
+   HOUSE RULES for every line on these screens (his standing instruction, /memory/knowledge/preferences/world-life-design.md):
+   a figure or a control, never a paragraph; money with separators and no decimals; a label that is true of the state it
+   names; one word means one thing; nothing that explains the model to the player. */
 import { businessLastMonthNet } from '../systems/moneyTruth.js';
-import { businessRunwayText } from '../systems/businessGrowth.js';
+import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
-import { formatMoney } from '../data/countries.js';
-import { BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, createBusiness } from '../systems/businessEngine.js';
-import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
-import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { businessCostLines } from '../systems/businessCostLines.js';
+import { businessLevelCap, districtsForCity } from '../systems/businessPremises.js';
+import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
+import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
+import { managerShortlist } from '../systems/businessManager.js';
+import { evaluateBusinessLaunch, createBusiness, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
+import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
+import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
+import { getCountry } from '../data/countries.js';
+import { canLegallyEarnSalary } from '../systems/economyEngine.js';
+import { getVentureCatalog } from '../data/ventureCatalog.js';
+import { itemPriceMult } from '../systems/businessCatalog.js';
+import { businessSector } from './businessVisuals.js';
+import { renderStaffListHtml } from '../systems/businessRoles.js';
+import { renderManagerSectionHtml } from '../systems/businessManager.js';
+import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
+import { renderBranchesHtml } from '../systems/businessBranches.js';
+import { renderBusinessLoanSection } from '../systems/businessLoans.js';
+import { renderExitsHtml } from '../systems/businessExits.js';
+import { renderDecisionsHtml } from '../systems/businessDecisions.js';
+import { renderBrandHtml } from '../systems/businessGrowth.js';
+import { renderOperating } from '../systems/companyOperatingContent.js';
+import { renderCatalog } from '../systems/companyCatalog.js';
+import { renderInputs } from '../systems/companyInputUI.js';
+import { renderEquipment } from '../systems/companyEquipment.js';
+import { operatingBase } from '../systems/companyOperatingContent.js';
+import { renderContracts } from '../systems/companyContracts.js';
+import { renderLots } from '../systems/companyLots.js';
+import { renderCompliance } from '../systems/companyCompliance.js';
+import { renderCompetition } from '../systems/companyCompetition.js';
+import { renderCustomers } from '../systems/companyCustomers.js';
 
+/* ---------------------------------------------------------------- words and figures */
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (S, v) => esc(formatMoney(Math.round(Number(v) || 0), S.country));
-const signed = (S, v) => `${(Number(v) || 0) < 0 ? '−' : ''}${esc(formatMoney(Math.abs(Math.round(Number(v) || 0)), S.country))}`;
-/* A cost line with nothing in it prints 0, never "−0". */
-const neg = (S, v) => (Math.round(Number(v) || 0) === 0 ? esc(formatMoney(0, S.country)) : `−${esc(formatMoney(Math.abs(Math.round(Number(v) || 0)), S.country))}`);
+const code = country => { try { return getCountry(country).currency; } catch (_) { return String(country || '').toUpperCase(); } };
+/* Money on a player screen: whole units, separators, the sign in front, and no decimals anywhere. */
+const money = (S, v, cur) => { const n = Math.round(Number(v) || 0); return `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}`; };
+const num = v => Math.round(Number(v) || 0).toLocaleString('en-US');
+/* A cost reads as a cost: −1,200. A saving reads as a saving: +800. Zero prints 0, never −0. */
+const cost = (S, v, cur) => (Math.round(Number(v) || 0) === 0 ? money(S, 0, cur) : `${(Number(v) || 0) < 0 ? '+' : '−'}${Math.abs(Math.round(Number(v) || 0)).toLocaleString('en-US')} ${code(cur || S.country)}`);
+const signed = (S, v, cur) => { const n = Math.round(Number(v) || 0); return n === 0 ? money(S, 0, cur) : `${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}`; };
+const monthShort = m => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))];
 
-/* One runway sentence for the business screen and the branch screen. The countdown is the six-month average loss, and it says
-   "on average" because the headline above it is last month's actual loss: two different numbers, each labelled, never one
-   pretending to be the other. */
-function runwaySentence(S, rw, quietWhenProfitable = false) {
-  if (!rw.long) return quietWhenProfitable ? '' : `<p class="biz-left">Not losing money.</p>`;
-  const avg = esc(formatMoney(Math.round(rw.lossPerMonth || 0), S.country));
-  const bank = esc(formatMoney(Math.round(rw.equity || 0), S.country));
-  const head = rw.months === null
-    ? 'No countdown'
-    : (rw.months > 120 ? `About ${Math.round(rw.months / 12)} years of money left` : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of money left`);
-  return `<p class="biz-left ${rw.months !== null && rw.months <= 6 ? 'text-bad' : ''}">${head}. It has been losing about ${avg} a month on average, against ${bank} in the bank.</p>`;
+const TABS = [['overview', 'Overview'], ['money', 'Money'], ['team', 'Team'], ['products', 'Products'], ['places', 'Places'], ['growth', 'Growth'], ['more', 'More']];
+
+function tabsHtml(biz, area, extra = []) {
+  const all = TABS.concat(extra);
+  return `<nav class="bd-tabs" aria-label="Business">${all.map(([id, label]) =>
+    `<button class="${area === id ? 'active' : ''}" aria-pressed="${area === id}" data-action="biz-tab" data-area="${id}">${esc(label)}</button>`).join('')}</nav>`;
 }
 
-/* The one sentence a business row owes: what it made last month, and how long it lasts at that rate. */
-function standingLine(S, biz) {
+/* One figure with its label. The unit is the tile's business, so the number stays big. */
+function tile(label, value, cls = '') {
+  return `<div class="bd-tile"><span>${esc(label)}</span><strong class="${cls}">${value}</strong></div>`;
+}
+function row(label, value, cls = '', note = '') {
+  return `<div class="bd-row${cls ? ` ${cls}` : ''}"><span class="bd-row-label">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span><span class="bd-row-value">${value}</span></div>`;
+}
+function sectionHead(title, right = '') {
+  return `<div class="bd-section-head"><h4>${esc(title)}</h4>${right}</div>`;
+}
+
+/* Twelve months of net, drawn from the business's own settled history. No chart without two months of it. */
+function barsHtml(S, biz) {
+  const rows = (Array.isArray(biz.history) ? biz.history : []).slice(-12);
+  if (rows.length < 2) return '';
+  const max = Math.max(1, ...rows.map(r => Math.abs(Number(r.net) || 0)));
+  const bars = rows.map(r => {
+    const n = Math.round(Number(r.net) || 0);
+    const h = Math.max(4, Math.round(Math.abs(n) / max * 100));
+    return `<div class="bd-bar" title="${esc(monthShort(r.month))} ${esc(String(r.year))}: ${esc(money(S, n))}"><i class="${n < 0 ? 'neg' : 'pos'}" style="height:${h}%"></i><span>${esc(monthShort(r.month))}</span></div>`;
+  }).join('');
+  return `<div class="bd-chart">${bars}</div>`;
+}
+
+/* What a month settled at, in the one shape the whole desk uses. businessLastMonthNet owns the figure.
+   A LAST MONTH ONLY COUNTS IF IT CARRIES A MONTH. An old save can hold a record with a net and nothing else (Nile Apps:
+   {"net": -1}), a leftover rather than a month, and summing it puts a figure on screen the game cannot explain: the hero
+   counted a net while the tiles summed three fields that were not there. A record is a settled month only when revenue,
+   costs, tax and net are all numbers, even when they are zero. Nothing is written to the record and nothing is migrated. */
+function monthOf(S, biz) {
   const net = businessLastMonthNet(S, biz);
-  const rw = businessRunwayText(S, biz);
-  /* The figure leads and the words follow: a row is read at a glance, and "Loses 1,288 EGP a month" beside the name left no room
-     for the name itself. */
-  const profit = net.hasPL ? signed(S, net.net) : 'No month yet';
-  const left = rw.long
-    ? (rw.months === null ? '' : (rw.months > 120 ? `${Math.round(rw.months / 12)} years of money left` : `${rw.months} month${rw.months === 1 ? '' : 's'} left`))
-    : '';
-  const detail = net.hasPL ? (left || 'profit last month') : '';
-  return { profit, left, detail, net, rw };
+  const pl = (biz && biz.lastPL) || null;
+  const complete = !!pl && ['revenue', 'costs', 'tax', 'net'].every(k => typeof pl[k] === 'number' && Number.isFinite(pl[k]));
+  return { net: complete ? net : { ...net, hasPL: false }, pl, hasPL: !!net.hasPL && complete };
 }
 
-/* ---------------------------------------------------------------- 1. the list */
-/* ONE LIST, EVERY BUSINESS. The rows are the whole portfolio — a venture, a staged company and a branch each get a row —
-   and the total underneath is the sum of those rows and nothing else, so the reader can add the rows up and land on it.
-   The total prints takings, costs, tax and what is kept as four lines: a net figure with no tax line beside it is a number
-   he cannot check. A business with no settled month is named in the note rather than silently left out of the sum. */
-export function renderBusinessesScreen(S, portfolio, totals = null) {
-  const listed = (portfolio || []).filter(b => b && !b.dead);
-  const parentName = new Map();
-  for (const b of listed) {
-    if (b.isBranch) continue;
-    for (const br of listBranches(S, b)) parentName.set(br.id, b.name);
-  }
-  const rows = listed.map(biz => {
-    const st = standingLine(S, biz);
-    const branches = biz.isBranch ? [] : listBranches(S, biz);
-    /* "Cairo · Home + 1 branch": the shop's own place first, then the branches, so a home shop with a branch never reads as a
-       branch at home. A branch row names the business it belongs to, so a row is never an orphan with no owner. */
-    const place = biz.premises && biz.premises.kind === 'home' ? 'Home' : (biz.premises?.district || biz.premises?.label || '');
-    const where = biz.isBranch
-      ? [biz.city || '', place, `part of ${parentName.get(biz.id) || 'another business'}`].filter(Boolean).join(' · ')
-      : [biz.city || '', place, branches.length ? `${branches.length} branch${branches.length === 1 ? '' : 'es'}` : ''].filter(Boolean).join(' · ');
+/* ---------------------------------------------------------------- 1. the portfolio */
+/* A loss that would take more than ten years to spend the money is not a countdown the player can act on, so the row says
+   so instead of printing a figure nobody can read. Ten years is the horizon businessRunwayText already uses. */
+const RUNWAY_HORIZON_MONTHS = 120;
+
+function runwayWords(rw) {
+  if (!rw.losing) return '';
+  if (rw.months === null) return 'Losing money';
+  if (rw.months > RUNWAY_HORIZON_MONTHS) return 'Never runs out';
+  return `${rw.months} month${rw.months === 1 ? '' : 's'} left`;
+}
+
+/* ONE LIST, ONE SET OF FIGURES. The rows, the count and the three tiles are all read off this one array, so a business
+   cannot be counted in the header and left out of a tile, or listed in a row and left out of the total. */
+export function renderBusinessesScreen(S, listed, totals) {
+  const figures = (listed || []).filter(b => b && !b.dead).map(biz => ({ biz, m: monthOf(S, biz).net, rw: businessRunway(S, biz) }));
+  const settled = figures.filter(f => f.m.hasPL);
+  const sum = settled.reduce((t, f) => ({
+    rev: t.rev + (Number(f.m.revenue) || 0),
+    cost: t.cost + (Number(f.m.costs) || 0),
+    tax: t.tax + (Number(f.m.tax) || 0),
+    net: t.net + (Number(f.m.net) || 0)
+  }), { rev: 0, cost: 0, tax: 0, net: 0 });
+
+  const rows = figures.map(({ biz, m, rw }) => {
+    const hasPL = m.hasPL;
+    const branches = biz.isBranch ? 0 : listBranches(S, biz).length;
+    const place = biz.premises?.kind === 'home' ? 'Home' : (biz.premises?.district || biz.premises?.label || '');
+    const meta = [biz.city || '', place, branches ? `${branches} branch${branches === 1 ? '' : 'es'}` : '', biz.isBranch ? 'Branch' : ''].filter(Boolean).join(' · ');
+    const left = hasPL ? runwayWords(rw) : 'No month yet';
     const open = biz.isBranch
       ? `data-action="biz-branch" data-biz="${esc(biz.parentBusinessId || '')}" data-branch="${esc(biz.id)}"`
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
-    return `<button class="biz-row${biz.isBranch ? ' biz-row-branch' : ''}" ${open}>
-      <span class="biz-row-name"><span class="biz-row-title">${esc(biz.name)}</span><small>${esc(where)}</small></span>
-      <span class="biz-row-money"><strong class="${(st.net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${st.profit}</strong>${st.detail ? `<small>${esc(st.detail)}</small>` : ''}</span>
+    return `<button class="bd-biz${biz.isBranch ? ' is-branch' : ''}" ${open}>
+      <span class="bd-biz-name">${esc(biz.name)}<small>${esc(meta)}</small></span>
+      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? signed(S, m.net) : '—'}</strong>${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
-  /* The total is read off the same rows above it, through the same standingLine, so it cannot drift from them. */
-  const settled = listed.map(biz => standingLine(S, biz)).filter(st => st.net.hasPL);
-  const sum = settled.reduce((t, st) => ({
-    revenue: t.revenue + (st.net.revenue || 0),
-    costs: t.costs + (st.net.costs || 0),
-    tax: t.tax + (st.net.tax || 0),
-    net: t.net + (st.net.net || 0)
-  }), { revenue: 0, costs: 0, tax: 0, net: 0 });
-  const quiet = listed.length - settled.length;
-  const line = (label, value, cls = '') => `<div class="biz-line${cls}"><span class="biz-line-label">${esc(label)}</span><span class="biz-line-value mono ${value < 0 ? 'text-bad' : ''}">${signed(S, value)}</span></div>`;
-  const totalBlock = settled.length
-    ? `<div class="biz-pl">${line('Takings', sum.revenue)}${line('Costs', -sum.costs)}${line('Tax', -sum.tax)}${line('What you keep', sum.net, ' biz-line-total')}</div>
-      <p class="biz-left">Last month, ${settled.length} business${settled.length === 1 ? '' : 'es'} together${quiet > 0 ? `, ${quiet} with no month settled yet` : ''}. ${settled.length === 1 ? 'That is the row above.' : `That is the ${settled.length} rows above added up.`}</p>`
-    : (listed.length ? '<p class="biz-left">No month settled yet. The first profit-and-loss lands when this month ends.</p>' : '');
-  return `<div class="biz-list">${rows || '<p class="muted">No businesses yet.</p>'}</div>${totalBlock}`;
+
+  /* The header counts the same set it sums. When some listed businesses have no settled month yet, the label says how
+     many of them the figure covers instead of printing a count the list below contradicts. */
+  const counted = settled.length === figures.length
+    ? `${settled.length} business${settled.length === 1 ? '' : 'es'}`
+    : `${settled.length} of ${figures.length} businesses`;
+  const summary = settled.length ? `
+    <div class="bd-summary">
+      <div class="bd-summary-top"><span>Last month · ${counted}</span><strong class="${sum.net < 0 ? 'neg' : 'pos'}">${signed(S, sum.net)}</strong></div>
+      <div class="bd-summary-grid">
+        ${tile('Takings', money(S, sum.rev))}
+        ${tile('Costs', cost(S, sum.cost))}
+        ${tile('Tax', cost(S, sum.tax))}
+      </div>
+    </div>` : `<div class="bd-empty">No month settled yet</div>`;
+
+  return `<div class="bd">
+    ${summary}
+    ${rows ? `<div class="bd-biz-list">${rows}</div>` : '<div class="bd-empty">No businesses</div>'}
+    <button class="bd-cta" data-action="biz-desk" data-desk="start">Open a business</button>
+  </div>`;
 }
 
-/* ---------------------------------------------------------------- 2. a business */
-export function renderBusinessHomeScreen(S, biz) {
-  const net = businessLastMonthNet(S, biz);
-  const pl = biz.lastPL || null;
-  const rw = businessRunwayText(S, biz);
-  const branches = listBranches(S, biz);
-  const staffCount = (biz.staff || []).length;
+/* ---------------------------------------------------------------- 2. one business */
+export function renderBusinessWorkspace(S, biz, area = 'overview') {
+  if (!biz) return '';
+  const { net, pl, hasPL } = monthOf(S, biz);
+  const rw = businessRunway(S, biz);
+  const managed = businessIsManaged(S, biz);
+  const cap = businessLevelCap(biz);
+  const country = biz.country || S.country;
+  const place = biz.premises?.kind === 'home' ? 'Home' : (biz.premises?.district || biz.premises?.label || '');
+  const meta = [getCountry(country).name, biz.city || '', place, biz.isBranch ? 'Branch' : `Level ${biz.level}${Number.isFinite(cap) ? `/${cap}` : ''}`].filter(Boolean).join(' · ');
+  const leftNote = hasPL && rw.losing && rw.months !== null
+    ? (rw.months > 120 ? `${Math.round(rw.months / 12)} years of money` : `${rw.months} month${rw.months === 1 ? '' : 's'} of money`)
+    : (hasPL ? (net.net >= 0 ? 'profit' : 'loss') : 'no month yet');
+  const alerts = [];
+  if (!managed) alerts.push(['Nobody runs it', 'team']);
+  if (!canLegallyEarn(S)) alerts.push(['No valid work status', '']);
+  if (biz.dead) alerts.push(['Closed', '']);
+  if (biz.debtLocal > 0) alerts.push([`Owes ${money(S, biz.debtLocal)}`, 'money']);
+  const areaHtml = biz.isBranch
+    ? renderBranchArea(S, biz, area)
+    : (area === 'overview' ? overviewHtml(S, biz, net, pl, hasPL, rw, managed)
+      : area === 'money' ? moneyHtml(S, biz, net, pl, hasPL)
+      : area === 'team' ? teamHtml(S, biz, pl)
+      : area === 'products' ? productsHtml(S, biz, pl)
+      : area === 'places' ? placesHtml(S, biz, pl)
+      : area === 'growth' ? growthHtml(S, biz, net, cap)
+      : area.startsWith('more') ? moreHtml(S, biz, area)
+      : overviewHtml(S, biz, net, pl, hasPL, rw, managed));
+  return `<div class="bd">
+    <div class="bd-head">
+      <button class="bd-back" data-action="biz-back" aria-label="All businesses">‹ Portfolio</button>
+      <h2>${esc(biz.name)}</h2>
+      <p class="bd-meta">${esc(meta)}</p>
+    </div>
+    <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}">
+      <div><span>Last month</span><strong>${hasPL ? signed(S, net.net) : '—'}</strong></div>
+      <em>${esc(leftNote)}</em>
+    </div>
+    ${alerts.map(([label, target]) => target
+      ? `<button class="bd-alert" data-action="biz-tab" data-area="${target}">${esc(label)}</button>`
+      : `<div class="bd-alert">${esc(label)}</div>`).join('')}
+    ${area === 'places' ? '' : movePreviewHtml(S, biz)}
+    ${tabsHtml(biz, area)}
+    <section class="bd-screen">${areaHtml}</section>
+  </div>`;
+}
 
-  /* The lines that add up to the profit, in the order the month runs: what came in, then what went out. Each line is one
-     figure from the settled month; the total is businessLastMonthNet, the same number the list row prints. */
-  /* Rows, not a table: a table's minimum width is what pushes the money off the right edge of a 390 phone. */
-  const line = (label, value, note = '') => `<div class="biz-line"><span class="biz-line-label">${esc(label)}${note ? ` <small class="muted">${esc(note)}</small>` : ''}</span><span class="biz-line-value mono">${value}</span></div>`;
-  /* Every cost is its own line, named. A single "other costs" line is a number he cannot check and cannot act on:
-     the goods he sold and each bill he pays are printed one by one, so a month that goes wrong says which line did it.
-     A business that still carries the old lump (a venture without a catalogue) prints that lump as its own line until
-     it moves onto the same bills. */
-  /* The cost rows are the settlement's own list (businessCostLines): one function owns the total, so the rows here
-     add up to the number the wallet moved. A saving prints with a plus, because it is money the month gave back. */
-  const costValue = a => (a < 0 ? `+${esc(formatMoney(Math.abs(a), S.country))}` : neg(S, a));
-  const costDetail = id => id === 'rent' ? (biz.premises?.label || (biz.premises?.kind === 'home' ? 'run from home' : ''))
-    : id === 'wages' ? `${staffCount} staff${pl?.manager ? ' + manager' : ''}` : '';
-  /* v554 — WHERE THE TAKINGS CAME FROM, in one short line, and what it costs him: a home business trades on the
-     neighbourhood at three in ten of the passing trade, so the card says so instead of leaving a low month unexplained.
-     A builder is not sold to people walking past: its card names the bids, the wins and the pipeline, and when there is
-     no pipeline it says that rather than printing a zero where the takings would be. */
-  const fromHome = !(biz.premises?.district) || String(biz.premises?.kind || '') === 'home';
-  const bids = biz.enterprise?.sector === 'construction' ? biz.enterprise.lastBids : null;
-  const noPipeline = !!(bids && (Number(bids.pipeline) || 0) === 0 && !(Number(pl?.revenue) > 0));
-  const takingsNote = bids
-    ? (bids.in === 0 && bids.pipeline > 0
-      ? `book full: ${bids.pipeline} in the pipeline, nothing new bid this month`
-      : bids.pipeline > 0
-        ? `bids ${bids.in}, ${bids.won} won, ${bids.pipeline} in the pipeline${(Number(pl?.revenue) || 0) === 0 ? ', none finished this month' : ''}`
-        : `bids ${bids.in}, nothing won`)
-    : (fromHome ? 'from home, no shopfront: a third of the passing trade' : '');
-  const plRows = pl ? [
-    noPipeline ? '' : line('Takings', money(S, pl.revenue), takingsNote),
-    noPipeline ? '<div class="muted" style="margin:6px 0">No pipeline: nothing was won from the bids this month, so nothing was sold.</div>' : '',
-    businessCostLines(pl).map(l => line(l.label, costValue(l.amount), l.detail || costDetail(l.id))).join(''),
-  ].join('') : '';
+const canLegallyEarn = S => { try { return canLegallyEarnSalary(S); } catch (_) { return true; } };
 
-  const profitHead = net.hasPL
-    ? `<div class="biz-profit ${net.net < 0 ? 'is-bad' : 'is-good'}"><small>Last month</small><strong>${signed(S, net.net)}</strong><span>${net.net < 0 ? 'lost' : 'profit'}</span></div>`
-    : `<div class="biz-profit"><small>Last month</small><strong>No month settled yet</strong><span>the first result lands when this month ends</span></div>`;
-
-  /* One short sentence, the same figure the list row prints, no repetition of the long form. */
-  const leftHtml = runwaySentence(S, rw);
-
-  const branchRows = branches.map(br => {
-    const st = standingLine(S, br);
-    return `<button class="biz-row" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}">
-      <span class="biz-row-name">${esc(br.name)}<small>${esc(br.city || '')}${br.premises?.label ? ` · ${esc(br.premises.label)}` : ''}</small></span>
-      <span class="biz-row-money"><strong class="${(st.net.net || 0) < 0 ? 'text-bad' : 'text-good'}">${st.profit}</strong>${st.detail ? `<small>${esc(st.detail)}</small>` : ''}</span>
-    </button>`;
-  }).join('');
-
-  /* One primary button: the one thing that changes the money next. */
-  const next = !net.hasPL
-    ? { label: 'See what to check first', area: 'team' }
+/* ---- overview */
+function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
+  const country = biz.country || S.country;
+  const branches = biz.isBranch ? [] : listBranches(S, biz);
+  const staff = (biz.staff || []).length;
+  const next = !hasPL
+    ? { label: 'Check the team', area: 'team' }
     : net.net < 0
-      ? { label: 'Cut the costs', area: 'money' }
-      : { label: 'Prices and products', area: 'products' };
+      ? { label: 'Open the costs', area: 'money' }
+      : { label: 'Open the price list', area: 'products' };
+  const money2 = hasPL ? `
+    <div class="bd-tiles">
+      ${tile('Takings', money(S, net.revenue, country))}
+      ${tile('Costs', cost(S, net.costs, country))}
+      ${tile('Tax', cost(S, net.tax, country))}
+      ${tile(rw.losing ? 'Months left' : 'Kept', rw.losing ? (rw.months === null ? '—' : num(rw.months)) : money(S, net.net, country), rw.losing ? (rw.months !== null && rw.months <= 6 ? 'neg' : '') : 'pos')}
+    </div>` : `<div class="bd-empty">The first month settles when this month ends</div>`;
+  const stockOut = pl && Array.isArray(pl.items) && pl.items.length && (Number(pl.revenue) || 0) === 0;
+  const capacity = pl && Array.isArray(pl.capacity) ? pl.capacity : [];
+  return `
+    ${money2}
+    ${barsHtml(S, biz)}
+    ${sectionHead('The business')}
+    ${row('People', `${num(staff)}${biz.manager ? ' + manager' : ''}`)}
+    ${row('Branches', num(branches.length))}
+    ${row('Run by', biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody'))}
+    ${row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
+    ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
+    ${stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : ''}
+    <button class="bd-cta" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>`;
+}
 
-  return `<div class="biz-home">
-    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ All businesses</button><h3>${esc(biz.name)}</h3></div>
-    ${profitHead}
-    ${leftHtml}
-    ${pl ? `<div class="biz-pl">${plRows}
-      <div class="biz-line biz-line-total"><span class="biz-line-label">Profit</span><span class="biz-line-value mono ${(pl.profit || 0) < 0 ? 'text-bad' : 'text-good'}">${signed(S, pl.profit != null ? pl.profit : net.net)}</span></div>
-      ${(pl.tax || 0) > 0 ? `<div class="biz-line"><span class="biz-line-label">${esc(pl.taxLabel || 'Tax')}</span><span class="biz-line-value mono">${neg(S, pl.tax)}</span></div><div class="biz-line biz-line-total"><span class="biz-line-label">What you keep</span><span class="biz-line-value mono ${net.net < 0 ? 'text-bad' : 'text-good'}">${signed(S, net.net)}</span></div>` : ''}
-    </div>` : ''}
-    ${branches.length ? `<h4 class="biz-sub">Branches</h4>${branchRows}` : ''}
-    <div class="biz-home-actions">
-      <button class="btn btn-primary" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>
-      <button class="btn btn-sm" data-action="biz-more">Everything else: products, team, equipment, loans</button>
+/* ---- money */
+function moneyHtml(S, biz, net, pl, hasPL) {
+  const country = biz.country || S.country;
+  if (!hasPL) return `<div class="bd-empty">No month settled yet</div>
+    <button class="bd-cta" data-action="biz-tab" data-area="team">Check the team</button>`;
+  const lines = businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
+  const profit = Number(pl.profit != null ? pl.profit : net.net) || 0;
+  const keep = Number(net.net) || 0;
+  const history = (Array.isArray(biz.history) ? biz.history : []).slice(-6).reverse();
+  return `
+    <div class="bd-tiles">
+      ${tile('Takings', money(S, net.revenue, country))}
+      ${tile('Costs', cost(S, net.costs, country))}
+      ${tile('Profit', signed(S, profit, country), profit < 0 ? 'neg' : 'pos')}
+      ${tile('Kept', signed(S, keep, country), keep < 0 ? 'neg' : 'pos')}
+    </div>
+    ${sectionHead('Last month')}
+    ${row('Takings', money(S, net.revenue, country), 'strong')}
+    ${lines}
+    ${row('Profit', signed(S, profit, country), 'total')}
+    ${Number(net.tax) ? row(pl.taxLabel || 'Tax', cost(S, net.tax, country)) : ''}
+    ${row('Kept', signed(S, keep, country), 'total')}
+    ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
+    ${history.length ? sectionHead('Months') + history.map(h => row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '')).join('') : ''}
+    ${sectionHead('Money desk', `<button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`)}`;
+}
+
+/* ---- team */
+function teamHtml(S, biz, pl) {
+  const country = biz.country || S.country;
+  const staff = Array.isArray(biz.staff) ? biz.staff : [];
+  const wages = staff.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + (Number(pl?.manager) || 0);
+  const avgSkill = staff.length ? Math.round(staff.reduce((n, e) => n + (Number(e.skill) || 0), 0) / staff.length) : 0;
+  const roles = staffRolesForType(biz.typeId) || [];
+  const roster = staff.map(e => `<div class="bd-person">
+      <span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')} · skill ${num(e.skill)} · ${num(e.hoursPerWeek || 40)} h</small></span>
+      <span class="bd-person-pay">${money(S, e.wageLocal, country)}</span>
+      <button class="bd-mini" data-action="biz-employee" data-staff="${esc(e.id)}">Open</button>
+    </div>`).join('');
+  /* The tier buttons only exist where the engine takes one: an item-catalogue company with a ledger hires at a named
+     experience tier, every other business hires at its role's own rate and refuses a tier. Sending a tier the engine will
+     not take is a button that answers "choose a listed tier", which is the kind of dead end this desk exists to remove. */
+  const takesTier = !!(biz.catalog && Array.isArray(biz.catalog.items));
+  const hireRows = roles.map(role => {
+    const base = roleWageLocal(S, role, country, biz);
+    const tierBtns = takesTier
+      ? ['junior', 'experienced', 'senior'].map(t => `<button class="bd-mini" data-action="biz-hire" data-biz="${esc(biz.id)}" data-role="${esc(role)}" data-tier="${t}">${t === 'junior' ? 'Jr' : t === 'senior' ? 'Sr' : 'Mid'}</button>`).join('')
+      : `<button class="bd-mini" data-action="biz-hire" data-biz="${esc(biz.id)}" data-role="${esc(role)}">Hire</button>`;
+    return `<div class="bd-hire${takesTier ? '' : ' is-plain'}"><span>${esc(role)}</span><span class="bd-hire-wage">${money(S, base, country)}</span>${tierBtns}</div>`;
+  }).join('');
+  const selected = S.career?.businesses?.length ? null : null;
+  return `
+    <div class="bd-tiles">
+      ${tile('People', num(staff.length))}
+      ${tile('Wages a month', money(S, wages, country))}
+      ${tile('Manager', biz.manager ? money(S, biz.manager.wage, country) : '—')}
+      ${tile('Skill', num(avgSkill))}
+    </div>
+    ${sectionHead('On the payroll')}
+    ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
+    ${sectionHead('Hire')}
+    ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
+    ${sectionHead('Manager')}
+    ${row('Runs it', biz.manager ? esc(biz.manager.name) : 'Nobody', biz.manager ? '' : 'warn')}
+    <button class="bd-link" data-action="biz-tab" data-area="more-manager">Manager desk</button>`;
+}
+
+/* ---- products */
+/* THE PRICE LIST. The venture's own catalogue is the list of what it sells: every item, its price, what one unit
+   costs it, what sold last month and what is on the shelf. Prices come from the settled month's own rows (the same
+   numbers the settlement charged) and the price tap moves the item's own multiplier, which is what the next month
+   reads. An item with no settled month prints no figures rather than a guess. */
+function productsHtml(S, biz, pl) {
+  const country = biz.country || S.country;
+  const cat = getVentureCatalog(biz.typeId);
+  const lastRows = Array.isArray(pl?.items) ? pl.items : [];
+  const byId = new Map(lastRows.map(r => [r.id, r]));
+  const ledger = new Map(((biz.catalog && Array.isArray(biz.catalog.items)) ? biz.catalog.items : []).map(i => [i.id, i]));
+  if (!cat || !Array.isArray(cat.items) || !cat.items.length) {
+    const roles = staffRolesForType(biz.typeId) || [];
+    return `<div class="bd-empty">This business sells no listed items</div>
+      ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
+      <button class="bd-link" data-action="biz-tab" data-area="more-operating">Operating desk</button>`;
+  }
+  const items = cat.items.map(it => {
+    const r = byId.get(it.id) || null;
+    const led = ledger.get(it.id) || null;
+    const mult = itemPriceMult(biz, it.id);
+    const price = r ? Number(r.price) : null;
+    const unitCost = r ? Number(r.unitCost) : null;
+    const units = r ? Math.round(Number(r.units) || 0) : null;
+    const stock = led ? Math.round(Number(led.stock) || 0) : null;
+    const expired = r ? Math.round(Number(r.expired) || 0) : 0;
+    const lost = r ? Math.round(Number(r.lost) || 0) : 0;
+    const margin = price !== null && unitCost !== null ? price - unitCost : null;
+    return { id: it.id, label: it.label, price, unitCost, units, stock, expired, lost, margin, mult };
+  });
+  const sold = items.reduce((n, i) => n + (i.units || 0), 0);
+  const revenue = lastRows.reduce((n, r) => n + (Number(r.revenue) || 0), 0);
+  const best = items.reduce((b, i) => (!b || (i.units || 0) > (b.units || 0) ? i : b), null);
+  const rows = items.map(i => `<div class="bd-item">
+      <div class="bd-item-top"><strong>${esc(i.label)}</strong><span class="bd-item-price">${i.price === null ? '—' : money(S, i.price, country)}</span></div>
+      <div class="bd-item-fig">
+        ${i.units === null ? '<span>no month yet</span>' : `<span>${num(i.units)} sold</span>`}
+        ${i.margin === null ? '' : `<span class="${i.margin < 0 ? 'warn' : ''}">${i.margin >= 0 ? '+' : ''}${money(S, i.margin, country)} each</span>`}
+        ${i.stock === null ? '' : (i.stock > 0 ? `<span>${num(i.stock)} in stock</span>` : `<span class="warn">out of stock</span>`)}
+        ${i.lost ? `<span class="warn">${num(i.lost)} unsold</span>` : ''}
+        ${i.expired ? `<span class="warn">${num(i.expired)} expired</span>` : ''}
+        ${Math.round(i.mult * 100) !== 100 ? `<span>${Math.round(i.mult * 100)}% of standard</span>` : ''}
+      </div>
+      <div class="bd-item-acts">
+        <button class="bd-mini" data-action="biz-ops-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-dir="down">−10%</button>
+        <button class="bd-mini" data-action="biz-ops-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-dir="up">+10%</button>
+        <button class="bd-mini" data-action="biz-ops-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-dir="std">Standard</button>
+      </div>
+    </div>`).join('');
+  const capacity = pl && Array.isArray(pl.capacity) ? pl.capacity : [];
+  return `
+    <div class="bd-tiles">
+      ${tile('Items', num(items.length))}
+      ${tile('Sold last month', num(sold))}
+      ${tile('Takings', money(S, revenue, country))}
+      ${tile('Best line', best && best.units ? esc(best.label) : '—')}
+    </div>
+    ${capacity.length ? `<div class="bd-note warn">${capacity.map(c => `${esc(c.role)}: ${num(c.availableHours)} of ${num(c.neededHours)} hours`).join(' · ')}</div>` : ''}
+    ${sectionHead('Price list')}
+    ${rows}
+    <button class="bd-link" data-action="biz-tab" data-area="more-operating">Suppliers, stock and lots</button>`;
+}
+
+/* ---- places */
+/* A MOVE THAT RE-PRICES A SHOP IS NEVER ONE TAP. The engine stores the preview on the save and refuses to apply the move
+   until it is confirmed, so the screen that offers the move owes the player the two numbers side by side: what the shop
+   sells now and what it would sell there, and what it makes now and what it would make there. Nothing else. */
+function movePreviewHtml(S, biz) {
+  const mv = S.career && S.career._movePreview;
+  if (!mv || mv.bizId !== biz.id) return '';
+  const pv = mv.preview || {};
+  const country = biz.country || S.country;
+  const where = mv.kind === 'home' ? 'home' : (pv.to || mv.city || 'that place');
+  const head = mv.kind === 'city' ? `Move to ${mv.city || pv.to || 'another city'}`
+    : mv.kind === 'home' ? 'Move back home'
+    : mv.kind === 'unit' ? 'Move to this unit'
+    : `Place in ${where}`;
+  const rows = [];
+  if (pv.cost) rows.push(row('Cost now', money(S, pv.cost, country)));
+  if (pv.rentSaved) rows.push(row('Rent saved a month', money(S, pv.rentSaved, country)));
+  if (pv.revNow !== undefined) rows.push(row('Takings now', money(S, pv.revNow, country)));
+  if (pv.revThen !== undefined) rows.push(row('Takings there', money(S, pv.revThen, country)));
+  if (pv.net !== undefined && pv.net !== null) rows.push(row('Profit now', signed(S, pv.net, country), pv.net < 0 ? 'neg' : ''));
+  if (pv.netThen !== undefined && pv.netThen !== null) rows.push(row('Profit there', signed(S, pv.netThen, country), pv.netThen < 0 ? 'neg' : 'total'));
+  if (pv.ceilNow !== undefined) rows.push(row('Ceiling now', money(S, pv.ceilNow, country)));
+  if (pv.ceilThen !== undefined) rows.push(row('Ceiling there', money(S, pv.ceilThen, country)));
+  return `<div class="bd-confirm">
+    <div class="bd-confirm-head">${esc(head)}?</div>
+    ${rows.join('')}
+    <div class="bd-confirm-acts">
+      <button class="bd-cta" data-action="biz-move-confirm" data-biz="${esc(biz.id)}">${esc(mv.kind === 'home' ? 'Move it home' : mv.kind === 'city' ? 'Move it' : 'Place it')}</button>
+      <button class="bd-cta is-ghost" data-action="biz-move-cancel">Keep it where it is</button>
     </div>
   </div>`;
+}
+
+function placesHtml(S, biz, pl) {
+  const country = biz.country || S.country;
+  const branches = biz.isBranch ? [] : listBranches(S, biz);
+  const home = biz.premises?.kind === 'home';
+  const districts = districtsForCity(biz.city || S.city, country) || [];
+  const options = districts.map(d => `<option value="${esc(typeof d === 'string' ? d : d.name || d.district || '')}">${esc(typeof d === 'string' ? d : d.name || d.district || '')}</option>`).join('');
+  return `
+    <div class="bd-tiles">
+      ${tile('Where', home ? 'Home' : esc(biz.premises?.district || biz.premises?.label || '—'))}
+      ${tile('Rent a month', money(S, pl?.rent || biz.premises?.monthlyRentLocal || 0, country))}
+      ${tile('City', esc(biz.city || S.city || '—'))}
+      ${tile('Branches', num(branches.length))}
+    </div>
+    ${home ? `<div class="bd-note">Run from home: no rent, a house's passing trade.</div>` : ''}
+    ${movePreviewHtml(S, biz)}
+    ${sectionHead('District')}
+    <div class="bd-picker">
+      <select id="biz-district-${esc(biz.id)}" aria-label="District">${options || '<option value="">No districts</option>'}</select>
+      <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button>
+    </div>
+    ${branches.length ? sectionHead('Branches') + branches.map(br => { const bm = monthOf(S, br).net; return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc(br.city || '')}${br.premises?.label ? ` · ${esc(br.premises.label)}` : ''}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong></span></button>`; }).join('') : ''}
+    <button class="bd-link" data-action="biz-tab" data-area="more-premises">Premises desk: rent, move, repair</button>`;
+}
+
+/* ---- growth */
+function growthHtml(S, biz, net, cap) {
+  const country = biz.country || S.country;
+  const branches = biz.isBranch ? [] : listBranches(S, biz);
+  const atCap = Number.isFinite(cap) && biz.level >= cap;
+  return `
+    <div class="bd-tiles">
+      ${tile('Level', Number.isFinite(cap) ? `${biz.level}/${cap}` : String(biz.level))}
+      ${tile('Repeat custom', `${Math.round((Number(biz.repeatRate) || 0) * 100)}%`)}
+      ${tile('Branches', num(branches.length))}
+      ${tile('Capital in', money(S, biz.capitalInvested, country))}
+    </div>
+    ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling from home. A shopfront lifts it.</div>` : ''}
+    ${sectionHead('Grow it')}
+    ${row('Add a branch', branches.length ? 'open' : 'not yet', '', '')}
+    <button class="bd-link" data-action="biz-tab" data-area="more-brand">Brand and marketing</button>
+    <button class="bd-link" data-action="biz-tab" data-area="more-decisions">Company decisions</button>`;
+}
+
+/* ---- more: the deep desks, one screen each */
+function moreHtml(S, biz, area) {
+  const back = `<button class="bd-back" data-action="biz-tab" data-area="more">‹ More</button>`;
+  const wrap = (title, html) => `<div class="bd-deep">${back}${sectionHead(title)}<div class="bd-legacy">${html || '<div class="bd-empty">Nothing here for this business</div>'}</div></div>`;
+  if (area === 'more') {
+    const rows = [
+      ['more-operating', 'Operating', 'suppliers, stock, quality, production'],
+      ['more-team', 'Hiring and shifts', 'search, interview, train, promote'],
+      ['more-manager', 'Manager', 'who runs it, on what wage'],
+      ['more-premises', 'Premises', 'rent, move, repair'],
+      ['more-brand', 'Brand and marketing', 'spend, reach, customers'],
+      ['more-loans', 'Loans and exits', 'borrow, sell, close'],
+      ['more-decisions', 'Company decisions', 'the calls only you can make'],
+      ['more-contracts', 'Contracts', 'customer orders and backlog'],
+      ['more-lots', 'Lots', 'supplier lots, quarantine, recall'],
+      ['more-risk', 'Risk and insurance', 'audits, policy, incidents'],
+      ['more-rivals', 'Competitors', 'rivals, responses, share'],
+      ['more-customers', 'Customers', 'campaigns, reviews, repeat'],
+      ['more-equipment', 'Equipment', 'desks, tools, machines'],
+      ['more-succession', 'Ownership', 'will, heir, registered owner'],
+    ];
+    return `<div class="bd-menu">${rows.map(([id, label, sub]) => `<button class="bd-menu-row" data-action="biz-tab" data-area="${id}"><span>${esc(label)}<small>${esc(sub)}</small></span><i>›</i></button>`).join('')}</div>`;
+  }
+  const base = biz;
+  if (area === 'more-operating') return wrap('Operating', [renderOperating(S, base, 'operations'), renderCatalog(S, base, 'products'), renderInputs(S, base, 'operations'), renderLots(S, base, 'operations')].join(''));
+  if (area === 'more-team') return wrap('Hiring and shifts', renderStaffListHtml(S, base, S.uiState?.bizEmployee));
+  if (area === 'more-manager') return wrap('Manager', renderManagerSectionHtml(S, base));
+  if (area === 'more-premises') return wrap('Premises', renderBusinessPremisesSection(S, base) + renderBranchesHtml(S, base));
+  if (area === 'more-brand') return wrap('Brand and marketing', renderBrandHtml(S, base) + renderCompetition(S, base, 'growth') + renderCustomers(S, base, 'growth'));
+  if (area === 'more-loans') return wrap('Loans and exits', renderBusinessLoanSection(S, base) + renderExitsHtml(S, base));
+  if (area === 'more-decisions') return wrap('Company decisions', renderDecisionsHtml(S, base));
+  if (area === 'more-contracts') return wrap('Contracts', renderContracts(S, base, 'products'));
+  if (area === 'more-lots') return wrap('Lots', renderLots(S, base, 'operations'));
+  if (area === 'more-risk') return wrap('Risk and insurance', renderCompliance(S, base, 'money'));
+  if (area === 'more-rivals') return wrap('Competitors', renderCompetition(S, base, 'growth'));
+  if (area === 'more-customers') return wrap('Customers', renderCustomers(S, base, 'growth'));
+  /* The panel prices every buy and lease off the company's own operating base (a month's wage for its country), which
+     is the fourth argument. Without it the quote multiplies an undefined base and every tier prints 0 EGP. */
+  if (area === 'more-equipment') return wrap('Equipment', renderEquipment(S, base, 'money', operatingBase(S, base)));
+  if (area === 'more-succession') return wrap('Ownership', renderOwnership(S, base));
+  return moreHtml(S, biz, 'more');
+}
+
+function renderOwnership(S, biz) {
+  const owner = biz.registeredOwnerId ? S.people?.[biz.registeredOwnerId]?.fullName : null;
+  return `${row('Registered owner', owner ? esc(owner) : 'You')}
+    ${row('Founded', `${monthShort(biz.foundedMonth || 1)} ${biz.foundedYear || S.year}`)}
+    ${row('Capital in', money(S, biz.capitalInvested, biz.country || S.country))}`;
 }
 
 /* ---------------------------------------------------------------- 3. a branch */
-export function renderBranchScreen(S, parent, branch) {
-  const net = businessLastMonthNet(S, branch);
-  const pl = branch.lastPL || null;
-  const rw = businessRunwayText(S, branch);
+function renderBranchArea(S, branch, area) {
+  const { net, hasPL } = monthOf(S, branch);
+  const country = branch.country || S.country;
   const staff = (branch.staff || []).length;
-  /* Customers are the units the engine actually sold last month (each item line counts its own units); a business with no
-     product list has no unit count, so the row is not printed at all rather than filled with a guess. */
-  const unitsSold = Array.isArray(pl?.items) ? Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0)) : 0;
-  const rows = [
-    ['Where it is', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}${branch.premises?.label ? ` · ${esc(branch.premises.label)}` : ''}`],
-    ['Rent a month', pl ? money(S, pl.rent) : money(S, branch.premises?.monthlyRentLocal || 0)],
-    ['Staff', `${staff} ${staff === 1 ? 'person' : 'people'}${pl ? ` · ${money(S, pl.wages)} a month` : ''}`],
-    ...(unitsSold ? [['Customers a month', unitsSold.toLocaleString()]] : []),
-    ['Last month', net.hasPL ? `${net.net < 0 ? 'Lost' : 'Made'} ${money(S, Math.abs(net.net))}` : 'no month settled yet'],
-  ].map(([k, v]) => `<div class="biz-line"><span class="biz-line-label">${esc(k)}</span><span class="biz-line-value">${v}</span></div>`).join('');
-  return `<div class="biz-home">
-    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-open" data-biz="${esc(parent.id)}">‹ ${esc(parent.name)}</button><h3>${esc(branch.name)}</h3></div>
-    <div class="biz-pl">${rows}</div>
-    ${runwaySentence(S, rw, true)}
-    <div class="biz-home-actions">
-      <button class="btn btn-primary" data-action="biz-tab" data-area="team">Hire someone here</button>
-      <button class="btn btn-sm" data-action="biz-tab" data-area="operations">Move it, with the numbers first</button>
-      <button class="btn btn-sm" data-action="biz-tab" data-area="growth">Expand</button>
+  const pl = branch.lastPL || null;
+  if (area === 'money' && hasPL) {
+    return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, pl.profit != null ? pl.profit : net.net, country), 'total')}`;
+  }
+  if (area === 'team') return `${row('People', num(staff))}${row('Wages a month', money(S, pl?.wages || 0, country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
+  if (area === 'places') return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}`;
+  if (area.startsWith('more')) return moreHtml(S, branch, area);
+  const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
+  return `<div class="bd-tiles">
+      ${tile('Last month', hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
+      ${tile('Takings', hasPL ? money(S, net.revenue, country) : '—')}
+      ${tile('People', num(staff))}
+      ${tile('Rent', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}
     </div>
+    ${units ? row('Sold last month', num(units)) : ''}
+    ${barsHtml(S, branch)}
+    <button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId || '')}">Open the parent business</button>`;
+}
+
+export function renderBranchScreen(S, parent, branch, area = 'overview') {
+  const { net, hasPL } = monthOf(S, branch);
+  const country = branch.country || S.country;
+  return `<div class="bd">
+    <div class="bd-head">
+      <button class="bd-back" data-action="biz-open" data-biz="${esc(parent.id)}">‹ ${esc(parent.name)}</button>
+      <h2>${esc(branch.name)}</h2>
+      <p class="bd-meta">${esc([branch.city || '', branch.premises?.label || '', 'Branch'].filter(Boolean).join(' · '))}</p>
+    </div>
+    <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>Last month</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
+    ${tabsHtml(branch, area)}
+    <section class="bd-screen">${renderBranchArea(S, branch, area)}</section>
   </div>`;
 }
 
-/* ---------------------------------------------------------------- 4. before opening */
-/* The projection runs the engine itself on a throwaway copy of the save: the same createBusiness, the same monthly settlement,
-   the same prices, wages, era and city. Two months are thrown away (a new business fills up slowly), the third is the one
-   printed, and the months figure is the setup money divided by what that month lost. Nothing here is a hand-written estimate. */
-export function projectBusiness(S, typeId, opts = {}) {
-  let clone, made, biz;
-  /* The projection is about the business, not about whether he happens to have the hours free today, so the copy has no other
-     businesses in it. What it cannot dodge is his job: if running it himself full-time is refused, the projection is the
-     part-time version, and if even that is refused, a manager runs it. The screen says which one it printed. */
-  const attempts = opts.mode
-    ? [{ mode: opts.mode, runBy: opts.runBy || 'self' }]
-    : [{ mode: 'full_time', runBy: 'self' }, { mode: 'part_time', runBy: 'self' }, { mode: 'full_time', runBy: 'manager' }];
+/* ---------------------------------------------------------------- 4. start: two doors */
+/* BOTH DOORS, EVERY SECTOR. A shop you run is a venture with a menu, stock and item prices that trades from its first
+   month. A company you build is a staged company: it costs more, prepares for months and sells nothing until it opens.
+   They are different things to buy, so they are two lists with two names, never two rows that both read "Cafe".
+   The measured difference is the reason the plain door matters: over a year they earn about the same (41,067 against
+   40,748) but the plain one trades from month one while the staged one spends 10,800 and four months before it sells. */
+const isCompanyVenture = bp => String(bp && bp.id || '').startsWith('enterprise_') || (bp && bp.id) === 'tech_founder';
+
+/* ONE OPENING COST. What he is charged is what the launch spends, so the figure is read off the launch itself: the same
+   launchSmallBusiness the Open button calls, run on a copy of the save, and the new business's capitalInvested read back.
+   The venture row's capital is only the cash check behind a lock and it leaves the fitting-out money out, which is how the
+   same business came to print 119,490 on Start and 174,353 on its own screen. One function, one figure, everywhere. */
+function openingCost(S, bp) {
+  const ev = evaluateBusinessLaunch(S, bp);
+  /* The same three ways the Open buttons offer, in the same order: himself full-time, himself part-time, a manager. A
+     launch refused because he has a job falls through to the next, exactly as the screen does. */
+  const attempts = [{ mode: 'full_time', runBy: 'self' }, { mode: 'part_time', runBy: 'self' }, { mode: 'full_time', runBy: 'manager' }];
   for (const a of attempts) {
-    try { clone = structuredClone(S); } catch (_) { return null; }
-    clone.career = clone.career || {};
-    clone.career.businesses = [];
-    clone.career.business = null;
-    /* The launch button and the projection use the same function, so a staged company (a café that has to fit out and hire
-       before it opens) is projected through the same path the player's click takes, not a second guess. */
-    made = launchSmallBusiness(clone, typeId, 'Projection', a) || createBusiness(clone, typeId, 'Projection', a);
-    if (made && made.ok !== false) { biz = (clone.career.businesses || []).slice(-1)[0]; if (biz) { opts = { ...opts, ...a }; break; } }
+    try {
+      const opts = { mode: a.mode, runBy: a.runBy };
+      const clone = structuredClone(S);
+      if (a.runBy === 'manager') {
+        /* The shortlist is drawn off the copy: managerShortlist takes rng draws from the state it is handed, and drawing
+           them from his own save made every screen render move the game's own dice. */
+        const list = managerShortlist(clone, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null });
+        const pick = list && list[0];
+        if (!pick) continue;
+        opts.manager = { name: pick.name, skill: pick.skill, wage: pick.wage, loyalty: pick.loyalty, personId: pick.personId || null };
+      }
+      clone.career = clone.career || {};
+      clone.career.businesses = [];
+      clone.career.business = null;
+      clone.money = clone.money || {};
+      clone.money.cash = Math.max(Number(clone.money.cash) || 0, Number(ev.capitalLocal) || 0);
+      const made = launchSmallBusiness(clone, bp.id, 'Projection', opts) || createBusiness(clone, bp.id, 'Projection', opts);
+      if (made && made.ok !== false) {
+        const b = (clone.career.businesses || []).slice(-1)[0];
+        const c = Math.round(Number(b && b.capitalInvested) || 0);
+        if (c > 0) return c;
+      }
+    } catch (_) {}
   }
+  return Math.round(Number(ev.capitalLocal) || 0);
+}
+
+/* ONE MONTH, ONE FUNCTION, BOTH SURFACES. The row and the opening screen used to price the same business twice: the row ran
+   the engine for three months, the screen printed the systems layer's single settled first month, so Specialty Cafe &
+   Bakery read +3,778 a month on the row and +3,716 on its own screen. Both now read this one list: the three ways he can
+   run it, each the real engine for three months on a copy of the save, and the first that prices is the figure on both. */
+const RUN_WAYS = [['full_time', 'self'], ['part_time', 'self'], ['full_time', 'manager']];
+
+function waysFor(S, bp) {
+  return RUN_WAYS.map(([mode, runBy]) => ({ mode, runBy, m: projectMonth(S, bp, mode, runBy) }));
+}
+
+function projectedMonth(S, bp) {
+  const way = waysFor(S, bp).find(w => w.m);
+  return way ? way.m : null;
+}
+
+export function renderStartScreen(S, ventures, uiState) {
+  const country = S.country;
+  const costOf = new Map();
+  const row = (bp) => {
+    const ev = evaluateBusinessLaunch(S, bp);
+    const company = isCompanyVenture(bp);
+    if (!costOf.has(bp.id)) costOf.set(bp.id, openingCost(S, bp));
+    const cost = costOf.get(bp.id);
+    /* A staged company sells nothing until it is fitted out and opened, so its row says that and prints what opening
+       costs. A monthly figure for it would print the cost of standing still as if it were the business. */
+    const self = company ? null : projectedMonth(S, bp);
+    const locked = !ev.ok;
+    return `<button class="bd-start${locked ? ' is-locked' : ''}" data-action="biz-plan" data-type="${esc(bp.id)}">
+      <span class="bd-start-name">${esc(bp.label)}<small>${esc(`${sectorLabel(bp)} · ${company ? 'company' : 'shop'}`)}</small>${company ? '<small class="bd-start-note">Sells nothing until it is fitted out and opened</small>' : ''}</span>
+      <span class="bd-start-fig">
+        <strong>${money(S, cost, country)}</strong>
+        ${company ? '' : `<small>${self ? `${signed(S, self.net, country)} a month` : (locked && ev.locks && ev.locks.length ? esc(ev.locks[0]) : 'no month priced')}</small>`}
+      </span>
+    </button>`;
+  };
+  const shops = (ventures || []).filter(b => !isCompanyVenture(b));
+  const companies = (ventures || []).filter(isCompanyVenture);
+  return `<div class="bd">
+    ${shops.length ? `${sectionHead(`A shop you run · ${shops.length}`)}<div class="bd-start-list">${shops.map(row).join('')}</div>` : ''}
+    ${companies.length ? `${sectionHead(`A company you build · ${companies.length}`)}<div class="bd-start-list">${companies.map(row).join('')}</div>` : ''}
+    ${(!shops.length && !companies.length) ? '<div class="bd-empty">No businesses match</div>' : ''}
+  </div>`;
+}
+
+function sectorLabel(bp) {
+  const s = String(businessSector(bp) || '').toLowerCase();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Business';
+}
+function businessKindLabel(bp) {
+  const id = String(bp?.id || '');
+  if (id.startsWith('enterprise_')) return 'Company';
+  if (id === 'tech_founder') return 'Software studio';
+  return 'Small business';
+}
+
+/* ---------------------------------------------------------------- 5. the month a launch opens at */
+/* The month is priced by projectMonth, the one function below, and nothing else: the systems layer's single settled first
+   month (evaluateBusinessLaunch's firstMonth) is deliberately not read here, because the row on Start quotes a three-month
+   run and two functions for one business is how the same shop came to print +3,778 on its row and +3,716 on its screen. */
+/* The fallback projection: the real engine, the real month, on a copy of the save with no other businesses in it. Two
+   months are thrown away (a new business fills up slowly) and the third is printed — the same month the first
+   settlement of a launched business produces. */
+function projectMonth(S, bp, mode, runBy) {
+  let clone, made, biz;
+  const opts = { mode, runBy: runBy === 'manager' ? 'manager' : 'self' };
+  try { clone = structuredClone(S); } catch (_) { return null; }
+  if (runBy === 'manager') {
+    /* On the copy, never on his save: managerShortlist draws from the state it is given, so asking it about his own save
+       moved the game's dice every time a row was drawn. That is also why the same business printed a different month
+       each time it was priced. */
+    const evFor = evaluateBusinessLaunch(clone, bp);
+    const list = managerShortlist(clone, { country: clone.country, monthlyRev: evFor.revLocal, capitalInvested: evFor.capitalLocal, staff: [], mode: 'full_time', manager: null });
+    const pick = list && list[0];
+    if (!pick) return null;
+    opts.manager = { name: pick.name, skill: pick.skill, wage: pick.wage, loyalty: pick.loyalty, personId: pick.personId || null };
+  }
+  clone.career = clone.career || {};
+  clone.career.businesses = [];
+  clone.career.business = null;
+  /* The month is a property of the business, not of his wallet: a venture he cannot afford yet still has a month, and
+     printing "no month priced" for it would read as unknown rather than unaffordable. The copy is given the capital so
+     the engine will price it; whether he can afford it is the launch lock, printed separately. */
+  const evForCash = evaluateBusinessLaunch(S, bp);
+  clone.money = clone.money || {};
+  clone.money.cash = Math.max(Number(clone.money.cash) || 0, Number(evForCash.capitalLocal) || 0);
+  made = launchSmallBusiness(clone, bp.id, 'Projection', opts) || createBusiness(clone, bp.id, 'Projection', opts);
+  if (!made || made.ok === false) return null;
+  biz = (clone.career.businesses || []).slice(-1)[0];
   if (!biz) return null;
-  /* A software startup sells nothing until it has a product, so the projection picks the plainest product brief the engine
-     offers and then runs the real months. Its stage is returned, so the screen can say it is still being built. */
   if (biz.tech && !biz.tech.niche) { try { techAction(clone, biz, 'niche', 'saas'); } catch (_) {} }
-  /* A staged business (a product to build, a market to open) sells nothing in its first months, so the projection runs the real
-     months until the first one that actually sells, up to three years, and prints that month. If three years of real months
-     never sell anything, the type cannot earn here and the screen says so instead of printing a loss as if it were a business. */
-  let pl = null, firstEarningMonth = null;
+  let pl = null;
   for (let i = 1; i <= 36; i++) {
     clone.month = (clone.month || 1) + 1;
     if (clone.month > 12) { clone.month = 1; clone.year = (clone.year || 2000) + 1; }
     if (biz.tech && biz.tech.stage === 'ready') { try { techAction(clone, biz, 'release'); } catch (_) {} }
-    const monthPl = computeBusinessMonthFull(clone, biz);
-    if (!monthPl) continue;
-    pl = monthPl;
-    if (firstEarningMonth === null && (Number(monthPl.revenue) || 0) > 0) { firstEarningMonth = i; break; }
+    const one = computeBusinessMonthFull(clone, biz);
+    if (!one) continue;
+    pl = one;
+    if (i >= 3 && (Number(one.revenue) || 0) > 0) break;
   }
   if (!pl) return null;
-  if (firstEarningMonth === null) return { cannotEarn: true, setup: Math.max(0, Number(biz.capitalInvested) || 0), stage: biz.tech ? biz.tech.stage : (biz.enterprise ? biz.enterprise.stage : null) };
-  const setup = Math.max(0, Number(biz.capitalInvested) || 0);
-  const net = Number(pl.net) || 0;
+  /* Costs are the costs and tax is its own line: the breakdown subtracts each one, so folding tax into costs would put a
+     tax bill under "Other costs" and print a cost line that is not what it says. */
   return {
-    revenue: Number(pl.revenue) || 0, rent: Number(pl.rent) || 0, wages: (Number(pl.wages) || 0) + (Number(pl.manager) || 0),
-    other: Number(pl.other) || 0, tax: Number(pl.tax) || 0, net, setup,
-    mode: opts.mode || 'full_time', runBy: opts.runBy || 'self', stage: biz.tech ? biz.tech.stage : (biz.enterprise ? biz.enterprise.stage : null), firstEarningMonth,
-    monthsToZero: net < 0 && setup > 0 ? Math.floor(setup / Math.abs(net)) : null,
+    revenue: Math.round(Number(pl.revenue) || 0),
+    costs: Math.round(Number(pl.costs) || 0),
+    tax: Math.round(Number(pl.tax) || 0),
+    net: Math.round(Number(pl.net) || 0),
+    wages: Math.round(Number(pl.wages) || 0),
+    rent: Math.round(Number(pl.rent) || 0),
+    manager: Math.round(Number(pl.manager) || 0),
+    staff: (biz.staff || []).length
   };
 }
 
-export function renderBusinessPlanScreen(S, bp) {
-  const p = projectBusiness(S, bp.id);
-  const f = v => money(S, v);
-  const back = `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>`;
-  if (!p) return `<div class="biz-home"><div class="biz-home-head">${back}<h3>${esc(bp.label || bp.id)}</h3></div><p class="biz-left">No honest monthly figure can be shown for this one before it opens: its launch goes through a fitting-out stage the projection cannot price yet. Its startup capital and monthly costs are on its card in Start.</p></div>`;
-  if (p.cannotEarn) {
-    const preTrade = ['planning', 'setup', 'preparing', 'prototype', 'beta', 'ready'].includes(String(p.stage || ''));
-    return `<div class="biz-home"><div class="biz-home-head">${back}<h3>${esc(bp.label || bp.id)}</h3></div>
-      ${preTrade
-        ? `<p class="biz-left">This one sells nothing until its own decisions are made and it opens: it is ${esc(p.stage || 'not open')} in the projection after three years, because those choices are yours to make, not the engine's. So there is no monthly figure to show before you make them.</p>`
-        : `<p class="biz-left">Three years of real months in ${esc(S.player?.city || 'your city')} and it never sold enough to count. It cannot earn here, so it is not offered.</p>`}
-      <p class="biz-left">Opening one would cost ${f(p.setup)}.</p></div>`;
-  }
-  const howRun = p.runBy === 'manager' ? 'run by a manager' : (p.mode === 'part_time' ? 'part-time, in your own hours' : 'full-time, in your own hours');
-  const bad = p.net < 0;
-  const months = p.monthsToZero;
-  const survives = bad
-    ? (months === null ? 'The setup money would not cover the first losing month.'
-      : months > 600 ? `On a bad start, with no sales growth, ${f(p.setup)} of setup money covers more than 50 years of that loss, so the loss is not what would stop it.`
-      : `On a bad start, with no sales growth, ${f(p.setup)} of setup money covers about ${months} month${months === 1 ? '' : 's'} of that loss.`)
-    : (p.firstEarningMonth && p.firstEarningMonth > 3 ? `By month ${p.firstEarningMonth} it would make ${f(p.net)} a month.` : `On the third month it would already make ${f(p.net)}.`);
-  return `<div class="biz-home">
-    <div class="biz-home-head"><button class="btn btn-sm" data-action="biz-back">‹ All businesses</button><h3>${esc(bp.label || bp.id)} in ${esc(S.player?.city || 'your city')}</h3></div>
-    <p class="biz-left">${esc(bp.label || bp.id)}, ${esc(howRun)}.</p>
-    <div class="biz-profit ${bad ? 'is-bad' : 'is-good'}"><small>${p.firstEarningMonth && p.firstEarningMonth > 3 ? `Month ${p.firstEarningMonth}, the first one that sells, at today's prices and wages` : `Month three, at today's prices and wages`}</small><strong>${signed(S, p.net)}</strong><span>${bad ? 'a month lost' : 'a month made'}</span></div>
-    <div class="biz-pl">
-      <div class="biz-line"><span class="biz-line-label">Takings</span><span class="biz-line-value mono">${f(p.revenue)}</span></div>
-      <div class="biz-line"><span class="biz-line-label">Rent</span><span class="biz-line-value mono">${neg(S, p.rent)}</span></div>
-      <div class="biz-line"><span class="biz-line-label">Wages</span><span class="biz-line-value mono">${neg(S, p.wages)}</span></div>
-      <div class="biz-line"><span class="biz-line-label">Other costs${p.tax > 0 ? ' and tax' : ''}</span><span class="biz-line-value mono">${neg(S, p.other + p.tax)}</span></div>
-      <div class="biz-line biz-line-total"><span class="biz-line-label">Profit</span><span class="biz-line-value mono ${bad ? 'text-bad' : 'text-good'}">${signed(S, p.net)}</span></div>
-      <div class="biz-line"><span class="biz-line-label">To open it</span><span class="biz-line-value mono">${f(p.setup)}</span></div>
+/* ---------------------------------------------------------------- 6. the launch screen */
+export function renderLaunchScreen(S, bp, uiState) {
+  const country = S.country;
+  const ev = evaluateBusinessLaunch(S, bp);
+  const company = isCompanyVenture(bp);
+  const openCost = openingCost(S, bp);
+  /* A staged company has no month to print: it sells nothing until it is fitted out and opened. Its screen prints what
+     opening costs and says so, instead of a month of standing costs dressed as a result. */
+  const priced = company ? [] : waysFor(S, bp);
+  const head = priced.find(w => w.m);
+  const headMonth = head ? head.m : null;
+  const ways = [
+    ['full_time', 'self', `Myself, full-time · ${BUSINESS_FULL_TIME_HOURS} h/week`],
+    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week`],
+    ['full_time', 'manager', 'A manager runs it']
+  ];
+  const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };
+  /* Every cost on this screen is a positive figure and the profit is the subtraction: the player is reading a bill, and a
+     bill with minus signs in front of every line is not how he would write it. */
+  const opens = (m) => m ? `
+      ${row('Takings', money(S, m.revenue, country), 'strong')}
+      ${row('Wages', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
+      ${(m.rent || 0) > 0 ? row('Rent', money(S, m.rent, country)) : ''}
+      ${(m.manager || 0) > 0 ? row('Manager', money(S, m.manager, country)) : ''}
+      ${row('Other costs', money(S, Math.max(0, (m.costs || 0) - (m.wages || 0) - (m.rent || 0) - (m.manager || 0)), country))}
+      ${(m.tax || 0) > 0 ? row('Tax', money(S, m.tax, country)) : ''}
+      ${row('Profit', signed(S, m.net, country), 'total')}` : '<div class="bd-empty">No month priced for this one</div>';
+  return `<div class="bd">
+    <div class="bd-head">
+      <button class="bd-back" data-action="biz-desk" data-desk="start">‹ Start</button>
+      <h2>${esc(bp.label || bp.id)}</h2>
+      <p class="bd-meta">${esc([getCountry(country).name, S.city || ''].filter(Boolean).join(' · '))}</p>
     </div>
-    ${p.revenue === 0 ? `<p class="biz-left">Nothing is sold yet${p.stage ? `: it is ${esc(p.stage)}, and a product sells nothing until it is built and released` : ''}. The figure above is what it costs to keep going, not what it earns.</p>` : ''}
-    <p class="biz-left">${esc(survives)}</p>
-    <div class="biz-home-actions"><button class="btn btn-sm" data-action="biz-back">‹ All businesses</button></div>
+    ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openCost, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
+    : `<div class="bd-hero ${headMonth ? (headMonth.net < 0 ? 'is-bad' : 'is-good') : ''}">
+      <div><span>A month</span><strong>${headMonth ? signed(S, headMonth.net, country) : '—'}</strong></div>
+      <em>${esc(headMonth ? `${money(S, openCost, country)} to open` : '')}</em>
+    </div>`}
+    ${company ? '' : `${sectionHead('The month')}
+    ${opens(headMonth)}`}
+    ${sectionHead('How you run it')}
+    ${ways.map(([mode, runBy, label]) => { const m = monthOfWay(mode, runBy); return `<div class="bd-way">
+        <span>${esc(label)}</span>
+        ${company ? '' : `<strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>`}
+        <button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}" ${ev.ok ? '' : 'disabled'}>Open</button>
+      </div>`; }).join('')}
+    ${ev.locks && ev.locks.length ? `<div class="bd-note warn">${ev.locks.map(esc).join(' · ')}</div>` : ''}
+    <button class="bd-link" data-action="biz-back">‹ All businesses</button>
   </div>`;
 }
+
+/* Kept for the old call sites in views.js: the plan screen is the launch screen. */
+export function renderBusinessPlanScreen(S, bp) { return renderLaunchScreen(S, bp, null); }
+export function renderBusinessHomeScreen(S, biz) { return renderBusinessWorkspace(S, biz, 'overview'); }

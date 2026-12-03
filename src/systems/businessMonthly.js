@@ -504,10 +504,25 @@ export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz
 /* v554 — THE LAUNCH CARD QUOTES THE MONTH IT WOULD SETTLE, not a multiplier of the venture's stored baseline. It builds the
    business on a copy of the state and runs the same settlement the game runs, so the figure on the card and the first real
    month come from one function. Nothing is written to the real state. */
+/* One copy for every preview: the world copy that drops scene callbacks, with a JSON fallback that drops any other
+   function rather than throwing. Returns null only when neither can copy the state at all. */
+function cloneForPreview(S) {
+  try { return cloneWorld(S); }
+  catch (e) {
+    try { return JSON.parse(JSON.stringify(S)); }
+    catch (e2) { return null; }
+  }
+}
+
 export function launchMonthPreview(S, bp, opts = {}) {
   if (!S || !bp) return null;
   if (launchPreviewState.depth > 0) return null;
-  const temp = typeof structuredClone === 'function' ? structuredClone(S) : JSON.parse(JSON.stringify(S));
+  /* v555 — A PREVIEW MUST NOT CRASH ON AN OPEN DECISION. structuredClone throws "could not be cloned" the moment the
+     state holds a callback, and an open decision holds one, which is exactly when a player is choosing what to start.
+     cloneWorld strips the scene fields that carry functions; if anything else ever carries one, the JSON fallback drops
+     it instead of throwing, because a quote is worth more than a crash and neither path writes to the real state. */
+  const temp = cloneForPreview(S);
+  if (!temp) return null;
   launchPreviewState.depth++;
   try {
     let mgr = opts.manager || null;
