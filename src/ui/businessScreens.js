@@ -130,7 +130,8 @@ const RUNWAY_HORIZON_MONTHS = 120;
    "losing money" and stops. No row is left without a label. */
 function rowNote(m, rw) {
   if (m.net >= 0) return 'profit last month';
-  if (rw && rw.losing && rw.months !== null && rw.months <= RUNWAY_HORIZON_MONTHS) return `${rw.months} month${rw.months === 1 ? '' : 's'} left`;
+  /* v586 — a company under a month of money is not "0 months left": the row says the same thing the company card says */
+  if (rw && rw.losing && rw.months !== null && rw.months <= RUNWAY_HORIZON_MONTHS) return rw.months < 1 ? 'under a month left' : `${rw.months} month${rw.months === 1 ? '' : 's'} left`;
   return 'losing money';
 }
 
