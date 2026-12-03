@@ -3669,3 +3669,11 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .biz-newitem-title{font-weight:600}
 .biz-newitem .text-input{width:100%}
 .biz-newitem .btn{white-space:nowrap;align-self:flex-start}
+
+/* v551 — the plot card's money: one row a line with the figure on the right, so the four costs add up to the total and
+   the margin can be checked from the lines above it on the same card */
+.dev-money{margin:8px 0 0;border-top:1px solid var(--line-soft)}
+.dev-money-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:3px 0;font-size:0.86rem;line-height:1.25}
+.dev-money-row>span{min-width:0}
+.dev-money-row>strong{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+.dev-money-total{border-top:1px solid var(--line-soft);margin-top:2px;padding-top:5px}
