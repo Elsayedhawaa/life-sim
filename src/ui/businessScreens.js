@@ -280,11 +280,22 @@ function onSiteHtml(S, biz) {
   const j = c.jobRecord;
   if (j) {
     const left = Math.max(0, (Number(j.cycleMonths) || 0) - (Number(j.monthOf) || 1) + 1);
+    /* The crew count on the job against the crews the company can field: an idle crew is a fact, not a gap in the card. */
+    const lots = (biz.equipment?.lots || []).filter(l => l && !l.failed && !l.repairDue);
+    const gearCrews = Math.min(lots.filter(l => l.type === 'tools').reduce((n, l) => n + (Number(l.quantity) || 0), 0), lots.filter(l => l.type === 'machine').reduce((n, l) => n + (Number(l.quantity) || 0), 0));
+    const st = Array.isArray(biz.staff) ? biz.staff : [];
+    const peopleCrews = Math.min(st.filter(e => e.role === 'technician').length, Math.floor(st.filter(e => e.role === 'worker').length / 3));
+    const premisesCrews = ({ 0: 0, 1: 1, 2: 2, 3: 4 })[Math.max(0, Math.min(3, Number(biz.enterprise?.office) || 0))] || 0;
+    const canField = Math.max(0, Math.min(gearCrews, peopleCrews, premisesCrews));
+    const onJob = Number(j.crews) || 1;
+    const idle = Math.max(0, canField - onJob);
     return `${sectionHead('On site')}
       ${row('Job', `${esc(String(j.label || 'Job'))}, ${num(Number(j.m2) || 0)} m²`)}
       ${row('Month', `${num(Number(j.monthOf) || 1)} of ${num(Number(j.cycleMonths) || 1)}`)}
       ${row('It will pay', money(S, Number(j.price) || 0, country))}
-      ${row('Costs still to come', `${num(left)} month${left === 1 ? '' : 's'}`)}`;
+      ${row('Costs still to come', `${num(left)} month${left === 1 ? '' : 's'}`)}
+      ${row('Crews on this job', `${num(onJob)} of ${num(canField)}`)}
+      ${idle ? row('Crews idle', `${num(idle)}, no job in the book`, 'warn') : ''}`;
   }
   const b = c.lastBids || {};
   const won = Number(b.won) || 0;
@@ -705,7 +716,7 @@ function siteGearHtml(S, biz, base) {
         ${row('Free to crew up', `${num(freeWorkers)} workers, ${num(freeTechs)} site engineers`)}
         ${row('Crews on site now', num(formed))}
         ${row('Crews the people allow', num(peopleCrews), peopleCrews < gearCrews ? 'warn' : '')}
-        ${row('Held by', peopleCrews < gearCrews ? 'people' : (gearCrews < peopleCrews ? 'gear' : 'neither'))}
+        ${row('Held by', !businessIsManaged(S, biz) ? 'no manager' : (peopleCrews < gearCrews ? 'people' : (gearCrews < peopleCrews ? 'gear' : 'neither')))}
         ${hireParts ? row(`Hire for crew ${num(peopleCrews + 1)}`, `${hireParts}, ${money(S, hireCost, country)} a month`, 'warn') : ''}`;
     })()}`;
 }
