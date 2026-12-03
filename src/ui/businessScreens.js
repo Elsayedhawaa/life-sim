@@ -254,11 +254,13 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     const wage = Math.round(Number(pl && pl.wages) || 0);
     const took = Math.round(Number(pl && pl.revenue) || 0);
     const cash = v => esc(`${Math.round(Number(v) || 0).toLocaleString('en-US')} ${code(biz.figuresCurrency || S.country)}`);
-    const line1 = `This shop runs from home with ${num(staff)} on the payroll. A home carries ${HOME_STAFF_CAP}.`;
-    const line2 = visits !== null
-      ? `The door brings ${num(visits)} in a day out of ${num(passed)} who pass${wage > 0 && took > 0 ? `; wages ${cash(wage)} against takings ${cash(took)}` : ''}. Sign a lease on Places to trade from a street.`
-      : `Sign a lease on Places to trade from a street.`;
-    return `<div class="bd-note">${esc(line1)}</div><div class="bd-note">${esc(line2)}</div>`;
+    /* the two figures always print, including a zero: a month of no takings beside a month of wages is the comparison
+       that makes the point, and hiding it when one side is zero hides the worst case */
+    const rows = [`This shop runs from home with ${num(staff)} on the payroll. A home carries ${HOME_STAFF_CAP}.`];
+    if (visits !== null) rows.push(`The door brings ${num(visits)} in a day out of ${num(passed)} who pass.`);
+    rows.push(`Wages ${cash(wage)} against takings ${cash(took)} last month.`);
+    rows.push('Sign a lease on Places to trade from a street.');
+    return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
   })();
   const next = !hasPL
     ? { label: 'Check the team', area: 'team' }
