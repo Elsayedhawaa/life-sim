@@ -3527,6 +3527,20 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
      branch records from S.career.businesses. */
   const portfolioBusinesses = businesses.filter(b => b && !b.isBranch);
   const selectedBusiness=portfolioBusinesses.find(b=>b.id===uiState.bizCompany)||portfolioBusinesses[0];
+  /* v554 ONE LIST: the screen lists every business the portfolio total counts — a venture, a staged company and each
+     branch — in one place, parent first and its branches under it. The list used to draw the parents only while the total
+     summed parents and branches, so two shops were missing from a list of four. Nothing is listed that is not in the sum,
+     and nothing in the sum is unlisted. */
+  const listedBusinesses = (() => {
+    const out = [];
+    for (const b of portfolioBusinesses) {
+      if (!b || b.dead) continue;
+      out.push(b);
+      for (const br of listBranches(S, b)) if (br && !br.dead) out.push(br);
+    }
+    for (const b of businesses) if (b && b.isBranch && !b.dead && !out.includes(b)) out.push(b);
+    return out;
+  })();
   const businessTab=uiState.bizTab||'overview';
   const q = String(uiState.bizQuery || '').trim().toLowerCase();
   const replacedStartTypes=new Set(['cafe','restaurant','retail_shop','pharmacy','clinic','logistics','academy','software_startup','saas_ai_agency','factory','construction','farm']);
@@ -3832,8 +3846,8 @@ function businessMoveConfirmHtml(S, biz) {
         bizView==='detail' && selectedBusiness ? `<button class="btn btn-sm" data-action="biz-back">‹ All businesses</button>${bizCard(selectedBusiness)}`
         : bizView==='plan' && uiState.bizPlan ? renderBusinessPlanScreen(S, allVentures.find(b => b.id === uiState.bizPlan) || { id: uiState.bizPlan, label: 'This business' })
         : bizView==='home' && selectedBusiness ? renderBusinessHomeScreen(S, selectedBusiness)
-        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, portfolioBusinesses, totals); })()
-        : renderBusinessesScreen(S, portfolioBusinesses, totals)
+        : bizView==='branch' && selectedBusiness ? (() => { const br = listBranches(S, selectedBusiness).find(b => b.id === uiState.bizBranch); return br ? renderBranchScreen(S, selectedBusiness, br) : renderBusinessesScreen(S, listedBusinesses, totals); })()
+        : renderBusinessesScreen(S, listedBusinesses, totals)
       ) : (totals.settled ? renderBusinessesScreen(S, [], totals) : `
       <p class="muted">No businesses</p>`)}
     </div>
