@@ -404,7 +404,26 @@ function onSiteHtml(S, biz) {
 /* ---- money */
 function moneyHtml(S, biz, net, pl, hasPL) {
   const country = biz.country || S.country;
-  if (!hasPL) return `<div class="bd-empty">No month settled yet</div>
+  /* v576 - FUNDING A STARTUP IS A DECISION ON ITS MONEY TAB. The money leaves his own cash and lands in the reserve the
+     startup's losses are paid from; the amount is three months at last month's loss, and the line under the button says
+     what it does to the reserve. The same action exists on the tech screen. */
+  let fundHtml = '';
+  if (biz.tech) {
+    const t = biz.tech;
+    const burn = Math.max(0, Math.round(-(Number(pl && pl.net) || 0)));
+    const reserve = Math.max(0, Math.round(Number(t.reserve) || 0));
+    const owed = Math.max(0, Math.round(Number(t.arrears) || 0));
+    if (burn > 0 && (reserve < burn || (biz.fundingStage || 0) > 0)) {
+      const ask = Math.max(1, burn * 3);
+      fundHtml = `<div class="bd-fund" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
+        <strong>${(biz.fundingStage || 0) > 0 ? 'No runway left' : 'The reserve does not cover a month'}</strong>
+        <p>This startup loses ${money(S, burn)} a month. Its reserve holds ${money(S, reserve)}${owed > 0 ? ` and it could not pay ${money(S, owed)} of its bills` : ''}. Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
+        <button class="btn btn-primary" data-action="tech-action" data-biz="${esc(biz.id)}" data-kind="fund-runway" data-value="${ask}">Fund it: ${money(S, ask)} (three months at last month's loss)</button>
+        <p class="muted">That comes out of your cash (${money(S, Math.round(Number(S.money.cash) || 0))}) and into the reserve, and any unpaid bills are paid from it first.</p>
+      </div>`;
+    }
+  }
+  if (!hasPL) return `${fundHtml}<div class="bd-empty">No month settled yet</div>
     <button class="bd-cta" data-action="biz-tab" data-area="team">Check the team</button>`;
   /* v568 - A MONTH FROM BEFORE THE ITEM RECORD SAYS SO. It was settled by the old model, so its wage bill is not the roster's
      and its goods line does not exist; printing 2,681 of wages as "wages charged last month" beside a 5,426 payroll reads as
@@ -416,7 +435,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
   const profit = Number(pl.profit != null ? pl.profit : net.net) || 0;
   const keep = Number(net.net) || 0;
   const history = (Array.isArray(biz.history) ? biz.history : []).slice(-6).reverse();
-  return `
+  return `${fundHtml}
     <div class="bd-tiles">
       ${tile('Takings', money(S, net.revenue, country))}
       ${tile('Costs', cost(S, net.costs, country))}
