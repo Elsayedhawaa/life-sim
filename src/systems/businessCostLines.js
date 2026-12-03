@@ -23,7 +23,7 @@ export function businessCostLines(pl) {
   for (const o of oh) push(o.id || o.label, o.label, o.amount, '');
   const named = (Number(pl?.goods) || 0) + ohTotal;
   /* the decisions he runs carry their own monthly cost; it sits inside other, and it is named before anything is left over */
-  push('decisions', 'Services you run', pl?.decisionCost || 0);
+  push('decisions', 'Services you run, fixed each month', pl?.decisionCost || 0);
   push('other', 'Other costs', (Number(pl?.other) || 0) - named - (Number(pl?.decisionCost) || 0));
   push('remote', 'Remote management', pl?.remote || 0);
   push('reinvest', 'Growth reinvestment', pl?.reinvest || 0);

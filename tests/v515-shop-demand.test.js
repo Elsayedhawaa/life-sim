@@ -12,7 +12,7 @@ function setup(typeId) {
   const biz = s.career.businesses.find(b => b.typeId === typeId) || r.business || r;
   return { s, biz };
 }
-const month = (s, biz) => { s.month = 4; biz.rngLock = 1; return computeBusinessMonth(s, biz); };
+const month = (s, biz, m = 4) => { s.month = m; biz.rngLock = 1; return computeBusinessMonth(s, biz); };
 
 const { s, biz } = setup('cafe');
 assert(biz && biz.typeId === 'cafe', 'cafe built');
@@ -31,18 +31,19 @@ const dAsk = setBusinessDistrict(s, biz, 'Smouha');
 assert.equal(dAsk.needsMoveConfirm, true);
 assert(setBusinessDistrict(s, biz, 'Smouha', { confirmedMove: true }).ok);
 assert.equal(biz.premises.district, 'Smouha');
-/* v557: a move costs a fit-out and the month it moves in trades nothing, so the settled month is the next one. */
-assert.equal(Math.round(month(s, biz).revenue), 0, 'the moving month trades nothing');
-s.month += 1;
-const placed = month(s, biz);
+/* v557: a move costs a fit-out and one month trades nothing. v572: that month is the month AFTER the move, which is the
+   month the move preview tells him about, so the month he taps in still trades and the next one does not. */
+assert.equal(Math.round(month(s, biz, 5).revenue), 0, 'the fitted-out month trades nothing');
+const placed = month(s, biz, 6);
 assert(placed.districtCeiling && placed.districtCeiling.district === 'Smouha', 'ceiling record present');
 assert(placed.revenue > 0, 'never zero');
 assert(placed.revenue <= placed.districtCeiling.ceiling * 1.02 + 1000 || !placed.districtCeiling.limited);
 console.log('CAFE chain', plain.revenue, 'placed', placed.revenue, JSON.stringify(placed.districtCeiling));
 // a small district holds the shop to its ceiling, through the whole monthly pipeline
 assert(setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true }).ok);
-s.month += 1; /* v557: the moving month is lost */
-for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); delete biz.receivables; const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
+/* v572: the fitted-out month is the month after the move, so it is the only month here that trades nothing */
+const fitOut = Number(biz.premises.moveMonthIdx);
+for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); if (s.year * 12 + s.month === fitOut) continue; delete biz.receivables; const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
 /* v554: a district ceiling caps what a district can spend; it is not a quota a shop must reach.
    Measured on this head: a cafe in Borg El Arab settles 14,276 / 14,065 / 13,929 / 13,797 / 13,619 / 13,490
    a month against a 90,916 ceiling, so no month is limited, and that is the corrected behaviour: the
@@ -81,7 +82,8 @@ for (const id of ['bakery', 'mobile_shop']) {
   const x = setup(id);
   if (x.biz && x.biz.typeId === id) {
     rentBusinessPremises(x.s, x.biz, 'comm_shop');
-    const pl = month(x.s, x.biz);
+    /* v572: signing the first lease is a fit-out too, so the shop trades from the month after it */
+    const pl = month(x.s, x.biz, 5);
     assert(!pl.districtCeiling && pl.revenue > 0);
     assert(/no district figure/.test(renderBusinessPremisesSection(x.s, x.biz)));
   }

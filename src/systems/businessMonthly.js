@@ -251,8 +251,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
 
   /* 5. Growth reinvestment is a cost (wage already in pl.manager). */
   if (mfx.reinvestAmount > 0) {
-    pl.reinvest = mfx.reinvestAmount;
-    pl.costs += mfx.reinvestAmount;
+    /* v572 - THE REINVESTMENT IS A SHARE OF THE MONTH IT IS CHARGED IN. It was 8% of the stored trailing revenue, so a shop
+       fitted out at a new address, which served nobody, still paid to bring people through a door that was shut: 3,381 in
+       a month with no takings. Nothing was sold, so there is nothing to reinvest out of: 8% of this month's own takings. */
+    const reinvestNow = Math.round(Math.max(0, Number(pl.revenue) || 0) * 0.08);
+    if (reinvestNow > 0) { pl.reinvest = reinvestNow; pl.costs += reinvestNow; }
   }
 
   /* 5.5. v2.17 W2 — monthEffects (W3/W4 contract), here — on the
