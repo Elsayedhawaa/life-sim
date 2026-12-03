@@ -103,6 +103,25 @@ export function openingRampShare(S, biz) {
   const share = OPENING_RAMP.firstShare + (1 - OPENING_RAMP.firstShare) * Math.min(1, (monthsOpen - 1) / Math.max(1, OPENING_RAMP.monthsToFull - 1));
   return Math.min(1, Math.max(OPENING_RAMP.firstShare, share));
 }
+/* v560 - THE DOOR IS A CATCHMENT, NOT A FLAT SHARE OF THE POPULATION. One person in a hundred walking past was a number
+   with nothing behind it, and it made a district-centre shop trade like a side street. The reviewer's shape, which is the
+   right one because every part can be checked:
+     residents the centre draws from x the share of them who use it x trips a person makes a day
+     / the units of this trade in that centre x a main-street lift.
+   Each factor is picked once, here, with its reason, and every one is an assumption with no source behind it. */
+export const CATCHMENT = {
+  shareUseCentre: { value: 0.14, basis: 'ASSUMPTION: about one in seven residents of a district centre\'s catchment uses that centre for this kind of purchase.' },
+  tripsPerPersonDay: { value: 0.55, basis: 'ASSUMPTION: a person makes about half a purchase of this kind a day across the whole centre, counting everyone who lives there.' },
+  unitsPerCentre: { value: 22, basis: 'ASSUMPTION: a district centre holds about twenty-two units of the same trade, so one shop\'s share of the centre is a twenty-second of it.' },
+  mainStreetLift: { value: 1.35, basis: 'ASSUMPTION: a main-street pitch takes about a third more of its centre than a side street does.' }
+};
+export function catchmentVisitsDay(pop, { mainStreet = true } = {}) {
+  const people = Math.max(0, Number(pop) || 0);
+  const demand = people * CATCHMENT.shareUseCentre.value * CATCHMENT.tripsPerPersonDay.value;
+  const perUnit = demand / Math.max(1, CATCHMENT.unitsPerCentre.value);
+  return perUnit * (mainStreet ? CATCHMENT.mainStreetLift.value : 1);
+}
+
 export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1 } = {}) {
   const who = chainPopulation(S, b);
   /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
@@ -115,8 +134,8 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      street than a 45 m2 one. The rent already moves with the floor area; this is the other dimension. */
   const areaM2 = Number(b?.premises?.areaM2) || null;
   const frontageFactor = frontage && areaM2 > 0 ? Math.max(0.5, Math.min(2, Math.sqrt(areaM2 / 45))) : 1;
-  const footfallBase = who.pop * FOOTFALL.sharePerDay * frontageFactor;
-  const footfallDay = Math.max(0, footfallBase * (1 + (Number(footfallShare) || 0)));
+  /* the door a shop needs in order to serve the catchment its centre gives it, at the share of passers-by it converts */
+  const footfallBase = 0;
   const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
   const qualityFit = Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));
   /* v558 - WHAT THE MONEY DOES TO THE DOOR. A flyer, a better menu, a good rota and a busy street all put more people
@@ -125,7 +144,11 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   const want = Math.max(0, CONVERSION.base * priceFit * qualityFit * stockFit * Math.max(0, Number(demandMult) || 1) * (1 + Math.max(0, Number(conversionShare) || 0)));
   const convMax = CONVERSION.max;
   const conversion = Math.max(0, Math.min(convMax, want));
-  const visitsDay = footfallDay * conversion * Math.min(1, Math.max(0, Number(rampShare) || 1));
+  /* what the centre gives this shop a day, moved by price, quality, stock, the month's decisions and the opening ramp */
+  const catchBase = catchmentVisitsDay(who.pop) * (1 + (Number(footfallShare) || 0));
+  const visitsDay = Math.max(0, catchBase * priceFit * qualityFit * stockFit * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)) * (1 + Math.max(0, Number(conversionShare) || 0)));
+  /* the street it takes to serve them: the same visits divided by the share of passers-by who come in */
+  const footfallDay = visitsDay / Math.max(0.02, conversion);
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   const unitsMonth = visitsDay * ticket * DAYS_PER_MONTH;
   return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit,
