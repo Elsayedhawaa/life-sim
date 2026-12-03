@@ -1,7 +1,7 @@
 /* v515 What a cafe's district can give it. The district's cafe spend is the pool; the old business chain (staff,
    morale, repeat customers, premises, price) still decides how much of it the shop takes, up to a ceiling share. */
 import { CATERING, CAFE_POOL, CAFE_CAP, SHOP_REFUSED, SHOP_REFUSED_URLS } from '../data/shopDemand.js';
-import { GROWTH, DISTRICT_CENSUS } from '../data/supermarketDemand.js';
+import { GROWTH, DISTRICT_CENSUS, populationFactor } from '../data/supermarketDemand.js';
 import { wageFactor } from '../data/economy.js';
 
 export function shopDemand({ typeId, district = null, year = 2026, country = 'egy' } = {}) {
@@ -12,7 +12,7 @@ export function shopDemand({ typeId, district = null, year = 2026, country = 'eg
   const row = DISTRICT_CENSUS[district];
   if (!row) return { ok: false, kind: 'nopop', typeId, district, refusal: `No population figure for ${district}, so it trades on the general business chain alone.` };
   const y = Number(year) || 2026;
-  const growth = Math.pow(1 + GROWTH.perYear, (y + 0.5) - (row.baseYear || GROWTH.censusYear));
+  const growth = populationFactor(y);
   const pop = row.pop * growth;
   const idx = wageFactor('egy', y) / wageFactor('egy', CATERING.moneyYear);
   const spendPerHead = CATERING.perHeadYear * idx;

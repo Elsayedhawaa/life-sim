@@ -1,6 +1,6 @@
 /* v514 One calculation for what a supermarket floor can sell: catchment people x food spend per head x the supermarket
    pool x the share this floor wins, capped at what the floor can serve. Independent of the rent the floor pays. */
-import { HIECS, GROWTH, DISTRICT_CENSUS, DISTRICT_CENSUS_REFUSED, COMPETING, POOL, CAPACITY } from '../data/supermarketDemand.js';
+import { HIECS, GROWTH, DISTRICT_CENSUS, DISTRICT_CENSUS_REFUSED, COMPETING, POOL, CAPACITY, populationFactor } from '../data/supermarketDemand.js';
 import { wageFactor, convertCurrency } from '../data/economy.js';
 
 export function supermarketDemand({ district = null, floorSqm = 0, year = 2026, country = 'egy' } = {}) {
@@ -13,7 +13,7 @@ export function supermarketDemand({ district = null, floorSqm = 0, year = 2026, 
     return { ok: false, district, refusal: `No demand figure for ${district || 'this place'}: ${why}.` };
   }
   const y = Number(year) || 2026;
-  const growth = Math.pow(1 + GROWTH.perYear, (y + 0.5) - (row.baseYear || GROWTH.censusYear));
+  const growth = populationFactor(y);
   const pop = row.pop * growth;
   const idx = wageFactor('egy', y) / wageFactor('egy', HIECS.moneyYear);
   const spendPerHead = HIECS.perHeadYear * idx;

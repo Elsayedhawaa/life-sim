@@ -31,6 +31,23 @@ export const GROWTH = {
   url: 'https://english.ahram.org.eg/NewsContentP/1/551316/Egypt/Egypt;s-population-reaches--million-CAPMAS.aspx',
   censusYear: 2017.24
 };
+/* v561 - GROWING A 2017 DISTRICT BACKWARDS. The rate above is the 2024-25 clock rate, 1.18% a year. Egypt did not grow
+   at that rate in the 1990s: CAPMAS's own census series has 59.3 million in 1996, 72.8 million in 2006 and 94.8 million
+   in 2017, which is 2.05% a year over the first decade and 2.56% over the second. Walking a 2017 district back to 1997
+   at the modern rate left it about a quarter too high, and every shop's door with it. This walks the census series
+   instead, and the clock rate from 2017 forward. */
+export const CENSUS_SERIES = { y1996: 59.3e6, y2006: 72.8e6, y2017: 94.8e6,
+  basis: 'CAPMAS census series: 59.3m (1996), 72.8m (2006), 94.8m (2017)',
+  url: 'https://egypt.unfpa.org/sites/default/files/pub-pdf/nps_booklet_english_v1.4.pdf' };
+export function populationFactor(year) {
+  const y = (Number(year) || 2026) + 0.5;
+  const base = CENSUS_SERIES.y2017;
+  if (y >= GROWTH.censusYear) return Math.pow(1 + GROWTH.perYear, y - GROWTH.censusYear);
+  let pop;
+  if (y >= 2006) pop = CENSUS_SERIES.y2006 * Math.pow(base / CENSUS_SERIES.y2006, (y - 2006) / 11);
+  else pop = CENSUS_SERIES.y1996 * Math.pow(CENSUS_SERIES.y2006 / CENSUS_SERIES.y1996, (y - 1996) / 10);
+  return pop / base;
+}
 
 /* Census 2017 (28 March 2017), CAPMAS, by qism, with the game district it is read as. The mapping is a judgement and is
    printed as one. A district with no row here is refused. */
