@@ -24,7 +24,7 @@ import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { demandChain, chainLimit } from './companyDemandChain.js';
-import { catalogLocalPrice } from './catalogPrice.js';
+import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
@@ -158,7 +158,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<':
    for a cup the month charged at 3.00. The list is kept for callers that ask the question, but the price itself now
    comes from catalogLocalPrice, the one function the month also reads. */
 export const usesFoodDrinkLevel = typeId => typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery' || typeId === 'roastery_chain';
-const localPrice0 = (S, usd, typeId) => Math.max(0.01, Number(catalogLocalPrice(S, usd, typeId)) || 0);
+const localPrice0 = (S, usd, typeId, biz = null) => Math.max(0.01, Number(biz ? catalogPriceLocal(S, biz, usd) : catalogLocalPrice(S, usd, typeId)) || 0);
 
 /* Set one item's price in local money. Stored as a multiple of the default price so it tracks the currency and the era. */
 export function setItemPrice(S, biz, itemId, priceLocal) {
@@ -167,7 +167,7 @@ export function setItemPrice(S, biz, itemId, priceLocal) {
   if (!item) return { ok: false, msg: 'No such product.' };
   const p = Number(priceLocal);
   if (!(p > 0)) return { ok: false, msg: 'Enter a price above zero.' };
-  const price0 = localPrice0(S, item.priceUsd2026, biz.typeId);
+  const price0 = localPrice0(S, item.priceUsd2026, biz.typeId, biz);
   const r = setItemPriceMult(biz, itemId, p / price0);
   if (!r.ok) return r;
   /* v558 - say the price the month will charge, to the piastre the ledger charges */
@@ -190,8 +190,8 @@ export function catalogCardHtml(S, biz, opts = {}) {
     /* v558 - THE PRICE PRINTED IS THE PRICE CHARGED, and the cost printed is the cost charged, to the piastre.
        settleItemLedger keeps the piastres (a coffee's goods cost 0.89 in 1997 Cairo, not 1), so the card keeps them
        too: rounding either side to the pound printed a margin the month does not run. Totals stay whole. */
-    const price = Math.max(0.01, Math.round(localPrice0(S, i.priceUsd2026, biz.typeId) * m * 100) / 100);
-    const cost = Math.max(0.01, Math.round(localPrice0(S, i.unitCostUsd2026, biz.typeId) * 100) / 100);
+    const price = Math.max(0.01, Math.round(localPrice0(S, i.priceUsd2026, biz.typeId, biz) * m * 100) / 100);
+    const cost = Math.max(0.01, Math.round(localPrice0(S, i.unitCostUsd2026, biz.typeId, biz) * 100) / 100);
     const margin = price > 0 ? Math.round((price - cost) / price * 100) : 0;
     const sold = last ? last.items.find(x => x.id === i.id) : null;
     const best = last && last.bestSellerId === i.id;
