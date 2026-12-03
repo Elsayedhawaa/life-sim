@@ -299,10 +299,11 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const soldUnits = sold ? Number(sold.units) || 0 : 0;
     const expired = sold ? Number(sold.expired) || 0 : 0;
     const cover = soldUnits > 0 ? onShelf / soldUnits : null;
-    const coverWords = cover === null ? '' : cover >= 1 ? `about ${Math.round(cover * 10) / 10} month${cover >= 1.95 ? 's' : ''} at last month's trade` : `less than a month at last month's trade`;
+    /* the cover printed is the cover the shelf gives him now, after any order has landed, and it says so */
+    const coverWords = cover === null ? '' : cover >= 1 ? `about ${Math.round(cover * 10) / 10} month${cover >= 1.95 ? 's' : ''} of cover at last month's trade` : `less than a month of cover at last month's trade`;
     const coverDays = cover === null ? null : Math.round((onShelf / (soldUnits / 30.4)) * 10) / 10;
     const shelfLine0 = (onShelf > 0 || expired > 0 || soldUnits > 0)
-      ? `<span>On the shelf <b>${esc(onShelf.toLocaleString('en-US'))}</b>${coverDays !== null ? ` · about ${esc(String(coverDays))} days at last month's trade` : ''}${expired > 0 ? ` · <b>${esc(String(expired))}</b> spoiled last month` : ''}</span>`
+      ? `<span>On the shelf <b>${esc(onShelf.toLocaleString('en-US'))}</b>${coverDays !== null ? ` · about ${esc(String(coverDays))} days of cover at last month's trade` : ''}${expired > 0 ? ` · <b>${esc(String(expired))}</b> spoiled last month` : ''}</span>`
       : '';
     const shelfLine = shelfLine0;
     /* v566 - AN ORDER HE CAN PLACE, priced before he commits: what it costs and the cover it buys. */
