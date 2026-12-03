@@ -31,9 +31,11 @@ export function chainPopulation(S, b) {
 /* The chain itself. Every argument is a figure the screen can name. */
 export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity } = {}) {
   const who = chainPopulation(S, b);
-  /* A shopfront is premises in a district. Anything else trades from home, on the neighbourhood fallback, at three
-     in ten of the passing trade. */
-  const frontage = !!(b?.premises?.district) && String(b?.premises?.kind || '') !== 'home';
+  /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
+     that district's census, and with no district yet it trades on the neighbourhood fallback at the full passing trade of
+     a shopfront on that street. Home sees three in ten of that. Requiring a district made every rented unit in the game
+     trade like a kitchen table, so moving out of home bought rent and nothing else. */
+  const frontage = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
   const footfallDay = who.pop * FOOTFALL.sharePerDay * (frontage ? 1 : HOME_FRONTAGE.share);
   const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
   const qualityFit = Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));

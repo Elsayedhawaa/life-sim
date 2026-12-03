@@ -509,7 +509,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   const monthlyCostFullTimeHomeSelf = costLocal + wageEstimateLocal;
   /* Manager-run: the part-time cuts do not apply, so the estimate is the full-rate revenue against full-rate costs plus the manager. */
   const monthlyCostManagerRunHome = monthlyCostFullTimeHomeSelf + managerWageEstimateLocal;
-  return {
+  const result = {
     ok: locks.length === 0,
     locks,
     capitalLocal, revLocal, costLocal,
@@ -544,6 +544,29 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
     managerNote,
     constraintNote
   };
+  /* v554 — THE CARD QUOTES THE MONTH THE BUSINESS WOULD SETTLE. Every home figure above is a multiplier of the venture's
+     stored baseline; the month the player actually gets is a different calculation, and the two disagreed (a card quoting
+     108,104 of sales for a month that settles at 13,663). When the settlement is available it replaces the estimate on the
+     same fields, so the card and the first month come from one function. A staged company keeps its "no sales at launch"
+     figures, because it truly earns nothing until a market is opened. */
+  const staged = bp.id === 'tech_founder' || bp.id.startsWith('enterprise_');
+  const quoteFn = launchQuoteFnFor();
+  if (!staged && quoteFn && launchPreviewState.depth === 0 && result.ok) {
+    const qSelf = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1 });
+    const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: 'part_time', months: 1 });
+    if (qSelf && Number(qSelf.revenue) > 0) {
+      result.firstMonth = { self: qSelf, manager: qMgr || null };
+      result.expectedRevPartTimeHome = qSelf.revenue;
+      result.expectedRevFullTimeHome = qSelf.revenue;
+      result.monthlyCostPartTimeHomeSelf = qSelf.costs;
+      result.monthlyCostFullTimeHomeSelf = qSelf.costs;
+      result.wageEstimateLocal = qSelf.wages;
+      result.costLocal = Math.max(0, qSelf.costs - qSelf.wages);
+      result.rentEstimateLocal = qSelf.rent;
+      if (qMgr) { result.monthlyCostPartTimeHomeManagerRun = qMgr.costs; result.monthlyCostManagerRunHome = qMgr.costs; }
+    }
+  }
+  return result;
 }
 
 /* ------------------------------------------------------------------ *
@@ -865,6 +888,13 @@ export function eligibleFronters(S) {
   return out;
 }
 
+/* v554 — the launch card asks what the month would settle to by building a throwaway business on a copy of the state.
+   This flag stops that preview from asking for a preview of its own. */
+export const launchPreviewState = { depth: 0 };
+/* v554 — the launch card must quote the month the business would settle, and only the settlement can say what that is. The
+   settlement registers itself here, so this module never imports it back. */
+export function registerLaunchQuote(fn) { globalThis.__wlLaunchQuote = typeof fn === 'function' ? fn : null; }
+function launchQuoteFnFor() { return typeof globalThis.__wlLaunchQuote === 'function' ? globalThis.__wlLaunchQuote : null; }
 export function createBusiness(S, typeId, customName = '', opts = {}) {
   ensureExtendedState(S);
   migrateBusinesses(S);
@@ -1000,7 +1030,12 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      died by construction (measured: 7/8 seeds dead by month 10 even
      after the helper-priced micro manager curve). A real stall is two
      people plus the owner's helper. */
-  const starterCount = businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3;
+  /* v554 — WHAT YOU LAUNCH IS WHAT YOU CAN AFFORD TO STAFF. A business opened from home starts with the owner and one
+     helper: three staff and a manager is a shopfront's payroll, and a house's traffic cannot carry it (measured: 190 units
+     a month against 66,800 of pay). A launch into premises with a shopfront keeps the shopfront's seed, because that
+     traffic can carry it. Hiring past one helper is the player's choice once the takings are there. */
+  const fromHome = !(biz.premises?.district) && String(biz.premises?.kind || 'home') === 'home';
+  const starterCount = fromHome ? 1 : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
   if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, starterCount);
   if (frontedBy) {
     /* Fronted registration: the family member is the legal owner on

@@ -5,6 +5,7 @@ import{settleCompetitionMonth}from'./companyCompetition.js';
 import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
+import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLaunch}from './businessEngine.js';
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD}from './businessOverheads.js';
@@ -102,7 +103,7 @@ import{OVERHEAD}from './businessOverheads.js';
 import { rand, clamp } from '../core/rng.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
-import { applyManagerEffects } from './businessManager.js';
+import { applyManagerEffects, managerShortlist } from './businessManager.js';
 import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecisions.js';
 import { applyOperationsEffects } from './businessOperations.js';
 import { franchiseIncome, reinvestBoost, consumeReinvestBoost } from './businessExits.js';
@@ -498,3 +499,46 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
 }
 
 export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(pl){settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);}return pl?applyReceivables(S,biz,pl,computeBusinessTax):pl;}
+
+
+/* v554 — THE LAUNCH CARD QUOTES THE MONTH IT WOULD SETTLE, not a multiplier of the venture's stored baseline. It builds the
+   business on a copy of the state and runs the same settlement the game runs, so the figure on the card and the first real
+   month come from one function. Nothing is written to the real state. */
+export function launchMonthPreview(S, bp, opts = {}) {
+  if (!S || !bp) return null;
+  if (launchPreviewState.depth > 0) return null;
+  const temp = typeof structuredClone === 'function' ? structuredClone(S) : JSON.parse(JSON.stringify(S));
+  launchPreviewState.depth++;
+  try {
+    let mgr = opts.manager || null;
+    if (opts.runBy === 'manager' && !mgr) {
+      const ev = evaluateBusinessLaunch(temp, bp);
+      mgr = managerShortlist(temp, { country: temp.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null })[0] || null;
+      if (!mgr) return null;
+    }
+    const res = createBusiness(temp, bp.id, 'Preview', {
+      runBy: opts.runBy === 'manager' ? 'manager' : 'self',
+      manager: mgr,
+      mode: opts.mode === 'full_time' ? 'full_time' : 'part_time',
+      preview: true
+    });
+    if (!res || !res.ok) return null;
+    const biz = temp.career.businesses[temp.career.businesses.length - 1];
+    let pl = null;
+    for (let i = 0; i < Math.max(1, Number(opts.months) || 1); i++) {
+      temp.month++;
+      if (temp.month > 12) { temp.month = 1; temp.year++; }
+      pl = computeBusinessMonthFull(temp, biz);
+    }
+    if (!pl) return null;
+    return {
+      revenue: Math.round(pl.revenue || 0), costs: Math.round(pl.costs || 0), net: Math.round(pl.net || 0),
+      wages: Math.round(pl.wages || 0), rent: Math.round(pl.rent || 0), manager: Math.round(pl.manager || 0),
+      staff: (biz.staff || []).length
+    };
+  } catch (e) { return null; }
+  finally { launchPreviewState.depth--; }
+}
+
+/* v554 — the launch screen's figures come from here: the same settlement the month runs. */
+registerLaunchQuote((S, bp, opts = {}) => launchMonthPreview(S, bp, opts));
