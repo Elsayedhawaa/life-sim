@@ -133,8 +133,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     biz.lastPL = deadPl;
     return deadPl;
   }
-  if(biz.enterprise)return computeCompanyMonth(S,biz,computeBusinessTax,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz));
-  if(biz.tech)return computeTechMonth(S,biz,computeBusinessTax,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz));
+  const taxFor = (Sx, profit) => computeBusinessTax(Sx, profit, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
+  if(biz.enterprise)return computeCompanyMonth(S,biz,taxFor,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz));
+  if(biz.tech)return computeTechMonth(S,biz,taxFor,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz));
   /* v2.17 merge — W4's settlement-resolved operations effects (stock
      deliveries, prices, stock on hand) merge into biz.monthEffects
      BEFORE the snapshot below, so the fold at step 5.5 reads them
@@ -257,7 +258,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
 
   /* 6. Per-industry decisions (W3's fold, in place). */
   const eff = applyDecisionEffects(S, biz);
-  foldDecisionEffectsIntoPL(S, pl, eff);
+  foldDecisionEffectsIntoPL(S, pl, eff, taxFor);
 
   /* 7. Franchise royalties are revenue. */
   const fr = franchiseIncome(S, biz);
@@ -498,7 +499,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   return pl;
 }
 
-export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(pl){settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);}return pl?applyReceivables(S,biz,pl,computeBusinessTax):pl;}
+export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(pl){settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);}return pl?applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country)):pl;}
 
 
 /* v554 — THE LAUNCH CARD QUOTES THE MONTH IT WOULD SETTLE, not a multiplier of the venture's stored baseline. It builds the

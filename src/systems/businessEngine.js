@@ -1294,13 +1294,22 @@ export function setBusinessMode(S, bizRef, mode, opts = {}) {
    bracket function; only its incomeTax line is taken (no social
    security on business profit). Labelled honestly.
    ------------------------------------------------------------------ */
-export function computeBusinessTax(S, profit) {
-  const cObj = getCountry(S.country);
+export function computeBusinessTax(S, profit, countryId = null, bookCurrency = null) {
+  /* v556 — TAX FOLLOWS THE BUSINESS'S OWN COUNTRY. It read S.country, the player's, so a Manchester shop paid Egypt's
+     brackets and its own line said so. The brackets, the label and the citizenship test all use the country the
+     business trades in. */
+  const cId = countryId || S.country;
+  const book = bookCurrency || cId;
+  const cObj = getCountry(cId);
   const p = Math.max(0, Math.round(profit || 0));
   if (p <= 0) return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit), no profit, no tax` };
-  const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
-  const pay = computeMonthlyNetPay(p, S.country, S.year, isCit);
-  const tax = Math.round(pay.incomeTax || 0);
+  const isCit = S.legal.citizenships.includes(cId) || (cId === S.country && S.legal.residency.kind === 'permanent_resident');
+  /* The P&L of a business abroad is kept in the owner's book currency, so the profit is converted into the trading
+     country's money before its brackets are applied, and the tax is converted back to the book the month is kept in. */
+  const inLocal = book === cId ? p : convertCurrency(p, book, cId, S.year);
+  const pay = computeMonthlyNetPay(inLocal, cId, S.year, isCit);
+  const taxLocal = Math.round(pay.incomeTax || 0);
+  const tax = book === cId ? taxLocal : Math.round(convertCurrency(taxLocal, cId, book, S.year));
   if (tax <= 0) {
     return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit), no income tax was due on this month's profit` };
   }

@@ -544,7 +544,7 @@ export function withdrawBusinessCash(S, bizRef, amount) {
     return { ok: false, msg: `Cannot withdraw ${money(S, amt)}, ${biz.name} holds only ${money(S, retained)} in retained cash. This is retained cash, NOT the monthly P&L (which already landed in your household).` };
   }
   if((biz.familyCoOwners||[]).length)return{ok:false,msg:'Retained cash belongs to all shareholders. Use a council distribution, not a personal withdrawal.'};
-  const taxInfo = computeBusinessTax(S, amt);
+  const taxInfo = computeBusinessTax(S, amt, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
   const tax = Math.round(taxInfo.tax || 0);
   const net = amt - tax;
   biz.retainedCash = retained - amt;
@@ -657,7 +657,7 @@ export function renderCashHtml(S, biz) {
   const b = ensureExitState(S, biz);
   const retained = Math.round(b.retainedCash || 0);
   const boost = reinvestBoost(S, b);
-  const taxOnFull = retained > 0 ? computeBusinessTax(S, retained).tax : 0;
+  const taxOnFull = retained > 0 ? computeBusinessTax(S, retained, biz.country || S.country, biz.figuresCurrency || biz.country || S.country).tax : 0;
   return `
   <div class="biz-cash-section" style="margin-top:10px;">
     <h4>Business cash, withdraw or reinvest</h4>

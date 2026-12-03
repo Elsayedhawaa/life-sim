@@ -92,7 +92,7 @@
      pl.other = Math.max(0, pl.other + eff.costDelta);
      pl.costs += eff.costDelta;
      pl.profit = pl.revenue - pl.costs;
-     pl.tax = computeBusinessTax(S, pl.profit).tax;   // tax follows profit
+     pl.tax = taxOf ? Math.round(taxOf(S, pl.profit).tax || 0) : computeBusinessTax(S, pl.profit).tax;   // tax follows profit
      pl.net = pl.profit - pl.tax;
    The revenue and costs ledger lines the settlement posts must be the
    FOLDED pl.revenue / pl.costs, so the ledger matches the promised
@@ -1659,7 +1659,7 @@ export function applyDecisionEffects(S, biz) {
 /* Fold helper (the coordinator's fold, in one place so the test and
    the settlement cannot drift apart). Takes the P&L computeBusinessMonth
    returned and the applyDecisionEffects result for the same month. */
-export function foldDecisionEffectsIntoPL(S, pl, eff) {
+export function foldDecisionEffectsIntoPL(S, pl, eff, taxOf = null) {
   if (!pl) return pl;
   if (eff && eff.revenueMult != null) pl.revenue = Math.round(pl.revenue * eff.revenueMult);
   if (eff) {
@@ -1675,7 +1675,7 @@ export function foldDecisionEffectsIntoPL(S, pl, eff) {
     pl.costs = (pl.costs || 0) + (eff.costDelta || 0);
   }
   pl.profit = pl.revenue - pl.costs;
-  pl.tax = computeBusinessTax(S, pl.profit).tax;
+  pl.tax = taxOf ? Math.round(taxOf(S, pl.profit).tax || 0) : computeBusinessTax(S, pl.profit).tax;
   pl.net = pl.profit - pl.tax;
   return pl;
 }
