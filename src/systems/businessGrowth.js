@@ -371,7 +371,13 @@ export function losingStreak(biz) {
 }
 
 export function businessEquity(biz) {
-  return Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0));
+  /* v553 — THE RULE THAT CLOSES A BUSINESS READS THE SAME MONEY THE CARD PRINTS. A construction company's money is its
+     account: capitalInvested stays at whatever it was founded with while money arrives as money moved in and as progress
+     claims, so capitalInvested + retainedEarnings read 0 for a company holding 991,815 EGP. The closure rule read that 0
+     and would close a company that had money in the bank as having nothing. Same source as the Cash row and the months
+     line: accountBalance. */
+  if (biz && !biz.tech && biz.construction && biz.construction.treasury) return Math.max(0, accountBalance(biz));
+  return Math.round((Number(biz?.capitalInvested) || 0) + (Number(biz?.retainedEarnings) || 0));
 }
 
 /* The cause, in plain words, from the state that is actually true.

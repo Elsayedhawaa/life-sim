@@ -169,6 +169,10 @@ function moneyCard(S, biz) {
   return `<div class="card">
     <h3>${esc(biz.name)}</h3>
     <p class="muted">Construction · ${esc(biz.city || S.city || '')}${biz.foundedYear ? ` · founded ${esc(monthName(biz.foundedMonth))} ${esc(String(biz.foundedYear))}` : ''}</p>
+    <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 2px">
+      <label class="muted" style="flex:1 1 100%">The name on your papers <input type="text" id="cc-family-${esc(biz.id)}" value="${esc(String(exec.familyName || ''))}" autocomplete="off" autocorrect="off" spellcheck="false" style="width:150px" aria-label="The name on your papers"></label>
+      <button class="btn btn-sm" data-action="cc-family-name" data-biz="${esc(biz.id)}">Save the name</button>
+    </div>
     ${row('Value (an estimate)', money(S, biz, value))}
     ${row('Revenue', money(S, biz, revenue))}
     ${row('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
@@ -178,10 +182,6 @@ function moneyCard(S, biz) {
     ${row('Health', health.word)}
     ${row('Reputation', `${rep} of 100`)}
     <p>${esc(exec.fullName || 'The owner')} runs it · ${Number(exec.age) || 0}</p>
-    <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 0">
-      <label class="muted" style="flex:1 1 100%">Family name on your papers <input type="text" id="cc-family-${esc(biz.id)}" value="${esc(String(exec.familyName || ''))}" autocomplete="off" autocorrect="off" spellcheck="false" style="width:150px" aria-label="Family name on your papers"></label>
-      <button class="btn btn-sm" data-action="cc-family-name" data-biz="${esc(biz.id)}">Save the name</button>
-    </div>
     <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
       <label class="muted" style="flex:1 1 100%">Amount <input type="number" id="cc-amount-${esc(biz.id)}" value="" min="1" step="1000" style="width:110px" aria-label="Amount to move"></label>
       <button class="btn btn-sm btn-primary" data-action="cc-account-in" data-biz="${esc(biz.id)}">Move in</button>
