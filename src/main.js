@@ -20,6 +20,7 @@ import{companyAgreementAction}from'./systems/companyMarital.js';
 import{branchAction}from'./systems/companyBranches.js';
 import{migrateCompanyModel}from './systems/companyMigration.js';
 import{changeFamilyRota}from './systems/companyRota.js';
+import{correctFamilyName}from './systems/familyName.js';
 import{familyShareAction,familyCouncil}from './systems/companyOwnership.js';
 import{buyoutDivorceShares,negotiateDivorceShares}from'./systems/companyDivorceShares.js';
 import{hireFamily,hireFamilyManager}from'./systems/companyFamily.js';
@@ -2234,6 +2235,12 @@ if (typeof document !== 'undefined') {
     }
     /* v493 — the construction company's own account, staff, crews, gear and supplier. Every one of these moves money
        or people in the company's own records, never the player's cash, except the two account buttons. */
+    if (action === 'cc-family-name') {
+      const biz = companyById(S, btn.dataset.biz);
+      if (!biz) { showToast('That company is not yours.'); return; }
+      handleActionResult(correctFamilyName(S, document.getElementById('cc-family-' + biz.id)?.value || ''));
+      return;
+    }
     if (action === 'cc-account-in' || action === 'cc-account-out') {
       const biz = companyById(S, btn.dataset.biz);
       if (!biz) { showToast('That company is not yours.'); return; }

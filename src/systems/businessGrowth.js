@@ -81,6 +81,7 @@ import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { monthsInBusiness, consecutiveProfitableMonths, averageStaffSkill, businessMonthIndex, settleBusinessExitDebt, ventureWageScale, ventureEraFactor } from './businessEngine.js';
 import { convertCurrency } from '../data/economy.js';
 import { fireAllStaff, monthlyMidSalary } from './businessStaff.js';
+import { accountBalance } from './companyConstruction.js';
 
 /* ------------------------------------------------------------------ *
    Constants — every formula in this file is one of these, so a test
@@ -450,9 +451,17 @@ export function businessRunway(S, biz) {
   /* v532 — a software startup burns its funding reserve first and shared cash after that, so the money it has left is those
      two, not the capital line of a shop. Same function, same rule, one figure for the tech card and the stake panel. */
   const tech = !!biz.tech;
+  /* v553 — A CONSTRUCTION COMPANY'S MONEY IS ITS ACCOUNT, NOT ITS CAPITAL LINE. Its money arrives as money moved in
+     (treasury.paidIn) and as progress claims, and capitalInvested stays at whatever it was founded with, so
+     capitalInvested + retainedEarnings read 0 while 991,815 EGP sat in the account: the card called a company with a
+     million pounds in the bank "0 months of money left ... against 0 EGP". This reads accountBalance, the same figure
+     the Cash row prints. */
+  const company = !tech && !!(biz.construction && biz.construction.treasury);
   const equity = tech
     ? Math.max(0, Math.round((Number(S?.money?.cash) || 0) + (Number(biz.tech?.reserve) || 0)))
-    : Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
+    : company
+      ? Math.max(0, accountBalance(biz))
+      : Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
   const hist = (Array.isArray(biz.history) ? biz.history : []).slice(-6);
   const nets = hist.map(h => Number(h && h.net) || 0);
   const losses = nets.filter(n => n < 0);
@@ -460,7 +469,7 @@ export function businessRunway(S, biz) {
   const last = nets.length ? nets[nets.length - 1] : 0;
   const losing = last < 0;
   const months = losing && avgLoss < 0 ? Math.max(0, Math.floor(equity / Math.abs(avgLoss))) : null;
-  return { months, equity, lossPerMonth: Math.abs(avgLoss), losing, lastNet: last, tech };
+  return { months, equity, lossPerMonth: Math.abs(avgLoss), losing, lastNet: last, tech, company };
 }
 
 /* v532 — the countdown in words, from the one function above, so the card and the stake panel cannot disagree. A runway past
@@ -469,11 +478,14 @@ export function businessRunwayText(S, biz) {
   const rw = businessRunway(S, biz);
   if (!rw.losing) return { months: null, short: '', long: '' };
   const basis = rw.tech ? 'reserve and cash' : 'capital';
+  /* v553 — a construction company's money is its account, and the sentence says so instead of calling the account "capital". */
+  const funds = rw.company ? 'money in the account' : basis;
+  const against = rw.company ? 'in the account' : `of ${basis}`;
   if (rw.months === null) return { months: null, short: 'Losing money', long: '' };
   const short = rw.months > 120 ? 'No end in sight' : `${rw.months} mo`;
   const long = rw.months > 120
-    ? `It loses about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} of ${basis}: that is more than ten years at this rate, so the money is not what will stop it.`
-    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${basis} left. It has been losing about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} of ${basis}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
+    ? `It loses about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: that is more than ten years at this rate, so the money is not what will stop it.`
+    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${funds} left. It has been losing about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
   return { months: rw.months, short, long, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech };
 }
 

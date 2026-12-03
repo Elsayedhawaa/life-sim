@@ -10,6 +10,39 @@ export function familyNameInterviewPoints(S) { return familyNameKnown(S) ? NAME_
 /* The score a lender reads: your own score plus the name, capped at the scale's top. */
 export function lenderCreditScore(S) { return Math.min(900, (S.money?.creditScore ?? 0) + familyNameCreditPoints(S)); }
 
+/* v553 — A NAME TYPED ONCE AT SETUP COULD NEVER BE CORRECTED, and every surname-derived string inherited the typo: the
+   documents card, the driving licence, the journal and the company names createBusiness builds from the surname
+   (`${familyName} ${label.split(' ')[0]}` in businessEngine.js). This is the one place a surname changes. It writes the
+   player's name, and it moves a company name ONLY when that name is exactly the form the game generated from the old
+   surname (old surname + one word + an optional copy number); a business he named himself is left as he named it. */
+export function correctFamilyName(S, rawName) {
+  if (!S || !S.player) return { ok: false, msg: 'There is no one here to rename.' };
+  const name = String(rawName || '').trim().replace(/\s+/g, ' ');
+  if (!name) return { ok: false, msg: 'Enter the family name you want on your papers.' };
+  if (name.length > 32) return { ok: false, msg: 'A family name that long will not fit on the papers. Keep it under 32 characters.' };
+  if (!/^[A-Za-z][A-Za-z'\- ]*$/.test(name)) return { ok: false, msg: 'Use letters, spaces, an apostrophe or a hyphen. Nothing else goes on a paper.' };
+  const old = String(S.player.familyName || '').trim();
+  if (name === old) return { ok: false, msg: `Your papers already read ${name}.` };
+  S.player.familyName = name;
+  S.player.fullName = `${S.player.firstName || ''} ${name}`.trim();
+  let renamed = 0;
+  const generated = old ? new RegExp('^' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\S+)( \\d+)?$') : null;
+  for (const b of (S.career && S.career.businesses) || []) {
+    if (!b || !b.name || b.dead) continue;
+    if (generated && generated.test(b.name)) {
+      b.name = b.name.replace(old, name);
+      renamed += 1;
+    }
+  }
+  return {
+    ok: true,
+    renamed,
+    msg: renamed > 0
+      ? `Your papers read ${name} now, and ${renamed} compan${renamed === 1 ? 'y carries' : 'ies carry'} the corrected name.`
+      : `Your papers read ${name} now.`
+  };
+}
+
 /* A reference from a finished connected internship: a real employer record that adds a few points to a job interview, once earned, anywhere. */
 export const REFERENCE_INTERVIEW_POINTS = 4;
 export function internshipReferencePoints(S) { return S?.familyFortune?.reference ? REFERENCE_INTERVIEW_POINTS : 0; }

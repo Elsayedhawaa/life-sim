@@ -162,6 +162,10 @@ function moneyCard(S, biz) {
     </table>` : '<p>No month has closed yet. The first statement appears after the next month turns.</p>';
   const stake = ownerStake(S, biz);
   const runway = companyRunway(S, biz);
+  /* The months line and the Cash row read one balance: companyRunway divides accountBalance, the same figure the row
+     above prints, so the two can never disagree again. */
+  const wholeMonths = runway.months == null ? null : Math.floor(runway.months);
+  const lastsWord = wholeMonths == null ? '—' : runway.months < 1 ? 'under a month' : `about ${wholeMonths} month${wholeMonths === 1 ? '' : 's'}`;
   return `<div class="card">
     <h3>${esc(biz.name)}</h3>
     <p class="muted">Construction · ${esc(biz.city || S.city || '')}${biz.foundedYear ? ` · founded ${esc(monthName(biz.foundedMonth))} ${esc(String(biz.foundedYear))}` : ''}</p>
@@ -170,9 +174,14 @@ function moneyCard(S, biz) {
     ${row('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
     ${row('Debt', money(S, biz, Number(biz.debtLocal) || 0))}
     ${row('Cash', money(S, biz, accountBalance(biz)), true)}
+    ${row('Cash lasts', lastsWord)}
     ${row('Health', health.word)}
     ${row('Reputation', `${rep} of 100`)}
     <p>${esc(exec.fullName || 'The owner')} runs it · ${Number(exec.age) || 0}</p>
+    <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 0">
+      <label class="muted" style="flex:1 1 100%">Family name on your papers <input type="text" id="cc-family-${esc(biz.id)}" value="${esc(String(exec.familyName || ''))}" autocomplete="off" autocorrect="off" spellcheck="false" style="width:150px" aria-label="Family name on your papers"></label>
+      <button class="btn btn-sm" data-action="cc-family-name" data-biz="${esc(biz.id)}">Save the name</button>
+    </div>
     <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
       <label class="muted" style="flex:1 1 100%">Amount <input type="number" id="cc-amount-${esc(biz.id)}" value="" min="1" step="1000" style="width:110px" aria-label="Amount to move"></label>
       <button class="btn btn-sm btn-primary" data-action="cc-account-in" data-biz="${esc(biz.id)}">Move in</button>
@@ -180,12 +189,12 @@ function moneyCard(S, biz) {
     </div>
     <div style="border-top:1px solid var(--line,#ddd);margin-top:10px;padding-top:8px">
       ${row('You own', `${stake.sharePct}%`)}
-      ${row('Your own cash inside', money(S, biz, stake.inside))}
+      ${row('Your capital in it', money(S, biz, stake.inside))}
       ${why('What the figures mean', `<p>Revenue, profit and debt are last month's. Cash is the company account, in ${esc(currencyName(book))}; wages, materials and gear come out of it and what the company earns goes in, and your own cash is a separate book.</p>
         <p>Health reads the account against the wages and bills it has to carry: ${esc(health.why)}.</p>
         <p>Value is a model, not a market price: ${esc(money(S, biz, accountBalance(biz)))} in the account, ${esc(money(S, biz, gearBook))} of gear at its condition, ${esc(money(S, biz, baseBook))} for fitting out the base, and ${esc(money(S, biz, brand))} of brand.</p>
         <p>Reputation is ${esc(String(rep))} of 100, ${esc(reputationBand(rep))}. He is ${esc(traits.join(' and '))}. It is how clients read the company: it tilts your chance of winning a bid, and it never stops you bidding.</p>
-        <p>Your own cash inside is money you moved in and have not taken back out. It is not the company's money and it is not in your pocket. Put in ${esc(money(S, biz, stake.paidIn))}, taken out ${esc(money(S, biz, stake.takenOut))}. ${esc(runway.line)}</p>`) }
+        <p>Your capital in it is money you moved in and have not taken back out. It is not the company's money and it is not in your pocket. Put in ${esc(money(S, biz, stake.paidIn))}, taken out ${esc(money(S, biz, stake.takenOut))}. ${esc(runway.line)}</p>`) }
     </div>
     ${why('Last month, line by line', `${table}${st ? `<p>${esc(st.line)}</p>` : ''}${st && st.arrears ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, st.arrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}`)}
   </div>`;

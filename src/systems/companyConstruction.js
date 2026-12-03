@@ -1071,10 +1071,16 @@ export function yearAhead(S, b) {
   const income = instalments + trading * 12;
   const costs = bills * 12 + materialsToCome;
   const net = income - costs;
+  /* v553 — THE YEAR IS NOT THE ACCOUNT. The line called a man holding 991,815 EGP "104,040 EGP short" because it counted
+     the year's bills and never the money that pays them. It now nets the year against the same cash the Cash row prints
+     (accountBalance), so "short" only ever means the account really ends the year short. */
+  const cash = accountBalance(b);
+  const endCash = cash + net;
+  const endWords = endCash >= 0 ? `${money(endCash)} left in the account` : `${money(-endCash)} short by the end of the year`;
   return {
-    income, costs, net, trading, instalments, bills, materialsToCome,
-    short: `${money(income)} in · ${money(costs)} out · ${money(net)} ${net >= 0 ? 'ahead' : 'short'}`,
-    line: `A guess from the work on the books today: about ${money(income)} in, about ${money(costs)} out, so about ${money(net)} ${net >= 0 ? 'ahead' : 'short'} over the next twelve months. It counts the ${money(instalments)} still to come on jobs you have won, this month's trading of ${money(trading)} repeated, ${money(bills)} of wages and bills a month, and ${money(materialsToCome)} of materials those jobs still need. New work, a tender you have not won and anything you buy are not in it.`
+    income, costs, net, trading, instalments, bills, materialsToCome, cash, endCash,
+    short: `${money(income)} in · ${money(costs)} out · ${endWords}`,
+    line: `A guess from the work on the books today: about ${money(income)} in, about ${money(costs)} out over the next twelve months. It counts the ${money(instalments)} still to come on jobs you have won, this month's trading of ${money(trading)} repeated, ${money(bills)} of wages and bills a month, and ${money(materialsToCome)} of materials those jobs still need. The account holds ${money(cash)} today, so the year would end with ${endCash >= 0 ? money(endCash) : `${money(-endCash)} short`}. New work, a tender you have not won and anything you buy are not in it.`
   };
 }
 
@@ -1276,15 +1282,21 @@ export function companyRunway(S, b, extra = 0) {
   const money = v => formatMoney(Math.round(Number(v) || 0), book);
   const h = (t.history || [])[0] || null;
   const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
-  const cash = Math.round(Number(t.balance) || 0) + Math.round(Number(extra) || 0) - Math.round(Number(t.arrears) || 0);
-  if (bills <= 0) return { bills, months: null, cash, short: 'no bills due yet', line: 'No wages or bills are due yet, so there is nothing to run out of.' };
+  /* v553 — ONE CASH FIGURE. The Cash row prints accountBalance(b). This line used to divide (balance minus arrears), so a
+     company holding 991,815 EGP in the account read "0 EGP covers less than a month of bills": the same company showed
+     two different piles of money on one card. The months now divide exactly the figure the Cash row prints, and unpaid
+     wages and bills are named in the line instead of being taken off the top in silence. */
+  const owed = Math.round(Number(t.arrears) || 0);
+  const cash = accountBalance(b) + Math.round(Number(extra) || 0);
+  const unpaid = owed > 0 ? `, and ${money(owed)} of wages and bills is already unpaid` : '';
+  if (bills <= 0) return { bills, months: null, cash, owed, short: 'no bills due yet', line: 'No wages or bills are due yet, so there is nothing to run out of.' };
   const months = cash / bills;
   const whole = Math.floor(months);
   const short = `${money(cash)} · ${months < 1 ? 'under a month of bills' : `about ${whole} month${whole === 1 ? '' : 's'} of bills`}`;
   const line = months < 1
-    ? `${money(cash)} covers less than a month of wages and bills (${money(bills)} a month). When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`
-    : `${money(cash)} covers about ${whole} month${whole === 1 ? '' : 's'} of wages and bills at ${money(bills)} a month. When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`;
-  return { bills, months, cash, short, line };
+    ? `${money(cash)} covers less than a month of wages and bills (${money(bills)} a month)${unpaid}. When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`
+    : `${money(cash)} covers about ${whole} month${whole === 1 ? '' : 's'} of wages and bills at ${money(bills)} a month${unpaid}. When it is gone the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`;
+  return { bills, months, cash, owed, short, line };
 }
 
 /* Gear sold on at what is left in it: a used price of 60% of the book value at its condition (a model, and plainly
