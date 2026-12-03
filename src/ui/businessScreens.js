@@ -118,8 +118,19 @@ export function renderBusinessHomeScreen(S, biz) {
   const costValue = a => (a < 0 ? `+${esc(formatMoney(Math.abs(a), S.country))}` : neg(S, a));
   const costDetail = id => id === 'rent' ? (biz.premises?.label || (biz.premises?.kind === 'home' ? 'run from home' : ''))
     : id === 'wages' ? `${staffCount} staff${pl?.manager ? ' + manager' : ''}` : '';
+  /* v554 — WHERE THE TAKINGS CAME FROM, in one short line, and what it costs him: a home business trades on the
+     neighbourhood at three in ten of the passing trade, so the card says so instead of leaving a low month unexplained.
+     A builder is not sold to people walking past: its card names the bids, the wins and the pipeline, and when there is
+     no pipeline it says that rather than printing a zero where the takings would be. */
+  const fromHome = !(biz.premises?.district) || String(biz.premises?.kind || '') === 'home';
+  const bids = biz.enterprise?.sector === 'construction' ? biz.enterprise.lastBids : null;
+  const noPipeline = !!(bids && (Number(bids.pipeline) || 0) === 0 && !(Number(pl?.revenue) > 0));
+  const takingsNote = bids
+    ? (bids.pipeline > 0 ? `bids ${bids.in}, ${bids.won} won, ${bids.pipeline} in the pipeline` : `bids ${bids.in}, nothing won`)
+    : (fromHome ? 'from home, no shopfront: a third of the passing trade' : '');
   const plRows = pl ? [
-    line('Takings', money(S, pl.revenue)),
+    noPipeline ? '' : line('Takings', money(S, pl.revenue), takingsNote),
+    noPipeline ? '<div class="muted" style="margin:6px 0">No pipeline: nothing was won from the bids this month, so nothing was sold.</div>' : '',
     businessCostLines(pl).map(l => line(l.label, costValue(l.amount), l.detail || costDetail(l.id))).join(''),
   ].join('') : '';
 

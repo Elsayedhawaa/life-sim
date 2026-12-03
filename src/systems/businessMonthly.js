@@ -7,6 +7,7 @@ import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
+import{OVERHEAD}from './businessOverheads.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -352,6 +353,22 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     if (Array.isArray(pl.items)) for (const it of pl.items) { for (const k of ['units', 'revenue']) if (Number.isFinite(Number(it[k]))) it[k] = it[k] * f; }
   } else if (pl.districtCeiling) pl.districtCeiling.limited = false;
   if (pl.districtCeiling && pl.districtCeiling.pool > 0) pl.districtCeiling.shareOfPool = pl.revenue / pl.districtCeiling.pool;
+  /* v554 — THE CARD MACHINE TAKES ITS SHARE OF WHAT WAS REALLY TAKEN. The overheads are computed in the base month,
+     before a role's sales effect and a decision's promise have landed on the takings, so 2% of takings came out as 2%
+     of a smaller number (626 where 2% of the settled 37,088 is 742). It is re-priced here on the final takings and the
+     extra lands in other costs, so the line and the total move together. */
+  {
+    const fee = Array.isArray(pl.overheads) ? pl.overheads.find(o => o && o.id === 'cardFees') : null;
+    if (fee && Number(pl.revenue) > 0) {
+      const want = Math.round(Number(pl.revenue) * OVERHEAD.cardFees.rate);
+      const delta = want - (Number(fee.amount) || 0);
+      if (delta !== 0) {
+        fee.amount = want;
+        pl.other = Math.max(0, (Number(pl.other) || 0) + delta);
+        pl.costs = Math.max(0, (Number(pl.costs) || 0) + delta);
+      }
+    }
+  }
   /* v554 — ONE FUNCTION OWNS THE COST TOTAL. The rows the card prints are the rows this total is made of, so the
      number the player reads and the number the wallet moved cannot drift apart. */
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));

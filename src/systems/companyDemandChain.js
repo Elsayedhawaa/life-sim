@@ -10,6 +10,10 @@ export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 1 in 100 distri
 export const CONVERSION = { base: 0.023, pricePower: 2, basis: 'ASSUMPTION: 2 in 100 of the people who pass come in, before price and quality move it. The old 10 in 100 made a three-person counter serve 320 drinks a day and left wages at 8 percent of takings, which no cafe does.' };
 export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
+/* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
+   same street would. The owner's ruling: a home business must still trade (a business that earns nothing until it
+   rents a shop is the zero-capacity trap), but it must be visibly worse than premises so moving is worth it. */
+export const HOME_FRONTAGE = { share: 0.3, basis: 'ASSUMPTION: a home-run business with no shopfront sees 30% of the people a shopfront on the same street sees.' };
 export const DAYS_PER_MONTH = 30.4;
 export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 4.6, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one unit of work costs 4.6 minutes.' };
 
@@ -27,13 +31,16 @@ export function chainPopulation(S, b) {
 /* The chain itself. Every argument is a figure the screen can name. */
 export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity } = {}) {
   const who = chainPopulation(S, b);
-  const footfallDay = who.pop * FOOTFALL.sharePerDay;
+  /* A shopfront is premises in a district. Anything else trades from home, on the neighbourhood fallback, at three
+     in ten of the passing trade. */
+  const frontage = !!(b?.premises?.district) && String(b?.premises?.kind || '') !== 'home';
+  const footfallDay = who.pop * FOOTFALL.sharePerDay * (frontage ? 1 : HOME_FRONTAGE.share);
   const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
   const qualityFit = Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));
   const conversion = Math.max(0, Math.min(1, CONVERSION.base * priceFit * qualityFit * stockFit));
   const visitsDay = footfallDay * conversion;
   const unitsMonth = visitsDay * TICKET.unitsPerVisit * DAYS_PER_MONTH;
-  return { ...who, footfallDay, conversion, visitsDay, ticket: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit };
+  return { ...who, frontage, footfallDay, conversion, visitsDay, ticket: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit };
 }
 
 /* Which of the five steps stopped the month. Named in words, never a multiplier. */
