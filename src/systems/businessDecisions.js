@@ -113,6 +113,8 @@
 import { rand, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
+import { settlesFromCatalog } from './businessCatalog.js';
+import { demandChain, CONVERSION } from './companyDemandChain.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { industryForBusiness, businessMonthIndex, computeBusinessTax } from './businessEngine.js';
 import { monthlyMidSalary, averageMorale } from './businessStaff.js';
@@ -402,14 +404,71 @@ function personName(S, biz) {
    apply() assumes cost/cash were checked by applyDecision; it charges,
    records the effect and returns { ok, msg, promised, promisedNumbers }.
    ------------------------------------------------------------------ */
+/* v558 - EVERY SLICE BUYS ONE LEVER, AND THE LEVER IS A PHYSICAL THING.
+   A decision on a shop that sells from its item list no longer promises money: money was the thing the door could not
+   produce. Each one moves exactly one of the chain's own numbers, sized as the share of the lever it always carried:
+     FOOTFALL   more people a day past the door. No ceiling.
+     TICKET     a bigger basket, one extra item every so many visits. No ceiling.
+     CONVERSION a higher share of the people who pass come in. Ceiling 30 in 100, the top of the range a shopfront
+                really converts at, so a slice that lands on a full band changes nothing and says so.
+     GOODS      a share off what the goods cost (spoilage only). No ceiling.
+   The sizes below are the percentages the decisions already carried, moved from the takings line to the lever the
+   decision actually pulls. Nothing is re-tuned to make a shop profitable. */
+export const SLICE_LEVER = {
+  food_refresh_menu: { lever: 'ticket', pct: 0.12 },
+  food_signature_dish: { lever: 'ticket', pct: 0.18 },
+  food_train_staff: { lever: 'conversion', pct: 0.06 },
+  food_invite_critic: { lever: 'footfall', pct: 0.25 },
+  food_enter_competition: { lever: 'conversion', pct: 0.25 },
+  food_launch_delivery: { lever: 'footfall', pct: 0.15 },
+  food_launch_catering: { lever: 'footfall', pct: 0.20 },
+  fruit_morning_wholesale: { lever: 'footfall', pct: 0.12 },
+  fruit_seasonal: { lever: 'footfall', pct: 0.15 },
+  fruit_better_corner: { lever: 'footfall', pct: 0.15 },
+  fruit_spoilage: { lever: 'goods', pct: 0.15 },
+  fruit_regulars_box: { lever: 'ticket', pct: 0.08 },
+  fruit_price_board: { lever: 'ticket', pct: 0.05 },
+  fruit_bicycle_delivery: { lever: 'footfall', pct: 0.10 }
+};
+export function leverSpec(id) { return SLICE_LEVER[id] || null; }
+/* What the slice changes, in the model's own words and whole numbers only: no pound sign, no decimal on a screen. */
+export function leverPhrase(S, biz, id, pctOverride = null) {
+  const spec = SLICE_LEVER[id];
+  if (!spec) return '';
+  const pct = Number(pctOverride != null ? pctOverride : spec.pct) || 0;
+  if (pct === 0) return 'nothing this month';
+  const ch = demandChain({ year: biz?.foundedYear || 2026 }, { premises: biz?.premises }, {});
+  if (spec.lever === 'footfall') {
+    const n = Math.round(pct * ch.footfallBase);
+    if (n === 0) return 'nobody more';
+    return n < 0 ? `${-n} fewer people a day past the door` : `${n} more people a day past the door`;
+  }
+  if (spec.lever === 'ticket') {
+    const extra = pct * ch.ticketBase;
+    const every = Math.max(2, Math.round(1 / Math.max(1e-6, Math.abs(extra))));
+    return extra < 0 ? `one item fewer every ${every} visits` : `one extra item every ${every} visits`;
+  }
+  if (spec.lever === 'conversion') {
+    const n = Math.max(1, Math.round(pct * CONVERSION.base * 100));
+    return n === 1 ? 'one more person in every 100 who pass comes in' : `${n} more people in every 100 who pass come in`;
+  }
+  if (spec.lever === 'goods') return `${Math.round(pct * 100)} in every 100 off what the goods cost`;
+  return '';
+}
+const leverShareFor = (id, pctOverride = null) => {
+  const spec = SLICE_LEVER[id];
+  if (!spec) return null;
+  return { lever: spec.lever, pct: Number(pctOverride != null ? pctOverride : spec.pct) || 0 };
+};
+
 const DEFS = [
   /* ================= FOOD & HOSPITALITY (7) ================= */
   {
     id: 'food_refresh_menu', group: 'food', label: (S, biz) => biz?.typeId === 'bakery' ? 'Refresh the counter, new bakes' : 'Refresh the menu',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.08)),
     effectText: (S, biz) => biz?.typeId === 'bakery'
-      ? `Fresh bakes on the counter and new prices: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 6 months, repeat customers +3%.`
-      : `New dishes and new prices: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 6 months, repeat customers +3%.`,
+      ? `Fresh bakes on the counter and new prices: ${leverPhrase(S, biz, 'food_refresh_menu')} for 6 months, repeat customers +3%.`
+      : `New dishes and new prices: ${leverPhrase(S, biz, 'food_refresh_menu')} for 6 months, repeat customers +3%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'food_refresh_menu')) return { ok: false, reason: 'The refreshed menu is still running. Wait until it ends.' };
       const cd = cooldownLeft(S, biz, 'food_refresh_menu', 6);
@@ -421,7 +480,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Refresh the menu'); if (!ch.ok) return ch;
       markUsed(S, biz, 'food_refresh_menu');
       addSlice(S, biz, 'food_refresh_menu', 'Refreshed menu', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.12), monthlyRepeat: 0.03 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 6 months, repeat customers +3%, starting next month.`;
+      const promised = `${leverPhrase(S, biz, 'food_refresh_menu')} for 6 months, repeat customers +3%, starting next month.`;
       logDecision(S, biz, 'food_refresh_menu', 'Refresh the menu', `Refreshed the menu at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Menu refreshed at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.12), costDelta: 0, repeatRateDelta: 0.03, months: 6 } };
     }
@@ -430,10 +489,10 @@ const DEFS = [
     id: 'food_signature_dish', group: 'food', label: (S, biz) => biz?.typeId === 'bakery' ? 'Create a signature loaf' : biz?.typeId === 'roastery_chain' ? 'Create a signature roast' : 'Create a signature dish',
     cost: (S, biz) => Math.max(1000, pct(rev(S, biz), 0.15)),
     effectText: (S, biz) => biz?.typeId === 'bakery'
-      ? `One loaf the bakery becomes known for: +${fmt(S, pct(rev(S, biz), 0.18))} revenue a month for 6 months, repeat customers +5%.`
+      ? `One loaf the bakery becomes known for: ${leverPhrase(S, biz, 'food_signature_dish')} for 6 months, repeat customers +5%.`
       : biz?.typeId === 'roastery_chain'
-        ? `One roast, a house blend the regulars ask for by name: +${fmt(S, pct(rev(S, biz), 0.18))} revenue a month for 6 months, repeat customers +5%.`
-        : `One dish the place becomes known for: +${fmt(S, pct(rev(S, biz), 0.18))} revenue a month for 6 months, repeat customers +5%.`,
+        ? `One roast, a house blend the regulars ask for by name: ${leverPhrase(S, biz, 'food_signature_dish')} for 6 months, repeat customers +5%.`
+        : `One dish the place becomes known for: ${leverPhrase(S, biz, 'food_signature_dish')} for 6 months, repeat customers +5%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'food_signature_dish')) return { ok: false, reason: 'You already have a signature dish running.' };
       const cd = cooldownLeft(S, biz, 'food_signature_dish', 12);
@@ -445,7 +504,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Create a signature dish'); if (!ch.ok) return ch;
       markUsed(S, biz, 'food_signature_dish');
       addSlice(S, biz, 'food_signature_dish', 'Signature dish', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.18), monthlyRepeat: 0.05 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.18))} revenue a month for 6 months, repeat customers +5%, starting next month.`;
+      const promised = `${leverPhrase(S, biz, 'food_signature_dish')} for 6 months, repeat customers +5%, starting next month.`;
       logDecision(S, biz, 'food_signature_dish', 'Create a signature dish', `Created a signature dish at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Your signature dish is on the menu at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.18), costDelta: 0, repeatRateDelta: 0.05, months: 6 } };
     }
@@ -454,10 +513,13 @@ const DEFS = [
     id: 'food_train_staff', group: 'food', label: (S, biz) => biz?.typeId === 'fruit_stall' ? 'Teach the boy the trade' : 'Train the staff',
     cost: (S, biz) => Math.max(500, pct(totalWages(biz), 0.5)),
     effectText: (S, biz) => biz?.typeId === 'fruit_stall'
-      ? `Take the boy through the trade properly. Picking, grading, weighing honestly: every employee's morale +8, +${fmt(S, pct(rev(S, biz), 0.06))} revenue a month for 3 months.`
-      : `A proper training week: every employee's morale +8, +${fmt(S, pct(rev(S, biz), 0.06))} revenue a month for 3 months.`,
+      ? `Take the boy through the trade properly. Picking, grading, weighing honestly: every employee's morale +8, ${leverPhrase(S, biz, 'food_train_staff')} for 3 months.`
+      : `A proper training week: every employee's morale +8, ${leverPhrase(S, biz, 'food_train_staff')} for 3 months.`,
     available: (S, biz) => {
       if ((biz.staff || []).length === 0) return { ok: false, reason: 'There is nobody to train, hire staff first.' };
+      /* v558 - A CONTROL THAT CHANGES NOTHING IS A LIE. Training raises the share of passers-by who come in, and that
+         share stops at 30 in 100. On a door already at the top of the band, the button is not offered. */
+      if (biz?.lastPL?.chain?.conversionCapped) return { ok: false, reason: 'The door already takes 30 in 100 of the people who pass. Training cannot add more while the band is full.' };
       const cd = cooldownLeft(S, biz, 'food_train_staff', 6);
       if (cd > 0) return { ok: false, reason: `Training was recent, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
@@ -468,7 +530,7 @@ const DEFS = [
       markUsed(S, biz, 'food_train_staff');
       for (const emp of (biz.staff || [])) emp.morale = clamp((Number(emp.morale) || 0) + 8, 0, 100);
       addSlice(S, biz, 'food_train_staff', 'Staff training', { months: 3, monthlyRevenue: pct(rev(S, biz), 0.06) });
-      const promised = `Team morale +8 now, +${fmt(S, pct(rev(S, biz), 0.06))} revenue a month for 3 months.`;
+      const promised = `Team morale +8 now, ${leverPhrase(S, biz, 'food_train_staff')} for 3 months.`;
       logDecision(S, biz, 'food_train_staff', this.label(S, biz), `Trained the team at ${biz.name} for ${fmt(S, c)}, morale rose 8 points each. ${promised}`);
       return { ok: true, msg: `Staff trained at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.06), costDelta: 0, repeatRateDelta: 0, months: 3, moraleDelta: 8 } };
     }
@@ -477,8 +539,8 @@ const DEFS = [
     id: 'food_invite_critic', group: 'food', label: (S, biz) => biz?.typeId === 'roastery_chain' ? 'Invite a coffee reviewer' : 'Invite a food critic',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.10)),
     effectText: (S, biz) => biz?.typeId === 'roastery_chain'
-      ? `A coffee reviewer books a tasting next month and prints a verdict. Rave: +${fmt(S, pct(rev(S, biz), 0.25))} revenue that month, repeat customers +10%. Mixed: +${fmt(S, pct(rev(S, biz), 0.05))} revenue, repeat customers +2%. Pan: −${fmt(S, pct(rev(S, biz), 0.12))} revenue, repeat customers −8%. You read the verdict when it lands.`
-      : `A critic books a table next month and prints a verdict. Rave: +${fmt(S, pct(rev(S, biz), 0.25))} revenue that month, repeat customers +10%. Mixed: +${fmt(S, pct(rev(S, biz), 0.05))} revenue, repeat customers +2%. Pan: −${fmt(S, pct(rev(S, biz), 0.12))} revenue, repeat customers −8%. You read the verdict when it lands.`,
+      ? `A coffee reviewer books a tasting next month and prints a verdict. Rave: ${leverPhrase(S, biz, 'food_invite_critic', 0.25)} that month, repeat customers +10%. Mixed: ${leverPhrase(S, biz, 'food_invite_critic', 0.05)} that month, repeat customers +2%. Pan: ${leverPhrase(S, biz, 'food_invite_critic', -0.12)} that month, repeat customers −8%. You read the verdict when it lands.`
+      : `A critic books a table next month and prints a verdict. Rave: ${leverPhrase(S, biz, 'food_invite_critic', 0.25)} that month, repeat customers +10%. Mixed: ${leverPhrase(S, biz, 'food_invite_critic', 0.05)} that month, repeat customers +2%. Pan: ${leverPhrase(S, biz, 'food_invite_critic', -0.12)} that month, repeat customers −8%. You read the verdict when it lands.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'food_invite_critic')) return { ok: false, reason: 'A critic is already booked. Wait for the verdict.' };
       const cd = cooldownLeft(S, biz, 'food_invite_critic', 6);
@@ -498,9 +560,10 @@ const DEFS = [
   {
     id: 'food_enter_competition', group: 'food', label: (S, biz) => biz?.typeId === 'bakery' ? 'Enter a baking competition' : biz?.typeId === 'roastery_chain' ? 'Enter a barista competition' : 'Enter a cooking competition',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `The result comes next month. Win: +${fmt(S, pct(rev(S, biz), 0.30))} revenue that month, repeat customers +12%. Placed: +${fmt(S, pct(rev(S, biz), 0.10))} revenue, repeat customers +5%. Lose: no extra revenue, repeat customers −3%.`,
+    effectText: (S, biz) => `The result comes next month. Win: ${leverPhrase(S, biz, 'food_enter_competition', 0.30)} that month, repeat customers +12%. Placed: ${leverPhrase(S, biz, 'food_enter_competition', 0.10)} that month, repeat customers +5%. Lose: nothing changes at the door, repeat customers −3%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'food_enter_competition')) return { ok: false, reason: 'You are already entered in a competition. Wait for the result.' };
+      if (biz?.lastPL?.chain?.conversionCapped) return { ok: false, reason: 'The door already takes 30 in 100 of the people who pass. A competition cannot add more while the band is full.' };
       const cd = cooldownLeft(S, biz, 'food_enter_competition', 12);
       if (cd > 0) return { ok: false, reason: `Competitions run once a year, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
@@ -518,7 +581,7 @@ const DEFS = [
   {
     id: 'food_launch_delivery', group: 'food', label: () => 'Launch delivery',
     cost: (S, biz) => Math.max(1000, pct(rev(S, biz), 0.12)),
-    effectText: (S, biz) => `Delivery riders and packaging: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 12 months, but +${fmt(S, pct(costBase(S, biz), 0.04))} costs a month for the same 12 months.`,
+    effectText: (S, biz) => `Delivery riders and packaging: ${leverPhrase(S, biz, 'food_launch_delivery')} for 12 months, but +${fmt(S, pct(costBase(S, biz), 0.04))} costs a month for the same 12 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'food_launch_delivery')) return { ok: false, reason: 'Delivery is already running.' };
       return { ok: true };
@@ -537,8 +600,8 @@ const DEFS = [
     id: 'food_launch_catering', group: 'food', label: (S, biz) => biz?.typeId === 'roastery_chain' ? 'Supply offices and cafés wholesale' : 'Launch catering',
     cost: (S, biz) => Math.max(1000, pct(rev(S, biz), 0.20)),
     effectText: (S, biz) => biz?.typeId === 'roastery_chain'
-      ? `Beans and brewed coffee supplied to offices and cafés: +${fmt(S, pct(rev(S, biz), 0.20))} revenue a month for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.08))} costs a month (beans, delivery, cups) for the same 6 months.`
-      : `Weddings and company lunches: +${fmt(S, pct(rev(S, biz), 0.20))} revenue a month for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.08))} costs a month for the same 6 months.`,
+      ? `Beans and brewed coffee supplied to offices and cafés: ${leverPhrase(S, biz, 'food_launch_catering')} for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.08))} costs a month (beans, delivery, cups) for the same 6 months.`
+      : `Weddings and company lunches: ${leverPhrase(S, biz, 'food_launch_catering')} for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.08))} costs a month for the same 6 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'food_launch_catering')) return { ok: false, reason: 'Catering is already running.' };
       return { ok: true };
@@ -565,7 +628,7 @@ const DEFS = [
   {
     id: 'fruit_morning_wholesale', group: 'food', label: () => 'Morning wholesale run',
     cost: (S, biz) => fruitCost(S, biz, 2500),
-    effectText: (S, biz) => `Up at dawn for the wholesale market, first pick of the day's fruit: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 2 months, repeat customers +2%.`,
+    effectText: (S, biz) => `Up at dawn for the wholesale market, first pick of the day's fruit: ${leverPhrase(S, biz, 'fruit_morning_wholesale')} for 2 months, repeat customers +2%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'fruit_morning_wholesale')) return { ok: false, reason: 'The wholesale run is still paying off. Wait until it ends.' };
       const cd = cooldownLeft(S, biz, 'fruit_morning_wholesale', 2);
@@ -577,7 +640,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Morning wholesale run'); if (!ch.ok) return ch;
       markUsed(S, biz, 'fruit_morning_wholesale');
       addSlice(S, biz, 'fruit_morning_wholesale', 'Wholesale run', { months: 2, monthlyRevenue: pct(rev(S, biz), 0.12), monthlyRepeat: 0.02 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 2 months, repeat customers +2%.`;
+      const promised = `${leverPhrase(S, biz, 'fruit_morning_wholesale')} for 2 months, repeat customers +2%.`;
       logDecision(S, biz, 'fruit_morning_wholesale', 'Morning wholesale run', `Did the dawn wholesale run for ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `First pick of the day's fruit at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.12), costDelta: 0, repeatRateDelta: 0.02, months: 2 } };
     }
@@ -585,7 +648,7 @@ const DEFS = [
   {
     id: 'fruit_seasonal', group: 'food', label: () => "Put the season's fruit forward",
     cost: (S, biz) => fruitCost(S, biz, 1800),
-    effectText: (S, biz) => `Whatever is in season, front and centre, at its best price: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 3 months, repeat customers +3%.`,
+    effectText: (S, biz) => `Whatever is in season, front and centre, at its best price: ${leverPhrase(S, biz, 'fruit_seasonal')} for 3 months, repeat customers +3%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'fruit_seasonal')) return { ok: false, reason: 'The seasonal display is still running.' };
       const cd = cooldownLeft(S, biz, 'fruit_seasonal', 3);
@@ -597,7 +660,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, "Put the season's fruit forward"); if (!ch.ok) return ch;
       markUsed(S, biz, 'fruit_seasonal');
       addSlice(S, biz, 'fruit_seasonal', 'Seasonal fruit forward', { months: 3, monthlyRevenue: pct(rev(S, biz), 0.15), monthlyRepeat: 0.03 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 3 months, repeat customers +3%.`;
+      const promised = `${leverPhrase(S, biz, 'fruit_seasonal')} for 3 months, repeat customers +3%.`;
       logDecision(S, biz, 'fruit_seasonal', "Put the season's fruit forward", `Put the season's fruit forward at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `The season's fruit is front and centre at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0.03, months: 3 } };
     }
@@ -605,7 +668,7 @@ const DEFS = [
   {
     id: 'fruit_better_corner', group: 'food', label: () => 'A better spot on the same street',
     cost: (S, biz) => fruitCost(S, biz, 4000),
-    effectText: (S, biz) => `A better spot on the same street, near the mosque gate, the school, the market entrance: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months. The shop does not change premises: this is where its customers walk, not where it stands.`,
+    effectText: (S, biz) => `A better spot on the same street, near the mosque gate, the school, the market entrance: ${leverPhrase(S, biz, 'fruit_better_corner')} for 6 months. The shop does not change premises: this is where its customers walk, not where it stands.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'fruit_better_corner')) return { ok: false, reason: 'You just moved the stall. The new corner is still paying off.' };
       const cd = cooldownLeft(S, biz, 'fruit_better_corner', 12);
@@ -617,7 +680,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Move to a better corner'); if (!ch.ok) return ch;
       markUsed(S, biz, 'fruit_better_corner');
       addSlice(S, biz, 'fruit_better_corner', 'Better corner', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.15) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months.`;
+      const promised = `${leverPhrase(S, biz, 'fruit_better_corner')} for 6 months.`;
       logDecision(S, biz, 'fruit_better_corner', 'A better spot on the same street', `Took a better spot on the same street for ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `${biz.name} now sells from a better spot on the same street. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0, months: 6 } };
     }
@@ -625,7 +688,7 @@ const DEFS = [
   {
     id: 'fruit_spoilage', group: 'food', label: () => 'Beat the spoilage',
     cost: (S, biz) => fruitCost(S, biz, 1500),
-    effectText: (S, biz) => `Shade, ice, and selling the soft fruit first instead of last: ${fmt(S, pct(costBase(S, biz), 0.15))} LESS in other costs a month for 6 months.`,
+    effectText: (S, biz) => `Shade, ice, and selling the soft fruit first instead of last: the goods cost 15 in every 100 less a month for 6 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'fruit_spoilage')) return { ok: false, reason: 'The spoilage measures are already in place.' };
       const cd = cooldownLeft(S, biz, 'fruit_spoilage', 6);
@@ -637,7 +700,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Beat the spoilage'); if (!ch.ok) return ch;
       markUsed(S, biz, 'fruit_spoilage');
       addSlice(S, biz, 'fruit_spoilage', 'Spoilage measures', { months: 6, monthlyRevenue: 0, monthlyCost: -pct(costBase(S, biz), 0.15) });
-      const promised = `${fmt(S, pct(costBase(S, biz), 0.15))} less in other costs a month for 6 months.`;
+      const promised = `the goods cost 15 in every 100 less a month for 6 months.`;
       logDecision(S, biz, 'fruit_spoilage', 'Beat the spoilage', `Put spoilage measures in at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Less fruit thrown away at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: 0, costDelta: -pct(costBase(S, biz), 0.15), repeatRateDelta: 0, months: 6 } };
     }
@@ -645,7 +708,7 @@ const DEFS = [
   {
     id: 'fruit_regulars_box', group: 'food', label: () => "Regulars' weekly box",
     cost: (S, biz) => fruitCost(S, biz, 1000),
-    effectText: (S, biz) => `A weekly box for the regulars. Picked, weighed, waiting for them: +${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +6%.`,
+    effectText: (S, biz) => `A weekly box for the regulars. Picked, weighed, waiting for them: ${leverPhrase(S, biz, 'fruit_regulars_box')} for 6 months, repeat customers +6%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'fruit_regulars_box')) return { ok: false, reason: 'The weekly box is already running.' };
       const cd = cooldownLeft(S, biz, 'fruit_regulars_box', 6);
@@ -657,7 +720,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, "Regulars' weekly box"); if (!ch.ok) return ch;
       markUsed(S, biz, 'fruit_regulars_box');
       addSlice(S, biz, 'fruit_regulars_box', "Regulars' weekly box", { months: 6, monthlyRevenue: pct(rev(S, biz), 0.08), monthlyRepeat: 0.06 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +6%.`;
+      const promised = `${leverPhrase(S, biz, 'fruit_regulars_box')} for 6 months, repeat customers +6%.`;
       logDecision(S, biz, 'fruit_regulars_box', "Regulars' weekly box", `Started the regulars' weekly box at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `The regulars' weekly box is running at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.08), costDelta: 0, repeatRateDelta: 0.06, months: 6 } };
     }
@@ -665,7 +728,7 @@ const DEFS = [
   {
     id: 'fruit_price_board', group: 'food', label: () => 'Prices on a board, honest scales',
     cost: (S, biz) => fruitCost(S, biz, 500),
-    effectText: (S, biz) => `Every price written on a board where everyone can see it, and scales that weigh true: repeat customers +4% for good, people come back to a stall they trust. And +${fmt(S, pct(rev(S, biz), 0.05))} revenue a month for 3 months.`,
+    effectText: (S, biz) => `Every price written on a board where everyone can see it, and scales that weigh true: repeat customers +4% for good, people come back to a stall they trust. And ${leverPhrase(S, biz, 'fruit_price_board')} for 3 months.`,
     available: (S, biz) => {
       const cd = cooldownLeft(S, biz, 'fruit_price_board', 12);
       if (cd > 0) return { ok: false, reason: `The board is already up and the scales are honest. Available again in ${cd} month${cd > 1 ? 's' : ''}.` };
@@ -680,7 +743,7 @@ const DEFS = [
          on a slice that expires. */
       biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) + 0.04, 0, 1);
       addSlice(S, biz, 'fruit_price_board', 'Price board, honest scales', { months: 3, monthlyRevenue: pct(rev(S, biz), 0.05) });
-      const promised = `Repeat customers +4% for good, +${fmt(S, pct(rev(S, biz), 0.05))} revenue a month for 3 months.`;
+      const promised = `Repeat customers +4% for good, ${leverPhrase(S, biz, 'fruit_price_board')} for 3 months.`;
       logDecision(S, biz, 'fruit_price_board', 'Prices on a board, honest scales', `Put the prices on a board and fixed the scales at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Prices on a board, honest scales at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.05), costDelta: 0, repeatRateDelta: 0.04, months: 3, repeatPersistent: true } };
     }
@@ -688,7 +751,7 @@ const DEFS = [
   {
     id: 'fruit_bicycle_delivery', group: 'food', label: () => 'Bicycle delivery to the street',
     cost: (S, biz) => fruitCost(S, biz, 1800),
-    effectText: (S, biz) => `A boy on a bicycle with a crate, delivering to the street and the flats nearby: +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.05))} other costs a month for the same 6 months.`,
+    effectText: (S, biz) => `A boy on a bicycle with a crate, delivering to the street and the flats nearby: ${leverPhrase(S, biz, 'fruit_bicycle_delivery')} for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.05))} other costs a month for the same 6 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'fruit_bicycle_delivery')) return { ok: false, reason: 'Bicycle delivery is already running.' };
       return { ok: true };
@@ -1503,6 +1566,9 @@ export function applyDecision(S, biz, decisionId, opts = {}) {
    business so the player can read it. */
 function resolveOneshot(S, biz, eff) {
   const r = rev(S, biz), c = costBase(S, biz);
+  /* v558 - on a shop that sells from its item list the verdict moves the door, so the words on the card are the lever,
+     not a pound figure the chain would throw away. */
+  const onChain = settlesFromCatalog(biz?.typeId);
   const forced = eff.data?.force || null;
   let out = { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0, text: '' };
   const criticWords = biz?.typeId === 'roastery_chain'
@@ -1512,25 +1578,25 @@ function resolveOneshot(S, biz, eff) {
     const verdict = forced === 'rave' ? 'rave' : forced === 'pan' ? 'pan' : forced === 'mixed' ? 'mixed'
       : (rand(S) < 0.4 ? 'rave' : rand(S) < 0.67 ? 'mixed' : 'pan');
     if (verdict === 'rave') {
-      out = { revenueDelta: pct(r, 0.25), costDelta: 0, repeatRateDelta: 0.1,
-        text: `Rave review! "${criticWords.rave}" Revenue +${fmt(S, pct(r, 0.25))} this month, repeat customers +10%.` };
+      out = { revenueDelta: onChain ? 0 : pct(r, 0.25), leverPct: 0.25, costDelta: 0, repeatRateDelta: 0.1,
+        text: `Rave review! "${criticWords.rave}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', 0.25)} this month` : `Revenue +${fmt(S, pct(r, 0.25))} this month`}, repeat customers +10%.` };
     } else if (verdict === 'mixed') {
-      out = { revenueDelta: pct(r, 0.05), costDelta: 0, repeatRateDelta: 0.02,
-        text: `"${criticWords.mixed}" Revenue +${fmt(S, pct(r, 0.05))} this month, repeat customers +2%.` };
+      out = { revenueDelta: onChain ? 0 : pct(r, 0.05), leverPct: 0.05, costDelta: 0, repeatRateDelta: 0.02,
+        text: `"${criticWords.mixed}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', 0.05)} this month` : `Revenue +${fmt(S, pct(r, 0.05))} this month`}, repeat customers +2%.` };
     } else {
-      out = { revenueDelta: -pct(r, 0.12), costDelta: 0, repeatRateDelta: -0.08,
-        text: `Pan. "${criticWords.pan}" Revenue −${fmt(S, pct(r, 0.12))} this month, repeat customers −8%.` };
+      out = { revenueDelta: onChain ? 0 : -pct(r, 0.12), leverPct: -0.12, costDelta: 0, repeatRateDelta: -0.08,
+        text: `Pan. "${criticWords.pan}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', -0.12)} this month` : `Revenue −${fmt(S, pct(r, 0.12))} this month`}, repeat customers −8%.` };
     }
     biz.lastCriticVerdict = { outcome: verdict, year: S.year, month: S.month, text: out.text };
   } else if (eff.decisionId === 'food_enter_competition') {
     const result = forced === 'win' ? 'win' : forced === 'place' ? 'place' : forced === 'lose' ? 'lose'
       : (rand(S) < 0.25 ? 'win' : rand(S) < 0.6 ? 'place' : 'lose');
     if (result === 'win') {
-      out = { revenueDelta: pct(r, 0.30), costDelta: 0, repeatRateDelta: 0.12,
-        text: `WINNERS! ${biz.name} took first place. The trophy is in the window and the phone will not stop. Revenue +${fmt(S, pct(r, 0.30))} this month, repeat customers +12%.` };
+      out = { revenueDelta: onChain ? 0 : pct(r, 0.30), leverPct: 0.30, costDelta: 0, repeatRateDelta: 0.12,
+        text: `WINNERS! ${biz.name} took first place. The trophy is in the window and the phone will not stop. ${onChain ? `${leverPhrase(S, biz, 'food_enter_competition', 0.30)} this month` : `Revenue +${fmt(S, pct(r, 0.30))} this month`}, repeat customers +12%.` };
     } else if (result === 'place') {
-      out = { revenueDelta: pct(r, 0.10), costDelta: 0, repeatRateDelta: 0.05,
-        text: `${biz.name} placed in the competition. No trophy, but the judges named the ${biz?.typeId === 'bakery' ? 'baking' : biz?.typeId === 'roastery_chain' ? 'coffee' : 'cooking'}. Revenue +${fmt(S, pct(r, 0.10))} this month, repeat customers +5%.` };
+      out = { revenueDelta: onChain ? 0 : pct(r, 0.10), leverPct: 0.10, costDelta: 0, repeatRateDelta: 0.05,
+        text: `${biz.name} placed in the competition. No trophy, but the judges named the ${biz?.typeId === 'bakery' ? 'baking' : biz?.typeId === 'roastery_chain' ? 'coffee' : 'cooking'}. ${onChain ? `${leverPhrase(S, biz, 'food_enter_competition', 0.10)} this month` : `Revenue +${fmt(S, pct(r, 0.10))} this month`}, repeat customers +5%.` };
     } else {
       out = { revenueDelta: 0, costDelta: 0, repeatRateDelta: -0.03,
         text: `${biz.name} went out in the first round of the competition. No extra revenue, repeat customers −3%. The regulars noticed.` };
@@ -1566,12 +1632,18 @@ function resolveOneshot(S, biz, eff) {
 }
 
 export function applyDecisionEffects(S, biz) {
-  if (!biz) return { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0, revenueMult: null, notes: [] };
+  const levers = { footfallShare: 0, ticketShare: 0, conversionShare: 0, goodsShare: 0, slices: [] };
+  if (!biz) return { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0, revenueMult: null, notes: [], levers };
   ensureDecisionState(S, biz);
   const now = nowIdx(S);
   let revenueDelta = 0, costDelta = 0, repeatRateDelta = 0;
   let revenueMult = null;
   const notes = [];
+  /* v558 - A SLICE ON A SHOP THAT SELLS FROM ITS ITEM LIST BUYS A LEVER, NOT A POUND. The money a slice used to promise
+     is added to the lever the decision really pulls: more people past the door, a bigger basket, a higher share of the
+     people who pass, or less lost on the goods. A slice on a business that still settles on a revenue line keeps the
+     money behaviour it always had, because that business has no door to move. */
+  const onChain = settlesFromCatalog(biz.typeId);
 
   /* Pre-launch startup: revenue stays near zero while the product is
      not launched. Only once the player has started staging (a stage
@@ -1587,7 +1659,17 @@ export function applyDecisionEffects(S, biz) {
     if (eff.kind === 'oneshot') {
       if (now < eff.landsMonth) continue;
       const res = resolveOneshot(S, biz, eff);
-      revenueDelta += res.revenueDelta;
+      if (onChain && res.leverPct != null) {
+        const spec = SLICE_LEVER[eff.decisionId];
+        if (spec) {
+          if (spec.lever === 'conversion') levers.conversionShare += Number(res.leverPct) || 0;
+          else if (spec.lever === 'ticket') levers.ticketShare += Number(res.leverPct) || 0;
+          else levers.footfallShare += Number(res.leverPct) || 0;
+          levers.slices.push({ id: eff.decisionId, label: eff.label, lever: spec.lever, pct: Math.round((Number(res.leverPct) || 0) * 1000) / 1000, monthsLeft: 1 });
+        }
+      } else {
+        revenueDelta += res.revenueDelta;
+      }
       costDelta += res.costDelta;
       if (res.repeatRateDelta) repeatRateDelta += res.repeatRateDelta;
       if (res.text) notes.push(res.text);
@@ -1619,7 +1701,20 @@ export function applyDecisionEffects(S, biz) {
       }
       /* Delivered this month: the revenue slice below still lands. */
     }
-    revenueDelta += eff.monthlyRevenue || 0;
+    if (onChain) {
+      const spec = SLICE_LEVER[eff.decisionId] || { lever: 'footfall', pct: null };
+      const pct = spec.pct != null ? (eff.leverPct != null ? Number(eff.leverPct) : spec.pct)
+        : (Number(rev(S, biz)) > 0 ? (Number(eff.monthlyRevenue) || 0) / Number(rev(S, biz)) : 0);
+      if (spec.lever === 'footfall') levers.footfallShare += pct;
+      else if (spec.lever === 'ticket') levers.ticketShare += pct;
+      else if (spec.lever === 'conversion') levers.conversionShare += pct;
+      else if (spec.lever === 'goods') levers.goodsShare += pct;
+      levers.slices.push({ id: eff.decisionId, label: eff.label, lever: spec.lever, pct: Math.round(pct * 1000) / 1000, monthsLeft: Math.max(0, Number(eff.monthsLeft) || 0) });
+      const months = Math.max(0, Number(eff.monthsLeft) || 0);
+      notes.push(`${eff.label}: ${leverPhrase(S, biz, eff.decisionId, pct)}${months > 1 ? ` for ${months} months` : ' this month'}.`);
+    } else {
+      revenueDelta += eff.monthlyRevenue || 0;
+    }
     costDelta += eff.monthlyCost || 0;
     if (eff.revenueMult != null) revenueMult = revenueMult == null ? eff.revenueMult : Math.min(revenueMult, eff.revenueMult);
     if ((eff.monthlyRepeat || 0) !== 0 && !eff.repeatApplied) {
@@ -1657,7 +1752,7 @@ export function applyDecisionEffects(S, biz) {
     }
     if ((eff.monthsLeft || 0) <= 0) biz.decisionEffects = (biz.decisionEffects || []).filter(e => e !== eff);
   }
-  return { revenueDelta, costDelta, repeatRateDelta, revenueMult, notes };
+  return { revenueDelta, costDelta, repeatRateDelta, revenueMult, notes, levers };
 }
 
 /* Fold helper (the coordinator's fold, in one place so the test and

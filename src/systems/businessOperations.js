@@ -748,7 +748,11 @@ export function applyOperationsEffects(S, biz, opts = {}) {
   notes.push(...pe.lines);
 
   /* Physical goods only. Service work does not vanish because shelves are empty. */
-  if(usesPhysicalStock(biz)){
+  /* v558 - A SHOP THAT SELLS FROM ITS ITEM LIST BUYS ITS GOODS AS IT SELLS THEM. Its month charges the input of every
+     item on the line, so an empty stockLevel is not a second penalty on the same sale: the old 45% stockout cut was
+     written for a model that bought a month's stock in advance and then sold from it. A catalogue business that has
+     bought nothing still pays for the goods it sold, on the line. */
+  if(usesPhysicalStock(biz) && !hasCatalog(biz.typeId)){
   const demand = opsMonthlyUnits(biz);
   const stock = Math.max(0, Math.round(Number(biz.stockLevel) || 0));
   if (stock <= 0) {

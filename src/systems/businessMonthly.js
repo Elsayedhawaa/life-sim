@@ -9,6 +9,7 @@ import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLau
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD}from './businessOverheads.js';
+import{settlesFromCatalog}from './businessCatalog.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -157,8 +158,22 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     }
   }
 
-  /* 2. Base P&L. */
-  const pl = computeBusinessMonth(S, biz);
+  /* 2. Base P&L. v557 - A CATALOGUE BUSINESS BUYS VISITORS, NOT TAKINGS. The marketing and role money that used to be
+     added straight onto the takings line now goes in as demand before the chain settles: a flyer brings more people
+     through the door, and the items they buy make the takings. The month's revenue is then exactly the sum of its item
+     lines, which is the only version of it that can be checked. */
+  const catalogueBiz = settlesFromCatalog(biz.typeId);
+  /* v558 - A DECISION IS A LEVER ON THE DOOR, SO IT HAS TO LAND BEFORE THE CHAIN SETTLES. The month's slices are read
+     once, here, and their levers ride into the settlement; the fold at step 6 then only charges their costs, because
+     the revenue they used to promise is now more people, a bigger basket or a higher share through the same door.
+     Cached per month so a second read of the same month (a preview, a card) cannot apply them twice or lose them. */
+  const monthIdxNow = businessMonthIndex(S);
+  let effPre = null;
+  if (catalogueBiz) {
+    if (biz._chainLevers && biz._chainLevers.monthIdx === monthIdxNow && biz._chainLevers.eff) effPre = biz._chainLevers.eff;
+    else { effPre = applyDecisionEffects(S, biz); biz._chainLevers = { monthIdx: monthIdxNow, eff: effPre }; }
+  }
+  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers: (effPre && effPre.levers) || {} } : {});
   const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:
@@ -242,8 +257,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const roleScale = roleBase > 0 && Number(pl.revenue) > 0 ? Number(pl.revenue) / roleBase : 1;
   const meRevAdd = (Number(me.revenueAdd) || 0) - (Number(me._roleRevAdd) || 0) + Math.round((Number(me._roleRevAdd) || 0) * roleScale);
   const meCostAdd = (Number(me.costAdd) || 0) - (Number(me._roleCostAdd) || 0) + Math.round((Number(me._roleCostAdd) || 0) * roleScale);
-  if (me.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * me.revenueMult);
-  if (meRevAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + meRevAdd));
+  if (!catalogueBiz && me.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * me.revenueMult);
+  if (!catalogueBiz && meRevAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + meRevAdd));
+  if (catalogueBiz) pl.demandBoostApplied = { mult: Number(me.revenueMult) || 1, add: Math.round(Number(me.revenueAdd) || 0) };
   if (meCostAdd !== 0) {
     /* v2.20 I3 — ONE cost identity: costs = rent + wages + other +
        remote + manager + reinvest + headOffice + regionalManager −
@@ -269,9 +285,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     pl.monthEffectsApplied = true;
   }
 
-  /* 6. Per-industry decisions (W3's fold, in place). */
-  const eff = applyDecisionEffects(S, biz);
+  /* 6. Per-industry decisions (W3's fold, in place). A catalogue shop already read them before its chain settled, so
+     this fold only charges what the decisions cost; everything else they do is on the door. */
+  const eff = effPre || applyDecisionEffects(S, biz);
   foldDecisionEffectsIntoPL(S, pl, eff, taxFor);
+  /* what each slice changes, in the model's own words, kept on the month so the card can print it */
+  if (eff && Array.isArray(eff.notes) && eff.notes.length) pl.decisionNotes = [...(pl.decisionNotes || []), ...eff.notes];
 
   /* 7. Franchise royalties are revenue. */
   const fr = franchiseIncome(S, biz);
@@ -368,6 +387,44 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     if (Array.isArray(pl.items)) for (const it of pl.items) { for (const k of ['units', 'revenue']) if (Number.isFinite(Number(it[k]))) it[k] = it[k] * f; }
   } else if (pl.districtCeiling) pl.districtCeiling.limited = false;
   if (pl.districtCeiling && pl.districtCeiling.pool > 0) pl.districtCeiling.shareOfPool = pl.revenue / pl.districtCeiling.pool;
+  /* v558 - NOTHING IS SOLD THAT DID NOT WALK THROUGH THE DOOR. v557 stretched the item lines to whatever money the
+     month had added after the chain settled (a decision's promise, the reinvest boost, a brand multiplier), so 1,300
+     door units became 22,556 and the goods they "used" were 23,633 against takings the door never made. The item lines
+     are the takings now: the door decides how many people come in, what they buy decides the lines, and money that was
+     promised on takings this door cannot reach is recorded as promised, not sold. Nothing is stretched, so the seven
+     lines always add to the takings to the pound and the goods they cost are the goods that were sold. */
+  if (catalogueBiz && Array.isArray(pl.items) && pl.items.length) {
+    /* a shop that changed address this month serves nobody while it is fitted out: no items, no goods. Step 3.1 has
+       already zeroed the takings line, and the item lines have to go with it, while the rent and wages still run. */
+    if (pl.moveLostTrade) for (const it of pl.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
+    const promised = Math.round(Number(pl.revenue) || 0);
+    const soldItems = Math.round(pl.items.reduce((n, i) => n + (Number(i.revenue) || 0), 0));
+    const soldGoods = Math.round(pl.items.reduce((n, i) => n + (Number(i.cogs) || 0), 0));
+    if (promised !== soldItems) pl.demandPromised = promised;
+    if (soldItems !== promised) pl.unsoldMoney = promised - soldItems;
+    pl.revenue = soldItems;
+    /* the goods that were sold are inside other costs, where the cost rows split them out again: move the goods line
+       by the same amount so a shop pays for exactly the inputs its own item lines consumed */
+    const wasGoods = Math.round(Number(pl.goods) || 0);
+    if (soldGoods !== wasGoods) {
+      pl.other = Math.max(0, (Number(pl.other) || 0) - wasGoods + soldGoods);
+      pl.goods = soldGoods;
+    }
+    /* v558 - A SPOILAGE DECISION CUTS WHAT THE GOODS COST, not the takings. It comes off the goods line and off other
+       costs together, so the rows still add to the costs line. */
+    const goodsShare = Number(effPre && effPre.levers && effPre.levers.goodsShare) || 0;
+    if (goodsShare > 0 && pl.goods > 0) {
+      const cut = Math.min(pl.goods, Math.round(pl.goods * goodsShare));
+      if (cut > 0) { pl.goods -= cut; pl.other = Math.max(0, (Number(pl.other) || 0) - cut); pl.goodsSaving = cut; }
+    }
+    /* a slice that raises the conversion while the door already takes 30 in 100 changes nothing: say so plainly */
+    if (pl.chain && pl.chain.conversionCapped && effPre && effPre.levers && effPre.levers.conversionShare > 0) {
+      const names = (effPre.levers.slices || []).filter(x => x.lever === 'conversion').map(x => x.label);
+      if (names.length) pl.conversionNote = `${names.join(', ')}: the door already takes 30 in 100 of the people who pass, so this adds nothing while the band is full.`;
+    }
+    /* the chain block the card prints counts what the shop actually sold (unitsMonth) against what the door brought
+       buyers for (wantedUnits); the settlement above only ever trims, so the sold count is the ledger's own */
+  }
   /* v554 — THE CARD MACHINE TAKES ITS SHARE OF WHAT WAS REALLY TAKEN. The overheads are computed in the base month,
      before a role's sales effect and a decision's promise have landed on the takings, so 2% of takings came out as 2%
      of a smaller number (626 where 2% of the settled 37,088 is 742). It is re-priced here on the final takings and the

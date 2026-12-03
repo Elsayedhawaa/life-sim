@@ -9,7 +9,12 @@ import { cityForDistrict } from '../data/propertyMarket.js';
 import { shopDemand } from './shopDemand.js';
 
 export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 1 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
-export const CONVERSION = { base: 0.023, pricePower: 2, basis: 'ASSUMPTION: 2 in 100 of the people who pass come in, before price and quality move it. The old 10 in 100 made a three-person counter serve 320 drinks a day and left wages at 8 percent of takings, which no cafe does.' };
+/* v557 - WHAT A DOOR DOES. The old base was 2 in 100, which put a shop on a street with 180 passers-by a day at four
+   and a half customers: a rumour, not a shop. A street-facing cafe converts 15 to 30 in 100 of the people who pass its
+   door; this takes the bottom of that range, 15 in 100, before price and quality move it. The earlier 10 in 100 was
+   abandoned because it left wages at 8 percent of takings, and that was true of the prices of the time, not of the
+   conversion: with the menu priced in the played year's money the ratio is nothing like it was. */
+export const CONVERSION = { base: 0.15, pricePower: 2, max: 0.30, basis: 'ASSUMPTION: 15 in 100 of the people who pass a street-facing shop come in, the bottom of the 15-30% range for a cafe frontage, before price and quality move it. The ceiling is 30 in 100, the top of that range: a door that takes more than three in ten of the people walking past it is not a shop, it is a queue.' };
 export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
@@ -17,7 +22,10 @@ export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no
    rents a shop is the zero-capacity trap), but it must be visibly worse than premises so moving is worth it. */
 export const HOME_FRONTAGE = { share: 0.3, basis: 'ASSUMPTION: a home-run business with no shopfront sees 30% of the people a shopfront on the same street sees.' };
 export const DAYS_PER_MONTH = 30.4;
-export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 4.6, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one unit of work costs 4.6 minutes.' };
+/* v557 - WHAT AN ITEM COSTS IN LABOUR. At 4.6 minutes a person served 328 items a day, so four staff ran a 600,000 EGP
+   month and wages came to 4 percent of takings, which no cafe does. Serving one item is the order, the make, the carry
+   and the clean: 12 minutes is the working figure for a counter cafe, and it makes the rota a real constraint. */
+export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 12, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one item sold costs 12 minutes of staff time (order, make, carry, clean).' };
 
 /* Who walks past. District population from the CAPMAS census, grown to the year. */
 /* v554 — A SHOPFRONT WITH NO NAMED DISTRICT TRADES AS AN AVERAGE LOCATION IN ITS OWN CITY. It used to fall back to the
@@ -55,20 +63,35 @@ export function chainPopulation(S, b) {
 }
 
 /* The chain itself. Every argument is a figure the screen can name. */
-export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity } = {}) {
+/* v558 - A DECISION BUYS A LEVER, NOT A POUND. Every effect on a shop that sells from its item list is one of three
+   physical moves: more people past the door, a bigger basket, or a higher share of the people who pass coming in. The
+   first two have no ceiling; the conversion stops at the top of the range a shopfront really converts at. A lever that
+   is already at its ceiling changes nothing, and the card has to say so. */
+export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0 } = {}) {
   const who = chainPopulation(S, b);
   /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
      that district's census, and with no district yet it trades on the neighbourhood fallback at the full passing trade of
      a shopfront on that street. Home sees three in ten of that. Requiring a district made every rented unit in the game
      trade like a kitchen table, so moving out of home bought rent and nothing else. */
   const frontage = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
-  const footfallDay = who.pop * FOOTFALL.sharePerDay * (frontage ? 1 : HOME_FRONTAGE.share);
+  const footfallBase = who.pop * FOOTFALL.sharePerDay * (frontage ? 1 : HOME_FRONTAGE.share);
+  const footfallDay = Math.max(0, footfallBase * (1 + (Number(footfallShare) || 0)));
   const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
   const qualityFit = Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));
-  const conversion = Math.max(0, Math.min(1, CONVERSION.base * priceFit * qualityFit * stockFit));
+  /* v558 - WHAT THE MONEY DOES TO THE DOOR. A flyer, a better menu, a good rota and a busy street all put more people
+     through the same door; they do not print takings. The demand multiplier moves the conversion, and it stops at the
+     top of the range a shopfront really converts at, so no pile of promises can sell more people than walk past. */
+  const want = Math.max(0, CONVERSION.base * priceFit * qualityFit * stockFit * Math.max(0, Number(demandMult) || 1) * (1 + Math.max(0, Number(conversionShare) || 0)));
+  const conversion = Math.max(0, Math.min(CONVERSION.max, want));
   const visitsDay = footfallDay * conversion;
-  const unitsMonth = visitsDay * TICKET.unitsPerVisit * DAYS_PER_MONTH;
-  return { ...who, frontage, footfallDay, conversion, visitsDay, ticket: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit };
+  const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
+  const unitsMonth = visitsDay * ticket * DAYS_PER_MONTH;
+  return { ...who, frontage, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, priceFit, qualityFit, stockFit,
+    demandMult: Math.round((Number(demandMult) || 1) * 1000) / 1000,
+    footfallShare: Math.round((Number(footfallShare) || 0) * 1000) / 1000,
+    ticketShare: Math.round((Number(ticketShare) || 0) * 1000) / 1000,
+    conversionShare: Math.round((Number(conversionShare) || 0) * 1000) / 1000,
+    conversionWant: Math.round(want * 1000) / 1000, conversionCapped: want > CONVERSION.max + 1e-9 };
 }
 
 /* Which of the five steps stopped the month. Named in words, never a multiplier. */

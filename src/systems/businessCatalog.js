@@ -13,13 +13,13 @@
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
 import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
-export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail'];
+export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'roastery_chain'];
 /* v557: a roastery is a cafe that roasts. It carries the cafe's product list (drinks and pastries) so the owner can
    build and price a product list at all; before this the Products tab of a roastery had no catalogue to render and
    printed an empty list with no way to add anything. */
 const CATALOG_ALIAS = { roastery_chain: 'cafe' };
 export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || typeId; }
-const getVentureCatalog = id => (WIRED_CATALOG_VENTURE_IDS.includes(id) ? getCatalogData(id) : null);
+const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null; };
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
@@ -35,6 +35,14 @@ export function hasCatalog(typeId) { return !!getVentureCatalog(typeId); }
    see what it sells, but its month is still the door-chain month; a price box on a list the month does not read is a
    lie. Only a venture whose own id is wired settles from its catalogue. */
 export function settlesFromCatalog(typeId) { return WIRED_CATALOG_VENTURE_IDS.includes(String(typeId || '')); }
+/* v557 - A ROASTERY SELLS WHAT A ROASTERY SELLS. It settles from the cafe's item list, and the people who make those
+   items are the ones it hires: a chef makes the coffee and the food in a roastery, so an item that asks for a barista is
+   served by the chef on the rota. Without this the roastery's chain reported zero service and sold nothing. */
+const ITEM_ROLE_BY_TYPE = { roastery_chain: { barista: 'chef', waiter: 'chef' } };
+export function itemRoleFor(typeId, role) {
+  const map = ITEM_ROLE_BY_TYPE[typeId];
+  return (map && map[String(role || '').toLowerCase()]) || String(role || '').toLowerCase();
+}
 /* The list a type shows without settling from it: a roastery shows the cafe's items. */
 export function displayCatalogFor(typeId) {
   const v = catalogVentureId(typeId);
@@ -61,7 +69,7 @@ function roleLabel(role) { return String(role || 'staff'); }
 
 /* rawRevenueLocal: the old chain's revenue for the month (unrounded). localOf(usd): the local price of a USD 2026 figure.
    ownerHoursPerWeek: the owner's allocated weekly hours. Returns null when the venture has no catalogue. */
-export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 0) {
+export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 0, demandMult = 1, levers = {}) {
   const c = getVentureCatalog(biz?.typeId);
   if (!c || typeof localOf !== 'function') return null;
   const lp = usd => Math.max(0.01, Number(localOf(usd)) || 0);
@@ -73,10 +81,12 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      company's month is decided in one place. The staff's hours are the service cap, exactly as in the
      chain, and a missing role is the cap rather than a warning: nothing is served without it. */
   const items = c.items.map(i2 => ({
-    id: i2.id, name: i2.label, price: Math.max(1, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id))),
-    basePrice: Math.max(1, Math.round(lp(i2.priceUsd2026))), input: Math.max(1, Math.round(lp(i2.unitCostUsd2026))),
+    /* v557 - PIASTRES. In 1997 money a coffee is 1.20 and its goods cost 0.55; rounding both to whole pounds made the
+       price equal the cost and every item sold at a zero margin. Price and input keep the piastres. */
+    id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
+    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * 100) / 100),
     load: Math.max(.01, Number(i2.prepMinutes) || 1), weight: Math.max(.01, Number(i2.baselineUnitsPerMonth) || 1),
-    role: i2.prepRole || 'staff', cycle: 0, active: true, stock: 0, stockValue: 0, pending: null, wip: null, history: []
+    role: itemRoleFor(biz.typeId, i2.prepRole || 'staff'), cycle: 0, active: true, stock: 0, stockValue: 0, pending: null, wip: null, history: []
   }));
   const ledger = { version: 1, lastMonth: null, lastResult: null, items };
   const weightSum = items.reduce((a, x) => a + x.weight, 0) || 1;
@@ -110,7 +120,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const reach = 0.3 + 0.7 * demandIndex;
   const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
   const chain = frontage
-    ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits })
+    ? demandChain({ year: biz.foundedYear || 2026 }, { premises: biz.premises }, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
     : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
   const wantedUnits = frontage ? Math.max(0, Math.round(chain.unitsMonth)) : audience;
   const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: false });
@@ -126,9 +136,16 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const best = outItems.reduce((b2, it) => (!b2 || it.revenue > b2.revenue ? it : b2), null);
   const lostUnits = settled.rows.reduce((a, r) => a + (r.lost || 0), 0);
   const limit = shortages.length ? 'staff' : (lostUnits > 0 ? (settled.rows.some(r => r.bound === 'staff') ? 'service' : 'stock') : 'people');
+  const settledLimit = chainLimit({ staffFactor: 1, rows: settled.rows });
+  /* v558 - WHAT THE STAFF COULD ACTUALLY MAKE. The rota's role average says 6,302 items, but the mix decides: seven
+     espressos an hour and one cake are not the same minutes. When the month is bound by what the staff can make, the
+     card says the number they really made and how many the door would have bought, instead of a capacity figure the
+     month never reached. */
+  const soldUnits = outItems.reduce((a, x) => a + (Number(x.units) || 0), 0);
+  const servedUnits = settledLimit === 'service' ? Math.round(soldUnits) : Math.round(serviceUnits);
   return { revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
     items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
-    chain: { ...chain, wantedUnits, serviceUnits: Math.round(serviceUnits), limit: chainLimit({ staffFactor: 1, rows: settled.rows }), frontage } };
+    chain: { ...chain, wantedUnits, unitsMonth: soldUnits, serviceUnits: servedUnits, lostUnits: Math.round(lostUnits), limit: settledLimit, frontage } };
 }
 
 /* ---------------------------------------------------------------- *
@@ -177,10 +194,17 @@ export function catalogCardHtml(S, biz, opts = {}) {
   const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>` : '<p class="muted prod-total">Sales by item appear after the first settled month.</p>';
   const ch = last && last.chain ? last.chain : null;
   const limitWords = { staff: 'the roles you have not filled', service: 'what the staff can serve', stock: 'what was on the shelf', people: 'how many people came in' };
+  /* v558 - THE DOOR, IN FIVE LINES THE PLAYER CAN MULTIPLY HIMSELF. Every step says where its number came from: the
+     street it stands on, the share who come in, what a visit buys, what the staff can serve, and which of those stopped
+     the month. A decision's share is named beside the step it moved, so a slice that bought people is visible as people. */
+  const pctIn = Math.round((Number(ch?.conversion) || 0) * 100);
+  const doorAdd = ch && ch.footfallShare ? Math.round((Number(ch.footfallDay) || 0) - (Number(ch.footfallBase) || 0)) : 0;
   const chainLines = ch ? `<div class="company-chain">${ch.frontage === false
     ? `<p>People who could use it: <strong>${Math.round(ch.wantedUnits || 0).toLocaleString('en-US')}</strong> a month</p>`
-    : `<p>People past the door: <strong>${Math.round(ch.footfallDay || 0).toLocaleString('en-US')}</strong> a day</p><p>Came in: <strong>${Math.round(ch.visitsDay || 0).toLocaleString('en-US')}</strong> a day</p>`}<p>Average visit: <strong>${ch.ticket || 1}</strong> items</p><p>Staff can serve: <strong>${Math.round(ch.serviceUnits || 0).toLocaleString('en-US')}</strong> items a month</p><p>The limit last month: <strong>${limitWords[ch.limit] || ch.limit || 'not settled yet'}</strong></p></div>` : '';
-  return `<section class="prod-card"><h4>Products &amp; services</h4>${chainLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;
+    : `<p>People past the door: <strong>${Math.round(ch.footfallDay || 0).toLocaleString('en-US')}</strong> a day${doorAdd ? ` (${Math.round(ch.footfallBase || 0).toLocaleString('en-US')} on the street, ${doorAdd > 0 ? 'plus' : 'less'} ${Math.abs(doorAdd).toLocaleString('en-US')} from this month's decisions)` : ''}</p><p>Came in: <strong>${Math.round(ch.visitsDay || 0).toLocaleString('en-US')}</strong> a day, ${pctIn} in every 100 who passed</p>`}<p>Average visit: <strong>${Math.round((Number(ch.ticket) || 1) * 10) / 10}</strong> items</p><p>Staff can serve: <strong>${Math.round(ch.serviceUnits || 0).toLocaleString('en-US')}</strong> items a month</p><p>Sold: <strong>${Math.round(ch.unitsMonth || 0).toLocaleString('en-US')}</strong> items${ch.lostUnits ? ` (the door brought buyers for ${Math.round(ch.wantedUnits || 0).toLocaleString('en-US')}, the staff could not make the rest)` : ''}</p><p>The limit last month: <strong>${limitWords[ch.limit] || ch.limit || 'not settled yet'}</strong></p>${ch.conversionCapped ? `<p class="muted">The door already takes ${pctIn} in every 100 of the people who pass, the most a shop front does. A decision that raises that share cannot sell more until fewer people come in.</p>` : ''}</div>` : '';
+  const decisionLines = last && Array.isArray(last.decisionNotes) && last.decisionNotes.length
+    ? `<div class="company-chain"><p><strong>What this month's decisions did</strong></p>${last.decisionNotes.map(n => `<p class="muted">${esc(n)}</p>`).join('')}</div>` : '';
+  return `<section class="prod-card"><h4>Products &amp; services</h4>${chainLines}${decisionLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;
 }
 
 /* ---------------------------------------------------------------- *
