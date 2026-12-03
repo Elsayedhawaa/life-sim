@@ -28,7 +28,7 @@ import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { renderSiteTabHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
-import { districtDoorTable, DISTRICTS_NOT_ON_CARD } from '../systems/companyDemandChain.js';
+import { districtDoorTable, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET } from '../systems/companyDemandChain.js';
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
@@ -784,14 +784,26 @@ function leaseCardHtml(S, biz, pl) {
   const goodsShare = settled && revNow > 0 ? Math.max(0, Math.min(0.95, (Number(pl.goods) || 0) / revNow)) : 0;
   const rentNow = settled ? Math.round(Number(pl.rent) || 0) : 0;
   const netNow = settled ? Math.round(Number(pl.net) || 0) : 0;
-  const line = rows.map(r => {
+  /* v580 - THE DESK ANSWERS THE QUESTION. The rows are sorted by the net they pay and the best one says so, because a list he
+     has to compare four figures on is a trap: the best net is the first row he reads. */
+  const line = rows.map((r, i) => {
     const q = r.quote;
     const takes = Math.round(q.revenue);
     const rowRent = Math.round(q.rent);
     const pay = Math.round(q.payroll);
     const after = Math.round(q.net);
-    return `<div class="bd-person"><span><strong>${esc(r.district)}</strong><small>rent ${money(S, rowRent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, pay, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
+    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 ? ' · best net' : ''}</strong><small>rent ${money(S, rowRent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, pay, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
   }).join('');
+  /* v580 - WHY THE STREETS PAY THE SAME: THE TEAM IS THE LIMIT. Two districts with the same takings are not a bug, the rota is
+     the cap, and a player reading four rows of takings cannot know that unless the desk says it. */
+  const staffNow = (biz.staff || []).length;
+  const visitsPerStaff = Math.round((SERVICE.minutesPerMonth / SERVICE.minutesPerPoint) / TICKET.unitsPerVisit);
+  const rotaVisits = staffNow * visitsPerStaff;
+  /* any two streets paying the same is the rota binding, not a coincidence */
+  const sameTop = rows.length > 1 && rows.some((r, i) => i > 0 && r.quote.revenue === rows[0].quote.revenue);
+  const rotaNote = sameTop
+    ? `<div class="bd-note">The team is the limit, not the street: ${num(staffNow)} staff can serve about ${num(rotaVisits)} visits a month, and the top streets here ask for more than that.${perVisit > 0 ? ` One more hire serves about ${num(visitsPerStaff)} more visits a month, ${money(S, Math.round(visitsPerStaff * perVisit), country)} of takings at what your shop takes a visit.` : ''}</div>`
+    : '';
   /* v578 - THE SIZE LADDER IS A CHOICE, NOT A FOOTNOTE. The units table has three sizes for his trade and the card only ever
      offered the smallest, so 90 and 180 were real numbers with no control. One row per size: area, the level it lifts the
      business to, its rent, and a button that signs it. */
@@ -802,6 +814,7 @@ function leaseCardHtml(S, biz, pl) {
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the rent, so the ${esc(unit.label)} costs ${money(S, rent, country)} on an average ${esc(city)} street.</div>
     ${line}
+    ${rotaNote}
     <div class="bd-note">Each row is a month played out on a copy: takings, rent, wages, goods and bills, with this shop and this staff at that address. The last column is what that month pays him.</div>`;
 }
 
