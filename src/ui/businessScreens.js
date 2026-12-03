@@ -252,8 +252,17 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     const ch = pl && pl.chain ? pl.chain : null;
     const visits = ch ? Math.round(Number(ch.visitsDay) || 0) : null;
     const passed = ch ? Math.round(Number(ch.footfallDay) || 0) : null;
+    const cash = v => esc(`${Math.round(Number(v) || 0).toLocaleString('en-US')} ${code(biz.figuresCurrency || S.country)}`);
+    /* v569 - THE DOOR LINE HAS TO MULTIPLY TO THE TAKINGS ABOVE IT. "103 in a day out of 342 who pass" is true, but on its
+       own it cannot be checked against 18,583 of takings: a visit is not a ticket, and what a visit spends was never printed.
+       The line now carries what a visit takes, computed from the month's own takings and its own visits, so the three
+       numbers on the screen agree. */
+    const took = Math.round(Number(pl && pl.revenue) || 0);
+    const perVisit = visits !== null && visits > 0 && took > 0 ? took / (visits * 30.4) : 0;
     const rows = [`This shop runs from home with ${num(staff)} on the payroll. A home carries ${HOME_STAFF_CAP}.`];
-    if (visits !== null) rows.push(`The door brings ${num(visits)} in a day out of ${num(passed)} who pass.`);
+    if (visits !== null) rows.push(perVisit > 0
+      ? `The door brings ${num(visits)} in a day out of ${num(passed)} who pass, ${perVisit.toFixed(2)} EGP a visit: ${cash(took)} last month.`
+      : `The door brings ${num(visits)} in a day out of ${num(passed)} who pass.`);
     rows.push('Sign a lease on Places to trade from a street.');
     return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
   })();
