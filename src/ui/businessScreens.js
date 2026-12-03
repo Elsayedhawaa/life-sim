@@ -108,11 +108,23 @@ export function renderBusinessHomeScreen(S, biz) {
      figure from the settled month; the total is businessLastMonthNet, the same number the list row prints. */
   /* Rows, not a table: a table's minimum width is what pushes the money off the right edge of a 390 phone. */
   const line = (label, value, note = '') => `<div class="biz-line"><span class="biz-line-label">${esc(label)}${note ? ` <small class="muted">${esc(note)}</small>` : ''}</span><span class="biz-line-value mono">${value}</span></div>`;
+  /* Every cost is its own line, named. A single "other costs" line is a number he cannot check and cannot act on:
+     the goods he sold and each bill he pays are printed one by one, so a month that goes wrong says which line did it.
+     A business that still carries the old lump (a venture without a catalogue) prints that lump as its own line until
+     it moves onto the same bills. */
+  const overheadRows = Array.isArray(pl?.overheads)
+    ? pl.overheads.filter(o => (o.amount || 0) > 0).map(o => line(o.label, neg(S, o.amount))).join('')
+    : '';
+  const lumpOther = (pl?.other || 0) + (pl?.remote || 0) + (pl?.reinvest || 0) + (pl?.headOffice || 0) + (pl?.regionalManager || 0);
+  const namedOther = Array.isArray(pl?.overheads) ? (pl.goods || 0) + pl.overheads.reduce((a, o) => a + (o.amount || 0), 0) : null;
+  const unnamedOther = namedOther === null ? lumpOther : Math.max(0, lumpOther - namedOther);
   const plRows = pl ? [
     line('Takings', money(S, pl.revenue)),
     line('Rent', neg(S, pl.rent), biz.premises?.label || (biz.premises?.kind === 'home' ? 'run from home' : '')),
     line('Wages', neg(S, (pl.wages || 0) + (pl.manager || 0)), `${staffCount} staff${pl.manager ? ' + manager' : ''}`),
-    line('Other costs', neg(S, (pl.other || 0) + (pl.remote || 0) + (pl.reinvest || 0) + (pl.headOffice || 0) + (pl.regionalManager || 0)), 'supplies, utilities, marketing'),
+    pl.goods != null ? line('Goods', neg(S, pl.goods), 'what the items sold cost') : '',
+    overheadRows,
+    unnamedOther > 0 ? line('Other costs', neg(S, unnamedOther)) : '',
     (pl.tax || 0) > 0 ? line(pl.taxLabel || 'Tax', neg(S, pl.tax)) : '',
   ].join('') : '';
 
