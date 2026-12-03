@@ -170,7 +170,20 @@ export function renderBusinessesScreen(S, listed, totals) {
       </div>
     </div>` : `<div class="bd-empty">No month settled yet</div>`;
 
+  /* v576 - A WARNING HE HAS TO OPEN A BUSINESS TO FIND IS A WARNING HE MISSES, and then a business closes and it looks like it
+     came out of nowhere. Any business on its first or second funding warning is named here, on the list, with what it loses a
+     month, before he advances anything. Tapping the line opens the business where the decision is. */
+  const fundingWarn = figures
+    .filter(f => f.biz && !f.biz.dead && (Number(f.biz.fundingStage) || 0) > 0 && (Number(f.biz.fundingStage) || 0) < 3)
+    .map(f => {
+      const loss = Math.max(0, Math.round(-(Number(f.m.net) || 0)));
+      const second = (Number(f.biz.fundingStage) || 0) === 2;
+      const word = f.biz.tech ? 'reserve' : 'account';
+      return `<button class="bd-alert" data-action="biz-open" data-biz="${esc(f.biz.id)}">${esc(f.biz.name)}: no runway. It loses ${money(S, loss)} a month and its ${word} does not cover it${second ? ', and this is the second warning' : ''}. Fund it or shut it down.</button>`;
+    }).join('');
+
   return `<div class="bd">
+    ${fundingWarn ? `<div class="bd-fund-warn">${fundingWarn}</div>` : ''}
     ${summary}
     ${rows ? `<div class="bd-biz-list">${rows}</div>` : '<div class="bd-empty">No businesses</div>'}
     <button class="bd-cta" data-action="biz-desk" data-desk="start">Open a business</button>
