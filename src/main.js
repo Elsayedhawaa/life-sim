@@ -1095,11 +1095,19 @@ if (typeof document !== 'undefined') {
       handleActionResult(mvRes);
       return;
     }
+    /* v572 - the district is picked on the move panel, so the move is one decision: the unit sets the rent, the district
+       sets the door, and confirming takes both */
+    if (action === 'biz-premises-move-district') {
+      S.career._movePreview = { bizId: btn.dataset.biz, unitId: btn.dataset.unit, district: btn.dataset.district || null };
+      renderApp();
+      return;
+    }
     /* v532 — the move is confirmed on the screen that showed its numbers, or backed out here */
     if (action === 'biz-premises-move-confirm') {
       const mvBiz = findBusiness(S, btn.dataset.biz);
+      const mvDistrict = S.career._movePreview && S.career._movePreview.district ? S.career._movePreview.district : null;
       S.career._movePreview = null;
-      handleActionResult(rentBusinessPremises(S, mvBiz, btn.dataset.unit, { confirmedMove: true }));
+      handleActionResult(rentBusinessPremises(S, mvBiz, btn.dataset.unit, { confirmedMove: true, district: mvDistrict }));
       return;
     }
     if (action === 'biz-premises-move-cancel') { S.career._movePreview = null; renderApp(); return; }

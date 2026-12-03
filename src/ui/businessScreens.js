@@ -26,7 +26,7 @@ import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { renderSiteTabHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
-import { districtDoorTable } from '../systems/companyDemandChain.js';
+import { districtDoorTable, DISTRICTS_NOT_ON_CARD } from '../systems/companyDemandChain.js';
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
@@ -626,6 +626,9 @@ function productsHtml(S, biz, pl) {
 function movePreviewHtml(S, biz) {
   const mv = S.career && S.career._movePreview;
   if (!mv || mv.bizId !== biz.id) return '';
+  /* a unit move is confirmed on the premises desk, which prices the district and the unit together: this panel would
+     print an empty destination and a button that agrees to nothing */
+  if (mv.unitId && !mv.kind) return '';
   const pv = mv.preview || {};
   const country = biz.country || S.country;
   const where = mv.kind === 'home' ? 'home' : (pv.to || mv.city || 'that place');
@@ -636,8 +639,14 @@ function movePreviewHtml(S, biz) {
   const rows = [];
   if (pv.cost) rows.push(row('Cost now', money(S, pv.cost, country)));
   if (pv.rentSaved) rows.push(row('Rent saved a month', money(S, pv.rentSaved, country)));
-  if (pv.revNow !== undefined) rows.push(row('Takings now', money(S, pv.revNow, country)));
-  if (pv.revThen !== undefined) rows.push(row('Takings there', money(S, pv.revThen, country)));
+  /* v572 - the same three figures as the lease card: takings now, takings there (an estimate), and the month after the rent
+     and the payroll he already pays */
+  if (pv.takingsNow !== undefined) rows.push(row('Takings now', money(S, pv.takingsNow, country), '', 'last month'));
+  if (pv.takingsThere !== undefined) rows.push(row('Takings there', money(S, pv.takingsThere, country), '', 'an estimate'));
+  else if (pv.revThen !== undefined) rows.push(row('Takings there', money(S, pv.revThen, country)));
+  if (pv.payroll !== undefined) rows.push(row('Payroll he already pays', money(S, pv.payroll, country)));
+  if (pv.newAfter !== undefined && pv.newAfter !== null) rows.push(row('A month after rent and payroll', money(S, pv.newAfter, country), pv.newAfter < 0 ? 'neg' : 'total'));
+  if (pv.fittedOutCost) rows.push(row('The fitted-out month costs', money(S, pv.fittedOutCost, country), '', 'no trade, rent and wages still run'));
   if (pv.net !== undefined && pv.net !== null) rows.push(row('Profit now', signed(S, pv.net, country), pv.net < 0 ? 'neg' : ''));
   if (pv.netThen !== undefined && pv.netThen !== null) rows.push(row('Profit there', signed(S, pv.netThen, country), pv.netThen < 0 ? 'neg' : 'total'));
   if (pv.ceilNow !== undefined) rows.push(row('Ceiling now', money(S, pv.ceilNow, country)));
@@ -677,7 +686,7 @@ function leaseCardHtml(S, biz, pl) {
     : (biz.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(biz) || 0) + (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
   /* Downtown Cairo is not on the card: its population is a daytime figure the model does not use, so its door is not one
      this shop can reach. Everything else in the city is shown, loss rows included. */
-  const OFF = ['Downtown Cairo'];
+  const OFF = DISTRICTS_NOT_ON_CARD;
   /* his own shop's spend per visit, from the same month the door line reads: takings over visits, so the card and the door
      line cannot disagree about what a visit is worth */
   const last = pl && Array.isArray(pl.items) && pl.chain && Number(pl.chain.visitsDay) > 0 && Number(pl.revenue) > 0 ? pl : null;
@@ -765,7 +774,7 @@ function stripProse(html) {
   for (const el of blocks) {
     if (!el.isConnected) continue;
     /* A row this file drew is already a label and a figure, even when its label opens with a tick. */
-    if (el.closest && el.closest('.bd-row, .bd-section-head, .bd-flat-head, .bd-note, .bd-link, .bd-cta, .bd-back, .bd-lever, .prod-legacy')) continue;
+    if (el.closest && el.closest('.bd-row, .bd-section-head, .bd-flat-head, .bd-note, .bd-link, .bd-cta, .bd-back, .bd-lever, .prod-legacy, .bd-keep')) continue;
     if (el.querySelector('button, select, input, textarea, details, progress, a')) continue;
     if (el.querySelector('div, p, li, ul, ol, section, table, h4, h5, details')) continue;
     const text = (el.textContent || '').trim();

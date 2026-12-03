@@ -35,6 +35,7 @@ import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor } from '../data/propertyMarket.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
 import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
+import { doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 
@@ -454,7 +455,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
    moving it changes its rent and, for a cafe, the district's revenue ceiling. Both numbers, and the monthly profit the shop
    would make on the new premises at its current trade, are returned here so the screen can show them before the tap. The
    engine refuses a move without opts.confirmedMove, so no path can move a shop the player did not agree to move. */
-export function businessMovePreview(S, biz, unitId) {
+export function businessMovePreview(S, biz, unitId, districtPick = null) {
   if (!biz) return { ok: false, msg: 'No business to move.' };
   const book = biz.figuresCurrency || biz.country || S.country;
   const unit = listCommercialPremises(S, biz.city, biz.country||S.country, book, biz).find((u) => u.unitId === unitId);
@@ -463,22 +464,68 @@ export function businessMovePreview(S, biz, unitId) {
   const curRent = cur && cur.kind === 'rented' ? Math.round(Number(cur.monthlyRentLocal) || 0) : 0;
   const newRent = unit.kind === 'rented' ? Math.round(Number(unit.monthlyRentLocal) || 0) : 0;
   const last = biz.lastPL || null;
-  const rev = last ? Math.round(Number(last.revenue) || 0) : 0;
-  const curCeil = last && last.districtCeiling ? Math.round(Number(last.districtCeiling.ceiling) || 0) : 0;
-  const district = unit.district || (cur && cur.district) || null;
+  /* v572 - THE MOVE IS THE DOOR, NOT THE RENT. The old preview held the takings still and only moved the rent, so a move from a
+     home door to a street door was promised as a loss and a move to a worse door was promised as free. Both sides are now
+     priced from the same door function the lease card uses, at what this shop takes a visit in its own settled month, and the
+     month after is takings less the rent and the payroll he already pays. */
+  const settled = !!(last && Array.isArray(last.items) && last.chain && Number(last.chain.visitsDay) > 0 && Number(last.revenue) > 0);
+  const perVisit = settled ? Number(last.revenue) / (Math.round(Number(last.chain.visitsDay)) * 30.4) : 0;
+  const itemsPerVisit = settled && Array.isArray(last.items) ? last.items.reduce((n, i) => n + (Number(i.units) || 0), 0) / (Math.round(Number(last.chain.visitsDay)) * 30.4) : 0;
+  const staff = Array.isArray(biz.staff) ? biz.staff : [];
+  const mgrRow = staff.find(e => String(e.role || '').toLowerCase() === 'manager') || null;
+  const payroll = settled
+    ? Math.round(Number(last.staffWages) || 0) + Math.round(Number(last.benefits) || 0) + Math.round(Number(last.manager) || 0)
+    : staff.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + (mgrRow ? Math.round(Number(mgrRow.wageLocal) || 0) : 0);
+  /* v572 - ONE FLOW. The unit sets the rent, the district sets the door, and both come from the same rows the lease card
+     prints. A unit with no district of its own takes the one he picks on this panel, so the preview and the card cannot
+     give two answers for the same decision. */
+  const district = unit.district || districtPick || (cur && cur.district) || null;
+  const therePremises = { kind: unit.typeKind === 'office' ? 'office' : 'shop', district, city: biz.city || S.city || null };
+  /* NOW is the month that settled, not a chain rebuilt from scratch: his shop took 18,583 through 103 visits a day, and a
+     fresh chain without his decisions would say 27 visits and 4,871. THERE is the district's own row from the lease card, or
+     the plain street door when the unit carries no district. */
+  const nowDoor = { visitsDay: settled ? Math.round(Number(last.chain.visitsDay)) : 0, takingsMonth: settled ? Math.round(Number(last.revenue)) : 0 };
+  const thereRow = district
+    ? districtDoorTable(S, { typeId: biz.typeId, city: biz.city, country: biz.country || S.country, perVisitLocal: perVisit, itemsPerVisit }).find(r => r && r.district === district)
+    : null;
+  const thereDoor = thereRow
+    ? { visitsDay: Math.round(Number(thereRow.visitsDay) || 0), takingsMonth: Math.round(Number(thereRow.paidMonth) || 0) }
+    : doorTakingsFor(S, { typeId: biz.typeId, city: biz.city, country: biz.country || S.country, premises: therePremises, perVisitLocal: perVisit, itemsPerVisit });
+  /* the same rows the lease card prints: the district's own passing trade at his spend a visit, the unit's rent, his payroll */
+  const districtRows = (() => {
+    let rows = [];
+    try { rows = districtDoorTable(S, { typeId: biz.typeId, city: biz.city, country: biz.country || S.country, perVisitLocal: perVisit, itemsPerVisit }) || []; } catch (e) { rows = []; }
+    return rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0).map(r => ({ district: r.district, takings: Math.round(Number(r.paidMonth) || 0), visits: Math.round(Number(r.visitsDay) || 0), rent: newRent, payroll, after: Math.round(Number(r.paidMonth) || 0) - newRent - payroll }));
+  })();
+  /* v572 - WHAT THE DOOR NEEDS ON THE SHELF. The preview can promise a district's takings while the shelf he carries is
+     weeks of his old trade, and then the first month there sells out and the month reads far under the card. The two
+     numbers sit side by side so the shortfall is his to see before he signs, not after. */
+  const shelfHeld = Object.keys(biz.shelf || {}).reduce((n, k) => n + (Number(biz.shelf[k]) || 0), 0);
+  const stockNeeded = settled && itemsPerVisit > 0 ? Math.round(thereDoor.visitsDay * itemsPerVisit * 30.4) : 0;
+  const stockWeeks = settled && itemsPerVisit > 0 && nowDoor.visitsDay > 0 ? Math.round(shelfHeld / (nowDoor.visitsDay * itemsPerVisit * 7) * 10) / 10 : 0;
+  const curAfter = settled ? nowDoor.takingsMonth - curRent - payroll : null;
+  const newAfter = settled ? thereDoor.takingsMonth - newRent - payroll : null;
+  /* the district's room for this trade, when the model has one: a roastery has none, and the preview says so in words
+     rather than printing the zero the code returns when it declines to answer */
   const d = shopDemand({ typeId: biz.typeId, district, year: S.year, country: biz.country || S.country });
-  const newCeil = d.ok ? Math.round(d.ceilingMonthly / Math.max(1, sameDistrictShops(S, biz))) : 0;
-  const curNet = last ? Math.round(Number(last.net) || 0) : null;
-  /* the takings the ceiling would take away at the shop's current trade */
-  const revNow = curCeil > 0 ? Math.min(rev, curCeil) : rev;
-  const revThere = newCeil > 0 ? Math.min(rev, newCeil) : rev;
-  const revLoss = Math.max(0, revNow - revThere);
-  const newNet = curNet === null ? null : curNet + (curRent - newRent) - revLoss;
+  const ceilingKnown = !!(d && d.ok);
+  const newCeil = ceilingKnown ? Math.round(d.ceilingMonthly / Math.max(1, sameDistrictShops(S, biz))) : null;
+  const lastCeil = last && last.districtCeiling ? Math.round(Number(last.districtCeiling.ceiling) || 0) : 0;
   return {
-    ok: true, unit, book, curLabel: cur ? cur.label : 'no premises', curRent, newRent, curCeil, newCeil,
-    curNet, newNet, revLoss, district,
-    turnsLoss: curNet !== null && newNet !== null && curNet >= 0 && newNet < 0,
-    sameDistrict: !!(cur && district && cur.district === district)
+    ok: true, unit, book, curLabel: cur ? cur.label : 'no premises', curRent, newRent, district,
+    takingsNow: nowDoor.takingsMonth, takingsThere: thereDoor.takingsMonth, needsDistrict: !district,
+    visitsNow: nowDoor.visitsDay, visitsThere: thereDoor.visitsDay,
+    payroll, curAfter, newAfter, perVisit,
+    ceilingKnown, curCeil: lastCeil, newCeil,
+    /* the month it is fitted out trades nothing: the same number the door says it would take, lost once */
+    fittedOut: true, fittedOutCost: thereDoor.takingsMonth,
+    sameDistrict: !!(cur && district && cur.district === district), districtRows, districtPicked: !!districtPick,
+    shelfHeld, stockNeeded, stockWeeks, stockShort: stockNeeded > 0 && shelfHeld < stockNeeded,
+    /* kept for the older panels: the same verdict, expressed the new way */
+    curNet: curAfter, newNet: newAfter, revLoss: 0,
+    /* the warning is about a priced door: with no district picked the door is not priced yet, so the panel asks for one
+       instead of calling the move a loss */
+    turnsLoss: !!district && curAfter !== null && newAfter !== null && curAfter >= 0 && newAfter < 0
   };
 }
 
@@ -525,10 +572,15 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     return { ok: false, msg: `The first month's rent is ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)}, you have ${formatMoney(S.money.cash, S.country)}.` };
   }
   const oldLabel = biz.premises ? biz.premises.label : null;
+  /* v572 - A MOVE IS A FIT-OUT WHATEVER IT MOVES INTO. Moving into a unit set the premises and never marked the month, so a
+     shop was promised a street door and kept trading through the refit. The month that settles next trades nothing, exactly
+     as the preview says. */
+  const nextMoveIdx = S.year * 12 + S.month + 1;
   if (unit.kind === 'rented') {
     walletMove(S, -rentCharge, `First month's rent, ${unit.label} for ${biz.name}`, 'business');
   }
-  const keepDistrict = unit.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
+  /* v572 - the district he picked on the confirm panel is part of the move, not a second decision afterwards */
+  const keepDistrict = unit.district || opts.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
   biz.premises = {
     district: keepDistrict,
     districtFromUnit: !!unit.district,
@@ -545,6 +597,10 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     lastReviewYear: null,
     lastReviewMonth: null,
     pendingReview: null,
+    /* the month that will settle next is the fit-out: no trade, rent and wages still running */
+    moveMonthIdx: nextMoveIdx,
+    moveYear: Math.floor((nextMoveIdx - 1) / 12),
+    moveMonth: ((nextMoveIdx - 1) % 12) + 1,
   };
   recordJournal(S, oldLabel
     ? `${biz.name} moved out of ${oldLabel} and into ${unit.label}${unit.kind === 'rented' ? ` at ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month` : ' (a property you own, so no rent)'}.`
@@ -835,9 +891,13 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
   const fromDistrict = biz.premises.district || 'no district';
   biz.premises.district = district || null;
   if (fitOut > 0) walletMove(S, -fitOut, `Fit-out, moving ${biz.name} to ${district}`, 'business');
-  biz.premises.moveMonthIdx = S.year * 12 + S.month;
-  biz.premises.moveYear = S.year;
-  biz.premises.moveMonth = S.month;
+  /* v572 - THE FITTED-OUT MONTH IS THE NEXT ONE. The flag was stamped with the month that had just settled, so the lost month
+     never landed anywhere: the P&L for that month was already written. It is stamped on the month that will settle next,
+     which is the month the preview tells him he will trade nothing. */
+  const nextIdx = S.year * 12 + S.month + 1;
+  biz.premises.moveMonthIdx = nextIdx;
+  biz.premises.moveYear = Math.floor((nextIdx - 1) / 12);
+  biz.premises.moveMonth = ((nextIdx - 1) % 12) + 1;
   recordJournal(S, `${biz.name} moved from ${fromDistrict} to ${district}. Fit-out ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)}, and no trade until next month.`, 'business');
   return { ok: true, msg: `${biz.name} is now placed in ${district}. The fit-out cost ${formatMoney(fitOut, biz.figuresCurrency || biz.country || S.country)} and it takes no trade until next month.` };
 }
@@ -898,16 +958,34 @@ export function renderBusinessPremisesSection(S, biz) {
      second location is a branch, not a move. */
   const traded = !!(p && (biz.history || []).length > 0);
   const pend = S.career && S.career._movePreview && S.career._movePreview.bizId === biz.id ? S.career._movePreview : null;
-  const pv = pend ? businessMovePreview(S, biz, pend.unitId) : null;
+  const pv = pend ? businessMovePreview(S, biz, pend.unitId, pend.district || null) : null;
   const money = (v) => esc(formatMoney(Math.round(v || 0), biz.figuresCurrency || biz.country || S.country));
+  const stockUnits = (n) => Number(n || 0).toLocaleString('en-US');
+  /* v572 - one interpolation per line. A div built from three separate interpolations printed only the first number and
+     dropped the rest of the sentence, so each sentence is composed first and dropped in whole. */
+  const rentLine = pv ? 'Rent: ' + money(pv.curRent) + ' a month now, ' + money(pv.newRent) + ' a month there.' : '';
+  /* with no district picked the door there is not priced: a number here would be a guess dressed as an estimate */
+  const takeLine = pv ? (pv.district
+    ? 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here, ' + money(pv.takingsThere) + ' a month there' + (pv.visitsThere ? ' (' + pv.visitsThere + ' visits a day against ' + pv.visitsNow + ' now).' : '.')
+    : 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here. The door there is not priced until you pick the district below.') : '';
+  const afterLine = pv ? 'Payroll he already pays: ' + money(pv.payroll) + ' a month.' + (pv.district
+    ? ' A month after the rent and the payroll: ' + money(pv.curAfter) + ' here, ' + money(pv.newAfter) + ' there.'
+    : ' Here, after the rent and the payroll: ' + money(pv.curAfter) + '.') : '';
   const movePanel = pv && pv.ok ? `
-      <div class="card" style="margin:6px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
+      <div class="card bd-keep" style="margin:6px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
         <strong>Move ${esc(biz.name)} from ${esc(pv.curLabel)} to ${esc(pv.unit.label)}?</strong>
-        <div class="muted" style="margin:4px 0">
-          Rent: ${money(pv.curRent)}/mo now, ${money(pv.newRent)}/mo there.${pv.curCeil || pv.newCeil ? ` What this district can give a cafe: ${money(pv.curCeil)}/mo now, ${money(pv.newCeil)}/mo there.` : ''}
-        </div>
-        <div class="muted" style="margin:4px 0">Last month it made ${money(pv.curNet)}. On the new premises, at the same trade, it would make <strong class="${(pv.newNet ?? 0) < 0 ? 'text-bad' : 'text-good'}">${money(pv.newNet)}</strong>.</div>
-        ${pv.turnsLoss ? `<div class="muted" style="margin:4px 0"><strong class="text-bad">This turns a shop that makes money into one that loses ${money(Math.abs(pv.newNet || 0))} a month.</strong> A second location is a branch, not a move: open one instead and this shop keeps its customers.</div>` : ''}
+        <div class="muted" style="margin:4px 0">${rentLine}</div>
+        <div class="muted" style="margin:4px 0">${takeLine}</div>
+        <div class="muted" style="margin:4px 0" class="${(pv.newAfter ?? 0) < 0 ? 'text-bad' : ''}">${afterLine}</div>
+        ${pv.turnsLoss ? `<div class="muted" style="margin:4px 0"><strong class="text-bad">This turns a month that covers its rent and payroll into one that does not: short ${money(Math.abs(pv.newAfter || 0))} a month.</strong></div>` : ''}
+        ${pv.needsDistrict ? `<div class="muted" style="margin:4px 0">This unit carries no district. Place the shop on the Places tab and that door is priced by the district.</div>` : ''}
+        ${!pv.ceilingKnown ? `<div class="muted" style="margin:4px 0">This venture has no district ceiling: the model declines to price one, so no ceiling is shown rather than a zero.</div>` : ''}
+        ${pv.districtRows.length ? `<div class="muted" style="margin:6px 0 2px">Where it trades sets the door. Rent is the unit's: ${money(pv.newRent)} a month wherever in ${esc(biz.city || S.city)} it stands.</div>
+        ${pv.districtRows.map(r => `<button class="btn btn-sm ${pv.district === r.district ? 'btn-navy' : ''}" data-action="biz-premises-move-district" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" data-district="${esc(r.district)}" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal">${esc(r.district)}: would take ${money(r.takings)}, and a month after the rent and the payroll ${r.after < 0 ? '−' : '+'}${money(Math.abs(r.after))}</button>`).join('')}` : ''}
+        ${pv.district ? '' : `<div class="muted" style="margin:4px 0">Pick the district above and the door is priced by it.</div>`}
+        ${pv.district ? `<div class="muted" style="margin:4px 0">The month it is fitted out trades nothing: about ${money(pv.fittedOutCost)} of takings, with the rent and the wages still running.</div>` : ''}
+        ${pv.stockShort ? `<div class="muted" style="margin:4px 0">That door needs a shelf of about ${stockUnits(pv.stockNeeded)} units a month. You carry ${stockUnits(pv.shelfHeld)}, about ${pv.stockWeeks} weeks of your old trade, so the first month there sells out.</div>` : ''}
+        <div class="muted" style="margin:4px 0">Your stock, your staff and your manager move with the shop.</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
           <button class="btn btn-sm" data-action="biz-premises-move-confirm" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" style="white-space:nowrap">Move it anyway</button>
           <button class="btn btn-sm btn-primary" data-action="biz-premises-move-cancel" style="white-space:nowrap">Keep it where it is</button>

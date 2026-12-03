@@ -103,6 +103,27 @@ export function chainLimit({ staffFactor = 1, rows = [] } = {}) {
   return lost.staff >= lost.stock ? 'service' : 'stock';
 }
 
+/* v572 - WHAT ONE DOOR FEEDS, AT WHAT THIS SHOP TAKES A VISIT. One function for the lease card and the move preview, so the
+   card, the preview and the settled month cannot price the same street three ways. perVisitLocal comes from the shop's own
+   settled month (takings over visits); a caller with no month passes 0 and gets the chain's base basket. */
+/* Downtown Cairo is a daytime population figure the model does not use, so its door is not one a shop can reach. One
+   list, read by the lease card and by the move panel, so the two screens cannot offer different districts. */
+export const DISTRICTS_NOT_ON_CARD = ['Downtown Cairo'];
+
+export function doorTakingsFor(S, { typeId = 'cafe', city = null, country = null, premises = null, perVisitLocal = 0, itemsPerVisit = 0 } = {}) {
+  const c = country || S?.country || 'egy';
+  const ch = demandChain(S, { typeId, country: c, city: city || null, premises: premises || { kind: 'shop', district: null, city: city || null } });
+  const pv = Math.max(0, Number(perVisitLocal) || 0);
+  const ipv = Math.max(0, Number(itemsPerVisit) || 0);
+  const visitsDay = Math.round(Number(ch.visitsDay) || 0);
+  return {
+    visitsDay,
+    footfallDay: Math.round(Number(ch.footfallDay) || 0),
+    itemsPerVisit: Math.round((pv > 0 && ipv > 0 ? ipv : Number(ch.ticket) || 0) * 100) / 100,
+    takingsMonth: pv > 0 ? Math.round(visitsDay * DAYS_PER_MONTH * pv) : 0
+  };
+}
+
 /* v556 — WHAT EACH DOOR FEEDS, BEFORE HE PAYS RENT. One row per district of the city he is looking in, computed from
    the same two functions the settled month uses: the chain above (people, passing trade, conversion, ticket) and the
    district's cafe room in shopDemand. Nothing here is a separate estimate: the row IS what that shop would sell there.

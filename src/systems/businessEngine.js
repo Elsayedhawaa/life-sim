@@ -1499,6 +1499,18 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (biz.shelfMonthKey === shelfMonthKey && biz.shelfMonthStart) biz.shelf = Object.assign({}, biz.shelfMonthStart);
   else biz.shelfMonthStart = biz.shelf ? Object.assign({}, biz.shelf) : null;
   const cat = catalogMonth(biz, demandBase, usd => catalogLocalPrice(S, usd, biz.typeId), ownerHoursForBusiness(S, biz), demandMult, opts.chainLevers || {});
+  /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
+     sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
+     so the shelf came back empty and the month after the move traded from nothing. The move month now keeps the shelf it
+     opened with, and nothing is seeded back in: the stock he bought is the stock he keeps. The staff and the manager are
+     untouched already, because neither is read from the premises. */
+  if (cat && Number(biz.premises?.moveMonthIdx ?? biz.moveMonthIdx) === shelfMonthKey) {
+    const opening = biz.shelfMonthStart || biz.shelf || {};
+    cat.shelfAfter = Object.assign({}, opening);
+    cat.spoilage = 0; cat.cogs = 0; cat.revenue = 0;
+    if (Array.isArray(cat.items)) for (const it of cat.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
+    if (cat.chain) cat.chain = Object.assign({}, cat.chain, { unitsMonth: 0, limit: 'moved' });
+  }
   if (cat) revenue = cat.revenue;
   /* v566 - the shelf the month sold from and spoiled is written back, so next month starts with what is really left */
   if (cat && cat.shelfAfter) { biz.shelf = cat.shelfAfter; biz.shelfMonthKey = shelfMonthKey; }
