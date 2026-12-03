@@ -672,14 +672,21 @@ function siteGearHtml(S, biz, base) {
     ${row('Gear to field every crew', crewGearCost ? money(S, crewGearCost, country) : 'enough', crewGearCost ? 'warn' : '')}
     ${allShort ? row('Shortfall, every line', money(S, allShort, country)) : ''}
     ${(() => {
-      /* Only the three lines that put a crew on site gate capacity: a tools lot, a machine and the fit-out kit.
-         Desks and computers are in the panel above and in the every-line figure, but they field nobody, so they are
-         not counted here and must not read as progress toward a second crew. */
-      const gate = ['tools', 'machine', 'fitout'];
-      const rows = (plan.rows || []).filter(r => gate.includes(String(r.type)) && (Number(r.short) || 0) > 0);
-      if (!rows.length) return row('Short of the staff lines', 'enough');
-      const name = { tools: 'Tools', machine: 'Machines', fitout: 'Fit-out' };
-      return row('Short of the staff lines', rows.map(r => `${name[String(r.type)]} ${num(Number(r.short) || 0)}`).join(' · '), 'warn');
+      /* ONE UNIT FOR THE WHOLE BLOCK: CREWS. A crew goes out with one working tools lot and one machine
+         (companyConstruction.js crewFormBlocker), so the gear's own count of crews is min(tools, machines) and the only
+         thing worth printing beside it is what stands between him and the next crew, counted the same way. The staff-line
+         totals this row used to print measured 15 staff against 2 tools and read as 13 short while two crews could
+         already go out; that was a different denominator in the same block, so it is gone. Fit-out kit does not gate a
+         crew and is not counted here. */
+      const canField = Number(gear.crews) || 0;
+      const haveTools = Number(gear.tools) || 0;
+      const haveMachines = Number(gear.machines) || 0;
+      const toolsShort = Math.max(0, canField + 1 - haveTools);
+      const machinesShort = Math.max(0, canField + 1 - haveMachines);
+      if (!toolsShort && !machinesShort) return row('Gear for one more crew', 'enough');
+      const cost = costOf('tools', toolsShort) + costOf('machine', machinesShort);
+      const parts = [toolsShort ? `${num(toolsShort)} tools lot${toolsShort === 1 ? '' : 's'}` : '', machinesShort ? `${num(machinesShort)} machine${machinesShort === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ');
+      return row(`Gear to field crew ${num(canField + 1)}`, `${parts}${cost ? `, ${money(S, cost, country)}` : ''}`, 'warn');
     })()}`;
 }
 
