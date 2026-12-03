@@ -539,6 +539,9 @@ export function payContractMonth(S, project, amount, opts = {}) {
     c.treasury.balance = accountBalance(b) - need;
     c.treasury.materialsPaid = Math.round((Number(c.treasury.materialsPaid) || 0) + due);
     addMonthTotal(c.treasury, 'materialsThisMonth', nowO, due);
+    /* v585 — the instalment is a real outflow from the account, so the month keeps its own running total and the
+       statement prints it on a named line instead of leaving it as a gap between the statement and the Cash row. */
+    addMonthTotal(c.treasury, 'buildThisMonth', nowO, need);
     c.log = [{ year: S.year, month: S.month, text: `Paid this month's build instalment of ${formatMoney(need, book)} from the company account (${formatMoney(due, book)} of it is materials from ${mats.supplierLabel}).` }].concat(c.log || []).slice(0, 40);
     return { ok: true, banked: 0, materials: due, supplier: mats.supplierLabel, paidFromAccount: need };
   }
@@ -887,9 +890,16 @@ export function companyStatement(S, b) {
   const income = inBits.length ? `${join(inBits)} came in` : 'Nothing came in';
   const spend = outBits.length ? `${join(outBits)} went out` : 'nothing went out';
   const kept = h.net + h.contractIn - h.materials;
+  /* v585 — THE STATEMENT CLOSES ON THE ACCOUNT. The month's trading is kept apart from what the company's own build
+     took out of the same account, so the three numbers add up: what it opened with, what it kept, what the build took,
+     and what it closed with. The closing figure is the account itself, the same number the Cash row prints. */
+  const build = Math.round(Number(h.build) || 0);
+  const closesAt = h.closesAt == null ? Math.round(Number(h.balance) || 0) : Math.round(Number(h.closesAt) || 0);
+  const opening = closesAt - kept + build;
   const running = sites ? `${sites} site${sites === 1 ? '' : 's'} running. ` : '';
-  const line = `${MONTH_LABEL(h.month)} ${h.year}: ${running}${income}. ${spend}. ${kept >= 0 ? money(kept) + ' kept' : money(-kept) + ' short'}.`;
-  return { ...h, kept, line, sites };
+  const buildBit = build > 0 ? `, and ${money(build)} went to your own build` : '';
+  const line = `${MONTH_LABEL(h.month)} ${h.year}: ${running}${income}. ${spend}. ${kept >= 0 ? money(kept) + ' kept' : money(-kept) + ' short'}${buildBit}. The account closed at ${money(closesAt)}.`;
+  return { ...h, kept, line, sites, build, opening, closesAt };
 }
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -929,6 +939,29 @@ export function settleCompanyAccountMonth(S, b, pl) {
   }].concat(t.history || []).slice(0, 24);
   t.lastMonth = now;
   return { net, arrears, balance: t.balance, materials, contractIn };
+}
+
+/* v585 — THE MONTH IS NOT CLOSED UNTIL THE BUILD HAS PAID. The company's own site takes its instalment from the same
+   account after the trading has settled, so the balance the settlement recorded was the account before that draw: his
+   May statement closed at 275,960 while the account held 67,541, and the 208,419 between them was the build. This runs
+   after the build has been paid and makes the closing line the account, with the build named as its own line. */
+export function finalizeCompanyMonth(S, b) {
+  const c = ensureConstruction(S, b);
+  const t = c.treasury;
+  const now = S.year * 12 + S.month;
+  const h = (t.history || [])[0];
+  if (!h || Number(h.year) !== Number(S.year) || Number(h.month) !== Number(S.month)) return null;
+  h.build = t.buildMonth === now ? Math.round(Number(t.buildThisMonth) || 0) : 0;
+  h.closesAt = Math.round(Number(t.balance) || 0);
+  h.balance = h.closesAt; /* the history entry's balance is the account, always */
+  return h;
+}
+
+/* Every construction company's month, closed once the build has paid. Called at the end of the month's tick. */
+export function finalizeCompanyMonths(S) {
+  const out = [];
+  for (const b of S.career?.businesses || []) if (b && !b.dead && isConstructionCompany(b)) out.push(finalizeCompanyMonth(S, b));
+  return out;
 }
 
 /* Everything that happens to a construction company in a month, in one call the settlement makes. */

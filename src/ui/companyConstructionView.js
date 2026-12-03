@@ -171,16 +171,7 @@ function moneyCard(S, biz) {
   const revenue = st ? Math.round((Number(st.revenue) || 0) + (Number(st.contractIn) || 0)) : 0;
   const profit = st ? Math.round(Number(st.kept) || 0) : 0;
   const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : null;
-  const table = st ? `<table class="data-table" style="width:100%;margin:6px 0">
-      <tr><td>Trading revenue</td><td style="text-align:right" class="mono">${esc(money(S, biz, st.revenue))}</td></tr>
-      ${st.contractIn ? `<tr><td>Contract instalments</td><td style="text-align:right" class="mono">${esc(money(S, biz, st.contractIn))}</td></tr>` : ''}
-      ${st.materials ? `<tr><td>Materials</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.materials))}</td></tr>` : ''}
-      <tr><td>Wages</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.wages))}</td></tr>
-      <tr><td>Base rent</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.rent))}</td></tr>
-      ${st.other ? `<tr><td>Other running costs</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.other))}</td></tr>` : ''}
-      ${st.tax ? `<tr><td>Tax</td><td style="text-align:right" class="mono">−${esc(money(S, biz, st.tax))}</td></tr>` : ''}
-      <tr><td><strong>Kept this month</strong></td><td style="text-align:right" class="mono"><strong>${esc(money(S, biz, st.kept))}</strong></td></tr>
-    </table>` : '<p>No month has closed yet. The first statement appears after the next month turns.</p>';
+
   const stake = ownerStake(S, biz);
   const runway = companyRunway(S, biz);
   /* The months line and the Cash row read one balance: companyRunway divides accountBalance, the same figure the row
@@ -217,7 +208,6 @@ function moneyCard(S, biz) {
         <p>Reputation is ${esc(String(rep))} of 100, ${esc(reputationBand(rep))}. He is ${esc(traits.join(' and '))}. It is how clients read the company: it tilts your chance of winning a bid, and it never stops you bidding.</p>
         <p>Your capital in it is money you moved in and have not taken back out. It is not the company's money and it is not in your pocket. Put in ${esc(money(S, biz, stake.paidIn))}, taken out ${esc(money(S, biz, stake.takenOut))}. ${esc(runway.line)}</p>`) }
     </div>
-    ${why('Last month, line by line', `${table}${st ? `<p>${esc(st.line)}</p>` : ''}${st && st.arrears ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, st.arrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}`)}
   </div>`;
 }
 
@@ -757,6 +747,33 @@ function smallerFit(district, kindId, held, country, era) {
 }
 
 /* The company card's Site tab, in reading order: the next move, the money, work, tenders, crews, people, gear, suppliers, base, log. */
+/* 1a. THE MONTH, LINE BY LINE — the figures on the face. v531 moved the company cards' prose behind a tap and this
+   table went with it, so the month's statement was written and never shown. v585 prints it again, numbers only: what
+   the account opened with, the trading lines, what the company's own build took out of the same account, and what it
+   closed with. The closing figure is the account, the same number the Cash row prints. */
+function statementCard(S, biz) {
+  const st = companyStatement(S, biz);
+  if (!st) return `<div class="card" id="cc-statement"><h3>Last month, line by line</h3><p class="muted">No month has closed yet. The first statement appears after the next month turns.</p></div>`;
+  const line = (label, value, strong) => `<tr><td>${strong ? `<strong>${esc(label)}</strong>` : esc(label)}</td><td style="text-align:right" class="mono">${strong ? `<strong>${esc(value)}</strong>` : esc(value)}</td></tr>`;
+  return `<div class="card" id="cc-statement">
+    <h3>Last month, line by line</h3>
+    <table class="data-table" style="width:100%;margin:6px 0">
+      ${line('Opened the month at', money(S, biz, st.opening))}
+      ${line('Trading revenue', money(S, biz, st.revenue))}
+      ${st.contractIn ? line('Contract instalments', money(S, biz, st.contractIn)) : ''}
+      ${st.materials ? line('Materials', `−${money(S, biz, st.materials)}`) : ''}
+      ${line('Wages', `−${money(S, biz, st.wages)}`)}
+      ${line('Base rent', `−${money(S, biz, st.rent)}`)}
+      ${st.other ? line('Other running costs', `−${money(S, biz, st.other)}`) : ''}
+      ${st.tax ? line('Tax', `−${money(S, biz, st.tax)}`) : ''}
+      ${line('Kept this month', money(S, biz, st.kept), true)}
+      ${st.build ? line('To your own build', `−${money(S, biz, st.build)}`) : ''}
+      ${line('The account closed at', money(S, biz, st.closesAt), true)}
+    </table>
+    ${st.arrears ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, st.arrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}
+  </div>`;
+}
+
 export function renderSiteTabHtml(S, biz) {
   if (!biz) return '';
   ensureConstruction(S, biz);
@@ -764,6 +781,7 @@ export function renderSiteTabHtml(S, biz) {
   return `<section class="cc-site">
     ${nextCard(S, biz)}
     ${moneyCard(S, biz)}
+    ${statementCard(S, biz)}
     ${projectionCard(S, biz)}
     ${exitCard(S, biz)}
     ${workCard(S, biz)}

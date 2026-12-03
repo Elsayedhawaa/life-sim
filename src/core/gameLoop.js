@@ -53,6 +53,7 @@ import { tickHealthAndMortalityYearly, pickCuratedLifeScene,restoreCuratedLifeSc
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
+import { finalizeCompanyMonths } from '../systems/companyConstruction.js'; /* v585 - the month closes on the account */
 import { tickShopWearOut, restoreShopWearScene } from '../systems/shopWearOut.js';
 import { checkBusinessFate } from '../systems/businessFate.js';
 /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy. */
@@ -482,6 +483,7 @@ export function advanceSingleTurn(S) {
       checkCareerConsequences(S); /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy */
       tickMegaSystemsMonthly(S);
       advancePropertyDevelopment(S); /* v492 — construction instalments, completions and rent from finished units */
+      finalizeCompanyMonths(S); /* v585 — the build has paid, so the month's closing balance is the account itself */
       tickShopWearOut(S); /* v405 — one 'your item is failing' scene a month, repair or replace is the player's call */
       tickMarriageAndFamilyMonthly(S);
       tickPeopleAutonomy(S);
