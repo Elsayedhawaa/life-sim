@@ -664,8 +664,10 @@ export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz
    business on a copy of the state and runs the same settlement the game runs, so the figure on the card and the first real
    month come from one function. Nothing is written to the real state. */
 /* One copy for every preview: the world copy that drops scene callbacks, with a JSON fallback that drops any other
-   function rather than throwing. Returns null only when neither can copy the state at all. */
-function cloneForPreview(S) {
+   function rather than throwing. Returns null only when neither can copy the state at all. v594 - exported, because the
+   launch card's own projection in the screens file was still calling structuredClone and giving up the moment a decision
+   was open, so every card on the Start screen read "no month priced" while he had a decision waiting. */
+export function cloneForPreview(S) {
   try { return cloneWorld(S); }
   catch (e) {
     try { return JSON.parse(JSON.stringify(S)); }

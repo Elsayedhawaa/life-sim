@@ -448,7 +448,9 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   const locks = [];
   if ((S.player?.age ?? 0) < 19) locks.push('You must be 19 or older to register a company.');
   if (bp.reqMajor && !holdsDegree(S, bp.reqMajor)) {
-    locks.push(`Licensing requires a ${String(bp.reqMajor).toUpperCase()} qualification.`);
+    /* v594 - the article follows the word it introduces: "an ENGINEERING qualification", not "a ENGINEERING". */
+    const major = String(bp.reqMajor).toUpperCase();
+    locks.push(`Licensing requires ${/^[AEIOU]/.test(major) ? 'an' : 'a'} ${major} qualification.`);
   }
   /* v2.18 W4 — repriced per country (ventureWageScale above): the
      row's capital, takings and other costs scale with the country's
