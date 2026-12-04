@@ -881,6 +881,16 @@ export function migrateBusinesses(S) {
      street's. Every business found at home is moved once onto the smallest real unit its own trade can use, in its own
      city, at that unit's own rent, and the move is said out loud on the screen with the rent beside it. Nothing is
      invented: the unit and the rent are the lease desk's own numbers for that trade and that street. */
+  /* v561 - ONE MANAGER, ONE RECORD. A manager is a person on the roster; the business also stores a manager record that
+     no month rewrites, so the stored record kept a name and a wage from an old hire (Yasser Fawzy at 1,737) while the
+     roster carried the man actually paid (Hassan Badawy at 940). The month pays the roster row, so the roster row is the
+     record: the stored manager takes that person's name, wage, skill and id. */
+  for (const b of S.career.businesses) {
+    if (!b || b.dead || !b.manager) continue;
+    const row = (b.staff || []).find(e => e && String(e.role || '') === 'manager');
+    if (!row) continue;
+    b.manager = { ...b.manager, id: row.id, name: row.name, wage: Number(row.wageLocal) || 0, skill: Number(row.skill) || b.manager.skill };
+  }
   for (const b of S.career.businesses) { try { houseFromHome(S, b); } catch (e) {} }
   /* v561 - A STORE IS NOT AN ADDRESS. Storage was offered to every trade, so a business could rent a shutter with no
      shopfront and a level cap of 0 and stand in it for good. Every business found trading from a store is moved once onto
