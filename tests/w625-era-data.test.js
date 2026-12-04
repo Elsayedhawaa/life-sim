@@ -1,0 +1,74 @@
+// w625 - the era data pass: the fake 90s car rows, the shop's 1960 default, and the 1997 Cairo job board.
+// Every figure here is either a sourced year (era-years-sourced) or a rule that needs no per-item source
+// (no air fryer before Sept 2010, no Dyson purifier or cordless V before 2016).
+import assert from 'node:assert/strict';
+const store = new Map();
+globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const { CARS_MEGA_CATALOG, SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+const E = await import('../src/systems/careerEducationEngine.js');
+
+/* ---- cars ---- */
+assert.equal(CARS_MEGA_CATALOG.length, 955, 'catalogue after the 156 relabelled rows went');
+assert.equal(CARS_MEGA_CATALOG.filter(c => /\(90s\)/.test(c.model)).length, 0, 'no "(90s)" row left');
+const car = id => CARS_MEGA_CATALOG.find(c => c.id === id);
+assert.equal(car('car_94').yearFrom, 2001, 'Honda Jazz (Fit) launched June 2001');
+assert.equal(car('car_37').yearFrom, 2021, 'Ioniq 5 production March 2021, not the 2022 model year');
+assert.equal(car('car_816').yearFrom, 2021, 'the AWD row already said 2021');
+assert.equal(car('car_64').yearFrom, 2017, 'Stinger production October 2017');
+/* a 1997 lot still has real cars to draw on, and every one of them was on sale that year */
+const in1997 = CARS_MEGA_CATALOG.filter(c => c.yearFrom <= 1997 && c.yearTo >= 1997);
+assert.ok(in1997.length >= 40, 'cars on sale in 1997: ' + in1997.length);
+assert.ok(in1997.every(c => c.yearFrom <= 1997), 'every 1997 row starts by 1997');
+const nameOf = c => c.brandName + ' ' + c.model;
+assert.ok(in1997.some(c => /Nasr 128/.test(nameOf(c))) && in1997.some(c => /Fiat 128/.test(nameOf(c))), 'the Cairo lot keeps the Nasr and the Fiat');
+
+/* ---- shop ---- */
+const shop = id => SHOP_MEGA_CATALOG.find(i => i.id === id);
+/* the sourced rows, and their Deluxe twins through the other door */
+const SOURCED = { sh_179: 2019, sh_180: 2020, sh_181: 2008, sh_182: 2019, sh_183: 2010, sh_184: 2010, sh_187: 2021, sh_190: 2012, sh_204: 2018, sh_366: 2014, sh_367: 2016, sh_393: 2016, sh_394: 2021, sh_395: 2023, sh_396: 2016, sh_397: 2021, sh_398: 2022, sh_399: 2021, sh_402: 2010, sh_403: 2018, sh_404: 2019, sh_406: 2016, sh_434: 2015, sh_621: 2010, sh_822: 1999 };
+for (const [id, year] of Object.entries(SOURCED)) {
+  assert.equal(shop(id).yearFrom, year, id + ' is dated from its source');
+  const twin = shop(id + '_sig');
+  if (twin) assert.equal(twin.yearFrom, year, id + '_sig carries the same year');
+}
+/* the two rules that need no per-item source */
+for (const i of SHOP_MEGA_CATALOG.filter(i => /air\s*fryer/i.test(i.name))) assert.ok(i.yearFrom >= 2010, 'no air fryer before September 2010: ' + i.id);
+for (const i of SHOP_MEGA_CATALOG.filter(i => /dyson/i.test(i.brand + ' ' + i.name))) assert.ok(i.yearFrom >= 2016, 'no Dyson purifier or cordless V before 2016: ' + i.id);
+/* the rest are left on the default on purpose, not dated by guess: this is the count still to research */
+assert.equal(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, 624, 'rows still undated (default 1960)');
+
+/* ---- the job board, 1997 Cairo ---- */
+const mkS = (degrees) => { const S = createNewLifeState({ seed: 11, country: 'egy', birthYear: 1971 }); ensureExtendedState(S); S.year = 1997; S.month = 3; S.player.age = 26; S.education.degrees = degrees; S.career.employed = false; S.career.job = null; return S; };
+const S = mkS(['business', 'cs']);
+const jobs = E.listAvailableJobs(S);
+const at = (track) => jobs.find(j => j.track === track);
+/* one role, one row: no second "Junior Developer" at IBM Egypt beside "Junior Software Engineer" */
+assert.ok(at('software'), 'the software job is listed');
+assert.ok(!at('tech'), 'the V1 twin is not listed beside it at the same employer');
+assert.ok(!jobs.some(j => j.employer === 'IBM Egypt' && /^Junior Developer$/.test(j.title)), 'no duplicate junior developer row');
+assert.ok(!jobs.some(j => /First Officer/.test(j.title) && j.employer === 'EgyptAir' && j.track === 'aviation_pilot'), 'one First Officer row at EgyptAir');
+const byEmployerTitle = new Map();
+for (const j of jobs) { const k = j.employer + '|' + j.title; assert.ok(!byEmployerTitle.has(k), 'duplicate listing ' + k); byEmployerTitle.set(k, 1); }
+/* the ladder: a junior statistician no longer out-earns a junior software engineer */
+assert.ok(at('data_science').monthlyGross < at('software').monthlyGross, `statistician ${at('data_science').monthlyGross} below software ${at('software').monthlyGross}`);
+assert.ok(at('cybersecurity').monthlyGross < at('software').monthlyGross, 'a security operator sits below a software engineer');
+assert.ok(at('legacy_pc_support').monthlyGross < at('engineering').monthlyGross, 'a repair technician sits below a graduate engineer');
+/* the design job names its degree: a business graduate cannot take it */
+assert.equal(at('product_design').qualifiedByDegree, false, 'industrial design needs the design degree');
+const arch = mkS(['architecture']); const archJobs = E.listAvailableJobs(arch);
+assert.equal(archJobs.find(j => j.track === 'product_design').qualifiedByDegree, true, 'an architecture graduate can take it');
+/* hours are the role's own, not the country's 48 on every row */
+const hours = (track) => E.describeJobOffer(S, at(track)).hoursPerWeek;
+assert.equal(hours('surgery'), 64, 'a resident works 64 hours a week in a 48-hour country');
+assert.equal(hours('medicine'), 64, 'the house officer too');
+assert.equal(hours('software'), 48, 'an office job keeps the statutory week');
+assert.equal(hours('teaching'), 32, 'a school timetable is not the office week');
+assert.equal(hours('aviation'), 40, 'a rostered flight-duty week');
+assert.ok(new Set(jobs.map(j => E.describeJobOffer(S, j).hoursPerWeek)).size >= 5, 'the board shows more than one working week');
+/* the week is stored on the job, so the work model reads the same figure the listing showed */
+const offer = jobs.find(j => j.track === 'surgery');
+E.hireIntoJob(S, offer, { allowed: true, partTimeOnly: false });
+assert.equal(S.career.job.weeklyHours, 64, 'the hired job carries its own week');
+assert.equal(E.getJobContract(S).shift, 'Rotating shifts: days, nights and on-call weekends', 'the contract reads the hospital rota, not office hours');
+console.log('w625 ok - cars 955, shop 624 undated, 1997 board', jobs.length, 'rows');

@@ -63,6 +63,8 @@ assert.ok(!candidatesIn(2010).has('Meta'), 'plain Meta name offered in 2010');
 // the filter must never shrink the Career list: counts per era stay where they were before v416
 const jobsIn = (c, y) => { const S = createNewLifeState({ seed: 3, country: c, birthYear: 1960, gender: 'm' }); ensureExtendedState(S); S.year = y; S.player.age = y - 1960; return listAvailableJobs(S); };
 // 1978 floors are one lower for gbr, deu and ind: the BPO / call-centre track has no employer before outsourcing existed (disclosed design call).
-const floors = { usa: [60, 68, 72, 76], egy: [63, 70, 74, 78], gbr: [55, 62, 66, 70], deu: [46, 52, 56, 60], jpn: [29, 31, 35, 39], ind: [39, 43, 47, 51] };
+// v625: the floors are one or two lower again where a V1 twin track (tech, aviation_pilot) resolved to the same employer as its
+// core track in that year, so the market now lists that one job once instead of twice at two different pays.
+const floors = { usa: [59, 68, 71, 76], egy: [61, 68, 74, 78], gbr: [53, 61, 65, 69], deu: [45, 51, 56, 60], jpn: [29, 31, 35, 39], ind: [38, 42, 46, 50] };
 for (const [c, f] of Object.entries(floors)) [1978, 1995, 2010, 2026].forEach((y, i) => assert.ok(jobsIn(c, y).length >= f[i], `${c} ${y} list shrank below ${f[i]}`));
 console.log('w429 ok');

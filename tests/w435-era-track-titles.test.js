@@ -37,8 +37,18 @@ assert.equal(t26.product.rungs[1].title, 'Product Manager');
 for (const id of ['data_science', 'cybersecurity', 'product_design', 'product', 'software', 'tech', 'analytics']) {
   const a = getMergedCareerTracks(1978)[id], b = getMergedCareerTracks(2026)[id];
   assert.deepEqual(a.rungs.map(r => [r.minExp, r.mult]), b.rungs.map(r => [r.minExp, r.mult]), `${id} pay and experience gates unchanged`);
-  assert.equal(a.payMult, b.payMult);
 }
+/* v625: the era title also carries the era occupation's pay, for the tracks whose modern job did not exist yet (ERA_TRACK_PAY).
+   The rung multipliers above are untouched, so the whole ladder moves with the entry rung. Every other track keeps one
+   multiplier in every year. */
+assert.equal(getMergedCareerTracks(1978).data_science.payMult, 1.20);
+assert.equal(getMergedCareerTracks(2009).data_science.payMult, 1.20);
+assert.equal(getMergedCareerTracks(2010).data_science.payMult, getMergedCareerTracks(2026).data_science.payMult);
+assert.equal(getMergedCareerTracks(1999).cybersecurity.payMult, 1.30);
+assert.equal(getMergedCareerTracks(2000).cybersecurity.payMult, getMergedCareerTracks(2026).cybersecurity.payMult);
+assert.equal(getMergedCareerTracks(1999).web_development.payMult, 1.35);
+assert.equal(getMergedCareerTracks(2000).web_development.payMult, getMergedCareerTracks(2026).web_development.payMult);
+for (const id of ['product_design', 'product', 'software', 'analytics', 'tech']) assert.equal(getMergedCareerTracks(1978)[id].payMult, getMergedCareerTracks(2026)[id].payMult, id + ' keeps one multiplier in every year');
 assert.equal(eraTrackTitles('data_science', 2010), null);
 assert.ok(eraTrackTitles('data_science', 2009));
 assert.ok(!getMergedCareerTracks(2007).cloud_devops_engineer && !getMergedCareerTracks(2007).mobile_app_development && getMergedCareerTracks(2009).cloud_devops_engineer, 'cloud and mobile tracks start in their year');
