@@ -592,11 +592,11 @@ export function pickDynamicBanner(S, section = 'life', sub = '') {
    Existing painted pictures stand in. No new art. */
 const MODERN_BANNER_STANDIN = {
   'business_office_ink.jpg': 'career_enterprise_ink.jpg',
-  'era_modern_city_ink.jpg': 'era_vintage_street_ink.jpg',
+  'era_modern_city_ink.jpg': 'career_enterprise_ink.jpg',
   'passport_world_ink.jpg': 'cairo_nile_felucca_ink.jpg',
   'airport_departure_terminal_ink.jpg': 'cairo_nile_felucca_ink.jpg',
   'city_gulf_skyline.jpg': 'cairo_nile_felucca_ink.jpg',
-  'showroom_automotive.jpg': 'era_vintage_street_ink.jpg'
+  'showroom_automotive.jpg': 'egypt_apartment_evening_ink.jpg'
 };
 function eraBanner(S, file) {
   if (String(S?.country || 'egy').toLowerCase() === 'egy' && Number(S?.year || 2000) < 2000 && MODERN_BANNER_STANDIN[file]) return MODERN_BANNER_STANDIN[file];
