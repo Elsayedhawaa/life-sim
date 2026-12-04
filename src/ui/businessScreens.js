@@ -307,6 +307,24 @@ function unmanagedNote(biz, managed) {
 const canLegallyEarn = S => { try { return canLegallyEarnSalary(S); } catch (_) { return true; } };
 
 /* ---- overview */
+/* v612 - WHY THE MONTH WAS GOOD OR BAD, IN THE CAUSE'S OWN NAME AND ONE FIGURE. The engine measures each cause's difference in
+   takings and writes them to the month (varianceLines), with material already decided there: a line under half a per cent of
+   the month's takings is not material and is left out here rather than given a threshold of the screen's own. A month with
+   nothing material prints nothing at all, which is the honest answer for most months. One line, one cause, one figure, and
+   the same sentence on Overview and on Money so the two screens cannot disagree. */
+function varianceLinesHtml(S, biz, pl, country, limit) {
+  const all = pl && Array.isArray(pl.varianceLines) ? pl.varianceLines : [];
+  const material = all
+    .filter(l => l && l.material !== false && Math.round(Math.abs(Number(l.amountLocal) || 0)) > 0)
+    .sort((a, b) => Math.abs(Number(b.amountLocal) || 0) - Math.abs(Number(a.amountLocal) || 0))
+    .slice(0, limit);
+  if (!material.length) return '';
+  return material.map(l => {
+    const amount = Math.round(Math.abs(Number(l.amountLocal) || 0));
+    return `<div class="bd-note">${esc(l.label || 'The weather')}: takings ${money(S, amount, country)} ${Number(l.amountLocal) < 0 ? 'under' : 'over'}.</div>`;
+  }).join('');
+}
+
 function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const country = biz.country || S.country;
   const branches = biz.isBranch ? [] : listBranches(S, biz);
@@ -417,6 +435,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const capacity = pl && Array.isArray(pl.capacity) ? pl.capacity : [];
   return `
     ${money2}
+    ${varianceLinesHtml(S, biz, pl, country, 2)}
     ${barsHtml(S, biz)}
     ${onSiteHtml(S, biz)}
     ${sectionHead('The business')}
@@ -605,6 +624,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${chainNote}
     ${supplierNote}
     ${row('Takings', money(S, net.revenue, country), 'strong')}
+    ${varianceLinesHtml(S, biz, pl, country, 2)}
     ${lines}
     ${row('Profit', signed(S, profit, country), 'total')}
     ${Number(net.tax) ? row(pl.taxLabel || 'Tax', cost(S, net.tax, country)) : ''}
