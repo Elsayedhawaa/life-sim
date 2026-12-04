@@ -29,7 +29,7 @@ import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
 import { sendToPrison } from './jail.js';
-import { holdsDegree } from './qualifications.js';
+import { holdsDegree, sameQualification } from './qualifications.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
@@ -1411,7 +1411,7 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
   }
 
   S.credentials.licenses.push(lic.id);
-  if (S.career.job && S.career.job.track === lic.reqDegree) {
+  if (S.career.job && lic.reqDegree && sameQualification(S.career.job.track, lic.reqDegree)) { /* v223: the same match the gate above uses, not a second strict compare */
     S.career.job.monthlyGross = Math.round(S.career.job.monthlyGross * 1.18);
   }
   recordJournal(
