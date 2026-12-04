@@ -23,6 +23,8 @@ import { ramadanDaysByMonth, eidDate } from './ramadanDates.js';
 /* PROPOSAL (not researched), all of it, in one place so it can be read and moved as one thing: the shape of a hot city's
    year for a cafe with the Ramadan movement kept out of the table, the size of the Ramadan dip, and the size of the Eid
    lift. Normalised at read time, so editing these numbers cannot drift the average month. */
+import { rollOf, monthKey } from './lifeRoll.js';
+
 export const SEASON = {
   base: { 1: 1.00, 2: 1.00, 3: 1.04, 4: 1.04, 5: 0.97, 6: 0.99, 7: 0.95, 8: 0.95, 9: 1.02, 10: 1.04, 11: 1.04, 12: 1.02 },
   ramadanDip: 0.10,  /* by the share of the month's days that are Ramadan days, so a Ramadan opening on the last day of a month does not halve that month */
@@ -71,10 +73,7 @@ export function seasonName(year, month) {
 /* A stable 0-1 roll for the month's weather, from the life's seed, the business and the month. Never touches S.rngState,
    so the shop's luck and the sky's are drawn from separate decks. */
 export function weatherRoll(S, biz) {
-  let h = 2166136261 >>> 0;
-  const key = `sky:${S?.seed ?? 0}:${biz?.id ?? ''}:${(Number(S?.year) || 0) * 12 + (Number(S?.month) || 0)}`;
-  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  return (h >>> 8) / 16777216;
+  return rollOf(`sky:${S?.seed ?? 0}:${biz?.id ?? ''}:${monthKey(S)}`);
 }
 /* The month's weather cause, or null. One at most, and only in its own season. */
 export function weatherFor(S, biz) {
