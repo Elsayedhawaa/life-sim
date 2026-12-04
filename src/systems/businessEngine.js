@@ -1268,6 +1268,16 @@ export function renameBusiness(S, biz, name) {
   return { ok: true, msg: `Renamed to ${clean}.` };
 }
 
+/* v624 - A SMALL COMPANY IS SMALL. The opening roster used to be every role the type lists, so a clinic opened with five on
+   the payroll (doctor, nurse, receptionist, cleaner, security) against a first premises' takings, and lost money in every
+   country from its first month. A company type with a core role now opens with that role alone and hires up as it grows, the
+   same shape as a builder's yard opening with one crew. */
+function openingRoster(typeId){
+  const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
+  const sector = String(typeId || '').startsWith('enterprise_') ? String(typeId).slice(11) : '';
+  const core = sector ? COMPANY_SECTORS[sector]?.core : null;
+  return core && roles.includes(core) ? [core] : roles;
+}
 export function createBusiness(S, typeId, customName = '', opts = {}) {
   ensureExtendedState(S);
   migrateBusinesses(S);
@@ -1380,7 +1390,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   if (!preview && !opts.unitId && !defaultUnit) {
     return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${getCountry(S.country).name} can hold it.` };
   }
-  const launchRoles = !preview && (opts.unitId || defaultUnit) ? [...new Set(staffRolesForType(bp.id) || [])].filter(r => r && r !== 'manager') : [];
+  const launchRoles = !preview && (opts.unitId || defaultUnit) ? openingRoster(bp.id) : [];
   /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
      with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
      The shelf it opens with is six weeks of what this rota can actually hand over. */
