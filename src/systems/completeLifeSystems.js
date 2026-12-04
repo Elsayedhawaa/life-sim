@@ -27,6 +27,7 @@ import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
+import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { eraLoanRates, monthlyMortgagePayment } from './worldEvents.js';
 import {
@@ -820,6 +821,19 @@ export function respecLandBuild(S, ownedLandId, spec) {
    2. DRIVING LICENCE, 1,111-CAR SHOWROOM (COLORS/TRIMS/MODS) & 1,293 SHOP MALL
    ========================================================================== */
 
+/* THE LICENCE FEE HAS ONE OWNER, AND THE BUTTON READS IT. A first licence is the country's whole bundle (Egypt: forms, medical, tax
+   and insurance, costs.B); a renewal in Egypt is the counter total of the schedule in force that year. Every other country, and
+   an Egyptian year with no schedule, keeps the bundle in that year's money. The screen prints exactly what the engine takes. */
+export function drivingLicenceFee(S) {
+  const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 } };
+  const renewal = !!(S.drivingLicence && S.drivingLicence.issuedYear);
+  if (renewal && S.country === 'egy') {
+    const total = egyLicenceCounterTotal(S.year);
+    if (total != null) return { fee: Math.round(total), renewal };
+  }
+  return { fee: Math.round(eraLocalCost(rule.costs.B, S.country, S.year)), renewal };
+}
+
 export function obtainOrRenewDrivingLicence(S) {
   ensureExtendedState(S);
   /* v325 — the catalogue's per-country CAR_LICENCE_RULES (fee, pass rate,
@@ -833,7 +847,7 @@ export function obtainOrRenewDrivingLicence(S) {
   /* A LICENCE THAT IS STILL VALID IS NOT RENEWED, AND NOT CHARGED FOR. The Cars screen used to offer a button on it that
      took the fee again and moved the expiry ten years out from today. */
   if (S.drivingLicence.valid && S.drivingLicence.expiresYear > S.year) return { ok: false, msg: `Your licence is valid until ${S.drivingLicence.expiresYear}.` };
-  const fee = Math.round(eraLocalCost(rule.costs.B, S.country, S.year));
+  const fee = drivingLicenceFee(S).fee;
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for traffic department test & licence.` };
 
   walletMove(S, -fee, 'Driving licence exam & issuance', 'lifestyle');

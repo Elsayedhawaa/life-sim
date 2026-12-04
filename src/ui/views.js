@@ -194,7 +194,7 @@ import { homeSaleQuote } from '../systems/propertyLandlord.js';
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee } from '../systems/completeLifeSystems.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
@@ -6174,11 +6174,11 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
              took the exam fee again and moved the expiry ten years out from today. A status prints and does nothing. */
           ? `<span class="muted mono" style="font-size:0.8rem">✓ Valid to ${S.drivingLicence.expiresYear}</span>`
           : (() => {
-            const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 } };
-            const fee = Math.round(eraLocalCost(rule.costs.B, S.country, S.year));
-            return `<button class="btn btn-sm btn-primary" data-action="get-licence">${S.drivingLicence?.issuedYear ? 'Renew licence' : 'Pass Driving Test'} · ${esc(formatMoney(fee, S.country))}</button>`;
+            const { fee, renewal } = drivingLicenceFee(S);
+            return `<button class="btn btn-sm btn-primary" data-action="get-licence">${renewal ? 'Renew licence' : 'First licence'} · ${esc(formatMoney(fee, S.country))}</button>`;
           })()}
       </div>
+      ${!licValid && !drivingLicenceFee(S).renewal ? '<p class="muted" style="margin:0 0 10px;font-size:0.8rem">Covers forms, medical, tax and insurance.</p>' : ''}
 
       ${renderLicenceCardHtml(S)}
       ${renderGettingAroundHtml(S)}

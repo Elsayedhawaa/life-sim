@@ -97,7 +97,7 @@ const lHtml = renderCarShowroomSubtabHtml(lapsed, {});
 assert.ok(/data-action="get-licence">Renew licence · [^<]*\d/.test(lHtml), 'a lapsed licence offers a renewal with its fee on the button');
 const never = mk();
 never.drivingLicence = { valid: false, issuedYear: null, expiresYear: null };
-assert.ok(/data-action="get-licence">Pass Driving Test · [^<]*\d/.test(renderCarShowroomSubtabHtml(never, {})), 'no licence offers the test with its fee on the button');
+assert.ok(/data-action="get-licence">First licence · [^<]*\d/.test(renderCarShowroomSubtabHtml(never, {})), 'no licence offers the test with its fee on the button');
 // The engine refuses on its own: a valid licence is not charged for and its expiry does not move.
 import { obtainOrRenewDrivingLicence } from '../src/systems/completeLifeSystems.js';
 const cashBefore = valid.money.cash, expBefore = valid.drivingLicence.expiresYear;
