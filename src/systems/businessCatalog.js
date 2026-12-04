@@ -26,7 +26,7 @@ import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { demandChain, chainLimit, SERVICE, itemsPerPerson } from './companyDemandChain.js';
-import { ownerHoursForBusiness } from './businessCapacity.js';
+import { ownerHoursForBusiness, hoursNeededForMode } from './businessCapacity.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
@@ -409,7 +409,12 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
       itemsPerHour: load > 0 ? Math.round(60 / load) : null, mixMinutes: Math.round(load * 100) / 100,
       peakVisits: Math.round((Number(chain.visitsDay) || 0) * PEAK_SHARE), peakServed: Math.round(teamVisitsHour),
       staffOnService: Math.round(staffOnService * 100) / 100, rushUnits: Math.round(rushUnits), doorUnits,
-      queueLost: rushCapped ? Math.max(0, doorUnits - wantedUnits) : 0 } };
+      queueLost: rushCapped ? Math.max(0, doorUnits - wantedUnits) : 0,
+      /* v601 - WHAT THE SHELF HELD AND WHAT WAS LEFT, on the chain itself, so a screen reads one field instead of rebuilding
+         the arithmetic from the item rows. shelfUnits is what stood on the shelf when the month opened; leftUnits is what
+         was still there when it closed, after selling and spoiling. */
+      shelfUnits: Math.round(Object.values(stockBefore).reduce((a, b) => a + (Number(b) || 0), 0)),
+      leftUnits: Math.round(Object.values(shelfAfter).reduce((a, b) => a + (Number(b) || 0), 0)) } };
 }
 
 /* v559 - WHAT ONE MORE PERSON IS WORTH. The hire screen used to say what a role was paid and nothing about what it
@@ -429,32 +434,45 @@ export function currentChainFor(S, biz, ctx = {}) {
 
 export function hireFigures(biz, role, wage) {
   const pl = biz?.lastPL, ch = pl?.chain;
-  if (!ch || !ch.frontage || !(Number(ch.staffOnService) > 0) || !(Number(ch.rushUnits) > 0)) return null;
-  const units = Number(ch.unitsMonth) || 0;
-  const contribution = units > 0 ? (Number(pl.revenue) - Number(pl.goods)) / units : 0;
   const floorRole = FLOOR_ROLES.includes(String(role || '').toLowerCase());
+  /* v601 - A HIRE ROW IS NEVER EMPTY. It said nothing at all when the month carried no usable chain, so a player could not
+     tell what a hire adds in either direction. Every row now says one of two things: the items and money it adds, or one
+     plain line saying what is stopping it. */
+  const serves = Math.max(0, Math.round(Number(ch && ch.itemsPerPersonMonth) || itemsPerPerson()));
+  const usable = !!(ch && ch.frontage && Number(ch.staffOnService) > 0 && Number(ch.rushUnits) > 0);
+  const units = Number(ch && ch.unitsMonth) || 0;
+  const contribution = units > 0 ? (Number(pl.revenue) - Number(pl.goods)) / units : 0;
+  const limit = String((ch && ch.limit) || '');
   /* v594 - WHAT ONE PERSON SERVES IS THE CAP'S OWN FIGURE, NOT A SECOND ONE WORKED OUT HERE. serves is the same number the
-     rota divides the door by and the cap multiplies the heads by: the paid minutes in a month over the minutes an item
-     takes. adds is how much of it this shop can actually sell, so the row never promises a hire the door will not use. */
-  const serves = Math.max(0, Math.round(Number(ch.itemsPerPersonMonth) || itemsPerPerson()));
-  const rushAdd = floorRole ? Math.max(0, Math.round(Math.min(ch.doorUnits, ch.rushUnits / ch.staffOnService * (ch.staffOnService + 1)) - Math.min(ch.doorUnits, ch.rushUnits))) : 0;
-  /* v594 - A HIRE CANNOT SELL WHAT IS NOT ON THE SHELF. When the settled month was stopped by the shelf, one more person
-     adds nothing until stock is ordered, and the row says so instead of pricing a hire against trade the shop cannot
-     supply. The block above it already names the shelf as the limit. */
-  const adds = String(ch.limit || '') === 'stock' ? 0 : Math.min(serves, rushAdd);
+     rota divides the door by and the cap multiplies the heads by. adds is how much of it this shop can actually sell, so the
+     row never promises a hire the door will not use. */
+  const rushAdd = usable && floorRole
+    ? Math.max(0, Math.round(Math.min(ch.doorUnits, ch.rushUnits / ch.staffOnService * (ch.staffOnService + 1)) - Math.min(ch.doorUnits, ch.rushUnits)))
+    : 0;
+  /* v594 - A HIRE CANNOT SELL WHAT IS NOT ON THE SHELF. */
+  const adds = limit === 'stock' ? 0 : Math.min(serves, rushAdd);
   const payItems = contribution > 0 && Number(wage) > 0 ? Math.ceil(Number(wage) / contribution) : null;
-  /* v600 - WHEN A HIRE ADDS NOTHING, THE ROW SAYS WHY IN THE MONTH'S OWN FIGURES. Every hire reading "adds 0 items" looks
-     like a pure cost; the reason is the shelf, and the player can do something about a shelf. Both numbers are the settled
-     month's own: what it sold and what stood on the shelf before it sold. */
+  const n = v => Math.round(Number(v) || 0).toLocaleString('en-US');
+  /* v600 - WHEN A HIRE ADDS NOTHING, THE ROW SAYS WHY IN THE MONTH'S OWN FIGURES. */
   let why = null;
-  if (adds === 0 && String(ch.limit || '') === 'stock') {
-    const rows = Array.isArray(pl.items) ? pl.items : [];
-    const sold = Math.round(rows.reduce((n, r) => n + (Number(r.units) || 0), 0));
-    const shelf = Math.round(rows.reduce((n, r) => n + (Number(r.shelfBefore) || 0), 0));
-    const n = v => v.toLocaleString('en-US');
-    why = sold > 0 && shelf > 0
-      ? `Adds no sales this month: sold ${n(sold)} off a shelf of ${n(shelf)}, so the shelf is the limit, not the team. Stock up first.`
-      : 'Adds no sales this month: the shelf is the limit, not the team. Stock up first.';
+  if (adds === 0) {
+    if (!floorRole) {
+      /* v601 - A SUPPORT HIRE IS NOT A HOLE IN THE ROW. A driver, a cleaner, a guard and a manager do something other than
+         serve the door, and the engine models three of them: hygiene and the 15% a dirty shop loses, safety and what a
+         robbery takes, and the owner's own hours a manager takes off the business. The row names that job with the month's
+         own numbers. A role the month does not read at all says so instead of pretending. */
+      why = supportRoleLine(biz, pl, role, n);
+    } else if (limit === 'stock') {
+      const sold = Math.round(Number(ch.unitsMonth) || 0);
+      const shelf = Math.round(Number(ch.shelfUnits) || 0);
+      why = sold > 0 && shelf > 0
+        ? `Adds no sales this month: sold ${n(sold)} off a shelf of ${n(shelf)}, so the shelf is the limit, not the team. Stock up first.`
+        : 'Adds no sales this month: the shelf is the limit, not the team. Stock up first.';
+    } else if (!usable) {
+      why = 'Adds no sales this month: the last month was not priced by the team\'s hours, so a hire has nothing to add until the next one settles.';
+    } else {
+      why = `Adds no sales this month: the door brings ${n(ch.doorUnits)} items a month and the team already serves ${n(ch.rushUnits)}. More trade first.`;
+    }
   }
   return { serves, adds, why, contribution: Math.round(contribution * 100) / 100, payItems, month: Math.round(adds * contribution - (Number(wage) || 0)), floorRole };
 }
@@ -671,4 +689,28 @@ export function shopTicketLocal(S, bizOrTypeId) {
     : ((priceType === 'cafe' || priceType === 'restaurant' || priceType === 'bakery') ? eraUsdPrice(usd, S.country, S.year) : eraUsdCost(usd, S.country, S.year));
   const sum = rows.reduce((n, i) => n + localOf(i.priceUsd2026) * Math.max(1, Number(i.baselineUnitsPerMonth) || 1), 0);
   return Math.round(sum / den);
+}
+
+/* What a hire that does not serve the door actually does, in the engine's own figures. */
+function supportRoleLine(biz, pl, role, n) {
+  const r = String(role || '').toLowerCase();
+  const revenue = Math.round(Number(pl && pl.revenue) || 0);
+  if (r === 'cleaner') {
+    const hygiene = Math.round(Number(biz.hygiene ?? 80));
+    return `Does not serve the door. It keeps the shop clean: hygiene is ${hygiene} out of 100, and below 35 the month loses 15% of its sales.`;
+  }
+  if (r === 'security') {
+    const team = biz.staff || [];
+    const skill = team.filter(e => e.role === 'security').reduce((m, e) => Math.max(m, Number(e.skill) || 0), 0);
+    const safety = Math.min(95, 45 + skill * 0.6);
+    const loss = Math.round(revenue * 0.05 * (1 - safety / 120));
+    return `Does not serve the door. It stands between the till and a robbery: safety ${Math.round(safety)} out of 100, and a robbery at that level takes about ${n(loss)} EGP of a month's takings.`;
+  }
+  if (r === 'manager') {
+    const hours = Math.round(Number(hoursNeededForMode(biz.mode)) || 0);
+    return hours > 0
+      ? `Does not serve the door. It runs the shop so you do not work its ${n(hours)} hours a month yourself.`
+      : 'Does not serve the door. It runs the shop so you do not work its hours yourself.';
+  }
+  return 'Does not serve the door, and nothing in the month reads this job yet: no sales and no cost line of its own beyond the wage.';
 }
