@@ -959,7 +959,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   const hasFullScholarship = !!playerHasFullScholarship(S, uni);
   /* Use the same family rule as the admission screen and monthly billing. */
   const familyPaysTuition = !['self','scholarship'].includes(funding)&&familyCoversUniversity(S, annualTuition, uni.country || S.country);
-  if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:'Living parents do not have enough savings for the first year.'};
+  if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:'Your parents do not have enough savings for the first year.'};
   if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:'Win an eligible undergraduate scholarship first.'};
   const familyCovers = familyPaysTuition;
   if (!familyCovers && !hasFullScholarship && annualTuition > 0 && S.money.cash < annualTuition) {

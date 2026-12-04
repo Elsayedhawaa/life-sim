@@ -1809,7 +1809,7 @@ export function doDailyActivity(S, actId) {
   const gate = activityAvailability(S, act);
   if (!gate.ok) return { ok: false, msg: `${act.label || act.name}: ${gate.reason}` };
   const cost = activityCostLocal(S, act);
-  if(S.player.age<18&&cost>0&&!chargeLivingParents(S,cost))return {ok:false,msg:'Your living parents cannot cover this activity from their savings. Try a free activity.'};
+  if(S.player.age<18&&cost>0&&!chargeLivingParents(S,cost))return {ok:false,msg:'Your parents cannot cover this activity from their savings. Try a free activity.'};
   if (S.player.age >= 18 && cost > 0) {
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)}.` };
     walletMove(S, -cost, `Activity: ${act.label || act.name}`, 'lifestyle');
@@ -1876,7 +1876,7 @@ export function doDailyActivity(S, actId) {
   const deltaTxt = deltas.length
     ? deltas.map(d => `${d.label} ${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)}`).join(', ')
     : 'no stat change (already maxed)';
-  return { ok: true, msg: `${act.label || act.name}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? 'Paid from living parents’ savings.' : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}`, deltas, actLabel: act.label || act.name };
+  return { ok: true, msg: `${act.label || act.name}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? 'Paid from your parents’ savings.' : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}`, deltas, actLabel: act.label || act.name };
 }
 
 export function launchCivilLawsuit(S, suitId) {
@@ -2106,23 +2106,19 @@ function gigWhenLabel(gig, kind) {
 function gigPayerLabel(S, gig, kind) {
   if (kind === 'cash') return 'Cash in hand, no employer on record';
   const id = gig.id || '';
-  if (id === 'tutor' || id === 'language_tutor_online') return `A family in ${S.city} who hires you as a tutor`;
-  if (id === 'delivery' || id === 'courier_scooter' || id === 'pharmacy_delivery') return 'The delivery platform / pharmacy that hires you (per-order pay)';
-  if (['freelance_dev', 'translator', 'graphic_pt', 'photographer_pt'].includes(id)) {
-    /* Named client: a real employer from the game's own pool for this
-       country (never an invented name). Deterministic pick by gig id, so
-       rendering never consumes the RNG stream. */
-    const candidates = { freelance_dev: ['software'], translator: ['translation', 'languages'], graphic_pt: ['design', 'media'], photographer_pt: ['media', 'events'] }[id] || [];
-    for (const trackId of candidates) {
-      const names = getEmployersFor(S.country, trackId) || [];
-      if (names.length) {
-        const pickIdx = [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % names.length;
-        return `Client: ${names[pickIdx]} (freelance contract)`;
-      }
-    }
-    return `A private client in ${S.city} (freelance contract)`;
-  }
-  return 'The shop / business that hires you';
+  const hay = `${id} ${gig.label || ''}`.toLowerCase();
+  /* c39: say who pays, never a placeholder ("the shop that hires you"), and never a named client the game made up. */
+  if (id === 'tutor' || id === 'language_tutor_online') return `Families in ${S.city}, paid per lesson`;
+  if (id === 'delivery' || id === 'courier_scooter' || id === 'pharmacy_delivery' || /courier|delivery/.test(hay)) return `A pharmacy or shop in ${S.city}, paid per delivery`;
+  if (['freelance_dev', 'translator', 'graphic_pt', 'photographer_pt'].includes(id)) return `Private clients in ${S.city}, paid per job`;
+  if (/barista|caf[eé]/.test(hay)) return `A café in ${S.city}`;
+  if (/waiter|kitchen|restaurant|cook|chef/.test(hay)) return `A restaurant in ${S.city}`;
+  if (/security|guard/.test(hay)) return `A security company or building in ${S.city}`;
+  if (/warehouse|porter|loader/.test(hay)) return `A warehouse or market in ${S.city}`;
+  if (/receptionist|data entry|office|clerk|typist/.test(hay)) return `An office in ${S.city}`;
+  if (/dog|pet|babysit|nanny/.test(hay)) return `Neighbours in ${S.city}`;
+  if (/darkroom|photo/.test(hay)) return `A photo lab in ${S.city}`;
+  return `A shop or business in ${S.city}`;
 }
 
 function gigRiskLines(S, gig, kind, hoursPerWeek) {

@@ -51,6 +51,6 @@ export function studyAbroadQuote(S,dest,opts={}){
  /* parents: the same two routes chargeFamilyEducation takes, the family fund's education room first, then living parents' savings and reserve; either one alone must cover it */
  const fundRoom=funding==='parents'&&hasFortune(S)&&S.player.age>=17?fortuneEducationRoom(S):0;
  const available=funding==='parents'?Math.max(fundRoom,familyEducationFunds(S)):Math.max(0,S.money.cash)+Math.max(0,S.money.savings);
- if(!reason&&available<Math.max(totalPlayer,proofPlayer))reason=funding==='parents'?'Your family fund and living parents\' savings do not cover sponsorship and the first-year living buffer.':'Cash and savings do not cover the upfront cost plus first-year living buffer.';
+ if(!reason&&available<Math.max(totalPlayer,proofPlayer))reason=funding==='parents'?'Your family fund and your parents\' savings do not cover sponsorship and the first-year living buffer.':'Cash and savings do not cover the upfront cost plus first-year living buffer.';
  return {ok:!reason,reason,dest,uni,majorId,majorLabel:major?.label||majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
 }
