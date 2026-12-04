@@ -443,7 +443,20 @@ export function hireFigures(biz, role, wage) {
      supply. The block above it already names the shelf as the limit. */
   const adds = String(ch.limit || '') === 'stock' ? 0 : Math.min(serves, rushAdd);
   const payItems = contribution > 0 && Number(wage) > 0 ? Math.ceil(Number(wage) / contribution) : null;
-  return { serves, adds, contribution: Math.round(contribution * 100) / 100, payItems, month: Math.round(adds * contribution - (Number(wage) || 0)), floorRole };
+  /* v600 - WHEN A HIRE ADDS NOTHING, THE ROW SAYS WHY IN THE MONTH'S OWN FIGURES. Every hire reading "adds 0 items" looks
+     like a pure cost; the reason is the shelf, and the player can do something about a shelf. Both numbers are the settled
+     month's own: what it sold and what stood on the shelf before it sold. */
+  let why = null;
+  if (adds === 0 && String(ch.limit || '') === 'stock') {
+    const rows = Array.isArray(pl.items) ? pl.items : [];
+    const sold = Math.round(rows.reduce((n, r) => n + (Number(r.units) || 0), 0));
+    const shelf = Math.round(rows.reduce((n, r) => n + (Number(r.shelfBefore) || 0), 0));
+    const n = v => v.toLocaleString('en-US');
+    why = sold > 0 && shelf > 0
+      ? `Adds no sales this month: sold ${n(sold)} off a shelf of ${n(shelf)}, so the shelf is the limit, not the team. Stock up first.`
+      : 'Adds no sales this month: the shelf is the limit, not the team. Stock up first.';
+  }
+  return { serves, adds, why, contribution: Math.round(contribution * 100) / 100, payItems, month: Math.round(adds * contribution - (Number(wage) || 0)), floorRole };
 }
 
 /* ---------------------------------------------------------------- *

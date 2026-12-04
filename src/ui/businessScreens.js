@@ -618,7 +618,9 @@ function teamHtml(S, biz, pl) {
        in the rush, and the month the two leave behind. Zero and a minus is the honest answer for a shop whose door is
        already the limit. */
     const hf = hireFigures(biz, role, base);
-    const figs = hf ? `<span class="bd-hire-fig">Adds a month <strong>${hf.adds > 0 ? '+' : ''}${num(hf.adds)}</strong> items · Month <strong>${signed(S, hf.month, country)}</strong></span>` : '';
+    /* v600 - a hire that adds nothing because the shelf is full says so, in the month's own figures; the row is a cost
+       otherwise and the player cannot see why. */
+    const figs = hf ? `<span class="bd-hire-fig">Adds a month <strong>${hf.adds > 0 ? '+' : ''}${num(hf.adds)}</strong> items · Month <strong>${signed(S, hf.month, country)}</strong></span>${hf.why ? `<span class="bd-hire-why">${esc(hf.why)}</span>` : ''}` : '';
     return `<div class="bd-hire${takesTier ? '' : ' is-plain'}"><span>${esc(role)}</span><span class="bd-hire-wage">${money(S, base, country)}</span>${figs}${tierBtns}</div>`;
   }).join('');
   /* THE MANAGER TILE IS THE MAN ON THE ROSTER. biz.manager.wage is a figure stored when he was hired and no month re-writes
