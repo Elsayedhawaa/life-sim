@@ -1150,7 +1150,20 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
   const trade = String(typeId || '');
   /* the manager is not on this payroll: the launch either runs it himself or hires one and pays that man's own wage */
   const roster = (staffRolesForType(trade) || []).filter(r => r && String(r).toLowerCase() !== 'manager');
-  if (!FOOTFALL_TRADES.has(trade)) return { roles: roster.slice(), heads: roster.length, rota: 0 };
+  /* v673 RULING (parent, 4 Dec 2026): PART TIME IS ROTA-PRICED FOR EVERY TRADE, NOT ONLY THE FOOTFALL ONES. A gym or a clinic that
+     opens part-time hours opens a counter for 18/40 of the hours, so it hires the coverage rota for those hours and pays it as
+     hired (no 18/40 wage factor on top: partTimeWageFactor reads rotaByModeV673). These trades have no per-head door anchor,
+     so only the COVERAGE side applies: ceil(2 x open hours / paid hours) + 1, the same judgment figures the footfall rota uses
+     (12 h a day, 6 days, 173 paid hours a head, one head for the busiest hour; ESTIMATES, labelled as in the footfall rota). The
+     trade's own roles are kept in the order the trade lists them, so the first heads are its core roles. A full-time launch is
+     untouched: it still opens on the roster it hired before. */
+  if (!FOOTFALL_TRADES.has(trade)) {
+    if (String(mode || '') !== 'part_time' || roster.length < 2) return { roles: roster.slice(), heads: roster.length, rota: 0 };
+    const openHours = 12 * 6 * 4.345 * (OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS);
+    const coverage = Math.ceil(2 * openHours / (SERVICE.minutesPerMonth / 60)) + 1;
+    const keep = Math.max(1, Math.min(roster.length, coverage));
+    return { roles: roster.slice(0, keep), heads: keep, rota: 0 };
+  }
   const rota = referenceRotaFor(trade, Number(areaM2) || REFERENCE_ROTA_AREA);
   const core = roster.length ? roster : ['Staff member'];
   const full = Array.from({ length: Math.max(0, rota) }, (_, i) => core[i % core.length]);

@@ -92,7 +92,7 @@ export const BUSINESS_PART_TIME_REV_MULT = 0.6;
    retail) pay their roster as hired; every other trade and every shop already on the books keeps the factor, because their
    rosters are not priced by mode. */
 export function partTimeWageFactor(biz) {
-  if (biz && biz.demandAnchorV656 === true) return 1;
+  if (biz && (biz.demandAnchorV656 === true || biz.rotaByModeV673 === true)) return 1;
   return (biz && biz.mode === 'part_time' && !biz.manager) ? BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS : 1;
 }
 export const BUSINESS_HOME_REV_MULT = 0.8;
@@ -1584,6 +1584,8 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     demandAnchorV656: FOOTFALL_TRADES.has(String(bp.id)),
     /* v671 - a shop LAUNCHED NOW gets v660's shelf rule (spoiled stock does not return to the shelf); a shop already open keeps the old return (businessMonthly.js) */
     shelfV671: true,
+    /* v673 - a shop launched now is staffed by mode for every trade (launchOpeningRoster), so its roster is already the part-time roster and the wage row is not cut again */
+    rotaByModeV673: !!launchOpen,
     /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
        Law, clinic and gym keep the profit-based brand: items a month is not a measure for a high-price, low-volume trade, and
        giving a law firm the customers rule cut its brand-driven takings (egy law year-1 pre-tax 19.5% against the 22-36% band). */

@@ -924,7 +924,7 @@ export function forecastSteadyMonth(S, biz) {
   return { revenue, costs, net, units, wages: Math.round(Number(pl.wages) || 0), rent: Math.round(Number(pl.rent) || 0), manager: Math.round(Number(pl.manager) || 0), repeatRate: repeat, district, partTime, chain: pl.chain || null, warnings };
 }
 
-/* v672 - THE WORDS A LAUNCH ROW PRINTS NEXT TO ITS FIGURE (parent ruling, 4 Dec 2026). The row's figure is the FIRST SETTLED MONTH of that
+/* v672 - THE WORDS A LAUNCH ROW PRINTS (v673: the old "takings 60%" was wrong for a counter-bound shop, the gym's demand is cut to 0.6 but its sold items to 0.816, because the staff on the counter set the month) NEXT TO ITS FIGURE (parent ruling, 4 Dec 2026). The row's figure is the FIRST SETTLED MONTH of that
    way of running the shop (launchPreviewMonth, v523 pins it to the unit), not the steady month the district cards quote
    (forecastSteadyMonth, repeat 0.83). Each says which it is, so nobody reads one as the other. businessScreens.js calls this:
    `${launchRowWords(mode).figure}` after the row's <strong> figure, and `${launchRowWords(mode).partTime}` in place of the old
@@ -933,6 +933,6 @@ export function launchRowWords(mode) {
   return {
     figure: 'first month',
     steady: 'a steady month',
-    partTime: mode === 'part_time' ? 'takings 60% of full-time, a smaller rota' : ''
+    partTime: mode === 'part_time' ? 'fewer owner hours and a smaller rota, takings follow what the counter can serve' : ''
   };
 }
