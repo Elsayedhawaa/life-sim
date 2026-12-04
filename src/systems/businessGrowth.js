@@ -496,6 +496,38 @@ export function checkFundingAfterMonth(S, biz, pl) {
     recordJournal(S, `${biz.name} cannot cover its month: ${monthly} of it has no fund behind it, and its ${fundWord} holds ${held}. Put money in, or shut it down: if nothing is put in, it closes on its own.`, 'money');
   } else if (stage === 2) {
     recordJournal(S, `${biz.name} still cannot cover its month. This is the second warning: ${monthly} short and its ${fundWord} holds ${held}. One more month like this and it closes.`, 'money');
+    /* v624 - A WARNING IS A CARD WITH A WAY OUT. The second warning was a journal line only, so a startup or a company
+       that was about to close on its own never put a card in front of the player: no shortfall to read and nothing to
+       do about it. The card names the shortfall and carries both real actions, put money in or close it now. */
+    const cashNow = Math.max(0, Math.floor((Number(S.money.cash) || 0) + (Number(S.money.savings) || 0)));
+    const putIn = Math.min(cashNow, unfunded);
+    const choices = [];
+    if (putIn > 0) choices.push({
+      label: `Put ${formatMoney(putIn, S.country)} into the ${fundWord}`,
+      effect: st => {
+        const b = (st.career?.businesses || []).find(x => x.id === biz.id);
+        if (!b || b.dead) return;
+        walletMove(st, -putIn, `Put money into ${b.name}`, 'business');
+        if (b.tech) b.tech.reserve = Math.round((Number(b.tech.reserve) || 0) + putIn);
+        else if (b.construction?.treasury) b.construction.treasury.balance = Math.round((Number(b.construction.treasury.balance) || 0) + putIn);
+        b.fundingStage = 0; b.fundingShortfall = 0;
+        recordJournal(st, `${formatMoney(putIn, st.country)} was put into ${b.name} and its funding warning is cleared.`, 'money');
+      }
+    });
+    choices.push({
+      label: 'Close it now',
+      effect: st => {
+        const b = (st.career?.businesses || []).find(x => x.id === biz.id);
+        if (b && !b.dead) killBusiness(st, b, 'closed by the owner while it could not cover its month');
+      }
+    });
+    queueScene(S, {
+      key: `funding_${biz.id}_${nowIdx}`,
+      category: 'money',
+      title: `Final Warning, ${biz.name}`,
+      text: `${biz.name} still cannot cover its month: ${monthly} is short and its ${fundWord} holds ${held}. Put money in, or close it now. One more month like this and it closes on its own.`,
+      choices
+    });
   } else {
     return { ...pl, ...(killBusiness(S, biz, `closed for want of funding. It was ${monthly} short a month and its ${fundWord} held ${held}`) || {}) };
   }

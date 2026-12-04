@@ -568,9 +568,37 @@ function debtCanPay(S, netDelta, amount) {
 }
 
 function debtMissedWarning(S,key,title,text){queueScene(S,buildDebtWarningScene(S,{key:key+'_'+S.year+'_'+S.month,title,text}));}
+/* v624 - A WARNING NAMES A WAY OUT. The missed-payment card used to offer only "Acknowledge warning, no payment", so a
+   card that said the lender was moving to repossession left the player no action on it at all. Where the engine already
+   knows how to take a payment, the card now carries that payment: the business debt through repayBusinessDebt, a loan
+   through the same balance move the monthly debit uses. Where it does not (a card minimum, a BNPL split, a property
+   instalment), the card keeps the acknowledgement alone and the text names the screen that takes the payment, so the
+   card never promises a button it does not have. */
+function missedDebtRepayment(S,key){
+ const cash=Math.max(0,Math.floor((Number(S.money.cash)||0)+(Number(S.money.savings)||0)));
+ const k=String(key||'');
+ if(k.startsWith('missed_biz_')){
+  const id=k.slice('missed_biz_'.length).split('_final_')[0];
+  const biz=(S.career?.businesses||[]).find(x=>x.id===id);
+  const owed=Math.round(Number(biz?.debtLocal)||0),amount=Math.min(cash,owed);
+  if(!biz||amount<=0)return null;
+  return{amount,pay:st=>{const b=(st.career?.businesses||[]).find(x=>x.id===id);if(b)repayBusinessDebt(st,b,amount);}};
+ }
+ if(k.startsWith('missed_loan_')){
+  const id=k.slice('missed_loan_'.length);
+  const loan=(S.money?.loans||[]).find(l=>l.id===id);
+  const owed=Math.round(Number(loan?.balance)||0),amount=Math.min(cash,owed);
+  if(!loan||amount<=0)return null;
+  return{amount,pay:st=>{const l=(st.money?.loans||[]).find(x=>x.id===id);if(!l)return;const pay=Math.min(amount,Math.round(Number(l.balance)||0));if(pay<=0)return;walletMove(st,-pay,`Repaid ${l.label}`,'debt');l.balance=Math.round((Number(l.balance)||0)-pay);recordLedgerEntry(st,-pay,`Repaid ${l.label}`,'debt','loan',l.balance);}};
+ }
+ return null;
+}
 export function buildDebtWarningScene(S,q){
  if(!q?.key||!q?.title||!q?.text)return null;
- return{key:q.key,category:'money',title:q.title,text:q.text,debtWarningSnapshot:q,choices:[{label:'Acknowledge warning · no payment',effect:st=>{st.money.debtWarningAcknowledgments??=[];if(!st.money.debtWarningAcknowledgments.includes(q.key))st.money.debtWarningAcknowledgments.push(q.key);}}]};
+ const choices=[{label:'Acknowledge warning · no payment',effect:st=>{st.money.debtWarningAcknowledgments??=[];if(!st.money.debtWarningAcknowledgments.includes(q.key))st.money.debtWarningAcknowledgments.push(q.key);}}];
+ const repayment=missedDebtRepayment(S,q.key);
+ if(repayment)choices.unshift({label:`Pay ${formatMoney(repayment.amount,S.country)} now`,effect:st=>{repayment.pay(st);}});
+ return{key:q.key,category:'money',title:q.title,text:q.text,debtWarningSnapshot:q,choices};
 }
 export function restoreDebtWarningScene(S,saved){
  const q=saved?.debtWarningSnapshot||(saved?.key?.startsWith('missed_')?{key:saved.key,title:saved.title,text:saved.text}:null);
@@ -1680,7 +1708,7 @@ export function settleHouseholdMonth(S) {
       S.money.creditScore = clamp(S.money.creditScore - 12, 300, 850);
       if (loan.missedMonths === 2) {
         debtMissedWarning(S, `missed_loan_${loan.id}`, `Second Missed Payment, ${loan.label}`,
-          `You have missed two payments on ${loan.label}. One more and the lender moves to repossession / collections.`);
+          `You have missed two payments on ${loan.label}. One more and the lender moves to repossession / collections. Repay the bills from the cash you have: pay what you can on this card, or from the loan's own screen.`);
       } else if (loan.missedMonths >= 3) {
         if (loan.assetKind === 'car' && loan.carId) {
           const car = S.cars.find(c => c.id === loan.carId);

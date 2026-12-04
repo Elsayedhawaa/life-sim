@@ -6,7 +6,10 @@ import { createBusiness } from '../src/systems/businessEngine.js';
 import { repayBusinessDebt } from '../src/systems/economyEngine.js';
 const S = createNewLifeState({ seed: 31337, country: 'egy', birthYear: 1990, familyTier: 'middle', gender: 'm', ambition: 'entrepreneur' }); ensureExtendedState(S);
 S.player.age = 34; S.year = 2024; S.month = 6; S.pacing = 'monthly'; S.money.cash = 2000000; S.money.creditScore = 700;
-const biz = createBusiness(S, 'tech_founder', '', { mode: 'part_time' }).biz; biz.monthlyRev = 1; biz.monthlyCost = 90000; S.money.cash = 0; S.money.savings = 0;
+/* v624 - a startup's uncovered loss is arrears on the startup (v576), not debtLocal, so this fixture never produced a
+   missed-bill card for its own bills; the card it caught was the severance loan's. The subject here is a business whose
+   bills really do fall into debt, so the fixture is an enterprise business. */
+const biz = createBusiness(S, 'cafe', '', { mode: 'part_time' }).biz; biz.monthlyRev = 1; biz.monthlyCost = 90000; S.money.cash = 0; S.money.savings = 0;
 let warning = null;
 for (let m = 0; m < 14 && !warning; m++) {
   for (let g = 0; g < 6 && S.activeScene; g++) { if (/Second Missed/.test(S.activeScene.title)) { warning = S.activeScene; break; } const i = S.activeScene.choices.findIndex((c) => !c.available || c.available(S)); if (i < 0) break; resolveActiveSceneChoice(S, i); }
