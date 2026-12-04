@@ -102,3 +102,108 @@ export function varianceFor(S, biz, offIds = null) {
   const mult = Math.min(VARIANCE_CAP.high, Math.max(VARIANCE_CAP.low, raw));
   return { causes, mult: Math.round(mult * 10000) / 10000, capped: Math.abs(mult - raw) > 1e-9, country };
 }
+
+/* ============================================================================
+   v670 - THE HOUSEHOLD'S MONTH HAS THE SAME SHAPE (item 1 of the connections doc).
+
+   WHY THIS EXISTS
+   The shop's month varies and says why. The household's month was one constant basket times the price index, twelve times
+   a year, with no cause on any line. This gives the household the same treatment: a shape, and named causes, built from
+   the same calendar the shop already reads.
+
+   THE RULE IT OBEYS (the reason it cannot restate a row)
+   Nothing here adds money over a year. The flat basket is what it is; this only redistributes it across the twelve months
+   and then corrects the rounding so the twelve shaped months total the twelve flat months to the pound. January does not
+   jump because January is not special: the whole year is re-cut, not topped up.
+
+   WHAT IS SOURCED AND WHAT IS NOT
+   Sourced: Ramadan's days in each month and the Eid date, from ramadanDates.js (Umm al-Qura, +/- a day). Ramadan walks
+   back about eleven days a year, so the line moves and the table shows it moving.
+   NOT sourced: every multiplier below. They are PROPOSALS, labelled, in one table, exactly like SEASON above. Do not
+   present them as research.
+   ========================================================================== */
+export const HOUSEHOLD_SEASON = {
+  /* PROPOSAL: a household eats better in Ramadan - the table line is the largest single movement in the year. */
+  ramadanFoodLift: 0.18,
+  /* PROPOSAL: the Eid month carries its own food and gifts. */
+  eidFoodLift: 0.10,
+  /* PROPOSAL: the two hottest months cost more to keep cool. */
+  summerUtilityLift: 0.12,
+  /* PROPOSAL: per school-age child, September carries uniforms, books and shoes. */
+  schoolStartFoodShare: 0.10,
+  basis: 'PROPOSAL, not researched: the size of the Ramadan table, the Eid month, the summer utilities lift and the September school start.'
+};
+
+const monthDays = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+/* The household's twelve months, from the basket's own parts, so every named line is money the player already pays.
+   `parts` is the flat monthly basket in local money: { food, utilities, transport, phone, schoolAgeChildren }.
+   Returns the month's total, its named causes, and the twelve-month factors (mean exactly 1.00 by construction). */
+export function householdSeason(S, parts) {
+  const y = Number(S?.year) || 0;
+  const m = Math.min(12, Math.max(1, Number(S?.month) || 1));
+  const food = Math.max(0, Number(parts?.food) || 0);
+  const utilities = Math.max(0, Number(parts?.utilities) || 0);
+  const transport = Math.max(0, Number(parts?.transport) || 0);
+  const phone = Math.max(0, Number(parts?.phone) || 0);
+  const kids = Math.max(0, Number(parts?.schoolAgeChildren) || 0);
+  const flat = food + utilities + transport + phone;
+  const empty = { flat: Math.round(flat), month: Math.round(flat), delta: 0, lines: [], factors: new Array(12).fill(1), basis: HOUSEHOLD_SEASON.basis };
+  if (!y || flat <= 0) return empty;
+
+  const faith = String(S?.player?.religion || '').toLowerCase();
+  const muslim = faith === 'muslim' || faith === 'islam';
+  const ramadan = ramadanDaysByMonth(y);
+  const eid = eidDate(y);
+
+  const raw = [], cause = [];
+  for (let mm = 1; mm <= 12; mm++) {
+    const days = monthDays(y, mm);
+    const fasting = muslim ? Math.min(days, Number(ramadan[mm - 1]) || 0) : 0;
+    const fastingShare = days ? fasting / days : 0;
+    const festive = (muslim && eid && eid.month === mm) ? Math.max(0, days - eid.day + 1) / days : 0;
+    const c = {
+      ramadan: food * HOUSEHOLD_SEASON.ramadanFoodLift * fastingShare,
+      eid: food * HOUSEHOLD_SEASON.eidFoodLift * festive,
+      utilities: (mm === 7 || mm === 8) ? utilities * HOUSEHOLD_SEASON.summerUtilityLift : 0,
+      school: (mm === 9 && kids > 0) ? food * HOUSEHOLD_SEASON.schoolStartFoodShare * kids : 0
+    };
+    cause.push(c);
+    raw.push(flat + c.ramadan + c.eid + c.utilities + c.school);
+  }
+
+  /* The twelve shaped months must total the twelve flat months, to the pound. Round first, then move the residual one
+     pound at a time across the largest months so no single month carries the whole correction. */
+  const target = Math.round(flat) * 12;
+  const mean = raw.reduce((a, x) => a + x, 0) / 12 || flat;
+  const shaped = raw.map(x => Math.round(x * flat / mean));
+  let diff = target - shaped.reduce((a, b) => a + b, 0);
+  if (diff) {
+    const order = shaped.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    for (let k = 0; diff !== 0 && k < 48; k++) {
+      const i = order[k % order.length];
+      shaped[i] += diff > 0 ? 1 : -1;
+      diff += diff > 0 ? -1 : 1;
+    }
+  }
+
+  const i = m - 1;
+  const flatMonth = Math.round(flat);
+  const month = shaped[i];
+  const delta = month - flatMonth;
+  const c = cause[i];
+  const rawDelta = c.ramadan + c.eid + c.utilities + c.school;
+  const lines = [];
+  const add = (id, label, amount) => { const v = Math.round(amount); if (v !== 0) lines.push({ id, label, amount: v }); };
+  /* Each cause is named at its own size after the year's normalisation; whatever movement is left - the rest of the
+     year paying for it - is one balancing line. Nothing is attributed to a cause that did not cause it. */
+  const k = flat / mean;
+  add('ramadan', 'Ramadan table', c.ramadan * k);
+  add('eid', 'Eid', c.eid * k);
+  add('utilities', 'Summer utilities', c.utilities * k);
+  add('school', 'School start', c.school * k);
+  const named = lines.reduce((a, l) => a + l.amount, 0);
+  const rest = delta - named;
+  if (rest !== 0) add('season', 'Outside the season', rest);
+  return { flat: flatMonth, month, delta, lines, factors: shaped.map(v => Math.round((v / flatMonth) * 1e6) / 1e6), basis: HOUSEHOLD_SEASON.basis };
+}
