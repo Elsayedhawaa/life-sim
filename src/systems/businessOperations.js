@@ -1055,11 +1055,26 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
      than taking his money for nothing. */
   const doorConv = Number(biz.lastPL?.chain?.conversion) || 0;
   const doorFull = biz.premises?.kind === 'home' || doorConv >= 0.295;
+  /* v618 - THE FORECAST IS WHAT THE SHOP CAN ACTUALLY SELL. The button promised a share of last month's takings whatever
+     the month's limit was. A shop that sold every item its rota could hand over cannot turn more customers into more
+     sales, so the promise was 2,113 EGP on a month that then delivered none of it, and the 845 EGP was gone. The forecast
+     now reads the headroom the settle recorded: the items the team could hand over beyond what it sold, priced at the
+     month's own average. No headroom, no offer, and the reason on the screen. */
+  const chain = biz.lastPL?.chain || null;
+  const teamUnits = Number(chain?.serviceUnits) || 0;
+  const soldUnits = Number(chain?.unitsMonth) || 0;
+  const chainLimit = String(chain?.limit || '');
+  const unitPrice = soldUnits > 0 ? (Number(biz.lastPL?.revenue) || 0) / soldUnits : 0;
+  const headroomUnits = teamUnits > 0 ? Math.max(0, teamUnits - soldUnits) : null;
+  const headroomRevenue = headroomUnits == null ? null : Math.round(headroomUnits * unitPrice);
+  const teamBound = headroomUnits != null && headroomUnits <= 0 && (chainLimit === 'service' || chainLimit === 'staff');
   const rows = OPS_MARKETING_CHANNELS.map(ch => {
     const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
     const n = Number(biz.opsMarketing.counts[ch.id] || 0);
     const factor = OPS_MARKETING_DIMINISH[Math.min(n, OPS_MARKETING_DIMINISH.length - 1)];
-    const revenueAdd = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.revFrac * factor));
+    const promised = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.revFrac * factor));
+    const revenueAdd = headroomRevenue == null ? promised : Math.min(promised, Math.max(0, headroomRevenue));
+    const capped = revenueAdd < promised;
     const afford = (Number(S.money?.cash) || 0) >= cost;
     const dimNote = n === 0 ? ''
       /* the label is escaped once, at the point this string is printed: escaping it here too printed "Flyers &amp; local
@@ -1072,10 +1087,13 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
       <div style="display:flex;gap:6px;margin-top:4px;align-items:baseline;flex-wrap:wrap;">
         ${doorFull
           ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The door is already full', biz.premises?.kind === 'home' ? 'A shop at home takes all the trade a house door can. Sign a lease on Places and the spend has somewhere to go.' : 'This shop converts every visitor its street brings. A bigger unit or a busier district is what lifts it.')}`
+          : teamBound
+          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The team is the limit', `Last month the shop sold ${soldUnits.toLocaleString('en-US')} items and the rota could hand over ${teamUnits.toLocaleString('en-US')}. More customers cannot become more sales until someone is hired or a shift is added, so the spend would buy nothing.`)}`
           : afford
           ? `<button class="btn btn-sm" data-action="biz-ops-market" data-biz="${escHtml(biz.id)}" data-channel="${escHtml(ch.id)}">Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} revenue next month</button>`
           : `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} revenue next month</button> ${lockReason('Not enough cash', `Need ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)}`)}`}
         ${dimNote ? `<span class="muted" style="font-size:12px;">${escHtml(dimNote)}</span>` : ''}
+        ${capped && !teamBound ? `<span class="muted" style="font-size:12px;">The team can hand over ${headroomUnits.toLocaleString('en-US')} more items than it sold last month, so this is what the spend can add.</span>` : ''}
       </div>
     </div>`;
   }).join('');

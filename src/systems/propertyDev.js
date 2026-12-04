@@ -792,7 +792,7 @@ export function buildingValuation({ district = null, city = null, sizeSqm = STAN
    buildings in one district share a name. The player can rename it. */
 export const DEVELOPMENT_NAMES = [
   'Nile Gardens', 'Palm Court', 'El Zahraa', 'Sunrise Residence', 'Green Valley',
-  'El Rehab Court', 'Noor Gardens', 'Al Masah', 'El Shorouk', 'Gardenia'
+  'Cedar Court', 'Noor Gardens', 'Al Masah', 'Rose Garden', 'Gardenia'
 ];
 
 function projectName(S, cityName, district, seed) {
@@ -1097,7 +1097,7 @@ export function advancePropertyDevelopment(S) {
         p.companyPaid = Math.round((Number(p.companyPaid) || 0) + drawCash);
         p.materialsPaid = Math.round((Number(p.materialsPaid) || 0) + (run.materials || 0));
         if (finDue > 0) { if (!p.ownerPays) walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financeCash = (p.financeCash || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
-        if (p.ownerPays) recordJournal(S, `${company ? company.name : 'Your company'}: this month's build instalment, ${Math.round(drawCash + finCash).toLocaleString('en-US')}, paid from the company account, not your cash.`, 'career');
+        if (p.ownerPays) recordJournal(S, `${company ? company.name : 'Your company'}: this month's build instalment, ${formatMoney(Math.round(drawCash + finCash), companyBookCurrency(S, company))}, paid from the company account, not your cash.`, 'career');
       } else if (p.ownerPays && run.reason === 'account') {
         /* the account is short for this instalment: the build is suspended, by name, and this instalment is the first missed */
         p.suspended = { since: { year: S.year, month: S.month }, missed: [], accrued: 0, months: 0 };
