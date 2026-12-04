@@ -332,6 +332,22 @@ export const EMPLOYER_FOUNDED = [
   ['Delta Customer Care', 2005], // safe later year
   ['Alsson School', 2008], // safe later year
   ['Shahid Law Firm', 2010], // safe later year
+  // era-c1 0018 banks: each row is the sourced year the named bank (or its merged successor) began; read 4 Dec 2026.
+  ['CIB Egypt', 1975], // real: "founded in 1975 as Chase National Bank", CIB Annual Report 2023 (banktrack.org/download/annual_report_2023_74/240526_cibar2023final.pdf) and CIB Annual Report 2017 milestones 1975 (investinegypt.gov.eg Annual%20Report%202017.pdf)
+  ['CIB (Commercial International Bank)', 1975], // real: same source as CIB Egypt; the board prints this second spelling too
+  ['AAIB (Arab African)', 1964], // real: "established in 1964" by special law, aaib.com/about/history
+  ['Mashreq Bank', 1967], // real: "Since our inception in 1967", mashreq.com/en/uae/about-us/our-company/history/ (founded as Bank of Oman; the old name is not renamed here, no dated source for the rename)
+  ['Mashreq', 1967], // real: same source; the Islamic window (2009) is a separate rule in islamicBankingBasis.js
+  ['Al Rajhi Bank', 1987], // real: formed and licensed as a bank June 1987, alrajhibank.com.sa/ir24/overview/this_is_alrajhi_bank.html (the 1957/1978 entities were exchange and trading houses); same source as islamicBankingBasis.js
+  ['NatWest', 1968], // real: National Westminster Bank formed 1968 by the National Provincial / Westminster merger, natwestgroup.com/heritage/companies/national-westminster-bank-plc.html (two predecessors, so gated, not renamed)
+  ['Standard Chartered', 1969], // real: formed 1969 by the Standard Bank of British South Africa / Chartered Bank merger, theguardian.com/business/2012/aug/07/standard-chartered-short-history (two predecessors, gated)
+  ['DBS Bank', 1968], // real: Development Bank of Singapore set up 1968, dbs.com/dbs-heritage/our-journey.html (registered July 1968, nas.gov.sg archive OD 39/92)
+  ['SEB', 1972], // real: incorporated 1972 by Stockholms Enskilda Bank + Skandinaviska Banken, sebgroup.com/about-us/our-history and fdic.gov SEB resolution plan 2022 (gated)
+  ['Rabobank', 1972], // real: 1 Dec 1972 the two Centrale banks merged and the name Rabobank came in, rabo.elements.memorix.nl/artikelen/hoe-rabobank-aan-haar-naam-kwam (gated)
+  ['CIBC', 1961], // real: formed 1 June 1961 by Canadian Bank of Commerce + Imperial Bank of Canada, cibc.com/en/about-cibc/corporate-profile/history.html (gated)
+  ['JPMorgan Chase', 2000], // real: created 2000 by the merger of J.P. Morgan & Co. and Chase Manhattan (Fed approval 11 Dec 2000, federalreserve.gov/boarddocs/press/bhc/2000/20001211/; en.wikipedia.org/wiki/JPMorgan_Chase) (gated)
+  ['PNC Financial', 1983], // real: PNC formed 1983 by Pittsburgh National + Provident National, pnc.com/en/about-pnc/company-profile/legacy-project/corporate-history.html (gated)
+  ['Brookfield', 1969], // real: Brascan Limited from June 1969 (earlier Brazilian Traction / Brazilian Light and Power, a Brazilian utility), bn.brookfield.com/share-information/brookfield-security-history; shown under its sourced names by employerDisplayName
 ];
 const BY_NAME = new Map(EMPLOYER_FOUNDED);
 export function employerFoundedYear(name) {
@@ -358,5 +374,12 @@ export function employerDisplayName(name, year) {
   if (name === 'Al Rayan Bank' && year < 2015) return 'Islamic Bank of Britain';
   /* The Mena House was run by Oberoi from 1971 until the contract ended on 31 Dec 2012 (cosmopolis.ch/mena-house-hotel). */
   if (name === 'Marriott Mena House Cairo' && year < 2013) return 'Mena House Oberoi';
+  /* era-c1 0018: Citibank was The First National City Bank of New York from 30 Mar 1955, First National City Bank from 19 Jan 1962 and Citibank, N.A. from 1 Mar 1976 (FDIC BankFind history, banks.data.fdic.gov/bankfind-suite/bankfind/details/7213?bankfindLevelThreeView=History). */
+  if (name === 'Citibank' && year < 1962) return 'The First National City Bank of New York';
+  if (name === 'Citibank' && year < 1976) return 'First National City Bank';
+  /* Brookfield: Brascan Limited from Jun 1969, EdperBrascan from Aug 1997, Brascan Corporation from Aug 2000, Brookfield Asset Management from Nov 2005 (bn.brookfield.com/share-information/brookfield-security-history). */
+  if (name === 'Brookfield' && year < 1997) return 'Brascan Limited';
+  if (name === 'Brookfield' && year < 2000) return 'EdperBrascan';
+  if (name === 'Brookfield' && year < 2005) return 'Brascan Corporation';
   return name === 'Meta' && year < 2021 ? 'Facebook (Meta)' : name;
 }
