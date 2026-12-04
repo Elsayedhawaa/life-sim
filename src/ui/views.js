@@ -366,6 +366,8 @@ export const COUNTRY_SCENES = {
   jpn:{since:1990,scene:'japan_neighborhood_ink.jpg'}
 };
 
+/* v223 - older saves hold lines that begin "1998: ..." under a 1998 heading. The row already says the year, so the line does not say it again. Display only. */
+export function ownYearOff(entry){ const t=String(entry?.text??''); const y=entry?.year; return y!=null&&t.startsWith(String(y)+': ')?t.slice(String(y).length+2):t; }
 export function countryLevelNarrative(text,S){
   let out=String(text??'');
   /* ONE OWNER FOR A BUSINESS NAME. A shop called "Second shop Edinburgh" is a name, not a place: its tokens are set aside before the
@@ -962,7 +964,7 @@ function renderChapterShelfHtml(S, chapter) {
           ${shownPages.length ? shownPages.map(e => `
             <div class="shelf-page cat-${esc(e.category || 'life')}">
               <span class="muted mono shelf-page-date">${e.month ? `${esc(MONTH_NAMES[(e.month - 1) % 12].slice(0, 3))} ` : ''}${e.year}</span>
-              <span>${esc(countryLevelNarrative(e.text, S))}</span>
+              <span>${esc(countryLevelNarrative(ownYearOff(e), S))}</span>
             </div>`).join('')
           : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>'}
           ${morePages > 0 ? `<div class="muted shelf-more">… and ${morePages} more page${morePages === 1 ? '' : 's'} in the record below.</div>` : ''}
@@ -1099,7 +1101,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
           ${g.items.map(it => `
             <div class="dj-entry cat-${esc(it.category || 'life')}">
               <span class="dj-date mono">${it.month ? MONTH_NAMES[(it.month - 1) % 12].slice(0, 3) : '·'}</span>
-              <span class="dj-dot" aria-hidden="true"></span>${esc(countryLevelNarrative(it.text,S))}
+              <span class="dj-dot" aria-hidden="true"></span>${esc(countryLevelNarrative(ownYearOff(it),S))}
               <span style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;align-items:center">
                 ${JOURNAL_REACTIONS.map(r => `
                   <button type="button" class="btn btn-sm ${it.reaction === r ? 'btn-navy' : ''}" data-action="journal-react" data-id="${esc(it.id || '')}" data-reaction="${r}">${r}</button>
@@ -1657,7 +1659,7 @@ export function renderLegacyScreenHtml(S) {
           ${closingLines.map(e => `
             <div class="lp-line">
               <span class="muted mono lp-line-date">${e.month ? `${esc(MONTH_NAMES[(e.month - 1) % 12].slice(0, 3))} ` : ''}${e.year}</span>
-              <span>${esc(countryLevelNarrative(e.text, S))}</span>
+              <span>${esc(countryLevelNarrative(ownYearOff(e), S))}</span>
             </div>`).join('')}
         </div>
       ` : ''}
