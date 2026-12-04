@@ -251,7 +251,7 @@ export function renderTurnResultCardHtml(S, uiState) {
     return `<div class="muted">${esc(label)}</div>
       <div class="trc-net mono ${cls}">${esc(txt)}</div>
       ${lines.length ? `<ul class="trc-lines">
-        ${lines.map(l => `<li><span>${esc(l.label)}</span><span class="mono ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, rc))}</span></li>`).join('')}
+        ${lines.map(l => `<li><span>${esc(l.label)}</span><span class="figs ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, rc))}</span></li>`).join('')}
       </ul>` : ''}`;
   };
   const savingsLines = Array.isArray(r.savingsLines) ? r.savingsLines : [];
@@ -265,7 +265,7 @@ export function renderTurnResultCardHtml(S, uiState) {
     marketsInner.push(`<div class="trc-note">Inside this month: no pay came in.</div>`);
   }
   if (S.player.age >= 18) {
-    marketsInner.push(`<div class="trc-note">Cash on hand: <strong class="mono ${r.cashBalance < 0 ? 'text-bad' : ''}">${esc(formatMoney(num(r.cashBalance), rc))}</strong></div>`);
+    marketsInner.push(`<div class="trc-note">Cash on hand: <strong class="figs ${r.cashBalance < 0 ? 'text-bad' : ''}">${esc(formatMoney(num(r.cashBalance), rc))}</strong></div>`);
   }
   const marketsBit = marketsInner.length
     ? `<div class="gz-markets"><div class="gz-box-label">${r.kind === 'month' ? 'Money this month' : r.kind === 'year' ? 'Money this year' : 'Money'}</div>${marketsInner.join('')}</div>`

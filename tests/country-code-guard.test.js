@@ -18,7 +18,7 @@ assert.equal(repaired,2);
 assert.equal(s.career.businesses[0].country,'egy');
 assert.equal(s.legal.passports[0].country,'egy');
 const line=s.journal[0].text;
-assert.match(line,/does not price/);
+assert.match(line,/could not be priced/);
 assert.match(line,/one of your businesses/);
 assert.match(line,/Egypt/);
 assert.doesNotMatch(line,/zzz|qqq/); /* the player is not handed the bad code */
@@ -34,4 +34,18 @@ assert.equal(clean.country,'gbr');
 const dead=createNewLifeState({country:'usa',seed:6});ensureExtendedState(dead);dead.country='zzz';dead.residenceCountry='qqq';
 assert.equal(guardStoredCountries(dead),2);
 assert.equal(dead.country,'egy');
+/* v627 - the sentence names the country the repair actually wrote, and a player whose own country is
+   priced and is not Egypt is told his own country, not Egypt */
+{
+  const g=createNewLifeState({country:'usa',seed:7});ensureExtendedState(g);
+  g.career=g.career||{};g.career.businesses=g.career.businesses||[];
+  g.career.businesses.push({id:'b1',name:'Test Co',country:'zzz',figuresCurrency:'usa'});
+  const n=guardStoredCountries(g);
+  assert(n>=1,'a bad code in a business is repaired');
+  const line=g.journal[0].text;
+  assert.match(line,/could not be priced/);
+  assert.match(line,/United States/);
+  assert.doesNotMatch(line,/Egypt/);
+  assert.equal(g.career.businesses[0].country,'usa');
+}
 console.log('Unpriced country refused by convertCurrency, save boundary repairs it in plain words, clean saves untouched pass');

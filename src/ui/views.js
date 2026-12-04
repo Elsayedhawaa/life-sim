@@ -161,7 +161,7 @@ import {
 import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal } from '../systems/soulEngine.js';
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
-import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
+import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorCandidates } from '../systems/visaMigrationEngine.js';
@@ -2612,15 +2612,32 @@ export function renderSchoolFileHtml(S) {
   const stageLabel = ({ infancy: 'Early years', primary: 'Primary school', middle: 'Middle school',
     high: 'Secondary school', graduated_high: 'Ready for university', university: 'At university',
     completed: 'Studies completed' })[edu.stage] || edu.stage;
-  const tierLabel = t => (t === 'state' ? 'State (free)' : t === 'private' ? 'Private' : t === 'international' ? 'International' : '');
+  /* v716: the label used to read "State (free)" while the state school on file charged a
+     nominal fee, so the same card said free and printed a number. The tier is a tier; the
+     money is stated by the Fees row below, which is the one owner of that figure. */
+  const tierLabel = t => (t === 'state' ? 'State' : t === 'private' ? 'Private' : t === 'international' ? 'International' : '');
   const skill = Math.round(Number(edu.academicSkill) || 0);
   const exam = hasExamResult(S) && Number.isFinite(Number(edu.highSchoolScore))
     ? `${Math.round(Number(edu.highSchoolScore))}/100`
     : 'not taken yet';
   const effort = ({ low: 'Light', normal: 'Normal', high: 'Heavy' })[edu.studyEffort] || edu.studyEffort || 'Normal';
+  /* v716 WHAT THE SCHOOL COSTS, ON THE SCHOOL'S OWN FILE. The fee was only ever shown in
+     the list of schools to choose from; the file that names the school he attends said
+     nothing about money, so a parent reading it could not see what he was paying for. The
+     figure is schoolAnnualFee's own, the same call the yearly charge uses, and it says who
+     pays from the same test that decides the charge, so the page cannot disagree with the
+     ledger. */
+  const attended = edu.schoolId ? (getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId) || null) : null;
+  const annualFee = attended ? schoolAnnualFee(S, attended) : 0;
+  const feeRow = attended
+    ? (annualFee > 0
+      ? `${formatMoney(annualFee, S.country)} a year, ${familyCanAffordSchool(S, annualFee) ? 'your family pays it' : 'you pay it'}`
+      : 'Free')
+    : null;
   const rows = [
     ['Stage', stageLabel],
     ['School', edu.schoolName ? `${edu.schoolName}${edu.schoolTier ? `, ${tierLabel(edu.schoolTier)}` : ''}` : 'Not enrolled'],
+    ...(feeRow ? [['Fees', feeRow]] : []),
     ['Academic skill', `${skill}/100`],
     ['Secondary exam', exam],
     ['Study effort', effort],
@@ -2665,7 +2682,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
   const tansikFootnote = 'Admission scores, course availability, durations and tuition here are simplified. They are not official university requirements or a guide to applying in real life.';
   const banner = renderEditorialBannerHtml(pickDynamicBanner(S, 'education'), 'School & university');
 
-  const tierLabel = t => t === 'state' ? 'State (free)' : t === 'private' ? 'Private' : 'International';
+  const tierLabel = t => t === 'state' ? 'State' : t === 'private' ? 'Private' : 'International'; /* v716: no money claim in the group header; each row prints its own fee */
   const schoolRows = ['state', 'private', 'international'].map(tier => {
     const list = schools.filter(x => x.tier === tier);
     if (!list.length) return '';
@@ -3153,26 +3170,41 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
           const taxNote = slip.taxFree ? `No personal income tax in ${esc(cObj.name)}; salaries are not taxed here.`
             : slip.incomeTax <= 0 ? 'No income tax was due this month.'
             : (() => {
-              /* THE BANDS ADD TO THE BASE, AND THE BASE ADDS TO THE GROSS. The
-                 bands are slices of the taxable base, not of the gross: social
-                 insurance is not taxed, and the personal exemption is not
-                 income. Printing the bands alone left a reader adding them up
-                 and finding the difference missing with no line to account for
-                 it, so the base is named with its two deductions, and the last
-                 slice carries the rounding so the printed slices add to the
-                 printed base exactly. */
+              /* THE BANDS ADD TO THE BASE, AND THE BASE ADDS TO THE GROSS.
+                 v626 — THE BASE IS THE ENGINE'S OWN FIGURE. This block used to rebuild it as gross less social
+                 insurance less the exemption, which is what the 2021+ Egypt path charges on. The generic path, which
+                 every Egyptian year before 2021 and every other country's early years use, charges the bands on the
+                 whole gross; there the rebuilt base came up short, and the code below stretched the last slice to
+                 cover the difference, so the card printed its working and a different answer (1997 Egypt, gross
+                 14,800: the last band printed 8,490 where the engine charged 10,118.50, and the printed rates gave
+                 3,406.65 against the 3,854 the row showed). slip.taxBase is the base the bands were actually applied
+                 to, so it is read, never rebuilt, and no slice is ever moved to fit it. The only rounding left is
+                 display rounding, done largest-remainder so the printed slices still add to the printed base and no
+                 slice moves more than a pound from the band the engine charged. */
               const exempt = Math.max(0, Math.round(Number(slip.exemptMonthly) || 0));
-              const base = Math.round(slip.gross - slip.socialSecurity - exempt);
-              const slices = taxedBands.map(b => ({ rate: b.rate, amount: Math.round(b.taxableMonthly) }));
-              const freeSlice = freeBand ? Math.round(freeBand.taxableMonthly) : 0;
-              const bandText = slices.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.amount, S.country))} a month`).join('; ');
-              if (!(base > 0) || base >= slip.gross) return freeSlice > 0 ? `First ${esc(formatMoney(freeSlice, S.country))} a month tax-free; ${bandText}` : bandText;
-              const printed = freeSlice + slices.reduce((n, b) => n + b.amount, 0);
-              if (slices.length && printed !== base) {
-                slices[slices.length - 1].amount += base - printed;
-                return `Income tax is charged on ${esc(formatMoney(base, S.country))} a month: ${esc(formatMoney(slip.gross, S.country))} gross less ${esc(formatMoney(slip.socialSecurity, S.country))} social insurance${exempt > 0 ? ` less ${esc(formatMoney(exempt, S.country))} exempt` : ''}. Of that, the first ${esc(formatMoney(freeSlice, S.country))} is tax-free; ${slices.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.amount, S.country))} a month`).join('; ')}`;
+              const engineBase = Number(slip.taxBase);
+              const base = Number.isFinite(engineBase) && engineBase > 0 ? Math.round(engineBase) : Math.round(slip.gross - slip.socialSecurity - exempt);
+              const freeExact = freeBand ? (Number(freeBand.taxableMonthly) || 0) : 0;
+              const exactSlices = taxedBands.map(b => ({ rate: b.rate, exact: Number(b.taxableMonthly) || 0 }));
+              let freeSlice = Math.floor(freeExact);
+              const slices = exactSlices.map(b => ({ rate: b.rate, amount: Math.floor(b.exact) }));
+              let short = base - (freeSlice + slices.reduce((n, b) => n + b.amount, 0));
+              const byFrac = exactSlices.map((b, i) => ({ i, frac: b.exact - Math.floor(b.exact) }))
+                .concat([{ i: -1, frac: freeExact - Math.floor(freeExact) }])
+                .sort((a, b) => b.frac - a.frac);
+              for (let k = 0; short > 0 && k < byFrac.length; k++) {
+                if (byFrac[k].i === -1) freeSlice += 1; else slices[byFrac[k].i].amount += 1;
+                short--;
               }
-              return `Income tax is charged on ${esc(formatMoney(base, S.country))} a month: ${esc(formatMoney(slip.gross, S.country))} gross less ${esc(formatMoney(slip.socialSecurity, S.country))} social insurance${exempt > 0 ? ` less ${esc(formatMoney(exempt, S.country))} exempt` : ''}. Of that, the first ${esc(formatMoney(freeSlice, S.country))} is tax-free; ${bandText}`;
+              const bandText = slices.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.amount, S.country))} a month`).join('; ');
+              const freeText = freeSlice > 0 ? `the first ${esc(formatMoney(freeSlice, S.country))} is tax-free; ` : '';
+              /* The deductions clause is printed only when they are what the engine took off; where the base is the
+                 gross, the sentence says so and names no deductions it did not make. */
+              const offBase = base < slip.gross
+                ? `: ${esc(formatMoney(slip.gross, S.country))} gross less ${esc(formatMoney(slip.socialSecurity, S.country))} social insurance${exempt > 0 ? ` less ${esc(formatMoney(exempt, S.country))} exempt` : ''}. Of that, ${freeText}${bandText}`
+                : `. Of that, ${freeText}${bandText}`;
+              if (!(base > 0)) return bandText;
+              return `Income tax is charged on ${esc(formatMoney(base, S.country))} a month${offBase}`;
             })();
           return r('Base pay', esc(formatMoney(slip.baseGross, S.country)), '')
             + (slip.overtimePay > 0 ? r('Overtime pay', '+' + esc(formatMoney(slip.overtimePay, S.country)), '20 extra hours at the overtime rate') : '')

@@ -841,8 +841,9 @@ export function guardStoredCountries(S) {
   if (!Array.isArray(S.journal)) S.journal = [];
   /* The player reads plain words; the dead codes stay in S.countryRepairs for a bug report. */
   const where = [...new Set(repairs.map(r => countryFieldWords(r.path)))].join(' and ');
-  recordJournal(S, `This save named a country the game does not price in ${where}. `
-    + `It has been set to ${getCountry(fallback).name}, so the month can be played at a real exchange rate.`, 'money');
+  const written = getCountry(fallback).name;
+  recordJournal(S, `The country named here could not be priced, so it has been set to ${written} in ${where}. `
+    + `Everything priced there now uses that country's money.`, 'money');
   return repairs.length;
 }
 

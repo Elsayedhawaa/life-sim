@@ -13,6 +13,7 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const { renderPayslipHtml } = await import('../src/ui/views.js');
 const { getCountry } = await import('../src/data/countries.js');
 const { salaryNetFor } = await import('../src/systems/moneyTruth.js');
+const { computeMonthlyNetPay: computeMonthlyNetPayFor } = await import('../src/data/economy.js');
 
 const num = (v) => Number(String(v).replace(/,/g, ''));
 const plain = (html) => String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
@@ -39,8 +40,11 @@ function check(year, gross) {
   /* 1. The printed bands, free slice included, add to the printed base. */
   const slices = num(free) + bands.reduce((n, b) => n + b.amount, 0);
   assert.equal(slices, num(base), `${year}: the bands add to the base they are charged on (${slices} vs ${base})`);
-  /* 2. The base plus both deductions is the printed gross: nothing missing. */
-  assert.equal(num(base) + num(social) + num(exempt), num(printedGross), `${year}: base plus social insurance plus exemption is the gross`);
+  /* 2. The base plus both deductions is the printed gross, to the pound: each figure is rounded for the card, so a
+     pound of rounding between them is display, not a missing line. */
+  assert.ok(Math.abs(num(base) + num(social) + num(exempt) - num(printedGross)) <= 1, `${year}: base plus social insurance plus exemption is the gross (${num(base)}+${num(social)}+${num(exempt)} vs ${printedGross})`);
+  /* 2b. And the base is the engine's own taxBase, not a figure rebuilt from the gross. */
+  assert.ok(Math.abs(num(base) - Math.round(slip.taxBase)) <= 1, `${year}: the printed base is the engine's taxBase (${base} vs ${Math.round(slip.taxBase)})`);
   /* 3. The gross the note names is the gross the payslip paid. */
   assert.equal(num(printedGross), slip.gross, `${year}: the note names the gross actually paid`);
   assert.equal(num(social), slip.socialSecurity, `${year}: and the social insurance actually taken`);
@@ -53,19 +57,20 @@ check(2023, 7650);
 check(2021, 7650);
 check(2024, 7650);
 check(2023, 22000);
-/* A country whose bands are charged on the gross less social insurance, with
-   no exemption ahead of them, names the same base and claims no exemption. */
+/* A country on the generic path charges the bands on the whole gross, so its
+   card names the gross as the base and claims no deduction it did not take. */
 {
   const S = ensureExtendedState(createNewLifeState({ seed: 9, country: 'gbr', birthYear: 1985 }));
   S.year = 2023; S.month = 6; S.career.employed = true;
   S.career.job = { title: 'Analyst', monthlyGross: 3200, weeklyHours: 40, track: 'corporate' };
   const text = plain(renderPayslipHtml(S, S.career.job, getCountry('gbr'), true));
-  const m = text.match(/Income tax is charged on ([\d,]+) GBP a month: ([\d,]+) GBP gross less ([\d,]+) GBP social insurance\. Of that, the first ([\d,]+) GBP is tax-free; (.+?) GBP Social insurance/);
+  const m = text.match(/Income tax is charged on ([\d,]+) GBP a month\. Of that, (?:the first ([\d,]+) GBP is tax-free; )?(.+?) GBP Social insurance/);
   assert.ok(m, 'a UK payslip names its base too');
-  const [, base, gross, social, free, bandText] = m;
+  const [, base, free, bandText] = m;
   const bands = [...bandText.matchAll(/([\d.]+)% on ([\d,]+) GBP a month/g)].map(x => num(x[2]));
-  assert.equal(num(free) + bands.reduce((n, v) => n + v, 0), num(base), 'the UK bands add to the base');
-  assert.equal(num(base) + num(social), num(gross), 'and the base plus social insurance is the gross');
-  assert.ok(!/exempt/.test(text), 'and it claims no exemption it did not take');
+  const ukPay = salaryNetFor(S);
+  assert.ok(Math.abs(num(base) - Math.round(ukPay.taxBase)) <= 1, `the UK base is the engine's taxBase (${base} vs ${ukPay.taxBase})`);
+  assert.equal(num(free || 0) + bands.reduce((n, v) => n + v, 0), num(base), 'the UK bands add to the base');
+  assert.ok(!/gross less/.test(text), 'and it claims no deduction the engine did not make');
 }
 console.log('payslip tax base OK');

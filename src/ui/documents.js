@@ -500,9 +500,9 @@ export function renderMonthlyCashflowSlipHtml(S) {
   // their parents (paid yearly, see settleChildAllowanceYear); the statement
   // now renders for minors too, instead of hiding the money entirely.
   const incomeRows = parts.length > 0
-    ? parts.map(p => `<div class="doc-slip-row"><span>${esc(p.label)}</span><strong class="mono text-good">+${formatMoney(p.amount, S.country)}</strong></div>`).join('')
+    ? parts.map(p => `<div class="doc-slip-row"><span>${esc(p.label)}</span><strong class="figs text-good">+${formatMoney(p.amount, S.country)}</strong></div>`).join('')
     : (sum.income > 0
-      ? `<div class="doc-slip-row"><span>Total income, see your ledger for the breakdown</span><strong class="mono text-good">+${formatMoney(sum.income, S.country)}</strong></div>`
+      ? `<div class="doc-slip-row"><span>Total income, see your ledger for the breakdown</span><strong class="figs text-good">+${formatMoney(sum.income, S.country)}</strong></div>`
       : '');
   /* v422: nothing came in and nothing was charged (a young adult still at home with no pay): say so once instead of three zero lines beside a living-basket figure. Design call mine. */
   const nothingSettled = !isMinor && !(incomeTotal > 0) && !(sum.housing > 0) && !(sum.living > 0) && !(sum.debt > 0) && !(sum.support > 0) && !(sum.businessTax > 0) && !(sum.payrollDeductions > 0) && sum.net === 0 && !(sum.tax > 0);
@@ -526,7 +526,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
       </div>
       ${isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: your parents cover housing, food and school. The money below is your own. Pocket money from your parents, gifts and anything you earned.</div>` : ''}
       ${incomeRows}
-      ${incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${sum.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="mono text-good">+${formatMoney(incomeTotal, S.country)}</strong></div>` : (isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(S.country).currency}</span></div>` : '')}
+      ${incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${sum.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="figs text-good">+${formatMoney(incomeTotal, S.country)}</strong></div>` : (isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(S.country).currency}</span></div>` : '')}
       ${sum.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="figs">${formatMoney(sum.payrollDeductions, S.country)}</span></div>` : ''}
       ${sum.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">−${formatMoney(sum.businessTax, S.country)}</strong></div>` : ''}
       ${sum.tax > 0 && sum.payrollDeductions == null ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate payroll and business breakdown.</div>` : ''}
@@ -597,7 +597,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
       ${remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="figs">${remainder > 0 ? '+' : '−'}${formatMoney(Math.abs(remainder), S.country)}</strong></div>` : ''}
       <div class="doc-slip-total">
         <span>Monthly Net Cashflow</span>
-        <strong class="mono ${netTotal >= 0 ? 'text-good' : 'text-bad'}">${netTotal >= 0 ? '+' : ''}${formatMoney(netTotal, S.country)}</strong>
+        <strong class="figs ${netTotal >= 0 ? 'text-good' : 'text-bad'}">${netTotal >= 0 ? '+' : ''}${formatMoney(netTotal, S.country)}</strong>
       </div>
     </div>
   `;

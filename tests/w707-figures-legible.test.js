@@ -36,12 +36,16 @@ assert.ok(!/class="mono"/.test(html), 'the board still sets a figure in the mono
 assert.ok(!/>1,616/.test(html), 'the misreadable figure must not be produced');
 /* The paper screens carry the same figures: a contract paper quoting shabka grams and mahr
    amounts is where a misread digit costs most. No figure cell there may use the mono face. */
+/* Widened: the class, not one spelling of it. A cell that carries a colour modifier
+   (`class="mono text-good"`) is the same dotted-zero figure and used to pass this check. */
+const MONO_CELL = /class="mono[ "']/;
 const PAPER = ['src/ui/documents.js', 'src/ui/carDocuments.js', 'src/ui/companyConstructionView.js',
   'src/ui/propertyLandlord.js', 'src/ui/careerMarket.js', 'src/systems/businessPremises.js',
-  'src/ui/worldEvents.js', 'src/ui/visualEngine3d.js', 'src/systems/businessLegacy.js'];
+  'src/ui/worldEvents.js', 'src/ui/visualEngine3d.js', 'src/systems/businessLegacy.js',
+  'src/ui/turnResult.js'];
 for (const f of PAPER) {
   const text = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  const bad = text.split('\n').filter(l => /class="mono"/.test(l) && /\$\{/.test(l.slice(l.indexOf('class="mono"'))));
+  const bad = text.split('\n').filter(l => MONO_CELL.test(l) && /\$\{/.test(l.slice(l.search(MONO_CELL))));
   assert.equal(bad.length, 0, f + ' sets a figure in the mono face: ' + (bad[0] || '').trim().slice(0, 80));
 }
 console.log('w707 ok');
