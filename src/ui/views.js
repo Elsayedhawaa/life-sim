@@ -197,7 +197,7 @@ import { homeSaleQuote } from '../systems/propertyLandlord.js';
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
@@ -6398,7 +6398,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
   const q = String(uiState.vacQuery || '').trim().toLowerCase();
   const pilg = ALL_VACATIONS.filter(v => !!v.pilgrimage);
   /* v2.42 — domestic-first ordering: the player's own-country destinations lead the list (stable sort keeps the original order inside each group), so a German life sees German getaways before Egypt's. The raw array is Egypt-first and the slice(0,28) below used to hide every other country's domestic options. */
-  const leisure = ALL_VACATIONS.filter(v => !v.pilgrimage && (!q || `${v.name} ${v.country || ''}`.toLowerCase().includes(q)))
+  const leisure = ALL_VACATIONS.filter(v => !v.pilgrimage && tripOnOffer(S, v) && (!q || `${v.name} ${v.country || ''}`.toLowerCase().includes(q)))
     .map(v => ({ v, home: vacationFor(S, v).country === S.country ? 0 : 1 }))
     .sort((a, b) => a.home - b.home)
     .map(x => x.v);
@@ -6491,7 +6491,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
     ${/* v2.42, the pilgrimage card itself is Muslim-only, like the Zakat card (v2.26); the banner title already was. */ ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? `
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>Official Nusuk Hajj & Umrah Pilgrimages</h2>
+        <h2>${S.year >= NUSUK_YEAR ? 'Official Nusuk Hajj & Umrah Pilgrimages' : 'Hajj & Umrah'}</h2>
         <span class="hud-pill">${S.credentials.hajjCompleted ? '✓ Hajj Completed' : 'Hajj Unfulfilled'} · Umrah: ${S.credentials.umrahCount || 0}</span>
       </div>
       ${pilg.map(v => {
@@ -6506,7 +6506,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
           <div class="item-row" style="flex-wrap:wrap">
             ${destImgHtml(v)}
             <div class="item-row-main" style="flex:1;min-width:180px">
-              <strong>${esc(v.name)}</strong>
+              <strong>${esc(eraTripName(v.name, S.year))}</strong>
               <span>Package: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong></span>
               <span style="display:block">${execution.days} travel days · ${execution.daysLeft} left this month · Total cash ${esc(formatMoney(execution.total,S.country))}</span>
               ${tripLeaveImpact(S,v).unpaidDays?`<span style="display:block;margin-top:6px">${tripLeaveImpact(S,v).unpaidDays} unpaid leave days: ${esc(formatMoney(tripLeaveImpact(S,v).lostPay,S.country))} lost pay in addition to package cost.</span>`:""}
@@ -6514,7 +6514,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
             <div style="display:flex;gap:5px;align-items:flex-start;flex-wrap:wrap;width:100%;justify-content:flex-end">
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
                 <button class="btn btn-primary btn-sm" data-action="take-trip" data-id="${v.id}" ${(afford && !hajjDone) ? '' : 'disabled'}>
-                  ${hajjDone ? '✓ Completed' : 'Book Nusuk'}
+                  ${hajjDone ? '✓ Completed' : (S.year >= NUSUK_YEAR ? 'Book Nusuk' : 'Book the pilgrimage')}
                 </button>
                 ${(!afford && !hajjDone) ? lockReason(execution.reason, 'Advance the month or fund the full cost') : ''}
               </div>
@@ -6528,7 +6528,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Domestic & World Vacations (${leisure.length} Destinations)</h3>
+        <h3>Where to go</h3>
         <span class="muted">Calendar days spent traveling are limited each month</span>
       </div>
       <div class="catalog-filter-bar">
@@ -6545,7 +6545,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
             ${destImgHtml(v)}
             <div class="item-row-main" style="flex:1;min-width:180px">
               <strong>${esc(v.name)} (${v.days_typical || 5} days)</strong>
-              <span>Travel cost: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong> · +12 Happiness, −18 Stress</span>
+              <span>Travel cost: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong></span>
               <span style="display:block">${execution.days} travel days · ${execution.daysLeft} left this month · Total cash ${esc(formatMoney(execution.total,S.country))}</span>
               ${tripLeaveImpact(S,v).unpaidDays?`<span style="display:block;margin-top:6px">${tripLeaveImpact(S,v).unpaidDays} unpaid leave days: ${esc(formatMoney(tripLeaveImpact(S,v).lostPay,S.country))} lost pay in addition to travel cost.</span>`:""}
             </div>

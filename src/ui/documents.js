@@ -265,7 +265,7 @@ export function renderPassportDocumentHtml(S) {
     const hp = w129TakenPilgrimage('hajj');
     stamps.push({
       port: 'JED · KING ABDULAZIZ',
-      kind: 'NUSUK HAJJ MABROOR',
+      kind: 'HAJJ MABROOR',
       year: hp ? (hp.takenYear || null) : null,
       color: '#124529',
       rot: -2

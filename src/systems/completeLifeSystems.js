@@ -1583,7 +1583,7 @@ export function tripExecutionQuote(S,dest){
  const plan=(S.tripPlans||[]).find(p=>p.destId===dest.id&&p.status==='planned');
  const early=plan&&now<plan.departYear*12+plan.departMonth;
  const total=tripCostLocal(S,dest)+tripLeaveImpact(S,dest).lostPay;
- const reason=early?'Planned departure is '+plan.departYear+'/'+plan.departMonth+'.':used+days>calendarDays?'Not enough travel days left this month.':S.money.cash<total?'Need '+formatMoney(total,S.country)+' cash including unpaid leave.':null;
+ const reason=!tripOnOffer(S,dest)?'That trip is not on offer to you.':early?'Planned departure is '+plan.departYear+'/'+plan.departMonth+'.':used+days>calendarDays?'Not enough travel days left this month.':S.money.cash<total?'Need '+formatMoney(total,S.country)+' cash including unpaid leave.':null;
  return{ok:!reason,reason,total,days,daysLeft:Math.max(0,calendarDays-used),at:now};
 }
 
@@ -1610,8 +1610,8 @@ export function planTrip(S, destId) {
       papers.push('No tourist visa needed for your passport on this route.');
     }
   }
-  if (dest.pilgrimage === 'hajj') papers.push('Nusuk Hajj package, booked through the official Nusuk platform.');
-  if (dest.pilgrimage === 'umrah') papers.push('Nusuk Umrah package, booked through the official Nusuk platform.');
+  if (dest.pilgrimage === 'hajj') papers.push(S.year >= NUSUK_YEAR ? 'Nusuk Hajj package, booked through the official Nusuk platform.' : 'Hajj place, arranged through your country\'s Hajj authority and a licensed operator, on paper.');
+  if (dest.pilgrimage === 'umrah') papers.push(S.year >= NUSUK_YEAR ? 'Nusuk Umrah package, booked through the official Nusuk platform.' : 'Umrah package from a licensed operator, on paper.');
   papers.push(`Money: ${formatMoney(cost, S.country)} travel cost, unpaid leave extra${S.money.cash >= cost ? ', you can afford it now.' : `, you still need ${formatMoney(cost - S.money.cash, S.country)}.`}`);
   if (S.career?.employed && S.career?.job) {
     const job = S.career.job;
@@ -1695,7 +1695,7 @@ export function takeVacationOrPilgrimage(S, destId) {
   let totalCostLocal = 0;
   let staffTravelApplied = false;
   if (dest.pilgrimage === 'hajj') {
-    if (S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Nusuk Hajj!' };
+    if (S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj!' };
     if (S.country === 'sau') {
       totalCostLocal = eraLocalCost(dest.domesticSar || 9500, 'sau', S.year);
     } else {
@@ -1753,7 +1753,7 @@ export function takeVacationOrPilgrimage(S, destId) {
       const p = pid && S.people[pid];
       if (p && p.alive) rememberDeed(S, p, 'proud_moment', 'Completed the sacred Hajj pilgrimage.', { affection: 12, respect: 16 });
     }
-    recordJournal(S, `Stood on the plains of Arafat and completed the sacred Hajj pilgrimage via Nusuk (${formatMoney(totalCostLocal, S.country)}), returning home renewed in spirit.`, 'milestone');
+    recordJournal(S, `Stood on the plains of Arafat and completed the sacred Hajj pilgrimage${S.year >= NUSUK_YEAR ? ' via Nusuk' : ''} (${formatMoney(totalCostLocal, S.country)}), returning home renewed in spirit.`, 'milestone');
     return { ok: true, msg: `Hajj Mabroor! Lifelong spiritual milestone fulfilled!${leaveNote}` };
   }
 
@@ -2082,6 +2082,20 @@ export function gigMonthlyPayLocal(S, gig, kind = 'parttime') {
   return Math.round((eraSalary(cObj.annualSalaryTiers2026.entry, S.country, S.year) / 12) * ratio);
 }
 
+/* c35: the Nusuk platform exists from 2023 (era agent, 4 Dec 2026). Before that a Hajj place went through the country's Hajj authority and a licensed operator, on paper. */
+export const NUSUK_YEAR = 2023;
+export function eraTripName(name, year) {
+  if (year >= NUSUK_YEAR) return name;
+  return String(name).replace(' (Nusuk)', '').replace('Official Nusuk Hajj Package', 'Hajj Package');
+}
+/* c35: places that were not holidays yet. AlUla opened to tourists in 2019; Ras El Hekma in 1997 was a remote Matrouh beach, not a resort (era agent). The hide date for Ras El Hekma is a conservative gate, not a sourced opening year. */
+export function tripOnOffer(S, v) {
+  if (/^alula/.test(v.id) && S.year < 2019) return false;
+  if (v.id === 'ras_el_hekma_summer' && S.year < 2000) return false;
+  /* Visiting family is a trip for someone who lives away from them. */
+  if (v.id === 'home' && S.country === S.homeCountry) return false;
+  return true;
+}
 export function gigHoursPerWeek(gig, kind = 'parttime') {
   if (kind === 'cash') return Math.round((GIG_CASH_DAYS_PER_MONTH * 8) / 4.33);
   return Number(gig.hoursPerWeek) || 15;

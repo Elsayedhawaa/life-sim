@@ -96,7 +96,7 @@ const stampsRow = (html) => html.slice(html.indexOf('VISAS &amp; STAMPS:'));
     { id: 't9', destId: 'hajj_nusuk_std', name: 'Official Nusuk Hajj Package — Makkah, Mina & Arafat', country: 'sau', days: 14, status: 'taken', takenYear: 2029, takenMonth: 6, createdYear: 2029 }
   ];
   const row = stampsRow(renderPassportDocumentHtml(s));
-  assert.ok(row.includes('NUSUK HAJJ MABROOR'), 'hajj stamp present');
+  assert.ok(row.includes('HAJJ MABROOR'), 'hajj stamp present');
   assert.ok(row.includes('JED · KING ABDULAZIZ · 2029'), 'hajj year from the taken plan');
   assert.ok(!row.includes('OFFICIAL NUSUK HAJJ PACKAGE'), 'pilgrimage plan not double-stamped as a trip');
 }
