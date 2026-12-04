@@ -26,7 +26,7 @@ const mk = () => {
   assert.match(svg, /<image[^>]+width="32" height="32"/, 'orbit portraits are phone-sized, not 27px on an 840 canvas');
   assert.match(svg, /<image[^>]+width="48" height="48"/, 'the player portrait is phone-sized');
   assert.match(svg, /font-size="9\.2"/, 'name tags are set at a readable size');
-  assert.ok(svg.includes('SANCTUM') && svg.includes('BLOODLINE') && svg.includes('WASTA \&amp; WORLD'), 'all three ring names survive');
+  assert.ok(svg.includes('YOUR HOUSEHOLD') && svg.includes('YOUR FAMILY') && svg.includes('FRIENDS \&amp; WORK'), 'all three ring names survive');
   assert.match(svg, /letter-spacing="0\.5"/, 'the ring names sit in the top legend line');
   assert.ok(svg.includes('Deep Bond (70%+)') && svg.includes('Open Promise'), 'the bond legend keeps both lines');
   /* v455: the tag rect is drawn in the portrait's own group, so its x and y are group-local and the tag

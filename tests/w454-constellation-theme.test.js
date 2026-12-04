@@ -52,7 +52,7 @@ for (const country of ['usa', 'egy', 'deu', 'jpn', 'gbr']) {
   const shape = s => (s.match(/<(circle|ellipse|path|rect|text)\b/g) || []).length;
   assert.equal(shape(dark.svg), shape(light.svg), `${country}: the theme changed the diagram's geometry`);
   /* the ring names the parent asked about are still printed */
-  for (const ring of ['SANCTUM', 'BLOODLINE', 'WASTA &amp; WORLD']) assert.ok(dark.svg.includes(ring), `${country}: ring name ${ring} is missing`);
+  for (const ring of ['YOUR HOUSEHOLD', 'YOUR FAMILY', 'FRIENDS &amp; WORK']) assert.ok(dark.svg.includes(ring), `${country}: ring name ${ring} is missing`);
 }
 assert.ok(checked === 5, `only ${checked} countries checked`);
 console.log(`w454 constellation theme: ok (${checked} countries, light and dark)`);
