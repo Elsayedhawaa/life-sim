@@ -437,23 +437,6 @@ export const FINISHING_TIERS = [
 ];
 PROPERTY_UNITS.push(...LOCAL_PROPERTY_STYLES.map(s=>({...s,countries:[s.country],styleId:s.id})));
 export function getPropertyUnits(country){return PROPERTY_UNITS.filter(u=>!u.countries||u.countries.includes(country));}
-/* c37: what a person in a given year can actually buy. Egypt before law 148 of 2001 has no bank mortgage market, so the bank-mortgage
-   plans do not exist; a home is bought with cash, family money or a builder's instalment plan. Before 2001 only two compounds were
-   open and sold to the public (Katameya Heights, resort open 1997; El Gouna, founded 1989). The other compounds were sites or
-   later launches, and the game has no sourced 1997 price for them, so they are not listed. */
-export const EGY_MORTGAGE_LAW_YEAR = 2001;
-const EGY_OPEN_BEFORE_2001 = ['katameya_heights', 'gouna_enclave'];
-export function paymentPlanOnMarket(plan, country, year) {
-  if (plan && plan.aprModel && country === 'egy' && year < EGY_MORTGAGE_LAW_YEAR) return false;
-  return true;
-}
-export function paymentPlansOnMarket(country, year) { return PAYMENT_PLANS.filter(p => paymentPlanOnMarket(p, country, year)); }
-export function compoundOnMarket(c, country, year) {
-  if (c.launchYear && c.launchYear > year) return false;
-  if (country === 'egy' && year < EGY_MORTGAGE_LAW_YEAR && !EGY_OPEN_BEFORE_2001.includes(c.rawId)) return false;
-  return true;
-}
-export function homeUnitOnMarket(u) { return u.shape !== 'commercial' && !/iVilla|Mountain View/i.test(u.name || ''); }
 
 // GAME DESIGN (mine, unsourced) v2.25: the default tier labels use Egyptian-market
 // finish-grade names ("Mahara" plaster, "Super Lux"), which read wrong for players
