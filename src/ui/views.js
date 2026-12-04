@@ -1835,7 +1835,6 @@ export function renderPortraitWallHtml(S, livingPeople) {
     <div class="card pw-wall">
       <div class="section-head">
         <h3>${icon('people', 18)} People in your life</h3>
-        <span class="muted">${livingPeople.length}</span>
       </div>
       <div class="pw-grid">${frames}</div>
     </div>`;
