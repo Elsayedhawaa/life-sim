@@ -5,6 +5,7 @@ import{initTech}from './techStartup.js';
 import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
+import { varianceFor } from '../data/seasonCalendar.js';
 export { businessValuation } from '../data/businessValuation.js';
 /* ============================================================================
    World Life 2.0 — Business Engine (v2.11 W1: Core, v2.14 §1: no cap)
@@ -1871,19 +1872,27 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      financial sense, clamped as wide as 0.5 to 1.6 - so one month could halve and the next could double on the same shop,
      which is not how a shop trades and makes every month unreadable. The whole swing now stays inside 0.8 to 1.2: a fifth
      either way, which is what a real counter sees between a good month and a bad one. */
+  /* v614 - AND THE SWING COMES OUT OF THE ONE STREAM THE WHOLE WORLD DRAWS FROM. That is deliberate: two identical shops in
+     two lives must not trade identically. The consequence is worth knowing before anyone measures a table: a month's luck
+     depends on how many draws the world made before it, so a shop settled on its own gets a luckier swing than the same
+     shop inside a turn. Measure through the turn (advanceSingleTurn), never by settling a business by itself. */
   const wave = firstSettledMonth ? 1 : clamp(1 + (rand(S) - 0.5) * 2 * (biz.volatility ?? 0.25) + repeatEffect + staffQualityEffect + iqEdge, 0.8, 1.2);
 
   /* v557 - demand first, money second: the marketing and role money of the month is spent on getting people through the
      door, so it goes into the revenue base the chain reads before the items are priced. */
   const boost = opts.demandBoost || null;
+  /* v614 - THE YEAR AND THE SKY ARE THE THIRD THING THAT MOVES THE DOOR, BESIDE THE SWING AND THE MONEY. Both are one
+     multiplier on the people who walk past: the season is certain and named, the weather is rolled from its own deck so it
+     never spends the shop's luck. Nothing is added to takings; the chain turns this into the rows the player already reads. */
+  const variance = varianceFor(S, biz, opts.varianceOff);
   const demandBase = boost
-    ? Math.max(0, biz.monthlyRev * wave * revMult * (Number(boost.mult) || 1) + (Number(boost.add) || 0))
-    : biz.monthlyRev * wave * revMult;
+    ? Math.max(0, biz.monthlyRev * wave * revMult * variance.mult * (Number(boost.mult) || 1) + (Number(boost.add) || 0))
+    : biz.monthlyRev * wave * revMult * variance.mult;
   /* v558 - THE WAVE AND THE MONEY BOTH MOVE THE DOOR, NOT THE TAKINGS LINE. A shop's month swings because the street
      swings (the wave) and because a flyer or a good rota brings more of that street inside (the month's money, as a
      share of the takings it was priced against). Both are a demand multiplier on the chain's conversion, which stops
      at the top of the range a shopfront converts at; the item lines then make the takings. */
-  const demandMult = wave * (boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1);
+  const demandMult = wave * variance.mult * (boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1);
   let revenue = Math.max(0, Math.round(demandBase));
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);
@@ -2067,7 +2076,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
     revenue, rent, wages, other, courier, goods: cat && cat.cogs != null ? cat.cogs : null, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
-    taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
+    taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
+    /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
+    variance: { causes: variance.causes, mult: variance.mult, capped: !!variance.capped }
   };
   if (stockOrder && stockOrder.units > 0) pl.stockOrder = stockOrder;
   if (shelfDraw) pl.shelfDraw = shelfDraw;
