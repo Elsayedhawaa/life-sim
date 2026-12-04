@@ -6,7 +6,7 @@ import { createNewLifeState } from '../src/core/schema.js';
 import { businessesLastMonthNet } from '../src/systems/moneyTruth.js';
 import { computeStakes } from '../src/systems/progressEngine.js';
 import { openBusinesses } from '../src/systems/businessPremises.js';
-import { buildSpouseReactionScene } from '../src/systems/businessFate.js';
+import { buildSpouseReactionScene, buildBankCallScene } from '../src/systems/businessFate.js';
 
 const s = createNewLifeState({ country: 'egy', seed: 7 });
 const mk = (id, name, extra) => ({ id, name, typeId: 'roastery_chain', country: 'egy', figuresCurrency: 'egy', staff: [], history: [], level: 1, capitalInvested: 1000,
@@ -44,4 +44,15 @@ console.log('v224 closed business test: pass');
   const other = buildSpouseReactionScene(s, { ...tech, deathCause: 'sold off after three missed payments' }, spouse);
   assert.match(other.text, /has closed, sold off after three missed payments, and the income/);
   console.log('v224 card wording: pass');
+}
+
+/* the bank-call card about a closed business says "closed" once too */
+{
+  const t2 = { ...tech, debtLocal: 4000, misses: 2 };
+  const bank = buildBankCallScene(s, t2);
+  assert.ok(bank && !/closed,? closed/i.test(bank.text), 'no "closed, closed" in the bank card: ' + (bank && bank.text));
+  assert.match(bank.text, /^Hawaa Tech has closed for want of funding\. It was 12,712 EGP short a month and its reserve held 0 EGP\. Your bank is on the phone/);
+  const bank2 = buildBankCallScene(s, { ...t2, deathCause: 'sold off after three missed payments' });
+  assert.match(bank2.text, /^Hawaa Tech has closed, sold off after three missed payments\. Your bank/);
+  console.log('v224 bank card wording: pass');
 }

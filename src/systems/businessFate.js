@@ -176,11 +176,19 @@ function monthIndex(S) {
    FAILING — F1: the bank calls about the loan (or the unpaid debt).
    ========================================================================== */
 
+/* "<name> has closed" plus its cause. A cause the engine wrote as "closed for want of funding. It was ..." already starts with the
+   word, so it is not said twice; any other cause keeps the comma shape. */
+function closedClause(biz) {
+  const cause = String(biz.deathCause || '');
+  if (!cause) return `${biz.name} has closed`;
+  return /^closed\b/i.test(cause) ? `${biz.name} has closed${cause.replace(/^closed/i, '')}` : `${biz.name} has closed, ${cause}`;
+}
+
 function rawBankCallScene(S, biz) {
   const loan = getBusinessLoan(S, biz);
   const debt = Math.round(Number(biz.debtLocal) || 0);
   const deadNote = biz.dead === true
-    ? `${biz.name} has closed${biz.deathCause ? `, ${biz.deathCause}` : ''}. `
+    ? `${closedClause(biz)}. `
     : '';
   if (loan) {
     const monthly = Math.round(Number(loan.monthlyPayment) || 0);
@@ -281,7 +289,7 @@ function rawSpouseReactionScene(S, biz, spouse) {
     ? ` It lost ${formatMoney(Math.abs(biz.lastPL.net), S.country)} last month alone.`
     : '';
   const deadNote = biz.dead === true
-    ? `${biz.name} has closed${biz.deathCause ? (/^closed\b/i.test(biz.deathCause) ? biz.deathCause.replace(/^closed/i, '') : `, ${biz.deathCause}`) : ''}, and the income it brought in is gone.`
+    ? `${closedClause(biz)}, and the income it brought in is gone.`
     : `${biz.name} has lost money ${Number(biz.monthsLosing) || 0} month${(Number(biz.monthsLosing) || 0) === 1 ? '' : 's'} in a row.${lost}`;
   if (affection >= 55) {
     /* Support: a strong relationship holds — and the spouse helps cut
