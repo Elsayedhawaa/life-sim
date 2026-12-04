@@ -419,19 +419,19 @@ export function checkWorkQuit(S, f) {
   const nowAbs = S.year * 12 + (S.month || 1);
   const from = Math.max(w.hiredAbs ?? nowAbs, (w.vestedThroughAbs ?? ((w.hiredAbs ?? nowAbs) - 1)) + 1);
   const months = Math.max(0, nowAbs - 1 - from + 1);
-  let vested = 0;
+  let vested = 0, vestedWorth = 0;
   if (months > 0 && f.own && !f.inherited && (S.player?.age ?? 0) >= DIALS.sharesGrantAge) {
     const [lo, hi] = DIALS.sharesPctRange;
     const held = f.own.player;
     const want = Math.min(Math.max(0, DIALS.sharesPerChildCapPct - held), Math.round((lo + hash01(S, S.year * 19 + 3) * (hi - lo)) * (months / 12) * 100) / 100);
     const each = Math.min(want, Math.floor(f.own.pool * 100) / 100);
-    if (each > 0) { f.own.pool = r6(f.own.pool - each); f.own.player = r6(f.own.player + each); addGrant(f, S, 'shares', Math.round(companyValue(f) * each / 100), `${each}% of ${f.company.name}, service up to leaving`); vested = each; f.shares = { pct: f.own.player, since: f.shares?.since || S.year }; }
+    if (each > 0) { const worth = Math.round(companyValue(f) * each / 100); f.own.pool = r6(f.own.pool - each); f.own.player = r6(f.own.player + each); addGrant(f, S, 'shares', worth, `${each}% of ${f.company.name}, service up to leaving`); vested = each; vestedWorth = worth; f.shares = { pct: f.own.player, since: f.shares?.since || S.year }; }
     const short = Math.round((want - each) * 100) / 100;
     if (short > 0 && f.fundLocal > 0) { const bonus = Math.min(Math.round(short * companyValue(f) / 100), Math.round(f.fundLocal)); if (bonus > 0) { spend(f, bonus); walletMove(S, bonus, `Cash bonus from ${f.company.name}`, 'family'); addGrant(f, S, 'bonus', bonus, 'the share pool was used up'); } }
   }
   w.vestedThroughAbs = nowAbs - 1;
   w.fullSince = null; w.hiredAbs = null; w.quitYear = S.year; w.askedFull = Math.min(w.askedFull || 0, 1); w.lastAskYear = S.year;
-  recordJournal(S, `You left ${f.company.name}.${vested > 0 ? ` The service you had completed was vested once: ${vested}% of the company.` : ''} Service shares stop from here, and the door stays open: your family may offer a place again.`, 'family');
+  recordJournal(S, `You left ${f.company.name}.${vested > 0 ? ` The service you had completed was vested once: ${vested}% of the company, worth ${formatMoney(vestedWorth, S.country)}.` : ''} Service shares stop from here, and the door stays open: your family may offer a place again.`, 'family');
 }
 const r6 = x => Math.round(x * 1e6) / 1e6;
 export function grantServiceShares(S) {
@@ -483,7 +483,7 @@ export function grantServiceShares(S) {
       if (hr?.vestMonths) f.work.vestedThroughAbs = Math.max(f.work.vestedThroughAbs ?? 0, (S.year - 1) * 12 + 12);
       if (hr?.stintSummer) f.work.stintVestedYear = hr.stintSummer;
       f.workYears = (f.workYears || 0) + 1;
-      if (r.each > 0) { addGrant(f, S, 'shares', Math.round(companyValue(f) * r.each / 100), `${r.each}% of ${f.company.name}`); recordJournal(S, `A year of work earned you ${r.each}% of ${f.company.name}. The family gives service shares to children who work, up to ${DIALS.sharesPerChildCapPct}% each.`, 'family'); granted = f.own.player; }
+      if (r.each > 0) { const worth = Math.round(companyValue(f) * r.each / 100); addGrant(f, S, 'shares', worth, `${r.each}% of ${f.company.name}`); recordJournal(S, `A year of work earned you ${r.each}% of ${f.company.name}, worth ${formatMoney(worth, S.country)}. The family gives service shares to children who work, up to ${DIALS.sharesPerChildCapPct}% each.`, 'family'); granted = f.own.player; }
     }
   }
   /* Cash bonuses for the shortfall: the same rule for every child, from the fund, scaled equally if the fund cannot cover them all. */
@@ -1004,7 +1004,7 @@ export function redistributeDeadStakes(S, f) {
       const each = r6(pct / (1 + living.length));
       f.own.player = r6(f.own.player + each + (pct - each * (1 + living.length)));
       for (const l of living) f.own.siblings[l] = r6(f.own.siblings[l] + each);
-      recordJournal(S, `${S.people[id]?.firstName || 'A sibling'} left no children, so their ${pct}% of ${f.company.name} passed in equal parts to you and the other living owners.`, 'family');
+      recordJournal(S, `${S.people[id]?.firstName || 'A sibling'} left no children, so their ${pct}% of ${f.company.name}, worth ${formatMoney(Math.round(companyValue(f) * pct / 100), S.country)}, passed in equal parts to you and the other living owners.`, 'family');
     }
     moved += pct;
   }
