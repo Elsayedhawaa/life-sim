@@ -871,7 +871,7 @@ function teamHtml(S, biz, pl) {
       ${tile('People', num(staff.length))}
       ${staff.length ? '' : tile(settledPay ? 'Payroll, last month' : 'Payroll a month', money(S, wages, country))}
       ${tile('Manager', mgrWage === null ? '—' : money(S, mgrWage, country))}
-      ${tile('Skill', num(avgSkill))}
+      ${tile('Team skill', num(avgSkill))}
     </div>
     ${isConstructionCompany(biz) && crewRosterHtml(S, biz) ? sectionHead('Crews') + crewRosterHtml(S, biz) : ''}
     ${sectionHead('On the payroll')}
