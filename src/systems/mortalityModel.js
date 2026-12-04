@@ -100,7 +100,15 @@ const SSA_QX_ANCHORS = [
   [20, 0.0009], [25, 0.0010], [30, 0.0012], [35, 0.0016], [40, 0.0022],
   [45, 0.0030], [50, 0.0040], [55, 0.0060], [60, 0.0091], [65, 0.0134],
   [70, 0.0189], [75, 0.0288], [80, 0.0484], [85, 0.0823], [90, 0.144],
-  [95, 0.240], [100, 0.350], [105, 0.450]
+  [95, 0.240], [100, 0.350], [105, 0.460],
+  /* v707 - the table used to stop at 105 and the interpolation returned a
+     flat 0.5 above it, so the annual chance of dying never rose again and a
+     life at 105 kept a ~40% chance of another year, for ever. These three
+     anchors are the same source's older ages (SSA 2023 period life table,
+     sex-averaged qx: 110 0.597, 115 0.762, 119 0.927), and beyond the last
+     anchor the chance is 1: nobody survives 119. No invented number and no
+     game-rule ceiling. */
+  [110, 0.597], [115, 0.762], [119, 0.927]
 ];
 function interpQx(age) {
   if (age <= SSA_QX_ANCHORS[0][0]) return SSA_QX_ANCHORS[0][1];
@@ -112,7 +120,7 @@ function interpQx(age) {
       return Math.exp(Math.log(q0) + t * (Math.log(q1) - Math.log(q0)));
     }
   }
-  return 0.5;
+  return 1;
 }
 /* Country multiplier — research note §4 MODEL PARAMETERS table.
    UK x0.85 (sourced direction, judgment-call size); Egypt 1.6 at 50-60,
@@ -193,7 +201,11 @@ export function baselineAnnualDeathProb(S) {
   const hasT2 = conds.some(c => c.id === 'type2_diabetes');
   const hasComplication = conds.some(c => ['heart_disease', 'heart_attack', 'stroke_recovery', 'ckd'].includes(c.id));
   if (hasT2 && !hasComplication) q *= 1.3;
-  return Math.min(0.6, q);
+  /* v707 - the flat 0.6 cap made old age a plateau: from 105 on, the annual
+     chance never rose, so a life could keep taking a 40% chance of another
+     year for ever. The cap is now 1 (a certainty), and the table above
+     carries the hazard up to the last real age. */
+  return Math.min(1, q);
 }
 
 /* --------------------------------------------------------------------------
