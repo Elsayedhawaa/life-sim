@@ -1035,7 +1035,10 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   let rows = [];
   try { rows = districtDoorTable(S, { typeId, city, country, ticketLocal: ticket }) || []; } catch (e) { rows = []; }
   rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
-  const units = listCommercialPremises(S, city, country, country, bizLike).filter(u => u.kind === 'rented');
+  /* v561 - ONE UNIT, ONE RENT. The card priced the unit at the city's base rent while the premises desk priced the same
+     unit on the street it stands on, so the card said 2,110 and the desk said 3,195 for one unit and the month charged the
+     card's figure. The card prices the unit at the district it is quoting, which is the figure the month will charge. */
+  const units = listCommercialPremises(S, city, country, country, bizLike, district || null).filter(u => u.kind === 'rented');
   const unit = units[0] || null;
   const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
