@@ -6,7 +6,7 @@
    names what would stop the drift. Plain words everywhere, no code.
    ========================================================================== */
 
-import { socialEnergy, driftStatusFor, energyCostFor } from '../systems/socialEnergy.js';
+import { socialEnergy, driftStatusFor, energyCostFor, quietSpan } from '../systems/socialEnergy.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -27,7 +27,11 @@ export function renderSocialEnergyHtml() {
 export function renderDriftWarningHtml(S, p) {
   const d = driftStatusFor(S, p);
   if (!d) return '';
-  const when = d.months >= 12 ? 'over a year' : `${d.months} months`;
+  /* The notice names this same silence with quietSpan ("about 6 years"), so
+     the card reads it with quietSpan too. The old line collapsed every gap
+     past a year into "over a year", which told a six-year silence and a
+     thirteen-month one in the same words. */
+  const when = quietSpan(d.months);
   const text = d.state === 'noticed'
     ? `You have not spoken to ${p.firstName} in ${when}. The friendship is hanging by a thread. Call or visit to save it, or answer the notice on your Timeline.`
     : `Drifting apart, you have not spoken to ${p.firstName} in ${when}. A call or a visit would stop the drift.`;

@@ -318,6 +318,26 @@ function buildDriftNoticeScene(S, p) {
    month's energy is already gone, the choice says so plainly in the
    journal and the friendship stays hanging — the player can still call
    from the person card when next month's energy comes back. */
+/* A visit that ends a silence: the same act, in person, so the words are
+   written for it instead of the phone call's. */
+export function reconnectVisitText(S, p, span) {
+  return [
+    `After ${span} without seeing ${p.fullName}, you went to ${p.city}. It was strange for a moment, then it was the way it used to be. The friendship is alive again.`,
+    `You turned up at ${p.fullName}'s door after ${span} apart. Neither of you said much at first, and then the afternoon was gone. The friendship is alive again.`,
+    `You visited ${p.fullName} after ${span} without a word between you. By the time you left it was easy again. The friendship is alive again.`
+  ][variantIndex(S, p, 3)];
+}
+
+/* One act, one effect. Answering the drift notice, calling the same friend from
+   the person card, and going to see them are one act in three shapes, so
+   whichever door the player came through the deed and the numbers are these.
+   Only the words follow the shape: a call reads as a call, a visit as a visit.
+   Two screens must not price one act differently. */
+export function markReconnected(S, p, span, kind = 'call') {
+  rememberSocialDeed(S, p, 'visited', `You reached out after ${span} apart. The friendship is alive again.`, { affection: 12, trust: 6, resentment: -10 });
+  recordJournal(S, kind === 'visit' ? reconnectVisitText(S, p, span) : reconnectText(S, p, span), 'relationship');
+}
+
 export function reachOutToDriftingFriend(S, p, shownSpan) {
   if (!S || !p || !p.alive) return { ok: false, msg: 'Person unavailable.' };
   const cost = DRIFT_REACH_OUT_COST;
@@ -328,8 +348,7 @@ export function reachOutToDriftingFriend(S, p, shownSpan) {
   }
   spendSocialEnergy(S, cost);
   noteSocialContact(S, p);
-  rememberSocialDeed(S, p, 'visited', `You reached out after ${span} apart. The friendship is alive again.`, { affection: 12, trust: 6, resentment: -10 });
-  recordJournal(S, reconnectText(S, p, span), 'relationship');
+  markReconnected(S, p, span);
   return { ok: true, msg: `You reached out to ${p.firstName}. The friendship is alive again.` };
 }
 

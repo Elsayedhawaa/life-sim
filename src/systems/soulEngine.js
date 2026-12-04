@@ -21,7 +21,7 @@ import { eraSalary, eraLocalCost, convertCurrency, goldPricePerGram } from '../d
    This file charges the energy and stamps the contact; the budget and the
    drift rules live there, so the number on the button and the number
    charged are never two different numbers. */
-import { energyCostFor, checkSocialEnergy, spendSocialEnergy, noteSocialContact, tickFriendshipDrift } from './socialEnergy.js';
+import { energyCostFor, checkSocialEnergy, spendSocialEnergy, noteSocialContact, tickFriendshipDrift, driftGapMonths, quietSpan, markReconnected } from './socialEnergy.js';
 /* v2.15 W5 — memories are capped at 5 per person (oldest small memory
    forgotten, defining memories never dropped); see npcMemory.js. */
 import { pruneMemories } from './npcMemory.js';
@@ -1478,11 +1478,21 @@ export function callPerson(S, personId) {
   const e = checkSocialEnergy(S, callCost);
   if (!e.ok) return e;
   if (oncePerTurn(S, `call_${p.id}`)) return { ok: false, msg: `You already called ${p.firstName} this month.` };
+  /* A call that ends a silence is the same act as answering the drift
+     notice, so it gets the notice's effect and its words: one call, one
+     price, whichever door the player came through. Read the silence before
+     noteSocialContact stamps the contact and resets the clock. */
+  const wasDrifting = !!p.rel && (p.rel.driftState === 'drifting' || p.rel.driftState === 'noticed');
+  const driftSpan = wasDrifting ? quietSpan(driftGapMonths(S, p)) : '';
   spendSocialEnergy(S, callCost);
   noteSocialContact(S, p); /* v2.15 W3 — this is a real contact: it stops any drift. */
-  rememberDeed(S, p, 'called', `A long phone call, just to catch up.`, { affection: 4, trust: 2, resentment: -2 });
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 2);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 1);
+  if (wasDrifting) {
+    markReconnected(S, p, driftSpan);
+    return { ok: true, msg: `You reached out to ${p.firstName}. The friendship is alive again.` };
+  }
+  rememberDeed(S, p, 'called', `A long phone call, just to catch up.`, { affection: 4, trust: 2, resentment: -2 });
   const quote = generateContextualLine(S, p);
   recordJournal(S, `You called ${p.fullName}${p.residenceCountry !== S.country ? ` in ${getCountry(p.residenceCountry).name}` : ''}.${quote ? ' ' + quote : ''}`, 'relationship');
   return { ok: true, msg: quote || `You called ${p.firstName}.` };
@@ -1506,12 +1516,21 @@ export function visitPerson(S, personId) {
     S.cooldowns[`visit_${p.id}`] = S.turn; // don't burn the month's visit on a failed trip
     return { ok: false, msg: `Visiting ${p.firstName} in ${p.city} costs ${formatMoney(trip.cost, S.country)} for the trip. You hold ${formatMoney(S.money.cash, S.country)}.` };
   }
+  /* A visit that ends a silence is the same act as answering the drift notice,
+     in person: same deed, same numbers, visit words. Read the silence before
+     noteSocialContact stamps the contact and resets the clock. */
+  const wasDrifting = !!p.rel && (p.rel.driftState === 'drifting' || p.rel.driftState === 'noticed');
+  const driftSpan = wasDrifting ? quietSpan(driftGapMonths(S, p)) : '';
   spendSocialEnergy(S, visitCost);
   if (trip.cost > 0) walletMove(S, -trip.cost, `Trip to visit ${p.fullName} in ${p.city}`, 'family');
   noteSocialContact(S, p); /* v2.15 W3 — this is a real contact: it stops any drift. */
-  rememberDeed(S, p, 'visited', `Spent real time together in ${p.city}.`, { affection: 9, trust: 5, resentment: -5 });
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 5);
+  if (wasDrifting) {
+    markReconnected(S, p, driftSpan, 'visit');
+    return { ok: true, msg: `You reached out to ${p.firstName}. The friendship is alive again.` };
+  }
+  rememberDeed(S, p, 'visited', `Spent real time together in ${p.city}.`, { affection: 9, trust: 5, resentment: -5 });
   const quote = generateContextualLine(S, p);
   recordJournal(S, `You visited ${p.fullName} in ${p.city}${trip.cost > 0 ? ` (${formatMoney(trip.cost, S.country)} for the trip)` : ''}.${quote ? ' ' + quote : ''}`, 'relationship');
   return { ok: true, msg: quote || `You visited ${p.firstName}.` };
