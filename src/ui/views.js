@@ -2016,7 +2016,7 @@ export function renderFamilyLedgerCardHtml(S) {
   const lv = familyLedgerView(S);
   if (!lv) return '';
   const { f } = lv;
-  const m = (n) => esc(formatMoney(Math.round(n), S.country, true));
+  const m = (n) => esc(formatMoney(Math.round(n), S.country));
   const row = (label, n) => `<tr><td>${label}</td><td class="figs">${m(n)}</td></tr>`;
   const age = S.player.age;
   /* THE STAKE ON THIS CARD IS THE NET-WORTH LINE, not a second valuation: the same 'familyStake' figure the header sums, so the card and the net-worth list cannot drift apart. */
@@ -2033,7 +2033,7 @@ export function renderFamilyLedgerCardHtml(S) {
     ${f.yearState && f.yearState.year === S.year ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">${f.yearState.kind === 'record' ? esc(f.company.name) + ' had a record year: ' + (f.yearState.outcome === 'allowance' ? 'the allowance is higher.' : f.yearState.outcome === 'gift' ? 'a one-time gift was sent.' : 'profit went into family property.') : esc(f.company.name) + ' had a tight year: allowance cut, asks capped at half, planned gifts waiting.'}</div>` : ''}
     ${f.inherited ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your parents' estate has been settled. Family allowance, asks, car and home gifts have ended: what you inherited replaces them. ${f.company && !f.company.sold ? esc(f.company.name) + ' still pays dividends from its own profit to the children who own shares.' : ''}</div>` : ''}
     ${familyNameCreditPoints(S) > 0 ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your family name is known here: lenders read your credit score ${familyNameCreditPoints(S)} points higher and employers add ${familyNameInterviewPoints(S)} to your interview score. It does not help abroad.</div>` : ''}
-    <div class="muted" style="font-size:0.88rem">Your trust fund: ${m(tr.fundedLocal)} still set aside for you. Releases at ${esc(schedule)}.${age < 18 ? ' Allowance: ' + m(lv.allowance) + ' a month.' : ''}</div>
+    ${(Number(tr.fundedLocal) > 0 || Object.values(rel).some(v => !v) || age < 18) ? `<div class="muted" style="font-size:0.88rem">Your trust fund: ${m(tr.fundedLocal)} still set aside for you. Releases at ${esc(schedule)}.${age < 18 ? ' Allowance: ' + m(lv.allowance) + ' a month.' : ''}</div>` : ''}
     ${recent ? `<div style="margin-top:6px"><strong style="font-size:0.85rem">Recent gifts and help</strong>${recent}</div>` : ''}
   </div>`;
 }

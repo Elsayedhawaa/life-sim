@@ -43,9 +43,12 @@ for (const year of [1987, 2026]) {
   const { S, f } = life(year);
   const html = renderFamilyLedgerCardHtml(S);
   assert.ok(html, 'no family card');
+  /* v223 - THE CARD PRINTS FULL FIGURES NOW. The compact expectation ("1.45M EGP") was a test of the old
+     render; the card drops compact so the player reads the exact figure. */
+
   const mine = computeNetWorthLocal(S);
   const held = parentsHoldLocal(S);
-  assert.ok(html.includes(formatMoney(Math.round(mine), S.country, true)), `${year}: the card does not show his own net worth ${mine}`);
+  assert.ok(html.includes(formatMoney(Math.round(mine), S.country)), `${year}: the card does not show his own net worth ${mine}`);
   /* v629 - THE FAMILY LINE IS THE TOTAL, THE PARENTS' LINE IS ITS BREAKDOWN.
      This used to expect the family line to read the fund PLUS the parents' holdings, which double counts:
      familyFortune.js:110 builds netWorthLocal = company + fund + other, and syncParentHoldings fills the parents'
@@ -57,8 +60,8 @@ for (const year of [1987, 2026]) {
      fund. The card's rule is the fund's net worth plus whatever the parents hold BEYOND the recorded fund, which is
      the only part that is not already inside it. The expectation changed; the card did not. */
   const familyLine = Math.round(f.netWorthLocal) + Math.max(0, held - (Number(f.fundLocal) || 0));
-  assert.ok(html.includes(formatMoney(familyLine, S.country, true)), `${year}: the family line is the fund plus what the parents hold beyond it (${familyLine})`);
-  assert.ok(html.includes(formatMoney(held, S.country, true)), `${year}: the card does not show what the parents hold`);
+  assert.ok(html.includes(formatMoney(familyLine, S.country)), `${year}: the family line is the fund plus what the parents hold beyond it (${familyLine})`);
+  assert.ok(html.includes(formatMoney(held, S.country)), `${year}: the card does not show what the parents hold`);
   assert.ok(!/>Family net worth</.test(html), `${year}: the old family line that left the parents out is still there`);
 }
 console.log('v496 family holdings ok');
