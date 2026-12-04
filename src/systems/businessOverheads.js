@@ -112,14 +112,28 @@ export function premisesSize(biz) {
   return { band: 2, area: realArea || 70, hours: 300, name: 'shop', kwh: 0.153 };
 }
 
+/* v607 - ONE FIGURE FOR WHAT THE PLACE TAKES TO KEEP. The month's Repairs and upkeep line and the price of putting the place
+   back into good order are the same money: the bill is a tenth of what the premises cost a month, more as it wears, and a
+   repair is that month's bill for every ten points of condition it puts back. They were priced in two places, so his shop was
+   charged 320 a month of upkeep beside a repair quoted at 28,755, nine months of rent for ten points. One function now, read
+   by the month and by the repair button. */
+export function repairsUpkeepLocal(S, biz) {
+  const country = biz?.country || S.country;
+  const book = biz?.figuresCurrency || country;
+  const cond = Number(biz?.premises?.conditionPct ?? 90);
+  const condMult = cond >= 80 ? 1 : cond >= 60 ? 1.25 : cond >= 40 ? 1.6 : 2;
+  const premisesCost = Math.max(0, Math.round(Number(biz?.premises?.monthlyRentLocal) || 0));
+  /* A shop that owns nothing still repairs something: the floor of the bill is a twelfth of the country's own salary. */
+  const repairBase = Math.max(premisesCost, Math.round(eraSalary(getCountry(country).annualSalaryTiers2026.mid / 12, country, S.year) * 0.12));
+  return Math.round(convertCurrency(repairBase * OVERHEAD.repairsShareOfPremises.rate * condMult, country, book, S.year));
+}
+
 /* One function owns the overhead bill: the settlement and the screen both read it, so they cannot disagree.
    takings and goods are the settled month; marketing is what the player chose to spend. */
 export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 0, spoilage = null } = {}) {
   const rev = Math.max(0, Math.round(Number(takings) || 0));
   const g = Math.max(0, Math.round(Number(goods) || 0));
   const size = premisesSize(biz);
-  const cond = Number(biz?.premises?.conditionPct ?? 90);
-  const condMult = cond >= 80 ? 1 : cond >= 60 ? 1.25 : cond >= 40 ? 1.6 : 2;
   /* The utilities rate is stated in 2026 money and lifted to the year by the same salary index the rest of the
      economy uses, so it does not drift away from what power costs that year. */
   /* v560 - A CONSTANT IS PRICED WHERE IT WAS MEASURED, THEN CONVERTED. Every rate and base below is stated in the money it
@@ -147,10 +161,7 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
   const energy = energyRateLocal(country, S.year);
   const tariffLocal = energy.perKwh;
   const utilities = inBook(size.area * size.hours * (size.kwh ?? OVERHEAD.utilitiesPerSqmHour.rate) * tariffLocal);
-  const premisesCost = Math.max(0, Math.round(Number(biz?.premises?.monthlyRentLocal) || 0));
-  /* A shop that owns nothing still repairs something: the floor of the bill is a twelfth of the country's own salary. */
-  const repairBase = Math.max(premisesCost, Math.round(eraSalary(getCountry(country).annualSalaryTiers2026.mid / 12, country, S.year) * 0.12));
-  const repairs = inBook(repairBase * OVERHEAD.repairsShareOfPremises.rate * condMult);
+  const repairs = repairsUpkeepLocal(S, biz);
   /* the insurance base is 2026 EGP a month: to the year in Egypt, then into this country's money */
   const insurance = inBook(convertCurrency(OVERHEAD.insuranceBase.egp2026 * yearIndex, 'egy', country, S.year) * (OVERHEAD.insuranceByBand[size.band] ?? 1));
   const rows = [
