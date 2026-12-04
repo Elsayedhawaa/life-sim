@@ -688,6 +688,30 @@ const STATUTORY_PUBLIC_MIN_WAGE_ROWS = {
     { year: 2025, month: 7, monthly: 7000 }, /* Ministry of Finance, 31 March 2025: the state's floor rises to 7,000 from July 2025 */
   ],
 };
+/* v670 - THE PENSION MINIMUM IS NOT THE WAGE MINIMUM.
+   The 35 EGP set in 1984 was the MINIMUM WAGE, not a pension floor: it stood unchanged until October 2010
+   (egyptindependent.com, 28 April 2011). Egypt's minimum PENSION in 2010 and before it was 138 EGP a month, said by the
+   head of the National Authority for Social Insurance (maspero.eg, 10 June 2021). The two numbers govern two different
+   payments and are kept in two tables so neither can stand in for the other.
+   Only that one pension figure is sourced. The later pension minima (2014, and Law 148 of 2019 onward) were not sourced,
+   so this table GAPS after 2010 rather than borrowing the wage ladder. A gap is returned as a gap and a screen says so;
+   a pension floored with a wage figure would look authoritative and be wrong. */
+export const PENSION_MINIMUM_ROWS = {
+  egy: [{
+    year: 1975, month: 1, untilYear: 2010, monthly: 138,
+    source: 'National Authority for Social Insurance (maspero.eg, 10 June 2021): the minimum pension in 2010 and before it was 138 EGP'
+  }]
+};
+/* The minimum pension in force, or nothing. Never a wage number, and never a sentence about the data: where the country or
+   the year has no sourced floor the caller simply leaves the line off the card. */
+export function statutoryMinPensionMonthly(countryId, year) {
+  const rows = PENSION_MINIMUM_ROWS[countryId];
+  if (!rows || !rows.length) return { monthly: null };
+  const row = [...rows].reverse().find(r => year >= r.year && year <= (r.untilYear ?? Infinity));
+  if (!row) return { monthly: null };
+  return { monthly: row.monthly, source: row.source };
+}
+
 /* options.month (1-12) makes the effective date month-precise; options.datedOnly
    returns only the last dated legal figure in force (never an indexed value).
    Without datedOnly, periods after the last known row return a GAME-INDEXED

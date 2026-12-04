@@ -359,9 +359,12 @@ export function renderPassportDocumentHtml(S) {
           </div>
 
           <div style="width:100%">
-            <div style="font-family:'JetBrains Mono',monospace;font-size:0.66rem;padding:3px 6px;border-radius:5px;background:rgba(0,0,0,0.24);color:#F8E6B0;margin-bottom:5px">
+            ${/* v670 - NO VISA-FREE COUNTER ON A 1997 BOOKLET. The count comes from a published passport index, and there was no
+                   such index before 2006; printing "52 VISA-FREE" on a 1997 Egyptian passport is a modern number on an old
+                   document. Before 2006 the booklet says only what it was: machine readable, or a paper booklet. */''}
+            ${S.year >= 2006 ? `<div style="font-family:'JetBrains Mono',monospace;font-size:0.66rem;padding:3px 6px;border-radius:5px;background:rgba(0,0,0,0.24);color:#F8E6B0;margin-bottom:5px">
               GLOBAL MOBILITY: <strong>${spec.visaFree}</strong> VISA-FREE
-            </div>
+            </div>` : ''}
             ${isBiometric ? `
               <div style="display:inline-flex;align-items:center;gap:4px;border:1.2px solid #E8C872;padding:1px 7px;border-radius:3px;font-size:0.6rem;font-weight:800;letter-spacing:0.08em">
                 <span>─●─</span><span>BIOMETRIC ICAO</span>

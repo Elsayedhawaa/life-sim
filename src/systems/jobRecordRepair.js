@@ -14,8 +14,10 @@ export function brokenJobRecord(S) {
   const tracks = getMergedCareerTracks(S.year);
   return PLACEHOLDER_EMPLOYER.test(String(j.employer || '')) || (PLACEHOLDER_TITLE.test(String(j.title || '')) && !tracks[j.track]);
 }
-/* Game rule (my own judgment, not sourced data): a few core tracks carry no era date in the catalogue but are plainly modern roles. For THIS list only they are not offered before these years. */
-const MODERN_ONLY_FROM = { data_science: 2010, analytics: 2005, product_design: 2005, product: 2000, cybersecurity: 2000 };
+/* v670 - the catalogue now carries each track's own first year (ERA_TRACK_START in careerEducationEngine), so this list keeps
+   only what the catalogue still has no year for. Data science (2008), cybersecurity (2005) and analytics (1997, as Business
+   Analyst) are decided there, and the era-named tracks are not hidden here for being early. */
+const MODERN_ONLY_FROM = { product: 2000 };
 function candidateTracks(S) {
   const j = S.career.job, tracks = getMergedCareerTracks(S.year), out = [];
   for (const [id, t] of Object.entries(tracks)) {

@@ -162,7 +162,7 @@ import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
-import { permitRenewalQuote, hasValidPassport } from '../systems/visaMigrationEngine.js';
+import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -209,7 +209,6 @@ import {
   surgeryEligibility, fertilityCostLocal, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
   activityCostLocal,
   computeZakatDueLocal,
-  computeChancenkartePoints,
   evaluateGig,
   PET_CATALOG,
   petStats,
@@ -3491,7 +3490,7 @@ function renderEduAndLicensingHtml(S) {
       <div class="card">
         <div class="section-head">
           <h3>Language Certifications (IELTS / Goethe / FSP Medical C1 / TEF)</h3>
-          <span class="muted">Unlocks Chancenkarte points & medical boards</span>
+          <span class="muted">Unlocks consular visa standing &amp; medical boards</span>
         </div>
         ${LANGUAGE_EXAMS.map(ex => {
           const fee = Math.round(convertCurrency(ex.feeUsd, 'usa', S.country, S.year));
@@ -6799,7 +6798,7 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
 }
 
 /* ============================================================================
-   TAB 7: PASSPORT & MIGRATION (Passports | Gulf Kafala & Iqama Mumayaza | Chancenkarte 6-Pt & Global Visas)
+   TAB 7: PASSPORT & MIGRATION (Passports | Gulf Kafala Work Visas | Study & Consular Visas)
    ========================================================================== */
 export function renderWorldTabHtml(S, uiState = {}) {
   /* v411 (mine, disclosed): one passport-validity check for the whole World tab. Every departure
@@ -6813,8 +6812,8 @@ export function renderWorldTabHtml(S, uiState = {}) {
   const sub = isMinorW ? 'passports' : (uiState.worldSub || 'passports');
   const nav = isMinorW ? '' : renderSubtabs('world', [
     { id: 'passports', label: 'Passports & Legal Status' },
-    { id: 'gulf', label: 'Gulf Kafala & Premium Residency' },
-    { id: 'global', label: 'Chancenkarte (6-Pt), Study & Global Visas' }
+    { id: 'gulf', label: 'Gulf Kafala Work Visas' },
+    { id: 'global', label: 'Study & Consular Visas' }
   ], sub);
 
   const passBanner = renderEditorialBannerHtml(pickDynamicBanner(S, 'world', sub), 'Passport & visas');
@@ -6832,13 +6831,13 @@ export function renderWorldTabHtml(S, uiState = {}) {
     ${nav}
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>${icon('passport', 18)} ICAO Doc 9303 Biometric Passports &amp; Border Stamps</h2>
+        <h2>${icon('passport', 18)} ${S.year >= 2008 ? 'ICAO Doc 9303 Biometric Passports &amp; Border Stamps' : 'Passport &amp; Consular Visa Stamps'}</h2>
         ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} valid booklet${validBooklets === 1 ? '' : 's'}</span>`}
       </div>
       <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(getCountry(S.country).name)}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>getCountry(c).name).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${S.legal.residency.expiresMonth||12}/${S.legal.residency.expiresYear}`:''}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
       ${renderPassportDocumentHtml(S)}
       <div style="display:flex;flex-wrap:wrap;gap:8px">
-        ${(S.player?.age ?? 0) < 18 ? '<span class="muted">Your parents handle your passport until you are 18.</span>' : '<button class="btn btn-navy btn-sm" data-action="renew-passport">Renew Biometric Passport</button>'}
+        ${(S.player?.age ?? 0) < 18 ? '<span class="muted">Your parents handle your passport until you are 18.</span>' : '<button class="btn btn-navy btn-sm" data-action="renew-passport">Renew ' + (S.year >= 2008 ? 'Biometric ' : '') + 'Passport</button>'}
         ${S.country !== S.homeCountry ? `<button class="btn btn-sm" data-action="return-home">Repatriate Permanently to ${esc(getCountry(S.homeCountry).name)}</button>` : ''}
       </div>
       ${(!S.legal.citizenships.includes(S.country)) ? `
@@ -6854,13 +6853,19 @@ export function renderWorldTabHtml(S, uiState = {}) {
     ${S.player.age >= 18 ? `
       <div class="card">
         <div class="section-head">
-          <h3>Consular Tourist &amp; Business Visa Desk (Biometric Vetting)</h3>
-          <span class="muted">Evaluates bank solvency, employment/property ties &amp; clean record</span>
+          <h3>Consular Tourist &amp; Business Visa Desk (${S.year >= 2008 ? 'Biometric Vetting' : 'Interview &amp; Visa Sticker'})</h3>
+          <span class="muted">${S.year >= 2008 ? 'Evaluates bank solvency, employment/property ties &amp; clean record' : 'Evaluates the trip, your ties here and a sponsor where the route needs one'}</span>
         </div>
         ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; every desk below is paused until then, including travel on visas already stamped.</p>` : ''}
-        ${CONSULAR_TOURIST_VISAS.map(vs => {
-          const fee = Math.round(convertCurrency(vs.feeUsd, 'usa', S.country, S.year));
-          const reqBank = Math.round(convertCurrency(vs.minBankUsd, 'usa', S.country, S.year));
+        ${consularVisasForYear(S.year).map(vs => {
+          /* v670 - the fee, the validity and the rule code are the year's (see VISA_ERA in visaMigrationEngine): a 1997 US
+             application is $45 and a 1997 UK visit visa is GBP 33. Where a fee is a game figure rather than a published one,
+             the card says so on its face. */
+          const eraV = consularVisaFor(vs, S.year);
+          let fee; try { fee = Math.round(convertCurrency(eraV.feeAmount, eraV.feeCur, S.country, S.year)); } catch (e) { fee = Math.round(convertCurrency(eraV.feeAmount, 'usa', S.country, S.year)); }
+          const tripF = consularTripFunds(S, vs);
+          const sponsorAsk = sponsorLetterAsk(vs);
+          const reqBank = tripF.total;
           const activeFoil = (S.legal.touristVisas || []).find(tv => tv.id === vs.id && tv.expiresYear > S.year);
           const exemptByPass = S.legal.citizenships.some(c => vs.covers.includes(c) || (S.legal.passports||[]).some(p=>p.country===c&&p.expiresYear>S.year&&['uae', 'deu', 'fra', 'ita', 'nld', 'gbr', 'usa', 'can', 'aus', 'jpn', 'sgp'].includes(c)));
           return `
@@ -6868,16 +6873,18 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
             catalog's own. Chips from real state: VISA-FREE (passport exemption), STAMPED (active foil with its expiry), NEED CASH
             (cash under the embassy fee), OPEN. Button labels and the cash lock reason are unchanged. */''}
             ${examCardHtml({
-              title: vs.regionLabel,
-              facts: `${vs.validYears}-Yr Multi-Entry · ${esc(vs.ruleCode)} · job, university or property ties vetted`,
-              figs: [['EMBASSY FEE', esc(formatMoney(fee, S.country))], ['MIN BANK', esc(formatMoney(reqBank, S.country, true))], ['VALIDITY', `${vs.validYears} yr`]],
+              title: eraV.label,
+              facts: `${eraV.validYears}-Yr · ${esc(eraV.ruleCode)} · a return ticket and ${tripF.days} days at the destination's daily rate${sponsorAsk ? ' · needs a sponsor letter' : ''}`,
+              figs: [['EMBASSY FEE', esc(formatMoney(fee, S.country))], ['TRIP FUNDS', esc(formatMoney(reqBank, S.country, true))], ['VALIDITY', `${eraV.validYears} yr`]],
               held: !!(activeFoil || (exemptByPass && passOk)),
               heldText: exemptByPass ? 'VISA-FREE' : 'STAMPED',
               chip: activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : S.money.cash < fee ? ['#8A5A00', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
               btn: `<button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(activeFoil || exemptByPass || !passOk || S.money.cash < fee) ? 'disabled' : ''}>
-                ${exemptByPass ? '✓ Visa-Free Passport' : activeFoil ? `✓ Stamped (→ ${activeFoil.expiresYear})` : 'Submit Biometrics'}
+                ${exemptByPass ? '✓ Visa-Free Passport' : activeFoil ? `✓ Stamped (→ ${activeFoil.expiresYear})` : (S.year >= 2008 ? 'Submit Biometrics' : 'Apply at the consulate')}
               </button>
-              ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}`,
+              ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
+              ${sponsorAsk ? `<div class="muted" style="margin-top:4px">The desk wants ${esc(sponsorAsk)}.</div>` : ''}
+              <div class="muted" style="margin-top:4px">About ${esc(formatMoney(reqBank, S.country))}: a return ticket and ${tripF.days} days at the destination's daily rate.</div>`,
               reqs: []
             })}
           `;
@@ -6920,40 +6927,7 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
       }).join('')}
     </div>
 
-    <div class="card">
-      <div class="section-head">
-        <h3>Self-Sponsored Saudi Iqama Mumayaza & UAE 10-Year Golden Visa (2019+)</h3>
-        <span class="muted">Zero Kafala · Full family & business freedom</span>
-      </div>
-      ${examCardHtml({
-        title: 'Saudi Permanent Premium Residency',
-        facts: 'Lifetime self-sponsored Saudi residency (or buy 4M SAR real estate / earn 35k–80k SAR Special Talent!)',
-        figs: [["COST", "800,000 SAR one-time"]],
-        chip: (S.country !== 'sau' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#8A5A00', 'FROM 2019'],
-        btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="sau" data-tier="permanent" ${(S.year >= 2019 && (S.country === 'sau' || passOk)) ? '' : 'disabled'}>Apply (800k SAR)</button>
-        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
-        reqs: []
-      })}
-      ${examCardHtml({
-        title: 'Saudi Annual Premium Residency',
-        facts: '1-year renewable self-sponsored Iqama Mumayaza',
-        figs: [["COST", "100,000 SAR / year"]],
-        chip: (S.country !== 'sau' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#8A5A00', 'FROM 2019'],
-        btn: `<button class="btn btn-sm" data-action="apply-premium-res" data-dest="sau" data-tier="annual" ${(S.year >= 2019 && (S.country === 'sau' || passOk)) ? '' : 'disabled'}>Apply (100k SAR)</button>
-        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
-        reqs: []
-      })}
-      ${examCardHtml({
-        title: 'UAE 10-Year Investor Golden Visa',
-        facts: 'Self-sponsored 10-year residency (also auto-granted at 30k+ AED/mo salary or 2M AED property!)',
-        figs: [["COST", "2,000,000 AED"], ["VALIDITY", "10 yr"]],
-        chip: (S.country !== 'uae' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#8A5A00', 'FROM 2019'],
-        btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="uae" data-tier="golden" ${(S.year >= 2019 && (S.country === 'uae' || passOk)) ? '' : 'disabled'}>Apply (2M AED)</button>
-        ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
-        reqs: []
-      })}
-    </div>
-  `;
+    `;
 }
 
 function renderStudyAbroadHtml(S,uiState){
@@ -6981,30 +6955,15 @@ function renderStudyAbroadHtml(S,uiState){
 
 function renderGlobalMigrationSubtabHtml(S,uiState={}) {
   if (S.player.age < 18) return `<div class="card"><p class="muted">Study-abroad and skilled visas unlock at age 18.</p></div>`;
-  const ckPts = computeChancenkartePoints(S);
   const globalTargets = ['gbr', 'deu', 'can', 'usa', 'aus', 'nld', 'fra', 'sgp', 'jpn', 'ita'].filter(c => c !== S.country);
 
   return `
-    <div class="card card-elevated">
-      <div class="section-head">
-        <h3>Germany Chancenkarte: Opportunity Card (June 2024+ · 6-Point System)</h3>
-        <span class="hud-pill mono ${ckPts >= 6 ? 'text-good' : ''}">Your Score: ${ckPts} / 6 pts</span>
-      </div>
-      <p class="muted" style="margin-bottom:10px">
-        Points breakdown: Recognized Degree (+4), Shortage STEM/Med (+1), 2–5+ Yrs Exp (+2/+3), Goethe German B2 (+3), IELTS C1 (+1), Age &lt;35 (+2). It allows 12 months in Germany to look for work, with no sponsor needed.
-      </p>
-      <button class="btn btn-primary btn-sm" data-action="apply-chancenkarte" ${(S.year >= 2024 && ckPts >= 6 && S.country !== 'deu') ? '' : 'disabled'}>
-        ${S.year < 2024 ? 'Launches in 2024' : ckPts < 6 ? `Need ${6 - ckPts} more point${6 - ckPts === 1 ? '' : 's'}` : 'Apply for German Chancenkarte →'}
-      </button>
-      ${S.country === 'deu' ? lockReason('You already live in Germany', 'No Opportunity Card needed') : ''}
-    </div>
-
     ${renderStudyAbroadHtml(S,uiState)}
 
     <div class="card">
       <div class="section-head">
         <h3>${icon('world', 18)} Direct Skilled Worker Sponsorship (${globalTargets.length} Hubs)</h3>
-        <span class="muted">Enforces UK £41,700 rule (w/ &lt;26 &amp; NHS discount) &amp; medical boards</span>
+        <span class="muted">Enforces the destination's own sponsorship, salary floor and medical boards</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px">
         ${globalTargets.map(cid => {

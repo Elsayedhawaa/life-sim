@@ -24,8 +24,12 @@ for (const y of [1960, 1978, 1989, 1990, 1995, 1999, 2005, 2007, 2008, 2009, 201
   }
 }
 /* nothing is removed by the rename: the track set is the same one the year already had */
-for (const id of ['software', 'tech', 'analytics', 'data_science', 'cybersecurity', 'product_design', 'product']) {
-  for (const y of [1978, 1995, 2005, 2026]) assert.ok(getMergedCareerTracks(y)[id], `${id} still a track in ${y}`);
+/* The rename never removes a track. Each one is checked in the years it legitimately exists: v670 gives data science 2008 and
+   cybersecurity 2005, so the rename rule is proved from their first year on rather than from 1978, and the two rules do not
+   conflict. */
+const EXISTS_FROM = { software: 1900, tech: 1900, analytics: 1900, product_design: 1900, product: 1900, cybersecurity: 2005, data_science: 2008 };
+for (const [id, from] of Object.entries(EXISTS_FROM)) {
+  for (const y of [1978, 1995, 2005, 2008, 2026]) if (y >= from) assert.ok(getMergedCareerTracks(y)[id], `${id} still a track in ${y}`);
 }
 /* modern wording is intact in 2026 */
 const t26 = getMergedCareerTracks(2026);
@@ -34,18 +38,18 @@ assert.equal(t26.cybersecurity.rungs[0].title, 'SOC Analyst');
 assert.equal(t26.product_design.rungs[0].title, 'Junior UX Designer');
 assert.equal(t26.product.rungs[1].title, 'Product Manager');
 /* the rungs map one to one: pay multipliers and experience gates are unchanged across the rename */
-for (const id of ['data_science', 'cybersecurity', 'product_design', 'product', 'software', 'tech', 'analytics']) {
-  const a = getMergedCareerTracks(1978)[id], b = getMergedCareerTracks(2026)[id];
-  assert.deepEqual(a.rungs.map(r => [r.minExp, r.mult]), b.rungs.map(r => [r.minExp, r.mult]), `${id} pay and experience gates unchanged`);
+for (const [id, from] of Object.entries(EXISTS_FROM)) {
+  const y = Math.max(from, 1978);
+  const a = getMergedCareerTracks(y)[id], b = getMergedCareerTracks(2026)[id];
+  assert.deepEqual(a.rungs.map(r => [r.minExp, r.mult]), b.rungs.map(r => [r.minExp, r.mult]), `${id} pay and experience gates unchanged from ${y}`);
 }
 /* v625: the era title also carries the era occupation's pay, for the tracks whose modern job did not exist yet (ERA_TRACK_PAY).
    The rung multipliers above are untouched, so the whole ladder moves with the entry rung. Every other track keeps one
    multiplier in every year. */
-assert.equal(getMergedCareerTracks(1978).data_science.payMult, 1.20);
+assert.equal(getMergedCareerTracks(2008).data_science.payMult, 1.20);
 assert.equal(getMergedCareerTracks(2009).data_science.payMult, 1.20);
 assert.equal(getMergedCareerTracks(2010).data_science.payMult, getMergedCareerTracks(2026).data_science.payMult);
-assert.equal(getMergedCareerTracks(1999).cybersecurity.payMult, 1.30);
-assert.equal(getMergedCareerTracks(2000).cybersecurity.payMult, getMergedCareerTracks(2026).cybersecurity.payMult);
+assert.equal(getMergedCareerTracks(2005).cybersecurity.payMult, getMergedCareerTracks(2026).cybersecurity.payMult);
 assert.equal(getMergedCareerTracks(1999).web_development.payMult, 1.35);
 assert.equal(getMergedCareerTracks(2000).web_development.payMult, getMergedCareerTracks(2026).web_development.payMult);
 for (const id of ['product_design', 'product', 'software', 'analytics', 'tech']) assert.equal(getMergedCareerTracks(1978)[id].payMult, getMergedCareerTracks(2026)[id].payMult, id + ' keeps one multiplier in every year');
@@ -57,9 +61,13 @@ const lab = (id, y) => getMergedCareerTracks(y)[id].label;
 assert.equal(lab('software', 1989), 'Systems Programming'); assert.equal(lab('software', 1990), 'Software Engineering');
 assert.equal(lab('software', 2007), 'Software Engineering'); assert.equal(lab('software', 2008), 'Software Engineering'); assert.equal(lab('software', 2009), 'Software & Cloud Engineering');
 assert.equal(lab('tech', 1989), 'Computer Programming'); assert.equal(lab('tech', 1990), 'Software / Tech');
-assert.equal(lab('analytics', 1989), 'Statistics & Management Reporting'); assert.equal(lab('analytics', 1990), 'Data Analytics / Business Intelligence');
+assert.equal(lab('analytics', 1989), 'Statistics & Management Reporting'); assert.equal(lab('analytics', 1990), 'Business Analyst');
+assert.equal(lab('analytics', 2010), 'Data Analytics / Business Intelligence');
 assert.equal(lab('data_science', 2009), 'Statistics & Applied Mathematics'); assert.equal(lab('data_science', 2010), 'Data Science / ML');
-assert.equal(lab('cybersecurity', 1999), 'Computer Security'); assert.equal(lab('cybersecurity', 2000), 'Cybersecurity');
+/* cybersecurity starts in 2005 as its own name: v670 does not print a 1997 job called Computer Security, so the 2000 flip it
+   used to pin now happens where the track begins */
+assert.ok(!getMergedCareerTracks(1999).cybersecurity);
+assert.equal(lab('cybersecurity', 2005), 'Cybersecurity');
 assert.equal(lab('product_design', 1999), 'Industrial & Product Design'); assert.equal(lab('product_design', 2000), 'Product Design (UX)');
 assert.equal(lab('product', 1999), 'Product & Brand Management'); assert.equal(lab('product', 2000), 'Product Management');
 assert.equal(lab('sovereign_pe', 1978), 'Merchant & Investment Banking'); assert.equal(lab('sovereign_pe', 1995), 'Merchant & Investment Banking'); assert.equal(lab('sovereign_pe', 2004), 'Merchant & Investment Banking'); assert.equal(lab('sovereign_pe', 2005), 'Sovereign Wealth & Private Equity');
@@ -70,15 +78,17 @@ assert.equal(firstYear('cloud_devops_engineer'), 2009); assert.equal(firstYear('
 {
   const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
   const { restorePromotionInterviewScene } = await import('../src/systems/careerActions.js');
-  const mkS = (pend) => { const S = createNewLifeState({ seed: 4, country: 'usa', birthYear: 1950, gender: 'm' }); ensureExtendedState(S); S.year = 1978; S.player.age = 28; S.career.employed = true; S.career.job = { track: 'data_science', level: 0, title: 'Junior Statistician', employer: 'X' }; S.career.jobActions = S.career.jobActions || {}; return [S, pend]; };
-  for (const pend of [{ rungTitle: 'Data Scientist', stage: 'interview', appliedYear: 1978 }, { rungTitle: 'Statistician', rungLevel: 1, stage: 'interview', appliedYear: 1978 }]) {
+  /* data science is a 2008 track, so the saved interview lives in 2009: the era title there is Statistics & Applied Mathematics
+     and the modern rung the player applied for has not arrived yet, which is the case this pins */
+  const mkS = (pend) => { const S = createNewLifeState({ seed: 4, country: 'usa', birthYear: 1950, gender: 'm' }); ensureExtendedState(S); S.year = 2009; S.player.age = 28; S.career.employed = true; S.career.job = { track: 'data_science', level: 0, title: 'Junior Statistician', employer: 'X' }; S.career.jobActions = S.career.jobActions || {}; return [S, pend]; };
+  for (const pend of [{ rungTitle: 'Data Scientist', stage: 'interview', appliedYear: 2009 }, { rungTitle: 'Statistician', rungLevel: 1, stage: 'interview', appliedYear: 2009 }]) {
     const [S] = mkS(pend); const { ensureJobActionState } = await import('../src/systems/careerActions.js');
     const st = ensureJobActionState(S); st.promotion = { ...pend };
     const scene = restorePromotionInterviewScene(S, { key: 'promotion_interview' });
     assert.ok(scene, 'interview restored: ' + JSON.stringify(pend)); assert.ok(S.career.jobActions?.promotion || st.promotion, 'flag kept');
   }
   const [S2] = mkS(); const { ensureJobActionState: e2 } = await import('../src/systems/careerActions.js'); const st2 = e2(S2);
-  st2.promotion = { rungTitle: 'Statistician', rungLevel: 3, stage: 'interview', appliedYear: 1978 };
+  st2.promotion = { rungTitle: 'Statistician', rungLevel: 3, stage: 'interview', appliedYear: 2009 };
   assert.equal(restorePromotionInterviewScene(S2, { key: 'promotion_interview' }), null, 'a different rung level still clears');
 }
 console.log('w435 ok - tracks per year', JSON.stringify(counts));

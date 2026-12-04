@@ -1,3 +1,4 @@
+import { statutoryMinPensionMonthly } from '../data/economy.js';
 /* Source-calibrated simplified game model, not an SSA benefit calculation.
    SSA: earliest62,40credits;2026maximum examples2969at62/4152FRA/5181at70.
    https://www.ssa.gov/faqs/en/questions/KA-01897.html
@@ -52,7 +53,7 @@ export function settleUSRetirement(S){
 }
 
 export function retirementIncomePreview(S){
- if((S.career.retirementCountry||S.country)!=='usa'){const p=S.career.market?.pension?.paidOut;const remaining=p?.remaining??Math.max(0,(p?.pot||0)-Math.max(0,(S.year-(p?.year||S.year))*12+S.month-(p?.month||S.month))*(p?.monthlyTopUp||0));const draw=p?Math.min(remaining,p.monthlyTopUp||0):0;const state=S.career.statePensionMonthly??Math.max(0,(S.career.monthlyPension||0)-(p?.monthlyTopUp||0));return{monthly:state+draw,state,private:draw};}
+ if((S.career.retirementCountry||S.country)!=='usa'){const p=S.career.market?.pension?.paidOut;const floor=statutoryMinPensionMonthly(S.career.retirementCountry||S.country,S.year);const remaining=p?.remaining??Math.max(0,(p?.pot||0)-Math.max(0,(S.year-(p?.year||S.year))*12+S.month-(p?.month||S.month))*(p?.monthlyTopUp||0));const draw=p?Math.min(remaining,p.monthlyTopUp||0):0;const state=S.career.statePensionMonthly??Math.max(0,(S.career.monthlyPension||0)-(p?.monthlyTopUp||0));return{monthly:state+draw,state,private:draw,pensionFloor:floor};}
  const state=usStatePension(S).monthly,paid=S.career.market?.pension?.paidOut;let draw=0;
  if(paid){const elapsed=Math.max(0,(S.year-paid.year)*12+(S.month-paid.month));const remaining=paid.remaining??Math.max(0,(paid.pot||0)-elapsed*(paid.monthlyTopUp||0));draw=Math.min(remaining,paid.monthlyTopUp||0);}
  return{monthly:state+draw,state,private:draw};

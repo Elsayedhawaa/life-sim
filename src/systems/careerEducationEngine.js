@@ -25,7 +25,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge } from '../data/economy.js';
+import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
 import {
   MAJORS,
   CAREER_TRACKS,
@@ -1157,9 +1157,15 @@ export function evaluateConscriptionCheck(S) {
 const ERA_TRACK_TITLES = {
   software: [{ before: 1990, label: 'Systems Programming', rungs: ['Trainee Systems Programmer', 'Systems Programmer', 'Senior Systems Programmer', 'Systems Software Manager', 'Director of Computing Services'] }, { before: 2009, label: 'Software Engineering' }],
   tech: [{ before: 1990, label: 'Computer Programming', rungs: ['Junior Programmer', 'Programmer', 'Senior Programmer', 'Programming Manager', 'Director of Data Processing'] }],
-  analytics: [{ before: 1990, label: 'Statistics & Management Reporting', rungs: ['Statistical Clerk', 'Statistician', 'Senior Statistician', 'Reporting Manager', 'Director of Management Information'] }],
+  analytics: [{ before: 1990, label: 'Statistics & Management Reporting', rungs: ['Statistical Clerk', 'Statistician', 'Senior Statistician', 'Reporting Manager', 'Director of Management Information'] }, { before: 2010, label: 'Business Analyst', rungs: ['Junior Business Analyst', 'Business Analyst', 'Senior Business Analyst', 'Business Analysis Manager', 'Head of Business Analysis'] }],
   data_science: [{ before: 2010, label: 'Statistics & Applied Mathematics', rungs: ['Junior Statistician', 'Statistician', 'Senior Statistician', 'Principal Statistician', 'Chief Statistician'] }],
   cybersecurity: [{ before: 2000, label: 'Computer Security', rungs: ['Computer Security Operator', 'Security Analyst', 'Systems Security Engineer', 'Security Architect', 'Information Security Manager'] }],
+  /* v670 - THE ERA'S OWN WORD. The work existed in 1997 under another name, so the board prints that name until the modern
+     one arrives, and never two names for the same job in the same year. Web development in 1997 is a webmaster's job. */
+  web_development: [{ before: 2005, label: 'Webmaster', rungs: ['Webmaster', 'Senior Webmaster', 'Web Manager', 'Head of New Media', 'Director of New Media'] }],
+  /* Solar installation is real work in 1997: Egypt's state renewables body dates from 1986 and PV was used on remote
+     electrification through the 1990s, even if the trade was thin. The modern name starts at its own year. */
+  renewable_energy: [{ before: 2010, label: 'Solar Installer', rungs: ['Solar Installer', 'Senior Solar Installer', 'Solar Site Supervisor', 'Solar Projects Manager', 'Head of Solar Projects'] }],
   product_design: [{ before: 2000, label: 'Industrial & Product Design', rungs: ['Junior Industrial Designer', 'Industrial Designer', 'Senior Industrial Designer', 'Design Director', 'VP of Design'] }],
   cybersecurity_analyst: [{ before: 2000, label: 'Information Security', rungs: ['Security Analyst', 'Information Security Engineer', 'Security Architect', 'Information Security Manager', 'Chief Information Security Officer'] }],
   sovereign_pe: [{ before: 2005, label: 'Merchant & Investment Banking', rungs: ['Junior Merchant Banking Associate', 'Merchant Banking Lead', 'Principal Merchant Banker', 'Director of Merchant Banking'] }],
@@ -1168,7 +1174,30 @@ const ERA_TRACK_TITLES = {
   product: [{ before: 2000, label: 'Product & Brand Management', rungs: ['Assistant Brand Manager', 'Brand Manager', 'Senior Brand Manager', 'Product Group Director', 'VP of Product Marketing'] }]
 };
 /* v420 DESIGN CALL (tuning): first year a V1 emerging track exists as a job, where the data's own availableFrom is too early. Cloud/DevOps follows AWS 2006 and the DevOps term 2009. (Mobile apps 2008 and digital content 2005 already come from the track data's own availableFrom; w435 pins both.) */
-const ERA_TRACK_START = { cloud_devops_engineer: 2009 };
+/* v670 - WHEN A TRACK FIRST EXISTS. A gated track is ABSENT before its year, not greyed out and not shown as "not yet
+   available": a 1997 board does not know the future. Each year below is either sourced or a documented estimate.
+     mobile_app_development 2008 - the App Store opened in July 2008 and created the job (apple.com newsroom, 2018).
+     telecom_5g 2019 - first commercial 5G, South Korea, April 2019 (World Bank, Entering the 5G Era: Lessons from Korea).
+     cybersecurity, cybersecurity_analyst 2005 - the modern security title. The work is older and lives on the systems
+       administrator track under its own 1997 name; the board does not print a 1997 job called Computer Security Operator.
+     data_science 2008 - the title is attributed to Patil and Hammerbacher that year (estimate; the coinage is well attested).
+     cloud_devops_engineer 2009 - Debois and the first DevOpsDays (estimate).
+     social_media_management 2007 (estimate).
+     ai_ml 2010, ai_automation 2015 (estimates).
+     digital_content_creator keeps the catalogue's own 2005 (its availableFrom), which w435 pins.
+     last_mile_delivery_ops 2014, ev_technician 2012, automotive_ev 2010, fintech_product 2012, ecommerce_growth 2012,
+       ecommerce_operations 1998 (estimate).
+     biotech_genomics is NOT gated: the work existed in 1997 (mRNA research and genomics R&D were real Cairene laboratory
+       jobs then), so the board prints its own name and the gate would delete a track the year really had.
+     bpo 2003 - call centres exist in the world by 1990, but Egypt's BPO industry is a 2000s industry, and a 1997 Cairene
+       could not get that job here. Gated globally at 2003 so no country prints it early. */
+const ERA_TRACK_START = {
+  cloud_devops_engineer: 2009, mobile_app_development: 2008, telecom_5g: 2019,
+  cybersecurity: 2005, cybersecurity_analyst: 2005, data_science: 2008, social_media_management: 2007,
+  ai_ml: 2010, ai_automation: 2015, last_mile_delivery_ops: 2014,
+  ev_technician: 2012, automotive_ev: 2010, fintech_product: 2012, ecommerce_growth: 2012,
+  ecommerce_operations: 1998, bpo: 2003
+};
 /* v625 ERA PAY (design calls, mine, disclosed): the era title above changes the job's name but the listing kept pricing it as
    the modern occupation. In 1997 Cairo that put a junior statistician (1,106 EGP) above a junior software engineer (728), a
    computer security operator on the same figure, and a repair technician on 983 - a technician above a graduate engineer.
@@ -1262,6 +1291,11 @@ export function getMergedCareerTracks(year = 2026) {
     if (!tr) continue;
     const v = ERA_TRACK_PAY[id].find(e => year < e.before);
     if (v) map[id] = { ...tr, payMult: v.payMult };
+  }
+  /* v670 - THE GATE APPLIES TO THE WHOLE BOARD, not only to the deep tracks: a core or extra track that arrives later is
+     absent before its year, so no screen can print a 1997 5G engineer or a 1997 BPO agent. */
+  for (const [id, startYear] of Object.entries(ERA_TRACK_START)) {
+    if (year < Number(startYear)) delete map[id];
   }
   return map;
 }
@@ -1806,9 +1840,13 @@ export function projectedPension(S) {
   const lastGross = S.career.job?.monthlyGross || eraSalary(getCountry(S.country).annualSalaryTiers2026.entry / 12, S.country, S.year);
   const expFactor = Math.min(0.68, 0.22 + (S.career.yearsExperience || 0) * 0.015);
   const citizen = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
-  const statePension=S.country==='usa'?usStatePension(S).monthly:citizen&&(S.career.yearsExperience||0)>0?Math.round(lastGross*expFactor):0;
+  let statePension=S.country==='usa'?usStatePension(S).monthly:citizen&&(S.career.yearsExperience||0)>0?Math.round(lastGross*expFactor):0;
+  /* v670 - the state's own pension floor, from the pension table and never from the wage ladder (see PENSION_MINIMUM_ROWS).
+     Where the year has no sourced floor, the computed figure stands alone and the gap is returned so a screen can say so. */
+  const pensionFloor = statutoryMinPensionMonthly(S.country, S.year);
+  if (statePension > 0 && pensionFloor.monthly != null) statePension = Math.max(statePension, pensionFloor.monthly);
   const potTopUp=S.career.market?.pension?.paidOut?.monthlyTopUp||0;
-  return { monthly: statePension+potTopUp, citizen, expFactor };
+  return { monthly: statePension+potTopUp, citizen, expFactor, pensionFloor };
 }
 
 /* Simplified shared game accrual, not a country-specific legal entitlement. */

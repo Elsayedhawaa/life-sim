@@ -1228,6 +1228,77 @@ export const CONSULAR_TOURIST_VISAS = [
   { id: 'jpn_evisa',  regionLabel: 'Japan Tourist eVisa',covers: ['jpn'],                     feeUsd: 45,  validYears: 1, minBankUsd: 2400, ruleCode: 'MOFA Criteria' }
 ];
 
+/* v670 - THE FEE, THE VALIDITY AND THE RULE ARE THE YEAR'S, NOT 2026's.
+   Sourced: a US nonimmigrant visa application cost $45 until 1 June 2002 (US State Department, Revision of the Schedule of
+   Fees for Consular Services, 17 May 2002: the fee "will increase to $65 (from $45)"). A UK standard visit visa cost GBP 33,
+   unchanged from 1997 until 1 July 2002 (Hansard, HL, 2 July 2002: "Standard visit visa: up 9 per cent from GBP 33 to
+   GBP 36", and "the first fee increase for visitor's visas since 1995").
+   Not sourced, and marked so on the card: the Schengen fee (the 1995 harmonisation declaration exists but its amount was not
+   read), the Canadian fee, and the Japanese paper-visa fee. They are game figures, and the card says so rather than
+   presenting them as published.
+   Validity is the year's too: a 1997 UK visit visa was six months, not the modern two years; a US B1/B2 issued to an
+   Egyptian applicant in 1997 ran two years, not ten; Schengen ran one. Japan's tourist eVisa is a 2023 product, so before
+   it the same desk issues a paper visa with the same vetting. */
+const VISA_ERA = {
+  schengen_c: { fee: { before: 2001, cur: 'usa', amount: 40, game: true }, validYears: { before: 2001, value: 1 }, rule: { before: 2001, code: 'Schengen Convention Art. 5' }, label: { before: 2001, value: 'Schengen Short-Stay Visa' } },
+  us_b1b2:    { fee: { before: 2002, cur: 'usa', amount: 45 }, validYears: { before: 2003, value: 2 }, label: { before: 2003, value: 'USA B1/B2 Visitor Visa' } },
+  uk_visitor: { fee: { before: 2002, cur: 'gbr', amount: 33 }, validYears: { before: 2002, value: 1 }, rule: { before: 2002, code: 'HC 395 para 41' }, label: { before: 2002, value: 'UK Visitor Visa' } },
+  can_trv:    { fee: { before: 2002, cur: 'can', amount: 75, game: true }, validYears: { before: 2002, value: 1 }, label: { before: 2002, value: 'Canada Visitor Visa' } },
+  jpn_evisa:  { fee: { before: 2001, cur: 'usa', amount: 30, game: true }, validYears: { before: 2001, value: 1 }, label: { before: 2023, value: 'Japan Tourist Visa (paper)' } }
+};
+function eraPick(entry, key, year) {
+  const v = entry && entry[key];
+  if (!v) return null;
+  return v.before == null || year < v.before ? v : null;
+}
+/* The fee, validity, rule code and label this visa has in this year. */
+export function consularVisaFor(spec, year) {
+  const e = VISA_ERA[spec.id] || {};
+  const fee = eraPick(e, 'fee', year), valid = eraPick(e, 'validYears', year), rule = eraPick(e, 'rule', year), lab = eraPick(e, 'label', year);
+  return {
+    label: lab ? lab.value : spec.regionLabel,
+    feeCur: fee ? fee.cur : 'usa',
+    feeAmount: fee ? fee.amount : spec.feeUsd,
+    feeIsGameFigure: !!(fee && fee.game),
+    validYears: valid ? valid.value : spec.validYears,
+    ruleCode: rule ? rule.code : spec.ruleCode,
+    firstYear: e.firstYear || null
+  };
+}
+/* A visa desk does not print a product the year did not have. */
+export function consularVisasForYear(year) {
+  return CONSULAR_TOURIST_VISAS.filter(v => {
+    const first = (VISA_ERA[v.id] || {}).firstYear;
+    return !first || year >= first;
+  });
+}
+
+/* v670 - THE DESK ASKS FOR A TRIP, NOT FOR A CONVERTED 2026 DOLLAR FLOOR.
+   The old card printed a minimum bank balance carried from the modern sheet and converted back to 1997 money: 10,950 EGP for
+   Schengen, 16,426 for the United States. No consulate in 1997 asked for the equivalent of $4,800 in savings, and a player
+   could never know the figure was wrong. What a visa officer actually asked for was proof the trip could be paid for: a
+   return ticket plus the cost of the stay at the destination's own prices, and on the long routes a sponsor's letter.
+   Both numbers are the game's own: the fare is the modelled short-haul fare the game already charges to visit someone
+   abroad (visitTripCostLocal), and the daily cost is the destination's own monthly basket for food and transport over 30 days. */
+const STAY_DAYS = { schengen_c: 30, us_b1b2: 30, uk_visitor: 30, can_trv: 30, jpn_evisa: 30 };
+export const SPONSOR_ROUTES = new Set(['schengen_c', 'uk_visitor', 'us_b1b2', 'can_trv']);
+export function consularTripFunds(S, spec) {
+  const dest = (spec.covers && spec.covers[0]) || 'usa';
+  const days = STAY_DAYS[spec.id] || 30;
+  const oneWay = Math.max(1, Math.round(convertCurrency(110, 'usa', S.country, S.year)));
+  const basket = (getCountry(dest) || {}).monthlyBasket2026 || {};
+  const dailyDest = Math.max(1, Math.round(((Number(basket.foodAdult) || 3000) + (Number(basket.transport) || 1000)) / 30));
+  let daily;
+  try { daily = Math.max(1, Math.round(convertCurrency(dailyDest, dest, S.country, S.year))); }
+  catch (e) { daily = Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
+  return { days, oneWay, daily, total: oneWay * 2 + daily * days };
+}
+/* What a sponsor's letter has to say, so a refusal reads as the applicant's fault and not the game's. */
+export function sponsorLetterAsk(spec) {
+  if (!SPONSOR_ROUTES.has(spec.id)) return null;
+  return 'a sponsor letter naming who they are, how they are related to you, that they will put you up and cover your costs, and their own income or bank statement';
+}
+
 const HIGH_MOBILITY_PASSPORTS = new Set(['uae', 'deu', 'fra', 'ita', 'nld', 'gbr', 'usa', 'can', 'aus', 'jpn', 'sgp']);
 
 export function needsTouristVisaFor(S, destCountry) {
@@ -1249,7 +1320,7 @@ export function applyConsularTouristVisa(S, visaId) {
   const border = checkCanCrossBorder(S);
   if (!border.ok) return { ok: false, msg: border.reason };
   if (S.legal.criminalRecord) {
-    return { ok: false, msg: `Refused (${spec.ruleCode}): Criminal record inadmissibility.` };
+    return { ok: false, msg: `Refused (${era.ruleCode}): Criminal record inadmissibility.` };
   }
 
   const existing = S.legal.touristVisas.find(tv => tv.id === spec.id && tv.expiresYear > S.year);
@@ -1257,28 +1328,35 @@ export function applyConsularTouristVisa(S, visaId) {
     return { ok: false, msg: `Already stamped in passport (valid until ${existing.expiresYear}).` };
   }
 
-  const feeLocal = Math.round(convertCurrency(spec.feeUsd, 'usa', S.country, S.year));
+  /* v670 - the year's fee, in the year's currency: a 1997 US application is $45 and a 1997 UK visit visa is GBP 33, not the
+     2026 sheet. If the fee currency has no rate in this year the engine falls back to the dollar figure rather than inventing one. */
+  const era = consularVisaFor(spec, S.year);
+  let feeLocal;
+  try { feeLocal = Math.round(convertCurrency(era.feeAmount, era.feeCur, S.country, S.year)); }
+  catch (e) { feeLocal = Math.round(convertCurrency(era.feeAmount, 'usa', S.country, S.year)); }
+  const feeWord = S.year >= 2008 ? 'non-refundable biometric embassy fee' : 'non-refundable consular fee';
   if (S.money.cash < feeLocal) {
-    return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} non-refundable biometric embassy fee.` };
+    return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} ${feeWord}.` };
   }
-  walletMove(S, -feeLocal, `Consular biometric fee: ${spec.regionLabel}`, 'visa');
+  walletMove(S, -feeLocal, `Consular fee: ${era.label}`, 'visa');
 
   // Consular Officer Adjudication: Financial Solvency + Home Ties (Job / Uni / Enterprise / Real Estate / Spouse)
   const liquidTotal = Math.max(0, S.money.cash) + Math.max(0, S.money.savings);
-  const reqBankLocal = Math.round(convertCurrency(spec.minBankUsd, 'usa', S.country, S.year));
+  const trip = consularTripFunds(S, spec);
+  const reqBankLocal = trip.total;
   const hasHomeTies = !!(S.career.employed&&S.career.job) || getBusinesses(S).some(b=>b&&b.status!=='closed'&&!b.closed&&b.country===S.country) || !!S.education.university || S.housing.properties.some(p=>p.country===S.country) || S.relations.spouseIds.some(id=>S.people[id]?.alive&&S.people[id]?.residenceCountry===S.country);
 
   if (liquidTotal < reqBankLocal || (!hasHomeTies && S.player.age >= 22)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
     const why = liquidTotal < reqBankLocal
-      ? `bank statement below ${formatMoney(reqBankLocal, S.country)} solvency threshold`
+      ? `no return ticket and stay money: the desk wants ${formatMoney(reqBankLocal, S.country)} for a return fare and ${trip.days} days at the destination's daily rate`
       : `lack of documented employment, university enrollment, or property ties`;
     recordJournal(
       S,
-      `Consular refusal for ${spec.regionLabel} under ${spec.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`,
+      `Consular refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`,
       'visa'
     );
-    return { ok: false, msg: `Visa Refused (${spec.ruleCode}): ${why}!` };
+    return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}!` };
   }
 
   /* v624 - A NEW FOIL DOES NOT ERASE THE OLD ONE. This filtered the array by id first, so a second UK visa silently deleted
@@ -1286,18 +1364,18 @@ export function applyConsularTouristVisa(S, visaId) {
      The new foil is pushed alongside; every reader picks the live one by its own expiresYear. */
   S.legal.touristVisas.push({
     id: spec.id,
-    regionLabel: spec.regionLabel,
+    regionLabel: era.label,
     issuedYear: S.year,
-    expiresYear: S.year + spec.validYears
+    expiresYear: S.year + era.validYears
   });
   /* v624 - the foil just stamped is inside a book dated before it */
   try { ensurePassportBeforeVisas(S); } catch (e) {}
   recordJournal(
     S,
-    `Passport stamped! Granted ${spec.validYears}-year multi-entry ${spec.regionLabel} visa after passing consular bank-statement and home-ties vetting.`,
+    `Passport stamped! Granted ${era.validYears}-year ${era.label} visa after passing consular bank-statement and home-ties vetting.`,
     'visa'
   );
-  return { ok: true, msg: `Approved! ${spec.regionLabel} foil stamped in passport (→ ${S.year + spec.validYears}).` };
+  return { ok: true, msg: `Approved! ${era.label} foil stamped in passport (→ ${S.year + era.validYears}).` };
 }
 
 function buildMonthlyGrace(S,q){const res=S.legal.residency;return {
