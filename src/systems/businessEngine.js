@@ -1,7 +1,7 @@
 import{exitWaterfall}from'./companyLiability.js';
 import{equipmentLeaseClose}from'./companyEquipment.js';
 import{companyVentures,initCompany,COMPANY_SECTORS,isCompanyLaunch}from './companyLifecycle.js';
-import{initTech}from './techStartup.js';
+import{initTech,techOfficePremises}from './techStartup.js';
 import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
@@ -519,7 +519,10 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   const wageEstimateLocal = isCompanyLaunch(bp.id) ? 0 : starterRoles.length > 0
     ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0)
     : Math.round(midMonthly * 0.6) * starterCountEst;
-  const rentEstimateLocal = Math.round(eraSalary(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year) * 0.8);
+  /* v638 - a tech founder's rent is the premises it launches into (techStartup.js techOfficePremises), not a share of a household rent; every other venture keeps this estimate until its own quote replaces it below. */
+  const rentEstimateLocal = bp.id === 'tech_founder'
+    ? techOfficePremises(S, { country: S.country, figuresCurrency: S.country }, 'home').monthlyRentLocal
+    : Math.round(eraSalary(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year) * 0.8);
   const trueMonthlyCostLocal = costLocal + wageEstimateLocal + rentEstimateLocal;
   /* Calibration (GAME DESIGN, tuned not sourced): 5 seeds x 24 months of full monthly settlement show a manager-run part-time home venture books about 1.2x-1.8x (median 1.5x) of the old 0.9-allowance figure once reach and repeat custom build, while its costs match the estimate within a few percent. The expected takings carry that factor, taken as 1.3 so the warning leans cautious. */
   const expectedRevFullTimeHome = Math.round(revLocal * BUSINESS_HOME_REV_MULT * 0.9 * BUSINESS_SETTLED_REV_CALIBRATION);
@@ -599,6 +602,17 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
       result.costLocal = Math.max(0, qSelf.costs - qSelf.wages);
       result.rentEstimateLocal = qSelf.rent;
       if (qMgr) { result.monthlyCostPartTimeHomeManagerRun = qMgr.costs; result.monthlyCostManagerRunHome = qMgr.costs; }
+    }
+  }
+  /* v640 - A TECH FOUNDER'S CARD QUOTES THE MONTH IT WILL SETTLE. A staged venture kept the household estimate path above, so the card said 546 a month where the month charged 785 (the cloud line was never on it). The costs now come from the same opening month the other ventures are quoted from, in the launch's own room, so the card and the first month are one figure. Revenue stays the staged zero. */
+  if (bp.id === 'tech_founder' && quoteFn && launchPreviewState.depth === 0) {
+    const qFull = quoteFn(S, bp, { runBy: 'self', mode: 'full_time', months: 1 });
+    const qPart = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1 });
+    if (qFull && Number.isFinite(qFull.costs)) {
+      result.rentEstimateLocal = qFull.rent;
+      result.trueMonthlyCostLocal = qFull.costs;
+      result.monthlyCostFullTimeHomeSelf = qFull.costs;
+      result.monthlyCostPartTimeHomeSelf = qPart && Number.isFinite(qPart.costs) ? qPart.costs : qFull.costs;
     }
   }
   return result;
@@ -1390,12 +1404,12 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v581 - THERE IS NO HOME OR GARAGE LAUNCH. Every business opens on commercial premises. When the card names no unit, the
      business opens in the smallest unit of its own trade on its city's MEDIAN street, and that rent is part of the bill he
      agrees to, printed on the card like the first stock and the onboarding wages. */
-  const defaultUnit = (!preview && !opts.unitId)
+  const defaultUnit = (!preview && !opts.unitId && bp.id !== 'tech_founder')
     ? ((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented')[0] || null)
     : null;
   /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
      A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */
-  if (!preview && !opts.unitId && !defaultUnit) {
+  if (!preview && !opts.unitId && !defaultUnit && bp.id !== 'tech_founder') {
     return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${getCountry(S.country).name} can hold it.` };
   }
   /* v624 - a company launch hires nobody at the opening: the card prices it with no staff and the Team tab is where it
@@ -1449,12 +1463,19 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     ownerHoursPerWeek: managerOpt ? 0 : modeHours,
     unmanagedMonths: 0, atRisk: false,
     /* a launch is priced on today's postings, so the one-time wage correction (v557) has nothing to correct; left unset it overwrote the manager the card named, 19,611, with 16,480 on the first turn */
-    wageRepriceV557: true
+    wageRepriceV557: true,
+    /* v635 - a shop LAUNCHED NOW is priced on each item's own prepMinutes and on each role's own hours (businessCatalog.js itemLoadMinutes). A shop already on the books keeps the flat 3-minute shared pool it was settling on until the owner closes it and opens again: nothing changes for a save that exists. */
+    itemMinutesV635: true,
+    /* v636 - the owner's hours go to one role (businessCatalog.js catalogMonth); shops already open keep them on every role */
+    ownerOneRoleV636: true
   });
   /* v561 - A LAUNCH TRADES FROM A UNIT. If the card named a unit, the block below opens it there and charges the first
      month. If it named none, the trade takes the smallest real unit in its own city at that unit's own rent, and a city
      with nothing to rent refuses the launch rather than opening a business in a house. */
-  if (!preview && !opts.unitId) {
+  /* v638 - a tech founder launches on the bottom rung of its own office ladder (Home studio, rent 0), the room the screen names; the lease desk's consulting room is a move up the ladder, not the launch. A card that names a unit still opens that unit. */
+  if (!opts.unitId && bp.id === 'tech_founder') {
+    biz.premises = techOfficePremises(S, biz, 'home');
+  } else if (!preview && !opts.unitId) {
     const housed = houseBusiness(S, biz);
     if (!housed) return { ok: false, msg: `There is no unit to rent in ${biz.city} for a ${String(bp.label || 'business').toLowerCase()}. A business trades from premises.` };
   }

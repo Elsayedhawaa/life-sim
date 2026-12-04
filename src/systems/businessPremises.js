@@ -43,7 +43,7 @@ import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
 import { catalogLocalPrice } from './catalogPrice.js';
-import { itemRoleFor } from './businessCatalog.js';
+import { itemRoleFor, itemLoadMinutes } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
 import { staffRolesForType, roleWageLocal } from './businessStaff.js';
 import { payrollBases } from './businessCostLines.js';
@@ -237,6 +237,15 @@ export function businessUsingProperty(S, propId) {
 /* --------------------------------------------------------------------------
    Commercial catalogue — small per-country rent table.
 
+   v639 - THE US BASE RENTS BELOW ARE DESIGN ESTIMATES, NOT SOURCED. Nothing in the code backs the $300 shop (about $7.4 per
+   sq ft a year for 45 m2). The sourced range found, for the gap to be seen without re-fetching: Cushman & Wakefield US
+   Retail MarketBeat Q2 2025, shopping-centre asking rent, national $24.99 per sq ft a year (about $1,009 a month for 45 m2),
+   Midwest $18.93, Akron $13.59 (about $549), https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2025/q2/us-reports/national/q2-2025-us-retail-marketbeat.pdf?rev=8a41d257da0a4a66b0af31ff1fe98017 .
+   Those are shopping-centre asking rents in metro markets, an upper bound for the modest unit described here. Every country
+   multiplier is relative to this base and is not sourced either (Savills UK high street and shopping centre 2025,
+   GBP 31.09 per sq ft a year, about GBP 1,255 a month for 45 m2, against the 3.2 multiplier,
+   https://pdf.euro.savills.co.uk/uk/commercial-retail-uk/hs-and-sc-spotlight---february-2026.pdf ). Egypt does not use this
+   table; it reads the sourced COMMERCIAL_MARKET sheet. No figure here was changed.
    WHY THESE NUMBERS: the base rents are 2026 USD for a modest
    neighbourhood unit in an average US town — a market stall ($120/mo),
    a small shop ($300/mo), a small office ($450/mo), a workshop /
@@ -1094,7 +1103,7 @@ export function districtChangePreview(S, biz, district) {
 export function launchRotaCapacity(S, typeId, roles) {
   const vc = getVentureCatalog(typeId);
   if (!vc || !Array.isArray(vc.items) || !vc.items.length) return null;
-  const items = vc.items.map(i => ({ load: Math.max(0.01, Number(i.prepMinutes) || 1), weight: Math.max(0.01, Number(i.baselineUnitsPerMonth) || 1), role: itemRoleFor(typeId, i.prepRole || 'staff'), price: catalogLocalPrice(S, i.priceUsd2026, typeId), cost: catalogLocalPrice(S, i.unitCostUsd2026, typeId) }));
+  const items = vc.items.map(i => ({ load: itemLoadMinutes(i), weight: Math.max(0.01, Number(i.baselineUnitsPerMonth) || 1), role: itemRoleFor(typeId, i.prepRole || 'staff'), price: catalogLocalPrice(S, i.priceUsd2026, typeId), cost: catalogLocalPrice(S, i.unitCostUsd2026, typeId) }));
   const wsum = items.reduce((a, x) => a + x.weight, 0) || 1;
   let cap = Infinity;
   for (const role of [...new Set(items.map(i => i.role))]) {

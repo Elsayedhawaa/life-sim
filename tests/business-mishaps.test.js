@@ -89,14 +89,23 @@ const round = x => Math.round(Number(x) || 0);
      is the limit, which is the case this assertion is about. */
   const thin = setup({ barista: 1 }, true);
   const thinBase = withRates(() => month(thin.s, thin.biz), 0, 1, 0);
-  assert.ok(round(thinBase.chain.rushUnits) <= round(thinBase.chain.unitsMonth), 'the shop under test is at its rota limit');
+  /* v635: with each item drawing its own prepMinutes the minutes on the counter bind before the peak-hour cap, so the
+     proxy for "the rota is the limit" is the chain's own limit, not rushUnits <= unitsMonth. Measured on this shop:
+     wanted 5,160, sold 4,731, lost 429, rush 5,198, counter 4,731. */
+  assert.equal(thinBase.chain.limit, 'service', 'the shop under test is at its rota limit');
+  assert.ok(thinBase.chain.lostUnits > 0, 'and it turns trade away');
   const thinSick = setup({ barista: 1 }, true);
   const thinOff = withRates(() => month(thinSick.s, thinSick.biz), 1, 1, 0);
   assert.ok(thinOff.revenue < thinBase.revenue, 'a shop at its rota limit loses trade: ' + round(thinOff.revenue) + ' vs ' + round(thinBase.revenue));
   const line = lineOf(thinOff, 'illness');
   assert.ok(line, 'the month carries an illness line');
   assert.equal(line.measure, 'takings');
-  assert.equal(round(line.amountLocal), round(thinOff.revenue) - round(thinBase.revenue), 'the line is the month replayed without the illness');
+  /* the lines are priced one after another (businessMonthly priceVarianceLines): the season is switched off first, then the
+     illness, so the illness line is the month replayed with the season already off, with and without the illness. Measured
+     against a month with the season still on, the line differs once the door decides (v635). */
+  const replay = (off) => { const r = setup({ barista: 1 }, true); return withRates(() => { r.s.month = 4; r.biz.rngLock = 1; r.biz.supplierMonthStamp = r.s.year * 12 + r.s.month; return computeBusinessMonthFull(r.s, r.biz, { varianceOff: off }); }, 1, 1, 0); };
+  const seasonOff = replay(['season']), bothOff = replay(['season', 'illness']);
+  assert.equal(round(line.amountLocal), round(seasonOff.revenue) - round(bothOff.revenue), 'the line is the month replayed without the illness, in the same peel order');
   assert.equal(line.material, true);
   assert.ok(/^\S+ was off sick for a week\.$/.test(line.label), 'the line is a sentence that stands alone: ' + line.label);
   /* two off is a shorter rush than one, and the cap holds however many are rolled sick */

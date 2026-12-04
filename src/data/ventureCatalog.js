@@ -7,7 +7,10 @@
    baselineUnitsPerMonth is a MIX RATIO, not an absolute count: it sets how the month's revenue splits across items
    and how many units one price unit buys. The game's own revenue (scaled by level, size, morale, premises) sets the
    demand index that multiplies it, so a busy cafe sells many times the baseline units.
-   prepRole (step 2) is the staff role whose hours the item's prepMinutes draw on. */
+   prepRole (step 2) is the staff role whose hours the item's prepMinutes draw on.
+   prepMinutes are DESIGN ESTIMATES of how long the work takes one person (a cut about 50 minutes on average, a personal
+   training session 60, a plate 4 to 15 minutes). They are not a survey or a published figure. businessCatalog.js
+   itemLoadMinutes is the one function that reads them, for the rota and for the month. */
 export const VENTURE_CATALOG = [
   {
     /* v554 — RETAIL ON THE SHARED PATH. Design decision: where an item has no USD catalogue price, derive one from

@@ -37,6 +37,18 @@ export const CATALOG_MAX_PRICE_MULT = 2;
    the cap against 3,460 on the rota. The cap now reads the chain's own paid month, so cap, rota and hire row are one
    arithmetic: heads x minutesPerMonth / minutes an item. */
 const STAFF_MINUTES_PER_MONTH = SERVICE.minutesPerMonth;
+
+/* v635 - ONE OWNER FOR THE MINUTES AN ITEM TAKES. The settle read a flat SERVICE.minutesPerPoint (3 minutes) for every
+   item (v560) while the launch rota (launchRotaCapacity) read each item's own prepMinutes, so one salon was two shops: the
+   rota said a stylist does about 209 services a month and the settle sold 6,094 of them with five people. Both now read
+   this one function. An item's own prepMinutes when the catalogue gives one, SERVICE.minutesPerPoint only for an item with
+   none. DESIGN ESTIMATE, not a measured figure: prepMinutes in ventureCatalog.js are the game's estimate of how long the
+   work takes one person (a cut about 50 minutes on average, a personal training session 60, a plate 4 to 15), written
+   by the designer, with no survey behind them. */
+export function itemLoadMinutes(item) {
+  const own = Number(item && item.prepMinutes);
+  return Math.max(0.01, own > 0 ? own : SERVICE.minutesPerPoint);
+}
 const WEEKS_PER_MONTH = 4.345;
 
 export function hasCatalog(typeId) { return !!getVentureCatalog(typeId); }
@@ -373,10 +385,10 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
        price equal the cost and every item sold at a zero margin. Price and input keep the piastres. */
     id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
     basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * GOODS_HANDLING * 100) / 100),
-    /* v560 - ONE THROUGHPUT FIGURE. The rota was priced off each item's own prep minutes, which made a person able to hand
-       over a dozen items an hour, so two on the payroll served what fourteen would. The trade's own minutes an item is the
-       figure the service cap uses, and it is the figure the rota is sized on. */
-    load: Math.max(.01, SERVICE.minutesPerPoint), weight: Math.max(.01, Number(i2.baselineUnitsPerMonth) || 1),
+    /* v635 - the item's own minutes (itemLoadMinutes), the figure the launch rota reads too. v560 had flattened this to a
+       flat 3 minutes so two cafe staff would not serve what fourteen would; that flatness is what let five salon staff
+       "serve" 6,094 services a month, so the minutes are the item's own again. */
+    load: biz.itemMinutesV635 ? itemLoadMinutes(i2) : Math.max(.01, SERVICE.minutesPerPoint), weight: Math.max(.01, Number(i2.baselineUnitsPerMonth) || 1),
     role: itemRoleFor(biz.typeId, i2.prepRole || 'staff'), cycle: 0, active: true,
     /* v566 - THE SHELF. A door-chain shop used to rebuild this ledger with stock 0 every month, so its coffee could
        never be ordered, could never spoil and could never run out. The shelf he buys is stored on the business and read
@@ -399,9 +411,17 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const shortages = [];
   let serviceUnits = Infinity;
   let bindLoad = 0, bindHours = 0;
+  const roleHave = {};
+  const rolePlan = [];
   for (const role of [...new Set(items.map(i2 => i2.role))]) {
     const mine = items.filter(i2 => i2.role === role);
-    const roleLoad = mine.reduce((a, x) => a + x.weight * x.load, 0) / Math.max(.01, mine.reduce((a, x) => a + x.weight, 0));
+    /* v635 - MINUTES THIS ROLE SPENDS ON ONE UNIT OF THE WHOLE MIX, NOT ON ONE OF ITS OWN ITEMS. Dividing by the role's own
+       weight treated every unit sold as that role's work, so a gym's trainer (sixty minutes a session, two item lines of
+       six) capped the smoothies and the day passes too: 382 units sold using 7 percent of the trainers' hours. A unit of the
+       mix draws on the trainer only for the share of it that is a trainer item. The people can serve what the busiest role
+       can, in units of the mix; that is serviceUnits. */
+    const mixWeight = items.reduce((a, x) => a + x.weight, 0);
+    const roleLoad = mine.reduce((a, x) => a + x.weight * x.load, 0) / Math.max(.01, biz.itemMinutesV635 ? mixWeight : mine.reduce((a, x) => a + x.weight, 0));
     /* v559 - A waiter carries the same cup a chef makes. Before this, a waiter on the payroll added wage and no hours,
        so the hire screen offered a role that could not serve a single item. Every frontage shop's floor staff count
        toward whichever role the catalogue says does the work. */
@@ -420,10 +440,22 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     /* THE SHARE IS OF THE ROLE'S OWN CAPACITY, which is what "per role" means: one person off is a fifth of a role with one
        on it and a twentieth of a role with five, so the thinnest role on the counter is the one that can cap the shop. */
     const outShare = roleHands > 0 ? Math.max(0, Math.min(1, lostHands / roleHands)) : 0;
-    const have = Math.max(0, roleHands * (1 - outShare) * STAFF_MINUTES_PER_MONTH) + ownerMinutes;
+    rolePlan.push({ role, roleLoad, have0: Math.max(0, roleHands * (1 - outShare) * STAFF_MINUTES_PER_MONTH) });
+  }
+  /* v636 - THE OWNER WORKS ONE ROLE. His hours were added to every role at once, so a self-run salon got him as a second
+     stylist, cashier and receptionist in the same forty hours. They go to the role the shop is shortest of, the one that
+     caps the month without him (the bottleneck), and to no other. A shop opened before v636 keeps the old reading (his
+     hours on every role) until the owner closes it and opens again. */
+  const ownerRole = biz.ownerOneRoleV636 && ownerMinutes > 0 && rolePlan.length
+    ? rolePlan.reduce((best, r) => (r.have0 / Math.max(.01, r.roleLoad) < best.have0 / Math.max(.01, best.roleLoad) ? r : best)).role
+    : null;
+  for (const rp of rolePlan) {
+    const { role, roleLoad } = rp;
+    const have = rp.have0 + (biz.ownerOneRoleV636 ? (role === ownerRole ? ownerMinutes : 0) : ownerMinutes);
     const can = have / Math.max(.01, roleLoad);
     if (can < 1) shortages.push({ role, neededHours: Math.round(roleLoad), availableHours: Math.round(have / 60),
       line: `Nothing is served without a ${roleLabel(role)}: the staff have no hours for it. Hire one on the Team tab.` });
+    roleHave[role] = have;
     if (can < serviceUnits) { serviceUnits = can; bindLoad = roleLoad; bindHours = have; }
   }
   /* v553 the same chain as the enterprise path: people past the door, the share who come in, what a
@@ -473,8 +505,28 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      then turns the points into a rate on the shelf it is about to expire and settles again. Two settles, one shelf - the
      ledger is rebuilt for the second pass, so nothing is expired twice and the shelf's draw still equals what sold plus
      what spoiled. */
-  const settleWith = rate => settleItemLedger({ version: 1, lastMonth: null, lastResult: null, items: items.map(x => ({ ...x, history: [] })) },
+  /* v635 - EACH ITEM DRAWS ON ITS OWN ROLE'S MINUTES. One pool shared by every item let the sales drift toward the items
+     that use the busiest role (a restaurant's two chefs worked 26,056 minutes of 20,760). Each role is settled with only
+     its own hours and its own share of the month's demand; the rows come back together in the catalogue's order. */
+  /* a shop opened before v635 settles as it always did: one pool of minutes for every item */
+  const settlePooled = rate => settleItemLedger({ version: 1, lastMonth: null, lastResult: null, items: items.map(x => ({ ...x, history: [] })) },
     { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? rate : 0 });
+  const settleWith = rate => {
+    if (!biz.itemMinutesV635) return settlePooled(rate);
+    const roles = [...new Set(items.map(x => x.role))];
+    const mixW = items.reduce((a, x) => a + x.weight, 0) || 1;
+    let cum = 0, given = 0;
+    const rows = [];
+    for (const role of roles) {
+      const mine = items.filter(x => x.role === role);
+      cum += wantedUnits * mine.reduce((a, x) => a + x.weight, 0) / mixW;
+      const demand = Math.max(0, Math.round(cum) - given); given += demand;
+      const got = settleItemLedger({ version: 1, lastMonth: null, lastResult: null, items: mine.map(x => ({ ...x, history: [] })) },
+        { month: 0, capacity: Math.max(0, roleHave[role] || 0), demand, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? rate : 0 });
+      rows.push(...got.rows);
+    }
+    return { rows: rows.sort((a, b) => items.findIndex(x => x.id === a.id) - items.findIndex(x => x.id === b.id)) };
+  };
   const baseRate = shelfSpoilageRate(biz.typeId) + Math.max(0, Number(levers.spoilageAdd) || 0);
   let settled = settleWith(baseRate);
   const batchPoints = hasShelf ? Math.max(0, Math.min(BAD_BATCH.maxPoints, Number(levers.batchPoints) || 0)) : 0;
