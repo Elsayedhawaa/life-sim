@@ -21216,6 +21216,22 @@ export const EXTRA_REAL_COMPANIES = [
     "founded": 1977
   },
   {
+    "id": "co_dubai_islamic_uae",
+    "name": "Dubai Islamic Bank",
+    "country": "uae",
+    "industry": "islamic_finance",
+    "salaryMult": 1.0,
+    "founded": 1975
+  },
+  {
+    "id": "co_al_rayan_gbr",
+    "name": "Al Rayan Bank",
+    "country": "gbr",
+    "industry": "islamic_finance",
+    "salaryMult": 1.0,
+    "founded": 2004
+  },
+  {
     "id": "co_mincom",
     "name": "Mincom",
     "country": "aus",

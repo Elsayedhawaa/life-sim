@@ -1,6 +1,7 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
 import{employerFoundedYear,employerDisplayName}from'../data/employerFounded.js';
+import { islamicBankingEntry } from '../data/islamicBankingBasis.js';
 import { worldEventEffects } from './worldEvents.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
@@ -1716,7 +1717,7 @@ export function employerCanHold(name, trackId) {
      listed for it). CONVENTIONAL_EGY_BANK_RE names the conventional Egyptian banks in the employer data; islamic_finance takes any other
      bank (Faisal Islamic Bank of Egypt is in the data for it). Where no employer can hold the work the track is not offered, as v705
      already does for the ministries. */
-  if (t === 'islamic_finance') return !CONVENTIONAL_EGY_BANK_RE.test(n) && !/hermes/i.test(n);
+  if (t === 'islamic_finance') return !!islamicBankingEntry(n); /* a bank qualifies only if it has an Islamic banking operation (data/islamicBankingBasis.js), in any country; employerCandidates adds the year gate */
   /* era-c1: a quantitative risk seat is not a retail-bank desk. It stays with the investment house (EFG Hermes, a brokerage and investment bank) and is refused by the conventional and the Islamic retail banks. */
   if (t === 'quant_risk') return !CONVENTIONAL_EGY_BANK_RE.test(n) && !/islamic|adib/i.test(n);
   /* Bank of Alexandria is a commercial bank (alexbank.com), not a central bank or a state body: it holds banking tracks as well as the finance ones. Every other "bank of" name keeps the old rule. */
@@ -1745,6 +1746,7 @@ export function employerCandidates(country,year,trackId,industry){
  if(['engineering','civil_eng','urban_masterplan','real_estate_dev'].includes(trackId))names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t/i.test(n));
  if(trackId==='prosecutor')names=names.filter(n=>/prosecut|justice|attorney|court/i.test(n));
  names=names.filter(n=>employerCanHold(n,trackId));
+ if(trackId==='islamic_finance')names=names.filter(n=>islamicBankingEntry(n).from<=year); /* era-c1: the Islamic operation must exist in the year (estimates are labelled in islamicBankingBasis.js) */
  return names;
 }
 /* An employer that dismissed you after formal warnings does not hire you straight back. GAME DESIGN (not a real-world figure): 5 years after a dismissal, 3 after a redundancy (the length of a crisis). */

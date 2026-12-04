@@ -354,6 +354,8 @@ export function employerDisplayName(name, year) {
   if (name === 'HSBC Egypt' && year < 2001) return 'Egyptian British Bank';
   /* Bank of Alexandria took the ALEXBANK identity in 2010 (alexbank.com/en/retail/our-group/who-we-are). */
   if (name === 'AlexBank' && year < 2010) return 'Bank of Alexandria';
+  /* Islamic Bank of Britain opened in 2004 and was renamed Al Rayan Bank in December 2014 (alrayanbank.co.uk/values-and-heritage). */
+  if (name === 'Al Rayan Bank' && year < 2015) return 'Islamic Bank of Britain';
   /* The Mena House was run by Oberoi from 1971 until the contract ended on 31 Dec 2012 (cosmopolis.ch/mena-house-hotel). */
   if (name === 'Marriott Mena House Cairo' && year < 2013) return 'Mena House Oberoi';
   return name === 'Meta' && year < 2021 ? 'Facebook (Meta)' : name;
