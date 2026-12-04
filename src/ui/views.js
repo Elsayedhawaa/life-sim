@@ -647,7 +647,13 @@ export function careerStatusWord(S) {
   if (S?.legal?.military?.status === 'active_duty') return `Military Service (${S.legal.military.monthsRemaining}m left)`;
   if (c.employed && c.job) return `${c.job.title} · ${c.job.employer}`;
   if (c.retired) return 'Retired';
-  if (c.business) return `Founder · ${c.business.name}`;
+  /* v223 T10 - A FOUNDER OF A BUSINESS THAT TRADES. career.business keeps pointing at the first company he ever opened, so the
+     header read "Founder · Hawaa Tech" for a company that closed for want of funding while the Businesses list showed
+     only Specialty and its branches. The header reads the same live top-level list the Businesses screen draws. */
+  const liveBiz = Array.isArray(c.businesses) && c.businesses.length
+    ? c.businesses.find(b => b && !b.isBranch && !b.dead)
+    : (c.business && !c.business.dead ? c.business : null);
+  if (liveBiz) return `Founder · ${liveBiz.name}`;
   if (S?.education?.university) return `Student · ${S.education.university.name}`;
   if (Number(S?.player?.age) < 18) return Number(S?.player?.age) < 6 ? 'Before school' : `${S.education.schoolName || 'School Student'}`;
   return 'Seeking Next Step';
