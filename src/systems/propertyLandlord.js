@@ -261,6 +261,25 @@ export function freezeLeaseRents(S) {
   return n;
 }
 
+/* P4 - A HEADLINE THAT FALLS ON LOAD SAYS WHY, ONCE. Held tenant deposits used to count as the player's own money. They now count as what
+   is owed back, so net worth on an old save drops by exactly the deposits held, with cash unchanged. The line says that, in the
+   diary, the first time the save is read after the update. S.housing.depositLiabilityNoted is written the first time and never
+   cleared; findTenant also writes it, so a deposit taken under the new rule never prints it. */
+export function announceHeldDeposits(S) {
+  if (!S || !S.housing || S.housing.depositLiabilityNoted) return 0;
+  S.housing.depositLiabilityNoted = true;
+  const held = [];
+  for (const prop of (S.housing.properties || [])) {
+    const dep = prop && prop.landlord && prop.landlord.deposit;
+    if (dep && dep.held && Number(dep.amountLocal) > 0) held.push({ name: prop.name, amount: Math.round(Number(dep.amountLocal)) });
+  }
+  if (!held.length) return 1;
+  const total = held.reduce((n, h) => n + h.amount, 0);
+  const parts = held.map(h => `${formatMoney(h.amount, S.country)} on ${h.name}`).join(', ');
+  recordJournal(S, `Your net worth now reads ${formatMoney(total, S.country)} lower than it did, and nothing was lost: your cash has not moved. The deposits your tenants paid (${parts}) were being counted as yours. They are theirs to get back when they leave, so they now count as money you owe.`, 'money');
+  return 1;
+}
+
 export function effectiveMonthlyRentLocal(S, prop) {
   const native = effectiveMonthlyRentNative(S, prop);
   return Math.round(convertCurrency(native, prop.country || S.country, S.country, S.year));
@@ -393,6 +412,7 @@ export function findTenant(S, prop, opts = {}) {
   /* v617 - THE DEPOSIT IS THE RENT IT WAS TAKEN AGAINST. The deposit is fixed at signing and the rent can move afterwards, so the
      record keeps the rent it was priced on: a screen can then say "1 month's rent" and name the rent it means instead of
      reading today's rent against an old deposit and printing two figures that do not agree. */
+  if (S.housing) S.housing.depositLiabilityNoted = true;
   L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
   L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false, rentNative: Math.round(rentNative), signedYear: S.year };
   L.voidMonths = 0;
