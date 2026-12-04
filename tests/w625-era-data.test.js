@@ -32,7 +32,14 @@ const SOURCED = { sh_179: 2019, sh_180: 2020, sh_181: 2008, sh_182: 2019, sh_183
   /* category floor: no LED household light before Philips' first LED lamp in 2009 (Wikipedia, LED lamp) */
   sh_482: 2009, sh_663: 2009,
   /* model years, not a category floor: IDASEN launched 2018, MAGNUS Pro August 2022 */
-  sh_433: 2018, sh_435: 2022 };
+  sh_433: 2018, sh_435: 2022,
+  /* brand floors: a brand's first year is the earliest its rows can appear (era-brand-floors.md) */
+  sh_733: 1998, sh_734: 1998, sh_707: 1998, sh_708: 1998,
+  sh_411: 2002, sh_419: 2002, sh_425: 2002, sh_446: 2002, sh_411_sig: 2002, sh_419_sig: 2002,
+  sh_702: 2003, sh_703: 2003, sh_750: 2004, sh_788: 2005, sh_792: 2005,
+  sh_795: 2006, sh_459: 2006, sh_793: 2009, sh_735: 2010,
+  sh_401: 2000, sh_401_sig: 2000, sh_412: 2000, sh_412_sig: 2000,
+  sh_361: 2009, sh_361_sig: 2009, sh_355: 2013, sh_355_sig: 2013 };
 for (const [id, year] of Object.entries(SOURCED)) {
   assert.equal(shop(id).yearFrom, year, id + ' is dated from its source');
   const twin = shop(id + '_sig');
@@ -42,7 +49,12 @@ for (const [id, year] of Object.entries(SOURCED)) {
 for (const i of SHOP_MEGA_CATALOG.filter(i => /air\s*fryer/i.test(i.name))) assert.ok(i.yearFrom >= 2010, 'no air fryer before September 2010: ' + i.id);
 for (const i of SHOP_MEGA_CATALOG.filter(i => /dyson/i.test(i.brand + ' ' + i.name))) assert.ok(i.yearFrom >= 2016, 'no Dyson purifier or cordless V before 2016: ' + i.id);
 /* the rest are left on the default on purpose, not dated by guess: this is the count still to research */
-assert.equal(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, 604, 'rows still undated (default 1960)');
+assert.equal(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, 577, 'rows still undated (default 1960)');
+/* a brand that did not exist in 1997 cannot be on the 1997 shelf */
+const brandFloor = { Ninja: 2009, Shark: 2000, Fellow: 2013, CB2: 2000, Lululemon: 1998, Bershka: 1998, 'West Elm': 2002, DeFacto: 2003, 'Tory Burch': 2004, 'Tom Ford': 2005, 'Le Labo': 2006, YellowKorner: 2006, 'Maison Francis Kurkdjian': 2009, 'On Running': 2010 };
+for (const [brand, year] of Object.entries(brandFloor)) {
+  for (const i of SHOP_MEGA_CATALOG.filter(x => x.brand === brand)) assert.ok(i.yearFrom >= year, brand + ' row before the brand existed: ' + i.id);
+}
 /* families with no year I can source stay on the default rather than get a guess */
 for (const id of ['sh_338', 'sh_338_sig', 'sh_655', 'sh_583', 'sh_665', 'sh_626']) {
   assert.equal(shop(id).yearFrom, 1960, id + ' stays undated: no sourced year for a heat pump dryer, a video baby monitor, a leak alarm or a bottleless cooler in 1997');
