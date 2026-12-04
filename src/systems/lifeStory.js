@@ -19,9 +19,9 @@
 import { formatMoney } from '../data/countries.js';
 import { companyOfJob, companyStatusLabel } from './npcCompanies.js';
 import { schoolYearlyBoost } from './careerEducationEngine.js';
-import { bankEffectiveSavingsRate } from './economyEngine.js';
+import { playerSavingsRate } from './economyEngine.js';
 import { entityFor } from './worldRoster.js';
-import { getSchoolsFor, getBanksFor } from '../data/institutions.js';
+import { getSchoolsFor } from '../data/institutions.js';
 
 const CATEGORY_TAB = {
   money: 'finance', career: 'work', relationship: 'people', family: 'people',
@@ -64,8 +64,7 @@ export function storyLines(S) {
     }
   }
   if (lines.length < 3 && (S.money?.savings || 0) > 0 && S.money.bankName) {
-    const myBankRow = getBanksFor(S.country, S.year).find(b => b.name === S.money.bankName) || null;
-    const rate = bankEffectiveSavingsRate(S, myBankRow);
+    const rate = playerSavingsRate(S);
     lines.push({
       text: `${S.money.bankName} is paying ${(rate * 100).toFixed(1)}% on your ${formatMoney(S.money.savings, S.country)} of savings.`,
       tab: 'finance',

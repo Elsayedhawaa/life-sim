@@ -943,6 +943,12 @@ export function bankEffectiveCdRate(S, termYears = 1) {
   const base = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
   return Math.max(0.001, base * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
 }
+/* THE RATE THIS PLAYER'S SAVINGS EARN, the one the monthly settlement pays: the era's deposit rate, the player's own bank's factor and
+   the world shift. The Finance panel prints this; it used to print the policy rate x 0.6, which no settlement ever paid. */
+export function playerSavingsRate(S) {
+  const rates = eraDepositRates(S.country, S.year);
+  return Math.max(0.001, rates.savings * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
+}
 export function bankEffectiveSavingsRate(S, bank) {
   const rates = eraDepositRates(S.country, S.year);
   return Math.max(0.001, rates.savings * bankRateFactorFor(S, bank) + (worldEventEffects(S, S.country).rateShift || 0));
@@ -1364,7 +1370,7 @@ export function settleHouseholdMonth(S) {
   const rates = eraDepositRates(S.country, S.year);
   /* v2.15 W4 — a world event moves the rate: the 2008 crisis cut rates,
      so savings earn less that year; Egypt's 2024 float raised them. */
-  const savRate = Math.max(0.001, rates.savings * bankRateFactor(S) + wEff.rateShift); /* v2.48, the named bank's own rate, not only the policy anchor */
+  const savRate = playerSavingsRate(S); /* v2.48, the named bank's own rate, not only the policy anchor */
   if (S.money.savings > 0) {
     const savYield = Math.round((S.money.savings * (savRate / 12)) * 100) / 100;
     if (savYield > 0) {
