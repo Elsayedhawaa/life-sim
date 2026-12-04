@@ -147,7 +147,13 @@ export function relationshipCauseRows(S, p) {
   const rows = [];
   if (!p?.rel) return rows;
   const gap = driftGapMonths(S, p);
-  if (gap >= 6) rows.push({ label: 'Time apart', detail: `You have not really been in touch for ${quietSpan(gap)}, bonds cool with silence.` });
+  /* v223 S1 - ONE ARITHMETIC FOR HOW LONG. The People wall prints "Not seen since 2026" from the last-contact year, and this line
+     printed a span from the drift gap, which is capped at adult life and floored, so one card said 2026 and "about 22 years" in a
+     year (2049) that makes it 23. Past two years the span is the same subtraction the wall does (this year less the year of the
+     last contact); the drift gap still decides whether the row shows at all. */
+  const lastY = Number(p.rel.lastContactYear);
+  const span = gap >= 24 && Number.isFinite(lastY) && lastY > 0 && S.year - lastY >= 2 ? `about ${S.year - lastY} years` : quietSpan(gap);
+  if (gap >= 6) rows.push({ label: 'Time apart', detail: `You have not really been in touch for ${span}, bonds cool with silence.` });
   else if (gap <= 2) rows.push({ label: 'In touch', detail: 'You have been in touch recently. Contact keeps the bond warm.' });
   const aff = p.rel.affection ?? 50;
   rows.push({ label: 'The bond', detail: aff >= 70 ? `${p.firstName} is one of your closest people (${Math.round(aff)}% affection).` : aff >= 40 ? `The bond with ${p.firstName} is steady (${Math.round(aff)}% affection).` : `The bond with ${p.firstName} has worn thin (${Math.round(aff)}% affection).` });
