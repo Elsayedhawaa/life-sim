@@ -8,7 +8,7 @@ assert.equal(employerDisplayName('Orange Egypt', 2015), 'Mobinil');
 assert.equal(employerDisplayName('Orange Egypt', 2016), 'Orange Egypt');
 assert.equal(employerDisplayName('Vodafone Egypt', 1998), 'Click GSM');
 assert.equal(employerDisplayName('Vodafone Egypt', 2002), 'Vodafone Egypt');
-assert.equal(employerDisplayName('HSBC Egypt', 1990), 'Hong Kong Egyptian Bank');
+assert.equal(employerDisplayName('HSBC Egypt', 1990), 'Hongkong Egyptian Bank'); /* era-c1 0020: the one-word spelling of the 1982 decree and the bank's own annual report */
 assert.equal(employerDisplayName('HSBC Egypt', 1997), 'Egyptian British Bank');
 assert.equal(employerDisplayName('HSBC Egypt', 2001), 'HSBC Egypt');
 assert.equal(employerDisplayName('AlexBank', 2005), 'Bank of Alexandria');

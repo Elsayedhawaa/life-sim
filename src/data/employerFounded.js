@@ -100,7 +100,7 @@ export const EMPLOYER_FOUNDED = [
   ['Emaar Misr', 2005], // safe later year
   ['Dentons Egypt', 2013], // reviewer list
   ['Carrefour Egypt', 2002], // reviewer list
-  ['HSBC Egypt', 1982], // real: the bank is the 1982 Hong Kong Egyptian Bank, the Egyptian British Bank from Jan 1994 and HSBC Bank Egypt from April 2001 (about.hsbc.com.eg); it was offered from 2007 as if it were new, and is now offered from 1982 under the name it had (employerDisplayName)
+  ['HSBC Egypt', 1982], // real: the bank is the 1982 Hongkong Egyptian Bank, the Egyptian British Bank from Jan 1994 and HSBC Bank Egypt from April 2001 (about.hsbc.com.eg); it was offered from 2007 as if it were new, and is now offered from 1982 under the name it had (employerDisplayName)
   ['Emirates NBD Egypt', 2013], // safe later year
   ['Mashreq Egypt', 2005], // safe later year
   ['Ahli United Bank Egypt', 2007], // safe later year
@@ -362,7 +362,36 @@ export const BANK_ONE_NAME = [
   ['SNB (Saudi National Bank)', 'Saudi National Bank (SNB)'],
   ['Nubank (tech)', 'Nubank'],
 ];
-const BANK_ALIAS = new Map(BANK_ONE_NAME);
+/* era-c1 0020: the same fault outside banks. Each pair is one employer under two pool spellings, and the bracket is a sector tag ("(retail)", "(petroleum)", "(Arch.)"), not part of the name, so the bare name survives. Andover is the school's town: Phillips Academy is its name. */
+export const EMPLOYER_ONE_NAME = [
+  ['Amazon (retail)', 'Amazon'],
+  ['Enppi (petroleum)', 'Enppi'],
+  ['Dar Al-Handasah (Arch.)', 'Dar Al-Handasah'],
+  ['Andover (Phillips Academy)', 'Phillips Academy'],
+  ['NHS (public)', 'NHS'],
+  ['Toronto General Hospital (UHN)', 'Toronto General Hospital'],
+  ['VOIS', 'Vodafone Intelligent Solutions (VOIS)'], /* here the bracket is the expansion, so the full name survives, as for banks */
+  /* short form against full form of one employer: the fuller name survives (the pool carries both). */
+  ['Vancouver General', 'Vancouver General Hospital'],
+  ['Mass General', 'Massachusetts General'],
+  ['Kasr El Aini (public)', 'Kasr Al Ainy Teaching Hospital'],
+  ['El Salam International', 'As-Salam International'],
+  ['Bupa Cromwell', 'Bupa Cromwell Hospital'],
+  ['Dar Al Fouad', 'Dar Al Fouad Hospital'],
+  ['Cravath', 'Cravath, Swaine & Moore'],
+  ['Matouk Bassiouny', 'Matouk Bassiouny & Hennawy'],
+  ['Blake Cassels', 'Blake, Cassels & Graydon'],
+  ['Tesco', 'Tesco plc'],
+  ['Costco', 'Costco Wholesale'],
+  ['Spinneys', 'Spinneys Egypt'],
+  ['Loblaws', 'Loblaw Companies'],
+  ['Panda Retail', 'Panda Retail Company'],
+  ['Elm', 'Elm Company'],
+  ['STC', 'stc (Saudi Telecom)'],
+  ['Al Tamimi & Co (KSA)', 'Al Tamimi & Co Riyadh'],
+  ['Riyadh International School', 'Riyadh International Schools'],
+];
+const BANK_ALIAS = new Map([...BANK_ONE_NAME, ...EMPLOYER_ONE_NAME]);
 export function employerFoundedYear(name) {
   const y = BY_NAME.get(String(name || ''));
   return y == null ? null : y;
@@ -379,8 +408,8 @@ export function employerDisplayName(name, year) {
   if (name === 'Orange Egypt' && year < 2016) return 'Mobinil';
   /* Click GSM was rebranded Vodafone Egypt in 2002 (web.vodafone.com.eg/en/about-this-report). */
   if (name === 'Vodafone Egypt' && year < 2002) return 'Click GSM';
-  /* HSBC Bank Egypt: Hong Kong Egyptian Bank 1982-1993, Egyptian British Bank from Jan 1994, HSBC from April 2001 (about.hsbc.com.eg). */
-  if (name === 'HSBC Egypt' && year < 1994) return 'Hong Kong Egyptian Bank';
+  /* HSBC Bank Egypt: Hongkong Egyptian Bank 1982-1993 (one word, as in the 1982 decree and the bank's own annual report, hsbc.com .../hbeg2008ar-en.pdf), Egyptian British Bank from Jan 1994, HSBC from April 2001 (about.hsbc.com.eg). */
+  if (name === 'HSBC Egypt' && year < 1994) return 'Hongkong Egyptian Bank';
   if (name === 'HSBC Egypt' && year < 2001) return 'Egyptian British Bank';
   /* Islamic Bank of Britain opened in 2004 and was renamed Al Rayan Bank in December 2014 (alrayanbank.co.uk/values-and-heritage). */
   if (name === 'Al Rayan Bank' && year < 2015) return 'Islamic Bank of Britain';
