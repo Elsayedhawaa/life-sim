@@ -1034,7 +1034,8 @@ function movePreviewHtml(S, biz) {
   /* v617 - A UNIT MOVE IS CONFIRMED WHERE IT WAS OFFERED. This returned nothing for a unit move, so "Sign this one" on Places
      set the preview, showed nothing, and the confirm lived on a desk he was never sent to: a tap that did nothing. The panel
      renders the preview the engine returned and confirms the same move the premises desk would. */
-  if (mv.unitId && !mv.kind && !mv.preview) return '';
+  /* a unit move is confirmed on its own row in the size ladder; the panel would print the same move twice */
+  if (mv.unitId) return '';
   const pv = mv.preview || {};
   const country = biz.country || S.country;
   /* A BUSINESS MOVES BETWEEN UNITS, NOT HOME: the home branch is gone with the premises kind. */
@@ -1185,7 +1186,23 @@ function leaseCardHtml(S, biz, pl) {
   const sizes = units.filter(u => u.family === unit.family);
   const sizeRows = sizes.length > 1 ? `${sectionHead('Pick a size')}
     <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly: the unit you hold reads the rent you pay, and the other sizes are priced on ${esc(biz.premises?.district ? `${biz.premises.district}'s street` : `an average ${biz.city || S.city} street`)}.</div>
-    ${sizes.map(u => `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, rentOf(u), country)} a month</small></span><button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button></div>`).join('')}` : '';
+    ${sizes.map(u => {
+      /* THE CONFIRM SITS ON THE ROW HE TAPPED. The engine answers "Sign this one" with a priced preview and stores it;
+         the panel that confirms it was drawn at the top of this section, so the row under his finger did not change
+         and the tap read as dead. The confirm now renders in the row itself, with the rent now and the rent there. */
+      const mv = S.career && S.career._movePreview;
+      const mine = mv && mv.unitId === u.unitId ? mv : null;
+      const pv = mine && mine.preview ? mine.preview : null;
+      const confirmRows = pv ? [
+        pv.curRent !== undefined ? `<div class="bd-note">Rent now ${money(S, pv.curRent, country)}</div>` : '',
+        pv.newRent !== undefined ? `<div class="bd-note">Rent there ${money(S, pv.newRent, country)}</div>` : '',
+        pv.cost ? `<div class="bd-note">Cost now ${money(S, pv.cost, country)}</div>` : ''
+      ].join('') : '';
+      const confirm = pv
+        ? `<div class="bd-confirm">${confirmRows}<button class="bd-cta" data-action="biz-move-confirm" data-biz="${esc(biz.id)}">Sign it</button><button class="bd-cta is-ghost" data-action="biz-move-cancel">Keep it where it is</button></div>`
+        : `<button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button>`;
+      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, rentOf(u), country)} a month</small></span>${confirm}</div>`;
+    }).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the going rate, and each row prints the rate that street asks a month. Your own lease is the rent you signed, which is the rent the month charges.</div>
     ${nowRow}${line}
