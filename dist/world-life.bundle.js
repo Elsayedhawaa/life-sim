@@ -2580,7 +2580,6 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     <div class="card card-elevated glance-card">
       <div class="glance-grid${x.length?"":" glance-solo"}">
         <div class="glance-left">
-          <div class="glance-kicker">${k(t.name)} \xB7 ${e.year} \xB7 ${k(r.name)}</div>
           <div class="glance-beat">${$?`Next: ${k(Hn($.text,e))}`:"Every beat of this chapter is behind you."}</div>
         </div>
         ${x.length===0?"":`<div class="glance-right">
@@ -2597,7 +2596,6 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${na("life",18)} Where you stand</h2>
-        <span class="muted mono">Age ${e.player.age}</span>
       </div>
       <div style="margin-top:8px">
         ${r.beats.map(D=>`
@@ -2613,7 +2611,6 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     <div class="card card-elevated life-story">
       <div class="section-head">
         <h2>${na("life",18)} This ${e.pacing==="monthly"?"month":"year"} in your life</h2>
-        <span class="muted mono">${k(t.name)} \xB7 ${e.year}</span>
       </div>
       ${D.map(j=>`
         <div class="story-line">${k(j.text)} <button type="button" class="story-why" data-action="switch-tab" data-tab="${k(j.tab)}">Why &rsaquo;</button></div>
@@ -2805,7 +2802,6 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     <div class="card pw-wall">
       <div class="section-head">
         <h3>${na("people",18)} People in your life</h3>
-        <span class="muted">${a.length}</span>
       </div>
       <div class="pw-grid">${t}</div>
     </div>`}function mie(e,a){let t=a&&a.fullName;if(!t||!Array.isArray(e.journal))return"";let o=e.journal.slice().reverse().filter(l=>l&&typeof l.text=="string"&&l.text.includes(t)),i=o.find(l=>/passed away|\bdied\b|death of/i.test(l.text))||o[0];return i?Hn(i.text,e):""}function pie(e,a){if(!a||!a.length)return"";let t=a.map(r=>{let o=r.deathYear?`${r.birthYear}\u2013${r.deathYear}`:`${r.birthYear}\u2013`,n=mie(e,r);return`
@@ -3029,7 +3025,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
             </div>
           `:""}
           ${t?`<div class="npc-quote">${k(t)}</div>`:""}
-          ${(()=>{let i=(a.rel?.memories||[]).slice(0,5);if(!i.length)return"";let l=a.rel?.memoriesForgotten;return`<div style="font-size:0.78rem;margin-top:6px"><strong>What ${k(a.firstName)} remembers:</strong><ul style="margin:2px 0 0 16px;padding:0">${i.map(c=>`<li>${k(c.summary)} (${c.year})</li>`).join("")}</ul>${l&&l.count>0?`<div class="muted">Small things fade, ${k(a.firstName)} has forgotten ${l.count} little moment${l.count>1?"s":""} over the years.</div>`:""}</div>`})()}
+          ${(()=>{let i=(a.rel?.memories||[]).slice(0,5);if(!i.length)return"";let l=a.rel?.memoriesForgotten;return`<div style="font-size:0.78rem;margin-top:6px"><strong>What ${k(a.firstName)} remembers:</strong><ul style="margin:2px 0 0 16px;padding:0">${i.map(c=>`<li>${k(c.summary)} (${c.year})</li>`).join("")}</ul>${l&&l.count>0?`<div class="muted">${k(a.firstName)} has forgotten ${l.count} small moment${l.count>1?"s":""}.</div>`:""}</div>`})()}
         </div>
       </div>
 
