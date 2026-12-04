@@ -946,7 +946,7 @@ export function settleHouseholdMonth(S) {
   if (!S || S.player.age < 18) return;
 
   const cObj = getCountry(S.country);
-  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0 };
+  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0, bizLiving: 0 };
   let netDelta = 0;
   /* v2.15 W2 — this month's pension amounts, captured in §1 from the
      pay that actually landed and accrued into the pot at the end of
@@ -1128,15 +1128,16 @@ export function settleHouseholdMonth(S) {
           recordJournal(S, `${biz.name} kept ${formatMoney(keptForStock, bookCur)} of the month to fill its shelf, and ${formatMoney(toHousehold, bookCur)} came home.`, 'money');
         }
         const debtFirst=repayBusinessDebtFromMonth(S,biz,summary,netDelta,toHousehold);netDelta=debtFirst.netDelta;pl.debtRepaid=debtFirst.repaid;
-        const distributable=Math.max(0,toHousehold-debtFirst.repaid);pl.distributable=distributable;const retained=Math.round(distributable*(biz.familyRetention||0));if(retained>0){biz.retainedCash=(biz.retainedCash||0)+retained;netDelta-=retained;summary.living+=retained;pl.familyRetained=retained;}
+        const distributable=Math.max(0,toHousehold-debtFirst.repaid);pl.distributable=distributable;const retained=Math.round(distributable*(biz.familyRetention||0));if(retained>0){biz.retainedCash=(biz.retainedCash||0)+retained;netDelta-=retained;summary.living+=retained;summary.bizLiving+=retained;pl.familyRetained=retained;}
         const investorPct=biz.tech?.investorShare??biz.enterprise?.investorShare??null;pl.investorDistribution=investorPct==null?Math.round((pl.investorDistribution||0)*(distributable-retained)/Math.max(1,pl.net)):Math.round((distributable-retained)*investorPct/100);
-        const familyPool=distributable-retained;for(const co of biz.familyCoOwners||[]){const distribution=Math.round(familyPool*co.equityPercent/100),person=S.people[co.personId];netDelta-=distribution;summary.living+=distribution;if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution,S.country,person.residenceCountry||S.country,S.year);}recordLedgerEntry(S,-distribution,'Family company dividend','family','business',0);}
+        const familyPool=distributable-retained;for(const co of biz.familyCoOwners||[]){const distribution=Math.round(familyPool*co.equityPercent/100),person=S.people[co.personId];netDelta-=distribution;summary.living+=distribution;summary.bizLiving+=distribution;if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution,S.country,person.residenceCountry||S.country,S.year);}recordLedgerEntry(S,-distribution,'Family company dividend','family','business',0);}
         const formerShares=(biz.divorceCoOwners||[]).reduce((n,c)=>n+(c.equityPercent||0),0);
-        if(formerShares>0){const distribution=Math.round(familyPool*formerShares/100);netDelta-=distribution;summary.living+=distribution;for(const co of biz.divorceCoOwners){const person=S.people[co.personId];if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution*(co.equityPercent/formerShares),S.country,person.residenceCountry||S.country,S.year);}}recordLedgerEntry(S,-distribution,'Divorce business co-owner profit distribution','family','business',0);}
+        if(formerShares>0){const distribution=Math.round(familyPool*formerShares/100);netDelta-=distribution;summary.living+=distribution;summary.bizLiving+=distribution;for(const co of biz.divorceCoOwners){const person=S.people[co.personId];if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution*(co.equityPercent/formerShares),S.country,person.residenceCountry||S.country,S.year);}}recordLedgerEntry(S,-distribution,'Divorce business co-owner profit distribution','family','business',0);}
         pl.coOwnerDistribution=Math.round(familyPool*formerShares/100)+(biz.familyCoOwners||[]).reduce((n,c)=>n+Math.round(familyPool*c.equityPercent/100),0);pl.ownerCash=familyPool-pl.coOwnerDistribution-(pl.investorDistribution||0);
-        if(pl.investorDistribution>0){netDelta-=pl.investorDistribution;summary.living+=pl.investorDistribution;recordLedgerEntry(S,-pl.investorDistribution,`Startup investor profit share. ${biz.name}`,'business','business',0);}
+        if(pl.investorDistribution>0){netDelta-=pl.investorDistribution;summary.living+=pl.investorDistribution;summary.bizLiving+=pl.investorDistribution;recordLedgerEntry(S,-pl.investorDistribution,`Startup investor profit share. ${biz.name}`,'business','business',0);}
         addIncome(pl.revenue, `Business revenue: ${biz.name}`);
         summary.living += pl.costs;
+        summary.bizLiving += pl.costs;
         summary.tax += pl.tax;
         summary.businessTax += pl.tax;
         bizSettleCosts += pl.costs;
@@ -1178,6 +1179,7 @@ export function settleHouseholdMonth(S) {
           if(pl.fundingUsed>0)addIncome(pl.fundingUsed,`Company reserve used, ${biz.name}`);
           addIncome(pl.revenue, `Business revenue: ${biz.name}`);
           summary.living += pl.costs;
+          summary.bizLiving += pl.costs;
           summary.tax += pl.tax;
           summary.businessTax += pl.tax;
           bizSettleCosts += pl.costs;
@@ -1729,6 +1731,12 @@ export function settleHouseholdMonth(S) {
 
   /* APPLY NET MONTHLY SETTLEMENT */
   summary.net = Math.round(netDelta);
+  /* v670 (connections doc, item 1): his money card reported living 260,976 when his household's own living was 740, because
+     summary.living also carries every business's running costs, retained profit, family dividends and investor shares. The
+     two are now reported apart. REPORTING ONLY: summary.living is untouched, because the cash movement at the end of this
+     function subtracts the business side from it and would double-count if the total moved. */
+  summary.livingBusiness = Math.round(Number(summary.bizLiving) || 0);
+  summary.livingHousehold = Math.round((Number(summary.living) || 0) - summary.livingBusiness);
   S.money.lastMonthSummary = summary;
 
   /* Overdraft buffer from bank savings before going negative */
