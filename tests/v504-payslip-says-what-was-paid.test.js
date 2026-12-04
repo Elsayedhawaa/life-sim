@@ -15,3 +15,8 @@ const high = text(renderWorkTabHtml(mk(20000), {}));
 assert.ok(/% of gross goes on tax and social insurance/.test(high), 'with tax due the sentence is kept');
 assert.ok(!/Benchmark for a mid-career/.test(high));
 console.log('ok');
+{
+  assert.ok(/No income tax was due this month\./.test(low), 'one clause when no tax was due');
+  assert.ok(!/taxes income progressively|EGP40,000|0, no income tax/.test(low), 'the fiscal code is not taught on a payslip');
+  console.log('ok2');
+}

@@ -3063,7 +3063,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
           const ink = 'color:#141413', sub = 'color:#524C43';
           const r = (l, v, note, strong) => `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="min-width:0"><div style="${ink};font-size:0.84rem;${strong ? 'font-weight:800' : ''}">${l}</div>${note ? `<div style="${sub};font-size:0.76rem;padding-top:1px">${note}</div>` : ''}</div><strong class="mono" style="${ink};white-space:nowrap;font-size:0.9rem">${v}</strong></div>`;
           const taxNote = slip.taxFree ? `No personal income tax in ${esc(cObj.name)}; salaries are not taxed here.`
-            : slip.incomeTax <= 0 ? esc(incomeTaxNote(S.country))
+            : slip.incomeTax <= 0 ? 'No income tax was due this month.'
             : `${freeBand ? `First ${esc(formatMoney(freeBand.taxableMonthly, S.country))} a month tax-free; ` : ''}${taxedBands.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.taxableMonthly, S.country))} a month`).join('; ')}`;
           return r('Base pay', esc(formatMoney(slip.baseGross, S.country)), '')
             + (slip.overtimePay > 0 ? r('Overtime pay', '+' + esc(formatMoney(slip.overtimePay, S.country)), '20 extra hours at the overtime rate') : '')
