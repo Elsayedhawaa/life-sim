@@ -36,4 +36,24 @@ const life = () => { const S = createNewLifeState({ seed: 3, country: 'egy', bir
   const S = life(); S.country = 'gbr'; S.legal.residency = { ...S.legal.residency, kind: 'permanent_resident' };
   assert.equal(ambitionStatus(S).state, 'achieved');
 }
+/* the clearing says so, once */
+const notes = (S) => (S.journal || []).map(j => j.text).filter(x => /ambition was recorded as reached/.test(x));
+{
+  const S = life(); S.country = 'gbr'; S.legal.citizenships = ['egy'];
+  const g = S.goals.find(x => x.id === 'g_ambition'); g.done = true; g.doneYear = 2020; g.doneAge = 27;
+  refreshGoalsProgress(S); refreshGoalsProgress(S);
+  assert.equal(notes(S).length, 1, 'one line, not one per refresh');
+  assert.equal(notes(S)[0], 'Your ambition was recorded as reached under a rule that counted living abroad. It now needs permanent residency or a second citizenship, and your only citizenship is Egypt.');
+}
+{ // a save that genuinely holds a second citizenship gets nothing, and keeps its stamp
+  const S = life(); S.country = 'gbr'; S.legal.citizenships = ['egy', 'gbr'];
+  const g = S.goals.find(x => x.id === 'g_ambition'); g.done = true; g.doneYear = 2020;
+  refreshGoalsProgress(S);
+  assert.equal(notes(S).length, 0); assert.equal(g.done, true);
+}
+{ // no stamp, nothing
+  const S = life(); S.country = 'gbr'; S.legal.citizenships = ['egy'];
+  refreshGoalsProgress(S); refreshGoalsProgress(S);
+  assert.equal(notes(S).length, 0);
+}
 console.log('Passed v223 passport ambition agrees with citizenships');

@@ -11,7 +11,7 @@
    ============================================================================ */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
-import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad } from '../core/schema.js';
+import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad, recordJournal } from '../core/schema.js';
 import { careerRankPct, ambitionStatus } from './storyLibrary.js';
 
 export function goalIsComplete(S, g) {
@@ -145,7 +145,11 @@ export function refreshGoalsProgress(S) {
 
   for (const g of S.goals) {
     /* The passport ambition was once stamped done by living abroad alone. A stamp the citizenships do not back is cleared, for this ambition only. */
-    if (g.id === 'g_ambition' && S.ambition === 'global_passport' && g.done && !hasSecondStatusAbroad(S)) { g.done = false; delete g.doneYear; delete g.doneAge; }
+    if (g.id === 'g_ambition' && S.ambition === 'global_passport' && g.done && !hasSecondStatusAbroad(S)) {
+      g.done = false; delete g.doneYear; delete g.doneAge;
+      const held = (S.legal?.citizenships || []).map(c => getCountry(c).name);
+      recordJournal(S, `Your ambition was recorded as reached under a rule that counted living abroad. It now needs permanent residency or a second citizenship, and ${held.length === 1 ? `your only citizenship is ${held[0]}` : held.length ? `you hold ${held.join(' and ')}` : 'you hold none recorded'}.`, 'life');
+    }
     if (g.done) continue;
     if (g.id === 'g_grad' && (S.education.degrees.length > 0 || (S.education.highSchoolScore != null && S.education.stage !== 'high'))) { /* the recorded exam result and the recorded stage change (graduated_high) are what complete school, not an age */
       g.done = true;
