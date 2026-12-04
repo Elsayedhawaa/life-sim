@@ -47,3 +47,11 @@ The rung-to-level mapping (Software Engineer to mid_level, Lead to team_lead, VP
 - The game's base salaries may use a different reference year than 2024. That was not checked, so the comparison is rough.
 - Net is compared with net using the game's own tax engine for Egypt 2024. Any fault in that engine moves the gap.
 - Executive n is 13. Do not build a rung on it.
+
+## Why some different jobs pay exactly the same (checked 2026-12-04)
+
+Tracks in the anchored set of `src/systems/payShape.js` skip the sector and role factors on purpose, so two anchored tracks with the same `payMult` and the same rung pay the same gross to the pound. On the Egypt 2017 board at rung 1 four tracks share a payMult of 2.67 and all read 6,257: `web_development` (Web Developer), `cybersecurity_analyst` (Security Operations Analyst), `cybersecurity` (SOC Analyst) and `data_science` (Junior Data Scientist). The same ties exist in every country and year checked (Egypt 1998 and 2025; USA, Germany, UK and Brazil 2017: 6 or 7 tie groups each), so this is one rule, not a fault in one board. No source separates these roles by a stated amount, so none is invented. If a source appears, change the track's `payMult`, not one card.
+
+## Repair technician against data analyst (checked 2026-12-04)
+
+The game pays Computer Repair Technician (`legacy_pc_support`, payMult 2) above Junior Data Analyst. The egytech survey (April 2024, junior level, https://api.egytech.fyi/stats) has technical_support median 16,000 (n=39) and data_analytics median 12,500 (n=49), about 1.28 to 1. The direction agrees. The size of the gap is not sourced either way: the survey is one month of 2024 and has no repair-technician category.
