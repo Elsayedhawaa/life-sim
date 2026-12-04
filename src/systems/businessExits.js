@@ -475,7 +475,7 @@ export function franchiseBusiness(S, bizRef, opts = {}) {
     if (!th.monthsOk) missing.push(`only ${th.monthsInBusiness} months trading, needs ${FRANCHISE_MIN_MONTHS}`);
     if (!th.profitableOk) missing.push(`only ${th.profitableMonths} profitable months in a row, needs ${FRANCHISE_MIN_PROFITABLE_MONTHS}`);
     if (!th.repeatRateOk) missing.push(`only ${Math.round(th.repeatRate * 100)}% repeat customers, needs ${Math.round(FRANCHISE_MIN_REPEAT_RATE * 100)}%`);
-    if (!th.brandOk) missing.push(`a brand of ${Math.round(th.brand)}, needs ${FRANCHISE_MIN_BRAND}`);
+    if (!th.brandOk) missing.push(`a brand of ${money(S, th.brand)}, needs ${money(S, FRANCHISE_MIN_BRAND)}`);
     return {
       ok: false, threshold: th,
       msg: `${biz.name} is not proven enough to franchise: franchising ${th.text}. Yours: ${missing.join('; ')}.`
@@ -638,7 +638,7 @@ export function renderExitsHtml(S, biz) {
     [`${fth.minMonths} months trading`, `${fth.monthsInBusiness} months`, fth.monthsOk],
     [`${fth.minProfitableMonths} profitable months in a row`, `${fth.profitableMonths}`, fth.profitableOk],
     [`${Math.round(fth.minRepeatRate * 100)}% repeat customers`, `${Math.round(fth.repeatRate * 100)}%`, fth.repeatRateOk],
-    [`a brand of ${fth.minBrand}`, money(S, fth.brand), fth.brandOk]
+    [`a brand of ${money(S, fth.minBrand)}`, money(S, fth.brand), fth.brandOk]
   ].map(([need, yours, ok]) => `${ok ? '✓ ' : ''}${need} (yours ${yours})`).join(', ');
   const franLine = fth.ok
     ? `Proven enough to franchise: ${franReqs}. Each franchisee pays ${money(S, Math.max(10000, Math.round(b.monthlyRev * 3)))} up front plus 5% of monthly revenue (${money(S, Math.round(b.monthlyRev * FRANCHISE_ROYALTY_RATE))}/month).`
