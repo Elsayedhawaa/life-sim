@@ -1365,7 +1365,12 @@ const ERA_TRACK_PAY = {
    The V1 twin is left out of the market when it resolves to the same employer as the core track, unless the player already has
    experience on the twin, so an existing career still sees its own track's listing. The track itself is never removed: saves
    resolve, and two different firms hiring for the same trade stay two listings. */
-const MARKET_ALIAS = { tech: 'software', cybersecurity_analyst: 'cybersecurity', aviation_pilot: 'aviation' };
+const MARKET_ALIAS = { tech: 'software', cybersecurity_analyst: 'cybersecurity', aviation_pilot: 'aviation', business: 'finance' };
+/* era-c1: one employer, one name. The roster spells the same bank two ways (the core finance list says "NBE (National Bank of Egypt)",
+   the V1 banking list says "National Bank of Egypt"), so a same-employer test on the raw string let the bank list twice on one board,
+   225 EGP apart in 1997. Both spellings fold to the full name here, for the comparison only; the name the player sees is untouched. */
+const EMPLOYER_SAME_FIRM = { 'nbe (national bank of egypt)': 'national bank of egypt', 'national bank of egypt (nbe)': 'national bank of egypt' };
+export function sameFirmKey(name) { const k = String(name || '').trim().toLowerCase(); return EMPLOYER_SAME_FIRM[k] || k; }
 export function eraTrackTitles(trackId, year) {
   const v = (ERA_TRACK_TITLES[trackId] || []).find(e => year < e.before);
   return v || null;
@@ -1849,7 +1854,7 @@ export function listAvailableJobs(S) {
   return jobs.filter(j => {
     const core = MARKET_ALIAS[j.track];
     /* one trade entered twice (Pilot / Aviation and Commercial Airline Pilot): the twin is hidden whoever the employer is. Other twins (tech and software) differ in pay, so they still need the same employer. */
-    if (!core || (employerOf.get(core) !== j.employer && !(j.track === 'aviation_pilot' && employerOf.has(core)))) return true;
+    if (!core || (sameFirmKey(employerOf.get(core)) !== sameFirmKey(j.employer) && !(j.track === 'aviation_pilot' && employerOf.has(core)))) return true;
     return (S.career?.trackExperience?.[j.track] || 0) > 0;
   });
 }
