@@ -13,7 +13,8 @@ recordJournal(S, 'Passed your secondary exams with 81%.', 'milestone');
 recordJournal(S, 'Started university in Cairo.', 'career');
 recordJournal(S, 'Your grandfather Hajj Mahmoud died at 81.', 'relationship');
 S.year = 2011; S.player.age = 21;
-S.financeHistory = [ { year: 2010, age: 20, netWorth: 12000, currency: 'EGP' }, { year: 2011, age: 21, netWorth: 19500, currency: 'EGP' } ];
+S.money.cash = 19500; S.money.savings = 0; /* the header now */
+S.financeHistory = [ { year: 2010, month: S.month, age: 20, netWorth: 12000, currency: 'EGP' }, { year: 2011, month: S.month, age: 21, netWorth: 19500, currency: 'EGP' } ];
 
 const card = renderYearReviewHtml(S, 2010);
 assert.ok(card.includes('2010: A Year of Your Life'), 'kicker names the ended year');
@@ -22,7 +23,7 @@ assert.ok(card.includes('Passed your secondary exams with 81%.'), 'milestone hig
 assert.ok(card.includes('Started university in Cairo.'), 'second highlight');
 assert.ok(card.includes('Your grandfather Hajj Mahmoud died at 81.'), 'third highlight');
 assert.ok(!card.includes('filler line'), 'other years excluded');
-assert.ok(card.includes('Net worth grew'), 'money delta line');
+{ const { computeNetWorthLocal } = await import('../src/core/schema.js'); const want = Math.round(computeNetWorthLocal(S) - 12000); assert.ok(card.includes('Net worth ' + (want >= 0 ? 'grew' : 'fell')), 'money delta line takes the header\'s change: ' + want); }
 assert.ok(!card.includes('undefined') && !card.includes('NaN'), 'no undefined/NaN');
 assert.ok(card.includes('data-action="close-year-review"'), 'dismiss action');
 assert.ok(card.includes('Continue into 2011'), 'continue label');

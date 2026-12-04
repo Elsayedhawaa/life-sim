@@ -47,7 +47,7 @@ function checkCard(label, S, before, kind = 'month') {
   for (const [, totalTxt, body] of blocks) {
     const total = money(totalTxt);
     if (total == null) continue;
-    const lines = [...body.matchAll(/<li><span>[^<]*<\/span><span class="mono[^"]*">([^<]*)<\/span><\/li>/g)].map(m => money(m[1])).filter(v => v != null);
+    const lines = [...body.matchAll(/<li><span>[^<]*<\/span><span class="(?:mono|figs)[^"]*">([^<]*)<\/span><\/li>/g)].map(m => money(m[1])).filter(v => v != null);
     const sumPrinted = Math.round(lines.reduce((a, v) => a + v, 0) * 100) / 100;
     assert.equal(sumPrinted, Math.round(total * 100) / 100, `${label}: the card's printed lines add to ${sumPrinted}, the printed total says ${total}`);
     seen++;
@@ -55,6 +55,7 @@ function checkCard(label, S, before, kind = 'month') {
   /* A quiet month prints no total at all; then it must print no money line
      either, or the card would carry a figure with nothing over it. */
   if (seen === 0) {
+    assert.ok(!r.moneyLines.length && !r.savingsLines.length, `${label}: the card has lines but this test could not read a printed total, so it would pass on nothing`);
     assert.equal(r.moneyLines.length, 0, `${label}: a money line is printed with no total above it`);
     assert.equal(r.savingsLines.length, 0, `${label}: a savings line is printed with no total above it`);
   }
@@ -110,6 +111,29 @@ function checkCard(label, S, before, kind = 'month') {
     checked++;
   }
   assert.ok(checked >= 8, `expected several played months, got ${checked}`);
+}
+
+/* 2b. A month with a business that has costs, and one with none: the card is a sum of its own lines either way, and the
+   business month prints at least one cash line on the card (a parser that reads nothing fails, it does not pass). */
+{
+  const { createBusiness } = await import('../src/systems/businessEngine.js');
+  for (const [label, type] of [['a business with costs', 'cafe'], ['a business with no costs', null]]) {
+    const S = createNewLifeState({ seed: 41, country: 'egy', birthYear: 1985 });
+    ensureExtendedState(S);
+    S.player.age = 30; S.year = 2026; S.month = 1;
+    S.money.cash = 2000000; S.money.savings = 300000;
+    if (type) { const made = createBusiness(S, type, 'Test shop', { mode: 'full_time' }); assert.ok(made && made.biz, `${label}: the business was made`); }
+    let checked = 0, withLines = 0;
+    for (let i = 0; i < 12 && checked < 6; i++) {
+      if (S.activeScene) { const c = (S.activeScene.choices || []).find(x => x && typeof x.effect === 'function'); if (c) { try { c.effect(S); } catch (_) {} } S.activeScene = null; continue; }
+      const before = snapshotTurn(S);
+      advanceSingleTurn(S);
+      const r = checkCard(`${label} month ${i + 1}`, S, before);
+      if (r.moneyLines.length || r.savingsLines.length) withLines++;
+      checked++;
+    }
+    assert.ok(checked >= 4 && withLines >= 1, `${label}: ${checked} months, ${withLines} with printed lines`);
+  }
 }
 
 /* 3. The played save, when it is on this machine: a month of a real life,

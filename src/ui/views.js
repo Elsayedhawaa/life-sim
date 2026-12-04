@@ -4744,7 +4744,8 @@ function landSpecScreenHtml(S, uiState, lnd) {
 
 function renderLandAndBuildSubtabHtml(S, uiState) {
   const propMarket = (uiState.propMarket === 'home' && S.country !== S.homeCountry) ? S.homeCountry : S.country;
-  const plots = LAND_PLOTS.filter(l => l.country === propMarket && (!l.launchYear || l.launchYear <= S.year) && !(S.year < 2000 && /Ras El Hekma/.test(l.name || ''))); /* c37: Ras El Hekma was a remote beach in 1997, with no plots on sale */
+  const ownedPlotIds = new Set((S.housing.lands || []).map(l => l && l.catalogId).filter(Boolean)); /* a deed you hold is not for sale to you again */
+  const plots = LAND_PLOTS.filter(l => l.country === propMarket && !ownedPlotIds.has(l.id) && (!l.launchYear || l.launchYear <= S.year) && !(S.year < 2000 && /Ras El Hekma/.test(l.name || ''))); /* c37: Ras El Hekma was a remote beach in 1997, with no plots on sale */
   const pTypes = (PROPERTY_DEV_SPECS?.PROJECT_TYPES || []).slice(0, 5);
   /* v2.12 item 1 — same actions as Compounds: view cheaper filters on
      what the player could put toward a plot today (cash + savings +
@@ -4808,7 +4809,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px">
         <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ Deposit within funding range' : 'Filter by deposit funding'}</button>
-        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(liquidFundsLocal(S), S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${affordablePlots.length} of ${plots.length} prices within funding range. Building costs extra.</span>
+        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${affordablePlots.length} of ${plots.length} prices within funding range. Building costs extra.</span>
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted" style="font-size:0.85rem">${esc(cheapestNote)}</p>` : ''}
@@ -7640,9 +7641,13 @@ export function renderYearReviewHtml(S, endedYear, reviewPos = 1, reviewTotal = 
     }
   }
   const snaps = Array.isArray(S.financeHistory) ? S.financeHistory : [];
-  const endSnap = snaps.find(h => Number(h.year) === ey + 1);
-  const startSnap = snaps.find(h => Number(h.year) === ey);
-  const delta = (endSnap && startSnap) ? Math.round(endSnap.netWorth - startSnap.netWorth) : null;
+  /* THE YEAR'S FIGURE IS THE HEADER'S. The end is the net worth the header shows now (the card opens on the turn that crossed the year);
+     the start is the snapshot taken on the same turn of the ended year, and only a snapshot recorded in this calendar month (by a turn, not
+     a render) in today's money counts: one written mid-year or in another currency is not the header of that month, so the line prints nothing. */
+  const isJanSnap = h => !!h && Number(h.month) > 0 && Number(h.month) === Number(S.month) && h.currency === cObj.currency && Number.isFinite(Number(h.netWorth));
+  const startSnap = snaps.find(h => Number(h.year) === ey && isJanSnap(h));
+  const endNow = (Number(S.year) === ey + 1) ? computeNetWorthLocal(S) : (() => { const e = snaps.find(h => Number(h.year) === ey + 1 && isJanSnap(h)); return e ? Number(e.netWorth) : null; })();
+  const delta = (startSnap && endNow !== null) ? Math.round(endNow - Number(startSnap.netWorth)) : null;
   const banner = pickDynamicBanner(S, 'life');
   return `
     <div class="chapter-one-backdrop">

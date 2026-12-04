@@ -755,6 +755,7 @@ export function purchaseLandPlot(S, landId) {
   if(S.player.age<18)return {ok:false,msg:'Land ownership purchases unlock at age18.'};
   const plot = LAND_PLOTS.find(l => l.id === landId);
   if (!plot) return { ok: false, msg: 'Land plot unavailable.' };
+  if ((S.housing.lands || []).some(l => l && l.catalogId === plot.id)) return { ok: false, msg: `You already own ${plot.name}.` };
 
   const area = plot.minArea || 400;
   const nativeCost = eraLocalHouseCost(plot.ppm2026 * area, plot.country, S.year); // v2.45: land scales with house prices, not CPI

@@ -304,6 +304,7 @@ export function recordFinanceHistorySnapshot(S) {
   if (existing) return existing;
   const snap = {
     year,
+    month: Number(S.month) || 0,
     age: S.player ? Number(S.player.age) || 0 : 0,
     netWorth: computeNetWorthLocal(S),
     currency: getCountry(S.country).currency
