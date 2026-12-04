@@ -2454,6 +2454,9 @@ export function buildJobInterviewScene(S, jobOffer) {
 /* Every requirement on a listing, with met / not-met and the reason in plain
    words. The listing, the "Qualified Only" filter and the Apply button all
    read this — one eligibility rule, not three. */
+const SKILL_GATED_TRACKS = {
+  web_development: { label: 'Can write code', need: 'markup and scripting', degrees: ['cs', 'engineering'], viaTracks: ['software', 'tech', 'qa_engineering', 'legacy_pc_support', 'legacy_mainframe', 'analytics'] }
+};
 export function describeJobRequirements(S, job) {
   const rows = [];
   const degrees = S.education.degrees || [];
@@ -2478,6 +2481,21 @@ export function describeJobRequirements(S, job) {
     }
   } else {
     rows.push({ label: 'Degree', met: true, reason: 'No degree needed for this job' });
+  }
+  /* era-c1: a job that needs a skill asks for it. Webmaster at a web design studio was open to a business graduate who had never
+     written a line of markup. The skill is shown as a row like the degree: met by a computing degree, or by time on a track that
+     writes code, so it is earned, never closed for good. GAME DESIGN (not a statistic): which tracks teach it. */
+  const gate = SKILL_GATED_TRACKS[job.track];
+  if (gate) {
+    const viaDegree = gate.degrees.find(d => degrees.includes(d));
+    const viaTrack = gate.viaTracks.find(t => (S.career.trackExperience?.[t] || 0) > 0);
+    rows.push({
+      label: gate.label,
+      met: !!(viaDegree || viaTrack),
+      reason: viaDegree ? `Your ${degreeLabel(viaDegree)} degree covers it`
+        : viaTrack ? 'You have worked on a track that writes code'
+        : `Needs ${gate.need}. Study ${degreeList(gate.degrees)} or work a post that writes code first`
+    });
   }
   const trackExp = S.career.trackExperience[job.track] || 0;
   rows.push({
