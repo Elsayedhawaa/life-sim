@@ -1738,7 +1738,7 @@ export function sellBusiness(S, bizRef) {
   S.career.businesses = (S.career.businesses || []).filter(b => b.id !== biz.id);
   syncBusinessMirror(S);
   walletMove(S, exit.proceeds, `Exited & sold ${bName}, after unpaid bills`, 'business');
-  recordJournal(S, `Sold ${bName} to an acquirer: ${formatMoney(valuation, S.country)} gross for your ${equityPct}% share, ${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ${formatMoney(exit.proceeds, S.country)} paid to you.`, 'milestone');
+  recordJournal(S, `Sold ${bName} to an acquirer: ${formatMoney(valuation, S.country)} gross for your ${equityPct}% share, ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} paid to you.`, 'milestone');
   return { ok: true, msg: `Sold ${bName}: ${formatMoney(exit.proceeds, S.country)} paid to you after ${formatMoney(exit.debtPaid, S.country)} of bills${exit.shortfall ? `; ${formatMoney(exit.shortfall, S.country)} still owed in collections` : ''}.`, ...exit };
 }
 
@@ -1783,7 +1783,7 @@ export function closeBusiness(S, biz, reason, opts = {}) {
   if (!opts.viaSettlement && exit.proceeds > 0) {
     walletMove(S, exit.proceeds, `Salvage sale, ${target.name} (${reason})`, 'business');
   }
-  recordJournal(S, `${target.name} closed (${reason}). Sold off for ${formatMoney(salvage, S.country)} in salvage; ${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ${formatMoney(exit.proceeds, S.country)} returned to you.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`, 'money');
+  recordJournal(S, `${target.name} closed (${reason}). Sold off for ${formatMoney(salvage, S.country)} in salvage; ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} returned to you.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`, 'money');
   /* quietScene (v2.11 merge): the relocation decision scene already
      tells the player the business closed — queueing the engine's
      "Has Closed" scene too would say it twice. The journal above
