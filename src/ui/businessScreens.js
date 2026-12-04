@@ -475,6 +475,10 @@ function onSiteHtml(S, biz) {
 /* ---- money */
 function moneyHtml(S, biz, net, pl, hasPL) {
   const country = biz.country || S.country;
+  /* v606 - A MONTH THAT LOST MONEY KEPT NOTHING. This tab's fourth tile said "Kept -1,984 EGP" on the month the card above it
+     calls losing and prices at 70 months of runway. It is the card's tile, read off the same businessRunway, and when the
+     month made money but the shop paid for its shelf out of it, the tile says where the money went instead of a minus. */
+  const rw = businessRunway(S, biz);
   /* v576 - FUNDING A STARTUP IS A DECISION ON ITS MONEY TAB. The money leaves his own cash and lands in the reserve the
      startup's losses are paid from; the amount is three months at last month's loss, and the line under the button says
      what it does to the reserve. The same action exists on the tech screen. */
@@ -573,7 +577,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       ${tile('Takings', money(S, net.revenue, country))}
       ${tile('Costs', cost(S, net.costs, country))}
       ${tile('Profit', signed(S, profit, country), profit < 0 ? 'neg' : 'pos')}
-      ${tile('Kept', signed(S, keep, country), keep < 0 ? 'neg' : 'pos')}
+      ${tile(rw.losing ? 'Cash runway' : (keep < 0 ? 'Kept for stock' : 'Kept'), rw.losing ? (rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`) : signed(S, keep, country), rw.losing ? (rw.months !== null && rw.months <= 6 ? 'neg' : '') : (keep < 0 ? 'neg' : 'pos'))}
     </div>
     ${sectionHead('Last month')}
     ${chainNote}
@@ -757,7 +761,7 @@ function teamHtml(S, biz, pl) {
     const hf = hireFigures(biz, role, base);
     /* v600 - a hire that adds nothing because the shelf is full says so, in the month's own figures; the row is a cost
        otherwise and the player cannot see why. */
-    const figs = hf ? `<span class="bd-hire-fig">Adds a month <strong>${hf.adds > 0 ? '+' : ''}${num(hf.adds)}</strong> items · Month <strong>${signed(S, hf.month, country)}</strong></span>` : '';
+    const figs = hf ? `<span class="bd-hire-fig">Adds <strong>${hf.adds > 0 ? '+' : ''}${num(hf.adds)}</strong> items a month · Month <strong>${signed(S, hf.month, country)}</strong></span>` : '';
     /* v601 - THE WHY LINE SITS UNDER THE ROW, NOT IN IT. It was a third span inside the row's grid, which put it in one of
        the auto columns beside the Hire buttons: four rows of one word per line down the screen. It is a plain line under
        the row now, the way the district's unserved line sits under its own row, so the wage, the figure and the Hire
