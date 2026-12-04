@@ -1631,6 +1631,12 @@ function renderBranchArea(S, branch, area) {
     return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(door.itemsMonth)} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
   }
   if (area === 'growth') return branchGrowthHtml(S, branch);
+  /* v618 - A BRANCH CAN BE CLOSED. The desk offered the loan, a trade-sale offer and the franchise check and no way to shut
+     the branch at all, so a branch he no longer wanted could only be sold. The engine has closed a business since v2.17
+     (closeBusiness, wrapped by closeBranch): it sells the fittings for salvage, pays the branch's unpaid bills out of it and
+     lets the roster go with severance, and the parent business is untouched. The control is two taps and names what it does
+     before it does it; the money it returns is the settlement's own message, not a figure this screen invents. */
+  if (area === 'more-loans') return `${moreHtml(S, branch, area)}${closeBranchControlHtml(S, branch)}`;
   if (area.startsWith('more')) return moreHtml(S, branch, area);
   const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
   return `<div class="bd-tiles">
@@ -1642,6 +1648,26 @@ function renderBranchArea(S, branch, area) {
     ${units ? row('Sold last month', num(units)) : ''}
     ${barsHtml(S, branch)}
     ${branch.parentBusinessId ? `<button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId)}">Open the parent business</button>` : ''}`;
+}
+
+function closeBranchControlHtml(S, branch) {
+  const pending = !!(S.career && S.career._closeBranchConfirm === branch.id);
+  const staff = (branch.staff || []).length;
+  if (!pending) {
+    return `${sectionHead('Close this branch')}
+      <div class="bd-note">Closing sells the fittings for salvage and pays the branch's unpaid bills out of it. Everyone on its roster is let go with severance under the country's law. The parent business is untouched.</div>
+      ${row('People on the roster', num(staff))}
+      <button class="bd-cta is-ghost" data-action="biz-branch-close" data-biz="${esc(branch.id)}">Close ${esc(branch.name)}</button>`;
+  }
+  return `${sectionHead('Close this branch')}
+    <div class="bd-confirm">
+      <div class="bd-confirm-head">Close ${esc(branch.name)}?</div>
+      ${row('People on the roster', num(staff), '', 'each paid severance under the country\'s law')}
+      <div class="bd-confirm-acts">
+        <button class="bd-cta" data-action="biz-branch-close-confirm" data-biz="${esc(branch.id)}">Close it</button>
+        <button class="bd-cta is-ghost" data-action="biz-branch-close-cancel">Keep it open</button>
+      </div>
+    </div>`;
 }
 
 export function renderBranchScreen(S, parent, branch, area = 'overview') {

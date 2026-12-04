@@ -1451,13 +1451,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    /* v618 - these passed the business OBJECT where the branch id is expected, so both answered "No such branch.", and
+       neither had a control on any screen. The close is two taps now: biz-branch-close asks, biz-branch-close-confirm
+       closes it. */
     if (action === 'biz-branch-sell') {
-      handleActionResult(sellBranch(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
-
-    if (action === 'biz-branch-close') {
-      handleActionResult(closeBranch(S, findBusiness(S, btn.dataset.biz)));
+      handleActionResult(sellBranch(S, btn.dataset.biz));
       return;
     }
 
@@ -2713,6 +2711,16 @@ if (typeof document !== 'undefined') {
     if(action==='biz-back'){uiState.bizView='list';uiState.bizPlan=null;renderApp();return;}
     if(action==='biz-plan'){uiState.bizPlan=btn.dataset.type;uiState.bizDesk='owned';uiState.bizView='plan';renderApp();return;}
     if(action==='biz-more'){uiState.bizView='detail';renderApp();return;}
+    /* v618 - the branch's own close, two taps: the first asks, the second closes it and lands on the parent business. */
+    if(action==='biz-branch-close'){S.career._closeBranchConfirm=btn.dataset.biz;renderApp();return;}
+    if(action==='biz-branch-close-cancel'){S.career._closeBranchConfirm=null;renderApp();return;}
+    if(action==='biz-branch-close-confirm'){
+      const cId=btn.dataset.biz;S.career._closeBranchConfirm=null;
+      const cRes=closeBranch(S,cId);
+      handleActionResult(cRes);
+      if(cRes&&cRes.ok){uiState.bizBranch=null;uiState.bizView='home';renderApp();}
+      return;
+    }
     if(action==='biz-branch'){uiState.bizCompany=btn.dataset.biz;uiState.bizBranch=btn.dataset.branch;uiState.bizView='branch';renderApp();return;}
     if(action==='biz-desk'){uiState.bizDesk=btn.dataset.desk;renderApp();return;}
     if(action==='shop-finance'){uiState.activeTab='finance';uiState.finSub=btn.dataset.sub||'banks';renderApp();return;}

@@ -31,10 +31,21 @@ export function saveNoticeHtml() {
 }
 export function renderSaveNotice() { const el = typeof document !== 'undefined' && document.getElementById('save-notice'); if (el) el.innerHTML = saveNoticeHtml(); }
 
+/* v618 - AN EXPORT THAT SAYS WHERE IT WENT, AND A WAY OUT WHEN THE BROWSER REFUSES IT. The button produced a file on a
+   desktop and nothing at all in a phone browser or an in-app view that will not take a download: no file, and the only
+   line about it was under the fold of the panel. The anchor is still tried first; a browser without `download` gets the
+   blob opened in its own tab so it can be saved by hand, and the note names the file either way. */
 function download(name, text) {
   const blob = new Blob([text], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const takesDownload = 'download' in a;
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a);
+  try { a.click(); } catch (_) {}
+  if (!takesDownload) { try { window.open(url, '_blank'); } catch (_) {} }
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 60000);
+  return takesDownload;
 }
 function afterImport(r) {
   if (!r.ok) { note = r.error; noteBad = true; renderSaveNotice(); return; }
@@ -57,7 +68,15 @@ export function initSaveUi(getS) {
     else if (act === 'close') { panelOpen = false; }
     else if (act === 'export') {
       const t = s && exportText(s, S);
-      if (!t) { note = 'There is no life to export yet.'; noteBad = true; } else { download(exportName(S), t); note = 'Exported. Keep the file somewhere safe.'; noteBad = false; }
+      if (!t) { note = 'There is no life to export yet.'; noteBad = true; }
+      else {
+        const fname = exportName(S);
+        const took = download(fname, t);
+        note = took
+          ? `${fname} is in your downloads. If nothing appeared, copy it as text instead.`
+          : `${fname} is open in a new tab: save it from there. If it did not open, copy it as text instead.`;
+        noteBad = false;
+      }
     } else if (act === 'copy') {
       const t = s && exportText(s, S);
       if (!t) { note = 'There is no life to copy yet.'; noteBad = true; }
