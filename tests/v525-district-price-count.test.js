@@ -9,7 +9,17 @@ const margin = (d, f) => siteMargin({ district: d, sizeSqm: 600, floors: f, coun
 
 test('v525: Cairo, New Cairo and Fifth Settlement are priced by one function, and the sale does not move with the floors', () => {
   for (const f of [5, 8]) {
-    const keys = ['Cairo', 'New Cairo', 'Fifth Settlement', 'New Cairo / Fifth Settlement'].map(d => margin(d, f));
+    /* TEST UPDATED FOR THE v661 CITY-LEVEL RULING, NOT A FAULT FIXED (parent, 4 Dec 2026). The old line put 'Cairo' in the list that must price
+       exactly like New Cairo. v661 rules that a city name spanning several districts is a city-level request: 'Cairo' reads the city land
+       median, 31,500 per plot m2, while New Cairo and Fifth Settlement keep their own sourced row, 20,176 (margin 10.6% against 23.1%).
+       Sale (35,100) and build cost (9,850) per m2 are still one function for all four, so those stay asserted for Cairo; land and margin are
+       asserted for the three district names, and Cairo's land is asserted to be the city median. */
+    const keys = ['New Cairo', 'Fifth Settlement', 'New Cairo / Fifth Settlement'].map(d => margin(d, f));
+    const cairo = margin('Cairo', f);
+    assert.equal(cairo.salePerSqm, keys[0].salePerSqm);
+    assert.equal(cairo.buildPerSqm, keys[0].buildPerSqm);
+    assert.equal(cairo.landPerPlotSqm, 31500);
+    assert.equal(keys[0].landPerPlotSqm, 20176);
     for (const m of keys) {
       assert.equal(m.marginPct, keys[0].marginPct);
       assert.equal(m.salePerSqm, keys[0].salePerSqm);
