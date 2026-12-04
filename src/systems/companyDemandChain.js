@@ -5,6 +5,7 @@
    neighbourhood shop serves a believable number of people and stated as such here,
    never on a player screen. */
 import { DISTRICT_CENSUS, GROWTH, populationFactor } from '../data/supermarketDemand.js';
+import { anchorCeilingRatio } from '../data/ventureCatalog.js';
 import { cityForDistrict } from '../data/propertyMarket.js';
 import { shopDemand } from './shopDemand.js';
 
@@ -56,6 +57,11 @@ export const UK_CITY_WARD = {
   manchester: { pop: 12918, ward: 'Chorlton', census: 1991, source: 'Nomis NM_35_1, ward 02BNFN (Chorlton), 1991 census.' },
   edinburgh: { pop: 6146, ward: 'Broughton', census: 1991, source: 'Broughton ward, 1991 census, second-hand: labelled Broughton, never Morningside.' }
 };
+/* v656 - A HOME BUSINESS SEES A FRACTION OF A SHOPFRONT'S PASSING TRADE. ASSUMPTION, 0.3: no source gives it, the existing
+   comment on the shopfront branch already says home sees three in ten of the street, and nothing implemented that until the
+   level came from the anchor. A kitchen table has no frontage, so it reads 0.3 of the 45 m2 median-district unit. */
+export const FRONTAGE_MAX = { value: Math.SQRT2, basis: 'ASSUMPTION: the frontage factor stops at the 90 m2 value, 1.41, so a bigger unit does not double its trade per head.' };
+export const HOME_SHARE = { value: 0.3, basis: 'ASSUMPTION: a home business sees about three in ten of the passing trade a shopfront on a median street does.' };
 export const DISTRICT_PULL = { times: 3, basis: 'ASSUMPTION: a district centre draws about three wards of people around it, so a ward population is multiplied by 3 to stand for the district.' };
 
 export function cityMedianDistrictPop(city, country = 'egy') {
@@ -136,7 +142,7 @@ export function catchmentVisitsDay(pop, { mainStreet = true } = {}) {
   return perUnit * (mainStreet ? CATCHMENT.mainStreetLift.value : 1);
 }
 
-export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, recipeFactor = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1, minutesPerItem = SERVICE.minutesPerPoint } = {}) {
+export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, recipeFactor = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1, minutesPerItem = SERVICE.minutesPerPoint, anchorFootfallDay: anchorFootfallDayIn = 0, anchorUnitsCap: anchorUnitsCapIn = 0 } = {}) {
   const who = chainPopulation(S, b);
   /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
      that district's census, and with no district yet it trades on the neighbourhood fallback at the full passing trade of
@@ -147,7 +153,10 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      share a shop catches is its frontage against a small shop's frontage, and a 200 m2 unit catches more of the same
      street than a 45 m2 one. The rent already moves with the floor area; this is the other dimension. */
   const areaM2 = Number(b?.premises?.areaM2) || null;
-  const frontageFactor = frontage && areaM2 > 0 ? Math.max(0.5, Math.min(2, Math.sqrt(areaM2 / 45))) : 1;
+  /* v656 - THE FRONTAGE FACTOR STOPS AT 1.41, THE 90 m2 VALUE. It was clamped at 2 (a 200 m2 unit), which with the same
+     eight heads booked twice a 45 m2 unit's trade per head in the countries where the staff rush cap does not bind (Egypt,
+     Turkey, Japan). Still an ASSUMPTION: no source says how much more passing trade a wider frontage catches. */
+  const frontageFactor = frontage && areaM2 > 0 ? Math.max(0.5, Math.min(FRONTAGE_MAX.value, Math.sqrt(areaM2 / 45))) : 1;
   /* the door a shop needs in order to serve the catchment its centre gives it, at the share of passers-by it converts */
   const footfallBase = 0;
   const priceFit = Math.max(.35, Math.min(1.6, Math.pow(1 / Math.max(.2, priceRatio), CONVERSION.pricePower)));
@@ -171,13 +180,31 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      rather than as the customers. A busier month and a month that spends money on getting people past are both a busier
      pavement; the share who come in is the shop's own, and it has a ceiling. */
   const catchBase = catchmentVisitsDay(who.pop) / CONVERSION.base;
-  const footfallDay = Math.max(0, catchBase * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
+  /* v656 - THE LEVEL IS THE ANCHOR, THE DISTRICT MOVES IT. anchorFootfallDay is the passing trade a shop of these heads
+     needs in a MEDIAN district at 45 m2 to book its measured turnover per head (businessCatalog works it from the
+     catalogue's own prices). The district's own population against the city's median district population scales it, and
+     the clamp 0.6 to 1.6 is an ASSUMPTION: passing trade moves with population, but nothing says it moves that tightly.
+     A shop with no district is already read at the city median (chainPopulation), so it lands on exactly 1.0. */
+  const anchorFootfallDay = Math.max(0, Number(anchorFootfallDayIn) || 0);
+  /* the median is grown by the same population factor chainPopulation applies, so a shop with no district reads exactly 1.0 */
+  const medianPop = (cityMedianDistrictPop(b?.city || b?.premises?.city || null, b?.country || 'egy') || 0) * populationFactor(S.year);
+  const districtModulation = medianPop > 0 && who.pop > 0 && who.sourced && who.district !== undefined && b?.premises?.district ? Math.max(0.6, Math.min(1.6, who.pop / medianPop)) : 1;
+  const homeShare = frontage ? 1 : HOME_SHARE.value;
+  const footfallDay = Math.max(0, (anchorFootfallDay > 0 ? anchorFootfallDay * districtModulation * homeShare : catchBase) * frontageFactor * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
   const visitsDay = footfallDay * conversion;
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   /* v560 - NOBODY SELLS WHAT NOBODY CAN HAND OVER. The month used to be the door's own arithmetic with the service cap
      carried alongside as a display: a shop with two on the payroll sold as if it had fourteen. The month is now the lesser
      of what the door brings and what the staff can serve, and which of the two stopped it is stated with it. */
-  const wantedMonth = visitsDay * ticket * DAYS_PER_MONTH;
+  /* v656 - THE CEILING. A shop of these heads does not read above the filed upper quartile per head (ventureCatalog.js
+     anchorCeilingRatio), however good its quality, condition, street or marketing. The cap is in items, at the catalogue's
+     own average price, the same price the anchor's door was worked from. */
+  const wantedUncapped = visitsDay * ticket * DAYS_PER_MONTH;
+  const unitsCap = Math.max(0, Number(anchorUnitsCapIn) || 0);
+  /* the ceiling bounds what the shop EARNS (quality, condition, street, marketing, frontage). The month's own weather, season,
+     crisis and the owner's hours are shocks on top of it and still move the month, or a shop at its ceiling would be deaf to a crisis. */
+  const shock = Math.max(0, Number(demandMult) || 1);
+  const wantedMonth = unitsCap > 0 && shock > 0 ? Math.min(wantedUncapped / shock, unitsCap) * shock : wantedUncapped;
   const servedMonth = Number.isFinite(serviceUnits) ? Math.min(wantedMonth, Math.max(0, Number(serviceUnits) || 0)) : wantedMonth;
   const unitsMonth = Math.max(0, servedMonth);
   /* v560 - THE ROTA THE TRADE ASKS FOR, NOT A NUMBER THE GAME DECIDED. What one person can hand over in a month comes from
@@ -212,9 +239,20 @@ export function chainLimit({ staffFactor = 1, rows = [] } = {}) {
    list, read by the lease card and by the move panel, so the two screens cannot offer different districts. */
 export const DISTRICTS_NOT_ON_CARD = ['Downtown Cairo'];
 
-export function doorTakingsFor(S, { typeId = 'cafe', city = null, country = null, premises = null, perVisitLocal = 0, itemsPerVisit = 0 } = {}) {
+
+/* v656 - ONE FUNCTION WORKS THE ANCHOR INTO A DOOR. The settled month (businessCatalog), the district table and the move preview
+   all need the passers-by a shop of these heads requires, in a median district at 45 m2, to book the anchor's revenue at an
+   average item price, and the item ceiling above it. Three copies of that arithmetic would give three doors. */
+export function anchoredDoor({ anchorMonthlyRevenue = 0, avgItemPrice = 0, country = 'usa' } = {}) {
+  const rev = Number(anchorMonthlyRevenue) || 0, price = Number(avgItemPrice) || 0;
+  if (!(rev > 0) || !(price > 0)) return { anchorFootfallDay: 0, anchorUnitsCap: 0 };
+  const units = rev / price;
+  return { anchorFootfallDay: units / (TICKET.unitsPerVisit * DAYS_PER_MONTH) / CONVERSION.base, anchorUnitsCap: units * anchorCeilingRatio(country) };
+}
+
+export function doorTakingsFor(S, { typeId = 'cafe', city = null, country = null, premises = null, perVisitLocal = 0, itemsPerVisit = 0, anchor = null } = {}) {
   const c = country || S?.country || 'egy';
-  const ch = demandChain(S, { typeId, country: c, city: city || null, premises: premises || { kind: 'shop', district: null, city: city || null } });
+  const ch = demandChain(S, { typeId, country: c, city: city || null, premises: premises || { kind: 'shop', district: null, city: city || null } }, anchor ? { anchorFootfallDay: anchor.anchorFootfallDay, anchorUnitsCap: anchor.anchorUnitsCap } : {});
   const pv = Math.max(0, Number(perVisitLocal) || 0);
   const ipv = Math.max(0, Number(itemsPerVisit) || 0);
   const visitsDay = Math.round(Number(ch.visitsDay) || 0);
@@ -230,13 +268,13 @@ export function doorTakingsFor(S, { typeId = 'cafe', city = null, country = null
    the same two functions the settled month uses: the chain above (people, passing trade, conversion, ticket) and the
    district's cafe room in shopDemand. Nothing here is a separate estimate: the row IS what that shop would sell there.
    A thin district is not refused, it is shown. */
-export function districtDoorTable(S, { typeId = 'cafe', city = null, country = null, ticketLocal = 0, perDay = false, perVisitLocal = 0, itemsPerVisit = 0 } = {}) {
+export function districtDoorTable(S, { typeId = 'cafe', city = null, country = null, ticketLocal = 0, perDay = false, perVisitLocal = 0, itemsPerVisit = 0, anchor = null } = {}) {
   const y = Number(S?.year) || 2026;
   const c = country || S?.country || 'egy';
   const rows = [];
   for (const d of Object.keys(DISTRICT_CENSUS)) {
     if (city && cityForDistrict(d, c) !== city) continue;
-    const ch = demandChain(S, { typeId, country: c, city: city || null, premises: { kind: 'shop', district: d, city: city || null } });
+    const ch = demandChain(S, { typeId, country: c, city: city || null, premises: { kind: 'shop', district: d, city: city || null } }, anchor ? { anchorFootfallDay: anchor.anchorFootfallDay, anchorUnitsCap: anchor.anchorUnitsCap } : {});
     const money = shopDemand({ typeId, district: d, year: y, country: c });
     /* v571 - WHAT A VISIT SPENDS, NOT WHAT AN ITEM COSTS. The row used to price the door at the chain's own base basket times
        the shop's average item price, so a shop whose own decisions raised its basket and its prices read 4.20 a visit here
