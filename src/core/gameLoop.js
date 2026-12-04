@@ -720,7 +720,10 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
     const lbl = typeof chosen.label === 'function' ? chosen.label(S) : chosen.label;
     /* a plain sentence, not a card title and a button label glued with a colon */
     const said = String(lbl).replace(/[.!\s]+$/, '');
-    const quoted = /^(understood|ok|okay|continue|got it|acknowledge|review expenses without moving money)$/i.test(said);
+    /* v223 S3 - A CARD THAT ONLY ACKNOWLEDGES (dismiss: true) IS ALWAYS "acknowledged". The wording list below knew four button
+       texts, so "Right", "Done", "Thanks: I will think about it" and the rest still came out as 'you went with "Right"', a
+       button label dropped into a sentence. The choice says what it is; the label no longer has to be on a list. */
+    const quoted = !!chosen.dismiss || /^(understood|ok|okay|continue|got it|acknowledge|review expenses without moving money)$/i.test(said);
     /* v388 REPEAT CAP (design call, mine): the fallback line for a choice that wrote no journal text of its own is written at most 3 times per scene and choice in a life, in 2 wordings. */
     recordJournalCapped(S, 'fallback_' + String(scene.baseId || scene.title).replace(/[\d(),]+/g, '#') + '_' + said, quoted ? [`${scene.title}: you acknowledged it.`, `You acknowledged "${scene.title}".`] : [`On "${scene.title}", you chose: ${said}.`, `"${scene.title}": you went with "${said}".`], scene.category || 'life', 3);
   }
