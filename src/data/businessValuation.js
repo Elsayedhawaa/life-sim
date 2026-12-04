@@ -31,14 +31,37 @@ export function keepCapitalCurrent(S, biz) {
   biz.capitalYear = y;
   return restated;
 }
+/* v624 - THE EARNINGS TERM IS THE TRAILING AVERAGE OF THE MONTHS THAT ACTUALLY SETTLED, AND IT RAMPS IN. One month set
+   the whole multiple: a profitable month followed by a losing one moved his Manchester roastery by 1,213,632 in a single
+   month (33.6 x the profit), and two loss-makers with the same set-up shared a value exactly because a loss read as zero.
+   Now the term is the average of the newest 12 settled months (biz.history stores up to 24), divided by the months that
+   settled: a month that never happened is not a month that earned nothing, and only a month that settled at zero counts
+   as a zero. The multiple ramps in linearly with the evidence behind it, 33.6 x min(1, settledMonths / 12), so a young
+   business is not priced on one month as if it were a year. A losing average still adds nothing: the asset floor holds,
+   because salvage prices the downside at 0.5 x capital and a value under liquidation would contradict the exit. */
+function settledRows(rows, cap) {
+  const out = [];
+  for (const row of (Array.isArray(rows) ? rows : [])) {
+    if (!row) continue;
+    const n = Number(row.net);
+    if (!Number.isFinite(n)) continue;
+    out.push({ year: Number(row.year) || 0, month: Number(row.month) || 0, net: n });
+  }
+  out.sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
+  return out.slice(0, cap);
+}
 export function businessValuation(biz) {
   if (!biz || biz.dead) return 0;
-  const wages = (biz.staff || []).reduce((sum, st) => sum + (Number(st.wageLocal) || 0), 0);
-  const rent = Number(biz.premises?.monthlyRentLocal) || 0;
-  /* Earnings count only after a month has actually traded: a business that has not yet closed a month (lastPL empty) is worth its assets, not a projection, or launch-then-sell would print money. */
-  const lastNet = !biz.lastPL?0:biz.lastPL ? Number(biz.lastPL.net) || 0 : (Number(biz.monthlyRev) || 0) - (Number(biz.monthlyCost) || 0) - wages - rent;
+  let months = settledRows(biz.history, 12);
+  if (!months.length) {
+    const n = Number(biz.lastPL && biz.lastPL.net);
+    if (Number.isFinite(n)) months = [{ net: n }];
+  }
+  const settled = months.length;
+  const avgNet = settled ? months.reduce((sum, m) => sum + m.net, 0) / settled : 0;
+  const ramp = Math.min(1, settled / 12);
   const equity = Math.max(0, Math.min(1, (biz.equityOwned ?? 100) / 100));
-  return Math.round((Math.max(0, Number(biz.capitalInvested) || 0) * .7 + Math.max(0, lastNet) * 12 * 2.8 + Math.max(0, Number(biz.retainedCash) || 0)+serverAssetValue(biz)+equipmentAssetValue(biz)+receivableValue(biz)) * equity);
+  return Math.round((Math.max(0, Number(biz.capitalInvested) || 0) * .7 + Math.max(0, avgNet) * 12 * 2.8 * ramp + Math.max(0, Number(biz.retainedCash) || 0)+serverAssetValue(biz)+equipmentAssetValue(biz)+receivableValue(biz)) * equity);
 }
 export function businessSalvage(biz) {
   const equity = Math.max(0, Math.min(1, (biz?.equityOwned ?? 100) / 100));
