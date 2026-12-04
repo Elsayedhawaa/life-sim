@@ -387,19 +387,25 @@ export function tickLandlordMonth(S, prop) {
 
   /* One owner for the market rent: the derived figure is written into the field the property screens read, so no screen
      prints a stored rent the lease does not charge. */
-  prop.nativeMonthlyRent = residentialMarketRentNative(S, prop);
+  /* v645 - the stored figure is the rent the tenant is charged: written from effectiveMonthlyRentNative, the one owner, so no screen or
+     income line can read a pre-condition, pre-cycle number as "the rent". */
+  prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
 
   /* A tenancy nobody in the country can pay cannot stand: the tenant leaves, and the arrears they already owe stay owed by
      them as a personal receivable instead of vanishing with the tenancy record. */
   if (L.tenant && !rentAffordability(S, prop).affordable) {
     const t = L.tenant;
+    /* The deposit is set against the arrears first (endTenancy); only what it did not cover stays owed as a receivable. */
+    /* v645 - the reason is taken BEFORE the tenancy is touched and carried through the removal: the message describes the state that
+       ended it, not the state after it ended. */
+    const rentShown = rentAffordability(S, prop);
+    endTenancy(S, prop, 'the rent is more than anyone in the country can pay for this home');
     const owed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
     if (owed > 0) {
       S.money.personalReceivables ??= [];
       S.money.personalReceivables.push({ id: `receivable_${prop.id}_${S.year}_${S.month}`, personId: t.personId, principal: owed, balance: owed, country: S.country, dueAt: S.year * 12 + S.month + 1, status: 'open', repaid: 0 });
     }
-    endTenancy(S, prop, 'the rent is more than anyone in the country can pay for this home');
-    recordJournal(S, `${prop.name} is empty: the rent of ${formatMoney(rentAffordability(S, prop).rentLocal, S.country)} a month is more than anyone in ${rentAffordability(S, prop).countryName} can pay, because the home is priced above the local market.${owed > 0 ? ` ${t.name} still owes ${formatMoney(owed, S.country)} of it.` : ''}`, 'money');
+    recordJournal(S, `${prop.name} is empty: the rent of ${formatMoney(rentShown.rentLocal, S.country)} a month is more than anyone in ${rentShown.countryName} can pay, because the home is priced above the local market.${owed > 0 ? ` ${t.name} still owes ${formatMoney(owed, S.country)} of it.` : ''}`, 'money');
     return;
   }
   if (!prop.rentedOut || prop.id === S.housing?.currentHomeId || prop.tenantMode === 'short_term') return;
@@ -440,7 +446,7 @@ export function tickLandlordMonth(S, prop) {
       L.deposit.held = false;
       L.deposit.returnedLocal = remainder;
       L.deposit.keptLocal = covered;
-      recordJournal(S, `The court evicted ${t.name} from ${prop.name} after ${t.eviction.months} months. The deposit covered ${formatMoney(covered, S.country)} of ${formatMoney(arrears, S.country)} owed in rent; the rest is gone. The flat is empty. Find a new tenant.`, 'money');
+      recordJournal(S, `The court evicted ${t.name} from ${prop.name} after ${t.eviction.months} months. The deposit covered ${formatMoney(covered, S.country)} of ${formatMoney(arrears, S.country)} owed in rent; the rest is gone. The ${homeNoun(prop)} is empty. Find a new tenant.`, 'money');
       L.tenant = null;
       L.voidMonths = 0;
       L.lease = { termMonths: 12, monthsLeft: 12, count: L.lease.count, renewalOffered: false };
@@ -499,11 +505,11 @@ export function tickLandlordMonth(S, prop) {
       key: `lease_renew_${prop.id}_${L.lease.count}`,
       category: 'money',
       title: `Lease ending, ${prop.name}`,
-      text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} has been there ${t.monthsHere} months. Renew at the same rent, raise it 5% to ${formatMoney(raiseLocal, S.country)} (they may accept, ask to meet you halfway, or leave), or sell the flat with ${t.name} still in it (a buyer pays about 10% less for a tenanted flat).`,
+      text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} has been there ${t.monthsHere} months. Renew at the same rent, raise it 5% to ${formatMoney(raiseLocal, S.country)} (they may accept, ask to meet you halfway, or leave), or sell the ${homeNoun(prop)} with ${t.name} still in it (a buyer pays about 10% less for a tenanted ${homeNoun(prop)}).`,
       choices: [
         { label: `Renew at the same rent (${formatMoney(rentLocal, S.country)}/month)`, effect: () => renewLease(S, prop.id, 'same') },
         { label: `Raise the rent 5% to ${formatMoney(raiseLocal, S.country)}/month (they may refuse)`, effect: () => renewLease(S, prop.id, 'raise', 5) },
-        { label: 'Sell the flat with the tenant in place (about 10% less)', effect: () => renewLease(S, prop.id, 'sell') }
+        { label: `Sell the ${homeNoun(prop)} with the tenant in place (about 10% less)`, effect: () => renewLease(S, prop.id, 'sell') }
       ]
     },{kind:'lease',propId:prop.id,tenantId:t.personId,leaseCount:L.lease.count}));
   }
@@ -531,7 +537,7 @@ export function tickLandlordMonth(S, prop) {
       key: `damage_${prop.id}_${dmg.id}`,
       category: 'money',
       title: `Something broke, ${prop.name}`,
-      text: `${spec.label} at ${prop.name}. A proper fix costs ${formatMoney(costLocal, S.country)}. A cheap fix costs ${formatMoney(Math.round(costLocal * 0.4), S.country)} but may break again. Ignoring it drops the condition and ${t.name} will not stay in a flat that is falling apart.`,
+      text: `${spec.label} at ${prop.name}. A proper fix costs ${formatMoney(costLocal, S.country)}. A cheap fix costs ${formatMoney(Math.round(costLocal * 0.4), S.country)} but may break again. Ignoring it drops the condition and ${t.name} will not stay in a ${homeNoun(prop)} that is falling apart.`,
       choices: [
         { label: `Fix it properly now (${formatMoney(costLocal, S.country)})`, effect: () => fixDamage(S, prop.id, dmg.id, 'full') },
         { label: `Fix it cheaply (${formatMoney(Math.round(costLocal * 0.4), S.country)}, may break again)`, effect: () => fixDamage(S, prop.id, dmg.id, 'cheap') },
@@ -565,7 +571,7 @@ export function landlordRentForMonth(S, prop) {
   const result = { amount: 0, label: null, voidCost: 0, pending, tenantName: null, late: false, partial: false };
 
   if (!L.tenant) {
-    /* Void: no rent, and the empty flat still costs its bills. */
+    /* Void: no rent, and the empty home still costs its bills. */
     result.voidCost = voidMonthCostLocal(S, prop);
     return result;
   }
@@ -717,6 +723,8 @@ export function startEviction(S, propId) {
 /* ------------------------------------------------------------------ *
    Ending a tenancy and settling the deposit against real damage.
    ------------------------------------------------------------------ */
+/* v645 - ONE NOUN FOR A LET PROPERTY, CHOSEN BY THE PROPERTY: a flat is a flat, anything else is a home. */
+export function homeNoun(prop) { return /apart|flat|studio/i.test(String(prop?.shape || '')) ? 'flat' : 'home'; }
 export function endTenancy(S, prop, reason = 'left') {
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
@@ -727,6 +735,15 @@ export function endTenancy(S, prop, reason = 'left') {
     .filter(d => d.tenantCaused && (d.status === 'open' || d.status === 'ignored'))
     .map(d => ({ label: d.label, costLocal: d.costLocal }));
   const total = deductions.reduce((a, d) => a + d.costLocal, 0);
+  /* v645 - THE DEPOSIT PAYS WHAT THE TENANT OWES BEFORE ANY OF IT GOES BACK, the same order the eviction countdown uses: arrears
+     first, then damage, then the rest returns. What the deposit did not cover stays on the tenant's record (t.arrearsLocal) for the
+     caller to carry as a receivable. */
+  const heldLocal = L.deposit.held ? L.deposit.amountLocal : 0;
+  const arrearsOwed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
+  const arrearsCovered = Math.min(arrearsOwed, heldLocal);
+  if (arrearsCovered > 0) { t.arrearsLocal = arrearsOwed - arrearsCovered; L.deposit.amountLocal = heldLocal - arrearsCovered; L.deposit.arrearsKeptLocal = arrearsCovered; }
+  const arrearsNote = arrearsOwed > 0 ? ` The deposit covered ${formatMoney(arrearsCovered, S.country)} of the ${formatMoney(arrearsOwed, S.country)} rent owed${arrearsOwed > arrearsCovered ? `, and ${formatMoney(arrearsOwed - arrearsCovered, S.country)} is still owed` : ''}.` : '';
+  const noun = homeNoun(prop);
   const depositLocal = L.deposit.held ? L.deposit.amountLocal : 0;
   const deductible = Math.min(total,depositLocal);
   const remainder = Math.max(0,depositLocal-deductible);
@@ -740,9 +757,10 @@ export function endTenancy(S, prop, reason = 'left') {
       walletMove(S, -depositLocal, `Deposit returned to ${name}. ${prop.name} left in good order`, 'housing');
       L.deposit.held = false;
       L.deposit.returnedLocal = depositLocal;
-    }
-    recordJournal(S, `${name} left ${prop.name} (${reason}). The flat was in good order, so the full ${formatMoney(depositLocal, S.country)} deposit went back.`, 'money');
-    return { ok: true, msg: `${name} left. No damage, the full deposit was returned.`, deductions: [], totalLocal: 0, remainderLocal: depositLocal };
+    } else if (arrearsCovered > 0) { L.deposit.held = false; L.deposit.returnedLocal = 0; }
+    L.deposit.keptLocal = arrearsCovered;
+    recordJournal(S, `${name} left ${prop.name} (${reason}). The ${noun} was in good order${depositLocal > 0 ? `, so ${arrearsCovered > 0 ? 'the rest of the' : 'the full'} ${formatMoney(depositLocal, S.country)} deposit went back` : ''}.${arrearsNote}`, 'money');
+    return { ok: true, msg: arrearsCovered > 0 ? `${name} left. No damage. The deposit went to the rent owed first.${depositLocal > 0 ? ' The rest was returned.' : ''}` : `${name} left. No damage, the full deposit was returned.`, deductions: [], totalLocal: 0, remainderLocal: depositLocal };
   }
   /* Real damage: the player decides — keep it, return it, or go to court. */
   L.depositSettlement = {
