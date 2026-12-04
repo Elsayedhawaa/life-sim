@@ -32,7 +32,7 @@ import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, 
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
-import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures } from '../systems/businessCatalog.js';
+import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures } from '../systems/businessCatalog.js';
 import { launchDistrictQuote, launchRotaCapacity } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
@@ -57,6 +57,7 @@ import { renderLots } from '../systems/companyLots.js';
 import { renderCompliance } from '../systems/companyCompliance.js';
 import { renderCompetition } from '../systems/companyCompetition.js';
 import { renderCustomers } from '../systems/companyCustomers.js';
+import { MONTH_NAMES } from '../core/schema.js';
 
 /* ---------------------------------------------------------------- words and figures */
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -730,6 +731,10 @@ function teamHtml(S, biz, pl) {
   const chainLast = pl && pl.chain ? pl.chain : null;
   const serveItems = chainLast ? Math.round(Number(chainLast.serviceUnits) || 0) : 0;
   const wantItems = chainLast ? Math.round(Number(chainLast.wantedUnits) || Number(chainLast.unitsMonth) || 0) : 0;
+  /* v611 - THE VISITS ARE THE MONTH'S OWN. The rows divided items by the base basket (1.4 a visit) while his month runs at 2.0,
+     so a month that asked for 18,240 items printed 13,029 visits: a figure no month produced. The divisor is the basket the
+     month itself settled at. */
+  const monthBasket = Number(chainLast && chainLast.ticket) > 0 ? Number(chainLast.ticket) : TICKET.unitsPerVisit;
   const limitWord = chainLast ? String(chainLast.limit || '') : '';
   /* WHAT ONE PAIR OF HANDS CAN SERVE IS THE ROTA'S OWN FIGURE. This divided the month's served items by everyone on the
      payroll, so it counted the cleaner, the driver and the manager as hands at the counter: 1,887 on a coffee shop whose
@@ -752,10 +757,10 @@ function teamHtml(S, biz, pl) {
     }).join('')}`
     : '';
   const capacityHtml = serveItems > 0 ? `${sectionHead('What the rota can serve')}
-    ${row('The team can serve', `${num(serveItems)} items a month`, '', `about ${num(Math.round(serveItems / TICKET.unitsPerVisit))} visits`)}
-    ${wantItems > 0 ? row('Customers asked for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / TICKET.unitsPerVisit))} visits`) : ''}
+    ${row('The team can serve', `${num(serveItems)} items a month`, '', `about ${num(Math.round(serveItems / monthBasket))} visits`)}
+    ${wantItems > 0 ? row('Customers asked for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / monthBasket))} visits`) : ''}
     ${limitWord ? row('Last month the limit was', limitWord === 'service' ? 'The team' : limitWord === 'stock' ? 'The shelf' : 'The street', '', limitWord === 'service' ? 'one more person serves more' : limitWord === 'stock' ? 'order stock before hiring' : 'hiring adds nothing until more come') : ''}
-    ${perHeadItems > 0 ? row('Each person serves', `${num(perHeadItems)} items a month`, '', `about ${num(Math.round(perHeadItems / TICKET.unitsPerVisit))} visits`) : ''}` : '';
+    ${perHeadItems > 0 ? row('Each person serves', `${num(perHeadItems)} items a month`, '', `about ${num(Math.round(perHeadItems / monthBasket))} visits`) : ''}` : '';
   const takesTier = !!(biz.catalog && Array.isArray(biz.catalog.items));
   const hireRows = roles.map(role => {
     const base = roleWageLocal(S, role, country, biz);
@@ -917,6 +922,28 @@ function catalogDoorHtml(S, biz) {
   return html.replace(/<button[^>]*data-kind="enable"[^>]*disabled[^>]*>[\s\S]*?<\/button>/i, `<div class="bd-note">${esc(catalogDoorWhy(biz))}</div>`);
 }
 
+/* v611 - A DECISION THAT IS ABOUT TO END SAYS SO WHERE HE ALREADY LOOKS. His basket decision lapsed in November 1997 and
+   items a visit fell from 2.0 to 1.4 the month it did, taking a third of the takings with no line on any screen. The month
+   before a decision runs out, Products prints the decision, the month it ends with, and what to do about it. The months
+   each running decision has left are already printed in the month's own decision list; this is the warning that list does
+   not give. */
+function decisionsEndingHtml(S, biz) {
+  const effs = (biz.decisionEffects || []).filter(e => e && e.kind !== 'oneshot' && Number(e.monthsLeft) > 0);
+  const ending = effs.filter(e => Number(e.monthsLeft) <= 2).sort((a, b) => Number(a.monthsLeft) - Number(b.monthsLeft));
+  if (!ending.length) return '';
+  const monthAt = k => {
+    const idx = (Number(S.year) * 12 + (Number(S.month) || 1) - 1) + k;
+    return `${MONTH_NAMES[((idx % 12) + 12) % 12]} ${Math.floor(idx / 12)}`;
+  };
+  return ending.map(e => {
+    const left = Number(e.monthsLeft);
+    const ends = monthAt(left);
+    const after = monthAt(left + 1);
+    const what = esc(e.label || 'A decision');
+    return `<div class="biz-alert">${what} ends with ${ends}. Take it again in ${after} to keep what it adds.</div>`;
+  }).join('');
+}
+
 function productsHtml(S, biz, pl) {
   const country = biz.country || S.country;
   /* A VENTURE THAT SETTLES FROM ITS CATALOGUE, OR SHOWS ANOTHER'S LIST, SHOWS THE CARD. A roastery is a cafe that roasts:
@@ -924,13 +951,13 @@ function productsHtml(S, biz, pl) {
      read-only from the type itself. Asking hasCatalog for the raw type id was the bug: a roastery has no catalogue of
      its own, so the screen said "This business sells no listed items" over a business that sells seven. The prose around
      the card goes the way of every other player screen. */
-  if (settlesFromCatalog(biz.typeId) || displayCatalogFor(biz.typeId)) return stripProse(cardNoteBlocks(S, biz, catalogCardHtml(S, biz, { display: true })));
+  if (settlesFromCatalog(biz.typeId) || displayCatalogFor(biz.typeId)) return `${decisionsEndingHtml(S, biz)}${stripProse(cardNoteBlocks(S, biz, catalogCardHtml(S, biz, { display: true })))}`;
   const roles = staffRolesForType(biz.typeId) || [];
   /* A COMPANY WITH AN ITEM CATALOGUE AND NO LINES OPEN YET SAYS SO, IN THE SAME WORDS THE DOOR UNDER MORE USES. It used to
      read "This business sells no listed items" while More -> Operating offered an Open item catalog button, so the two
      screens disagreed about whether there was a catalogue at all. */
   const staged = !!(biz.enterprise || biz.tech) && !biz.catalog;
-  return `<div class="bd-empty">${staged ? 'No item lines are open yet' : 'This business sells no listed items'}</div>
+  return `${decisionsEndingHtml(S, biz)}<div class="bd-empty">${staged ? 'No item lines are open yet' : 'This business sells no listed items'}</div>
     ${staged ? `<div class="bd-note">${esc(catalogDoorWhy(biz))}</div>` : ''}
     ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-operating">Suppliers and stock</button>`;
@@ -1114,8 +1141,17 @@ function placesHtml(S, biz, pl) {
      settled months predate that block, so the whole door was invisible to him: the screen showed a shop with no trade
      model at all. It is computed here from the premises and the district the shop stands in, with the same function the
      settled month uses, so the figure is the shop's own door and not an estimate of its own. */
-  const door = biz.premises
-    ? doorTakingsFor(S, { typeId: biz.typeId, city: biz.city || S.city, country, premises: biz.premises })
+  /* v611 - ONE DOOR, AND IT IS THE MONTH'S. Places asked the chain with no month attached, so it printed the street without
+     his decisions (1,524 a day on his shop) while Products printed the month (6,360 a day): the same shop, the same month,
+     two figures. Places now reads the same chain Products reads, the settled month's own or the throwaway run Products
+     makes when the month predates the chain, so the two screens cannot disagree about how many people pass the shop. */
+  const doorChain = (pl && pl.chain) || currentChainFor(S, biz, { year: S.year });
+  const door = biz.premises && doorChain
+    ? {
+        footfallDay: Math.round(Number(doorChain.footfallDay) || 0),
+        visitsDay: Math.round(Number(doorChain.visitsDay) || 0),
+        itemsMonth: Math.round(Number(doorChain.wantedUnits) || Number(doorChain.unitsMonth) || 0)
+      }
     : null;
   const branches = biz.isBranch ? [] : listBranches(S, biz);
   const districts = districtsForCity(biz.city || S.city, country) || [];
@@ -1140,7 +1176,7 @@ function placesHtml(S, biz, pl) {
     ${frontM ? row('Frontage', `${frontM} m`) : ''}
     ${sectionHead('Customers')}
     ${door
-      ? `${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`)}`
+      ? `${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(door.itemsMonth)} items a month`)}`
       : `<div class="bd-note">No premises on record for this business.</div>`}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
@@ -1511,8 +1547,12 @@ function renderBranchArea(S, branch, area) {
   if (area === 'products') return productsHtml(S, branch, pl);
   if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
   if (area === 'places') {
-    const door = branch.premises ? doorTakingsFor(S, { typeId: branch.typeId, city: branch.city || S.city, country, premises: branch.premises }) : null;
-    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
+    /* v611 - THE BRANCH'S DOOR IS ITS OWN MONTH'S TOO, read the same way the parent shop's is. */
+    const branchChain = (pl && pl.chain) || currentChainFor(S, branch, { year: S.year });
+    const door = branch.premises && branchChain
+      ? { footfallDay: Math.round(Number(branchChain.footfallDay) || 0), visitsDay: Math.round(Number(branchChain.visitsDay) || 0), itemsMonth: Math.round(Number(branchChain.wantedUnits) || Number(branchChain.unitsMonth) || 0) }
+      : null;
+    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(door.itemsMonth)} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
   }
   if (area === 'growth') return branchGrowthHtml(S, branch);
   if (area.startsWith('more')) return moreHtml(S, branch, area);
