@@ -422,7 +422,8 @@ export function ventureLocalPricingIn(S, bp, countryId) {
 /* ventureLocalPricing, then the labour-share repricing for the types that have a published labour share. Launch and purchase both call this so a venture costs the same founded or bought. */
 export function ventureRepriced(S, bp) {
   const roles = bp && bp.id ? staffRolesForType(bp.id) : [];
-  const wageBill = roles.length > 0 ? roles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, S.country, { typeId: bp.id }), 0) : 0;
+  const launchCountry = launchCountryFor(S, bp);
+  const wageBill = roles.length > 0 ? roles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0) : 0;
   return labourShareRepricing(bp, ventureLocalPricing(S, bp), wageBill);
 }
 
@@ -434,8 +435,15 @@ export function ventureRepriced(S, bp) {
    gone from the business launch path; a venture is gated on age,
    licence and capital only. The player's own standing is untouched.
    ------------------------------------------------------------------ */
+/* v560 - A LAUNCH IS PRICED WHERE THE BUSINESS WILL TRADE, NOT WHERE THE PLAYER SLEEPS. A business can be opened outside
+   his country, so its launch wages and upfront staff cost come from that business's own country. */
+export function launchCountryFor(S, bp, opts = null) {
+  return opts?.country || bp?.country || S.country;
+}
+
 export function evaluateBusinessLaunch(S, bp, mode = null) {
   ensureExtendedState(S);
+  const launchCountry = launchCountryFor(S, bp);
   migrateBusinesses(S);
   const locks = [];
   if ((S.player?.age ?? 0) < 19) locks.push('You must be 19 or older to register a company.');
@@ -504,7 +512,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      seeds (micro businesses seed two floor staff, not three). */
   const starterCountEst = businessSizeTier(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country }) === 'micro' ? 2 : 3;
   const wageEstimateLocal = bp.id==='tech_founder'||bp.id.startsWith('enterprise_')?0:starterRoles.length > 0
-    ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, S.country, { typeId: bp.id }), 0)
+    ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0)
     : Math.round(midMonthly * 0.6) * starterCountEst;
   const rentEstimateLocal = Math.round(eraSalary(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year) * 0.8);
   const trueMonthlyCostLocal = costLocal + wageEstimateLocal + rentEstimateLocal;
@@ -1145,7 +1153,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
   const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || (defaultUnit ? defaultUnit.monthlyRentLocal : 0)));
-  const staffUpfront = launchRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, S.country, { typeId: bp.id, country: S.country, figuresCurrency: S.country })) || 0), 0);
+  const staffUpfront = launchRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts) })) || 0), 0);
   const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
   if (!preview && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
     return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital${stockCost ? `, ${formatMoney(stockCost, S.country)} of first stock` : ''}${rentUpfront ? `, ${formatMoney(rentUpfront, S.country)} of first month's rent` : ''}${staffUpfront ? ` and ${formatMoney(staffUpfront, S.country)} to hire the staff it takes` : ''}, ${formatMoney(openBill, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
