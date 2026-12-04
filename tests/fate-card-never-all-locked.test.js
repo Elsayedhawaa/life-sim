@@ -22,11 +22,17 @@ S.people.p_901.rel.affection = (S.people.p_901.rel.affection + 7) % 100; /* vali
 assert.ok(card.choices.every(c => !c.available(S)), 'the failing valid() locks every choice');
 assert.equal(fateCardHasNoWayForward(S, card), true);
 
+/* a stale card is rebuilt (v652), so it never stays locked */
 S.activeScene = card;
-const before = S.month + S.year * 12;
 advanceSingleTurn(S);
-assert.ok(S.activeScene !== card, 'the locked card is dropped');
+assert.ok(S.activeScene && S.activeScene !== card, 'the stale card is rebuilt');
+assert.ok(S.activeScene.choices.every(c => c.available(S)), 'the rebuilt card is pressable');
+
+/* backstop: a fate card whose every choice is gated shut while its snapshot still matches is dropped, never shown */
+const dead = buildSpouseReactionScene(S, S.career.businesses[0], S.people.p_901);
+dead.choices = dead.choices.map(c => ({ ...c, available: () => false }));
+S.activeScene = dead;
 advanceSingleTurn(S);
-assert.ok(S.month + S.year * 12 > before, 'Next Month moves the calendar again');
+assert.ok(S.activeScene !== dead, 'the all-locked card is dropped');
 assert.ok(S.journal.some(j => /Circumstances changed/.test(j.text || j.msg || JSON.stringify(j))), 'the journal says why');
-console.log('A fate card whose conditions no longer hold is dropped, so no card shows every choice locked.');
+console.log('A fate card is rebuilt when stale and dropped when every choice is locked, so no card shows every choice locked.');

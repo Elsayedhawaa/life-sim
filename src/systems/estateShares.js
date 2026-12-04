@@ -326,43 +326,78 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     return { ok: false, reason: 'No heir is recorded in this save: no will, no spouse, no child and no living parent, so the estate has nobody to divide it among.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0 };
   }
 
-  if (h.spouse) {
-    /* A surviving WIFE takes 1/8 where there are children and 1/4 where there
-       are none; a surviving HUSBAND takes 1/4 with children and 1/2 without. */
-    /* Keyed on the SURVIVING spouse's sex, not on the deceased's role: a wife
-       takes 1/8 with children (1/4 without), a husband 1/4 (1/2 without). */
-    const den = h.spouse.gender === 'f' ? (hasChildren ? 8 : 4) : (hasChildren ? 4 : 2);
-    push(h.spouse, (h.spouse.gender === 'f' ? 'wife' : 'husband'), 1 / den);
-  }
-  if (hasChildren) {
-    for (const p of h.parents.slice(0, 2)) push(p, p.role === 'mother' ? 'mother' : 'father', 1 / 6);
-  }
+  /* v653 - THE FIXED SHARES, THE RESIDUARY AND THE RETURN, READ FROM LAW 77 OF 1943.
+     Arts. 9 and 11-14 fix the shares; art. 15 cuts them in proportion when they add to more than the whole (awl); arts. 16-21
+     give what is left to the residuary heirs; art. 30 returns it (radd) to the fixed-share heirs other than the spouse only
+     when there is no residuary heir at all.
+     - Wife 1/8 with a child or a child's child, 1/4 without; husband 1/4 and 1/2 (art. 11).
+     - Daughters, where there is no son: one takes 1/2, two or more take 2/3 together (art. 12a). With a son the daughters are
+       residuary beside him, a son taking twice a daughter (art. 19).
+     - Father: 1/6 where the deceased leaves a child (art. 9), and where the child is a daughter only, he takes the leftover
+       as well, as the nearest male residuary (arts. 17 and 21). With no child he is the residuary alone.
+     - Mother: 1/6 with a child, 1/3 otherwise, and where she meets a spouse and the father only, 1/3 of what is left after the
+       spouse's share (art. 14).
+     - The return goes to the fixed-share heirs in proportion to their shares, never to the spouse (art. 30). A father is a
+       residuary heir, so while he lives there is no return.
+     Not modelled, and the card says so rather than guess: brothers and sisters of the deceased, grandparents of the
+     deceased, children of a child. The game does not hold them as heirs of the player. */
+  const fixedLines = [];
+  const fixedPush = (person, relation, frac, label) => {
+    const line = { id: person.id, name: person.fullName || person.firstName, relation, fraction: frac, amount: 0, share: label, basis: 'fixed' };
+    lines.push(line); fixedLines.push(line); return line;
+  };
   const sons = h.children.filter(c => (c.gender || 'm') !== 'f');
   const daughters = h.children.filter(c => (c.gender || 'm') === 'f');
-  const units = sons.length * 2 + daughters.length;
-  if (units <= 0) {
-    /* No children: where a parent of the deceased is alive the residue is
-       theirs, the mother taking 1/3 and the father the rest. Where nobody is
-       recorded, the card says so rather than inventing a split. */
-    if (!hasChildren && h.parents.length) {
-      const mother = h.parents.find(p => p.role === 'mother');
-      const father = h.parents.find(p => p.role !== 'mother');
-      const residue = Math.max(0, 1 - fixed);
-      if (mother && father) { push(mother, 'mother', residue / 3); push(father, 'father', residue * 2 / 3); }
-      else if (mother) push(mother, 'mother', residue);
-      else if (father) push(father, 'father', residue);
-    } else {
-      const reason = hasChildren
-        ? 'The save records no living children to take the residue.'
-        : 'No children and no living parent are recorded in this save, so the residue cannot be divided by the law here.';
-      return { ok: false, reason, estate, pool, charityPct, charity, distributable, lines, primaryHeirName: null };
-    }
-  } else {
-    const residue = Math.max(0, 1 - fixed);
-    for (const c of sons) push(c, 'son', residue * 2 / units);
-    for (const c of daughters) push(c, 'daughter', residue / units);
+  const mother = h.parents.find(p => p.role === 'mother') || null;
+  const father = h.parents.find(p => p.role !== 'mother') || null;
+  let spouseLine = null, fatherLine = null, motherLine = null;
+  if (h.spouse) {
+    const female = h.spouse.gender === 'f';
+    const den = female ? (hasChildren ? 8 : 4) : (hasChildren ? 4 : 2);
+    spouseLine = fixedPush(h.spouse, female ? 'wife' : 'husband', 1 / den, `1/${den}`);
   }
-  return finish();
+  if (father && hasChildren) fatherLine = fixedPush(father, 'father', 1 / 6, '1/6');
+  if (mother) {
+    if (hasChildren) motherLine = fixedPush(mother, 'mother', 1 / 6, '1/6');
+    else if (spouseLine && father) motherLine = fixedPush(mother, 'mother', (1 - spouseLine.fraction) / 3, '1/3 of what is left after the spouse');
+    else motherLine = fixedPush(mother, 'mother', 1 / 3, '1/3');
+  }
+  if (daughters.length && !sons.length) {
+    const each = (daughters.length === 1 ? 1 / 2 : 2 / 3) / daughters.length;
+    for (const c of daughters) fixedPush(c, 'daughter', each, daughters.length === 1 ? '1/2' : '2/3 together');
+  }
+  let fixedSum = fixedLines.reduce((n, l) => n + l.fraction, 0);
+  let awl = false;
+  if (fixedSum > 1 + 1e-9) {
+    awl = true;
+    for (const l of fixedLines) l.fraction = l.fraction / fixedSum;
+    fixedSum = 1;
+  }
+  const rest = Math.max(0, 1 - fixedSum);
+  let returned = false;
+  if (rest > 1e-9) {
+    if (sons.length) {
+      const units = sons.length * 2 + daughters.length;
+      for (const c of sons) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: 'son', fraction: rest * 2 / units, amount: 0, basis: 'residue' });
+      for (const c of daughters) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: 'daughter', fraction: rest / units, amount: 0, basis: 'residue' });
+    } else if (father) {
+      if (fatherLine) { fatherLine.fraction += rest; fatherLine.residue = rest; }
+      else { lines.push({ id: father.id, name: father.fullName || father.firstName, relation: 'father', fraction: rest, amount: 0, basis: 'residue', residue: rest }); fatherLine = lines[lines.length - 1]; }
+    } else {
+      const takers = fixedLines.filter(l => l !== spouseLine);
+      const base = takers.reduce((n, l) => n + l.fraction, 0);
+      if (takers.length && base > 0) { for (const l of takers) { l.returned = rest * l.fraction / base; l.fraction += l.returned; } returned = true; }
+      else {
+        const reason = h.spouse
+          ? 'Only a spouse is recorded in this save. The brothers, sisters and grandparents who would share with the spouse are not recorded, so the residue cannot be divided by the law here.'
+          : (hasChildren ? 'The save records no living children to take the residue.'
+            : 'No children and no living parent are recorded in this save, so the residue cannot be divided by the law here.');
+        return { ok: false, reason, estate, pool, charityPct, charity, distributable, lines: [], primaryHeirName: null };
+      }
+    }
+  }
+  for (const l of lines) l.amount = Math.round(distributable * l.fraction);
+  return finish({ awl, returned });
 }
 
 /* THE SENTENCE UNDER THE FARA'ID SPLIT, FROM THE SPLIT. It reads the lines the
@@ -373,25 +408,33 @@ export function faraidSentence(st) {
   if (!st || !st.ok || st.law !== 'faraid') return '';
   const lines = st.lines || [];
   const by = r => lines.filter(l => l.relation === r);
-  const frac = l => `1/${Math.round(1 / l.fraction)}`;
   const parts = [];
   const spouse = lines.find(l => l.relation === 'wife' || l.relation === 'husband');
-  if (spouse) parts.push(`${frac(spouse)} to the surviving ${spouse.relation}`);
   const sons = by('son'), daughters = by('daughter'), mothers = by('mother'), fathers = by('father');
   const kids = sons.length + daughters.length;
+  const share = l => (l.share && !st.awl ? l.share : null);
+  if (spouse) parts.push(share(spouse) ? `${share(spouse)} to the surviving ${spouse.relation}` : `a fixed share to the surviving ${spouse.relation}`);
+  const fatherResidue = fathers.some(l => l.residue > 0);
   if (kids) {
-    if (mothers.length && fathers.length) parts.push('1/6 to each surviving parent');
-    else if (mothers.length) parts.push('1/6 to the surviving mother');
-    else if (fathers.length) parts.push('1/6 to the surviving father');
-    parts.push(sons.length && daughters.length ? 'the rest to the children at 2:1, a son taking twice a daughter'
-      : kids === 1 ? `the rest to the ${sons.length ? 'son' : 'daughter'}`
-      : `the rest to the ${sons.length ? 'sons' : 'daughters'} equally`);
+    if (mothers.length && fathers.length && !fatherResidue) parts.push('1/6 to each surviving parent');
+    else {
+      if (mothers.length) parts.push('1/6 to the surviving mother');
+      if (fathers.length) parts.push(fatherResidue ? '1/6 to the surviving father, and the leftover as well, as the nearest male residuary heir' : '1/6 to the surviving father');
+    }
+    if (sons.length) {
+      parts.push(daughters.length ? 'the rest to the children at 2:1, a son taking twice a daughter'
+        : kids === 1 ? 'the rest to the son' : 'the rest to the sons equally');
+    } else {
+      parts.push(daughters.length === 1 ? '1/2 to the daughter' : '2/3 to the daughters together, equally');
+      if (st.returned) parts.push(`what is left returns to ${[mothers.length ? 'the mother' : '', daughters.length === 1 ? 'the daughter' : 'the daughters'].filter(Boolean).join(' and ')} in proportion to their shares, never to the ${spouse ? spouse.relation : 'spouse'}`);
+    }
   } else {
     const rest = spouse ? 'the rest' : 'all';
     if (mothers.length && fathers.length) parts.push(`${rest} to the parents, a third to the mother and two thirds to the father`);
     else if (mothers.length) parts.push(`${rest} to the mother`);
     else if (fathers.length) parts.push(`${rest} to the father`);
   }
+  if (st.awl) parts.push('the fixed shares add to more than the whole, so each is cut in proportion');
   let text = `The shares are Sharia Al-Fara'id: ${parts.join(', ')}`;
   if (st.charityPct > 0) text += `, after ${st.charityPct}% to charity taken first`;
   return text + '.';

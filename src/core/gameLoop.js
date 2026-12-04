@@ -60,7 +60,7 @@ import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
 import { finalizeCompanyMonths } from '../systems/companyConstruction.js'; /* v585 - the month closes on the account */
 import { tickShopWearOut, restoreShopWearScene } from '../systems/shopWearOut.js';
-import { checkBusinessFate } from '../systems/businessFate.js';
+import { checkBusinessFate, reconcileFateCard } from '../systems/businessFate.js';
 /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy. */
 import { checkCareerConsequences } from '../systems/careerConsequences.js';
 import { noteRandomLifeEventFired, isRandomLifeSceneCurrent, restoreRandomLifeScene } from '../systems/eventEngine.js';
@@ -92,7 +92,13 @@ export function fateCardHasNoWayForward(S,scene){
   if(!scene?.businessFateSnapshot||!Array.isArray(scene.choices)||!scene.choices.length)return false;
   return scene.choices.every(c=>!(c&&!c.exit&&!c.dismiss&&(typeof c.available!=='function'||c.available(S))));
 }
+function reconcileFateScenes(S){
+  const one=sc=>{if(!sc||!sc.businessFateSnapshot)return sc;const r=reconcileFateCard(S,sc);if(!r.scene&&r.line)recordJournal(S,r.line,'life');return r.scene;};
+  S.sceneQueue=(S.sceneQueue||[]).map(one).filter(Boolean);
+  if(S.activeScene&&S.activeScene.businessFateSnapshot){const had=S.activeScene;S.activeScene=one(had);if(!S.activeScene)S.activeScene=null;}
+}
 function discardOutdatedRandomScenes(S) {
+  reconcileFateScenes(S);
   S.sceneQueue = (S.sceneQueue || []).filter(scene => !careerSnapshotSceneStale(S,scene)&&!fateCardHasNoWayForward(S,scene)&&!scene.familyBufferId&&isRandomLifeSceneCurrent(scene, S)&&courtshipSceneCurrent(S,scene)&&spouseConversationCurrent(S,scene));
   if (S.activeScene && (careerSnapshotSceneStale(S,S.activeScene)||fateCardHasNoWayForward(S,S.activeScene)||S.activeScene.familyBufferId||!isRandomLifeSceneCurrent(S.activeScene, S)||!courtshipSceneCurrent(S,S.activeScene)||!spouseConversationCurrent(S,S.activeScene))) {
     S.activeScene = null;
@@ -274,9 +280,10 @@ export function loadGameFromStorage() {
       parsed.activeScene = restore(pending);
       if (parsed.activeScene && !playable(parsed.activeScene)) parsed.activeScene = null;
       parsed.sceneQueue = (parsed.sceneQueue || []).map(restore).filter(sc => sc && playable(sc));
-      if (pending && !parsed.activeScene) {
+      if (pending && !parsed.activeScene && !parsed.fateNamedDrop) {
         recordJournal(parsed, 'A choice you had put off no longer fitted your life, and it was dropped.', 'life');
       }
+      delete parsed.fateNamedDrop;
       return parsed;
     }
   });
@@ -526,6 +533,11 @@ export function advanceSingleTurn(S) {
     }
   }
 
+  /* v652 - A FATE CARD IS WRITTEN MID-TURN, BEFORE THE MONTH'S SETTLEMENT MOVES THE BUSINESS NUMBERS. Its snapshot then no longer
+     matched the life by the time the player saw it (his card: written 1998-08, revenue and cost moved later in the same turn,
+     every choice locked on arrival). The card on screen is reconciled at the turn's end, so the player sees true figures. */
+  reconcileFateScenes(S);
+  if (S.activeScene && fateCardHasNoWayForward(S, S.activeScene)) { S.activeScene = null; recordJournal(S, 'Circumstances changed before that decision could be made. The old situation no longer applies.', 'life'); }
   syncPlayerCareerMirror(S); // v2.9 B8(a): mirror the real job at every turn end.
   refreshGoalsProgress(S);
   /* v2.10 — record chapter/ambition changes at the turn itself, not only

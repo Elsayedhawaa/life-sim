@@ -31,7 +31,7 @@ r = say({ spouse: 'f', kids: ['m', 'f'], parents: ['mother', 'father'] });
 assert.match(r.text, /1\/8 to the surviving wife/); assert.match(r.text, /1\/6 to each surviving parent/); assert.match(r.text, /children at 2:1/);
 assert.equal(r.st.lines.find(l => l.relation === 'wife').fraction, 1 / 8);
 r = say({ spouse: 'f', parents: ['father'] }); assert.match(r.text, /1\/4 to the surviving wife/); assert.match(r.text, /the rest to the father/); assert.ok(!/1\/6|children/.test(r.text));
-r = say({ spouse: 'm', kids: ['f', 'f'], player: 'f' }); assert.match(r.text, /1\/4 to the surviving husband/); assert.match(r.text, /daughters equally/); assert.ok(!/2:1|parent/.test(r.text));
+r = say({ spouse: 'm', kids: ['f', 'f'], player: 'f' }); assert.match(r.text, /1\/4 to the surviving husband/); assert.match(r.text, /2\/3 to the daughters together, equally/); assert.match(r.text, /returns to the daughters/); assert.ok(!/2:1|parent/.test(r.text));
 r = say({ spouse: 'm', player: 'f', parents: ['mother'] }); assert.match(r.text, /1\/2 to the surviving husband/);
 r = say({ kids: ['m'], charity: 10 }); assert.match(r.text, /the rest to the son/); assert.match(r.text, /after 10% to charity taken first/);
 r = say({ kids: ['m', 'm'], parents: ['mother'] }); assert.match(r.text, /1\/6 to the surviving mother/); assert.match(r.text, /sons equally/);

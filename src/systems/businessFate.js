@@ -632,12 +632,13 @@ export function checkBusinessFate(S) {
 }
 
 function fateFingerprint(S,biz){const loan=getBusinessLoan(S,biz);return JSON.stringify({country:S.country,figuresCurrency:biz.figuresCurrency,loan:loan?{id:loan.id,balance:loan.balance,monthlyPayment:loan.monthlyPayment,remainingMonths:loan.remainingMonths,inCollections:loan.inCollections,annualRate:loan.annualRate,flatMarkup:loan.flatMarkup,missedMonths:loan.missedMonths}:null,debt:biz.debtLocal,rev:biz.monthlyRev,cost:biz.monthlyCost,repeat:biz.repeatRate,capital:biz.capitalInvested});}
+function fateValid(st,q,kind){const b=businessesOf(st).find(b=>b.id===q.bizId);if(!b||st.country!==q.country||fateFingerprint(st,b)!==q.fingerprint)return false;if(q.personId&&(!st.people[q.personId]?.alive))return false;if(kind==='SpouseReaction'&&q.affection!==undefined&&(Number(st.people[q.personId]?.rel?.affection)||0)!==q.affection)return false;if(kind==='BiggerLoan'&&JSON.stringify(biggerLoanOffer(st,b))!==JSON.stringify(q.offer))return false;if(['SpouseReaction','BiggerHouse'].includes(kind)&&spouseOf(st)?.id!==q.personId)return false;return true;}
 function durableFateScene(S,biz,person,kind,snapshot){
- if(!biz)return null;const q=snapshot||{kind,bizId:biz.id,country:S.country,personId:person?.id,year:S.year,month:S.month,fingerprint:fateFingerprint(S,biz),affection:kind==='SpouseReaction'?Number(person?.rel?.affection)||0:null,offer:kind==='FriendJob'?friendJobOffer(S,person):kind==='BiggerLoan'?biggerLoanOffer(S,biz):null};
+ if(!biz)return null;const q=snapshot||{kind,bizId:biz.id,bizName:biz.name,country:S.country,personId:person?.id,year:S.year,month:S.month,fingerprint:fateFingerprint(S,biz),affection:kind==='SpouseReaction'?Number(person?.rel?.affection)||0:null,offer:kind==='FriendJob'?friendJobOffer(S,person):kind==='BiggerLoan'?biggerLoanOffer(S,biz):null};
  const raw={BankCall:rawBankCallScene,SpouseReaction:rawSpouseReactionScene,FriendJob:rawFriendJobScene,BiggerHouse:rawBiggerHouseScene,BiggerLoan:rawBiggerLoanScene,Rival:rawRivalScene}[kind];
  const scene=kind==='FriendJob'?raw(S,biz,person,q.offer):raw(S,biz,person);if(!scene)return null;
  scene.businessFateSnapshot=q;
- const valid=st=>{const b=businessesOf(st).find(b=>b.id===q.bizId);if(!b||st.country!==q.country||fateFingerprint(st,b)!==q.fingerprint)return false;if(q.personId&&(!st.people[q.personId]?.alive))return false;if(kind==='SpouseReaction'&&q.affection!==undefined&&(Number(st.people[q.personId]?.rel?.affection)||0)!==q.affection)return false;if(kind==='BiggerLoan'&&JSON.stringify(biggerLoanOffer(st,b))!==JSON.stringify(q.offer))return false;if(['SpouseReaction','BiggerHouse'].includes(kind)&&spouseOf(st)?.id!==q.personId)return false;return true;};
+ const valid=st=>fateValid(st,q,kind);
  scene.choices=scene.choices.map(c=>({...c,available:st=>valid(st)&&(!c.available||c.available(st))&&(kind!=='FriendJob'||st.year===q.year&&st.month===q.month),effect:st=>{if(!valid(st)||c.available&&!c.available(st)||kind==='FriendJob'&&(st.year!==q.year||st.month!==q.month))return;st.career.businessFateReplies??={};const key=kind+'_'+q.bizId;if(st.career.businessFateReplies[key])return;const r=c.effect?.(st);if(r?.ok===false)return r;st.career.businessFateReplies[key]=true;return r;}}));return scene;
 }
 export function buildBankCallScene(S,biz,person){return durableFateScene(S,biz,person,'BankCall');}
@@ -646,4 +647,47 @@ export function buildFriendJobScene(S,biz,person){return durableFateScene(S,biz,
 export function buildBiggerHouseScene(S,biz,person){return durableFateScene(S,biz,person,'BiggerHouse');}
 export function buildBiggerLoanScene(S,biz,person){return durableFateScene(S,biz,person,'BiggerLoan');}
 export function buildRivalScene(S,biz,person){return durableFateScene(S,biz,person,'Rival');}
-export function restoreBusinessFateScene(S,saved){const q=saved?.businessFateSnapshot;if(!q)return null;const biz=businessesOf(S).find(b=>b.id===q.bizId);if(!biz||fateFingerprint(S,biz)!==q.fingerprint||S.country!==q.country)return null;const person=q.personId?S.people[q.personId]:null;if(q.personId&&!person?.alive)return null;if(q.kind==='SpouseReaction'&&q.affection!==undefined&&(Number(person?.rel?.affection)||0)!==q.affection)return null;if(q.kind==='BiggerLoan'&&JSON.stringify(biggerLoanOffer(S,biz))!==JSON.stringify(q.offer))return null;return durableFateScene(S,biz,person,q.kind,q);}
+export function restoreBusinessFateScene(S,saved){
+  const q=saved?.businessFateSnapshot;if(!q)return null;
+  /* v654 - a saved card that no longer fits is rebuilt from the life as it is, exactly like the one on screen (reconcileFateCard),
+     and dropped only when the situation itself is gone, with a line that names it. The loader's generic "put off" line is the
+     fallback for everything else, so a named drop sets S.fateNamedDrop to stop it printing a second, vaguer line. */
+  const biz=businessesOf(S).find(b=>b.id===q.bizId);
+  const person=q.personId?S.people[q.personId]:null;
+  const base=biz?durableFateScene(S,biz,person,q.kind,q):null;
+  const r=reconcileFateCard(S,base||{businessFateSnapshot:q});
+  if(r.scene)return r.scene;
+  if(r.line){recordJournal(S,r.line,'life');S.fateNamedDrop=true;}
+  else if(r.silent)S.fateNamedDrop=true;
+  return null;
+}
+
+/* v652 - A FATE CARD THAT WENT STALE IS REBUILT OR NAMED, NEVER LOST SILENTLY.
+   A fate card fires once per life (maxPerLife 1, markFateFired), so when its snapshot stops matching the life it must not
+   just vanish. Two cases, told apart by what changed:
+   - the business is still there, the person is alive, the country and the spouse are the same, and only the numbers or her
+     affection moved (the monthly tick or the player's own earlier choices): the same card is rebuilt from the life as it is
+     now, in the same month, so it shows true figures. It is still the one firing; nothing is marked fired again.
+   - the situation itself is gone (business closed or sold, person died, player moved country, spouse changed): the card is
+     dropped, and the journal line names which situation no longer applies.
+   Returns {scene} to keep or replace, or {scene:null, line} to drop. */
+export function reconcileFateCard(S,scene){
+  const q=scene&&scene.businessFateSnapshot;if(!q)return{scene};
+  const biz=businessesOf(S).find(b=>b.id===q.bizId);
+  const person=q.personId?S.people[q.personId]:null;
+  const first=person?String(person.firstName||'Your family member'):'';
+  const name=(biz&&biz.name)||q.bizName||'the business';
+  const about={BankCall:'The bank\'s call about',SpouseReaction:first+'\'s worry about',FriendJob:'The job offer at',BiggerHouse:first+'\'s idea of a bigger house because of',BiggerLoan:'The bigger loan offer for',Rival:'The rival\'s move against'}[q.kind]||'The situation with';
+  const drop=why=>({scene:null,line:`${about} ${name} no longer applies: ${why}.`});
+  /* A card the player already answered is finished: rebuilding it would offer the same decision twice. */
+  if(S.career&&S.career.businessFateReplies&&S.career.businessFateReplies[q.kind+'_'+q.bizId])return{scene:null,silent:true};
+  if(!biz)return drop('the business is gone');
+  if(S.country!==q.country)return drop('you moved country');
+  if(q.personId&&!(person&&person.alive))return drop(`${first||'that person'} has died`);
+  if(['SpouseReaction','BiggerHouse'].includes(q.kind)&&spouseOf(S)?.id!==q.personId)return drop('your spouse is not the same person any more');
+  const stale=!fateValid(S,q,q.kind)||(q.kind==='FriendJob'&&(S.year!==q.year||S.month!==q.month));
+  if(!stale)return{scene};
+  const fresh=durableFateScene(S,biz,person,q.kind);
+  if(!fresh)return drop('nothing is left to decide');
+  return{scene:fresh,rebuilt:true};
+}
