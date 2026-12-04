@@ -697,19 +697,27 @@ function npcLeaveHome(S, person) {
   const reason = married ? 'marriage' : (person.age >= 22 && npcChance(S, 0.45) ? 'work' : 'university');
   const cObj = getCountry(person.residenceCountry || S.country);
   const cities = cObj.cities.filter(c => c !== person.city);
+  const wasCity = person.city; /* v643 - needed below: the city they came from, so a move that changed nothing is not announced */
   person.city = spouse ? (spouse.city || person.city) : (cities.length ? npcPick(S, cities) : person.city);
   person.leftHome = true;
   person.householdWith = person.id;
   if (reason === 'work' && person.age >= 22 && !(Number(person.career.monthlyIncomeLocal) > 0)) npcGiveJob(S, person);
   const kin = npcKinWord(person);
-  const dest = `${person.city}, ${cObj.name}`;
+  /* v643 - "MOVING TO EGYPT" WHEN THE HOUSEHOLD IS IN EGYPT SAYS NOTHING. The destination named the country even when
+     the household was already there, so a move to New Cairo read as a move to Egypt. The country is named only when it
+     is a different country from the player's; inside one country the line names the city, which is the move that
+     happened. When no city is recorded and the move stayed inside the country, the line gives no destination at all
+     rather than inventing one. */
+  const sameCountry = (person.residenceCountry || S.country) === S.country;
+  const movedCity = person.city && person.city !== wasCity ? person.city : '';
+  const dest = sameCountry ? movedCity : (person.city ? `${person.city}, ${cObj.name}` : cObj.name);
   if (person.role === 'child') {
     const cObj2 = getCountry(S.country);
     const helpCost = Math.max(1, Math.round(eraLocalCost(cObj2.monthlyBasket2026.rentStandard * 0.15, S.country, S.year)));
-    recordJournal(S, `Your ${kin} ${person.firstName} is leaving home and moving to ${dest} for ${reason}.`, 'milestone');
+    recordJournal(S, `Your ${kin} ${person.firstName} is leaving home${dest ? ` and moving to ${dest}` : ''} for ${reason}.`, 'milestone');
     queueScene(S,buildNpcFamilyTransitionScene(S,{kind:'leavehome',personId:person.id,year:S.year,dest,reason,amount:helpCost,country:S.country}));
   } else {
-    recordJournal(S, `Your ${kin} ${person.firstName} left ${person.role === 'sibling' ? 'the family home' : "their parents' home"} and moved to ${dest} for ${reason}.`, 'relationship');
+    recordJournal(S, `Your ${kin} ${person.firstName} left ${person.role === 'sibling' ? 'the family home' : "their parents' home"} ${dest ? `and moved to ${dest}` : 'and moved out'} for ${reason}.`, 'relationship');
   }
 }
 
@@ -1926,7 +1934,7 @@ export function buildNpcFamilyTransitionScene(S,q){
  const moving=q.kind==='leavehome',amount=moving?Math.round(convertCurrency(q.amount,q.country,S.country,S.year)):0,key='npc_'+q.kind+'_'+p.id+'_'+q.year;
  const answered=st=>!!st.legal.familyTransitionReplies?.[key];
  const reply=(st,support)=>{const person=st.people[p.id];if(answered(st)||!person?.alive)return;if(moving&&support&&!givePersonalMoney(st,p.id,amount).ok)return;st.legal.familyTransitionReplies??={};st.legal.familyTransitionReplies[key]={year:st.year,personId:p.id,amount:moving&&support?amount:0,country:st.country};noteSocialContact(st,person);rememberDeed(st,person,support?'supported_crisis':'contact',support?'Offered family support.':'Stayed in touch.',{affection:support?10:2,trust:support?8:1});recordJournal(st,(support?'Supported ':'Stayed in touch with ')+p.firstName+(moving?' after leaving home.':' after their divorce.'),'family');};
- return{key,category:'family',familyTransitionSnapshot:q,title:moving?p.firstName+' Is Leaving Home':p.firstName+' Marriage Ended',text:moving?p.firstName+' is moving to '+q.dest+' for '+q.reason+'. Optional support goes to their actual savings.':p.firstName+' and '+(S.people[q.spouseId]?.firstName||'their spouse')+' divorced. '+q.details,choices:[{label:moving?'Send support · '+formatMoney(amount,S.country):'Offer support',available:()=>!answered(S)&&(!moving||S.money.cash>=amount),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,true)},{label:'Stay in touch · no payment',effect:st=>reply(st,false)}]};
+ return{key,category:'family',familyTransitionSnapshot:q,title:moving?p.firstName+' Is Leaving Home':p.firstName+' Marriage Ended',text:moving?(q.dest?p.firstName+' is moving to '+q.dest+' for '+q.reason+'.':p.firstName+' is leaving home for '+q.reason+'.')+' Optional support goes to their actual savings.':p.firstName+' and '+(S.people[q.spouseId]?.firstName||'their spouse')+' divorced. '+q.details,choices:[{label:moving?'Send support · '+formatMoney(amount,S.country):'Offer support',available:()=>!answered(S)&&(!moving||S.money.cash>=amount),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,true)},{label:'Stay in touch · no payment',effect:st=>reply(st,false)}]};
 }
 export function restoreNpcFamilyTransitionScene(S,saved){return saved?.familyTransitionSnapshot?buildNpcFamilyTransitionScene(S,saved.familyTransitionSnapshot):null;}
 export function buildPromiseConfrontationScene(S,q){

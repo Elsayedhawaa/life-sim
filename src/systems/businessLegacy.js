@@ -189,10 +189,16 @@ export function listEligibleHeirs(S) {
   }
 
   const adults = out.filter(e => e.adult);
-  if (adults.length > 0) return adults;
-  /* No living adult in any group: eldest living child, held in trust. */
   allChildren.sort((a, b) => (Number(b.age) || 0) - (Number(a.age) || 0));
-  if (allChildren.length > 0) return [{ person: allChildren[0], relation: 'child', adult: false }];
+  /* v721 A PLAYER WITH A CHILD CAN NAME THE CHILD. Minor children were dropped whenever any adult
+     was eligible, so a father with a son could not name the son while his mother and brother were
+     listed. They come after the adults, marked as under 18 and held in trust. */
+  const minors = allChildren
+    .filter(c => (Number(c.age) || 0) < 18)
+    .map(c => ({ person: c, relation: 'child', adult: false }));
+  if (adults.length > 0) return [...adults, ...minors];
+  /* No living adult in any group: eldest living child, held in trust. */
+  if (minors.length > 0) return [minors[0]];
   return [];
 }
 
@@ -654,7 +660,9 @@ function willSharesHtml(S) {
         <div class="muted">These are the same shares the death card prints.</div>`;
 }
 
-export function renderWillHeirSection(S) {
+/* extraHtml is printed under the heir buttons and above the "Estate model rules" disclosure: the
+   custody line belongs with the heir list, not inside a rules disclosure the player has to open. */
+export function renderWillHeirSection(S, extraHtml = '') {
   ensureExtendedState(S);
   const primaryId = S.willPlan ? S.willPlan.primaryHeirId : null;
   const primary = primaryId && S.people ? S.people[primaryId] : null;
@@ -675,6 +683,6 @@ export function renderWillHeirSection(S) {
       <div class="muted" style="margin-bottom:6px"><strong>Primary heir:</strong> ${heirLine}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
         ${buttons}
-      </div><details><summary>Estate model rules</summary><p class="muted">Named company value joins the estate charge base. Its heir pays an allocated share from cash or a zero-interest 24-month note. Minority shares, unpaid business bills and company assets stay attached. Under-18 direct holdings pause unless a funded paid company trust plan was set. No child labour or free trustee. Other heirs keep their company records.</p></details>
+      </div>${extraHtml}<details><summary>Estate model rules</summary><p class="muted">Named company value joins the estate charge base. Its heir pays an allocated share from cash or a zero-interest 24-month note. Minority shares, unpaid business bills and company assets stay attached. Under-18 direct holdings pause unless a funded paid company trust plan was set. No child labour or free trustee. Other heirs keep their company records.</p></details>
     </div>`;
 }

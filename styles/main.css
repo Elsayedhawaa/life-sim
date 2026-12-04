@@ -1648,6 +1648,11 @@ html[data-theme="dark"],
    light mode (see the era filters above) and the whole plate comes down a stop or so. No new art, no drawn art, and
    nothing is applied to the caption: it keeps its own dark pill. */
 #app[data-theme="dark"] .editorial-banner { background: #17130f; border-color: rgba(242, 237, 227, 0.16); }
+/* a scrim over the painted plate in the dark: the top stays as painted, the foot sinks into the page and the caption pill sits
+   on it, so the paper stops being the brightest block on a near-black screen. The painting is not replaced or recoloured. */
+#app[data-theme="dark"] .editorial-banner::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(8, 10, 14, 0.46) 0%, rgba(8, 10, 14, 0.52) 55%, rgba(8, 10, 14, 0.74) 100%); }
+#app[data-theme="dark"] .editorial-banner-caption { z-index: 1; }
 #app[data-theme="dark"] .editorial-banner img,
 #app[data-theme="dark"] .chapter-one-art img,
 #app[data-theme="dark"] .year-review-art img { filter: brightness(0.58) saturate(0.95); }

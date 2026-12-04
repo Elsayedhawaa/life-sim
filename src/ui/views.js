@@ -104,8 +104,7 @@ import {
   GULF_ENTRY_CHANNELS,
   STUDY_ABROAD_PIPELINES,
   SKILLED_MIGRATION_RULES,
-  getMarriageProfile
-} from '../data/visasAndMarriage.js';
+  getMarriageProfile, custodyDefaultFor} from '../data/visasAndMarriage.js';
 import {
   PROPERTY_UNITS,
   getPropertyUnits,
@@ -1564,6 +1563,18 @@ function causePhrase(cause) {
   return /^(of|from|in|after|during|with|without)\b/i.test(t) ? t : `of ${t}`;
 }
 
+/* v721 WHO HAS A MINOR CHILD, IN THE COUNTRY'S OWN WORDS. Custody is not modelled here, so the
+   will panel and the last page print the default the bundle already sources, labelled as a default.
+   Nothing here invents a rule and nothing here claims it is enforced. */
+function minorCustodyNoteHtml(S) {
+  const kids = (S.relations?.childIds || []).map(id => S.people?.[id]).filter(c => c && c.alive && (Number(c.age) || 0) < 18);
+  if (!kids.length) return '';
+  const cd = custodyDefaultFor(S.country, S.year);
+  if (!cd) return '';
+  const names = kids.map(c => `${esc(c.fullName || c.firstName)}, ${Number(c.age) || 0}`).join('; ');
+  return `<p class="muted" style="margin-top:6px">Your children under 18: ${names}. By default in ${esc(getCountry(S.country).name)}: ${esc(cd.text)}.${cd.source ? ` Source: ${esc(cd.source)}.` : ''} That is the default, not a choice: nobody here picks who has the child, and no guardian is appointed.</p>`;
+}
+
 export function renderLegacyScreenHtml(S) {
   const sum = buildLegacySummary(S);
 
@@ -1636,7 +1647,10 @@ export function renderLegacyScreenHtml(S) {
         const charity = st.charity > 0
           ? `<div class="lp-line"><span>Charitable bequest (${esc(String(st.charityPct))}% of ${st.mahr && st.mahr.owed > 0 ? 'what is left after the mahr' : 'the estate'}, taken first)</span><span class="figs">−${esc(money(st.charity))}</span></div>`
           : '';
-        const heirs = st.lines.map(l => `<div class="lp-line"><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)${l.legacy ? ' including the fixed sum' : ''}${l.lifeInterest ? ', plus the income of the half held for the children for life' : ''}</span><span class="figs">${esc(money(l.amount))}</span></div>`).join('');
+        /* v721 a share that goes to a child under 18 says so on the line: the money is theirs, and
+           the game puts it in their own savings because it has no trustee. */
+        const heirAge = (id) => { const p = S.people?.[id]; return p ? Number(p.age) || 0 : 99; };
+        const heirs = st.lines.map(l => `<div class="lp-line"><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)${heirAge(l.id) < 18 ? ', under 18' : ''}${l.legacy ? ' including the fixed sum' : ''}${l.lifeInterest ? ', plus the income of the half held for the children for life' : ''}</span><span class="figs">${esc(money(l.amount))}</span></div>`).join('');
         /* The wife's deferred mahr is a debt on the estate and leaves it before
            the shares, so it prints above them; her total is the debt plus her
            share, on one line, so nobody has to add two numbers to check it. */
@@ -1665,8 +1679,11 @@ export function renderLegacyScreenHtml(S) {
           <div class="lp-lines-label">The estate</div>
           ${parts}
           <div class="lp-line"><span><strong>Estate</strong></span><span class="figs"><strong>${esc(money(st.estate.total))}</strong></span></div>
-          ${charity}
+          ${/* v642 - THE LINES PRINT IN THE ORDER THE ARITHMETIC USES. The mahr is a debt that leaves the estate before
+               anything else, and the charity is a share of what is left after it; the charity line printed first, under a
+               caption that said the mahr came first. */''}
           ${mahrRow}
+          ${charity}
           ${heirs}
           ${lifeRow}
           ${widowRow}
@@ -1674,6 +1691,7 @@ export function renderLegacyScreenHtml(S) {
           ${check === st.estate.total ? '' : `<div class="lp-line"><span class="muted">Rounding</span><span class="figs">${esc(money(st.estate.total - check))}</span></div>`}
         </div>`;
       })()}
+      ${minorCustodyNoteHtml(S)}
       <div class="lp-colophon">
         <div class="lp-colophon-row">Final Estate: <strong class="figs">${esc(sum.netWorthFormatted)}</strong> · Passports: ${esc(sum.citizenships.join(', '))} · Legacy Score: <strong class="figs">${sum.score}/100</strong></div>
         ${(() => {
@@ -4165,8 +4183,11 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
      without its owner and its cost again. */
   const fatherP = (S.people && S.relations) ? (S.people[S.relations.fatherId] || null) : null;
   const motherP = (S.people && S.relations) ? (S.people[S.relations.motherId] || null) : null;
-  const whereHomeName = esc(S.housing.currentHomeName || 'Family Home');
-  const wherePlace = `${esc(getCountry(S.country).name)}`;
+  const whereHomeName = esc(homeNameFor(S));
+  /* v721 ONE PHRASE FOR WHERE HE LIVES. This card said "in Egypt" while the getting-around card said
+     "a village near Cairo" and the header said "Cairo, Egypt". All three now read settlementPhrase,
+     which is built from the city the rest of the game uses. */
+  const wherePlace = settlementPhrase(S);
   let wherePill = 'Family home';
   let whereLiveLine = `You live with your parents in the ${whereHomeName} in ${wherePlace}.`;
   let whereOwnerLine = '';
@@ -5391,7 +5412,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
               </button>
             `).join('')}
           </div>
-          ${renderWillHeirSection(S)}${renderEstateRecord(S)}${renderCompanyTrusts(S)}${renderNpcCompanyEstates(S)}${renderEstateReviews(S)}${renderNpcCompanyControls(S)}
+          ${renderWillHeirSection(S, minorCustodyNoteHtml(S))}${renderEstateRecord(S)}${renderCompanyTrusts(S)}${renderNpcCompanyEstates(S)}${renderEstateReviews(S)}${renderNpcCompanyControls(S)}
         </div>
       </div>
     ` : ''}
@@ -5654,6 +5675,14 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
    header, which reads as the game not knowing where the player is. The sentence
    now names the settlement and the city together, which is what the two records
    together mean: a village near Cairo. */
+/* v721 THE HOME'S NAME READS FROM THE RECORD. "(After Eviction)" was carried inside the free-text
+   name, so a life that had never been evicted could still read "Family Home (After Eviction)".
+   The suffix is added only when the record says an eviction happened, and taken off when it
+   does not. */
+function homeNameFor(S) {
+  const raw = String(S.housing?.currentHomeName || 'Family Home').replace(/\s*\(After Eviction\)\s*$/i, '');
+  return (Number(S.housing?.evictionCount) || 0) > 0 && S.housing?.mode === 'parents' ? `${raw} (After Eviction)` : raw;
+}
 function settlementPhrase(S) {
   const city = String(S.city || '').trim();
   const kind = S.housing?.settlement || 'suburb';
@@ -7564,7 +7593,7 @@ export function renderChapterOneHtml(S) {
         </div>
         <div class="chapter-one-kicker">Chapter One, ${esc(chapter.name)}</div>
         <h2 class="chapter-one-name">${esc(S.player.fullName)}</h2>
-        <div class="chapter-one-where">${esc(cityLabel(S.city, S.country))}, ${esc(cObj.name)} · ${S.year}</div>
+        <div class="chapter-one-where">${esc(settlementPhrase(S))}, ${esc(cObj.name)} · ${S.year}</div>
         ${birth ? `<p class="chapter-one-birth">${esc(birth.text)}</p>` : ''}
         <button type="button" class="btn btn-primary chapter-one-begin" data-action="close-chapter-one">Begin the Story</button>
       </div>

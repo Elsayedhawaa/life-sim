@@ -432,7 +432,10 @@ export function continueAsChild(S, childId) {
   const nextS = createNewLifeState({
     seed: S.rngState ^ (child.age * 7919),
     country: child.residenceCountry || S.country,
-    city: child.city,
+    /* v721 THE HEIR STAYS WHERE HE LIVED. Children carry no city field, so this passed undefined and
+       createNewLifeState's own default picked the city (Mansoura for one seed, Cairo for another) with
+       no move recorded. The family home city at the death is the honest fallback. */
+    city: child.city || S.city,
     birthYear: child.birthYear,
     gender: child.gender,
     firstName: child.firstName,
@@ -482,7 +485,12 @@ export function continueAsChild(S, childId) {
   /* Fast-set child's current real age, citizenships & status */
   nextS.year = S.year;nextS.month=S.month;
   nextS.player.age = child.age;
-  nextS.player.birthYear = child.birthYear;
+  /* v721 A BIRTH YEAR THE RECORD CAN STAND ON. A child with no birthYear left the createNewLifeState
+     default in place (1961 for a death in 2061), and the year-in-review walked every year since. */
+  nextS.player.birthYear = Number(child.birthYear) || (S.year - (Number(child.age) || 0));
+  /* v721 WHERE THIS LIFE STARTS. The heir lived years before the hand-over that this journal never
+     recorded, so the year-in-review must not print them as quiet years of this life. */
+  nextS.lifeStartYear = S.year;
   nextS.player.birthMonth = child.birthMonth || 1;
   nextS.player.nationality = child.nationality || child.citizenships?.[0] || nextS.country;
   nextS.homeCountry = nextS.player.nationality;
@@ -504,13 +512,47 @@ export function continueAsChild(S, childId) {
   if (child.age >= 18) {
     nextS.pacing = 'monthly';
     nextS.education.stage = 'completed';
-    nextS.education.highSchoolScore = clamp(child.vitals.smarts, 65, 95);
+    /* v721 THE LEAVING SCORE IS THE ONE HE LEFT WITH. This wrote clamp(smarts,65,95), so an heir whose
+       record said 65% came out at 92%. The recorded score wins; smarts only fills an empty record. */
+    nextS.education.highSchoolScore = Number(child.education?.highSchoolScore) || clamp(child.vitals.smarts, 65, 95);
     nextS.education.degrees=child.education?.degree?[child.education.degree]:[];
     nextS.money.parentalAllowanceActive = false;
-    if(child.career?.job && child.career.monthlyIncomeLocal>0){
+    /* v721 THE JOB THE SHELF PROMISED. The hand-off read the wage only from career.monthlyIncomeLocal,
+       so an heir whose wage lives on the job record came out unemployed ("Seeking Next Step", "No
+       work right now") while the shelf said Operations Coordinator. Either wage field now counts,
+       and the wage is copied onto the career so the new life has one. */
+    const heirWage = Number(child.career?.monthlyIncomeLocal || child.career?.job?.monthlyIncomeLocal || 0);
+    if(child.career?.job && heirWage>0){
       nextS.career.employed=true;
       nextS.career.job={...child.career.job,bossId:null};
+      nextS.career.monthlyIncomeLocal=heirWage;
+      /* v721 THE PAYSLIP PRINTS THE WAGE HE HAS. The payslip reads job.monthlyGross; a job record that
+         carries only the monthly wage left it to the legal floor for the country and year (8,500 EGP
+         for a 9,000 EGP post in Egypt). The wage is the gross when the record names none. */
+      if(!(Number(nextS.career.job.monthlyGross) > 0)) nextS.career.job.monthlyGross=heirWage;
     }
+  }
+
+  /* v721 A RETIRED HEIR ARRIVES RETIRED. An NPC child who had already stopped work came across with
+     career.retired still false, so the header chip read "Seeking Next Step", the pension card offered
+     a live Retire button and the job board read as a man still looking for work at 65, 70, 80. The
+     fields are the ones retireFromCareer writes, taken from the child's own pension income. */
+  const childRetired = !!(child.career?.retired
+    || /^retired$/i.test(String(child.career?.title || ''))
+    || (Number(child.career?.retiredYear) && !child.career?.job));
+  if (childRetired) {
+    const pension = Math.max(0, Number(child.career?.monthlyPension || child.career?.statePensionMonthly || child.career?.monthlyIncomeLocal || 0));
+    nextS.career.employed = false;
+    nextS.career.job = null;
+    nextS.career.retired = true;
+    nextS.career.retirementCountry = child.career?.retirementCountry || child.residenceCountry || S.country;
+    nextS.career.monthlyPension = pension;
+    nextS.career.statePensionMonthly = Math.max(0, Number(child.career?.statePensionMonthly || pension));
+    nextS.career.pensionIndexedYear = Number(child.career?.pensionIndexedYear) || Number(child.career?.retiredYear) || S.year;
+    if (Number(child.career?.retiredYear)) nextS.career.retiredYear = Number(child.career.retiredYear);
+    recordJournal(nextS, pension > 0
+      ? `He was already retired, on a pension of ${formatMoney(pension, nextS.country)} a month, and it carries on.`
+      : `He was already retired, and that does not change because the life is now yours.`, 'milestone');
   }
 
   /* v2.11 W4 — deliver the inherited businesses: one whose heir IS this
@@ -547,6 +589,14 @@ export function continueAsChild(S, childId) {
     owner.career ??= {};
     owner.career.savingsLocal = (owner.career.savingsLocal || 0)
       + convertCurrency(line.amount, S.country, owner.residenceCountry || nextS.country, S.year);
+    /* v721 WHO HOLDS A MINOR'S SHARE. The game has no trustee and no guardian model, so the share
+       sits in the child's own savings from the day of the death. That is now recorded on the child
+       and written down once, instead of being a silent deposit. */
+    if ((Number(owner.age) || 0) < 18) {
+      owner.career.estateHeldFrom = { fromId: 'player', year: S.year, untilAge: 18 };
+      const whose = owner.gender === 'f' ? 'hers' : 'his';
+      recordJournal(nextS, `${owner.fullName || owner.firstName}'s share of the estate, ${formatMoney(line.amount, S.country)}, is ${whose} and sits in ${whose === 'hers' ? 'her' : 'his'} own savings. Nobody holds it for ${whose === 'hers' ? 'her' : 'him'}: there is no trustee, so it stays there until ${owner.firstName} is 18.`, 'money');
+    }
   }
 
   for(const entry of estate.named){

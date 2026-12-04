@@ -1580,7 +1580,13 @@ if (typeof document !== 'undefined') {
          (three clicks a year). A yearly step now shows the Gazette only; the review card stays for the adult years, where a calendar year takes twelve steps. */
       if (S.year > yearBefore && !S.gameOver && !yearlyStep) {
         if (!uiState.yearReview.length) uiState.yearReviewSeen = 0;
-        for (let y = yearBefore; y < S.year; y++) {
+        /* v721 NO REVIEW FOR YEARS THIS LIFE DID NOT LIVE. After a hand-over the heir's birth year is
+           real but the journal starts at the hand-over, so a single advance could queue a review for
+           every year he was somebody else's child (29 quiet cards in the audit life). The run starts
+           at the year the life became the player's; a save with no such record starts at its birth
+           year, as before. */
+        const firstOwnYear = Number(S.lifeStartYear) || Number(S.player?.birthYear) || S.year;
+        for (let y = Math.max(yearBefore, firstOwnYear); y < S.year; y++) {
           if (!uiState.yearReview.includes(y)) uiState.yearReview.push(y);
         }
       }

@@ -586,6 +586,16 @@ function wlDeriveFlatProfile(countryId, year, merged) {
   return flat;
 }
 
+/* v721 THE CUSTODY DEFAULT, AS THE BUNDLE ALREADY SOURCES IT. The will panel and the death page
+   need to say who has a minor child; the game does not model custody, so they print the country's
+   sourced default and say plainly that it is the default, not a choice the game enforces. */
+export function custodyDefaultFor(countryId, year = 2026) {
+  const prof = getMarriageProfile(countryId, year);
+  const cd = prof?.fullProfile?.divorce?.custodyDefault || null;
+  if (!cd || !cd.v) return null;
+  return { text: String(cd.v), source: String(cd.src || ''), modelled: cd.modelled === true };
+}
+
 export function getMarriageProfile(countryId, year = 2026) {
   const band = wlMarriageEraBand(year);
   const full = FULL_MARRIAGE_PROFILES_7875 && FULL_MARRIAGE_PROFILES_7875[countryId];
