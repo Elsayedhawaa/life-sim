@@ -517,29 +517,36 @@ function moneyHtml(S, biz, net, pl, hasPL) {
   const blockedNote = blockedRoleParts(pl).length
     ? `<div class="bd-note warn">${capFirst(blockedRoleParts(pl).join(', and '))}.</div>`
     : '';
-  /* WHY THE MONTH IS AS SMALL AS IT IS, IN ONE LINE. A shop's takings are the lesser of what the door brings and what the
-     team can hand over, and the month already says which of the two stopped it (chain.limit). The statement used to print
-     the takings with no word on either, so a first month far under the launch card's plan read as the shop being broken.
-     The line is the month's own two figures and the one that set them; nothing is estimated and no model is explained.
-     Where the opening ramp really moved the month (rampShare under 1) the line says that too, because it is the reason a
-     first month is short of a settled one. */
+  /* WHAT SET THE MONTH, AND THE FIGURE THAT PROVES IT. The month record names the limit (chain.limit) and carries the
+     three numbers that decide it: what sold, what the team could hand over, and the shelf. The line printed two of them and
+     a claim the two did not support: "sold 18,240, the team could hand over 19,200: the shelf ran out before the door did"
+     named a limit neither figure showed and never printed the shelf. The binder is now read from the record, and the shelf
+     is only said to have run out when nothing is left on it, because that is what running out means. Where the record names
+     a limit the figures do not prove, the line prints the figures and claims nothing. */
   const chainNote = (() => {
     const c = pl && pl.chain ? pl.chain : null;
     if (!c) return '';
-    const wanted = Math.round(Number(c.wantedUnits) || 0);
-    const could = Math.round(Number(c.serviceUnits) || 0);
+    const sold = Math.round(Number(c.unitsMonth) || 0);
+    const team = Math.round(Number(c.serviceUnits) || 0);
+    const items = Array.isArray(pl.items) ? pl.items : [];
+    const leftOnShelf = items.reduce((n, i) => n + (Number(i.stock) || 0), 0);
+    const shelfHad = items.length ? sold + items.reduce((n, i) => n + (Number(i.expired) || 0) + (Number(i.stock) || 0), 0) : 0;
+    if (sold <= 0) return '';
     const limit = String(c.limit || '');
-    if (wanted <= 0) return '';
-    const who = (limit === 'service' || limit === 'staff') ? 'the rota set the takings'
-      : limit === 'stock' ? 'the shelf ran out before the door did'
-      : limit === 'people' ? 'the street set the takings'
-      : '';
-    if (!who) return '';
+    const shelfWords = shelfHad > 0 ? `, and the shelf held ${num(shelfHad)}` : '';
+    let line = '';
+    if (limit === 'stock' && shelfHad > 0 && leftOnShelf === 0) line = `Sold ${num(sold)} items off a shelf of ${num(shelfHad)}, and the team could hand over ${num(team)}: the shelf ran out.`;
+    else if (limit === 'stock') line = `Sold ${num(sold)} items, the team could hand over ${num(team)}${shelfWords}.`;
+    else if (limit === 'service' || limit === 'staff') line = `Sold ${num(sold)} items, the team could hand over ${num(team)}${shelfWords}: the team set the month.`;
+    else if (limit === 'people') line = `Sold ${num(sold)} items, the team could hand over ${num(team)}${shelfWords}: the street set the month.`;
+    /* a limit this screen does not know still prints the month's own figures and claims nothing, so a new limit name in the
+       engine cannot make the line vanish */
+    else line = `Sold ${num(sold)} items, the team could hand over ${num(team)}${shelfWords}.`;
     const rampShare = Number(c.rampShare);
     const ramp = rampShare > 0 && rampShare < 1
       ? ` The street does not know it yet: the door is at ${Math.round(rampShare * 100)}% of the trade it settles at, and a shop finds its regulars over ${OPENING_RAMP.monthsToFull} months.`
       : '';
-    return `<div class="bd-note">The door brought buyers for ${num(wanted)} items this month and the team could hand over ${num(could)}: ${who}.${ramp}</div>`;
+    return `<div class="bd-note">${line}${ramp}</div>`;
   })();
   /* WHAT THE MONTH BOUGHT, IN THE ENGINE'S OWN WORDS. The settle records the line for the month it bought on
      (pl.supplierLine): which house the input came from and what that house does to the cost. The statement printed the
