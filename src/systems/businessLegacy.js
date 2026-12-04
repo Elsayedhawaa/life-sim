@@ -411,6 +411,17 @@ export function sellBusinessAtValuation(S, biz) {
   if((biz.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before this exit.'};
   const list = getBusinesses(S);
   if (!list.some(b => b.id === biz.id)) return { ok: false, msg: 'That business is no longer yours.' };
+  /* v623 - A PARENT WITH OPEN BRANCHES DOES NOT CLOSE. Closing a parent left its branches trading with no parent: they
+     kept their staff and their rent and lost the business they belonged to. The screen now refuses, but a screen guard
+     only protects the screen, so the refusal lives here, where every path to closing a business arrives. A branch is
+     closed or sold first. The involuntary path in businessEngine is deliberately not guarded: a parent that cannot pay its
+     bills still fails, and its branches fail with it. */
+  const openBranches = list.filter(b => b && b !== biz && b.parentBusinessId === biz.id && !b.dead && !b.closedYear);
+  if (openBranches.length) {
+    const names = openBranches.slice(0, 3).map(b => b.name).join(', ');
+    const more = openBranches.length > 3 ? ` and ${openBranches.length - 3} more` : '';
+    return { ok: false, msg: `${biz.name} still has ${openBranches.length === 1 ? 'a branch trading' : `${openBranches.length} branches trading`}: ${names}${more}. Close or sell ${openBranches.length === 1 ? 'it' : 'them'} first.` };
+  }
   const cashBefore = Number(S.money.cash) || 0;
   const res = sellSmallBusiness(S, biz.id);
   /* Safety net only — sellBusiness already removed it and re-synced. */
