@@ -26,7 +26,9 @@ assert.ok(in1997.some(c => /Nasr 128/.test(nameOf(c))) && in1997.some(c => /Fiat
 /* ---- shop ---- */
 const shop = id => SHOP_MEGA_CATALOG.find(i => i.id === id);
 /* the sourced rows, and their Deluxe twins through the other door */
-const SOURCED = { sh_179: 2019, sh_180: 2020, sh_181: 2008, sh_182: 2019, sh_183: 2010, sh_184: 2010, sh_187: 2021, sh_190: 2012, sh_204: 2018, sh_366: 2014, sh_367: 2016, sh_393: 2016, sh_394: 2021, sh_395: 2023, sh_396: 2016, sh_397: 2021, sh_398: 2022, sh_399: 2021, sh_402: 2010, sh_403: 2018, sh_404: 2019, sh_406: 2016, sh_434: 2015, sh_621: 2010, sh_822: 1999 };
+const SOURCED = { sh_179: 2019, sh_180: 2020, sh_181: 2008, sh_182: 2019, sh_183: 2010, sh_184: 2010, sh_187: 2021, sh_190: 2012, sh_204: 2018, sh_366: 2014, sh_367: 2016, sh_393: 2016, sh_394: 2021, sh_395: 2023, sh_396: 2016, sh_397: 2021, sh_398: 2022, sh_399: 2021, sh_402: 2010, sh_403: 2018, sh_404: 2019, sh_406: 2016, sh_434: 2015, sh_621: 2010, sh_822: 1999,
+  /* batch 1 of the appliance pass: newsroom pages, and Miele's own release for Generation 7000 */
+  sh_333: 2011, sh_334: 2022, sh_336: 2020, sh_340: 2022, sh_346: 2019, sh_376: 2016, sh_400: 2023, sh_405: 2022 };
 for (const [id, year] of Object.entries(SOURCED)) {
   assert.equal(shop(id).yearFrom, year, id + ' is dated from its source');
   const twin = shop(id + '_sig');
@@ -36,7 +38,7 @@ for (const [id, year] of Object.entries(SOURCED)) {
 for (const i of SHOP_MEGA_CATALOG.filter(i => /air\s*fryer/i.test(i.name))) assert.ok(i.yearFrom >= 2010, 'no air fryer before September 2010: ' + i.id);
 for (const i of SHOP_MEGA_CATALOG.filter(i => /dyson/i.test(i.brand + ' ' + i.name))) assert.ok(i.yearFrom >= 2016, 'no Dyson purifier or cordless V before 2016: ' + i.id);
 /* the rest are left on the default on purpose, not dated by guess: this is the count still to research */
-assert.equal(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, 624, 'rows still undated (default 1960)');
+assert.equal(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, 608, 'rows still undated (default 1960)');
 
 /* ---- the job board, 1997 Cairo ---- */
 const mkS = (degrees) => { const S = createNewLifeState({ seed: 11, country: 'egy', birthYear: 1971 }); ensureExtendedState(S); S.year = 1997; S.month = 3; S.player.age = 26; S.education.degrees = degrees; S.career.employed = false; S.career.job = null; return S; };
@@ -71,4 +73,4 @@ const offer = jobs.find(j => j.track === 'surgery');
 E.hireIntoJob(S, offer, { allowed: true, partTimeOnly: false });
 assert.equal(S.career.job.weeklyHours, 64, 'the hired job carries its own week');
 assert.equal(E.getJobContract(S).shift, 'Rotating shifts: days, nights and on-call weekends', 'the contract reads the hospital rota, not office hours');
-console.log('w625 ok - cars 955, shop 624 undated, 1997 board', jobs.length, 'rows');
+console.log('w625 ok - cars', CARS_MEGA_CATALOG.length, 'shop undated', SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, '1997 board', jobs.length, 'rows');
