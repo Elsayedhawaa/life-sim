@@ -3722,13 +3722,13 @@ function renderEduAndLicensingHtml(S) {
           const lock = held ? null : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
           return examCardHtml({
             title: ex.label, facts: `Certifies ${esc(ex.lang)}`,
-            figs: [['FEE', `<span class="figs" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`], ['VALID FOR', ex.validityYears >= 50 ? 'No expiry' : `${ex.validityYears} yrs`]],
+            figs: [...(held || lock ? [['FEE', `<span class="figs" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`]] : []), ['VALID FOR', ex.validityYears >= 50 ? 'No expiry' : `${ex.validityYears} yrs`]],
             /* v223 - THE FEE ROW DOES NOT PRINT THE WALLET. The same cash balance printed on every exam and
                board card on the tab; the fee is the card's own FEE figure, and the lock line says what is
                missing when the player is short. The row states the requirement, nothing more. */
             reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: 'Fee in cash' }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }],
             held, heldText: 'CERTIFIED', lock,
-            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit Exam</button>`,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit ${esc(ex.label)} · ${esc(formatMoney(fee, S.country))}</button>`,
           });
         }).join('')}
       </div>
@@ -3759,9 +3759,9 @@ function renderEduAndLicensingHtml(S) {
           ];
           return examCardHtml({
             title: lic.label, facts: `${lic.reqDegree || lic.reqLang ? 'Needs ' + [lic.reqDegree ? `${withArticle(degreeLabel(lic.reqDegree))} degree` : '', lic.reqLang ? `current ${lic.reqLang}` : ''].filter(Boolean).join(' and ') : 'Open to anyone'}${tier1 ? ' · Tier-1 UK or US licence: exam exempt' : ''}`,
-            figs: [['FEE', `<span class="figs" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`]],
+            figs: held || lock ? [['FEE', `<span class="figs" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`]] : [],
             reqs, held, heldText: 'LICENSED', lock,
-            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit Board</button>`,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit ${esc(lic.label)} · ${esc(formatMoney(fee, S.country))}</button>`,
           });
         }).join('')}
       </div>
