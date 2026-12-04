@@ -114,10 +114,10 @@ function freezeCause(reason) {
   const name = (m ? m[1] : r).trim();
   return !name || /^the crisis$/i.test(name) ? '' : name;
 }
-/* Three facts, one sentence each: how long it runs (the field holds the LAST frozen year), the cause, and what it does to the gross. The bold "Pay frozen." heading comes from the screen. */
+/* Three facts, one sentence each: how long it runs (the field holds the LAST frozen year), the cause, and what it does to the gross. The bold "No raises." heading comes from the screen. */
 export function payFreezeSentence(job) {
   const year = Number(job?.payFrozenUntilYear) || 0, cause = freezeCause(job?.payFreezeReason);
-  return `${year ? `The freeze runs through ${year}. ` : ''}${cause ? `${cause[0].toUpperCase()}${cause.slice(1)} is the cause. ` : ''}Your gross does not rise while the freeze lasts.`;
+  return `${year ? `There are no raises through ${year}. ` : ''}${cause ? `${cause[0].toUpperCase()}${cause.slice(1)} is the cause. ` : ''}Your gross does not rise while the freeze lasts.`;
 }
 export function payFreezeInfo(S) {
   const job = S?.career?.job;
@@ -202,7 +202,7 @@ export function salaryNetFor(S) {
 export function financeSalaryLine(S) {
   const parts = S?.money?.lastMonthSummary?.incomeParts;
   if (!Array.isArray(parts)) return null;
-  const part = parts.find((p) => typeof p.label === 'string' && p.label.startsWith('Salary: '));
+  const part = parts.find((p) => typeof p.label === 'string' && p.label.startsWith('Pay from '));
   if (!part) return null;
   return { label: part.label, amount: Math.round(Number(part.amount) || 0) };
 }

@@ -246,10 +246,33 @@ export const CLUBS = [
   { id: 'music_band', label: 'University Music Band', level: 'university', desc: 'Campus band, gigs and rehearsals.', effects: { happiness: 4 } },
   { id: 'theater', label: 'Theatre Club', level: 'university', desc: 'University theatre productions.', effects: { happiness: 4 } },
   { id: 'student_paper', label: 'Student Newspaper', level: 'university', desc: 'Write and edit the campus paper.', effects: { smarts: 3, happiness: 1 } },
-  { id: 'uni_coding', label: 'Coding / GDSC Club', level: 'university', desc: 'Google Developer Student Club: apps, hackathons, talks.', effects: { smarts: 4, happiness: 1 } },
+  /* The campus developer club is Google's, and it has had three names. Source for these exact months (Google Developer Groups Korea,
+     the only page found that gives them): https://sites.google.com/view/gdeveloperskorea/gdg-on-campus
+       Developer Student Clubs 2019.09 to 2021.08, Google Developer Student Clubs 2021.09 to 2024.08, Google Developer Groups on Campus 2024.09 onwards.
+     Egypt chapter presence in those years is NOT sourced, and the club is not gated by country. Before 2019.09 the row does not exist. */
+  { id: 'uni_coding', level: 'university', effects: { smarts: 4, happiness: 1 },
+    eraNames: [
+      { from: [2019, 9], label: 'Developer Student Club (DSC)' },
+      { from: [2021, 9], label: 'Google Developer Student Club (GDSC)' },
+      { from: [2024, 9], label: 'Google Developer Group on Campus' }
+    ],
+    desc: 'Campus developer club: apps, hackathons, talks.' },
   { id: 'robotics', label: 'Robotics Team', level: 'university', desc: 'Build robots and compete nationally.', effects: { smarts: 4, happiness: 2 } },
   { id: 'photography', label: 'Photography Club', level: 'university', desc: 'Photo walks, darkroom and exhibitions.', effects: { happiness: 3 } },
   { id: 'volunteering', label: 'Volunteering', level: 'university', desc: 'Community service and charity work.', effects: { happiness: 4 } },
   { id: 'uni_chess', label: 'Chess Club', level: 'university', desc: 'University chess tournaments.', effects: { smarts: 3, happiness: 1 } },
   { id: 'language_club', label: 'Language Exchange Club', level: 'university', desc: 'Practise foreign languages with native speakers.', effects: { smarts: 3, happiness: 2 } }
 ];
+
+/* A club as the player sees it in this year and month: its name for the time, or null when it did not exist yet.
+   A club with no eraNames is the same in every year. */
+export function clubInYear(club, year, month = 1) {
+  if (!club || !club.eraNames) return club || null;
+  const now = Number(year) * 12 + Number(month || 1);
+  let name = null;
+  for (const n of club.eraNames) if (now >= n.from[0] * 12 + n.from[1]) name = n;
+  return name ? { ...club, label: name.label } : null;
+}
+export function clubsOpenIn(level, year, month = 1) {
+  return CLUBS.filter(c => c.level === level).map(c => clubInYear(c, year, month)).filter(Boolean);
+}

@@ -326,7 +326,7 @@ section('(e) crisis year: fewer calls, frozen pay, warned redundancy');
   check('crisis warning fires at the start of the crisis year', !!wRep.warning && !!findScene(W, /Your Job Is About to Feel It/), wRep.warning || 'no warning');
   check('pay is frozen by the warning (until the crisis end year 2010)', W.career.job.payFrozenUntilYear === 2010, `until ${W.career.job.payFrozenUntilYear}`);
   check('no redundancy in the warning month', !wRep.redundancy && redundancyChance(W, crisisInfo(W)) === 0, `chance ${redundancyChance(W, crisisInfo(W))}`);
-  check('payslip says the pay is frozen, in plain words', renderWorkTabHtml(W).includes('Pay frozen.'));
+  check('payslip says there are no raises, in plain words', renderWorkTabHtml(W).includes('No raises.'));
   // A month later, the risk is real.
   W.career.crisisWarnings.financial_crisis_2008 = { year: 2009, month: 5 };
   const p = redundancyChance(W, crisisInfo(W));

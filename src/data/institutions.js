@@ -436,7 +436,7 @@ export const EMPLOYERS = {
       "Ministry Directorate"
     ],
     "bpo": [
-      "Concentrix Cairo",
+      "Concentrix Egypt",
       "Teleperformance Egypt",
       "VOIS"
     ],

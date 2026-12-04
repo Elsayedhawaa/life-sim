@@ -34,7 +34,7 @@ import {
   getUniversitiesFor,
   getEmployersFor
 } from '../data/institutions.js';
-import { SCHOLARSHIPS, INTERNSHIPS, CLUBS, SCHOOL_TRACKS, EGY_TANSIK_REAL, EGY_TANSIK_UNI_DELTA, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
+import { SCHOLARSHIPS, INTERNSHIPS, CLUBS, clubInYear, SCHOOL_TRACKS, EGY_TANSIK_REAL, EGY_TANSIK_UNI_DELTA, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
 import {
   PROFESSIONAL_LICENSES,
   V1_CAREER_TRACKS,
@@ -1004,7 +1004,7 @@ export function hireTutor(S) {
 
 export function joinClub(S, clubId) {
   const edu = ensureEduExtras(S);
-  const club = CLUBS.find(c => c.id === clubId);
+  const club = clubInYear(CLUBS.find(c => c.id === clubId), S.year, S.month);
   if (!club) return { ok: false, msg: 'That club does not exist.' };
   if (edu.clubs.includes(clubId)) return { ok: false, msg: `You are already in ${club.label}.` };
   if (club.level === 'school') {

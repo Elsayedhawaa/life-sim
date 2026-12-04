@@ -137,7 +137,7 @@ export const EMPLOYER_FOUNDED = [
   ['Costco Wholesale', 1983], // reviewer list
   ['Costco', 1983], // reviewer list
   ['Concentrix US', 2020], // safe later year (brand)
-  ['Concentrix Cairo', 2020], // safe later year
+  ['Concentrix Egypt', 2020], // PLACEHOLDER year, no source (design estimate). The name is Concentrix's own: its Jan 2025 ITIDA release says "Concentrix Egypt" (concentrix.com/about/press-release/prime-minister-witnesses-signing-between-itida-concentrix-expand-operations-egypt/), and it runs four Egyptian cities, so "Cairo" was wrong. It was listed under the city variant before.
   ['Concentrix Australia', 2020], // safe later year
   ['Concentrix Netherlands', 2020], // safe later year
   ['Concentrix Singapore', 2020], // safe later year

@@ -9,6 +9,6 @@ S.career.employed=true;S.career.job={title:'Junior Psychologist',employer:'Cleop
 S.housing.mode='rent';S.housing.monthlyRent=4000;S.legal.military.status='exempt';
 {const _r=introducePartnerProspect(S,'family_intro');assert.ok(_r.ok,"introducePartnerProspect(S,'family_intro') refused: "+_r.msg);}{const _r=proposeEngagement(S,'modest',true);assert.ok(_r.ok,"proposeEngagement(S,'modest',true) refused: "+_r.msg);}{const _r=celebrateWedding(S,null);assert.ok(_r.ok,"celebrateWedding(S,null) refused: "+_r.msg);}
 S.month++;S.turn++;S.ledger=[];settleHouseholdMonth(S);
-assert.ok(S.ledger.some(e=>/^Salary: Cleopatra Hospital/.test(e.label)),'salary still paid after the wedding');
+assert.ok(S.ledger.some(e=>/^Pay from Cleopatra Hospital/.test(e.label)),'salary still paid after the wedding');
 assert.equal(S.marriage.contracts.at(-1).year,2024);
 console.log('ok v221 marriage keeps salary');

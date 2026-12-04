@@ -81,6 +81,11 @@ export const BUSINESS_STRETCHED_HOURS = OWNER_STRETCHED_HOURS;
    cost figures the player sees before launching are the same rule the
    P&L charges after. v2.17: no estimate is shown before launch. */
 export const BUSINESS_PART_TIME_REV_MULT = 0.6;
+
+/* The share of a full-time wage bill an owner-run part-time shop pays: the hours ratio, from the two constants. */
+export function partTimeWageFactor(biz) {
+  return (biz && biz.mode === 'part_time' && !biz.manager) ? BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS : 1;
+}
 export const BUSINESS_HOME_REV_MULT = 0.8;
 export const BUSINESS_SETTLED_REV_CALIBRATION = 1.3;
 /* Part-time other costs: a business run 18 hours a week buys less
@@ -530,8 +535,8 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   /* Part-time other costs run at BUSINESS_PART_TIME_COST_MULT (the P&L
      charges other ×0.75 part-time — some of it is fixed) — the warning
      tests the same numbers the P&L charges, not the full-time figure. */
-  const monthlyCostPartTimeHomeSelf = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + wageEstimateLocal;
-  const monthlyCostPartTimeHomeManagerRun = monthlyCostPartTimeHomeSelf + managerWageEstimateLocal;
+  const monthlyCostPartTimeHomeSelf = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + Math.round(wageEstimateLocal * partTimeWageFactor({ mode: 'part_time' }));
+  const monthlyCostPartTimeHomeManagerRun = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + wageEstimateLocal + managerWageEstimateLocal;
   const monthlyCostFullTimeHomeSelf = costLocal + wageEstimateLocal;
   /* Manager-run: the part-time cuts do not apply, so the estimate is the full-rate revenue against full-rate costs plus the manager. */
   const monthlyCostManagerRunHome = monthlyCostFullTimeHomeSelf + managerWageEstimateLocal;
@@ -1863,8 +1868,12 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      then 940 again as the manager line. The roster row is his pay; he is taken out of the wages sum and charged once, as
      the manager, so the three payroll lines add up to the payroll and the payroll is what leaves the till. */
   const rosterManagerRow = staff.find(st => String(st.role || '').toLowerCase() === 'manager') || null;
-  const staffWages = staff.reduce((sum,st)=>sum+(rosterManagerRow && st === rosterManagerRow ? 0 : (Number(st.wageLocal)||0)),0);
-  const benefits = benefitsCost(biz);
+  /* v222 - PART-TIME MEANS THE SHOP OPENS FEWER HOURS: the owner works BUSINESS_PART_TIME_HOURS of BUSINESS_FULL_TIME_HOURS, takings run
+     at BUSINESS_PART_TIME_REV_MULT, and the team's paid hours fall with the owner's, so the roster's wages and its benefits are the
+     full-time bill x the hours ratio. Applied here, where the card's Wages and Benefits rows and the month's costs all read them. */
+  const ptWage = partTimeWageFactor(biz);
+  const staffWages = Math.round(ptWage * staff.reduce((sum,st)=>sum+(rosterManagerRow && st === rosterManagerRow ? 0 : (Number(st.wageLocal)||0)),0));
+  const benefits = Math.round(ptWage * benefitsCost(biz));
   const wages=staffWages+benefits;
   const rent = Number(biz.premises?.monthlyRentLocal) || 0;
   const otherBase = Number(biz.monthlyCost) || 0;

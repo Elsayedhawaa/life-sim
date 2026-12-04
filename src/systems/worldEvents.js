@@ -126,6 +126,13 @@ export function crisisSalaryMultForTrack(baseMult, track) {
   const f = TRACK_CRISIS_EXPOSURE[track] ?? 1;
   return 1 + (baseMult - 1) * f;
 }
+/* One function feeds the payslip's "pay at N%" and the Gazette's crisis warning: the share of base pay this job gets this month. */
+export function payMultiplierFor(S, job) {
+  return crisisSalaryMultForTrack(worldEventEffects(S, S && S.country).salary, job && job.track);
+}
+export function payPercentFor(S, job) {
+  return Math.round(payMultiplierFor(S, job) * 100);
+}
 /* The payslip note's add-on when a job's line of work moves the cut. */
 export function crisisExposureNote(baseMult, track) {
   const f = TRACK_CRISIS_EXPOSURE[track] ?? 1;

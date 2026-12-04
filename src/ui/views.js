@@ -99,7 +99,7 @@ import {
   getHousingFor,
   getHospitalsFor
 } from '../data/institutions.js';
-import { SCHOLARSHIPS, INTERNSHIPS, CLUBS, SCHOOL_TRACKS, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
+import { SCHOLARSHIPS, INTERNSHIPS, CLUBS, clubsOpenIn, SCHOOL_TRACKS, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
 import {
   GULF_ENTRY_CHANNELS,
   STUDY_ABROAD_PIPELINES,
@@ -2817,7 +2817,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     }).join('');
   })();
 
-  const clubRows = (level) => CLUBS.filter(c => c.level === level).map(c => {
+  const clubRows = (level) => clubsOpenIn(level, S.year, S.month).map(c => {
     const joined = (edu.clubs || []).includes(c.id);
     const allowed = level === 'school' ? (age >= 6 && age <= 17 && inSchool) : !!edu.university;
     /* GAME DESIGN (mine, unsourced): a school-age child who is simply
@@ -3203,7 +3203,7 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
       <span class="muted"></span>
       <div style="margin-top:6px;font-size:0.86rem">
         ${slip.withheld ? `<div class="text-bad"><strong>No pay this month, withheld.</strong> <span class="muted">Your employer cannot legally pay you while your work authorisation in ${esc(cObj.name)} is not valid. Fix the visa and pay resumes; the Finance tab shows no salary line this month either.</span></div>` : ''}
-        ${slip.payFrozen ? `<div class="text-gold" style="margin-top:4px"><strong>Pay frozen.</strong> <span class="muted">${esc(slip.freezeNote)}</span></div>` : ''}
+        ${slip.payFrozen ? `<div class="text-gold" style="margin-top:4px"><strong>No raises.</strong> <span class="muted">${esc(slip.freezeNote)}</span></div>` : ''}
         ${!slip.withheld && slip.salaryMult !== 1 ? `<div class="muted" style="margin-top:4px">${/* v2.29 copy: grammar for one vs several world events; the names are said as one list, not a comma run */ (slip.salaryEventNames || []).length <= 1 ? `Pay is at ${Math.round(slip.salaryMult * 100)}% while ${esc(listPhrase(slip.salaryEventNames))} lasts.` : `Pay is at ${Math.round(slip.salaryMult * 100)}% while these world events last: ${esc(listPhrase(slip.salaryEventNames))}.`}</div>` : ''}
         ${/* v395 PAYSLIP AS A TABLE. DESIGN CALL (mine): the lines are rows with the amount on the right in mono, a rule above the net line. All text and figures are the engine's own. */''}
         <div class="payslip-slip" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:8px 14px;box-sizing:border-box;max-width:100%;overflow:hidden">

@@ -53,7 +53,8 @@ import { clamp, hashSeed } from '../core/rng.js';
 import { recordJournalCapped, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, noticeAndSeveranceFor, unemploymentBenefitFor, computeMonthlyNetPay, eraLocalCost } from '../data/economy.js';
-import { activeWorldEvents, worldEventEffects } from './worldEvents.js';
+import { listPhrase } from '../core/listPhrase.js';
+import { activeWorldEvents, worldEventEffects, payPercentFor } from './worldEvents.js';
 import { spouseOf } from './businessFate.js';
 
 /* ------------------------------------------------------------------ */
@@ -215,22 +216,35 @@ export function ensureCareerConsequenceState(S) {
 /* The crisis warning — BEFORE anything bad happens.                   */
 /* ------------------------------------------------------------------ */
 
+/* What a crisis does to pay, in one phrase: the raise freeze (a year, only if it has not passed) and the payslip cut (a percentage,
+   only if there is one). The two are different facts, so the words say both. */
+export function crisisPayWords(untilYear, payPct) {
+  const cut = Number.isFinite(payPct) && payPct !== 100 ? `your pay runs at ${payPct}% while it lasts` : '';
+  if (untilYear) return `there are no raises through ${untilYear}${cut ? `, and ${cut}` : ''}`;
+  return cut;
+}
+
 export function warnCrisisYear(S, info) {
   const c = ensureCareerConsequenceState(S);
   const job = S.career.job;
   if (!job) return { ok: false, msg: 'You are not employed.' };
   const unwarned = info.events.filter((e) => !c.crisisWarnings[e.id]);
   if (!unwarned.length) return { ok: false, msg: 'Already warned for this crisis.' };
-  const names = unwarned.map((e) => e.name).join(', ');
+  const names = listPhrase(unwarned.map((e) => e.name)); /* the payslip's joiner: "A and B" */
   const untilYear = Math.max(...info.events.map((e) => e.endYear || S.year));
   const frozenTo = setPayFreeze(S, untilYear, names);
+  /* The freeze stops raises and nothing else. The payslip cut is its own fact, so the warning states both, the cut from the
+     same function the payslip uses. A year that has already passed is never printed. */
+  const payPct = payPercentFor(S, job);
+  const printYear = frozenTo && frozenTo >= S.year ? frozenTo : 0;
   for (const e of unwarned) c.crisisWarnings[e.id] = { year: S.year, month: S.month };
-  const scene = buildCrisisWarningScene(S,{names,untilYear:frozenTo,employer:job.employer,key:`crisis_warn_${unwarned.map(e=>e.id).join('_')}_${S.year}`});
+  const scene = buildCrisisWarningScene(S,{names,untilYear:printYear,employer:job.employer,payPct,key:`crisis_warn_${unwarned.map(e=>e.id).join('_')}_${S.year}`});
   const queued = queueScene(S, scene, true);
   if (queued) {
-    recordJournal(S, `${names}: headhunters are calling less, ${frozenTo ? `your pay at ${job.employer} is frozen through ${frozenTo}, and ` : ''}redundancies are a real risk while the crisis lasts.`, 'career');
+    const effects = crisisPayWords(printYear, payPct);
+    recordJournal(S, `${names}: headhunters are calling less, ${effects ? `${effects}. ` : ''}${effects ? 'Redundancies' : 'redundancies'} are a real risk while the crisis lasts.`, 'career');
   }
-  return { ok: queued, msg: queued ? (frozenTo ? `Warned about ${names}, pay frozen through ${frozenTo}.` : `Warned about ${names}.`) : 'Warning could not be queued.' };
+  return { ok: queued, msg: queued ? (printYear ? `Warned about ${names}, no raises through ${printYear}.` : `Warned about ${names}.`) : 'Warning could not be queued.' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -626,7 +640,7 @@ export function checkCareerConsequences(S) {
    its scenes can become the active scene this turn).
    ========================================================================== */
 
-export function buildCrisisWarningScene(S,{names,untilYear,employer,key}){
+export function buildCrisisWarningScene(S,{names,untilYear,employer,payPct,key}){
  const job={employer};
   return {
     key,
@@ -634,21 +648,21 @@ export function buildCrisisWarningScene(S,{names,untilYear,employer,key}){
     maxPerLife: 3,
     category: 'career',
     title: `${names}: Your Job Is About to Feel It`,
-    text: `${job.employer} · ${names}. What changes: ${untilYear ? `pay frozen through ${untilYear}, ` : ''}fewer job leads, higher layoff risk.`,
-    crisisWarningSnapshot:{names,untilYear,employer:job.employer,key},
+    text: `${job.employer} · ${names}. What changes: ${crisisPayWords(untilYear, payPct) ? `${crisisPayWords(untilYear, payPct)}, ` : ''}fewer job leads, higher layoff risk.`,
+    crisisWarningSnapshot:{names,untilYear,employer:job.employer,payPct,key},
     choices: [
       {
         label: 'Tighten the belt and keep your head down',
         effect: (st) => {
           shiftVitals(st, { stress: 2 });
-          recordJournal(st, `With ${names} in the news, you decided to keep your head down at ${job.employer}, ${untilYear ? 'pay frozen, ' : ''}hiring frozen, and redundancies coming.`, 'career');
+          recordJournal(st, `With ${names} in the news, you decided to keep your head down at ${job.employer}, ${untilYear ? 'no raises, ' : ''}hiring frozen, and redundancies coming.`, 'career');
         }
       },
       {
         label: 'Start looking now, before the cuts come',
         effect: (st) => {
           ensureCareerConsequenceState(st).jobLoss.lookingEarly = true;
-          recordJournal(st, `With ${names} in the news, you started looking for work before the cuts came${untilYear ? `, pay is frozen at ${job.employer} through ${untilYear}` : ''}.`, 'career');
+          recordJournal(st, `With ${names} in the news, you started looking for work before the cuts came${untilYear ? `, with no raises at ${job.employer} through ${untilYear}` : ''}.`, 'career');
         }
       }
     ]

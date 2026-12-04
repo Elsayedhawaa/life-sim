@@ -1486,7 +1486,7 @@ export function computePayslip(monthlyGross, countryId, year = REFERENCE_YEAR, i
      ever reports it — it never changes a number on its own. */
   const payFrozen = !!opts.payFrozen;
   const payFreezeNote = payFrozen
-    ? (opts.payFreezeNote || 'Pay is frozen this year. Your gross does not rise while the freeze lasts.')
+    ? (opts.payFreezeNote || 'There are no raises this year. Your gross does not rise while the freeze lasts.')
     : '';
   /* Whole currency units: the ledger credits whole units (addIncome rounds
      every income line), so the payslip states whole units too — and the net

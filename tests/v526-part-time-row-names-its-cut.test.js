@@ -15,9 +15,12 @@ const mk = (job) => {
   return [...card.matchAll(/<div class="bd-way">[\s\S]*?<\/div>/g)].map(m => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
 };
 const pct = Math.round(be.BUSINESS_PART_TIME_REV_MULT * 100);
-const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h/week · the shop sells ${pct}% of what it would full-time`;
+const wagePct = Math.round(be.BUSINESS_PART_TIME_HOURS / be.BUSINESS_FULL_TIME_HOURS * 100);
+/* v222: the row states three things from the engine's constants and no more: the owner's hours, the takings share, the wage share. Nothing about a lighter roster or fewer staff: the roster is the same. */
+const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h/week · the shop sells ${pct}% of what it would full-time · wages follow the hours, ${wagePct}% of the full-time bill`;
 const free = mk();
 assert.ok(free[1].startsWith(phrase), free[1]);
+assert.ok(!/fewer staff|lighter roster/.test(free[1]), 'the row says nothing false about the roster');
 assert.ok(!/of what it would full-time/.test(free[0]) && !/of what it would full-time/.test(free[2]), 'only the part-time row carries the cut');
 const busy = mk({ title: 'Fixture', employer: 'Fixture Co', monthlyGross: 20000, hoursPerWeek: 60, workMode: 'overtime' });
 assert.match(busy[1], /not enough for it/, 'the fixture has no free hours: ' + busy[1]);

@@ -88,7 +88,7 @@ check('(a) overtime gross = 20h x gross/160 x 1.35', expectedOtGross === Math.ro
 const perf0 = job.performance, stress0 = S.player.vitals.stress;
 setWorkMode(S, 'overtime');
 settleHouseholdMonth(S);
-const salaryPart = (S.money.lastMonthSummary.incomeParts || []).find(p => String(p.label).startsWith('Salary'));
+const salaryPart = (S.money.lastMonthSummary.incomeParts || []).find(p => String(p.label).startsWith('Pay from '));
 /* v2.34 re-pin: since v2.15 W4 the payslip runs on gross x world-event
    salary multiplier (2012 Egypt: Euro Debt Crisis + Egyptian Revolution
    = 0.91), so the expected net applies the same factor the engine uses. */
