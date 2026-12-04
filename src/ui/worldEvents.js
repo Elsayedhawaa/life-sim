@@ -63,7 +63,10 @@ export function renderWorldMarketPanelHtml(S) {
     <div class="card" data-world-market-panel="1">
       <div class="section-head">
         <h3>The World &amp; Your Money (${esc(cObj.name)}, ${S.year})</h3>
-        <span class="hud-pill">Property market: ${esc(st.state)}</span>
+        ${/* v223 - THE STATE PRINTS ONCE. The header pill read "Property market: Stable" directly above the
+             row that reads "Property market: Stable, nothing in the world is pushing house prices either
+             way": the same state twice. The row keeps the state and carries the sentence and the figures;
+             the pill goes. */ ''}
       </div>
       ${/* v380 - DESIGN CALL (mine, parent-approved): in a quiet world the summary sentence only repeats the badge, the headline and the rate row below, so it is dropped; with an active event it stays because it names the event. */''}${st.activeEvents.length ? `<p class="muted" style="margin-bottom:8px">${esc(worldSummaryLine(S, S.country))}</p>` : ''}
       <div class="item-row">
