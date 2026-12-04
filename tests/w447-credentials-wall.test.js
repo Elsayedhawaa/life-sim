@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { renderCredentialsWallHtml } = await import('../src/ui/views.js');
 const { MAJORS } = await import('../src/data/institutions.js');
-const eng = MAJORS.find(m => m.id === 'engineering');
+const { degreeProgramFor } = await import('../src/data/degreePrograms.js');
+const eng = degreeProgramFor('usa', 'engineering'); /* test updated for one degree name (degreeProgramFor), not a fault fixed */
+void MAJORS;
 assert.ok(eng && eng.label, 'engineering major exists');
 const mk = degrees => ({ country: 'usa', journal: [], education: { degrees, highSchoolScore: 80 } });
 for (const degrees of [[{ id: 'engineering' }], [{ majorId: 'engineering' }], ['engineering'], ['Undergraduate course'], [null, '', undefined, { x: 1 }, 'engineering']]) {

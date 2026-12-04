@@ -11,7 +11,7 @@ S.education.stage = 'completed';
 S.education.degrees = ['business_finance'];
 const html = renderEducationTabHtml(S, {});
 const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-assert.equal((text.match(/Degrees Earned/g) || []).length, 1, 'the degree prints once');
+assert.ok(!/Degrees Earned/.test(text), 'no Degrees Earned line, the credentials wall carries the degree');
 assert.ok(!/Save the fee shown/.test(text), 'no second fee instruction');
 assert.ok(/Tuition is paid once, by you or your parents\. Completing gives a pay bonus\./.test(text), 'tuition prose is who pays and what finishing gives');
 console.log('v223 education degree once - OK');
