@@ -830,6 +830,9 @@ export function obtainOrRenewDrivingLicence(S) {
   const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 }, passBase: 0.6, ageMin: { B: 18 }, gameDefault: true };
   const ageMin = rule.ageMin?.B ?? 18;
   if (S.player.age < ageMin) return { ok: false, msg: `Minimum driving licence age in ${getCountry(S.country).name} is ${ageMin}.` };
+  /* A LICENCE THAT IS STILL VALID IS NOT RENEWED, AND NOT CHARGED FOR. The Cars screen used to offer a button on it that
+     took the fee again and moved the expiry ten years out from today. */
+  if (S.drivingLicence.valid && S.drivingLicence.expiresYear > S.year) return { ok: false, msg: `Your licence is valid until ${S.drivingLicence.expiresYear}.` };
   const fee = Math.round(eraLocalCost(rule.costs.B, S.country, S.year));
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for traffic department test & licence.` };
 

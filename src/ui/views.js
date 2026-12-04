@@ -6174,9 +6174,15 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('car', 18)} Cars and licence</h2>
-        <button class="btn btn-sm ${licValid ? '' : 'btn-primary'}" data-action="get-licence">
-          ${licValid ? `✓ Licence Valid (${S.drivingLicence.expiresYear})` : 'Pass Driving Test'}
-        </button>
+        ${licValid
+          /* A VALID LICENCE IS A STATUS, NOT A BUTTON. It used to be a button that read "Licence Valid (1999)" and, pressed,
+             took the exam fee again and moved the expiry ten years out from today. A status prints and does nothing. */
+          ? `<span class="muted mono" style="font-size:0.8rem">✓ Valid to ${S.drivingLicence.expiresYear}</span>`
+          : (() => {
+            const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 } };
+            const fee = Math.round(eraLocalCost(rule.costs.B, S.country, S.year));
+            return `<button class="btn btn-sm btn-primary" data-action="get-licence">${S.drivingLicence?.issuedYear ? 'Renew licence' : 'Pass Driving Test'} · ${esc(formatMoney(fee, S.country))}</button>`;
+          })()}
       </div>
 
       ${renderLicenceCardHtml(S)}

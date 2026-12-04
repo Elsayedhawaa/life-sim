@@ -83,4 +83,27 @@ const none = mk();
 none.drivingLicence = { valid: false, issuedYear: null, expiresYear: null };
 assert.ok(/NOT ISSUED/.test(renderLicenceCardHtml(none)), 'no licence: the card says so');
 
+// 8) a valid licence is a status and does nothing; an expired or missing one is a button that prints its fee.
+// Pressing the old "Licence Valid" button took the exam fee again and pushed the expiry out ten years.
+import { renderCarShowroomSubtabHtml } from '../src/ui/views.js';
+const valid = mk();
+valid.drivingLicence = { valid: true, issuedYear: valid.year - 1, expiresYear: valid.year + 9, number: licenceNumberFor(valid) };
+const vHtml = renderCarShowroomSubtabHtml(valid, {});
+assert.ok(!/data-action="get-licence"/.test(vHtml), 'a valid licence offers no button');
+assert.ok(/Valid to \d{4}/.test(vHtml), 'a valid licence prints its expiry as a status');
+const lapsed = mk();
+lapsed.drivingLicence = { valid: true, issuedYear: lapsed.year - 11, expiresYear: lapsed.year - 1 };
+const lHtml = renderCarShowroomSubtabHtml(lapsed, {});
+assert.ok(/data-action="get-licence">Renew licence · [^<]*\d/.test(lHtml), 'a lapsed licence offers a renewal with its fee on the button');
+const never = mk();
+never.drivingLicence = { valid: false, issuedYear: null, expiresYear: null };
+assert.ok(/data-action="get-licence">Pass Driving Test · [^<]*\d/.test(renderCarShowroomSubtabHtml(never, {})), 'no licence offers the test with its fee on the button');
+// The engine refuses on its own: a valid licence is not charged for and its expiry does not move.
+import { obtainOrRenewDrivingLicence } from '../src/systems/completeLifeSystems.js';
+const cashBefore = valid.money.cash, expBefore = valid.drivingLicence.expiresYear;
+const refused = obtainOrRenewDrivingLicence(valid);
+assert.equal(refused.ok, false, 'a valid licence is refused');
+assert.equal(valid.money.cash, cashBefore, 'a refused renewal charges nothing');
+assert.equal(valid.drivingLicence.expiresYear, expBefore, 'a refused renewal moves no expiry');
+
 console.log('v493 car documents: all cases pass');
