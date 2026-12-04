@@ -22,7 +22,7 @@ export const UNIT_TYPES = [
   { id: 'villa', label: 'Villa', sizeSqm: 320 },
   { id: 'townhouse', label: 'Townhouse', sizeSqm: 180 },
   { id: 'house', label: 'Standalone house', sizeSqm: 240 },
-  { id: 'office', label: 'Office floor', sizeSqm: 200 },
+  { id: 'office', label: 'Office unit', sizeSqm: 200 },
   { id: 'retail_ground', label: 'Retail unit (ground floor)', sizeSqm: 90 }
 ];
 

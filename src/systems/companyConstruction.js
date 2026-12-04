@@ -51,7 +51,12 @@ export const MATERIAL_SHARE = 0.55;
 
 /* How many crews each premises level can hold. A home office holds none: a crew needs a yard to load from. */
 export const BASE_CREWS = [0, 1, 2, 4];
-export const BASE_LABELS = ['Home office', 'Trade workshop', 'Contractor yard', 'Regional depot'];
+/* v562 - A BASE IS A UNIT, NOT A HOUSE. The first rung was a home office, and home is not an address a business trades
+   from. The rungs now read as sizes in plain words, the same words the premises desk uses: Small unit, Medium unit,
+   Large unit, Very large unit. The crew allowance per rung is unchanged. */
+export const BASE_LABELS = ['Small unit', 'Medium unit', 'Large unit', 'Very large unit'];
+/* the names older saves carry, so a base already built at one of those rungs keeps its level and its crews */
+export const LEGACY_BASE_LABELS = ['Home office', 'Trade workshop', 'Contractor yard', 'Regional depot'];
 
 /* Supplier terms. Price index moves the materials bill around the sourced construction cost; reliability is the
    chance a month's delivery arrives late, which holds the build up for that month. */
@@ -141,10 +146,14 @@ export function propertyCompanies(S) {
    written back from the level so the words and the allowance can never disagree again. */
 export function siteBase(b) {
   let level = Math.max(0, Math.min(3, Number(b?.enterprise?.office) || 0));
-  const named = BASE_LABELS.findIndex(l => String(b?.premises?.label || '').trim().toLowerCase() === l.toLowerCase());
-  if (named > level) level = named;
+  const storedLabel = String(b?.premises?.label || '').trim().toLowerCase();
+  const named = BASE_LABELS.findIndex(l => storedLabel === l.toLowerCase());
+  const legacy = LEGACY_BASE_LABELS.findIndex(l => storedLabel === l.toLowerCase());
+  /* a base named with an old word keeps the rung that word meant, and the card then names it in the new words */
+  const namedLevel = named >= 0 ? named : legacy;
+  if (namedLevel > level) level = namedLevel;
   if (b && b.enterprise && Number(b.enterprise.office) !== level) b.enterprise.office = level;
-  if (b && b.premises && (named !== level || !b.premises.label)) b.premises.label = BASE_LABELS[level];
+  if (b && b.premises && (namedLevel !== level || !b.premises.label)) b.premises.label = BASE_LABELS[level];
   return {
     level,
     label: BASE_LABELS[level],
@@ -609,7 +618,7 @@ export function creditCompanyContract(S, b, amount) {
 export const TENDER_SCOPES = [
   { id: 'fitout', label: 'Shop fit-out', area: 180, months: 2, crews: 1 },
   { id: 'villa', label: 'Villa shell and finish', area: 320, months: 4, crews: 1 },
-  { id: 'office', label: 'Office floor fit-out', area: 900, months: 5, crews: 2 },
+  { id: 'office', label: 'Office unit fit-out', area: 900, months: 5, crews: 2 },
   { id: 'block', label: 'Six-floor apartment block', area: 2400, months: 9, crews: 3 },
   { id: 'compound', label: 'Compound of twelve villas', area: 4200, months: 14, crews: 4 }
 ];
@@ -684,7 +693,7 @@ export function tenderRequirement(S, b, tender) {
   if (free < need) {
     return {
       code: 'crews', met: false, need, free, gear,
-      line: `Needs ${crews}; ${b.name} has ${free}${base.crews === 0 ? ' and works from a home office, which holds none' : ''}. Hire people and form the crew under Site.`
+      line: `Needs ${crews}; ${b.name} has ${free}${base.crews === 0 ? ' and works from a small unit, which holds none' : ''}. Hire people and form the crew under Site.`
     };
   }
   if (gear < need) {
@@ -1216,7 +1225,7 @@ export function nextActions(S, b) {
       const odds = bidOdds(S, b, open, 0);
       out.push({ code: 'idle', short: `${free.length} crew${free.length === 1 ? '' : 's'} free · ${open.label} pays ${money(open.price)}`, text: `${free.length === 1 ? free[0].name : `${free.length} crews`} ${free.length === 1 ? 'is' : 'are'} free and earning nothing while wages run. ${open.label} is open at ${money(open.price)}, ${Math.round(odds.chance * 100)}% at asking price.`, label: `Bid ${money(open.price)}`, action: 'cc-bid', tender: open.id, discount: 0 });
     } else if (base.crews === 0) {
-      out.push({ code: 'base', short: `Home office holds no crew · workshop ${money(Math.round(companyBase(S, b) * 2))}`, text: `${b.name} works from a home office, which cannot hold a crew. A trade workshop holds one and costs ${money(Math.round(companyBase(S, b) * 2))} to set up.`, label: 'Rent a trade workshop', action: 'company-action', kind: 'premises' });
+      out.push({ code: 'base', short: `Small unit holds no crew · medium unit ${money(Math.round(companyBase(S, b) * 2))}`, text: `${b.name} works from a small unit, which cannot hold a crew. A medium unit holds one and costs ${money(Math.round(companyBase(S, b) * 2))} to set up.`, label: 'Rent a trade workshop', action: 'company-action', kind: 'premises' });
     }
   }
   const lateJob = (c.jobs || []).filter(j => !j.done && (Number(j.delayMonths) || 0) > 0).sort((a, b2) => b2.delayMonths - a.delayMonths)[0];
