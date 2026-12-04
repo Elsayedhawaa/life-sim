@@ -3731,7 +3731,10 @@ function renderEduAndLicensingHtml(S) {
           return examCardHtml({
             title: ex.label, facts: `Certifies ${esc(ex.lang)}`,
             figs: [['FEE', `<span class="figs" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`], ['VALID FOR', ex.validityYears >= 50 ? 'No expiry' : `${ex.validityYears} yrs`]],
-            reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: `Fee in cash: you hold ${formatMoney(S.money.cash || 0, S.country)}` }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }],
+            /* v223 - THE FEE ROW DOES NOT PRINT THE WALLET. The same cash balance printed on every exam and
+               board card on the tab; the fee is the card's own FEE figure, and the lock line says what is
+               missing when the player is short. The row states the requirement, nothing more. */
+            reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: 'Fee in cash' }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }],
             held, heldText: 'CERTIFIED', lock,
             btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit Exam</button>`,
           });
@@ -3760,7 +3763,7 @@ function renderEduAndLicensingHtml(S) {
           const reqs = held ? [] : [
             ...(lic.reqDegree ? [{ met: degOk, text: `${degreeLabel(lic.reqDegree).replace(/^./, c => c.toUpperCase())} degree` }] : []),
             ...(lic.reqLang ? [{ met: langOk, text: `Current ${lic.reqLang}` }] : []),
-            { met: (S.money.cash || 0) >= fee, text: `Fee in cash: you hold ${formatMoney(S.money.cash || 0, S.country)}` },
+            { met: (S.money.cash || 0) >= fee, text: 'Fee in cash' },
           ];
           return examCardHtml({
             title: lic.label, facts: `${lic.reqDegree || lic.reqLang ? 'Needs ' + [lic.reqDegree ? `${withArticle(degreeLabel(lic.reqDegree))} degree` : '', lic.reqLang ? `current ${lic.reqLang}` : ''].filter(Boolean).join(' and ') : 'Open to anyone'}${tier1 ? ' · Tier-1 UK or US licence: exam exempt' : ''}`,
