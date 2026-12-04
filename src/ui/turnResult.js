@@ -222,7 +222,7 @@ export function renderTurnResultCardHtml(S, uiState) {
     const shown = r.moneyLines.slice(0, 6);
     const more = r.moneyLines.length - shown.length;
     marketsInner.push(`
-      ${(r.fxLines || []).length ? `<div class="muted">Currency desk: conversion, not a cost</div><ul class="trc-lines">${r.fxLines.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
+      ${(r.fxLines || []).length ? `<div class="muted">Currency: conversion, not a cost</div><ul class="trc-lines">${r.fxLines.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
       ${r.cashDelta !== 0 || r.moneyLines.length || !(r.fxLines || []).length ? `<div class="muted">Cash change</div>
       <div class="trc-net mono ${netCls}">${esc(netTxt)}</div>` : ''}
       ${shown.length ? `<ul class="trc-lines">
