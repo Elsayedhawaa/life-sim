@@ -1336,7 +1336,8 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card your-numbers">
       <div class="section-head"><h2>${icon('life', 18)} Your numbers</h2></div>
       ${vitals.map(([key, label, val]) => `
-        <details class="cause-block"><summary>${esc(label)}: <strong class="figs">${Math.round(Math.max(0, Math.min(100, val || 0)))}%</strong>, what moves it</summary>${vitalCauseRows(S, key).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">${label === 'Peace of Mind' ? 'Peace of Mind' : label} is an estimate; the drivers listed are the ones it is built from.</p></details>`).join('')}
+        <details class="cause-block"><summary>${esc(label)}: <strong class="figs">${Math.round(Math.max(0, Math.min(100, val || 0)))}%</strong>, what moves it</summary>${vitalCauseRows(S, key).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}</details>`).join('')}
+      <p class="muted">These are estimates, built from the drivers listed under each.</p>
     </div>`;
   })() : '';
 
@@ -1407,7 +1408,6 @@ function renderProgressPanelHtml(S) {
              score in its header and points up, instead of repeating
              the whole list. */''}
 
-      <div class="muted" style="font-size:0.76rem;margin-top:8px">Dates are when each milestone was first recorded. Milestones already earned before this panel existed are dated to then, not backdated.</div>
     </div>
   `;
 }
@@ -1479,11 +1479,11 @@ function renderGoalsCardHtml(S) {
         <span class="hud-pill mono">Legacy Score: ${score}/100</span>
       </div>
       <div class="muted" style="font-size:0.82rem;margin-bottom:8px">Your goals, tracked live, and your Legacy Score as it stands today, not only at the end of your life.</div>
-      <div style="margin-bottom:10px;padding:10px 12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413">
+      ${S.goals.some(g => g.label === amb.label) ? '' : `<div style="margin-bottom:10px;padding:10px 12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413">
         <div style="font-size:0.85rem"><strong>Your ambition: ${esc(amb.label)}</strong>, ${amb.state === 'achieved' ? 'Achieved' : amb.state === 'failed' ? 'Ended' : 'In progress'} (${amb.pct}%)</div>
         <div style="font-size:0.82rem;color:#524C43">${esc(amb.reason)}</div>
         ${amb.failNote ? `<div style="font-size:0.8rem;color:#524C43">${esc(amb.failNote)}</div>` : ''}
-      </div>
+      </div>`}
       ${S.goals.map(g => {
         const d = goalProgressDetail(S, g);
         const stages = goalStageProgress(S, g);
