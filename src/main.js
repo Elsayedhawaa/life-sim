@@ -2678,7 +2678,6 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if(action==='biz-international'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(openInternationalBusiness(S,biz,btn.dataset.country));return;}
     if(action==='biz-product-launch'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(launchBusinessProduct(S,biz,btn.dataset.product));return;}
     if(action==='biz-improve'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(improveBusiness(S,biz,btn.dataset.kind));return;}
     if(action==='biz-benefit'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);const emp=biz?.staff?.find(e=>e.id===btn.dataset.staff);handleActionResult(toggleEmployeeBenefit(S,biz,emp,btn.dataset.benefit));return;}
