@@ -3076,7 +3076,7 @@ function renderPayslipHtml(S, job, cObj, isCit) {
             + (slip.overtimePay > 0 ? r('Overtime pay', '+' + esc(formatMoney(slip.overtimePay, S.country)), '20 extra hours at the overtime rate') : '')
             + r('Gross paid', esc(formatMoney(slip.gross, S.country)), '', true)
             + r('Income tax', '-' + esc(formatMoney(slip.incomeTax, S.country)), taxNote)
-            + r('Social insurance', '-' + esc(formatMoney(slip.socialSecurity, S.country)), `${(slip.socialPct * 100).toFixed(1)}% of gross${S.country === 'usa' ? ', Social Security and Medicare, separate from 401(k)' : ', pension ' + esc(formatMoney(slip.pensionContribution, S.country)) + ' a month'}`)
+            + r('Social insurance', '-' + esc(formatMoney(slip.socialSecurity, S.country)), `${(slip.gross > 0 ? slip.socialSecurity / slip.gross * 100 : 0).toFixed(1)}% of gross${S.country === 'usa' ? ', Social Security and Medicare, separate from 401(k)' : ', of which pension ' + esc(formatMoney(slip.pensionContribution, S.country)) + ' a month'}`)
             + `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0 5px"><div style="min-width:0"><div style="${ink};font-weight:800">Net take-home</div><div style="${sub};font-size:0.76rem;padding-top:1px">${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance${job.workMode === 'overtime' ? ', overtime is on, so this net includes the overtime pay' : ''}. Allowances are included in gross.</div></div><strong class="mono text-good" style="white-space:nowrap;font-size:1.02rem">${esc(formatMoney(slip.net, S.country))}</strong></div>`;
         })()}
         </div>
