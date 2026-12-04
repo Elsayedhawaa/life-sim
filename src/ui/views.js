@@ -3186,8 +3186,12 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
             + (slip.gross - slip.incomeTax - slip.socialSecurity - slip.net !== 0
               ? r('Other deductions', '-' + esc(formatMoney(Math.abs(slip.gross - slip.incomeTax - slip.socialSecurity - slip.net), S.country)), 'Settled against your pay before it reaches your account')
               : '')
+            /* v602 — ONE RATE, ONE ROW. The card printed the same ratio twice at two precisions: 16.5% on this row
+               (toFixed(1)) and 17% on the net take-home row (Math.round of the same slip.effectiveRate). Two readings of
+               one number, so they could disagree and did. The rate prints here, to one decimal, and the net row carries
+               the figure and the notes that are not a rate. */
             + r('Total deducted', '-' + esc(formatMoney(slip.incomeTax + slip.socialSecurity, S.country)), `${(((slip.incomeTax + slip.socialSecurity) / Math.max(1, slip.gross)) * 100).toFixed(1)}% of the gross paid, the gap between gross and net`)
-            + `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0 5px"><div style="min-width:0"><div style="${ink};font-weight:800">Net take-home</div><div style="${sub};font-size:0.76rem;padding-top:1px">${[slip.incomeTax > 0 ? `${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance` : '', job.workMode === 'overtime' ? 'overtime is on, so this net includes the overtime pay' : '', 'allowances are included in gross'].filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())}.</div></div><strong class="mono text-good" style="white-space:nowrap;font-size:1.02rem">${esc(formatMoney(slip.net, S.country))}</strong></div>`;
+            + `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0 5px"><div style="min-width:0"><div style="${ink};font-weight:800">Net take-home</div><div style="${sub};font-size:0.76rem;padding-top:1px">${[job.workMode === 'overtime' ? 'overtime is on, so this net includes the overtime pay' : '', 'allowances are included in gross'].filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())}.</div></div><strong class="mono text-good" style="white-space:nowrap;font-size:1.02rem">${esc(formatMoney(slip.net, S.country))}</strong></div>`;
         })()}
         </div>
         ${/* v3 S5a, why the gross itself is what it is: hiring, re-indexes, performance, raises. */ `<details class="cause-block"><summary>Why this pay</summary>${salaryCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}</details>`}

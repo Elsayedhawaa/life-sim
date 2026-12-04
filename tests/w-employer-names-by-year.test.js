@@ -26,4 +26,7 @@ assert.ok(bank.includes('Egyptian British Bank') && bank.includes('Bank of Alexa
 const hotels = employerCandidates('egy', 1998, 'hotels', 'hotels');
 for (const gone of ['Four Seasons Cairo at Nile Plaza', 'Hilton Cairo Heliopolis', 'Mövenpick Resort El Sokhna', 'The Ritz-Carlton Cairo', 'Marriott Mena House Cairo']) assert.ok(!hotels.includes(gone), `${gone} is not on the 1998 hotel board`);
 assert.ok(hotels.includes('Mena House Oberoi'));
+// The "bank of" exclusion keeps its old reach: central banks and foreign banks stay off the banking tracks, and Bank of Alexandria is reachable for banking and finance only.
+for (const n of ['Central Bank of Egypt', 'Bank of England', 'Bank of America', 'Bank of Montreal', 'Bank of China', 'Bank of Japan']) assert.equal(employerCanHold(n, 'banking'), false, `${n} stays off the banking tracks`);
+for (const n of ['Bank of Alexandria', 'Bank of Alexandria (Intesa)']) { assert.equal(employerCanHold(n, 'banking'), true); assert.equal(employerCanHold(n, 'teaching'), false, `${n} does not hire teachers`); }
 console.log('w-employer-names-by-year ok');

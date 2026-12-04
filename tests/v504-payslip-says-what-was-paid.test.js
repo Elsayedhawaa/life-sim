@@ -12,7 +12,11 @@ assert.ok(!/-\s*0 EGP/.test(low), 'no minus before zero');
 assert.ok(!/goes on tax and social insurance/.test(low), 'no tax-and-social sentence when no tax was due');
 assert.ok(!/Benchmark for a mid-career/.test(low) && !/not an official statistic/.test(low), 'no benchmark paragraph');
 const high = text(renderWorkTabHtml(mk(20000), {}));
-assert.ok(/% of gross goes on tax and social insurance/.test(high), 'with tax due the sentence is kept');
+/* v602 — the ratio printed once. The card used to say 16.5% of the gross paid on the total-deducted row and 17% of
+   gross goes on tax and social insurance on the net take-home row: one slip.effectiveRate read at two precisions. */
+assert.ok(!/goes on tax and social insurance/.test(high), 'the rate is not printed a second time on the net row');
+assert.equal((high.match(/% of the gross paid/g) || []).length, 1, 'one rate on the card, on the total-deducted row');
+assert.ok(/\d+(\.\d)?% of the gross paid/.test(high), 'and it is the computed rate, to one decimal');
 assert.ok(!/Benchmark for a mid-career/.test(high));
 console.log('ok');
 {

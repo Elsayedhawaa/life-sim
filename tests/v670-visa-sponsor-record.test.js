@@ -1,9 +1,12 @@
 // v670 - the sponsor is a named record the desk reads, not an inference.
+// v626 - a letter stands in for money he does not have, and it is valued in the applicant's own money: the cases below are
+// written so the applicant is short of the trip wherever a letter is what decides it, and the abroad case pins the conversion.
 import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const { CONSULAR_TOURIST_VISAS, sponsorCandidates, consularTripFunds, applyConsularTouristVisa } = await import('../src/systems/visaMigrationEngine.js');
+const { convertCurrency } = await import('../src/data/economy.js');
 const spec = id => CONSULAR_TOURIST_VISAS.find(v => v.id === id);
 
 function base() {
@@ -18,12 +21,14 @@ function base() {
   S.people = {};
   return S;
 }
+/* the applicant holds less than the trip costs, so a letter is the thing that has to carry the rest */
+function short() { const S = base(); S.money.cash = 1000; S.money.savings = 0; return S; }
 const uk = spec('uk_visitor');
 
-/* a sponsor with an income the trip fits: the desk reads the letter and records it */
-let S = base();
+/* a sponsor living abroad: the desk converts his money into the applicant's before it counts it */
+let S = short();
 const trip = consularTripFunds(S, uk).total;
-S.people.sp1 = { id: 'sp1', firstName: 'Tarek', familyName: 'Ragab', fullName: 'Tarek Ragab', age: 45, alive: true, relationship: 'uncle', residenceCountry: 'gbr', career: { monthlyIncomeLocal: trip * 2 } };
+S.people.sp1 = { id: 'sp1', firstName: 'Tarek', familyName: 'Ragab', fullName: 'Tarek Ragab', age: 45, alive: true, relationship: 'uncle', residenceCountry: 'gbr', career: { monthlyIncomeLocal: 1000, savingsLocal: 0 } };
 const cands = sponsorCandidates(S, uk);
 assert.equal(cands.length, 1);
 assert.equal(cands[0].name, 'Tarek Ragab');
@@ -34,15 +39,20 @@ assert.ok(S.legal.visaSponsor, 'the submitted letter is on the record');
 assert.equal(S.legal.visaSponsor.name, 'Tarek Ragab');
 assert.equal(S.legal.visaSponsor.relationship, 'uncle');
 assert.equal(S.legal.visaSponsor.visaId, 'uk_visitor');
+assert.equal(S.legal.visaSponsor.currency, 'gbr', 'the letter says which money it is in');
+assert.equal(S.legal.visaSponsor.coversLocal, Math.round(convertCurrency(1000, 'gbr', 'egy', 1997)), 'a pound is valued at the game rate, not read as an Egyptian pound');
+assert.ok(S.legal.visaSponsor.coversLocal >= trip - 1000, 'and the converted letter covers what he is short');
 assert.ok(S.legal.visaSponsor.statement.includes('cover your costs'));
 assert.equal(S.legal.touristVisas[0].sponsor.name, 'Tarek Ragab', 'the foil carries the letter that was read');
 
-/* a sponsor whose letter is too weak for a trip the applicant cannot pay for: refused, both figures named, fee forfeited.
-   v626: the letter is now money for this trip, set against what the trip costs beyond the applicant's own funds, so the
-   weak-letter case has to be an applicant who is short - before, the desk compared the sponsor's monthly wage with the whole
-   trip and refused a man who already held the money. */
+/* v626 - a man who holds the trip's cost needs no letter, and is not refused for having no relative to sign one */
 S = base();
-S.money.cash = Math.round(consularTripFunds(S, uk).total / 2); S.money.savings = 0;
+const rRich = applyConsularTouristVisa(S, 'uk_visitor');
+assert.equal(rRich.ok, true, rRich.msg);
+assert.equal(S.legal.visaSponsor, undefined, 'no letter was read because none was needed');
+
+/* a sponsor whose letter is too weak for a trip the applicant cannot pay for: refused, both figures named, fee forfeited */
+S = short();
 S.people.sp2 = { id: 'sp2', firstName: 'Samir', familyName: 'Ragab', fullName: 'Samir Ragab', age: 50, alive: true, relationship: 'cousin', career: { monthlyIncomeLocal: 100 } };
 const cashBefore = S.money.cash;
 const r2 = applyConsularTouristVisa(S, 'uk_visitor');
@@ -53,13 +63,22 @@ assert.ok(S.money.cash < cashBefore, 'the fee is forfeited');
 assert.equal(S.legal.touristVisas.length, 0);
 assert.equal(S.legal.visaSponsor.name, 'Samir Ragab', 'the letter he submitted stays visible after a refusal');
 
-/* nobody who could sign: refused by name, not by a vague rule */
-S = base();
+/* nobody who could sign, and he is short: refused by name, with the money that is missing */
+S = short();
 const r3 = applyConsularTouristVisa(S, 'uk_visitor');
 assert.equal(r3.ok, false);
-assert.ok(/no sponsor letter/i.test(r3.msg));
+assert.ok(/nobody on your record is an adult with an income/i.test(r3.msg));
+assert.ok(/is missing/.test(r3.msg), 'the refusal says what the trip is short by');
+
+/* a letter the desk cannot price is refused, not set against a different money */
+S = short();
+S.people.sp4 = { id: 'sp4', firstName: 'Nabil', familyName: 'Ragab', fullName: 'Nabil Ragab', age: 44, alive: true, relationship: 'uncle', residenceCountry: 'zzz', career: { monthlyIncomeLocal: 900000 } };
+const r4 = applyConsularTouristVisa(S, 'uk_visitor');
+assert.equal(r4.ok, false);
+assert.ok(/no rate to value it/.test(r4.msg), 'the refusal says the letter could not be valued');
+assert.ok(/Nabil Ragab/.test(r4.msg), 'and names whose letter it was');
 
 /* a route that needs no sponsor is untouched */
 S = base();
 assert.deepEqual(sponsorCandidates(S, spec('jpn_evisa')), []);
-console.log('v670 sponsor record ok: named, income-checked, kept on the foil and visible after a refusal');
+console.log('v670 sponsor record ok: named, valued in the applicant\'s money, kept on the foil and visible after a refusal; no letter asked of a man who holds the money, and a letter the desk cannot price is refused rather than compared.');

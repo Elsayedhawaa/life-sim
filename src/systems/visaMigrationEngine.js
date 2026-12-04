@@ -1311,11 +1311,26 @@ function sponsorIncomeLocal(p) {
    month against a 43,242 trip, and in Egypt and India - the two countries these routes exist for - no relative in the game
    earns a month's wage that large, so the gate was shut to exactly the players it was written for. A letter is money for
    this trip: what the sponsor has saved plus what he earns while the trip runs. */
-export function sponsorCoverLocal(candidate, trip) {
+/* v626 - A LETTER IS VALUED IN THE APPLICANT'S OWN MONEY. A sponsor living abroad earns in his own country's money, and the
+   desk used to set that number straight against a trip priced in the applicant's: an uncle in Britain was read as if his
+   pounds were Egyptian, which over-credited a weak currency and under-credited a strong one. The conversion is the game's own
+   rate for the pair, the same one every other cross-border figure uses. A letter from a country the desk cannot price is not
+   compared at all: it is refused, with a sentence saying so, rather than set against a different money. */
+export function sponsorCoverIn(S, candidate, trip, book = S.country) {
   const months = Math.max(1, Math.ceil((Number(trip?.days) || 30) / 30));
   const income = Math.max(0, Number(candidate?.incomeLocal ?? sponsorIncomeLocal(candidate) ?? 0));
   const saved = Math.max(0, Number(candidate?.savingsLocal ?? candidate?.career?.savingsLocal ?? 0));
-  return Math.round(income * months + saved);
+  const from = candidate?.residenceCountry || candidate?.country || S.country;
+  const raw = income * months + saved;
+  if (!from || from === book) return { ok: true, amount: Math.round(raw), from: book };
+  let known = false;
+  try { known = !!getCountry(from); } catch (e) { known = false; }
+  if (!known) return { ok: false, amount: 0, from };
+  try {
+    const v = convertCurrency(raw, from, book, S.year);
+    if (!Number.isFinite(v)) return { ok: false, amount: 0, from };
+    return { ok: true, amount: Math.round(v), from };
+  } catch (e) { return { ok: false, amount: 0, from }; }
 }
 function sponsorRelation(p) {
   return String(p?.relationship || p?.role || p?.kinship || 'relative');
@@ -1338,6 +1353,7 @@ export function sponsorCandidates(S, spec) {
       relationship: sponsorRelation(p),
       incomeLocal: income,
       savingsLocal: Math.max(0, Number(p?.career?.savingsLocal || 0)),
+      residenceCountry: p.residenceCountry || null,
       livesInDestination: dest ? p.residenceCountry === dest : false
     });
   }
@@ -1397,18 +1413,32 @@ export function applyConsularTouristVisa(S, visaId) {
      is worth for this trip; the letter is not a separate wall in front of a man who already has the money. Home ties are
      the other test, and a refusal names which of the two failed and by how much. */
   let sponsorRecord = null, sponsorCover = 0;
-  if (SPONSOR_ROUTES.has(spec.id)) {
+  const shortOfTrip = Math.max(0, reqBankLocal - liquidTotal);
+  /* v626 - A LETTER STANDS IN FOR MONEY HE DOES NOT HAVE. It is asked for only where his own money falls short of the trip:
+     a man who can pay for it himself is not refused for the absence of a relative, which is not something he can fix by
+     playing better. Where he is short, the letter is the thing doing the work, and it is required. */
+  if (SPONSOR_ROUTES.has(spec.id) && shortOfTrip > 0) {
     const cands = sponsorCandidates(S, spec);
     if (!cands.length) {
       S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
-      recordJournal(S, `Consular refusal for ${era.label}: no sponsor letter. Nobody on your record is an adult with an income who could sign one (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
-      return { ok: false, msg: `Visa Refused (${era.ruleCode}): no sponsor letter. Nobody on your record is an adult with an income who could sign one.` };
+      const why = `the trip needs ${formatMoney(reqBankLocal, S.country)} and you hold ${formatMoney(liquidTotal, S.country)}, so ${formatMoney(shortOfTrip, S.country)} is missing. This route takes a sponsor's letter for that, and nobody on your record is an adult with an income who could sign one`;
+      recordJournal(S, `Consular refusal for ${era.label}: no sponsor letter. ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
+      return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
     }
-    const sp = cands[0];
-    sponsorCover = sponsorCoverLocal(sp, trip);
+    const valued = cands.map(sp => ({ sp, ...sponsorCoverIn(S, sp, trip) })).sort((a, b) => (b.ok ? b.amount : -1) - (a.ok ? a.amount : -1));
+    const top = valued[0];
+    if (!top.ok) {
+      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+      let fromName = String(top.from);
+      try { fromName = getCountry(top.from)?.name || fromName; } catch (e) {}
+      const why = `${top.sp.name}'s letter is in ${fromName} money and the desk has no rate to value it against this trip, so it cannot be counted. ${formatMoney(shortOfTrip, S.country)} is missing`;
+      recordJournal(S, `Consular refusal for ${era.label} under ${era.ruleCode}: ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
+      return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
+    }
+    sponsorCover = top.amount;
     sponsorRecord = {
-      name: sp.name, relationship: sp.relationship, incomeLocal: sp.incomeLocal,
-      savingsLocal: sp.savingsLocal, coversLocal: sponsorCover,
+      name: top.sp.name, relationship: top.sp.relationship, incomeLocal: top.sp.incomeLocal,
+      savingsLocal: top.sp.savingsLocal, currency: top.from, coversLocal: sponsorCover,
       year: S.year, visaId: spec.id,
       statement: 'will put you up and cover your costs during the stay'
     };

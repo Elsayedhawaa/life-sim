@@ -84,7 +84,7 @@ export const EMPLOYER_FOUNDED = [
   ['Orange Egypt', 1998], // real: the company launched 4 Mar 1998 as Mobinil and took the Orange name on 8 Mar 2016 (english.ahram.org.eg/News/190478.aspx; en.wikipedia.org/wiki/Orange_Egypt), so it shows as Mobinil before 2016 (employerDisplayName)
   ['Four Seasons Cairo at Nile Plaza', 2004], // real: opened Dec 2004 (press.fourseasons.com/caironp/hotel-facts)
   ['Mövenpick Resort El Sokhna', 2008], // real: opened 1 Jun 2008 (journaldespalaces.com press release)
-  ['Hilton Cairo Heliopolis', 2018], // safe later year: Sheraton Heliopolis from the 1980s, Hilton from 2018 (everybodywiki.com/Hilton_Cairo_Heliopolis, a weak source, hence offered no earlier than 2018); the names in between are not sourced
+  ['Hilton Cairo Heliopolis', 2018], // real: the Hilton Cairo Heliopolis began welcoming guests on 14 Feb 2018 (hospitalitynet.org/announcement/41001003, 13 Feb 2018; meetingstoday.com/articles/139967, 15 Feb 2018; enterpriseam.com/egypt/2018/02/15). The earlier Sheraton and Fairmont names for the building are not sourced here, so it is simply not offered before 2018.
   ['Raya Holding', 1999], // reviewer list
   ['Cisco Egypt', 2000], // safe later year
   ['Dell Egypt', 2000], // safe later year

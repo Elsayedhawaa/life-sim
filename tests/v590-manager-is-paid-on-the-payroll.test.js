@@ -44,11 +44,17 @@ const grab = (html, from, to, label) => {
   const team = renderBusinessWorkspace(S, biz, 'team');
   const tileMgr = grab(team, 'bd-tiles', 'On the payroll', 'Manager');
   assert.match(tileMgr, /375/, 'before a month settles the manager still costs 375');
-  const tilePay = grab(team, 'bd-tiles', 'On the payroll', 'Payroll a month');
+  /* v602 — THE PAYROLL FIGURE IS THE TOTAL ROW, NOT A TILE. The tiles row drops the payroll tile the moment anybody is
+     hired (it is a three-tile row then) and the same figure prints as the total row of the payroll block, next to its
+     own parts. This test scraped a tile that a staffed business never renders, so the scrape came back null and the
+     Number() threw. The figure is read where the page prints it, and the tile row is asserted to carry no second copy. */
+  assert.equal(grab(team, 'bd-tiles', 'On the payroll', 'Payroll a month'), null, 'the payroll figure prints once, not also as a tile');
+  const payTotal = grab(team, 'On the payroll', 'Hire', 'Payroll a month');
+  assert.ok(payTotal, 'the payroll block prints its total');
   const rows = ['Wages to the roster', 'Benefits on the wages', 'Manager'].map(l => {
     const m = new RegExp(l + '</span><span[^>]*>([^<]+)<').exec(team); return m ? Number(m[1].replace(/[^0-9]/g, '')) : null;
   });
   const sum = rows.reduce((n, v) => n + v, 0);
-  assert.equal(Number(tilePay.replace(/[^0-9]/g, '')), sum, `the payroll tile is the sum of its printed rows: ${tilePay} vs ${rows.join('+')}`);
+  assert.equal(Number(payTotal.replace(/[^0-9]/g, '')), sum, `the payroll total is the sum of its printed rows: ${payTotal} vs ${rows.join('+')}`);
 }
 console.log('v590: the manager is on the payroll, at the wage the month charges.');
