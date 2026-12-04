@@ -14,7 +14,7 @@ import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistration
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import{isTrimRow,variantsForBase}from'../data/carVariants.js';
-import{egyPriceFor,egyPriceForYear,egyPriceEgp,egyPriceLabel}from'../data/egyCarListPrices.js';
+import{egyPriceFor,egyPriceForYear,egyPriceEgp,egyPriceLabel,EGY_CURRENT_LIST_YEAR}from'../data/egyCarListPrices.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -5981,13 +5981,13 @@ export function renderUsedCarsHtml(S) {
         <div class="car-row-flex">
           <div class="item-row-main">
           <strong style="${ink}">${esc(li.manufYear + ' ' + li.label)} <span style="font-weight:600;font-size:0.78rem;${sub}">(${li.age} yr old · condition ${li.condition}/100)</span></strong>
-          <span style="${sub}">${esc(formatMoney(li.priceLocal, S.country, true))} cash · upkeep about ${esc(formatMoney(li.upkeepLocal, S.country))}/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
+          <span style="${sub}"><span class="figs" style="white-space:nowrap">${esc(formatMoney(li.priceLocal, S.country, true))}</span> cash · upkeep about <span class="figs" style="white-space:nowrap">${esc(formatMoney(li.upkeepLocal, S.country))}</span>/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
           <details style="margin-top:2px"><summary style="font-size:0.74rem;${sub};cursor:pointer">How this was priced</summary><div style="font-size:0.78rem;${sub};padding-top:2px">${esc(usedPriceNote(S, li))}</div></details>
           </div>
         </div>
         <div style="display:flex;gap:5px;align-items:center">
           ${li.sold ? `<span class="doc-stamp doc-stamp-bad" style="font-size:0.7rem">SOLD</span>` : `<button class="btn btn-sm btn-primary" data-action="buy-used-car" data-ref="${esc(li.ref)}" ${afford ? '' : 'disabled'}>Buy</button>
-          ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : (S.money.cash < li.priceLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(li.priceLocal - S.money.cash), S.country))} more`) : '')}`}
+          ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : (S.money.cash < li.priceLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(li.priceLocal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : '')}`}
         </div>
       </div>`;
     }).join('')}
@@ -6374,7 +6374,8 @@ function finishWord(f) { const k = String(f || 'standard'); return FINISH_WORDS[
 export function renderCarShowroomSubtabHtml(S, uiState) {
   /* v494: Egypt is the one showroom checked against the distributor lineups, so a model absent from every Egyptian lineup
      is not offered there. Rows the check could not settle stay, and no other country's list is touched. */
-  const egyListed = (c) => { const a = egyAvailabilityFor(c.brandName, c.model); return !a || a.status !== 'not_sold'; };
+  /* the lineup check was made in 2026, so it speaks for 2026 only: an earlier year is listed on the strength of a price printed in that era */
+  const egyListed = (c) => { if (S.year < EGY_CURRENT_LIST_YEAR) return true; const a = egyAvailabilityFor(c.brandName, c.model); return !a || a.status !== 'not_sold'; };
   const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year
     && (carOnShowroomFloor(c, S.year) || (S.country === 'egy' && egyPriceCurrent(S, c.id))) /* a sourced Egyptian list price replaces the row, so the window gates only the converted dollar figure */
     && (S.country !== 'egy' || (egyListed(c) && egyPriceCurrent(S, c.id))) /* c34: in Egypt a car without an Egyptian price is not listed at a converted one */
@@ -6432,16 +6433,17 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
 
       ${renderUsedCarsHtml(S)}
 
-      <div class="catalog-filter-bar">
+      ${S.country === 'egy' && eraCars.length === 0 ? '' : `<div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search car or brand" value="${esc(uiState.carQuery || '')}">
         <select class="filter-select" data-filter="carClass" aria-label="Vehicle Class">
           <option value="all" ${clsFilter === 'all' ? 'selected' : ''}>All Classes</option>
           ${['econ', 'compact', 'mid', 'suv', 'exec', 'lux', 'sport', 'hyper', 'ev', 'truck'].map(cl => `<option value="${cl}" ${clsFilter === cl ? 'selected' : ''}>${cl.toUpperCase()}</option>`).join('')}
         </select>
-      </div>
+      </div>`}
 
-      ${S.country === 'egy' && S.year >= 1997 && S.year <= 1999 && filtered.length ? `<details style="margin:4px 0 8px"><summary style="font-size:0.78rem;cursor:pointer">How this was priced</summary><p class="muted" style="font-size:0.78rem">These are Egyptian list prices from the Akhbar El Sayarat new-car price guide. The guide that survives is the 1998 one (the BMW is its 1997 model), the nearest to ${S.year}, so it is used for 1997 to 1999 only.</p></details>` : ''}
-      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `${S.country === 'egy' && !q ? `The showroom has no new-car price list for ${S.year}. The used lot above is open.` : `No ${clsFilter === 'all' ? '' : clsFilter.toUpperCase() + ' '}car is on sale in ${S.year}.`}`}</p>` : ''}
+      ${S.country === 'egy' && S.year >= 1996 && S.year <= 2000 && filtered.length ? `<details style="margin:4px 0 8px"><summary style="font-size:0.78rem;cursor:pointer">How this was priced</summary><p class="muted" style="font-size:0.78rem">These are Egyptian list prices from the Akhbar El Sayarat new-car price guide. The guide that survives is the 1998 one (the BMW is its 1997 model), the nearest to ${S.year}, so it is used for 1996 to 2000 only.</p></details>` : ''}
+      ${S.country === 'egy' && S.year > 2000 && S.year < EGY_CURRENT_LIST_YEAR && filtered.length ? `<details style="margin:4px 0 8px"><summary style="font-size:0.78rem;cursor:pointer">How this was priced</summary><p class="muted" style="font-size:0.78rem">These are Egyptian prices from a price list printed in Egypt near ${S.year}. Each car says which list year its price is from. A list is used for its own year and at most two years either side, and never across a devaluation, so a car the lists did not name is not shown.</p></details>` : ''}
+      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `${S.country === 'egy' && !q ? `The record has no Egyptian new-car price list for ${S.year}, so this showroom has no car it can price. No price is made up to fill the gap. The used lot above is open.` : `No ${clsFilter === 'all' ? '' : clsFilter.toUpperCase() + ' '}car is on sale in ${S.year}.`}`}</p>` : ''}
       ${filtered.slice(0, 26).map(car => {
         /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
            so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
@@ -6454,10 +6456,10 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
             <div class="car-row-flex">
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
-              <span>Cash: <strong class="figs">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
+              <span>Cash: <strong class="figs" style="white-space:nowrap">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: <span class="figs" style="white-space:nowrap">${esc(formatMoney(down25, S.country, true))}</span>${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
               ${(() => {
                 /* a trim removed from this country's showroom must not survive as a variant of a base that stayed */
-                const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || (!((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold') && egyPriceCurrent(S, v.id)));
+                const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || ((S.year < EGY_CURRENT_LIST_YEAR || !((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold')) && egyPriceCurrent(S, v.id)));
                 if (!vs.length) return '';
                 return `<span class="muted">Also sold as: ${vs.map(v => {
                   const vRow = S.country === 'egy' ? egyPriceForYear(v.id, S.year) : null;
@@ -6471,9 +6473,9 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
             </div>
             <div style="display:flex;gap:5px">
               <button class="btn btn-sm btn-primary" data-action="buy-showroom-car" data-id="${car.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= pLocal) ? '' : 'disabled'}>Cash</button>
-              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < pLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(pLocal - S.money.cash), S.country))} more`) : ''}
+              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < pLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(pLocal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
               <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${car.id}" data-loan="1" ${(S.player.age >= 18 && S.money.cash >= down25) ? '' : 'disabled'}>Auto Loan</button>
-              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < down25 ? lockReason('Not enough cash for the 25% down payment', `Need ${esc(formatMoney(Math.round(down25 - S.money.cash), S.country))} more`) : ''}
+              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < down25 ? lockReason('Not enough cash for the 25% down payment', `Need ${esc(formatMoney(Math.round(down25 - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
             </div>
           </div>
         `;

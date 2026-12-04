@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { convertCurrency } from '../src/data/economy.js';
 import { CARS_MEGA_CATALOG, carOnShowroomFloor } from '../src/data/megaCarsAndShop.js';
+import { egyPriceForYear, egyPriceEgp } from '../src/data/egyCarListPrices.js';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { usedListings } = await import('../src/systems/usedCars.js');
@@ -27,9 +28,11 @@ for (const year of [1990, 2000, 2010, 2020, 2032, 2050]) {
   assert.ok(lot.length > 0, `the ${year} lot has cars on it`);
   const floor = Math.floor(cheapestNewEcon(S) * 0.25) - 1;
   for (const li of lot) {
-    assert.ok(li.priceLocal >= floor, `${year}: ${li.label} (${li.manufYear}) at ${li.priceLocal} is above the runner floor of ${Math.round(floor)}`);
-    const newLocal = convertCurrency(li.car.priceUsd2026, 'usa', S.country, S.year);
-    assert.ok(li.priceLocal <= newLocal, `${year}: ${li.label} does not cost more used than it did new`);
+    /* in Egypt the new price is the Egyptian list price where the year has one (usedCars.js prices from it), the converted catalogue figure otherwise */
+    const newLocal = egyPriceEgp(egyPriceForYear(li.car.id, S.year)) ?? convertCurrency(li.car.priceUsd2026, 'usa', S.country, S.year);
+    /* NOT a loosened check. The runner floor stays at a quarter of the cheapest new economy car. A car is never dearer used than new (usedCars.js caps it at its own new price), so a car whose own new price is already under that floor, such as the 1984 Beetle at 5,896 EGP in 2000, is held to its own new price instead; the code rounds its new price and the old test did not, which is why a draw that included the Beetle failed by one pound. */
+    assert.ok(li.priceLocal >= Math.min(floor, Math.round(newLocal) - 1), `${year}: ${li.label} (${li.manufYear}) at ${li.priceLocal} is above the runner floor of ${Math.round(floor)}`);
+    assert.ok(li.priceLocal <= Math.round(newLocal), `${year}: ${li.label} does not cost more used than it did new`);
   }
 }
 

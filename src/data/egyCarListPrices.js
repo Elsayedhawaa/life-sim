@@ -10,6 +10,8 @@
    Two flags travel with the rows: trimMatched means the catalogue name names a trim and the price is that trim's; baseTrimPriced
    means the price comes from the base model's entry trim because the catalogue row is a variant name, and the row says so. */
 
+import { egyYearListRow } from './egyCarListByYear.js';
+
 export const EGY_PRICE_SOURCE = 'Egyptian distributor price list and market pages, read 2 Dec 2026';
 
 export const EGY_PRICE_ROWS = {
@@ -238,24 +240,26 @@ export const EGY_PRICE_ROWS = {
    That is the nearest published list; it is used for 1997 to 1999 and for no other year. No price here is derived or converted.
    "assembled" is only set where Les Echos, 21 Apr 1997 (https://www.lesechos.fr/1997/04/la-voiture-egyptienne-peine-a-se-frayer-un-chemin-812443)
    says so: Nasco builds the Fiats (the 128 and Shahin), and Peugeot built the 405 at AAV. */
-export const EGY_LATE_90S_FIRST_YEAR = 1997;
-export const EGY_LATE_90S_LAST_YEAR = 1999;
+export const EGY_LATE_90S_FIRST_YEAR = 1996; /* the 1998 guide prices its own year and two either side */
+export const EGY_LATE_90S_LAST_YEAR = 2000;
+/* the year the distributor rows above were read; an earlier year is priced from a list printed near it, or not at all */
+export const EGY_CURRENT_LIST_YEAR = 2026;
 const AKH = 'Akhbar El Sayarat price guide, via https://www.alamelsyarat.net/ (article 501983) and https://www.elbalad.news/4578341';
 export const EGY_LATE_90S_PRICE_ROWS = {
-  car_200: { kind: 'official', egp: 27000, trim: 'Fiat 128', assembled: true, modelYear: 1998, source: AKH },
-  car_732: { kind: 'official', egp: 37500, trim: 'Shahin', assembled: true, modelYear: 1998, source: AKH },
-  car_703: { kind: 'official', egp: 39000, trim: 'Felicia, fully equipped', assembled: false, modelYear: 1998, source: AKH },
-  car_649: { kind: 'official', egp: 74900, trim: '405 GLX, fully equipped', assembled: true, modelYear: 1998, source: AKH },
-  car_700: { kind: 'official', egp: 85000, trim: 'Vectra 1600, fully equipped', assembled: false, modelYear: 1998, source: AKH },
-  car_282: { kind: 'official', egp: 160000, trim: '316i, fully equipped', assembled: false, modelYear: 1997, source: AKH }
+  car_200: { kind: 'official', egp: 27000, trim: 'Fiat 128', assembled: true, modelYear: 1998, listYear: 1998, source: AKH },
+  car_732: { kind: 'official', egp: 37500, trim: 'Shahin', assembled: true, modelYear: 1998, listYear: 1998, source: AKH },
+  car_703: { kind: 'official', egp: 39000, trim: 'Felicia, fully equipped', assembled: false, modelYear: 1998, listYear: 1998, source: AKH },
+  car_649: { kind: 'official', egp: 74900, trim: '405 GLX, fully equipped', assembled: true, modelYear: 1998, listYear: 1998, source: AKH },
+  car_700: { kind: 'official', egp: 85000, trim: 'Vectra 1600, fully equipped', assembled: false, modelYear: 1998, listYear: 1998, source: AKH },
+  car_282: { kind: 'official', egp: 160000, trim: '316i, fully equipped', assembled: false, modelYear: 1997, listYear: 1998, source: AKH }
 };
 
 /* The Egyptian figure for a catalogue row in a given year, or null when there is none. Without a year it is today's list. */
 export function egyPriceForYear(catalogueId, year) {
   const y = Number(year);
   if (!Number.isFinite(y) || y >= 2026) return EGY_PRICE_ROWS[catalogueId] || null;
-  if (y >= EGY_LATE_90S_FIRST_YEAR && y <= EGY_LATE_90S_LAST_YEAR) return EGY_LATE_90S_PRICE_ROWS[catalogueId] || null;
-  return null;
+  if (y >= EGY_LATE_90S_FIRST_YEAR && y <= EGY_LATE_90S_LAST_YEAR) return EGY_LATE_90S_PRICE_ROWS[catalogueId] || egyYearListRow(catalogueId, y);
+  return egyYearListRow(catalogueId, y);
 }
 
 /* The Egyptian figure for a catalogue row, or null when there is none. */
@@ -272,7 +276,7 @@ export function egyPriceEgp(row) {
 /* The one short line the row carries, so a number is never shown without what it is. */
 export function egyPriceLabel(row) {
   if (!row) return 'converted price, not an Egyptian list price';
-  if (row.modelYear) return 'Egyptian list price, ' + row.trim + (row.assembled ? ', assembled in Egypt' : '');
+  if (row.modelYear) return 'Egyptian list price, ' + row.trim + (row.assembled ? ', assembled in Egypt' : '') + (row.listYear ? ', from the ' + row.listYear + ' list' : '');
   if (row.kind === 'official') return row.trimMatched ? 'Egyptian list price, priced as ' + row.trim : 'Egyptian list price';
   if (row.kind === 'estimate') return 'Egyptian market estimate, not a list price';
   return 'converted price, not an Egyptian list price';
