@@ -212,7 +212,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   /* v614 - the cause the screen line is priced against has to reach the engine, or the replay is the month it is meant to
      be compared with and every line comes back zero. */
   const varianceOff = opts.varianceOff || null;
-  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true, varianceOff, mishaps: opts.mishaps || null } : { varianceOff, mishaps: opts.mishaps || null });
+  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { worldRevenueMult: Number(opts.worldRevenueMult) || 1, demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true, varianceOff, mishaps: opts.mishaps || null } : { varianceOff, mishaps: opts.mishaps || null });
   /* v594 - THE SUPPLIER LINES GO ON THE MONTH AFTER THE MONTH EXISTS. They were written two lines above the const that
      creates it, so `pl` was in its temporal dead zone: on any save where a supplier had missed a delivery the note array
      was not empty, the line ran, and the whole month fold threw "Cannot access 'pl' before initialization". That took out
@@ -236,8 +236,13 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      revenue here, before the manager/decision folds, so the final net
      identity in step 10 still holds exactly. */
   const worldMult = Number(opts.worldRevenueMult) || 1;
+  /* v222 - A CRISIS CUTS THE PEOPLE WHO WALK THROUGH THE DOOR, NOT THE PRICE OF WHAT THEY BUY (design call). A catalogue shop's
+     takings are what its item lines sold, and those are bounded by the door's demand, so the world multiplier is applied to that
+     demand inside the engine (computeBusinessMonth, opts.worldRevenueMult) and the sold lines follow. Multiplying the takings here
+     as well would be a hidden price change that disagrees with the price on the shelf; the old multiplier was overwritten anyway
+     when takings were set to the sold lines (v558), which is why a crisis stopped costing a shop anything. */
   if (worldMult !== 1) {
-    pl.revenue = Math.round(pl.revenue * worldMult);
+    if (!catalogueBiz) pl.revenue = Math.round(pl.revenue * worldMult);
     pl.worldEventRevenueMult = worldMult;
   }
 

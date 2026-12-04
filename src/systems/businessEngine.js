@@ -1976,7 +1976,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      share of the takings it was priced against). Both are a demand multiplier on the chain's conversion, which stops
      at the top of the range a shopfront converts at; the item lines then make the takings. */
   /* The owner's 18 hours is a cut to the door as well: a catalogue shop's takings come from the chain, which reads demandMult and not revMult, so the cut was recomputed away and a part-time shop settled what a full-time one did. */
-  const demandMult = wave * variance.mult * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1);
+  const demandMult = wave * variance.mult * (Number(opts.worldRevenueMult) || 1) * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1);
   let revenue = Math.max(0, Math.round(demandBase));
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);

@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+const store = new Map(); globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const sc = await import('../src/core/schema.js'); const be = await import('../src/systems/businessEngine.js'); const bs = await import('../src/ui/businessScreens.js');
+/* PINS: what the SHOP launch card prints when the month is a loss. It prints the loss as signed figures and nothing more: the
+   headline "A month", the Profit row, and one figure per way of running it, all with a real minus sign, and the headline equals the
+   Profit row. It prints NO warning sentence (no "Loss risk", no "Thin margin"): ventureViabilityWarningHtml is company-only
+   (businessScreens.js renders it for company launches), so the old v221-manager-thin-note test, which asserted a sentence the shop
+   card never prints, is deleted and this test stands in its place. */
+const num = (t) => Number(String(t).replace(/[^\d]/g, '')) * (/^\s*[−-]/.test(t) ? -1 : 1);
+const card = (cc, id) => {
+  const S = sc.createNewLifeState({ seed: 7, country: cc, birthYear: 1990, familyTier: 'wealthy', gender: 'm' }); sc.ensureExtendedState(S);
+  S.year = 2025; S.month = 3; S.player.age = 35; S.money.cash = 1e15;
+  const html = bs.renderLaunchScreen(S, be.findVentureRow(S, id), {});
+  return { html, text: html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') };
+};
+for (const [cc, id] of [['usa', 'cafe'], ['egy', 'retail_shop']]) {
+  const { html, text } = card(cc, id);
+  const head = /A month\s+([−-][\d,]+) /.exec(text), profit = /Profit\s+([−-][\d,]+) /.exec(text);
+  assert.ok(head && profit, `${cc} ${id}: a loss month prints a signed headline and a signed Profit row: ${text.slice(0, 200)}`);
+  assert.equal(num(head[1]), num(profit[1]), `${cc} ${id}: the headline is the Profit row`);
+  const ways = [...html.matchAll(/<div class="bd-way">[\s\S]*?<\/div>/g)].map(m => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  assert.equal(ways.length, 3, `${cc} ${id}: three ways to run it`);
+  const fig = ways.map(w => (/([−-][\d,]+) [A-Z]{3}/.exec(w) || [])[1]);
+  assert.ok(fig.every(Boolean), `${cc} ${id}: each way prints a signed loss figure: ${ways.join(' | ')}`);
+  assert.equal(num(fig[0]), num(head[1]), `${cc} ${id}: full-time way is the headline`);
+  assert.ok(num(fig[2]) < num(fig[0]), `${cc} ${id}: a manager's wage makes the manager-run way lose more than full time (${fig[2]} vs ${fig[0]})`);
+  assert.ok(!/Loss risk|Thin margin/.test(text), `${cc} ${id}: the shop card prints no warning sentence, only the figures`);
+}
+console.log('Passed v222 shop launch card loss');
