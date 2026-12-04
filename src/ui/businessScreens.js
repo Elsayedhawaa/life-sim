@@ -350,8 +350,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
        roster's MANAGER 375 and a payroll of 4,441, so the pair disagreed on the same person. The roster row wins wherever
        there is one; the stored figure is what a month without a roster row charged. */
     /* The manager is either a roster row or the manager record the Team tab prints; whichever exists, it is the one wage. */
-    const mgrWage = mgr ? Math.round(Number(mgr.wageLocal) || 0)
-      : (biz.manager && (Number(biz.manager.wage) || Number(biz.manager.wageLocal)) ? Math.round(Number(biz.manager.wage) || Number(biz.manager.wageLocal) || 0) : null);
+    const mgrWage = managerWageNow(biz);
     const m = mgrWage != null ? mgrWage : (settled ? Math.round(Number(pl.manager) || 0) : 0);
     const payrollPlan = rosterSum + Math.round(benefitsCost(biz) || 0) + (mgr ? Math.round(Number(mgr.wageLocal) || 0) : 0);
     const took = Math.round(Number(pl && pl.revenue) || 0);
@@ -650,6 +649,18 @@ function rosterManager(biz) {
     || null;
 }
 
+/* THE MANAGER'S WAGE, ONE SOURCE. What he is paid now is the roster row's own wage; where nobody holds the manager role on
+   the roster it is the stored manager record. The month's own charge (pl.manager) is a different fact, what that month
+   took, and it is printed as the month's. Overview read one and the Money tab the other, so the same manager stood at 940
+   on one screen and 1,737 on the next, with the payroll totals 1,238 apart. */
+function managerWageNow(biz) {
+  const row = rosterManager(biz);
+  if (row) return Math.max(0, Math.round(Number(row.wageLocal) || 0));
+  const rec = biz && biz.manager;
+  if (rec && (Number(rec.wage) || Number(rec.wageLocal))) return Math.max(0, Math.round(Number(rec.wage) || Number(rec.wageLocal) || 0));
+  return null;
+}
+
 /* ---- team */
 function teamHtml(S, biz, pl) {
   const country = biz.country || S.country;
@@ -669,8 +680,8 @@ function teamHtml(S, biz, pl) {
   /* v590 - THE MANAGER IS PAID WHETHER OR NOT HE IS ON THE ROSTER. Amina Mansour is biz.manager, not a staff row, so this
      line printed 0 while the settled month charged his 375: the payroll tile said 4,066 over a payroll that was 4,441. The
      fallback is his contracted wage, the same figure the month charges. */
-  const payManager = settledPay ? Math.round(Number(pl.manager) || 0)
-    : (mgrRow0 ? Math.round(Number(mgrRow0.wageLocal) || 0) : (biz.manager ? Math.round(Number(biz.manager.wage) || 0) : 0));
+  const mgrNow = managerWageNow(biz);
+  const payManager = settledPay ? Math.round(Number(pl.manager) || 0) : (mgrNow || 0);
   const wages = payWages + payBenefits + payManager;
   const avgSkill = staff.length ? Math.round(staff.reduce((n, e) => n + (Number(e.skill) || 0), 0) / staff.length) : 0;
   const roles = staffRolesForType(biz) || [];
@@ -744,19 +755,19 @@ function teamHtml(S, biz, pl) {
   /* v589 — THE TILE AND THE LINE ARE ONE FIGURE. The header printed the roster's manager wage (375) while the payroll block
      under it printed the month's manager charge (0), so one screen carried two manager figures. Both now read payManager:
      the settled charge when there is a month, the roster wage before the first month settles. */
-  const mgrWage = payManager;
+  const mgrWage = mgrNow != null ? mgrNow : payManager;
   const selected = S.career?.businesses?.length ? null : null;
   return `
     <div class="bd-tiles">
       ${tile('People', num(staff.length))}
-      ${tile('Payroll a month', money(S, wages, country))}
+      ${tile(settledPay ? 'Payroll, last month' : 'Payroll a month', money(S, wages, country))}
       ${tile('Manager', mgrWage === null ? '—' : money(S, mgrWage, country))}
       ${tile('Skill', num(avgSkill))}
     </div>
     ${sectionHead('On the payroll')}
     ${staff.length ? `${row('Wages to the roster', money(S, payWages, country))}
     ${row('Benefits on the wages', money(S, payBenefits, country))}
-    ${row('Manager', money(S, payManager, country))}
+    ${row('Manager', money(S, payManager, country), '', settledPay && payManager !== mgrWage ? `what ${monthName(pl.year, pl.month)} charged; he is on ${money(S, mgrWage, country)} now` : '')}
     ${row('Payroll a month', money(S, wages, country), 'total')}` : ''}
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
     ${postsHtml}
@@ -954,7 +965,13 @@ function leaseCardHtml(S, biz, pl) {
   /* the unit a shop his size takes is the smallest of HIS OWN trade's units: the list prices his trade's family first, and
      sorting by area alone picked the storage unit beside it */
   const unit = units[0];
-  const rent = Math.round(Number(unit.monthlyRentLocal) || 0);
+  /* THE UNIT HE ALREADY HOLDS IS PRICED AT THE RENT HE PAYS. The list re-prices every unit at today's market, so the card
+     for the small shop printed 2,110 while the Places tab printed the 3,195 his lease charges: one unit, two rents. A unit
+     this business occupies reads its own stored rent. */
+  const held = String(biz.premises?.unitId || '');
+  const rentOf = u => (held && String(u.unitId || '') === held && Number(biz.premises?.monthlyRentLocal) > 0)
+    ? Math.round(Number(biz.premises.monthlyRentLocal) || 0) : Math.round(Number(u.monthlyRentLocal) || 0);
+  const rent = rentOf(unit);
   /* v579 - THE PAYROLL IS THE ONE THE MONTH CHARGED. The desk read pl.staffWages, a field the settlement never writes, so it
      always fell back to the roster's contract wages and printed a payroll the month does not pay: his shop's staff are
      charged 2,681 on the formula while their contracts read 8,131. It reads the month's own wages and manager now. */
@@ -1035,7 +1052,7 @@ function leaseCardHtml(S, biz, pl) {
   const sizes = units.filter(u => u.family === unit.family);
   const sizeRows = sizes.length > 1 ? `${sectionHead('Pick a size')}
     <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly and the street moves it.</div>
-    ${sizes.map(u => `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, u.monthlyRentLocal, country)} a month</small></span><button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button></div>`).join('')}` : '';
+    ${sizes.map(u => `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, rentOf(u), country)} a month</small></span><button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button></div>`).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the rent, so the ${esc(unit.label)} costs ${money(S, rent, country)} on an average ${esc(city)} street.</div>
     ${line}
@@ -1460,7 +1477,7 @@ export function renderBranchScreen(S, parent, branch, area = 'overview') {
     <div class="bd-head">
       ${backTo}
       <h2>${esc(branch.name)}</h2>
-      <p class="bd-meta">${esc([branch.city || '', branch.premises?.label || '', 'Branch'].filter(Boolean).join(' · '))}</p>
+      <p class="bd-meta">${esc([branch.city || '', branchKindWord(branch), 'Branch'].filter(Boolean).join(' · '))}</p>
     </div>
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `Last month, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
     ${blockedRoleParts(branch).length ? `<button class="bd-alert" data-action="biz-tab" data-area="team">${esc(capFirst(blockedRoleParts(branch).join(', and ')))}</button>` : ''}
@@ -1579,6 +1596,13 @@ function businessKindLabel(bp) {
   if (id.startsWith('enterprise_')) return 'Company';
   if (id === 'tech_founder') return 'Software studio';
   return 'Small business';
+}
+
+/* A BRANCH IS ITS BRANCH KIND, NOT THE SIZE OF THE UNIT IT RENTS. The header printed the premises label, so the roastery's
+   Alexandria branch read SMALL SHOP: the size of the shop it rents, not the thing it is. */
+function branchKindWord(biz) {
+  const words = { shop: 'Second shop', kiosk: 'Kiosk', franchise_outlet: 'Franchise outlet', warehouse: 'Warehouse' };
+  return words[String(biz?.branchType || '')] || 'Branch';
 }
 
 /* ---------------------------------------------------------------- 5. the month a launch opens at */
