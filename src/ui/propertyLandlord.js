@@ -43,7 +43,11 @@ function marketHistorySvg(S, history) {
     </svg>`;
 }
 
-function renderMarketCardHtml(S) {
+/* THE RENT CYCLE, SAID AS RENTS. This record is a calendar cycle that moves rents; it has never moved a home's value, which follows
+   its country's house-price history. The panel used to print "Prices x0.88" and "Prices and rents are falling" beside homes whose
+   values had just risen. It now says only what it controls. */
+const RENT_CYCLE_LINE = { rising: 'Rents are climbing. Landlords earn more, tenants pay more.', stable: 'Rents are holding steady.', falling: 'Rents are falling. Tenants pay less, landlords earn less.' };
+export function renderMarketCardHtml(S) {
   const countries = [...new Set((S.housing?.properties || []).map(p => p.country).filter(Boolean))];
   if (!countries.length) return '';
   const cards = countries.map(cid => {
@@ -52,20 +56,20 @@ function renderMarketCardHtml(S) {
     const stateWord = market.state === 'rising' ? 'Rising' : market.state === 'falling' ? 'Falling' : 'Stable';
     return `
       <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
-        <strong>${esc(getCountry(cid).name)} property market: ${esc(stateWord)}</strong>
-        <span class="muted">, ${esc(market.line || '')} Rent index ×${market.rentIndex} · Prices ×${market.priceIndex}${market.shockLabel ? ` · ${esc(market.shockLabel)}` : ''}</span>
+        <strong>${esc(getCountry(cid).name)} rental market: ${esc(stateWord)}</strong>
+        <span class="muted">, ${esc(RENT_CYCLE_LINE[market.state] || RENT_CYCLE_LINE.stable)} Rent index ×${market.rentIndex}${market.shockLabel ? ` · ${esc(market.shockLabel)}` : ''}</span>
         ${hist.length >= 2 ? `
           <div data-chart="property-market" data-country="${esc(cid)}" data-state="${esc(market.state)}" data-points="${hist.length}" style="margin-top:8px">
             ${marketHistorySvg(S, hist)}
-            <div class="muted" style="font-size:0.82rem;margin-top:6px">${hist.length} months of prices recorded in this market.</div>
+            <div class="muted" style="font-size:0.82rem;margin-top:6px">${hist.length} months of rents recorded in this market.</div>
           </div>` : `<p class="muted" style="margin:6px 0 0">The market history starts recording now. Come back after a few months and the chart will draw itself from the real record.</p>`}
       </div>`;
   }).join('');
   return `
     <div class="card">
       <div class="section-head">
-        <h3>Property Market</h3>
-        <span class="muted">Rising, stable or falling, by country, by era</span>
+        <h3>Rental Market</h3>
+        <span class="muted">Rising, stable or falling rents, by country, by era</span>
       </div>
       ${cards}
     </div>`;
