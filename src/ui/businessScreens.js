@@ -28,7 +28,7 @@ import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
 import { renderSiteTabHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
-import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET } from '../systems/companyDemandChain.js';
+import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET, openingRampShare, OPENING_RAMP } from '../systems/companyDemandChain.js';
 import { getCountry } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
@@ -511,6 +511,30 @@ function moneyHtml(S, biz, net, pl, hasPL) {
   const blockedNote = blockedRoleParts(pl).length
     ? `<div class="bd-note warn">${capFirst(blockedRoleParts(pl).join(', and '))}.</div>`
     : '';
+  /* WHY THE MONTH IS AS SMALL AS IT IS, IN ONE LINE. A shop's takings are the lesser of what the door brings and what the
+     team can hand over, and the month already says which of the two stopped it (chain.limit). The statement used to print
+     the takings with no word on either, so a first month far under the launch card's plan read as the shop being broken.
+     The line is the month's own two figures and the one that set them; nothing is estimated and no model is explained.
+     Where the opening ramp really moved the month (rampShare under 1) the line says that too, because it is the reason a
+     first month is short of a settled one. */
+  const chainNote = (() => {
+    const c = pl && pl.chain ? pl.chain : null;
+    if (!c) return '';
+    const wanted = Math.round(Number(c.wantedUnits) || 0);
+    const could = Math.round(Number(c.serviceUnits) || 0);
+    const limit = String(c.limit || '');
+    if (wanted <= 0) return '';
+    const who = (limit === 'service' || limit === 'staff') ? 'the rota set the takings'
+      : limit === 'stock' ? 'the shelf ran out before the door did'
+      : limit === 'people' ? 'the street set the takings'
+      : '';
+    if (!who) return '';
+    const rampShare = Number(c.rampShare);
+    const ramp = rampShare > 0 && rampShare < 1
+      ? ` The street does not know it yet: the door is at ${Math.round(rampShare * 100)}% of the trade it settles at, and a shop finds its regulars over ${OPENING_RAMP.monthsToFull} months.`
+      : '';
+    return `<div class="bd-note">The door brought buyers for ${num(wanted)} items this month and the team could hand over ${num(could)}: ${who}.${ramp}</div>`;
+  })();
   const lines = blockedNote + (legacy
     ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
     : '') + businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
@@ -525,6 +549,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       ${tile('Kept', signed(S, keep, country), keep < 0 ? 'neg' : 'pos')}
     </div>
     ${sectionHead('Last month')}
+    ${chainNote}
     ${row('Takings', money(S, net.revenue, country), 'strong')}
     ${lines}
     ${row('Profit', signed(S, profit, country), 'total')}
