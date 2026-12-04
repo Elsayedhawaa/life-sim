@@ -83,9 +83,18 @@ function careerSnapshotSceneStale(S,scene){
   if(scene?.careerWarningSnapshot)return !restoreCareerWarningScene(S,scene);
   return false;
 }
+/* v651 - A BUSINESS FATE CARD WITH EVERY CHOICE LOCKED IS STALE, NOT A QUESTION. durableFateScene gates each choice on the
+   business, the person and the money still being what they were when the card was written; when that stops being true all
+   the choices lock together, the card prints "Not available right now" on each, and Next Month stays blocked with no way
+   through (audit, his save, May to July 1998). The card describes a situation that no longer holds, so it is dropped like
+   any other outdated card, and the journal says so. One owner: the same sweep every other stale card goes through. */
+export function fateCardHasNoWayForward(S,scene){
+  if(!scene?.businessFateSnapshot||!Array.isArray(scene.choices)||!scene.choices.length)return false;
+  return scene.choices.every(c=>!(c&&!c.exit&&!c.dismiss&&(typeof c.available!=='function'||c.available(S))));
+}
 function discardOutdatedRandomScenes(S) {
-  S.sceneQueue = (S.sceneQueue || []).filter(scene => !careerSnapshotSceneStale(S,scene)&&!scene.familyBufferId&&isRandomLifeSceneCurrent(scene, S)&&courtshipSceneCurrent(S,scene)&&spouseConversationCurrent(S,scene));
-  if (S.activeScene && (careerSnapshotSceneStale(S,S.activeScene)||S.activeScene.familyBufferId||!isRandomLifeSceneCurrent(S.activeScene, S)||!courtshipSceneCurrent(S,S.activeScene)||!spouseConversationCurrent(S,S.activeScene))) {
+  S.sceneQueue = (S.sceneQueue || []).filter(scene => !careerSnapshotSceneStale(S,scene)&&!fateCardHasNoWayForward(S,scene)&&!scene.familyBufferId&&isRandomLifeSceneCurrent(scene, S)&&courtshipSceneCurrent(S,scene)&&spouseConversationCurrent(S,scene));
+  if (S.activeScene && (careerSnapshotSceneStale(S,S.activeScene)||fateCardHasNoWayForward(S,S.activeScene)||S.activeScene.familyBufferId||!isRandomLifeSceneCurrent(S.activeScene, S)||!courtshipSceneCurrent(S,S.activeScene)||!spouseConversationCurrent(S,S.activeScene))) {
     S.activeScene = null;
     recordJournal(S, 'Circumstances changed before that decision could be made. The old situation no longer applies.', 'life');
   }
