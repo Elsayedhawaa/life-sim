@@ -111,7 +111,15 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
     if (before.cash) fxLines.push(`Lira redenomination: cash ${formatMoney(before.cash, 'tur')} (old lira) is ${formatMoney(conv(before.cash), 'tur')} in new lira. The value is unchanged`);
     if (before.savings) fxLines.push(`Lira redenomination: savings ${formatMoney(before.savings, 'tur')} (old lira) is ${formatMoney(conv(before.savings), 'tur')} in new lira. The value is unchanged`);
   }
-  const moves = new Map();
+  /* v701 - A STATEMENT'S TOTAL IS THE SUM OF ITS OWN LINES. The cash total
+     was the real cash change while the lines under it mixed cash and savings
+     entries: a month with savings interest printed Salary +1,530, living
+     costs -1,068, housing -350, interest +4.37 (adds to +116.37) beside
+     "Cash change +112". The two accounts are printed apart now, each with its
+     own total, and any movement the ledger does not name gets a line of its
+     own, so a printed column always adds up to the printed total. */
+  const cashMoves = new Map();
+  const savingsMoves = new Map();
   let wentWithout = 0;
   for (const e of newEntriesSince(S.ledger, before.ledgerTopId)) {
     if (e.account !== 'cash' && e.account !== 'savings') continue;
@@ -119,11 +127,23 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
     if (e.category === 'fx') continue; /* pure currency conversion is not spending or income */
     const key = (e.label || 'Payment').replace(e.category === 'monthly_settlement' ? / \(\d{1,2}\/\d{4}\)$/ : /$^/, '');
     const k2 = entryCurrencyIsCurrent(S, e) ? key : `${key} (paid in ${e.currency}, shown in ${getCountry(S.country).currency})`;
-    moves.set(k2, Math.round(((moves.get(k2) || 0) + entryDelta(S, e)) * 100) / 100);
+    const target = e.account === 'cash' ? cashMoves : savingsMoves;
+    target.set(k2, Math.round(((target.get(k2) || 0) + entryDelta(S, e)) * 100) / 100);
   }
-  const moneyLines = [...moves.entries()]
+  const toLines = (m) => [...m.entries()]
     .map(([label, delta]) => ({ label, delta }))
+    .filter(l => l.delta !== 0)
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const cashLines = toLines(cashMoves);
+  const savingsLines = toLines(savingsMoves);
+  /* The residue, if the balance moved for a reason no ledger line names: a
+     named line, never a quiet difference inside the total. */
+  const round2 = v => Math.round(v * 100) / 100;
+  const cashResidue = round2(cashDelta - cashLines.reduce((a, l) => a + l.delta, 0));
+  if (cashResidue !== 0) cashLines.push({ label: 'Other cash movements', delta: cashResidue });
+  const savingsResidue = round2(savingsDelta - savingsLines.reduce((a, l) => a + l.delta, 0));
+  if (savingsResidue !== 0) savingsLines.push({ label: 'Other savings movements', delta: savingsResidue });
+  const moneyLines = cashLines;
 
   /* Vitals: only what actually moved. */
   const vitalDeltas = [];
@@ -168,6 +188,7 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
     cashBalance: after.cash,
     savingsDelta,
     moneyLines,
+    savingsLines,
     fxLines,
     vitalDeltas,
     skillDeltas,
@@ -180,8 +201,12 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
   };
 }
 
+/* v704 - exact everywhere or nowhere. The money column used to compact a
+   total to "+13.6M EGP" while the lines under it were printed to the pound,
+   so a player could not add the column up. Every figure on this card is now
+   exact, and the totals equal the sum of their printed lines. */
 function signedMoney(delta, country) {
-  const abs = formatMoney(Math.abs(delta), country, true);
+  const abs = formatMoney(Math.abs(delta), country);
   return `${delta > 0 ? '+' : '−'}${abs}`;
 }
 
@@ -217,19 +242,23 @@ export function renderTurnResultCardHtml(S, uiState) {
   const briefs = r.storyLines.slice(1);
 
   const marketsInner = [];
-  if (r.cashDelta !== 0 || r.moneyLines.length > 0 || (r.fxLines || []).length) {
-    const netCls = r.cashDelta > 0 ? 'text-good' : r.cashDelta < 0 ? 'text-bad' : '';
-    const netTxt = r.cashDelta === 0 ? '±0' : signedMoney(r.cashDelta, rc);
-    const shown = r.moneyLines.slice(0, 6);
-    const more = r.moneyLines.length - shown.length;
-    marketsInner.push(`
-      ${(r.fxLines || []).length ? `<div class="muted">Currency: conversion, not a cost</div><ul class="trc-lines">${r.fxLines.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
-      ${r.cashDelta !== 0 || r.moneyLines.length || !(r.fxLines || []).length ? `<div class="muted">Cash change</div>
-      <div class="trc-net mono ${netCls}">${esc(netTxt)}</div>` : ''}
-      ${shown.length ? `<ul class="trc-lines">
-        ${shown.map(l => `<li><span>${esc(l.label)}</span><span class="mono ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, rc))}</span></li>`).join('')}
-        ${more > 0 ? `<li class="muted">and ${more} more movement${more === 1 ? '' : 's'}</li>` : ''}
-      </ul>` : ''}`);
+  /* Each account prints its own total and every line under it: the column
+     adds up to the number above it, with no "and N more movements" cutting
+     the sum short. */
+  const accountBlock = (label, total, lines) => {
+    const cls = total > 0 ? 'text-good' : total < 0 ? 'text-bad' : '';
+    const txt = total === 0 ? '±0' : signedMoney(total, rc);
+    return `<div class="muted">${esc(label)}</div>
+      <div class="trc-net mono ${cls}">${esc(txt)}</div>
+      ${lines.length ? `<ul class="trc-lines">
+        ${lines.map(l => `<li><span>${esc(l.label)}</span><span class="mono ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, rc))}</span></li>`).join('')}
+      </ul>` : ''}`;
+  };
+  const savingsLines = Array.isArray(r.savingsLines) ? r.savingsLines : [];
+  if (r.cashDelta !== 0 || r.moneyLines.length > 0 || savingsLines.length || (r.fxLines || []).length) {
+    if ((r.fxLines || []).length) marketsInner.push(`<div class="muted">Currency: conversion, not a cost</div><ul class="trc-lines">${r.fxLines.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>`);
+    if (r.cashDelta !== 0 || r.moneyLines.length || !savingsLines.length) marketsInner.push(accountBlock('Cash change', r.cashDelta, r.moneyLines));
+    if (r.savingsDelta !== 0 || savingsLines.length) marketsInner.push(accountBlock('Savings change', r.savingsDelta, savingsLines));
   }
   if (isInJail(S)) {
     /* A silent zero is a lie by omission: say why no pay came in. (Deploy 17.) */

@@ -405,9 +405,9 @@ export function renderSocialConstellationSvg(S, opts = {}) {
   const cx = 180, cy = 176;
   const RX = 1.42, RY = 0.60;          /* orbit ellipse shape on the 360px canvas */
   const rings = [
-    { r: 42, label: 'SANCTUM' },
-    { r: 76, label: 'BLOODLINE' },
-    { r: 108, label: 'WASTA & WORLD' }
+    { r: 42, label: 'YOUR HOUSEHOLD' },
+    { r: 76, label: 'YOUR FAMILY' },
+    { r: 108, label: 'FRIENDS & WORK' }
   ];
 
   const innerIds = [...(S.relations.spouseIds || []), ...(S.relations.partnerId ? [S.relations.partnerId] : []), ...(S.relations.childIds || [])];

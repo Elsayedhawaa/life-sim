@@ -19,6 +19,7 @@
    general knowledge of an Egyptian city childhood from the nineties to the 2000s
    and carry no prices or dates the game does not hold.
    ========================================================================== */
+import { totalMonthlyIncomeLocal } from './personIncome.js';
 import { getSchoolsFor } from '../data/institutions.js';
 import { formatMoney } from '../data/countries.js';
 import { recordJournal, queueScene, ensureExtendedState } from '../core/schema.js';
@@ -73,7 +74,7 @@ function schoolOptions(S) {
   });
   /* A school year is a cost every year until eighteen, so a family must have the money in hand AND be able to carry it: a paid school may not
      take more than a quarter of what the two parents earn in a year. (Game balance, not a statistic.) */
-  const income = educationFamilyPayers(S).reduce((n, p) => n + Math.max(0, Number(p.career?.monthlyIncomeLocal) || 0) * 12, 0);
+  const income = educationFamilyPayers(S).reduce((n, p) => n + totalMonthlyIncomeLocal(p) * 12, 0);
   /* The data holds secondary schools under names that would be odd for a five year old; use them only when nothing else is left. */
   const primaryish = pool.filter(s => !/secondary/i.test(String(s.name)));
   const names = primaryish.filter(s => s.tier === 'state').length ? primaryish : pool;

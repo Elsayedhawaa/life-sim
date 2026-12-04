@@ -8,6 +8,7 @@ import{estateChargePlan,remapInheritedCompany}from './companyEstate.js';
 
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
+import { estateSettlement } from './estateShares.js';
 import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
@@ -348,6 +349,9 @@ export function buildLegacySummary(S) {
     citizenships: S.legal.citizenships.map(c => getCountry(c).name),
     netWorthFormatted: formatMoney(netWorth, S.country),
     netWorthRaw: netWorth,
+    /* v705 - the last page prints the estate the will system divides: the
+       shares, the charity taken off the top, and a column that adds up. */
+    estate: estateSettlement(S, 'player', { pool: netWorth }),
     completedGoals,
     totalGoals: S.goals.length,
     livingChildren: livingKids,
@@ -377,18 +381,18 @@ export function continueAsChild(S, childId) {
   let distributable=estate.cashPool;
   S.estateSettlement={year:S.year,country:S.country,gross:estate.gross,charity:estate.charity,tax:estate.tax,companies:estate.named.map(x=>({id:x.biz.id,name:x.biz.name,heirId:x.heir.id,heirName:x.heir.fullName||x.heir.firstName,equity:x.biz.equityOwned??100,value:x.value,charge:x.charge}))};
 
-  /* Spouse statutory / Fara'id 1/8th share if surviving spouse exists */
-  const hasSurvivingSpouse = (S.relations.spouseIds || []).some(id => S.people[id]?.alive);
-  const kidsPool = Math.round(distributable * (hasSurvivingSpouse ? 0.875 : 1.0));
-
+  /* The shares come from the one owner of the fara'id rule, the same
+     settlement the will screen and the death card print, so the hand-over
+     cannot drift from what the player was shown. The estate charge plan has
+     already taken the charity bequest and tax out, hence chargesApplied. */
   let perChildCashShare = 0;
   const useFaraid = S.player.religion === 'muslim' && ['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country);
   if (useFaraid && livingKids.length > 0) {
-    const totalUnits = livingKids.reduce((sum, k) => sum + (k.gender === 'm' ? 2 : 1), 0);
-    const myUnits = child.gender === 'm' ? 2 : 1;
-    perChildCashShare = Math.round((kidsPool * myUnits) / Math.max(1, totalUnits));
+    const settlement = estateSettlement(S, 'player', { pool: distributable, chargesApplied: true });
+    const mine = settlement.ok ? settlement.lines.find(l => l.id === childId) : null;
+    perChildCashShare = mine ? mine.amount : Math.round(distributable / Math.max(1, livingKids.length));
   } else {
-    perChildCashShare = Math.round(kidsPool / Math.max(1, livingKids.length));
+    perChildCashShare = Math.round(distributable / Math.max(1, livingKids.length));
   }
   const netWorth = grossEstate;
   const childCashInDest = Math.round(convertCurrency(perChildCashShare, S.country, child.residenceCountry, S.year));

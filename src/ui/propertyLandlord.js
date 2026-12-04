@@ -7,6 +7,7 @@
    ========================================================================== */
 
 import { getCountry, formatMoney } from '../data/countries.js';
+import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
   landlordSummary, marketStateFor, voidMonthCostLocal, homeSaleQuote
@@ -70,6 +71,15 @@ function renderMarketCardHtml(S) {
     </div>`;
 }
 
+/* The tenant's pay, read from the person: the board's pay for the job, in his own currency, with the player's currency beside it when they differ. */
+export function tenantPayText(S, prop, person, t) {
+  const native = Number(person?.career?.monthlyIncomeLocal);
+  const cid = prop.country || person?.residenceCountry || S.country;
+  if (!(native >= 0) || !person) return formatMoney(t.monthlyIncomeLocal, S.country);
+  if (cid === S.country) return formatMoney(native, cid);
+  return `${formatMoney(native, cid)} (${formatMoney(Math.round(convertCurrency(native, cid, S.country, S.year)), S.country)})`;
+}
+
 function renderTenantCardHtml(S, prop) {
   const sum = landlordSummary(S, prop);
   const t = sum.tenant;
@@ -83,9 +93,9 @@ function renderTenantCardHtml(S, prop) {
     const relWord = t.relationship >= 75 ? 'a good relationship' : t.relationship >= 50 ? 'an okay relationship' : t.relationship >= 30 ? 'a strained relationship' : 'a bad relationship';
     tenantLine = `
       <div style="margin:6px 0">
-        <strong>Tenant: ${esc(t.name)}</strong>, ${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="mono">${esc(formatMoney(t.monthlyIncomeLocal, S.country))}/mo</strong> · Reliability ${t.reliability}/100 · ${esc(relWord)} (${t.relationship}/100)
+        <strong>Tenant: ${esc(t.name)}</strong>, ${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="mono">${esc(tenantPayText(S, prop, person, t))}/mo</strong> · Reliability ${t.reliability}/100 · ${esc(relWord)} (${t.relationship}/100)
         <br><span class="muted">There ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · Owes <strong class="mono">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${t.jobLost ? ' · <strong class="text-bad">Out of work</strong>' : ''}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
-        ${person ? `<br><span class="muted">A real person in your world. Find them under People.</span>` : ''}
+        ${person ? `<br><span class="muted">Listed under People, Your tenants.</span>` : ''}
       </div>`;
   } else {
     tenantLine = `

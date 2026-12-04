@@ -48,6 +48,7 @@ import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExte
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
+import { TITLE_TO_BOARD, boardWageFor, boardWageForRung } from './personIncome.js';
 import {
   evictionLawFor, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
 } from '../data/propertyLandlordData.js';
@@ -225,19 +226,29 @@ export function findTenant(S, prop, opts = {}) {
   const countryId = prop.country || S.country;
   const employers = tenantEmployersFor(countryId);
   if (!employers.length) return { ok: false, msg: `No employers on record in ${getCountry(countryId).name} to find a tenant from.` };
-  /* The job title picks the sector, and the employer comes from that sector, so a tenant is never "a teacher at Decathlon". */
-  const jobTitle = TENANT_JOB_TITLES[Math.floor(rand(S) * TENANT_JOB_TITLES.length)];
-  const sectorList = tenantEmployersFor(countryId, TENANT_TITLE_SECTOR[jobTitle]);
+  /* THE TENANT'S PAY IS THE CAREER BOARD'S PAY FOR HIS JOB. The old rule set a tenant's income to at least 1.6 times the rent he was
+     found for, so a nurse renting a villa "earned" 112,069 a month against the board's 384 for a Staff Nurse. Now the tenant is
+     drawn from the jobs whose board pay can carry the rent (rent no more than 45% of the household's pay; a second earner counts
+     for 0.7 of a wage, GAME DESIGN, mine). If no local job can, nobody takes the place at that rent, and the empty flat says so. */
+  const rentNative = effectiveMonthlyRentNative(S, prop);
+  const cand = [];
+  for (const title of TENANT_JOB_TITLES) for (const lvl of [0, 1, 2]) {
+    const a = TITLE_TO_BOARD[title.toLowerCase()];
+    if (!a) continue;
+    const wage = boardWageForRung(countryId, S.year, a[0], Math.min(a[1] + lvl, 4));
+    if (wage > 0 && rentNative <= wage * 1.7 * 0.45) cand.push({ title, lvl, wage });
+  }
+  if (!cand.length) {
+    L.noTenantAtRent = { year: S.year, month: S.month, rentNative: Math.round(rentNative) };
+    return { ok: false, msg: `Nobody local can pay ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month for ${prop.name}: the rent is more than 45% of what a two-income household on the local job board earns.` };
+  }
+  const pickC = cand[Math.floor(rand(S) * cand.length)];
+  const jobTitle = pickC.title; /* the human title; the board line behind it is TITLE_TO_BOARD */
+  const sectorTitle = pickC.title;
+  const sectorList = tenantEmployersFor(countryId, TENANT_TITLE_SECTOR[sectorTitle]);
   const pool = sectorList.length ? sectorList : employers;
   const employer = pool[Math.floor(rand(S) * pool.length)];
-  const cObj = getCountry(countryId);
-  const midNative = eraSalary((cObj.annualSalaryTiers2026.mid || 60000) / 12, countryId, S.year);
-  const rentNative = effectiveMonthlyRentNative(S, prop);
-  /* A tenant must be able to afford the rent: at least 1.6× the rent. */
-  const incomeNative = Math.max(
-    Math.round(midNative * (0.7 + rand(S) * 0.6)),
-    Math.round(rentNative * 1.6)
-  );
+  const incomeNative = pickC.wage;
   const incomeLocal = Math.round(convertCurrency(incomeNative, countryId, S.country, S.year));
   const reliability = randInt(S, 35, 95);
   const person = createPerson(S, {
@@ -249,12 +260,13 @@ export function findTenant(S, prop, opts = {}) {
     age: randInt(S, 24, 55),
     jobTitle,
     employer,
-    monthlyIncomeLocal: incomeLocal,
+    monthlyIncomeLocal: incomeNative,
     affection: randInt(S, 55, 80),
     respect: randInt(S, 55, 80),
     trust: randInt(S, 55, 80)
   });
   person.traits.reliability = reliability;
+  person.career.wageModel = 1;
   if (!S.people) S.people = {};
   S.people[person.id] = person;
 
@@ -400,12 +412,7 @@ export function tickLandlordMonth(S, prop) {
     if (rand(S) < 0.35) {
       const employers = tenantEmployersFor(prop.country || S.country);
       const newEmployer = employers.length ? employers[Math.floor(rand(S) * employers.length)] : t.employer;
-      const cObj = getCountry(prop.country || S.country);
-      const midNative = eraSalary((cObj.annualSalaryTiers2026.mid || 60000) / 12, prop.country || S.country, S.year);
-      const incomeNative = Math.max(
-        Math.round(midNative * (0.8 + rand(S) * 0.3)),
-        Math.round(effectiveMonthlyRentNative(S, prop) * 1.6)
-      );
+      const incomeNative = Math.round(boardWageFor(prop.country || S.country, S.year, t.jobTitle) || (S.people?.[t.personId]?.career?.previousIncomeNative) || 0);
       t.jobLost = false;
       t.graceMonthsLeft = 0;
       t.employer = newEmployer;
@@ -413,7 +420,7 @@ export function tickLandlordMonth(S, prop) {
       const person = S.people?.[t.personId];
       if (person) {
         person.career.employer = newEmployer;
-        person.career.monthlyIncomeLocal = t.monthlyIncomeLocal;
+        person.career.monthlyIncomeLocal = incomeNative;
       }
       t.relationship = clamp(t.relationship + 8);
       recordJournal(S, `${t.name} found a new job at ${newEmployer} and is paying the rent on ${prop.name} in full again. Giving them time paid off.`, 'money');
@@ -524,29 +531,88 @@ export function landlordRentForMonth(S, prop) {
       t.arrearsNoted = true;
       recordJournal(S, `${t.name} now owes ${formatMoney(t.arrearsLocal, S.country)} in unpaid rent on ${prop.name}.`, 'money');
     }
+    offerArrearsDecision(S, prop, t, rentLocal);
     return result;
   }
-  /* A reliable tenant pays on time; an unreliable one is late. */
-  const lateChance = ((100 - t.reliability) / 100) * 0.6;
+  /* A reliable tenant pays on time; an unreliable one is late. A tenant whose pay cannot carry the rent is late more often
+     the further the rent is above what a two-income household on his job earns (GAME DESIGN, mine). */
+  let lateChance = ((100 - t.reliability) / 100) * 0.6;
+  { const pay = Number(S.people?.[t.personId]?.career?.monthlyIncomeLocal) || 0;
+    const stretch = pay > 0 ? effectiveMonthlyRentNative(S, prop) / (pay * 1.7) : 0;
+    if (stretch > 0.45) lateChance = Math.max(lateChance, Math.min(0.95, 0.1 + (stretch - 0.45) * 1.2));
+    if (t.paymentPlan) lateChance *= 0.5; }
   if (rand(S) < lateChance) {
     t.lateMonths += 1;
     t.arrearsLocal = Math.round((t.arrearsLocal || 0) + rentLocal);
     t.relationship = clamp(t.relationship - 4);
-    recordJournal(S, `${t.name} is late with the rent on ${prop.name} this month, ${formatMoney(t.arrearsLocal, S.country)} now owed.`, 'money');
+    /* One line when the lateness starts and one when it hardens; the decision scene carries the rest. */
+    if (t.lateMonths === 1 || t.lateMonths % 6 === 0) recordJournal(S, `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`, 'money');
+    offerArrearsDecision(S, prop, t, rentLocal);
     return result;
   }
+  offerArrearsDecision(S, prop, t, rentLocal);
   let paid = rentLocal;
-  if ((t.arrearsLocal || 0) > 0 && t.reliability > 70) {
+  if ((t.arrearsLocal || 0) > 0 && (t.reliability > 70 || t.paymentPlan)) {
     const catchUp = Math.min(t.arrearsLocal, Math.round(rentLocal * 0.5));
     paid += catchUp;
     t.arrearsLocal = Math.round(t.arrearsLocal - catchUp);
-    if (t.arrearsLocal <= 0) t.arrearsNoted = false;
+    if (t.arrearsLocal <= 0) { t.arrearsNoted = false; t.paymentPlan = false; t.arrearsOffers = 0; }
     recordJournal(S, `${t.name} paid the rent on ${prop.name} and caught up ${formatMoney(catchUp, S.country)} of the arrears.`, 'money');
   }
   t.relationship = clamp(t.relationship + 1);
   result.amount = paid;
   result.label = `Rent from ${prop.name}, paid by ${t.name}`;
   return result;
+}
+
+/* ------------------------------------------------------------------ *
+   A tenant who has fallen months behind: the player decides. Arrears used to grow with no way out and no one asking.
+   ------------------------------------------------------------------ */
+export function agreePaymentPlan(S, propId) {
+  const prop = (S.housing?.properties || []).find(p => p.id === propId);
+  const L = prop && normalizeLandlordState(S, prop);
+  const t = L && L.tenant;
+  if (!t) return { ok: false, msg: 'There is no tenant at this property.' };
+  t.paymentPlan = true;
+  t.arrearsSceneKey = null;
+  t.relationship = clamp(t.relationship + 5);
+  recordJournal(S, `You agreed a payment plan with ${t.name} at ${prop.name}: each month they pay the rent and half a month more toward the ${formatMoney(t.arrearsLocal || 0, S.country)} they owe.`, 'money');
+  return { ok: true, msg: `${t.name} will pay half a month extra toward the arrears each month.` };
+}
+export function writeOffArrears(S, propId) {
+  const prop = (S.housing?.properties || []).find(p => p.id === propId);
+  const L = prop && normalizeLandlordState(S, prop);
+  const t = L && L.tenant;
+  if (!t) return { ok: false, msg: 'There is no tenant at this property.' };
+  const lost = Math.round(t.arrearsLocal || 0);
+  const name = t.name;
+  t.arrearsLocal = 0;
+  recordJournal(S, `You wrote off the ${formatMoney(lost, S.country)} ${name} owed at ${prop.name} and asked them to leave. No court, no fee, and the money is gone.`, 'money');
+  const r = endTenancy(S, prop, 'written off');
+  return { ok: true, msg: `${formatMoney(lost, S.country)} written off. ${name} is leaving.`, ended: r };
+}
+/* Offered once arrears reach three months of rent, and again each time they climb three months further after an answer. */
+function offerArrearsDecision(S, prop, t, rentLocal) {
+  const threshold = rentLocal * 3 * ((t.arrearsOffers || 0) + 1);
+  if (t.arrearsSceneKey || t.eviction || (t.arrearsLocal || 0) < threshold) return;
+  const law = evictionLawFor(prop.country || S.country);
+  const months = law.noticeMonths + law.courtMonths;
+  const cost = Math.round(effectiveMonthlyRentLocal(S, prop) * law.costRentMonths);
+  const key = `tenant_arrears_${prop.id}_${S.year}_${S.month}`;
+  /* The scene's own validity check reads arrearsSceneKey, so it is set before the scene is built; cleared again if the queue refuses it, so a refused offer can be made later. */
+  t.arrearsSceneKey = key;
+  const owed = formatMoney(Math.round(t.arrearsLocal), S.country);
+  const queued = queueScene(S, decorateLandlordScene(S, {
+    key, category: 'money', title: `${t.name} is months behind, ${prop.name}`,
+    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round((t.arrearsLocal || 0) / Math.max(1, rentLocal))} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(Math.round(convertCurrency(S.people?.[t.personId]?.career?.monthlyIncomeLocal || 0, prop.country || S.country, S.country, S.year)), S.country)}. Waiting does not clear it.`,
+    choices: [
+      { label: `Start eviction (${formatMoney(cost, S.country)}, ${months} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) },
+      { label: 'Agree a payment plan (they add half a month of rent each month until it is cleared)', effect: () => agreePaymentPlan(S, prop.id) },
+      { label: `Write off ${owed} and ask them to leave (no court, no cost, the money is lost)`, effect: () => writeOffArrears(S, prop.id) }
+    ]
+  }, { kind: 'arrears', propId: prop.id, tenantId: t.personId }));
+  if (!queued) { t.arrearsSceneKey = null; return; }
+  t.arrearsOffers = (t.arrearsOffers || 0) + 1;
 }
 
 /* ------------------------------------------------------------------ *
@@ -893,9 +959,10 @@ export function restoreLandlordScene(S,saved){
  if(q.kind==='deposit')return l?.depositSettlement?.status==='pending'&&l.depositSettlement.tenantName===q.settlement.tenantName&&l.depositSettlement.depositLocal===q.settlement.depositLocal;
  if(!l?.tenant||l.tenant.personId!==q.tenantId)return false;
  if(q.kind==='job')return l.tenant.jobLost&&!l.tenant.eviction;
+ if(q.kind==='arrears')return !l.tenant.eviction&&(l.tenant.arrearsLocal||0)>0&&l.tenant.arrearsSceneKey===q.key;
  if(q.kind==='lease')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0;
  return l.damage.some(d=>d.id===q.damageId&&d.status==='open');};
  if(!valid(S))return null;
- const actions=q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
+ const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
  return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,choices:actions.map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }

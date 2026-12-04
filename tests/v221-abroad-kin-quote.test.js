@@ -8,9 +8,12 @@ const fn=Object.entries(SE).find(([k])=>/quote|voice|line/i.test(k)&&typeof SE[k
 console.log(Object.keys(SE).filter(k=>/quote|voice|line|speak/i.test(k)));
 p.residenceCountry='fra';p.alive=true;p.rel.resentment=0;p.rel.memories=[];p.rel.promises=[];p.age=30;
 p.city='Lyon';
+/* The copy is per person now (job, city, years since last seen), so the test
+   holds the invariant, not the sentence: the line names where they actually
+   live and never a stale city from another country. */
 let q=SE.generateContextualLine(S,p);
-assert.match(q,/visiting me in Lyon, France/);assert.match(q,/United States/);
+assert.match(q,/Lyon, France/);
 p.city='Chicago';/* stale: not a French city */
 q=SE.generateContextualLine(S,p);
-assert.doesNotMatch(q,/Chicago/);assert.match(q,/visiting me in France/);
+assert.doesNotMatch(q,/Chicago/);assert.match(q,/France/);
 console.log('abroad kin quote OK');

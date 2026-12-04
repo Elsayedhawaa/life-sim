@@ -1,5 +1,6 @@
 import{activateCompanyTrust,renderTrustPlan}from'./companyTrust.js';
 import { businessSalvage } from '../data/businessValuation.js';
+import { estateSettlement } from './estateShares.js';
 /* ============================================================================
    World Life 2.11 (W4) — Business Legacy: relocation keep/sell/close,
    remote management, inheritance on death, and the will / heir choice.
@@ -636,6 +637,23 @@ export function renderBusinessWillSection(S, biz) {
 /* Heir section for the will card (Finance tab, next to the charity
    buttons — coordinator wires it in). Same biz-set-heir action, without
    data-biz, so it sets the will's primary heir. */
+
+/* v704 - the will screen and the death card print the same shares, because
+   both read estateSettlement(). One legal rule, one owner. */
+function willSharesHtml(S) {
+  const st = estateSettlement(S, 'player');
+  const money = (v) => formatMoney(v, S.country);
+  if (!st.ok) return `<div class="muted"><strong>If you died today:</strong> your estate is ${esc(money(st.estate?.total || 0))}. ${esc(st.reason || '')} The shares cannot be divided until the save holds the heirs.</div>`;
+  const parts = st.estate.parts.map(x => `${esc(money(x.amount))} in ${esc(x.label)}`).join(', ');
+  const charity = st.charity > 0
+    ? `<div class="muted">Your will leaves ${esc(String(st.charityPct))}% (${esc(money(st.charity))}) to charity, so ${esc(money(st.distributable))} is divided.</div>`
+    : '';
+  return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(st.estate.total))} (${parts}).</div>
+        ${charity}
+        <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)</span><span class="mono">${esc(money(l.amount))}</span></li>`).join('')}</ul>
+        <div class="muted">These are the same shares the death card prints.</div>`;
+}
+
 export function renderWillHeirSection(S) {
   ensureExtendedState(S);
   const primaryId = S.willPlan ? S.willPlan.primaryHeirId : null;
@@ -651,6 +669,8 @@ export function renderWillHeirSection(S) {
       </button>`).join('')
     : `<span class="muted">Nobody is eligible to inherit. No living spouse, child, parent or sibling.</span>`;
   return `
+    <div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px">
+      ${willSharesHtml(S)}</div>
     <div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px">
       <div class="muted" style="margin-bottom:6px"><strong>Primary heir:</strong> ${heirLine}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">

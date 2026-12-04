@@ -1,3 +1,4 @@
+import { totalMonthlyIncomeLocal } from './personIncome.js';
 import {convertCurrency,eraLocalCost} from '../data/economy.js';
 import {indexNpcIncome} from './npcIncomeIndex.js';
 import {recordJournal,walletMove,queueScene,nextId} from '../core/schema.js';
@@ -35,13 +36,13 @@ export function accrueParentalSavings(S){
   const lived=Math.min(18,Math.max(0,Math.floor(S.player.age||0)));
   const idxNow=priceIndex(S,S.year)||1;
   let scale=0;for(let i=1;i<=lived;i++){scale+=Math.min(1,(priceIndex(S,S.year-i)||idxNow)/idxNow)*12;}
-  for(const p of payers){const m=Math.max(0,Number(p.career.monthlyIncomeLocal)||0);p.career.savingsLocal=(Number(p.career.savingsLocal)||0)+Math.round(m*rate*scale);}
+  for(const p of payers){const m=totalMonthlyIncomeLocal(p);p.career.savingsLocal=(Number(p.career.savingsLocal)||0)+Math.round(m*rate*scale);}
   acc.through=now;acc.catchUp=true;return;
  }
  const months=Math.max(0,Math.min(216,now-acc.through));
  acc.through=now;
  if(months<=0)return;
- for(const p of payers){const m=Math.max(0,Number(p.career.monthlyIncomeLocal)||0);p.career.savingsLocal=(Number(p.career.savingsLocal)||0)+Math.round(m*rate*months);}
+ for(const p of payers){const m=totalMonthlyIncomeLocal(p);p.career.savingsLocal=(Number(p.career.savingsLocal)||0)+Math.round(m*rate*months);}
 }
 function reserveIn(S,local){const r=S.education.familyReserve;const c=r?.country||S.country;return c===S.country?local:convertCurrency(local,c,S.country,S.year);}
 function familyReserve(S){
@@ -49,7 +50,7 @@ function familyReserve(S){
  if(e.familyReserve&&!e.familyReserve.eraIndexed){const had=e.familyReserve;for(const p of educationFamilyPayers(S))indexNpcIncome(S,p);if(!had.drawn)e.familyReserve=null;else had.eraIndexed=true;}
  if(!e.familyReserve){
   for(const p of educationFamilyPayers(S))indexNpcIncome(S,p);
-  const income=educationFamilyPayers(S).reduce((n,p)=>n+Math.max(0,Number(p.career.monthlyIncomeLocal)||0)*12,0);
+  const income=educationFamilyPayers(S).reduce((n,p)=>n+totalMonthlyIncomeLocal(p)*12,0);
   const years=FAMILY_RESERVE_YEARS[S.familyTier]??0;
   e.familyReserve={local:Math.round(income*years),years,setYear:S.year,country:S.homeCountry||S.country,eraIndexed:true};
  }

@@ -52,6 +52,8 @@ export function retirementSupportQuote(S, parentId) {
   if (c.title === 'Retired' || c.retiredYear) return { ok: false, reason: 'Already retired, the pledge had to come before.' };
   if ((p.age ?? 0) < 58) return { ok: false, reason: 'Retirement funding opens from age 58.' };
   if (!(c.monthlyIncomeLocal > 0)) return { ok: false, reason: 'No recorded income to top up.' };
+  /* soulEngine lets a parent stop from 60 with five years of pay saved; a parent who already holds that needs no pledge. */
+  if ((Number(c.savingsLocal) || 0) >= c.monthlyIncomeLocal * 12 * 5) return { ok: false, canStopAlone: true, reason: `${p.firstName} already has enough put by to stop, so there is nothing to top up.` };
   const R = p.residenceCountry || S.country;
   const monthlyNative = Math.round(c.monthlyIncomeLocal * RETIREMENT_TOPUP_SHARE);
   const monthlyPlayer = Math.round(convertCurrency(monthlyNative, R, S.country, S.year));

@@ -3,6 +3,7 @@ import {walletMove,recordJournal} from '../core/schema.js';
 import {eraLocalCost,convertCurrency} from '../data/economy.js';
 import {getCountry} from '../data/countries.js';
 import {personMind,rememberChoice} from './personMind.js';
+import {rememberDeed} from './soulEngine.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from './socialEnergy.js';
 export const PEOPLE_REQUESTS={call:'Called to catch up.',help:'Could you help me with something?',money:'Could you lend a hand with my bills?',illness:'I am unwell. Can you check in?',fallout:'I need to clear the air with you.'};
 export function tickPeopleAutonomy(S){
@@ -30,7 +31,7 @@ export function answerPeopleDecision(S,id,accept){
  if(accept){const amount=peopleRequestAmount(S,p),energy=req.kind==='call'?1:2;if(S.money.cash<amount)return{ok:false,msg:'Not enough cash.'};const e=checkSocialEnergy(S,energy);if(!e.ok)return e;spendSocialEnergy(S,energy);
  if(amount){walletMove(S,-amount,`Help for ${p.firstName}`,'family');p.career.savingsLocal+=Math.round(convertCurrency(amount,S.country,p.residenceCountry||S.country,S.year));}
  // A check-in gives support, not an instant cure.
- noteSocialContact(S,p);p.rel.affection=clamp(p.rel.affection+5);p.rel.trust=clamp(p.rel.trust+3);p.rel.respect=clamp(p.rel.respect+(req.kind==='fallout'?4:1));p.vitals.happiness=clamp(p.vitals.happiness+3);
+ noteSocialContact(S,p);if(req.kind==='help')rememberDeed(S,p,'visited',`You made time when ${p.firstName} asked for help.`,{});p.rel.affection=clamp(p.rel.affection+5);p.rel.trust=clamp(p.rel.trust+3);p.rel.respect=clamp(p.rel.respect+(req.kind==='fallout'?4:1));p.vitals.happiness=clamp(p.vitals.happiness+3);
  }else{p.rel.affection=clamp(p.rel.affection-2);if(req.kind==='fallout')p.rel.trust=clamp(p.rel.trust-3);}
  rememberChoice(S,p,req.kind,accept?'helped':'declined');m.pending=null;return{ok:true,msg:accept?'You made time':'Not this time'};
 }

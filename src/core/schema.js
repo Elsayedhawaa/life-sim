@@ -1435,6 +1435,9 @@ export function syncPlayerCareerMirror(S) {
   pc.savingsLocal = Math.max(0, Number((S.money && S.money.savings) || 0));
 }
 
+/* The one-income-model migration lives in systems/personIncome.js; it registers itself here so this file imports nothing from the engines. */
+let personIncomeHook = null;
+export function registerPersonIncomeHook(fn) { personIncomeHook = fn; }
 export function ensureExtendedState(S) {
   if (!S) return S;
   /* v411 review: a partial or corrupted save can reach render with no legal block at all, and the
@@ -1577,6 +1580,7 @@ export function ensureExtendedState(S) {
     /* v3 S1 — the living-world roster: index every person, company,
      school, bank and landlord into S.world (idempotent, additive only). */
   ensureWorld(S);
+  if (personIncomeHook) { try { personIncomeHook(S); } catch (_) {} }
   return S;
 }
 

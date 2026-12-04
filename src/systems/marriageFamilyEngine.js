@@ -275,6 +275,21 @@ export function engagementQuote(S, tierChoice = 'standard') {
   };
 }
 
+/* v701 - THE QA'IMA HAS ONE OWNER. The signed inventory value was computed
+   inside proposeEngagement and stored on the couple, so no screen before the
+   tap could say what would be signed. Both the charge and the screen read
+   this now: the value is the household list a bride's family records, never a
+   payment the player makes. */
+export function qaimaQuote(S, tierChoice = 'standard', signQaima = true) {
+  const prof = getMarriageProfile(S.country, S.year);
+  const tierKey = ['modest', 'standard', 'generous'].includes(tierChoice) ? tierChoice : 'standard';
+  const quote = engagementQuote(S, tierKey);
+  const gehazAlready = gehazCreditLocal(S);
+  const baseQaima = Math.round(convertCurrency(eraLocalCost(420000, 'egy', S.year), 'egy', S.country, S.year));
+  const signed = !!(prof.hasQaimaList && signQaima);
+  return { signed, value: signed ? Math.max(baseQaima, gehazAlready + quote.shabkaCost) : 0, base: baseQaima, gehazAlready };
+}
+
 /* Propose Formal Engagement — Enforces Country Customs, Wali Vetting, Medical Screening & Mixed-Marriage Permits! */
 export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) {
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
@@ -369,9 +384,8 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
 
   const gehazAlready = Number(S.housing?.gehazInvestedLocal || 0);
   const baseQaima = Math.round(convertCurrency(eraLocalCost(420000, 'egy', S.year), 'egy', S.country, S.year));
-  const qaimaVal = (prof.hasQaimaList && signQaima)
-    ? Math.max(baseQaima, gehazAlready + shabkaCost)
-    : 0;
+  const qaima = qaimaQuote(S, tierKey, signQaima);
+  const qaimaVal = qaima.value;
 
   // Advance THE couple record to "engaged" (no new record) and price the
   // mahr on it: promised amounts live in couple.money; nothing is "paid"
@@ -487,6 +501,25 @@ function getActiveCoupleForPlayer(S) {
    the wallet cannot disagree. GAME DESIGN (mine, unsourced): show every part
    of a price before the tap, and say which part the family covers, because
    that is the only part you do not need in cash. */
+/* v702 - WHAT THE GEHAZ CREDIT ACTUALLY BUYS. The card subtracted every
+   pound ever spent furnishing any home, anywhere, from the cost of furnishing
+   the marital home: two UK flats furnished 922,713 EGP of credit against a
+   Cairo wedding, for a player living in his parents' flat. Furniture bought
+   for a let does not furnish a home in another country, so the credit now
+   counts only furnishing bought in the same country as the marital home. The
+   rest stays where it is, on the flats it was bought for. */
+export function gehazCreditLocal(S) {
+  const country = S.country;
+  let sum = 0;
+  for (const prop of (S.housing && S.housing.properties) || []) {
+    const g = Number(prop && prop.gehazInvestedLocal) || 0;
+    if (!(g > 0)) continue;
+    if ((prop.country || country) !== country) continue;
+    sum += g;
+  }
+  return Math.round(sum);
+}
+
 export function weddingCostQuote(S, venueId = null) {
   const eng = S.marriage && S.marriage.engagement;
   if (!eng) return null;
@@ -502,7 +535,7 @@ export function weddingCostQuote(S, venueId = null) {
     ? Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2.5, S.country, S.year) * (1 - (prof.gehazBrideSharePct || 0.3)))
     : 0;
   /* Causal Gehaz Chain: rooms already furnished on your 3D Home Blueprint reduce remaining setup cost! */
-  const gehazCredit = Number(S.housing?.gehazInvestedLocal || 0);
+  const gehazCredit = gehazCreditLocal(S);
   const furnishCost = Math.max(0, rawFurnishNeed - gehazCredit);
   const totalDue = venueCost + mahrPromptDue + furnishCost;
   const familyShare = weddingHelpQuote(S, venueCost, partner.id); /* the family portion settles at payment, so you need only the rest in cash */
@@ -516,7 +549,13 @@ export function weddingCostQuote(S, venueId = null) {
       const vc = eraLocalCost(v.cost, S.country, S.year);
       const t = vc + mahrPromptDue + furnishCost;
       const share = weddingHelpQuote(S, vc, partner.id);
-      return { id: v.id, label: v.label, venueCost: vc, totalDue: t, familyShare: share, cashNeeded: Math.max(0, t - share) };
+      /* Each priced object on its own line: the ceremony, the prompt Mahr and
+         the home setup were printed as one "plus Mahr and home setup" figure,
+         a total with no way to check it. */
+      return {
+        id: v.id, label: v.label, venueCost: vc, mahrPromptDue, furnishCost,
+        totalDue: t, familyShare: share, cashNeeded: Math.max(0, t - share)
+      };
     })
   };
 }

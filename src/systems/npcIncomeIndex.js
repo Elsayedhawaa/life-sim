@@ -21,6 +21,7 @@ export function indexNpcIncome(S, p) {
   const a = wageFactor(country, c.incomeIndexYear), b = wageFactor(country, S.year);
   if (!(a > 0) || !(b > 0)) { c.incomeIndexYear = S.year; return false; }
   c.monthlyIncomeLocal = Math.max(1, Math.round(income * (b / a)));
+  if (Number(c.holdingsIncomeLocal) > 0) c.holdingsIncomeLocal = Math.round(c.holdingsIncomeLocal * (b / a)); /* a parent's holdings income moves with the same index */
   c.incomeIndexYear = S.year;
   return true;
 }

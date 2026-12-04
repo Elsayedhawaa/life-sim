@@ -334,7 +334,13 @@ export function reconnectVisitText(S, p, span) {
    Only the words follow the shape: a call reads as a call, a visit as a visit.
    Two screens must not price one act differently. */
 export function markReconnected(S, p, span, kind = 'call') {
-  rememberSocialDeed(S, p, 'visited', `You reached out after ${span} apart. The friendship is alive again.`, { affection: 12, trust: 6, resentment: -10 });
+  /* v704 - one reach-out memory, not a stack of the same sentence: the card
+     keeps the newest one, with the year it happened. */
+  const line = `You reached out after ${span} apart. The friendship is alive again.`;
+  const newest = (p.rel?.memories || [])[0];
+  if (!(newest && newest.summary === line)) {
+    rememberSocialDeed(S, p, 'visited', line, { affection: 12, trust: 6, resentment: -10 });
+  }
   recordJournal(S, kind === 'visit' ? reconnectVisitText(S, p, span) : reconnectText(S, p, span), 'relationship');
 }
 

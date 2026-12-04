@@ -3,7 +3,7 @@ import { lenderCreditScore, familyNameCreditPoints, familyNameInterviewPoints } 
 import { holdsDegree } from '../systems/qualifications.js';
 import { discretionaryLock } from '../core/discretionary.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
-import { isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal } from '../systems/familyFortune.js';
+import { hasFortune, syncParentHoldings, isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
@@ -160,7 +160,7 @@ import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGift
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
-import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote } from '../systems/marriageFamilyEngine.js';
+import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorCandidates } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
@@ -1518,7 +1518,8 @@ export function goalStageProgress(S, g) {
       default: return false;
     }
   };
-  const stages = (g.stages || []).map(st => ({ ...st, done: g.done ? true : check(st.check) }));
+  /* A stage is done when its own condition holds, not because the goal around it closed: a finished goal used to tick every step, so a single man read "A married household with three close bonds" as done. */
+  const stages = (g.stages || []).map(st => ({ ...st, done: check(st.check) }));
   let currentSeen = false;
   for (const st of stages) {
     if (st.done) st.state = 'done';
@@ -1650,7 +1651,7 @@ function renderActiveSceneHtml(S) {
   `;
 }
 
-function renderLegacyScreenHtml(S) {
+export function renderLegacyScreenHtml(S) {
   const sum = buildLegacySummary(S);
 
   /* W124 — THE LAST PAGE: the legacy screen as the closing page of the
@@ -1703,9 +1704,47 @@ function renderLegacyScreenHtml(S) {
             </div>`).join('')}
         </div>
       ` : ''}
+      ${(() => {
+        /* v705 - THE ESTATE PAGE. The will panel promises Sharia Al-Fara'id
+           shares and a charity bequest of up to a third; this prints what the
+           will system actually divides, one line per heir, with the charity
+           shown as taken and a column that adds to the estate. */
+        const st = sum.estate;
+        const money = (v) => formatMoney(v, S.country);
+        if (!st) return '';
+        if (!st.ok) {
+          return `<div class="lp-estate">
+            <div class="lp-lines-label">The estate</div>
+            <div class="lp-line"><span>Estate</span><span class="mono">${esc(money(st.estate?.total || 0))}</span></div>
+            <div class="lp-line"><span>${esc(st.reason || 'The heirs are not recorded in this save.')}</span><span class="mono">no shares</span></div>
+          </div>`;
+        }
+        const parts = st.estate.parts.map(x => `<div class="lp-line"><span>${esc(x.label)}</span><span class="mono">${esc(money(x.amount))}</span></div>`).join('');
+        const charity = st.charity > 0
+          ? `<div class="lp-line"><span>Charitable bequest (${esc(String(st.charityPct))}% of the estate, taken first)</span><span class="mono">−${esc(money(st.charity))}</span></div>`
+          : '';
+        const heirs = st.lines.map(l => `<div class="lp-line"><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)</span><span class="mono">${esc(money(l.amount))}</span></div>`).join('');
+        const check = st.lines.reduce((n, l) => n + l.amount, 0) + st.charity;
+        return `<div class="lp-estate">
+          <div class="lp-lines-label">The estate</div>
+          ${parts}
+          <div class="lp-line"><span><strong>Estate</strong></span><span class="mono"><strong>${esc(money(st.estate.total))}</strong></span></div>
+          ${charity}
+          ${heirs}
+          <div class="lp-line"><span><strong>${st.charity > 0 ? 'Divided among the heirs' : 'Total to the heirs'}</strong></span><span class="mono"><strong>${esc(money(st.distributable))}</strong></span></div>
+          ${check === st.estate.total ? '' : `<div class="lp-line"><span class="muted">Rounding</span><span class="mono">${esc(money(st.estate.total - check))}</span></div>`}
+        </div>`;
+      })()}
       <div class="lp-colophon">
         <div class="lp-colophon-row">Final Estate: <strong class="mono">${esc(sum.netWorthFormatted)}</strong> · Passports: ${esc(sum.citizenships.join(', '))} · Legacy Score: <strong class="mono">${sum.score}/100</strong></div>
-        <p class="lp-fineprint">Simplified: gifts to charity (up to a third of the estate) come off first. Only the UK is charged estate tax here, at 40% of what is left above a fixed allowance of 325,000 pounds scaled to the era, with no spouse or home allowance. Other countries show no estate tax, though several really do tax inheritances. Who inherits and in what shares is simplified here, not any country&#39;s succession law. This is not real-world legal or tax guidance.</p>
+        ${(() => {
+          /* The page states the rule it divided by and prints the numbers. It does not tell the player which allowances it
+             left out, which laws it did not model, or that the figures are an approximation: the shares on the page are the
+             answer, and a note about what is missing is a note to the developer. */
+          const sharia = ['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim';
+          if (!sharia) return '';
+          return `<p class="lp-fineprint">The shares are Sharia Al-Fara\'id: 1/8 to a surviving wife (1/4 to a surviving husband), 1/6 to each surviving parent, the rest to the children at 2:1, with up to a third to charity taken first.</p>`;
+        })()}
       </div>
       ${sum.livingChildren.length > 0 ? `
         <div class="lp-continues">
@@ -1751,6 +1790,19 @@ export function portraitWallCloseness(p) {
 export function portraitWallBondLabel(c) {
   return c >= 75 ? 'very close' : c >= 55 ? 'close' : c >= 35 ? 'cordial' : 'distant';
 }
+/* A person who shares the player's home is not "not seen since" anyone: the
+   record's lastContactYear only counts trips and calls, so a parent at the
+   same table read as a stranger. Parents with no home of their own live in the
+   family home (see familyFortune.parentAssetsLine), so the frame says so. */
+export function portraitWallTouchLabel(S, p) {
+  const lastYear = Number(p?.rel?.lastContactYear) || 0;
+  const birthY = Number(S.player?.birthYear) || 0;
+  const atParentsHome = S?.housing?.mode === 'parents';
+  const sharesHome = (p?.role === 'mother' || p?.role === 'father') && (atParentsHome || !p?.assets?.home);
+  if (sharesHome) return 'Lives with you';
+  return lastYear >= S.year ? 'In touch this year' : (lastYear > birthY ? `Not seen since ${lastYear}` : '');
+}
+
 export function renderPortraitWallHtml(S, livingPeople) {
   if (!livingPeople || !livingPeople.length) return '';
   const frames = livingPeople
@@ -1761,11 +1813,7 @@ export function renderPortraitWallHtml(S, livingPeople) {
          the player's BIRTH year (the initialization for people present at
          birth) is not a real recorded contact — the "not seen since" part is
          omitted rather than accusing a bond the record knows nothing about. */
-      const lastYear = Number(p.rel?.lastContactYear) || 0;
-      const birthY = Number(S.player?.birthYear) || 0;
-      const touch = lastYear >= S.year
-        ? 'In touch this year'
-        : (lastYear > birthY ? `Not seen since ${lastYear}` : '');
+      const touch = portraitWallTouchLabel(S, p);
       return `
         <figure class="pw-frame">
           <span class="pw-mat">${renderPortraitSvg(p, 72)}</span>
@@ -1780,7 +1828,7 @@ export function renderPortraitWallHtml(S, livingPeople) {
     <div class="card pw-wall">
       <div class="section-head">
         <h3>${icon('people', 18)} People in your life</h3>
-        <span class="muted">${livingPeople.length} ${livingPeople.length === 1 ? 'person' : 'people'} in your life</span>
+        <span class="muted">${livingPeople.length}</span>
       </div>
       <div class="pw-grid">${frames}</div>
     </div>`;
@@ -1836,8 +1884,27 @@ export function renderMemorialGardenHtml(S, departedPeople) {
     </div>`;
 }
 
+/* The people who rent one of the player's homes. They are real person records; People lists them here, with the pay the Career board gives their job. */
+function renderTenantsCardHtml(S) {
+  const rows = [];
+  for (const prop of (S.housing && S.housing.properties) || []) {
+    const t = prop && prop.landlord && prop.landlord.tenant;
+    const person = t && S.people && S.people[t.personId];
+    if (!t || !person) continue;
+    const cid = prop.country || person.residenceCountry || S.country;
+    const pay = Number(person.career && person.career.monthlyIncomeLocal) || 0;
+    const standing = t.eviction ? 'eviction running' : t.jobLost ? 'out of work' : (t.arrearsLocal || 0) > 0 ? `owes ${formatMoney(Math.round(t.arrearsLocal), S.country)}` : t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'}, paid up` : 'pays on time';
+    rows.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(person.fullName)}</strong> <span class="muted">· ${esc(person.age)} · ${esc(getCountry(cid).name)}</span><span style="display:block">${esc(t.jobTitle)} at ${esc(t.employer)}${pay > 0 ? `, ${esc(formatMoney(pay, cid, true))}/mo` : ''}. Rents ${esc(prop.name)}, ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'}, ${esc(standing)}.</span></div></div>`);
+  }
+  if (!rows.length) return '';
+  return `<div class="card" id="people-tenants"><div class="section-head"><h3>Your tenants</h3><span class="muted">${rows.length}</span></div>${rows.join('')}<div class="muted" style="font-size:0.82rem;margin-top:6px">Rent, deposits and arrears are handled on the Real Estate tab.</div></div>`;
+}
+
 export function renderPeopleTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
+  /* The parents' savings and the family cash fund are one sum; spending from the fund in the middle of a month leaves the two
+     apart until the next month's tick, so they are brought back together before anything prints. */
+  try { if (S.familyFortune && hasFortune(S)) syncParentHoldings(S, S.familyFortune); } catch (_) {}
   const ageP = S.player?.age ?? 0;
   /* Marriage and nurseries are not offered to a young child; they appear from 16, or earlier if a child already exists. */
   const peopleSubs = [
@@ -1903,11 +1970,12 @@ export function renderPeopleTabHtml(S, uiState = {}) {
          insurance cards do. No row's content, order, buttons or numbers changed, only what surrounds them. */ ''}
     <section class="people-life">
       <div class="section-head">
-        <h3>${icon('people', 18)} People in Your Life (${livingPeople.length})</h3>
+        <h3>${icon('people', 18)} Catch up with them</h3>
       </div>
       ${/* v2.15 W3, the social-energy budget, stated on the screen. */ renderSocialEnergyHtml(S)}
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
       ${renderFamilyLedgerCardHtml(S)}
+      ${renderTenantsCardHtml(S)}
       ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
       <div class="npc-grid">
         ${livingPeople.map(p => renderNpcCardHtml(S, p)).join('')}
@@ -1943,7 +2011,7 @@ export function renderFamilyLedgerCardHtml(S) {
     <div class="section-head"><h3>Family fortune</h3><span class="muted mono">${esc(FAMILY_TIERS[f.tier]?.label || '')}</span></div>
     ${f.company?.sold ? `<div class="muted" style="font-size:0.88rem">The family company, ${esc(f.company.name)}, was sold${f.company.soldYear ? ' in ' + f.company.soldYear : ''}. No shares, dividends or company income remain.</div>` : f.company ? `<div class="muted" style="font-size:0.88rem">The family company: ${esc(f.company.name)}, ${esc(f.company.sector)}${f.company.sites.length > 1 ? `, ${f.company.sites.length} sites in ${[...new Set(f.company.sites.map(s => getCountry(s.country).name))].join(', ')}` : ''}.</div>` : ''}
     <table style="width:100%;margin:8px 0;font-size:0.9rem"><tbody>
-      ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (estate and parents)', (Number(f.netWorthLocal) || 0) + parentsHoldLocal(S))}${row('Your parents hold', parentsHoldLocal(S))}${row('Cash fund', f.fundLocal)}${f.company?.sold ? '' : row('Yearly inflow', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your shares in ${esc(f.company.name)}</td><td class="mono" colspan="1">${f.shares.pct}%${(f.yearDividend || 0) > 0 ? ' · dividend this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
+      ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : row('Yearly inflow', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your shares in ${esc(f.company.name)}</td><td class="mono" colspan="1">${f.shares.pct}%${(f.yearDividend || 0) > 0 ? ' · dividend this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
     </tbody></table>
     ${f.yearState && f.yearState.year === S.year ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">${f.yearState.kind === 'record' ? esc(f.company.name) + ' had a record year: ' + (f.yearState.outcome === 'allowance' ? 'the allowance is higher.' : f.yearState.outcome === 'gift' ? 'a one-time gift was sent.' : 'profit went into family property.') : esc(f.company.name) + ' had a tight year: allowance cut, asks capped at half, planned gifts waiting.'}</div>` : ''}
     ${f.inherited ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your parents' estate has been settled. Family allowance, asks, car and home gifts have ended: what you inherited replaces them. ${f.company && !f.company.sold ? esc(f.company.name) + ' still pays dividends from its own profit to the children who own shares.' : ''}</div>` : ''}
@@ -1969,7 +2037,7 @@ function renderMarriageSubtabHtml(S) {
      plainly; married and it does not, no second-wife path is offered. */
   const spousePath = additionalSpousePath(S, prof);
   const canPolygamy = spousePath.allowed;
-  const gehazCredit = Number(S.housing?.gehazInvestedLocal || 0);
+  const gehazCredit = gehazCreditLocal(S);
 
   return `
     <div class="card card-elevated">
@@ -2035,9 +2103,25 @@ function renderMarriageSubtabHtml(S) {
           </div>
           ${prof.hasShabkaGold ? `<div class="muted" style="margin-top:4px">21K Gold today: <strong class="mono">${esc(formatMoney(goldPricePerGram(S.country, S.year, 21), S.country))}/g</strong>. ${S.country === 'egy' ? 'Wali vetting checks job stability, military clearance & Qa\'ima.' : ''}</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center">
-            <button class="btn btn-sm" data-action="propose-engagement" data-tier="modest" data-qaima="1">Propose (Modest ${prof.hasShabkaGold ? `${prof.shabkaGramsTiers.modest}g Shabka` : 'Ring'})</button>
-            <button class="btn btn-primary btn-sm" data-action="propose-engagement" data-tier="standard" data-qaima="1">Propose (Standard ${prof.hasShabkaGold ? `${prof.shabkaGramsTiers.standard}g Shabka` : 'Ring'})</button>
-            <button class="btn btn-sm" data-action="propose-engagement" data-tier="generous" data-qaima="1">Propose (Generous ${prof.hasShabkaGold ? `${prof.shabkaGramsTiers.generous}g Shabka` : 'Ring'})</button>
+            ${(() => {
+              /* v701 - THE BUTTON PRINTS WHAT THE TAP TAKES. The grams were the
+                 only number on the button while the tap spent money, and the
+                 money it spent included a medical screening the button never
+                 named: 22g at 272 EGP/g is 5,984, the tap took 6,318, and the
+                 334 difference looked like a gold price that did not exist.
+                 Each tier prints gold at the same per-gram price the panel
+                 above shows, the screening fee, and the total. */
+              const gram = goldPricePerGram(S.country, S.year, 21);
+              const tiers = [['modest', 'Modest', ''], ['standard', 'Standard', 'btn-primary'], ['generous', 'Generous', '']];
+              return tiers.map(([tier, label, cls]) => {
+                const q = engagementQuote(S, tier);
+                const parts = [];
+                if (q.shabkaGrams > 0) parts.push(`${q.shabkaGrams}g at ${formatMoney(gram, S.country)}/g`);
+                if (q.ringCost > 0) parts.push('ring');
+                if (q.medicalFee > 0) parts.push(`screening ${formatMoney(q.medicalFee, S.country)}`);
+                return `<button class="btn ${cls} btn-sm" data-action="propose-engagement" data-tier="${tier}" data-qaima="1">Propose ${label} · ${formatMoney(q.upfrontPlayerCost, S.country)}${parts.length ? ` (${parts.join(' + ')})` : ''}</button>`;
+              }).join('');
+            })()}
             ${S.country === 'egy' ? `<button class="btn btn-sm" data-action="propose-engagement" data-tier="standard" data-qaima="0">Propose Refusing Qa'ima</button>` : ''}
             ${prof.cohabitationAllowedNow ? `<button class="btn btn-sm" data-action="cohabit">Move In Together</button>` : ''}
           </div>
@@ -2083,13 +2167,28 @@ function renderMarriageSubtabHtml(S) {
                 <span class="wed-venue-name">${esc(v.label)}</span>
                 <span class="wed-venue-total">${money(v.totalDue)}</span>
                 <span class="wed-venue-parts">${[
-                  v.totalDue !== v.venueCost ? `venue ${money(v.venueCost)}` : '',
-                  v.totalDue - v.venueCost > 0 ? `plus Mahr and home setup ${money(v.totalDue - v.venueCost)}` : '',
+                  `venue ${money(v.venueCost)}`,
+                  v.mahrPromptDue > 0 ? `prompt Mahr ${money(v.mahrPromptDue)}` : '',
+                  v.furnishCost > 0 ? `home setup ${money(v.furnishCost)}` : '',
                   v.familyShare > 0 ? `your family covers ${money(v.familyShare)}, you need ${money(v.cashNeeded)} in cash` : ''
                 ].filter(Boolean).map(part => `<span class="wed-part">${part}</span>`).join('')}</span>
                 ${weddingNeedsHome ? '' : '<span class="wed-venue-go">Celebrate here</span>'}
               </button>`; }).join('')}
           </div>
+          ${(() => {
+            /* The contract agrees two more amounts that are NOT paid at the
+               ceremony: the deferred Mahr (due on divorce or death) and the
+               Qa'ima inventory, which is her protection, not a payment. Both
+               were invisible on every screen before the wedding. */
+            const eng = S.marriage.engagement || {};
+            const bits = [];
+            if (eng.mahrDeferred > 0) bits.push(`deferred Mahr ${money(eng.mahrDeferred)} is agreed in the contract and comes due only on divorce or death, not today`);
+            if (S.country === 'egy') {
+              const q = qaimaQuote(S, 'standard', true);
+              if (q.signed) bits.push(`the Qa'ima inventory is signed at ${money(q.value)}, a list of her household goods, not a payment`);
+            }
+            return bits.length ? `<p class="muted" style="margin:6px 0 0;font-size:0.82rem">Also agreed: ${bits.join('; ')}.</p>` : '';
+          })()}
           ${!prof.hasMahr ? `<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn btn-sm" data-action="toggle-prenup">${S.marriage.engagement.prenupSigned ? '✓ Prenup Signed' : 'Draft Prenup Agreement'}</button></div>` : ''}
         </div>
       ` : ''}
@@ -2332,7 +2431,7 @@ function renderNpcCardHtml(S, p) {
             <span class="npc-role-badge">${esc(p.relationLabel)} · ${esc(pCountry.name)}</span>
           </div>
           <div class="muted" style="font-size:0.8rem">
-            ${esc(p.career.title)}${p.role === 'sibling' ? esc(siblingEmployerLine(S, p.id)) : ''}${p.career.monthlyIncomeLocal > 0 ? ` (${esc(formatMoney(p.career.monthlyIncomeLocal, p.residenceCountry, true))}/mo)` : ''} · Traits: <strong>${esc(p.traitTags.join(', '))}</strong>
+            ${esc(p.career.title)}${p.role === 'sibling' ? esc(siblingEmployerLine(S, p.id)) : ''}${p.career.monthlyIncomeLocal > 0 ? ` (${esc(formatMoney(p.career.monthlyIncomeLocal, p.residenceCountry, true))}/mo${p.career.title === 'Retired' ? ' pension' : ''})` : ''}${(Number(p.career.holdingsIncomeLocal) || 0) >= (Number(p.career.monthlyIncomeLocal) || 0) * 0.1 && p.career.holdingsIncomeLocal > 0 ? `, plus ${esc(formatMoney(p.career.holdingsIncomeLocal, p.residenceCountry, true))}/mo from the family's company and savings` : ''} · Traits: <strong>${esc(p.traitTags.join(', '))}</strong>
           </div>
           ${['father', 'mother', 'sibling', 'spouse', 'partner', 'child'].includes(p.role) ? `
             <div class="muted" style="font-size:0.8rem">
@@ -2383,7 +2482,7 @@ function renderNpcCardHtml(S, p) {
             return `<div class="muted" style="font-size:0.8rem;margin-top:4px">You fund their retirement: <strong>${esc(formatMoney(monthly, S.country))}/month</strong>, topping the pension up to the full salary.${sup.missed > 0 ? ` <span class="text-bad">Missed ${sup.missed} month${sup.missed > 1 ? 's' : ''}, three cancel the pledge.</span>` : ''} <button class="btn btn-sm" data-action="cancel-parent-retirement" data-id="${p.id}">End the pledge</button></div>`;
           }
           const rq = retirementSupportQuote(S, p.id);
-          if (!rq.ok) return '';
+          if (!rq.ok) return rq.canStopAlone && p.age >= 58 ? `<div class="muted" style="font-size:0.8rem;margin-top:4px">${esc(rq.reason)}${p.age < 60 ? ' They keep working until 60 at the earliest.' : ''}</div>` : '';
           return `<div class="muted" style="font-size:0.8rem;margin-top:4px">Still working at ${p.age} (${esc(formatMoney(rq.incomeLocal, rq.country))}/mo there). The pension would pay about half; you can pledge the other half, <strong>${esc(formatMoney(rq.monthlyPlayer, S.country))}/month</strong> from your money, every month, so they can stop.${rq.retiresNow ? '' : ' They keep working until 60 at the earliest.'} ${personSpendPending === `fund:${p.id}`
             ? `<button class="btn btn-sm btn-primary" data-action="fund-parent-retirement-confirm" data-id="${p.id}">Confirm ${esc(formatMoney(rq.monthlyPlayer, S.country))} a month</button> <button class="btn btn-sm" data-action="fund-parent-retirement-cancel">Cancel</button>`
             : `<button class="btn btn-sm ${S.money.cash >= rq.monthlyPlayer ? 'btn-primary' : ''}" data-action="fund-parent-retirement" data-id="${p.id}" ${S.money.cash >= rq.monthlyPlayer ? '' : 'disabled'}>Fund their retirement, ${esc(formatMoney(rq.monthlyPlayer, S.country))} a month</button>`}</div>`;
@@ -3055,7 +3154,7 @@ function renderMarketListingHtml(S,j){
    benefits read the same insurance records the Medical tab reads, and
    the pension lives in the market pension section below.
    ========================================================================== */
-function renderPayslipHtml(S, job, cObj, isCit) {
+export function renderPayslipHtml(S, job, cObj, isCit) {
   /* v2.18 W2 — the payslip reads salaryNetFor(S): the settlement's
      own arithmetic (overtime, world-event salary multiplier, tax), so
      the net on this card IS the net in the Finance tab's salary line.
@@ -3088,6 +3187,10 @@ function renderPayslipHtml(S, job, cObj, isCit) {
             + r('Gross paid', esc(formatMoney(slip.gross, S.country)), '', true)
             + r('Income tax', (slip.incomeTax > 0 ? '-' : '') + esc(formatMoney(slip.incomeTax, S.country)), taxNote)
             + r('Social insurance', (slip.socialSecurity > 0 ? '-' : '') + esc(formatMoney(slip.socialSecurity, S.country)), `${(slip.gross > 0 ? slip.socialSecurity / slip.gross * 100 : 0).toFixed(1)}% of gross${S.country === 'usa' ? ', Social Security and Medicare, separate from 401(k)' : ', of which pension ' + esc(formatMoney(slip.pensionContribution, S.country)) + ' a month'}`)
+            + (slip.gross - slip.incomeTax - slip.socialSecurity - slip.net !== 0
+              ? r('Other deductions', '-' + esc(formatMoney(Math.abs(slip.gross - slip.incomeTax - slip.socialSecurity - slip.net), S.country)), 'Settled against your pay before it reaches your account')
+              : '')
+            + r('Total deducted', '-' + esc(formatMoney(slip.incomeTax + slip.socialSecurity, S.country)), `${(((slip.incomeTax + slip.socialSecurity) / Math.max(1, slip.gross)) * 100).toFixed(1)}% of the gross paid, the gap between gross and net`)
             + `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0 5px"><div style="min-width:0"><div style="${ink};font-weight:800">Net take-home</div><div style="${sub};font-size:0.76rem;padding-top:1px">${[slip.incomeTax > 0 ? `${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance` : '', job.workMode === 'overtime' ? 'overtime is on, so this net includes the overtime pay' : '', 'allowances are included in gross'].filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())}.</div></div><strong class="mono text-good" style="white-space:nowrap;font-size:1.02rem">${esc(formatMoney(slip.net, S.country))}</strong></div>`;
         })()}
         </div>
@@ -4839,7 +4942,7 @@ function renderFinanceChartsHtml(S) {
       <div data-chart="cash-balance" data-first-balance="${Math.round(pts[0].value)}" data-last-balance="${Math.round(pts[pts.length - 1].value)}" data-min-balance="${Math.round(lo)}" data-max-balance="${Math.round(hi)}">
         ${financeLineSvg(S, pts, { color: 'var(--chart-navy)', ariaLabel: 'Cash balance over time' })}
         <div class="muted" style="font-size:0.82rem;margin-top:6px">
-          Cash now: <strong class="mono">${esc(formatMoney(pts[pts.length - 1].value, S.country))}</strong> · Lowest cash: <strong class="mono">${esc(formatMoney(lo, S.country))}</strong> · Highest cash: <strong class="mono">${esc(formatMoney(hi, S.country))}</strong> · ${pts.length} cash entries, oldest first. This is cash only, not net worth (homes, cars, gold and debts are not in it).
+          Cash now: <strong class="mono">${esc(formatMoney(pts[pts.length - 1].value, S.country))}</strong> · Lowest cash: <strong class="mono">${esc(formatMoney(lo, S.country))}</strong> · Highest cash: <strong class="mono">${esc(formatMoney(hi, S.country))}</strong> · ${pts.length} cash lines, oldest first. This is cash only, not net worth (homes, cars, gold and debts are not in it).
         </div>
       </div>`;
   }
@@ -4905,7 +5008,7 @@ function renderFinanceChartsHtml(S) {
     <div class="card">
       <div class="section-head">
         <h3>Money History</h3>
-        <span class="hud-pill mono">${ledgerCount} transactions recorded</span>
+        <span class="hud-pill mono">${ledgerCount} ledger lines recorded</span>
       </div>
       <div class="money-empty">
         <div class="money-empty-kicker">Monthly household statement</div>
@@ -4932,7 +5035,7 @@ function renderFinanceChartsHtml(S) {
     <div class="card">
       <div class="section-head">
         <h3>Money History</h3>
-        <span class="hud-pill mono">${ledgerCount} transactions recorded</span>
+        <span class="hud-pill mono">${ledgerCount} ledger lines recorded</span>
       </div>
       ${cashSlots}
       <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Net Worth Over Time</h4>

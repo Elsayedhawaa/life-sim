@@ -11,6 +11,7 @@ import{personMind,canContactPerson}from './personMind.js';
    ========================================================================== */
 
 import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
+import { estateSettlement } from './estateShares.js';
 import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple } from '../core/schema.js';
 import { getCountry, formatMoney, COUNTRY_IDS } from '../data/countries.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
@@ -31,12 +32,21 @@ export function getAllKnownLivingPeople(S) {
   return Object.values(S.people).filter(p => p && p.alive && p.id !== 'player');
 }
 
+const PAST_TENSE_VERBS = new Set(['told','said','gave','went','kept','took','made','paid','sent','wrote','left','met','brought','spoke','held','drove','ran','taught','thought','fought','built','bought','caught','chose','came','did','drew','ate','fell','felt','found','got','had','heard','hid','hit','knew','led','lent','lost','meant','put','read','rode','rose','saw','sold','sat','slept','spent','stood','swore','threw','understood','wore','won','stayed','moved','reached','promised','called','visited','helped']);
+
 export function rememberDeed(S, person, kind, summary, impact = {}) {
   if (!person || !person.rel) return;
   /* A generic 'event' memory used to store the button label as the memory ("Tell Aya and replace them"). Say what it is: a decision the player made. */
   if (kind === 'event' && typeof summary === 'string' && summary && !/[.!?]$/.test(summary) && !/^You /.test(summary)) {
-    const low = /^[A-Z][a-z]/.test(summary) ? summary[0].toLowerCase() + summary.slice(1) : summary;
-    summary = `You decided to ${low.replace(/^(?:to )/, '')}.`;
+    /* A deed already written in the past tense ("Promised to stay in touch")
+       takes "You"; only a bare verb phrase ("Tell Aya and replace them")
+       needs the decision wrapper. The old wrapper produced "You decided to
+       promised to stay in touch". */
+    const bare = summary.replace(/^(?:to )/, '');
+    const first = ((bare.match(/^[A-Za-z']+/) || [''])[0]).toLowerCase();
+    const past = /ed$/.test(first) || PAST_TENSE_VERBS.has(first);
+    const low = /^[A-Z][a-z]/.test(bare) ? bare[0].toLowerCase() + bare.slice(1) : bare;
+    summary = past ? `You ${low}.` : `You decided to ${low}.`;
   }
   person.rel.memories.unshift({
     id: nextId(S, 'mem'),
@@ -1105,6 +1115,10 @@ export function handleNpcDeath(S, person) {
     const flightCost = abroad ? Math.round(convertCurrency(650, 'usa', S.country, S.year)) : 0;
     const funeralShare = Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 1.2, S.country, S.year));
 
+    /* v704 - a death is news: it goes into the record so the monthly
+       Gazette prints it. The card handles the estate; the paper says what
+       happened, in the same words the record holds. */
+    recordJournalCapped(S, `death_${person.id}`, [`${person.fullName}, your ${String(person.relationLabel || person.role || 'relative').replace(/^Your\s+/i, '').toLowerCase()}, died at age ${person.age}.`], 'milestone', 1);
     queueScene(S,buildBereavementScene(S,{personId:person.id,year:S.year,funeralShare,country:S.country,inheritedAmount,estateCountry:person.residenceCountry,speakerId:livingSibs[0]?.id||otherParent?.id||null}),true);
   } else {
     /* v388 (design call, mine): a sentence, not a label in brackets. "Recruiter, X" reads "your recruiter at X". */
@@ -1230,7 +1244,31 @@ export function generateContextualLine(S, person) {
     if (person.role === 'mother' || person.role === 'father') {
       return `"The house in ${here} feels quieter with you in ${getCountry(S.country).name}. Take care of your health."`;
     }
-    return `"Life in ${getCountry(S.country).name} suits you, tell me when you’re visiting me in ${here} next."`;
+    /* A line per person, built from that person's own record. The old
+       fallback was one sentence printed identically on every friend living
+       abroad. Nothing recorded, no line: the card is shorter. */
+    const job = person.career && person.career.title && person.career.title !== 'Retired' ? person.career.title : '';
+    const lastYear = Number(person.rel?.lastContactYear) || 0;
+    const gap = lastYear > 0 ? Math.max(0, S.year - lastYear) : 0;
+    /* Three shapes, picked by the person's own id so two people with the same
+       job do not read the same sentence, and every word comes from the
+       record: their job, their city, the year they were last seen. */
+    const lines = [];
+    if (job) lines.push(`"${job} work keeps me here in ${here}. There is a bed for you if you come."`);
+    if (job) lines.push(`"Still ${job} in ${here}. When are you coming to see the place?"`);
+    if (gap >= 2) lines.push(`"${gap} years since I last saw you. Come and put that right in ${here}."`);
+    if (!lines.length) return '';
+    let seed = 0; for (const ch of String(person.id || '')) seed = (seed + ch.charCodeAt(0)) % 997;
+    /* Two friends in the same job would otherwise draw the same shape: the
+       person's rank among the people living abroad in that job shifts it. */
+    if (job) {
+      const peers = Object.values(S.people || {})
+        .filter(q => q && q.alive && q.id !== person.id && q.residenceCountry && q.residenceCountry !== S.country && q.career && q.career.title === job)
+        .map(q => q.id).sort();
+      const before = peers.filter(id => String(id) < String(person.id)).length;
+      seed += before;
+    }
+    return lines[seed % lines.length];
   }
 
   if (person.rel.resentment >= 55) {
@@ -1809,7 +1847,7 @@ export function buildNpcWeddingScene(S,invite){
  if(!invite || !Number.isFinite(invite.giftCost) || invite.giftCost<=0 || !invite.country)return null;
  const person=S.people[invite.personId],partner=S.people[invite.partnerId];if(!person?.alive||!partner?.alive)return null;
  const cost=Math.round(convertCurrency(invite.giftCost,invite.country,S.country,S.year));
- return{key:`npc_wedding_${person.id}_${invite.year}`,weddingInvite:invite,category:'family',title:person.firstName+' Is Getting Married',text:`${person.firstName} and ${partner.fullName}: ${invite.place}. The gift comes out of your cash.`,choices:[{label:`Send wedding gift · ${formatMoney(cost,S.country)}`,available:()=>S.money.cash>=cost&&!S.legal.weddingReplies?.[person.id+'_'+invite.year],effect:st=>{const p=st.people[invite.personId];if(!p?.alive||st.money.cash<cost)return;st.legal.weddingReplies??={};const key=person.id+'_'+invite.year;if(st.legal.weddingReplies[key])return;walletMove(st,-cost,'Wedding gift for '+p.firstName,'family');noteSocialContact(st,p);p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(cost,st.country,p.residenceCountry||st.country,st.year);st.legal.weddingReplies[key]='gift';rememberDeed(st,p,'wedding_gift','Sent a wedding gift.',{affection:10,respect:6,trust:5});recordJournalCapped(st,'wedding_gift',[`You sent ${p.firstName} a wedding gift. No trip was booked.`,`A wedding gift went to ${p.firstName}. You did not travel for it.`,`You gave ${p.firstName} a wedding gift and stayed home.`,`You paid for a wedding gift for ${p.firstName} and sent it ahead.`,`Your gift reached ${p.firstName} for the wedding. You were not there.`],'family',3);}},{label:'Send congratulations without a gift',effect:st=>{st.legal.weddingReplies??={};st.legal.weddingReplies[person.id+'_'+invite.year]='congratulations';if(st.people[person.id])noteSocialContact(st,st.people[person.id]);recordJournalCapped(st,'wedding_no_gift',[`You congratulated ${person.firstName} but sent no gift.`,`You wrote to ${person.firstName} to say congratulations. No gift went with it.`,`${person.firstName}'s wedding got your good wishes and no gift.`,`You sent ${person.firstName} your best wishes and kept the money.`,`Your note to ${person.firstName} was warm, and it came without a gift.`],'family',3);}}]};
+ return{key:`npc_wedding_${person.id}_${invite.year}`,weddingInvite:invite,category:'family',title:person.firstName+' Is Getting Married',text:`${person.firstName} and ${partner.fullName}: ${invite.place}. The gift comes out of your cash.`,choices:[{label:`Send wedding gift · ${formatMoney(cost,S.country)}`,available:()=>S.money.cash>=cost&&!S.legal.weddingReplies?.[person.id+'_'+invite.year],effect:st=>{const p=st.people[invite.personId];if(!p?.alive||st.money.cash<cost)return;st.legal.weddingReplies??={};const key=person.id+'_'+invite.year;if(st.legal.weddingReplies[key])return;walletMove(st,-cost,'Wedding gift for '+p.firstName,'family');noteSocialContact(st,p);p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(cost,st.country,p.residenceCountry||st.country,st.year);st.legal.weddingReplies[key]='gift';rememberDeed(st,p,'wedding_gift',`Sent a wedding gift for ${p.firstName}'s wedding.`,{affection:10,respect:6,trust:5});recordJournalCapped(st,'wedding_gift',[`You sent ${p.firstName} a wedding gift. No trip was booked.`,`A wedding gift went to ${p.firstName}. You did not travel for it.`,`You gave ${p.firstName} a wedding gift and stayed home.`,`You paid for a wedding gift for ${p.firstName} and sent it ahead.`,`Your gift reached ${p.firstName} for the wedding. You were not there.`],'family',3);}},{label:'Send congratulations without a gift',effect:st=>{st.legal.weddingReplies??={};st.legal.weddingReplies[person.id+'_'+invite.year]='congratulations';if(st.people[person.id])noteSocialContact(st,st.people[person.id]);recordJournalCapped(st,'wedding_no_gift',[`You congratulated ${person.firstName} but sent no gift.`,`You wrote to ${person.firstName} to say congratulations. No gift went with it.`,`${person.firstName}'s wedding got your good wishes and no gift.`,`You sent ${person.firstName} your best wishes and kept the money.`,`Your note to ${person.firstName} was warm, and it came without a gift.`],'family',3);}}]};
 }
 export function restoreNpcWeddingScene(S,saved){return saved?.weddingInvite?buildNpcWeddingScene(S,saved.weddingInvite):null;}
 
@@ -1823,6 +1861,25 @@ export function buildFamilyBackingScene(S,request){
 }
 export function restoreFamilyBackingScene(S,saved){return saved?.familyBackingSnapshot?buildFamilyBackingScene(S,saved.familyBackingSnapshot):null;}
 
+/* v703 - THE ESTATE IN WORDS, WITH EVERY HEIR ON ITS OWN LINE. The card used
+   to say "Their savings pass to you to you" and counted savings only, while
+   naming a brother on the same page. The whole estate (savings, home, car) is
+   valued here and divided by the shares Egyptian law fixes; where the save
+   cannot prove the heirs, the card says that instead of inventing a split. */
+function estateSentence(S, p, country, playerShare) {
+  const split = estateSettlement(S, p.id);
+  const money = (v) => formatMoney(v, split.estate?.country || country);
+  if (!split.ok) {
+    return 'The estate comes to ' + money(split.estate?.total || 0) + ', and ' + split.reason.charAt(0).toLowerCase() + split.reason.slice(1);
+  }
+  const parts = split.estate.parts.map(x => money(x.amount) + ' in ' + x.label).join(', ');
+  const charity = split.charity > 0
+    ? ' Their will leaves ' + split.charityPct + '% (' + money(split.charity) + ') to charity, so ' + money(split.distributable) + ' is divided.'
+    : '';
+  const lines = split.lines.map(l => l.name + ', ' + l.relation + ': ' + money(l.amount) + ' (' + (l.fraction * 100).toFixed(2) + '%)').join('. ');
+  return 'The estate is ' + money(split.estate.total) + ' (' + parts + ').' + charity + ' Under the shares the law fixes: ' + lines + '. Your own share is ' + money(playerShare) + ' of the cash, paid when you settle the funeral.';
+}
+
 export function buildBereavementScene(S,notice){
  const p=S.people[notice?.personId];if(!p||p.alive)return null;
  const country=notice.country,fee=notice.funeralShare;
@@ -1832,7 +1889,7 @@ export function buildBereavementScene(S,notice){
  const settle=st=>{st.money.parentEstateReceipts??=[];if(st.money.parentEstateReceipts.some(r=>r.personId===p.id))return;const parent=st.people[p.id],native=Math.max(0,Number(parent.career?.savingsLocal)||0);const amount=Math.min(share,Math.max(0,Math.floor(convertCurrency(native,estateCountry,country,st.year))));if(amount>0){parent.career.savingsLocal=Math.max(0,native-convertCurrency(amount,country,estateCountry,st.year));walletMove(st,Math.round(convertCurrency(amount,country,st.country,st.year)),'Estate cash share from '+p.firstName,'inheritance');}st.money.parentEstateReceipts.push({personId:p.id,amount,country,year:st.year});};
  const answered=st=>!!st.legal.bereavementReplies?.[key];
  const reply=(st,paid)=>{if(answered(st))return;if(paid&&(st.country!==country||st.money.cash<fee))return;if(paid)walletMove(st,-fee,'Funeral contribution for '+p.firstName,'family');settle(st);st.legal.bereavementReplies??={};st.legal.bereavementReplies[key]={year:st.year,contribution:paid?fee:0,country};recordJournal(st,'You remembered '+p.fullName+'. '+(paid?'You paid your share of the funeral costs.':'You did not contribute to the funeral costs.'),'family');};
- return{key,category:'family',speakerId:notice.speakerId,bereavementSnapshot:notice,title:'Remembering '+p.firstName,text:p.fullName+' died at age '+p.age+'. Your share of the funeral costs is '+formatMoney(fee,country)+'. Their savings pass to you to you: '+formatMoney(share,country)+', never more than they had saved.',choices:[{label:'Contribute '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee&&!answered(S),effect:st=>reply(st,true)},{label:'Remember them · no payment',effect:st=>reply(st,false)}]};
+ return{key,category:'family',speakerId:notice.speakerId,bereavementSnapshot:notice,title:'Remembering '+p.firstName,text:p.fullName+' died at age '+p.age+'. Your share of the funeral costs is '+formatMoney(fee,country)+'. '+estateSentence(S,p,country,share),choices:[{label:'Contribute '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee&&!answered(S),effect:st=>reply(st,true)},{label:'Remember them · no payment',effect:st=>reply(st,false)}]};
 }
 export function restoreBereavementScene(S,saved){return saved?.bereavementSnapshot?buildBereavementScene(S,saved.bereavementSnapshot):null;}
 
