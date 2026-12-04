@@ -250,13 +250,27 @@ export function repairExitDebtLabels(S) {
     const pay = Math.max(1, Number(loan.monthlyPayment) || 1);
     const bal = Math.max(0, Number(loan.balance) || 0);
     loan.remainingMonths = bal > 0 ? Math.max(1, Math.ceil(bal / pay)) : 0;
-    if (loan.purpose !== 'business_exit' || /closed \d{4}/.test(String(loan.label || ''))) continue;
-    const name = String(loan.label || '').replace(/^Business exit shortfall:\s*/, '').replace(/\s*\(closed\)\s*$/, '').trim();
+    if (loan.purpose !== 'business_exit') continue;
+    const name = String(loan.label || '').replace(/^Business exit shortfall:\s*/, '').replace(/\s*\(closed[^)]*\)\s*$/, '').trim();
     if (!name) continue;
-    /* the year it closed is in the journal entry the exit wrote; without one, say so rather than invent a year */
-    const hit = (Array.isArray(S.journal) ? S.journal : []).find(x => {
-      const t2 = typeof x === 'string' ? x : String(x && x.text || '');
-      return t2.includes(`${name} closed`) || t2.includes(`${name}:`) && /unpaid bills remains in collections/i.test(t2);
+    /* v622 - A LOAN CLOSES ON A REPAYMENT THAT TAKES IT TO ZERO, AND ON NOTHING ELSE. The repair used to look for any
+       journal line naming the venture and take its year as the closure, and the line that creates the debt ("unpaid bills
+       remains in collections") names the venture too. So a debt with 359,811 still owed and 18 payments left was marked
+       closed in November 1996, back-dated eight months, and its label started claiming the shop had closed: the "Cleared
+       collections debt in full: ... (closed 1996)" line on his statement, on a debt he was still paying.
+       Two rules now. A balance means the debt is live, and a live debt carries no closure date at all. And when a debt
+       really is closed, the record that created it is never taken as the record that settled it. */
+    if (bal > 0) {
+      delete loan.closedYear;
+      delete loan.closedMonth;
+      loan.label = `Business exit shortfall: ${name}`;
+      continue;
+    }
+    if (/closed \d{4}/.test(String(loan.label || ''))) continue;
+    /* the closure is the line that says it closed, never the line that opened the debt */
+    const hit = (Array.isArray(S.journal) ? S.journal : []).find((x) => {
+      const t2 = typeof x === 'string' ? x : String((x && x.text) || '');
+      return t2.includes(`${name} closed`);
     });
     const year = Number(loan.closedYear) || Number(hit && hit.year) || null;
     if (year) { loan.closedYear = year; loan.closedMonth = Number(loan.closedMonth) || Number(hit && hit.month) || null; }
