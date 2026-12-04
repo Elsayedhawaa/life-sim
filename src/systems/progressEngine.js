@@ -535,7 +535,17 @@ export function getProgress(S) {
    warning, miss 3 = repossession / foreclosure / business closure).
    ========================================================================== */
 
-const DEBT_CHAIN = 'Miss one payment and there is a late fee and your credit score drops. Miss twice and the bank warns you. Miss three times and the bank can repossess what the loan bought. Or foreclose on a home.';
+/* v223 T9a - WHAT A MISSED PAYMENT DOES IS WHAT settleHouseholdMonth DOES TO THAT LOAN. The one sentence every loan carried ended
+   "Or foreclose on a home.", a fragment, and nothing on a business debt forecloses on a home. The engine: a miss adds a late fee
+   and drops the credit score, the second misses a warning, the third repossesses a car loan's car and sends whatever is still
+   owed (every other loan, whole) to collections, where the balance is frozen. A loan already in collections has none of that
+   left to come: it is frozen, still payable, and clearing it lifts the score. */
+function debtChain(loan) {
+  if (loan && loan.inCollections) return 'Already in collections: the balance is frozen and carries no more interest. It is still payable, and clearing it lifts your credit score.';
+  const lead = 'Miss one payment and a late fee is added and your credit score drops. Miss twice and the bank warns you. ';
+  if (loan && loan.assetKind === 'car' && loan.carId) return lead + 'Miss three times and the bank repossesses the car; whatever is still owed goes to collections.';
+  return lead + 'Miss three times and it goes to collections: the balance is frozen and your credit score falls sharply.';
+}
 import { businessRunway, runningCapital } from './businessGrowth.js';
 const BUSINESS_CLOSURE = 'A business that keeps missing payments is closed after 3 missed payments and sold off for half of what you put into it.';
 const BUSINESS_CLOSURE_LOSSES = 'A business that keeps losing money closes once its own capital is used up, and is sold off for half of the capital it had left. Your personal cash does not count unless you put it into the business.';
@@ -571,7 +581,7 @@ export function computeStakes(S) {
       section: 'Money',
       title: `${loan.label || 'Loan'}, ${moneyFmt(balance)} still owed`,
       detail: `Monthly payment ${moneyFmt(Number(loan.monthlyPayment) || 0)}${missed > 0 ? `, already missed ${missed} payment${missed > 1 ? 's' : ''}` : ''}.`,
-      consequence: DEBT_CHAIN
+      consequence: debtChain(loan)
     });
   }
 
