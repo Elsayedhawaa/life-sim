@@ -2637,10 +2637,20 @@ h1, h2, h3,
 .spread .sp-speaker { text-align: center; margin-top: 2px; }
 .spread .scene-people { text-align: center; }
 .spread .scene-body { max-width: 62ch; margin: 10px auto 15px; }
+/* A raised initial, not a drop cap, and a small one. The floated 2.7em letter
+   took the first letter out of the word: at phone width "Side by side" printed
+   as a large S, a gap, then "ide by side", and every scene card opened on a
+   split word. Floating it is not the only cause. The letter's own right side
+   bearing grows with its size, so at 1.9em on 15.3px body text it measured a
+   visible gap with no padding, margin or letter-spacing adding anything
+   (getComputedStyle on ::first-letter: float none, padding 0, margin 0,
+   letter-spacing normal, font-size 29.07px). At 1.2em the bearing is a pixel
+   and the word reads whole. Keep it near the body size: the colour and the
+   display serif carry the accent, not the scale. */
 .spread .scene-body::first-letter {
   font-family: var(--font-display); font-weight: 700;
-  font-size: 2.7em; line-height: 0.8; float: left;
-  padding: 4px 8px 0 0; color: var(--chapter-accent, var(--brand-terracotta));
+  font-size: 1.2em; line-height: 1; float: none;
+  padding: 0; color: var(--chapter-accent, var(--brand-terracotta));
 }
 /* A body that opens on a person's name keeps its normal first letter: the drop
    cap would print the name's initial as a huge letter and read as a lowercase
