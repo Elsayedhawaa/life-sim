@@ -35,8 +35,9 @@ import { getVentureCatalog } from '../data/ventureCatalog.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures } from '../systems/businessCatalog.js';
 import { launchDistrictQuote, launchRotaCapacity } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
+import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
-import { renderStaffListHtml } from '../systems/businessRoles.js';
+import { renderStaffListHtml, roleLabel } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -628,7 +629,7 @@ function teamHtml(S, biz, pl) {
   const roster = staff.map(e => `<div class="bd-person">
       <span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')} · skill ${num(e.skill)} · ${num(e.hoursPerWeek || 40)} h</small></span>
       <span class="bd-person-pay">${money(S, e.wageLocal, country)}</span>
-      <button class="bd-mini" data-action="biz-employee" data-staff="${esc(e.id)}">Open</button>
+      <button class="bd-mini" data-action="biz-employee" data-staff="${esc(e.id)}" data-open="1">Open</button>
     </div>`).join('');
   /* The tier buttons only exist where the engine takes one: an item-catalogue company with a ledger hires at a named
      experience tier, every other business hires at its role's own rate and refuses a tier. Sending a tier the engine will

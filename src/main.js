@@ -2672,7 +2672,7 @@ if (typeof document !== 'undefined') {
       handleActionResult(res); return;
     }
     if(action==='biz-sector'){uiState.bizSector=btn.dataset.sector;renderApp();return;}
-    if(action==='biz-employee'){uiState.bizEmployee=btn.dataset.staff;renderApp();return;}
+    if(action==='biz-employee'){uiState.bizEmployee=btn.dataset.staff;/* v560 - the Team row's Open button used to set the selection and redraw the same screen, so it did nothing: the person's own panel lives on the Hiring and shifts desk. From the Team tab it now opens that desk on that person. */if(btn.dataset.open)uiState.bizTab='more-team';renderApp();return;}
     if(action==='input-choice'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(inputAction(S,biz,btn.dataset.kind,btn.dataset.input,btn.dataset.value));return;}
     if(action==='catalog-shelf-order'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(shelfOrder(S,biz,btn.dataset.item,Number(btn.dataset.days)||7));return;}
     if(action==='catalog-choice'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(catalogAction(S,biz,btn.dataset.kind,btn.dataset.item,btn.dataset.value));return;}
