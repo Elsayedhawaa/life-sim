@@ -1536,6 +1536,80 @@ export function syncPlayerCareerMirror(S) {
    registration lands and this line keeps it instead of resetting it. */
 var personIncomeHook = personIncomeHook || null;
 export function registerPersonIncomeHook(fn) { personIncomeHook = fn; }
+
+/* v650 — A PERSON RECORD THE LOOPS CAN READ.
+   Hand-built and migrated people can arrive with no career, no rel and no relationshipProgress at all. The monthly
+   ticks read those three with no guard: tickRelationshipProgression reads sp.rel.trust (relationshipProgression.js:20),
+   and tickNpcAutonomyYearly reads person.career.monthlyIncomeLocal and walks person.rel.promises (soulEngine.js:815,
+   942, 950). One such person threw on every Next Month and the month died with nothing on screen (audit, his save:
+   p_900 Yara Hawaa, child, 8, and p_901 Hoda Fahmy, wife, 30).
+   The shape is filled once, here, with the same defaults createPerson writes above: not a guard in every loop, and no
+   draw from the life's random stream, because a repair must not shift any other outcome. The chemistry default is
+   hashed from the person's own id for that reason. The player is skipped: S.player's career is mirrored from S.career
+   by syncPlayerCareerMirror, which owns that record. Idempotent: it only ever fills what is missing or not a number. */
+function defaultCareerTitleForAge(age) {
+  const a = Math.max(0, Number(age) || 0);
+  return a < 5 ? 'Infant / Preschool'
+    : a < 12 ? 'Primary School Pupil'
+    : a < 18 ? 'Secondary Student'
+    : a < 22 ? 'University Student'
+    : 'Seeking Work';
+}
+
+export function repairPersonRecord(S, p) {
+  if (!p || typeof p !== 'object') return 0;
+  let n = 0;
+  if (!p.career || typeof p.career !== 'object') {
+    p.career = { title: defaultCareerTitleForAge(p.age), employer: null, track: null, monthlyIncomeLocal: 0, savingsLocal: 0 };
+    n += 1;
+  } else {
+    if (!Number.isFinite(Number(p.career.monthlyIncomeLocal))) p.career.monthlyIncomeLocal = 0;
+    if (!Number.isFinite(Number(p.career.savingsLocal))) p.career.savingsLocal = 0;
+  }
+  if (!p.rel || typeof p.rel !== 'object') {
+    p.rel = {
+      affection: 65, respect: 60, trust: 65, resentment: 0,
+      chemistry: 40 + (hashSeed(`${S.seed ?? ''}|${p.id}|rel|chemistry`) % 49),
+      lastContactTurn: S.turn || 0, lastContactYear: S.year, lastContactMonth: S.month,
+      memories: [], promises: [], currentWant: null,
+    };
+    n += 1;
+  } else {
+    if (!Number.isFinite(Number(p.rel.affection))) p.rel.affection = 65;
+    if (!Number.isFinite(Number(p.rel.respect))) p.rel.respect = 60;
+    if (!Number.isFinite(Number(p.rel.trust))) p.rel.trust = 65;
+    if (!Number.isFinite(Number(p.rel.resentment))) p.rel.resentment = 0;
+    if (!Array.isArray(p.rel.promises)) p.rel.promises = [];
+    if (!Array.isArray(p.rel.memories)) p.rel.memories = [];
+  }
+  if (!p.traits || typeof p.traits !== 'object') {
+    /* No draw and no invention of a personality: every trait at the scale's midpoint, so the person reads as neutral. */
+    p.traits = { warmth: 50, pride: 50, materialism: 50, traditionalism: 50, ambition: 50, reliability: 50 };
+    n += 1;
+  }
+  if (!Array.isArray(p.traitTags)) p.traitTags = deriveTraitTags(p.traits);
+  if (!p.vitals || typeof p.vitals !== 'object') {
+    p.vitals = { health: 85, happiness: 65, stress: 30, smarts: 65, looks: 65 };
+    n += 1;
+  }
+  if (!p.relationshipProgress || typeof p.relationshipProgress !== 'object') {
+    /* The engine's own default: relationshipProgression.js and spouseAutonomy.js both open with
+       `sp.relationshipProgress ??= {stage:'together'}`. */
+    p.relationshipProgress = { stage: 'together' };
+    n += 1;
+  }
+  return n;
+}
+
+export function repairPersonRecords(S) {
+  if (!S || !S.people) return 0;
+  let n = 0;
+  for (const p of Object.values(S.people)) {
+    if (!p || typeof p !== 'object' || p === S.player || p.id === 'player') continue;
+    n += repairPersonRecord(S, p);
+  }
+  return n;
+}
 export function ensureExtendedState(S) {
   if (!S) return S;
   /* v411 review: a partial or corrupted save can reach render with no legal block at all, and the
@@ -1562,6 +1636,8 @@ export function ensureExtendedState(S) {
     if (!S.people) S.people = {};
     S.people['player'] = S.player;
   }
+  /* v650 — every other person's career, rel and relationshipProgress, filled once (see repairPersonRecords). */
+  repairPersonRecords(S);
   // Refresh only the selected balanced-goal definition, not earned history.
   if(S.ambition==='balanced'&&Array.isArray(S.goals)){
     const goal=S.goals.find(g=>g.id==='g_ambition');
