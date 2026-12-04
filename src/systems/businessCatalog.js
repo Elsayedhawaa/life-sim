@@ -97,6 +97,8 @@ export function emptyShelfMonth(S, biz) {
    unit cost, so the launch card can show the amount before he commits. */
 export function openingStockPlan(S, bizOrTypeId, opts = {}) {
   const typeId = typeof bizOrTypeId === 'string' ? bizOrTypeId : (bizOrTypeId && bizOrTypeId.typeId);
+  /* v613 - the opening order is charged at the house the shop buys from, when the caller knows which business it is */
+  const bizRef = (bizOrTypeId && typeof bizOrTypeId === 'object') ? bizOrTypeId : null;
   const vc = getVentureCatalog(catalogVentureId(typeId));
   if (!vc || !Array.isArray(vc.items) || !vc.items.length) return { ok: false, units: 0, cost: 0, lines: {} };
   const keep = Math.max(0.01, 1 - shelfSpoilageRate(typeId));
@@ -113,7 +115,7 @@ export function openingStockPlan(S, bizOrTypeId, opts = {}) {
     if (!(n > 0)) continue;
     lines[line.id] = n;
     units += n;
-    cost += n * localPrice0(S, line.unitCostUsd2026, typeId);
+    cost += n * (Number(localPrice0(S, line.unitCostUsd2026, typeId)) || 0) * (bizRef ? supplierPriceMult(bizRef, line.id) : 1);
   }
   return { ok: units > 0, units, cost: Math.round(cost), lines };
 }
@@ -129,7 +131,8 @@ export function shelfOrderQuote(S, biz, itemId, days) {
   /* cover means cover: a share of what he buys spoils before it sells, so the order carries that much more */
   const keep = Math.max(0.01, 1 - shelfSpoilageRate(biz.typeId));
   const units = Math.max(1, Math.ceil((perDay * Math.max(1, Number(days) || 1)) / keep));
-  const unitCost = localPrice0(S, line.unitCostUsd2026, biz.typeId);
+  /* v613 - the order is charged at the house he buys from */
+  const unitCost = Math.round((Number(localPrice0(S, line.unitCostUsd2026, biz.typeId)) || 0) * supplierPriceMult(biz, itemId) * 100) / 100;
   const cost = Math.round(units * unitCost);
   const onShelf = Math.max(0, Number((biz.shelf || {})[itemId]) || 0);
   return { ok: true, units, cost, unitCost, days: Math.max(1, Number(days) || 1), onShelf,
@@ -182,7 +185,8 @@ export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, mo
     const cover = onShelf / perDay;
     if (cover >= targetDays) continue;
     const want = Math.max(1, Math.ceil((perDay * targetDays) / keep) - onShelf);
-    const unitCost = localPrice0(S, line.unitCostUsd2026, biz.typeId);
+    /* v613 - the shop's own standing order is charged at the house it buys from */
+    const unitCost = Math.round((Number(localPrice0(S, line.unitCostUsd2026, biz.typeId)) || 0) * supplierPriceMult(biz, line.id) * 100) / 100;
     lines.push({ id: line.id, name: line.label, units: want, cost: Math.round(want * unitCost), unitCost });
   }
   const units = lines.reduce((n, l) => n + l.units, 0);
@@ -228,7 +232,8 @@ export function shelfUnitCost(S, biz, itemId) {
   const cat = getVentureCatalog(biz && biz.typeId);
   const line = cat && Array.isArray(cat.items) ? cat.items.find(i => i.id === itemId) : null;
   if (!line) return 0;
-  return Math.max(0, Number(localPrice0(S, line.unitCostUsd2026, biz && biz.typeId)) || 0);
+  /* v613 - what he would pay to buy one today, from the house he buys from: the catalogue invoice times that supplier's price */
+  return Math.max(0, (Number(localPrice0(S, line.unitCostUsd2026, biz && biz.typeId)) || 0) * supplierPriceMult(biz, itemId));
 }
 /* Stock goes on the shelf here and nowhere else: a hand order, the shop's own standing order, the opening stock, the month's
    put-back and the migration all come through this one call, so a line can never hold units whose cost nobody knows. */
@@ -364,7 +369,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     stock: Math.max(0, Number((biz.shelf || {})[i2.id]) || 0),
     /* v612 - the shelf is valued at what it paid, not at today's invoice. No S in this function: the fallback is the same
        local price the item line was just priced with. */
-    stockValue: Math.round(Math.max(0, Number((biz.shelf || {})[i2.id]) || 0) * Math.max(0.01, Number(shelfCosts(biz)[i2.id]) || Math.round(lp(i2.unitCostUsd2026) * 100) / 100) * 100) / 100,
+    stockValue: Math.round(Math.max(0, Number((biz.shelf || {})[i2.id]) || 0) * Math.max(0.01, Number(shelfCosts(biz)[i2.id]) || Math.round(lp(i2.unitCostUsd2026) * 100) / 100 * supplierPriceMult(biz, i2.id)) * 100) / 100,
     pending: null, wip: null, history: []
   }));
   const ledger = { version: 1, lastMonth: null, lastResult: null, items };
@@ -434,16 +439,24 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? shelfSpoilageRate(biz.typeId) : 0 });
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
-    return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
+    return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), expiredCost: Math.round((Number(r.expiredCost) || 0) * 100) / 100, shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
       /* THE SUPPLIER'S PRICE LANDS ON THE GOODS LINE, HERE. The shelf is priced at what it was bought for, so a cheaper
          supplier never reached the goods cost; the month charges the goods it sold at the price of the house it buys from. */
-      units: Math.round(r.units * 100) / 100, revenue: Math.round(r.revenue), cogs: Math.round(r.direct * supplierPriceMult(biz, r.id)),
+      /* v613 - THE HOUSE HE BUYS FROM IS IN THE COST OF THE STOCK, NOT A TAX ON THE SALE. The supplier's multiplier used to
+         land here, on everything sold, including stock that was bought before he changed house: the shelf was carried at one
+         price and charged at another. It now lands on the purchase (see shelfUnitCost and the order quotes), so a cheaper
+         supplier lowers what the order costs and what the new stock is carried at, and the goods line is what the shelf paid. */
+      units: Math.round(r.units * 100) / 100, revenue: Math.round(r.revenue), cogs: Math.round(r.direct),
       priceMult: itemPriceMult(biz, r.id), bound: r.bound || 'people' };
   });
   const revenueExact = outItems.reduce((a, x) => a + x.revenue, 0);
   /* v567 - WHAT THE SHELF LOST, IN MONEY. The settle counts the units that expired; this is those units at their own unit
      cost, so the month carries the loss as its own line. */
-  const spoilageExact = outItems.reduce((a, x) => a + (Number(x.expired) || 0) * (Number(x.unitCost) || 0), 0);
+  /* v613 - WHAT THE SHELF PAID FOR WHAT IT LOST. The write-off used to be the expired units times the catalogue's input price,
+     so a house that charges 20 percent more wrote the loss off 20 percent light, and the goods line and the write-off valued the
+     same shelf at two prices. The ledger expires the units at the shelf's own average cost and reports that money on the row;
+     the month reads it. One figure, one owner. */
+  const spoilageExact = settled.rows.reduce((a, r) => a + (Number(r.expiredCost) || 0), 0);
   const cogsExact = outItems.reduce((a, x) => a + x.cogs, 0);
   const cogsDefault = c.items.reduce((a, i2) => a + i2.baselineUnitsPerMonth * demandIndex * lp(i2.unitCostUsd2026), 0);
   const best = outItems.reduce((b2, it) => (!b2 || it.revenue > b2.revenue ? it : b2), null);

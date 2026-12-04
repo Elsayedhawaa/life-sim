@@ -689,7 +689,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   return pl;
 }
 
-export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
+export function computeBusinessMonthFull(S,biz,opts={}){const capitalRestated=keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
+  /* v613 - the year's capital restatement rides on the month it happened in, and on no other: the money block prints it,
+     the statement does not, because it is not a profit and loss item. */
+  if(out&&capitalRestated)out.capitalRestated=capitalRestated;
   /* v578 - THE SHELF IS PAID FOR OUT OF THE MONTH THAT HAS FINALLY SETTLED, which is this point and no earlier: the fold does
      not know the month effects, the growth reinvestment, the country's tax or the receivables, and stock bought with any of
      those still wrong leaves the shop holding units the month never paid for. */
