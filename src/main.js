@@ -3,7 +3,7 @@ import{setSupplier as setInputSupplier}from './systems/businessSuppliers.js';
 import {courtshipAction,reconnectCourtship} from './systems/courtshipLife.js';
 import{toggleHardLifeEvents}from'./systems/hardLifePrefs.js';
 import{settleWaterDamage}from'./systems/homeWaterDamage.js';
-import{settlePersonalReceivable}from'./systems/personalReceivables.js';
+import{settlePersonalReceivable,writeOffTenantDebt}from'./systems/personalReceivables.js';
 import {repairPlayerRentalDamage,payPlayerRentArrears} from './systems/playerTenancy.js';
 import{hiringAction}from'./systems/companyHiring.js';
 import{customerAction}from'./systems/companyCustomers.js';
@@ -2500,6 +2500,7 @@ if (typeof document !== 'undefined') {
     }
 
     if(action==='collect-personal-loan'){handleActionResult(settlePersonalReceivable(S,btn.dataset.id));return;}
+    if(action==='write-off-tenant-debt'){handleActionResult(writeOffTenantDebt(S,btn.dataset.id));return;}
     if(action==='pay-player-rent-arrears'){handleActionResult(payPlayerRentArrears(S));return;}
     if(action==='repair-player-rental'){handleActionResult(repairPlayerRentalDamage(S,btn.dataset.id));return;}
     if (action === 'rent-home') {
