@@ -311,18 +311,26 @@ const canLegallyEarn = S => { try { return canLegallyEarnSalary(S); } catch (_) 
    takings and writes them to the month (varianceLines), with material already decided there: a line under half a per cent of
    the month's takings is not material and is left out here rather than given a threshold of the screen's own. A month with
    nothing material prints nothing at all, which is the honest answer for most months. One line, one cause, one figure, and
-   the same sentence on Overview and on Money so the two screens cannot disagree. */
+   the same sentence on Overview and on Money so the two screens cannot disagree.
+   v615 - A CAUSE THAT COST NOTHING IS STILL A THING THAT HAPPENED. In January 1998 a counter hand was off sick for a week
+   and the month recorded it, but it moved no money because the street, not the team, was the limit that month, so it was
+   dropped before it reached him and he never learned about it. A line with no amount is an event, not a figure: the builder
+   supplies a full sentence as its label and it prints alone, with no amount and no currency. Money lines come first, biggest
+   first, and one event line takes the last place if there is room. An event is never printed with a zero beside it. */
 function varianceLinesHtml(S, biz, pl, country, limit) {
   const all = pl && Array.isArray(pl.varianceLines) ? pl.varianceLines : [];
-  const material = all
-    .filter(l => l && l.material !== false && Math.round(Math.abs(Number(l.amountLocal) || 0)) > 0)
-    .sort((a, b) => Math.abs(Number(b.amountLocal) || 0) - Math.abs(Number(a.amountLocal) || 0))
-    .slice(0, limit);
-  if (!material.length) return '';
-  return material.map(l => {
-    const amount = Math.round(Math.abs(Number(l.amountLocal) || 0));
+  const amountOf = l => Math.round(Math.abs(Number(l.amountLocal) || 0));
+  const moneyLines = all
+    .filter(l => l && l.material !== false && amountOf(l) > 0)
+    .sort((a, b) => amountOf(b) - amountOf(a));
+  /* an event carries no money, so the material test, which is a test on a figure, does not apply to it */
+  const events = all.filter(l => l && amountOf(l) === 0 && String(l.label || '').trim());
+  const lines = moneyLines.slice(0, limit).map(l => {
+    const amount = amountOf(l);
     return `<div class="bd-note">${esc(l.label || 'The weather')}: takings ${money(S, amount, country)} ${Number(l.amountLocal) < 0 ? 'under' : 'over'}.</div>`;
-  }).join('');
+  });
+  if (lines.length < limit && events.length) lines.push(`<div class="bd-note">${esc(String(events[0].label).trim())}</div>`);
+  return lines.join('');
 }
 
 function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
