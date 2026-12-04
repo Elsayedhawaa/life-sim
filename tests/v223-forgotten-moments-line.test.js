@@ -1,0 +1,20 @@
+/* "Small things fade, Liam has forgotten 1 little moment over the years." A comma splice with a saying in front. */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const raw = JSON.parse(fs.readFileSync(process.env.WL_SAVE || '/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json', 'utf8'));
+const store = new Map([['world_life_2_save_v1', raw.world_life_2_save_v1]]);
+globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
+const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
+const { renderPeopleTabHtml } = await import('../src/ui/views.js');
+const S = loadGameFromStorage();
+const people = Object.values(S.people).filter(p => p.id !== 'player' && p.alive && p.rel);
+const one = people[0], many = people[1];
+one.rel.memoriesForgotten = { count: 1, lastSummary: 'x' }; many.rel.memoriesForgotten = { count: 3, lastSummary: 'y' };
+for (const p of [one, many]) if (!(p.rel.memories || []).length) p.rel.memories = [{ year: S.year - 1, summary: 'You shared a meal.', kind: 'meal', weight: 1 }];
+const text = renderPeopleTabHtml(S, { peopleSub: 'circle' }).replace(/<[^>]+>/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
+const l1 = text.find(l => l === `${one.firstName} has forgotten 1 small moment.`);
+const l3 = text.find(l => l === `${many.firstName} has forgotten 3 small moments.`);
+assert.ok(l1, 'singular line: ' + text.filter(l => /forgotten/.test(l)).join(' | '));
+assert.ok(l3, 'plural line: ' + text.filter(l => /forgotten/.test(l)).join(' | '));
+assert.ok(!text.some(l => /Small things fade|little moment|over the years/.test(l)), 'the old wording is gone');
+console.log('v223 S12: the forgotten-moments line reads straight - OK');

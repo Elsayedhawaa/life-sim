@@ -2463,7 +2463,7 @@ function renderNpcCardHtml(S, p) {
               const mems = (p.rel?.memories || []).slice(0, 5);
               if (!mems.length) return '';
               const forgotten = p.rel?.memoriesForgotten;
-              return `<div style="font-size:0.78rem;margin-top:6px"><strong>What ${esc(p.firstName)} remembers:</strong><ul style="margin:2px 0 0 16px;padding:0">${mems.map(m => `<li>${esc(m.summary)} (${m.year})</li>`).join('')}</ul>${forgotten && forgotten.count > 0 ? `<div class="muted">Small things fade, ${esc(p.firstName)} has forgotten ${forgotten.count} little moment${forgotten.count > 1 ? 's' : ''} over the years.</div>` : ''}</div>`;
+              return `<div style="font-size:0.78rem;margin-top:6px"><strong>What ${esc(p.firstName)} remembers:</strong><ul style="margin:2px 0 0 16px;padding:0">${mems.map(m => `<li>${esc(m.summary)} (${m.year})</li>`).join('')}</ul>${forgotten && forgotten.count > 0 ? `<div class="muted">${esc(p.firstName)} has forgotten ${forgotten.count} small moment${forgotten.count > 1 ? 's' : ''}.</div>` : ''}</div>`;
             })()}
         </div>
       </div>
