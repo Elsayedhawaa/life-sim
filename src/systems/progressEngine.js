@@ -545,6 +545,20 @@ export function computeStakes(S) {
   const moneyFmt = (n) => {
     try { return formatMoney(n, S.country); } catch (_) { return String(n); }
   };
+  /* v624 - A BUSINESS'S MONEY IS ITS OWN COUNTRY'S MONEY. This block printed a UK shop's GBP figures under an EGP label:
+     Edinburgh read "1,092 EGP a month" and "233,791 EGP of capital" when both were pounds, and its EGP value is 1,240,760.
+     It now prints the figure in the business's own money and the home equivalent after it, the same way the Enterprises
+     screen already prints "+6,806 GBP (+36,120 EGP)". A business in the home country is unchanged. */
+  const bizCountry = (b) => String(b?.country || b?.figuresCurrency || S.country);
+  const bizMoneyFmt = (b, n) => {
+    const own = bizCountry(b);
+    const v = Number(n) || 0;
+    if (own === S.country) return moneyFmt(v);
+    try {
+      const home = convertCurrency(v, own, S.country, S.year);
+      return `${formatMoney(v, own)} (${formatMoney(Math.round(home), S.country)})`;
+    } catch (_) { return moneyFmt(v); }
+  };
 
   /* Money: open loans. The label is repaired first, so a debt written by an older build names the shop that closed. */
   repairExitDebtLabels(S);
@@ -657,17 +671,17 @@ export function computeStakes(S) {
     const rw = businessRunway(S, biz);
     stakes.push({
       section: 'Business',
-      title: `${biz.name} loses ${moneyFmt(rw.lossPerMonth || Math.abs(rw.lastNet || 0))} a month${misses > 0 ? ` and has missed ${misses} payment${misses > 1 ? 's' : ''}` : ''}`,
+      title: `${biz.name} loses ${bizMoneyFmt(biz, rw.lossPerMonth || Math.abs(rw.lastNet || 0))} a month${misses > 0 ? ` and has missed ${misses} payment${misses > 1 ? 's' : ''}` : ''}`,
       /* a business with no settled months has no loss history to divide, but it is still losing: the line names the capital
          it has left and says the losses are eating it, so the word capital is never missing from an at-risk stake. */
       /* v624 - A BUSINESS WITH NOTHING LEFT IS NOT COUNTED DOWN. Its capital is already gone, so the line says that instead of
          "0 months of capital left at that loss" or "the losses use up the 0 of capital it has left". */
       detail: rw.equity <= 0
-        ? `Its capital is gone: the losses have used up everything put in, and it is ${moneyFmt(Math.abs(rw.equity))} short.`
+        ? `Its capital is gone: the losses have used up everything put in, and it is ${bizMoneyFmt(biz, Math.abs(rw.equity))} short.`
         : rw.months !== null
           ? `${rw.months} month${rw.months === 1 ? '' : 's'} of capital left at that loss.`
           : (losing > 0
-              ? `${moneyFmt(rw.equity)} of capital left, and the losses are eating it.`
+              ? `${bizMoneyFmt(biz, rw.equity)} of capital left, and the losses are eating it.`
               : `No countdown: it made money last month.`),
       /* the consequence is this business's own, in its own numbers: a missed-payment business dies of the payment rule, a
          losing one of the capital rule. Never one shared paragraph under every item. */
@@ -675,7 +689,7 @@ export function computeStakes(S) {
         ? `${misses} missed payment${misses > 1 ? 's' : ''} so far: at 3 missed payments it is closed and sold for half of what is left.`
         : rw.equity <= 0
           ? 'Nothing is left of its capital, so it closes on its next losing month.'
-          : `the losses use up the ${moneyFmt(rw.equity)} of capital it has left, and it closes when that is gone.`
+          : `the losses use up the ${bizMoneyFmt(biz, rw.equity)} of capital it has left, and it closes when that is gone.`
     });
   }
 

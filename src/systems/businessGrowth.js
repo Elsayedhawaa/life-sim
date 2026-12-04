@@ -539,6 +539,25 @@ export function businessRunway(S, biz) {
      business history while the company's own card divided it by last month's wages and bills, so one company showed
      25 months on one screen and 17 on the other. A construction company now reads the company's own runway, the same
      function its card reads, and that runway names the bills and the build instalment in its burn. */
+  /* v624 - ONE RUN-RATE FOR EVERY BUSINESS, AND IT IS LAST MONTH. The home block averaged the losing months of the last six
+     while the Enterprises screen printed the last completed month's net, so one business read 13,176 on one screen and
+     12,343 on the other (Tech) and 226,390 against 11,109 (Construction). The sentence is forward-looking, so the run rate
+     is the last settled month's net, and the months left follow from that same number by definition.
+     A construction company keeps its own account as its capital (v553) and its bills and build instalment are still named
+     for the card, but its loss line is the month it actually settled like every other business. */
+  const lastSettled = (() => {
+    const hist = Array.isArray(biz.history) ? biz.history : [];
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const n = Number(hist[i] && hist[i].net);
+      if (Number.isFinite(n)) return n;
+    }
+    const n = Number(biz.lastPL && biz.lastPL.net);
+    return Number.isFinite(n) ? n : 0;
+  })();
+  /* v624 - A CONSTRUCTION COMPANY IS LEFT ON ITS OWN BURN UNTIL THE OWNER DECIDES. v586 pinned the portfolio row, the site
+     desk and the sentence to the company's own runway: bills plus the next instalment of its own build. That burn is a
+     forward number (what the account must pay next month), not a loss, so it is the one figure in this block that is not
+     the last settled month. Reported, not changed: switching it would break the row-and-desk invariant without his word. */
   if (company) {
     const rw = companyRunway(S, biz);
     return {
@@ -554,15 +573,14 @@ export function businessRunway(S, biz) {
   const equity = runningCapital(biz);
   const hist = (Array.isArray(biz.history) ? biz.history : []).slice(-6);
   const nets = hist.map(h => Number(h && h.net) || 0);
-  const losses = nets.filter(n => n < 0);
-  const avgLoss = losses.length ? Math.round(losses.reduce((a, b) => a + b, 0) / losses.length) : 0;
-  const last = nets.length ? nets[nets.length - 1] : 0;
+  /* v624 - the run rate is the last settled month, not an average that hides the good ones (see the note above). */
+  const last = lastSettled;
   const losing = last < 0;
-  const months = losing && avgLoss < 0 ? Math.max(0, Math.floor(equity / Math.abs(avgLoss))) : null;
+  const months = losing ? Math.max(0, Math.floor(equity / Math.abs(last))) : null;
   /* v576 - THE LINE SAYS WHOSE MONEY IT IS AND OVER WHICH MONTHS. "78 months left" on a business with negative equity is a
      number he cannot check; the fund and the window are part of the figure, not a footnote. */
   const fund = tech ? 'reserve' : company ? 'account' : 'capital';
-  return { months, equity, lossPerMonth: Math.abs(avgLoss), losing, lastNet: last, tech, company, fund, window: nets.length };
+  return { months, equity, lossPerMonth: losing ? Math.abs(last) : 0, losing, lastNet: last, tech, company, fund, window: nets.length };
 }
 
 /* v532 — the countdown in words, from the one function above, so the card and the stake panel cannot disagree. A runway past
@@ -589,11 +607,13 @@ export function businessRunwayText(S, biz) {
     };
   }
   /* v576 - what fund, over which months */
-  const window = `the last ${rw.window} settled month${rw.window === 1 ? '' : 's'}`;
+  /* v624 - the run rate is the last settled month (see businessRunway), so the sentence names that month instead of an
+     average over a window. */
+  const window = 'the last settled month';
   const short = rw.months > 120 ? 'No end in sight' : `${rw.months} mo · ${rw.fund}`;
   const long = rw.months > 120
     ? `It loses about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: that is more than ten years at this rate, so the money is not what will stop it.`
-    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${funds} left, at the average loss of ${window}. It has been losing about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
+    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${funds} left, at the loss of ${window}. It lost ${formatMoney(rw.lossPerMonth, S.country)} last month against ${formatMoney(rw.equity, S.country)} ${against}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
   return { months: rw.months, short, long, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech };
 }
 
