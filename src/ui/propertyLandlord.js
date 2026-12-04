@@ -39,7 +39,7 @@ function marketHistorySvg(S, history) {
       ${dots}
       <text x="${xFor(0)}" y="${(Number(yFor(first.rentIndex)) - 8).toFixed(1)}" font-size="9" style="fill:var(--ink-secondary)">${esc(`${MONTH_NAMES[(first.month - 1) % 12].slice(0, 3)} ${first.year}`)}: ×${first.rentIndex}</text>
       <text x="${xFor(pts.length - 1)}" y="${(Number(yFor(last.rentIndex)) - 8).toFixed(1)}" font-size="9" style="fill:var(--ink-secondary)" text-anchor="end">${esc(`${MONTH_NAMES[(last.month - 1) % 12].slice(0, 3)} ${last.year}`)}: ×${last.rentIndex}</text>
-      <text x="${padL}" y="${H - 7}" font-size="9" style="fill:var(--ink-secondary)">Rent index 1.00 = stable · above 1.00 rents are up · below 1.00 rents are down</text>
+      <text x="${padL}" y="${H - 7}" font-size="9" style="fill:var(--ink-secondary)">×1.00 means rents have not moved</text>
     </svg>`;
 }
 
@@ -57,7 +57,7 @@ export function renderMarketCardHtml(S) {
     return `
       <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
         <strong>${esc(getCountry(cid).name)} rental market: ${esc(stateWord)}</strong>
-        <span class="muted">, ${esc(RENT_CYCLE_LINE[market.state] || RENT_CYCLE_LINE.stable)} Rent index ×${market.rentIndex}${market.shockLabel ? ` · ${esc(market.shockLabel)}` : ''}</span>
+        <span class="muted">, ${esc(RENT_CYCLE_LINE[market.state] || RENT_CYCLE_LINE.stable)}${market.shockLabel ? ` · ${esc(market.shockLabel)}` : ''}</span>
         ${hist.length >= 2 ? `
           <div data-chart="property-market" data-country="${esc(cid)}" data-state="${esc(market.state)}" data-points="${hist.length}" style="margin-top:8px">
             ${marketHistorySvg(S, hist)}
@@ -111,7 +111,6 @@ function renderTenantCardHtml(S, prop) {
       <div style="margin:6px 0">
         <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100 · Tenancy standing ${esc(relWord)} (${t.relationship}/100)
         <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
-        ${person ? `<br><span class="muted">Listed under People, Your tenants.</span>` : ''}
       </div>`;
   } else {
     const afford = rentAffordability(S, prop);
@@ -180,7 +179,7 @@ function renderTenantCardHtml(S, prop) {
 
   return `
     <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
-      <strong>${esc(prop.name)} (${esc(getCountry(prop.country).name)})</strong>
+      <strong>${esc(prop.name)}${prop.country !== S.country ? ` (${esc(getCountry(prop.country).name)})` : ''}</strong>
       <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.gross, S.country))}/mo</strong>, agent fee <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.fee, S.country))}</strong>, you receive <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.net, S.country))}</strong> · Market ${esc(sum.market.label)} (×${sum.market.rentIndex})</span>
       ${tenantLine}
       ${depositLine}

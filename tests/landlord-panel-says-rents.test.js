@@ -9,5 +9,7 @@ S.propertyMarket = { gbr: { state: 'falling', label: 'Falling', line: 'Prices an
 const html = renderMarketCardHtml(S);
 assert.ok(html.includes('rental market: Falling'), 'named as the rental market');
 assert.ok(!/Prices ×|Prices and|0\.88/.test(html), 'no price figure or price claim');
-assert.ok(/Rent index ×0\.9/.test(html), 'the rent index stays');
+/* v223: the player reads the state in words; "Rent index" is the engine's name for the figure */
+assert.ok(!/Rent index/.test(html), 'no rent index jargon');
+assert.ok(/rents are falling/i.test(html), 'the state is said in words');
 console.log('landlord panel says rents: ok');
