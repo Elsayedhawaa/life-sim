@@ -341,6 +341,12 @@ export const EMPLOYER_FOUNDED = [
   ['Caixa Econômica Federal', 1861], // real: Decree 2.723 of 12 Jan 1861 (ri.caixa.gov.br/a-companhia/historia/)
   ['Punjab National Bank', 1894], // real: registered 19 May 1894 (pnb.bank.in/origin-of-PNB.html)
   ['Bank of Baroda', 1908], // real: founded 20 July 1908 (bankofbaroda.bank.in/about-us/history)
+  ['Spinneys Dubai', 1962], // real: first Spinneys supermarket in Deira in 1962 (the Dubai debut was 1961), spinneys.com/en-ae/our-story/
+  ['Choithrams', 1974], // real: first Choithrams supermarket in Dubai in 1974, choithramsgcc.com/en/contents/view/retail
+  ['Takashimaya', 1831], // real: founded 1831, takashimaya.co.jp/corp/english/companyprofile/leader/history.html
+  ['Mitsukoshi', 1673], // real: first store 1673, cp.mistore.jp/global/en/history.html
+  ['Vakko', 1934], // real: started 28 June 1934, vakkoesmod.com/en/istanbul/vakko/history/
+  ['Beymen', 1971], // real: launched 1971, beymen.com/en/sobre-beymen-c
   ['National Commercial Bank', 1953], // real: created by Royal Decree 26 Dec 1953, 200listedsecurities.saudiexchange.sa/Resources/200ListedSecurities/financials/saudi_national_bank.html and alahli.com/en/pages/about-us/who-we-are; the surviving bank of the April 2021 merger with Samba, renamed Saudi National Bank (ciratings.com/cra/saudi-national-banks-ratings-affirmed/, spa.gov.sa/w1513630); shown as Saudi National Bank (SNB) from 2021 by employerDisplayName
   ['Saudi British Bank', 1978], // real: established 1978 taking over the Saudi operations of the British Bank of the Middle East, disclosures.ifc.org/project-detail/SPI/23211/saudi-british-bank and sab.com 2022 annual report; renamed Saudi Awwal Bank (SAB) in April 2023, sab.com/en/about-us/newsroom/news-year-2023/following-the-successful-merger-and-integration-of-sabb-and-alawwal-bank/
   ['Al Rajhi Bank', 1987], // real: formed and licensed as a bank June 1987, alrajhibank.com.sa/ir24/overview/this_is_alrajhi_bank.html (the 1957/1978 entities were exchange and trading houses); same source as islamicBankingBasis.js

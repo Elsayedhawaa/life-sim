@@ -531,7 +531,9 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Majid Al Futtaim Retail",
-      "Lulu Hypermarket"
+      "Lulu Hypermarket",
+      "Spinneys Dubai",
+      "Choithrams"
     ]
   },
   "gbr": {
@@ -890,7 +892,9 @@ export const EMPLOYERS = {
     "trades": [
       "Aeon",
       "Seven & i Holdings",
-      "Lawson"
+      "Lawson",
+      "Takashimaya",
+      "Mitsukoshi"
     ]
   },
   "ita": {
@@ -1215,7 +1219,9 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Migros Turkey",
-      "BİM"
+      "BİM",
+      "Vakko",
+      "Beymen"
     ]
   }
 };
