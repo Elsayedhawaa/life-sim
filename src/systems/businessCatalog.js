@@ -333,7 +333,11 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const chain = frontage
     ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
 
-    : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
+    /* v560 - A STUDIO WITH NO FRONTAGE IS STILL LIMITED BY ITS PEOPLE. This branch set the month to the whole audience and
+       carried the service cap beside it, so a studio sold more than its staff could hand over - the same displayed-but-not-
+       binding cap as the shop floor had. What it can serve is what it sells. */
+    : (() => { const served = Number.isFinite(serviceUnits) ? Math.min(audience, Math.max(0, serviceUnits)) : audience;
+      return { footfallDay: 0, visitsDay: served / 30.4, conversion: 0, ticket: 1, unitsMonth: served, wantedUnits: audience, serviceUnits, frontage: false, marketing }; })();
   /* v559 - THE RUSH. A day's visits do not arrive evenly: the busiest hour carries about a fifth of them, and a team that
      serves N people an hour serves at most N divided by that share in a day. A shop whose door brings more turns them
      away at the counter - the queue is a figure on the card, never a silent cap - and one more pair of hands is what

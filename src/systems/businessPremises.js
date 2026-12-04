@@ -155,7 +155,18 @@ export function premisesRevenueFactor(biz) {
    (refreshed by normalizeBusiness); never read the field for the cap. */
 export function businessLevelCap(biz) {
   if (!biz) return 5;
-  if (!biz.premises || biz.premises.kind === 'home') return 2;
+  const p = biz.premises;
+  if (!p || p.kind === 'home') return 2;
+  /* v560 - A UNIT CARRIES THE LEVEL IT CAN HOLD. Every size on the lease desk prints the level it supports - a small shop
+     four, an office floor six - and the gate only ever read "rented means no cap", so the figure on the card was never the
+     figure the gate enforced. The unit's own cap is the cap now, found by the label the lease desk wrote on the premises. */
+  const label = String(p.label || '').trim().toLowerCase();
+  if (label) {
+    for (const fam of UNIT_FAMILIES) {
+      const size = fam.sizes.find(sz => String(sz.label || '').trim().toLowerCase() === label);
+      if (size) return Number.isFinite(size.levelCap) ? size.levelCap : Infinity;
+    }
+  }
   return Infinity;
 }
 
