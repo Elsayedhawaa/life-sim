@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-const { CARS_MEGA_CATALOG, SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
+const { CARS_MEGA_CATALOG, SHOP_MEGA_CATALOG, SHOP_YEAR_FROM_FLOOR, SHOP_YEAR_FROM_ESTIMATED, SHOP_YEAR_FROM_TIMELESS, SHOP_YEAR_FROM_UNSOURCED, shopLaunchedIn } = await import('../src/data/megaCarsAndShop.js');
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const E = await import('../src/systems/careerEducationEngine.js');
 
@@ -53,10 +53,17 @@ for (const [id, year] of Object.entries(SOURCED)) {
 /* the two rules that need no per-item source */
 for (const i of SHOP_MEGA_CATALOG.filter(i => /air\s*fryer/i.test(i.name))) assert.ok(i.yearFrom >= 2010, 'no air fryer before September 2010: ' + i.id);
 for (const i of SHOP_MEGA_CATALOG.filter(i => /dyson/i.test(i.brand + ' ' + i.name))) assert.ok(i.yearFrom >= 2016, 'no Dyson purifier or cordless V before 2016: ' + i.id);
-/* the rest are left on the default on purpose, not dated by guess: this is the count still to research */
-/* 577 until c9c72b0d, which dated Nautilus 5711 and its signature twin sh_214 and sh_214_sig to 2006 (the reference 5711 launched in 2006); 575 since. The
-   two rows are asserted by id below, so the pin moves for a named reason, not to match whatever the data says. */
-assert.equal(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, 575, 'rows still undated (default 1960)');
+/* the rest are left on the default on purpose, not dated by guess: this is the count still to research. The count is not typed
+   here any more. It was 577, then 575 when c9c72b0d dated Nautilus 5711 and its twin, and it went stale by 130 rows while the
+   era-c1 shop pass moved rows off the floor by dated source (SMEG 2014/2021, IKEA 2006/1998, Bosch 2014, Rolex 1969, Samsung
+   2019, and the 49 brand-existence rows). A typed pin only moves when someone remembers to move it, so the number now comes
+   from the catalogue's own floor list: every row still at the floor has to be in that list, the list has to hold no row that
+   has left, and the list's size is the count. A row still leaves the floor only in its own patch, with its source. */
+const undated = SHOP_MEGA_CATALOG.filter(i => i.yearFrom === SHOP_YEAR_FROM_FLOOR);
+assert.equal(undated.length, SHOP_YEAR_FROM_ESTIMATED.size, 'rows still undated (default 1960): ' + undated.length);
+assert.ok(undated.every(i => SHOP_YEAR_FROM_ESTIMATED.has(i.id)), 'every 1960 row is in the floor list');
+assert.equal(SHOP_YEAR_FROM_ESTIMATED.size, SHOP_YEAR_FROM_TIMELESS.size + SHOP_YEAR_FROM_UNSOURCED.size, 'the floor list is the timeless and unsourced rows together');
+assert.ok(undated.every(i => !shopLaunchedIn(i, 1960)), 'no floor row reads as launched in 1960');
 for (const id of ['sh_214', 'sh_214_sig']) assert.equal(shop(id).yearFrom, 2006, id + ': Nautilus 5711, 2006');
 /* a brand that did not exist in 1997 cannot be on the 1997 shelf */
 const brandFloor = { Ninja: 2009, Shark: 2000, Fellow: 2013, CB2: 2000, Lululemon: 1998, Bershka: 1998, 'West Elm': 2002, DeFacto: 2003, 'Tory Burch': 2004, 'Tom Ford': 2005, 'Le Labo': 2006, YellowKorner: 2006, 'Maison Francis Kurkdjian': 2009, 'On Running': 2010 };
