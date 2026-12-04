@@ -25,4 +25,13 @@ while ((i = stripped.indexOf('@media')) !== -1) {
 }
 assert.ok(/\.doc-slip-row > \.figs[^{]*\{[^}]*white-space:\s*nowrap/.test(stripped), 'the rule holds outside every media query');
 assert.ok(!/\.doc-slip-row > \.mono\s*\{/.test(css.replace(/\.doc-slip-row > \.mono, \.doc-slip-row > \.figs[^{]*\{/g, '')), 'the rule is not back to naming .mono alone');
-console.log('money cell: ' + [...new Set(amountCells)].join(', ') + ' kept whole, outside every media query');
+/* v635 - the estate column: the legacy screen's estate rows render <span class="figs">, and the 0099 rule named .mono, so
+   the estate column was protected on paper and not on screen. Assert on the class the estate rows render. */
+const estateRows = [...row.matchAll(/lp-estate[\s\S]{0,4000}?<span class="([a-z]+)">/g)].map(m => m[1]);
+const legacy = fs.readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
+const estateClasses = [...new Set([...legacy.matchAll(/lp-estate/g)].flatMap(m => [...legacy.slice(m.index, m.index + 4000).matchAll(/<span class="(figs|mono)">/g)].map(x => x[1])))];
+assert.ok(estateClasses.length >= 1, 'the estate block still renders figures');
+for (const cls of estateClasses) {
+  assert.ok(new RegExp('\\.lp-estate \\.lp-line > \\.' + cls + '\\b[^{]*\\{[^}]*white-space:\\s*nowrap').test(css), `the estate column keeps .${cls} whole (that is the class the estate rows render)`);
+}
+console.log('money cell: ' + [...new Set(amountCells)].join(', ') + ' and estate ' + estateClasses.join(', ') + ' kept whole, outside every media query');

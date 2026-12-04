@@ -2771,7 +2771,10 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
    the home, ...)" wraps while "3,011,876 EGP" stays beside it instead of breaking into "3,011,876" over "EGP". Scoped to the
    estate block: the journal lines above it use .lp-line with a date column and are unchanged. */
 .lp-estate .lp-line > span:first-child { flex: 1 1 auto; min-width: 0; }
-.lp-estate .lp-line > .mono { flex: 0 0 auto; margin-left: auto; text-align: right; white-space: nowrap; align-self: flex-start; }
+/* v635 - THE ESTATE ROW'S AMOUNT IS A .figs, NOT A .mono. The rule below named .mono, and the estate rows render
+   their figures as .figs (the tabular face), so the estate column was protected on paper and unprotected on screen: the
+   same unhooking that broke the statement's money cell. It now names the class the rows actually render. */
+.lp-estate .lp-line > .mono, .lp-estate .lp-line > .figs, .lp-estate .lp-line > strong { flex: 0 0 auto; margin-left: auto; text-align: right; white-space: nowrap; align-self: flex-start; }
 .lp-colophon { max-width: 62ch; margin: 0 auto 14px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 10px 14px; background: var(--bg-subtle); }
 .lp-colophon-row { font-size: 0.9rem; }
 .lp-fineprint { font-size: 0.74rem; color: var(--ink-secondary); margin: 8px 0 0; line-height: 1.5; }
