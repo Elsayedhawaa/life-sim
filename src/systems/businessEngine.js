@@ -63,7 +63,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -953,10 +953,7 @@ function placePremises(S, biz, next) {
      rolled: Places read the new shop, then the next month put the shop they had left back, at its old rent. The held move
      is dropped the moment a unit is actually placed. */
   if (settledThisMonth(S, biz)) { delete biz.pendingPremises; return holdMoveUntilNextMonth(S, biz, next); }
-  delete biz.pendingPremises;
-  biz.premises = next;
-  try { ensurePremisesSize(biz); } catch (e) {}
-  biz.maxLevel = businessLevelCap(biz);
+  placeBusinessInUnit(biz, next);
   return 0;
 }
 /* The held move takes effect on the first month that can charge for it. Called at the head of every month fold, before the
@@ -966,10 +963,7 @@ export function applyPendingPremises(S, biz) {
   if (!p) return false;
   if (Number(p.fromIdx) > monthIndexOf(S)) return false;
   const { fromIdx, ...prem } = p;
-  biz.premises = prem;
-  delete biz.pendingPremises;
-  try { ensurePremisesSize(biz); } catch (e) {}
-  biz.maxLevel = businessLevelCap(biz);
+  placeBusinessInUnit(biz, prem);
   const book = biz.figuresCurrency || biz.country || S.country;
   recordJournal(S, `${biz.name} moved into ${String(prem.label || 'its unit').toLowerCase()}${prem.district ? ` in ${prem.district}` : ''}, rent ${formatMoney(Number(prem.monthlyRentLocal) || 0, book)} a month, charged from this month.`, 'money');
   return true;
@@ -995,6 +989,12 @@ export function healSettledRepairMove(S, biz) {
   holdMoveUntilNextMonth(S, biz, next);
   biz.premises = { kind: 'home', label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 };
   biz.maxLevel = businessLevelCap(biz);
+  /* v624 - THE JOURNAL SAYS WHAT THE RECORD SAYS. The move that put the unit on this business wrote "it now trades from a
+     small shop, rent 3,195 a month" in a month that had already settled, and the heal then put the business back at home
+     for that month: the Timeline kept a move the record no longer showed. The held lease is said out loud, with the month
+     it starts and its rent, so the last word on the journal agrees with the premises record. */
+  const book = biz.figuresCurrency || biz.country || S.country;
+  recordJournal(S, `${biz.name} has not moved into its ${String(next.label || 'unit').toLowerCase()} yet. That lease starts in ${monthLabelOf(Number(biz.pendingPremises.fromIdx))} at ${formatMoney(Number(next.monthlyRentLocal) || 0, book)} a month, and until then it trades from home.`, 'money');
   return true;
 }
 
