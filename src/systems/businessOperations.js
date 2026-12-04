@@ -1,4 +1,5 @@
 import{growthStage,internationalQuote,internationalReadiness}from './businessInternational.js';
+import { supplierOptions, chosenSupplier } from './businessSuppliers.js';
 import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
 import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
 import{staffingRequirement}from './businessSafety.js';
@@ -968,10 +969,22 @@ export function renderSuppliersSectionHtml(S, biz, extras = {}) {
         : `<button class="btn btn-sm" data-action="biz-ops-supplier" data-biz="${escHtml(biz.id)}" data-supplier="${escHtml(sup.id)}">Switch to ${escHtml(sup.name)} (free. Next order costs ${fmt(S, unitCost)} a unit to buy)</button>`}</span>
     </div>`;
   }).join('');
+  /* WHAT THE COFFEE IS BOUGHT ON. One row per supplier, three plain facts: what it does to the cost, what it does to the
+     cup, and how often it turns up. The choice is free and it is the record the month reads. */
+  const beanNow = chosenSupplier(biz, 'beans');
+  const beanRows = supplierOptions('beans').map(sup => {
+    const cur = beanNow && beanNow.id === sup.id;
+    const price = sup.priceMult < 1 ? `${Math.round((1 - sup.priceMult) * 100)}% cheaper` : sup.priceMult > 1 ? `${Math.round((sup.priceMult - 1) * 100)}% dearer` : 'the usual price';
+    return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 0;">
+      <span><strong>${escHtml(sup.name)}</strong> · ${escHtml(price)} · quality ${Math.round(sup.quality)} of 100 · arrives ${Math.round(sup.reliabilityPct)} months in 100</span>
+      <span>${cur ? '<span class="muted">Buys here now</span>' : `<button class="btn btn-sm" data-action="biz-input-supplier" data-biz="${escHtml(biz.id)}" data-input="beans" data-supplier="${escHtml(sup.id)}">Buy beans here</button>`}</span>
+    </div>`;
+  }).join('');
   return `
   <details class="biz-ops-suppliers" style="margin:6px 0;">
     <summary><strong>Suppliers</strong>, <span class="muted">buying from ${escHtml(biz.supplier.name)} · ${Math.round((Number(biz.supplier.reliability) || 0) * 100)}% of deliveries arrive</span></summary>
     <div class="muted" style="margin:4px 0;">Switching supplier is free. A cheap supplier can fail to deliver. Then nothing arrives, nothing is charged, and the shelves stay empty.${biz.lastSupplierOutcome ? ` <strong>Last failure:</strong> ${escHtml(biz.lastSupplierOutcome.text)}` : ''}</div>
+    ${beanNow ? `<div style="margin:8px 0 2px;"><strong>Coffee beans</strong>, <span class="muted">bought from ${escHtml(beanNow.name)}</span></div>${beanRows}` : ''}
     ${rows}
     ${extras.groupSupplyHtml || ''}
   </details>`;

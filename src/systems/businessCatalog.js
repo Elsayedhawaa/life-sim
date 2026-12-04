@@ -1,3 +1,4 @@
+import { supplierPriceMult, businessQualityMult } from './businessSuppliers.js';
 /* v473 step 2: settlement from the product catalogue (cafe and software_studio only).
    The monthly revenue of those two ventures is the sum of items sold x price.
    Nothing else about the month changes: the old chain (volatility wave, repeat rate, staff quality, morale,
@@ -280,7 +281,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     /* v557 - PIASTRES. In 1997 money a coffee is 1.20 and its goods cost 0.55; rounding both to whole pounds made the
        price equal the cost and every item sold at a zero margin. Price and input keep the piastres. */
     id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
-    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * GOODS_HANDLING * 100) / 100),
+    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * GOODS_HANDLING * supplierPriceMult(biz, i2.id) * 100) / 100),
     /* v560 - ONE THROUGHPUT FIGURE. The rota was priced off each item's own prep minutes, which made a person able to hand
        over a dozen items an hour, so two on the payroll served what fourteen would. The trade's own minutes an item is the
        figure the service cap uses, and it is the figure the rota is sized on. */
@@ -352,7 +353,11 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const rushUnits = teamVisitsHour / PEAK_SHARE * (Number(chain.ticket) || 1) * 30.4;
   const doorUnits = Math.max(0, Math.round(chain.unitsMonth));
   const rushCapped = frontage && bindHours > 0 && rushUnits < doorUnits;
-  const wantedUnits = frontage ? (rushCapped ? Math.max(0, Math.round(rushUnits)) : doorUnits) : audience;
+  /* WHAT HE BUYS, ON THE MONTH. The quality of the supplier's beans moves how many come back; a missed delivery takes half
+     the month's stock, which for a shop that keeps no shelf is half the trade it can do. Both read the one supplier record. */
+  const supplierQuality = businessQualityMult(biz);
+  const supplierShort = biz.supplierShortInputs && biz.supplierShortInputs.beans ? 0.5 : 1;
+  const wantedUnits = Math.round((frontage ? (rushCapped ? Math.max(0, Math.round(rushUnits)) : doorUnits) : audience) * supplierQuality * supplierShort);
   /* once a shop has a shelf it keeps one: an empty shelf is a shop that cannot sell, not a shop without stock */
   const hasShelf = !!biz.shelf && Object.keys(biz.shelf).length > 0;
   const stockBefore = {};

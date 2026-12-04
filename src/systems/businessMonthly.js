@@ -9,7 +9,7 @@ import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLau
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD}from './businessOverheads.js';
-import{settlesFromCatalog}from './businessCatalog.js';
+import{settlesFromCatalog,catalogItemIds}from './businessCatalog.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -102,6 +102,7 @@ import{settlesFromCatalog}from './businessCatalog.js';
    ========================================================================== */
 
 import { rand, clamp } from '../core/rng.js';
+import { applySupplierMonth } from './businessSuppliers.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
 import { applyManagerEffects, managerShortlist } from './businessManager.js';
@@ -135,6 +136,19 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     return deadPl;
   }
   const taxFor = (Sx, profit) => computeBusinessTax(Sx, profit, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
+  /* THE DELIVERY. Once a month, from the supplier the business actually buys on: a missed delivery halves what that
+     input has on the shelf, and the supplier is named on the month. Rolled once per month and stamped, so a preview or a
+     second read of the same month cannot roll it twice. */
+  {
+    const stamp = S.year * 12 + S.month;
+    if (biz.supplierMonthStamp !== stamp) {
+      let itemIds = null;
+      try { itemIds = catalogItemIds(biz.typeId) || null; } catch (e) { itemIds = null; }
+      const res = applySupplierMonth(S, biz, null, itemIds);
+      biz.supplierMonthStamp = stamp;
+      biz.supplierNotes = res.notes || [];
+    }
+  }
   if(biz.enterprise)return computeCompanyMonth(S,biz,taxFor,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz));
   if(biz.tech)return computeTechMonth(S,biz,taxFor,businessIsManaged(S,biz),(opts.worldRevenueMult||1)*companyDemandSwing(S,biz));
   /* v2.17 merge — W4's settlement-resolved operations effects (stock
@@ -188,6 +202,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const chainLevers = catalogueBiz
     ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) }
     : leversPre;
+  if (biz.supplierNotes && biz.supplierNotes.length) pl.supplierNotes = [...biz.supplierNotes];
   const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true } : {});
   const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions

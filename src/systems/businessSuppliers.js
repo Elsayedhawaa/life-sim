@@ -58,33 +58,57 @@ export function setSupplier(S, biz, inputId, supplierId) {
 export function rollDelivery(S, biz, inputId, rand) {
   const supplier = chosenSupplier(biz, inputId);
   if (!supplier) return { supplier: null, failed: false };
-  const roll = typeof rand === 'function' ? rand(S) : 0.5;
+  /* THE ROLL DOES NOT TOUCH THE MONTH'S DICE. Drawing from the game's stream here would shift every later draw of the
+     month (variance, item mix) the moment a supplier existed, and a saved shop would settle differently for no reason.
+     The roll is its own number, fixed by the life, the business, the input and the month, so the same month always
+     delivers the same way and the month's own draws are untouched. */
+  const roll = typeof rand === 'function' ? rand(S) : deliveryRoll(S, biz, inputId);
   const failed = roll * 100 > Number(supplier.reliabilityPct || 100);
   return { supplier, failed, priceMult: Number(supplier.priceMult) || 1, quality: Number(supplier.quality) || 50 };
 }
 
-/* Every input the business buys, rolled once for the month. Returns the notes for the month's own screen line. */
-export function applySupplierMonth(S, biz, rand) {
+/* Every input the business buys, rolled once for the month. Returns the notes for the month's own screen line. A missed
+   delivery halves what that input has on the shelf; a business that keeps no shelf sells half the month's trade on that
+   input instead, which is the same loss in the only place it can be charged. */
+/* A stable 0-1 roll for one delivery, from the life's seed, the business, the input and the month. */
+export function deliveryRoll(S, biz, inputId) {
+  let h = 2166136261 >>> 0;
+  const key = `${S?.seed ?? 0}:${biz?.id ?? ''}:${inputId}:${(Number(S?.year) || 0) * 12 + (Number(S?.month) || 0)}`;
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return (h >>> 8) / 16777216;
+}
+
+export function applySupplierMonth(S, biz, rand, itemIds = null) {
   const notes = [];
-  if (!biz) return { notes, mult: {} };
+  if (!biz) return { notes, shortInputs: {} };
+  biz.supplierShortInputs = {};
   for (const inputId of Object.keys(INPUT_SUPPLIERS)) {
     if (!(biz.suppliers && biz.suppliers[inputId]) && !DEFAULT_SUPPLIER[inputId]) continue;
+    /* a business only buys what it sells: an input no line on its shelf is bought on is not its business */
+    const shelfItems = Object.keys(biz.shelf || {}).filter(id => inputForItem(id) === inputId);
+    /* what the trade sells, when the caller can say: the catalogue is the honest list of what it buys */
+    const buys = shelfItems.length > 0
+      || (Array.isArray(itemIds) ? itemIds.some(id => inputForItem(id) === inputId) : !!(biz.suppliers && biz.suppliers[inputId]));
+    if (!buys) continue;
     const roll = rollDelivery(S, biz, inputId, rand);
     if (!roll.supplier) continue;
-    if (roll.failed) {
-      /* the delivery did not come: half of what this input has on the shelf is not there this month */
-      const shelf = biz.shelf || {};
-      let cut = 0;
-      for (const itemId of Object.keys(shelf)) {
-        if (inputForItem(itemId) !== inputId) continue;
-        const before = Number(shelf[itemId]) || 0;
-        shelf[itemId] = Math.floor(before / 2);
-        cut += before - shelf[itemId];
-      }
+    if (!roll.failed) continue;
+    let cut = 0;
+    const shelf = biz.shelf || {};
+    for (const itemId of shelfItems) {
+      const before = Number(shelf[itemId]) || 0;
+      shelf[itemId] = Math.floor(before / 2);
+      cut += before - shelf[itemId];
+    }
+    if (cut === 0) {
+      /* no shelf to halve: the month itself carries the loss */
+      biz.supplierShortInputs[inputId] = true;
+      notes.push(`${roll.supplier.name} missed the delivery: half of this month's stock is not there.`);
+    } else {
       notes.push(`${roll.supplier.name} missed the delivery: ${cut} units short this month.`);
     }
   }
-  return { notes, mult: {} };
+  return { notes, shortInputs: biz.supplierShortInputs };
 }
 
 /* The price multiplier the goods line uses for one item, from the supplier that item is bought on. */
@@ -101,4 +125,18 @@ export function supplierQuality(biz, itemId) {
   if (!inputId) return null;
   const supplier = chosenSupplier(biz, inputId);
   return supplier ? Number(supplier.quality) || 50 : null;
+}
+
+/* The quality of everything the business buys, as one multiplier on demand: 50 (the standard house) is 1.00, and each
+   ten points of quality is one per cent more people through the door. One figure, read by the month. */
+export function businessQualityMult(biz) {
+  const ids = Object.keys(INPUT_SUPPLIERS);
+  let sum = 0, n = 0;
+  for (const inputId of ids) {
+    const sup = chosenSupplier(biz, inputId);
+    if (!sup) continue;
+    sum += 1 + (Number(sup.quality) || 50) / 1000 - 0.05;
+    n += 1;
+  }
+  return n ? sum / n : 1;
 }
