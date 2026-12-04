@@ -14,7 +14,7 @@ export function businessCostLines(pl) {
   /* v568 - THE PAYROLL, AS THE THREE THINGS IT IS. The month paid wages to the roster, benefits on top, and the manager's
      own wage, once each. The old row added the manager into "Wages charged last month" and the roster already held him, so
      the same man was charged twice and no row on the screen said so. */
-  push('wages', 'Wages charged last month', (Number(pl?.staffWages != null ? pl.staffWages : (Number(pl?.wages) || 0) - (Number(pl?.benefits) || 0))) || 0, 'the roster, at what it is paid');
+  push('wages', 'Wages charged last month', (Number(pl?.staffWages != null ? pl.staffWages : (Number(pl?.wages) || 0) - (Number(pl?.benefits) || 0))) || 0, 'what the month charged the roster');
   push('benefits', 'Benefits on the wages', pl?.benefits || 0);
   push('manager', 'Manager', pl?.manager || 0);
   push('goods', 'Goods', pl?.goods || 0, 'what the items sold cost');

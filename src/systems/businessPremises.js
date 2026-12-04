@@ -15,8 +15,10 @@
    - RUN FROM HOME: no rent, revenue x0.8, level capped at 2 (a home
      business cannot grow past a small operation).
    - CONDITION: starts 90, decays -5/yr (like cars). Condition < 60 ->
-     revenue x0.85; < 40 -> revenue x0.7. Repair costs 5% of the unit's
-     value per 10 condition points restored, and restores to 100.
+     revenue x0.85; < 40 -> revenue x0.7. A repair costs one month of the
+     place's own Repairs and upkeep line for every 10 condition points it
+     restores, and restores to 100 (v607: it read 5% of the unit's value,
+     which on a launched unit was a figure nobody had).
    - OWNED property premises: no rent, condition tracked on the business
      AND on the property record (repairing one repairs the other).
 
@@ -38,7 +40,7 @@ import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
 import { doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
-import { businessOverheads } from './businessOverheads.js';
+import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
 import { catalogLocalPrice } from './catalogPrice.js';
 import { itemRoleFor } from './businessCatalog.js';
@@ -817,8 +819,13 @@ export function repairCostLocal(S, biz) {
   const cond = Number(biz.premises.conditionPct ?? 100);
   if (cond >= 95) return 0;
   const steps = Math.ceil((100 - cond) / 10);
-  const value = Number(biz.premises.valueLocal || 0);
-  return Math.max(1, Math.round(value * 0.05 * steps));
+  /* v607 - A REPAIR IS PRICED OFF THE UPKEEP IT REPLACES. This read 5% of the unit's stored value, and a unit that launched
+     with no value fell back to a figure the screen had to invent: ten points of condition on his shop read 28,755, nine
+     months of rent, beside a month that charges 320 of Repairs and upkeep. A month's upkeep is what the place takes to keep
+     standing, so a repair is that month for every ten points it puts back: 320 on that shop, and the button is worth
+     pressing. The month and the button read the same function. */
+  const upkeepMonth = repairsUpkeepLocal(S, biz);
+  return Math.max(1, Math.round(upkeepMonth * steps));
 }
 
 export function repairBusinessPremises(S, biz) {
@@ -1177,7 +1184,11 @@ export function renderBusinessPremisesSection(S, biz) {
      pill (views.js, from businessLevelCap). This section never
      restates it: no "Level cap" pill here, and the run-from-home line
      no longer repeats "Level capped at 2". */
-  const units = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country, biz);
+  /* v607 - THE DESK PRICES THE STREET THE SHOP IS ON, NOT THE CITY. The list was read without the shop's district, so the size
+     ladder quoted the city's rent while the Places tab, one tap away, quoted the street's: his Maadi shop read Medium 6,390 and
+     Large 12,780 here against 4,220 and 8,440 there, and the move he confirmed would have charged the second figure. Same
+     call, same district, so the two screens cannot disagree and the confirm panel cannot contradict the card. */
+  const units = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country, biz, biz.premises?.district || null);
   const repairCost = p ? repairCostLocal(S, biz) : 0;
   const due = p ? rentReviewDue(S, biz) : false;
   const pending = p && p.pendingReview ? p.pendingReview : null;
@@ -1186,9 +1197,16 @@ export function renderBusinessPremisesSection(S, biz) {
   const devUnit = p && typeof p.unitId === 'string' && p.unitId.startsWith('dev:') ? ((S.propertyDev && S.propertyDev.units) || []).find((x) => 'dev:' + x.id === p.unitId) : null;
   const giveUpRent = devUnit ? unitRentNow(S, devUnit) : 0;
   const giveUp = giveUpRent > 0 ? `, but it could be let for <strong class="mono">${esc(formatMoney(giveUpRent, devUnit.country || S.country))}/mo</strong>, which you give up` : '';
+  /* v607 - A SIGNED LEASE IS NOT "NO PREMISES". A move that lands in a month the shop has already settled is held for one
+     month, so the screen and that month's card agree (v605); this line then read "No premises, this business has no unit on
+     its lease yet" over a save that holds the unit and its rent, and it read as a lost lease. The unit is named with the rent
+     it will charge, and the month it starts charging. */
+  const heldLease = biz.pendingPremises && biz.pendingPremises.label ? biz.pendingPremises : null;
   const current = !p ? `<span class="muted">No premises yet, the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
     : p.kind === 'home'
-      ? `<span><strong>No premises</strong> · this business has no unit on its lease yet</span>`
+      ? (heldLease
+        ? `<span><strong>${esc(heldLease.label)}</strong> · lease signed, rent <strong class="mono">${esc(formatMoney(Number(heldLease.monthlyRentLocal) || 0, biz.figuresCurrency||biz.country||S.country))}/mo</strong>, charged from next month</span>`
+        : `<span><strong>No premises</strong> · this business has no unit on its lease yet</span>`)
       : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
   /* v532 — one tap must never move a shop that has customers. A traded shop's unit buttons say "Move this branch here", the
@@ -1257,6 +1275,7 @@ export function renderBusinessPremisesSection(S, biz) {
       <p class="muted" style="font-size:0.85rem;margin:4px 0">A second location is a branch: its own rent, staff, customers and profit, and this shop stays as it is. <button class="btn btn-sm" data-action="biz-branch-open" data-biz="${esc(biz.id)}" data-city="${esc(biz.city || S.city)}" style="white-space:nowrap">Open a second branch</button></p>
       <div style="margin-top:6px">
         <strong style="font-size:0.82rem">Rent a unit in ${esc(biz.city || S.city)}:</strong>
+        <span class="muted" style="font-size:0.78rem">${biz.premises && biz.premises.district ? `priced on ${esc(biz.premises.district)} rents` : 'priced on an average street'}</span>
         ${renderUnitRows(units.filter((u) => u.typeKind !== 'devunit'))}
         ${ownUnits.length ? `<details class="why"${p && typeof p.unitId === 'string' && p.unitId.startsWith('dev:') ? ' open' : ''}><summary>Shop floors in your own buildings (${ownUnits.length})</summary>${renderUnitRows(ownUnits)}</details>` : ''}
       </div>
