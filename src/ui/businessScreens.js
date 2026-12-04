@@ -175,7 +175,7 @@ export function renderBusinessesScreen(S, listed, totals) {
     /* NO HOME ON A SCREEN. A business run from a house is not a place he can name, and "Run from home" on the Places
        desk told him the shop had an address it does not have. Where there is no district or unit to name, the row is not
        printed. */
-    const place = biz.premises?.kind === 'home' ? '' : (biz.premises?.district || biz.premises?.label || '');
+    const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
     const meta = [biz.city || '', place, branches ? `${branches} branch${branches === 1 ? '' : 'es'}` : '', biz.isBranch ? 'Branch' : ''].filter(Boolean).join(' · ');
     const left = hasPL ? rowNote(m, rw) : 'No month yet';
     const open = biz.isBranch
@@ -232,7 +232,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   const managed = businessIsManaged(S, biz);
   const cap = businessLevelCap(biz);
   const country = biz.country || S.country;
-  const place = biz.premises?.kind === 'home' ? '' : (biz.premises?.district || biz.premises?.label || '');
+  const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
   const meta = [getCountry(country).name, biz.city || '', place, biz.isBranch ? 'Branch' : `Level ${biz.level}${Number.isFinite(cap) ? `/${cap}` : ''}`].filter(Boolean).join(' · ');
   /* A MONTH CARD NAMES ITS MONTH. "70 months of money" beside a losing month is a countdown nobody asked for and it was
      printed on branches whose loss the parent covers; the card says what the month did and the Money desk keeps the
@@ -830,7 +830,6 @@ function movePreviewHtml(S, biz) {
   /* A BUSINESS MOVES BETWEEN UNITS, NOT HOME: the home branch is gone with the premises kind. */
   const where = pv.to || mv.city || 'that place';
   const head = mv.kind === 'city' ? `Move to ${mv.city || pv.to || 'another city'}`
-    : mv.kind === 'home' ? 'Move back home'
     : mv.kind === 'unit' ? 'Move to this unit'
     : `Place in ${where}`;
   const rows = [];
@@ -969,7 +968,7 @@ function placesHtml(S, biz, pl) {
   const areaM2 = premisesAreaM2(biz);
   const frontM = premisesFrontageM(biz);
   /* NO HOME ON A SCREEN: a business run from a house has no unit to name, so the Where row is not printed. */
-  const place = biz.premises?.kind === 'home' ? '' : (biz.premises?.district || biz.premises?.label || '');
+  const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
   /* THE DOOR, THIS MONTH, NOT LAST MONTH'S. The demand model was only ever printed off a settled month's chain, and his
      settled months predate that block, so the whole door was invisible to him: the screen showed a shop with no trade
      model at all. It is computed here from the premises and the district the shop stands in, with the same function the
