@@ -8,7 +8,7 @@ const S = sc.createNewLifeState({ country: 'egy', seed: 513, birthYear: 1970 });
 S.year = 1997; S.month = 4; S.player.age = 27;
 S.career.employed = false; S.career.job = null; S.career.retired = false; S.career.business = null;
 S.education.university = null;
-assert.equal(views.careerStatusWord(S), 'Seeking Next Step');
+assert.equal(views.careerStatusWord(S), 'No work right now');
 S.career.business = { name: 'Fixture Tech' };
 assert.equal(views.careerStatusWord(S), 'Founder · Fixture Tech');
 S.career.retired = true;
