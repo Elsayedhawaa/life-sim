@@ -28,6 +28,7 @@
 import { clamp } from '../core/rng.js';
 import { convertCurrency } from '../data/economy.js';
 import { formatMoney } from '../data/countries.js';
+import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { CARS_MEGA_CATALOG, carSoldInCountry } from '../data/megaCarsAndShop.js';
 import { finalizeCarPurchase, carDepreciationPct } from './economyEngine.js';
 import { recordJournal } from '../core/schema.js';
@@ -59,6 +60,47 @@ function usedPool(S) {
 
 /* One deterministic used listing. Returns null when the model had no sale
    year inside the age window (can happen for very new models). */
+/* A RUNNING CAR HAS A FLOOR (deploy 27). The catalogue's oldest rows carry 1960s nominal
+   prices, and up to fifteen years of depreciation plus a poor condition factor drove them to
+   nothing: the 2010 lot offered a 1987 Fiat 128 for 399 Egyptian pounds, which is not a car.
+   No used listing is now worth less than a quarter of the cheapest new econ car on sale that
+   year, and none is dearer than the same model new. DESIGN CALL on the quarter: in this
+   economy that is the scrap-and-runner level, the price of something that starts and moves. */
+function usedFloorLocal(S) {
+  const econ = CARS_MEGA_CATALOG.filter(c => c.class === 'econ' && Number(c.yearFrom) <= S.year && Number(c.yearTo) >= S.year);
+  const usd = econ.length ? Math.min(...econ.map(c => Number(c.priceUsd2026) || Infinity)) : Infinity;
+  return usd === Infinity ? 0 : Math.round(convertCurrency(usd, 'usa', S.country, S.year) * 0.25);
+}
+
+/* THE EGYPTIAN LIST PRICE, WHERE ONE EXISTS (deploy 30). In Egypt the showroom charges a sourced
+   Egyptian list price for the rows in src/data/egyCarListPrices.js (the 1998 price guide for
+   1997-1999, the current lists from 2026). The used lot used to ignore it and convert the
+   catalogue's dollar figure at the modelled rate, so the 405 was 74,900 EGP in the showroom and its
+   two-year-old used twin started from a converted figure near 89,500, dearer than new. A used car now starts from the same
+   figure the showroom shows. Everywhere else the dollar figure is converted as before. */
+function newPriceLocal(S, car) {
+  const egp = S.country === 'egy' ? egyPriceEgp(egyPriceForYear(car.id, S.year)) : null;
+  return egp != null ? { local: egp, egyList: true } : { local: Math.round(convertCurrency(car.priceUsd2026, 'usa', S.country, S.year)), egyList: false };
+}
+
+/* THE CURVE (deploy 31). A flat per-model rate took a 17-year-old compact to 14% of new (12% a year
+   compounded), where the US market says about 28%: a 2009 Elantra asks a median 4,797 USD in
+   August 2026 on 53 dealer listings (vinassessment.com), about 28% of its 2009 price. Real cars lose
+   most in the first years and then flatten, so the loss is front-loaded: 15% in year one, 10% a year
+   to year ten, 4% a year after, for a model that loses the catalogue's typical 12% a year. Each
+   model keeps its own character: its catalogue rate over 12 scales every step (a 7% model loses
+   less, a 20% one more; scale held between 0.6 and 1.7, no yearly loss above 50%). A 17-year-old
+   at 12% is 24.7% of new, a 25-year-old 17.9%. DESIGN CALL on the shape, mine: the 28% is one
+   data point. The Egyptian market holds value better than this, because the pound fell: a 2009
+   Elantra asks about 474,000 EGP (eg.instadriv.com, Sept 2026), 39-47% of a new one. That comes out
+   of the dollar conversion and the Egyptian list prices, and must not be tuned into this curve. */
+export function usedBookFraction(age, depPct) {
+  const k = clamp((Number(depPct) || 12) / 12, 0.6, 1.7);
+  let f = 1;
+  for (let y = 1; y <= Math.max(0, Math.round(age)); y++) f *= 1 - Math.min(0.5, k * (y === 1 ? 0.15 : y <= 10 ? 0.10 : 0.04));
+  return f;
+}
+
 export function usedListingAt(S, car, slot) {
   /* the build year must be a year the model was actually made (yearFrom..yearTo) */
   const newest = Math.min(car.yearTo, S.year - 1);
@@ -73,10 +115,11 @@ export function usedListingAt(S, car, slot) {
   const condRoll = hash01(`${S.seed}|${car.id}|${S.year}|${S.month}|ucond${slot}`);
   const condition = Math.round(42 + condRoll * 46); /* 42..88 */
   const dep = carDepreciationPct(car) / 100;
-  const bookUsd = car.priceUsd2026 * Math.pow(1 - dep, age);
+  const np = newPriceLocal(S, car);
   const condFactor = clamp(0.85 + (condition - 65) / 100, 0.5, 1.15); /* TUNING, see header */
-  const priceUsd2026 = bookUsd * condFactor;
-  const priceLocal = Math.max(50, Math.round(convertCurrency(priceUsd2026, 'usa', S.country, S.year)));
+  const bookLocal = np.egyList ? np.local * usedBookFraction(age, dep * 100) : convertCurrency(car.priceUsd2026 * usedBookFraction(age, dep * 100), 'usa', S.country, S.year);
+  const newLocal = np.local;
+  const priceLocal = Math.max(50, Math.min(newLocal, Math.max(usedFloorLocal(S), Math.round(bookLocal * condFactor))));
   const upkeepLocal = Math.max(15, Math.round(convertCurrency((75 + car.priceUsd2026 * 0.003) * clamp(1.9 - condition / 100, 1.0, 1.5), 'usa', S.country, S.year))); /* TUNING, see header */
   return {
     ref: `${car.id}|${manufYear}`,
@@ -132,7 +175,7 @@ export function usedListings(S) {
    priced" line. Every figure named is the one the code used. */
 export function usedPriceNote(S, li) {
   const dep = carDepreciationPct(li.car);
-  return `${li.age}-year-old ${li.label}: new it cost about ${formatMoney(Math.round(convertCurrency(li.car.priceUsd2026, 'usa', S.country, S.year)), S.country)} in today's money. It loses about ${dep}% a year, and this one's condition (${li.condition}/100) ${li.condition >= 65 ? 'lifts it a little above' : 'pulls it below'} that book value.`;
+  return `${li.age}-year-old ${li.label}: new it ${newPriceLocal(S, li.car).egyList ? 'lists in Egypt at' : 'cost about'} ${formatMoney(newPriceLocal(S, li.car).local, S.country)}${newPriceLocal(S, li.car).egyList ? '' : " in today's money"}. It loses about ${Math.round((1 - usedBookFraction(1, dep)) * 100)}% in its first year, then about ${Math.round((1 - usedBookFraction(2, dep) / usedBookFraction(1, dep)) * 100)}% a year, and this one's condition (${li.condition}/100) ${li.condition >= 65 ? 'lifts it a little above' : 'pulls it below'} that book value.`;
 }
 
 export function buyUsedCar(S, ref) {
