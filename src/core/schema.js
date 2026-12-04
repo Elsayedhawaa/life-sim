@@ -1622,7 +1622,32 @@ export function repairPersonRecords(S) {
   }
   return n;
 }
-export function ensureExtendedState(S) {
+/* THE REVALUATION IS APPLIED AT ONCE, THE ANNOUNCEMENT MAY WAIT FOR THE LOAD TO FINISH. The line names his net worth, and the loader
+   repairs businesses after this function runs: a line written here printed a total from before the repair while the header, a
+   moment later on the same screen, printed the repaired one, 8 EGP apart. A load asks for the notice to be deferred
+   (opts.deferNotice) and calls announcePropertyReprice when every repair is done; every other caller keeps the immediate line.
+   The pending figure lives in a WeakMap, never on the save, so a save written between the two steps cannot carry it. */
+const pendingPropertyReprice = new WeakMap();
+function propertyValueSum(S) { return ((S.housing && S.housing.properties) || []).reduce((n, p) => n + (Number(p && p.valueLocal) || 0), 0); }
+function saysPropertyReprice(S, before, after) {
+  const moved = Math.abs(after - before) > Math.max(1, Math.abs(before) * 0.01);
+  if (!moved || (S.migrations && S.migrations.propertyValueOwnerAnnounced)) return false;
+  recordJournal(S, `Property values now follow ${getCountry(S.country).name}'s house-price history. Your net worth is ${formatMoney(after, S.country)}, ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)}.`, 'money');
+  S.migrations = { ...(S.migrations || {}), propertyValueOwnerAnnounced: true };
+  return true;
+}
+/* Says the deferred notice once, from the finished state: the baseline is today's net worth less what the revaluation added, so
+   both figures carry every repair the load made. Returns true when it wrote the line. */
+export function announcePropertyReprice(S) {
+  const pending = S && pendingPropertyReprice.get(S);
+  if (!pending) return false;
+  pendingPropertyReprice.delete(S);
+  try {
+    const after = computeNetWorthLocal(S);
+    return saysPropertyReprice(S, after - (propertyValueSum(S) - pending.valuesBefore), after);
+  } catch (_) { return false; }
+}
+export function ensureExtendedState(S, opts) {
   if (!S) return S;
   /* ONE OWNER FOR A HOME'S VALUE, applied on load: the field is written by propertyValue.js only, so a
      save written by six different formulas opens with the one number. */
@@ -1630,16 +1655,14 @@ export function ensureExtendedState(S) {
     const props = (S.housing && S.housing.properties) || [];
     if (props.length) {
       const before = computeNetWorthLocal(S);
+      const valuesBefore = propertyValueSum(S);
       for (const prop of props) setPropertyValueLocal(S, prop);
       const after = computeNetWorthLocal(S);
       /* A revaluation that moves his wealth has to say so, once, in his terms: a silent 21% jump is
-         worse than a stale number. The flag is a migration marker, not a latch on a fact — the fact
+         worse than a stale number. The flag is a migration marker, not a latch on a fact: the fact
          (the value) is recomputed every load; only the announcement is said once. */
-      const moved = Math.abs(after - before) > Math.max(1, Math.abs(before) * 0.01);
-      if (moved && !(S.migrations && S.migrations.propertyValueOwnerAnnounced)) {
-        recordJournal(S, `Property values now follow ${getCountry(S.country).name}'s house-price history. Your net worth is ${formatMoney(after, S.country)}, ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)}.`, 'money');
-        S.migrations = { ...(S.migrations || {}), propertyValueOwnerAnnounced: true };
-      }
+      if (opts && opts.deferNotice) pendingPropertyReprice.set(S, { valuesBefore });
+      else saysPropertyReprice(S, before, after);
     }
   } catch (_) {}
   /* v411 review: a partial or corrupted save can reach render with no legal block at all, and the

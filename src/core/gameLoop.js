@@ -30,7 +30,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
    ========================================================================== */
 
 import { chance } from './rng.js';
-import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
+import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
@@ -241,7 +241,7 @@ export function loadGameFromStorage() {
          code had already been copied into the school and the bank by the seeding, so the walk found three fields holding
          it and honestly reported three repairs. Checked first, the seeding never sees a code that cannot be priced. */
       const countriesRepaired = guardStoredCountries(parsed);
-      ensureExtendedState(parsed);
+      ensureExtendedState(parsed, { deferNotice: true });
       /* v561 - A REPAIRED SAVE IS WRITTEN BACK. Loading repairs a business in memory: a home or a store becomes a real
          unit with a rent, a branch whose parent is gone goes back to the business it belongs to, and the stored manager
          record takes the roster row's name and wage. Without writing it back, the file on the device kept the home
@@ -255,8 +255,10 @@ export function loadGameFromStorage() {
            them and two screens could disagree. The backfill fills only what a record lacks and the save is written back,
            so the documents keep reading exactly what they read before. */
         const identityFilled = backfillIdentityRecords(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
-      } catch (_) {}
+        /* The repairs are done: say the revaluation now, from the finished state, and write it with the save. */
+        const announced = announcePropertyReprice(parsed);
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+      } catch (_) { try { announcePropertyReprice(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
         if(!scene.eventId&&scene.key==='formal_bankruptcy_filing')return parsed.money.cash<0&&parsed.year>parsed.money.bankruptUntilYear?buildInsolvencyScene(parsed):null;
