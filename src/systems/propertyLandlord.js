@@ -432,8 +432,24 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
   /* Condition falls when nobody maintains the place: faster while
      rented out, slower while empty or lived in. */
   const decay = prop.rentedOut ? 0.6 : 0.3;
-  prop.conditionPct = Math.max(25, Math.round(((prop.conditionPct ?? 100) - decay) * 10) / 10);
+  const condBefore = Number(prop.conditionPct ?? 100);
+  prop.conditionPct = Math.max(CONDITION_FLOOR_PCT, Math.round((condBefore - decay) * 10) / 10);
   L.monthsSinceMaintenance += 1;
+  /* P4 item 7 - the drift itself stays on the card; the two moments it changes meaning are said, once each, and re-armed when a repair
+     lifts the home back above them. */
+  if (prop.conditionPct >= CONDITION_CUE_PCT) L.conditionLowNoted = false;
+  if (prop.conditionPct > CONDITION_FLOOR_PCT) L.conditionFloorNoted = false;
+  if (condBefore >= CONDITION_CUE_PCT && prop.conditionPct < CONDITION_CUE_PCT && !L.conditionLowNoted) {
+    L.conditionLowNoted = true;
+    const rentNow = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
+    const saleShare = Math.round((0.72 + (prop.conditionPct / 100) * 0.28) * 100);
+    recordJournal(S, `${prop.name} has slipped under ${CONDITION_CUE_PCT}% condition, the point where a home starts to cost you. At this shape it lets for about ${formatMoney(rentNow, S.country)} a month and sells for about ${saleShare}% of its value, and repairs come more often. Maintain it from the Real Estate tab.`, 'housing');
+  }
+  if (condBefore > CONDITION_FLOOR_PCT && prop.conditionPct <= CONDITION_FLOOR_PCT && !L.conditionFloorNoted) {
+    L.conditionFloorNoted = true;
+    const rentFloor = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
+    recordJournal(S, `${prop.name} is down to ${CONDITION_FLOOR_PCT}% condition and will not fall further on its own. At the floor it lets for about ${formatMoney(rentFloor, S.country)} a month and sells for about 79% of its value; it stays there until you repair it.`, 'housing');
+  }
 
   /* v518 - the value of a home is money from the year it was bought, and only the market cycle moved it, so a home
      bought in 2026 was still 2026 money in 2035 and sold for it. It now follows the country's own house-price curve
@@ -693,6 +709,28 @@ export const ARREARS_PULL = 3;
    4% of the time (0.015 / (0.015 + 0.35)). It is the rate the grace path already used, so "give them time" no longer
    buys better odds, only goodwill. */
 export const RETURN_TO_WORK_MONTHLY = 0.35;
+/* P4 item 7 - THE TWO VALUES THAT MOVED WITH NOTHING SAID. Condition falls every month and tenancy standing moves with every rent
+   outcome; both are on the card as a percentage and a word, and both decide money (the rent a home commands, the sale price, whether a
+   renewal is accepted). One line at the moment each changes meaning, never one a month: condition crossing below 70 and reaching its
+   25 floor, and the standing word changing band. */
+export const CONDITION_CUE_PCT = 70;
+export const CONDITION_FLOOR_PCT = 25;
+export function tenancyStandingWord(v) {
+  const x = Number(v) || 0;
+  return x >= 75 ? 'good' : x >= 50 ? 'fair' : x >= 30 ? 'strained' : 'poor';
+}
+const STANDING_RANK = { poor: 0, strained: 1, fair: 2, good: 3 };
+function noteStandingCue(S, prop, t, bandBefore, cause) {
+  const bandAfter = tenancyStandingWord(t.relationship);
+  if (!bandBefore || bandAfter === bandBefore) return;
+  const rel = Math.round(Number(t.relationship) || 0);
+  if (STANDING_RANK[bandAfter] < STANDING_RANK[bandBefore]) {
+    recordJournal(S, `${t.name}'s tenancy standing at ${prop.name} has slipped to ${bandAfter} (${rel}/100): ${cause}. It is the number behind whether they accept a rent rise at the next renewal.`, 'money');
+  } else {
+    recordJournal(S, `${t.name}'s tenancy standing at ${prop.name} has come back up to ${bandAfter} (${rel}/100). It is the number behind whether they accept a rent rise at the next renewal.`, 'money');
+  }
+}
+
 /* ARREARS STOP AT SIX MONTHS OF THE RENT THE TENANT OWES: the existing decision scene is put in front of the player once
    and the figure does not grow again until he acts. */
 export const ARREARS_CEILING_MONTHS = 6;
@@ -757,6 +795,7 @@ export function landlordRentForMonth(S, prop) {
      time could sit over the figure for months with nothing said. The settle says it; a load still writes nothing, and
      noteArrearsCeiling keeps it to once per tenancy. */
   if ((Number(t.arrearsLocal) || 0) >= arrearsCeilingLocal(S, prop)) noteArrearsCeiling(S, prop, t);
+  const standingBefore = tenancyStandingWord(t.relationship);
   if (t.jobLost) {
     t.paidOnTimeLastMonth = false; /* out of work is not a late payment on the card, but the rent is not coming in either */
     const paid = t.reliability >= 60 ? Math.round(rentLocal * 0.4) : 0;
@@ -771,6 +810,7 @@ export function landlordRentForMonth(S, prop) {
       t.arrearsNoted = true;
       recordJournal(S, `${t.name} now owes ${formatMoney(t.arrearsLocal, S.country)} in unpaid rent on ${prop.name}.`, 'money');
     }
+    noteStandingCue(S, prop, t, standingBefore, 'no rent came in while they are out of work');
     offerArrearsDecision(S, prop, t, rentOwed);
     return result;
   }
@@ -798,6 +838,7 @@ export function landlordRentForMonth(S, prop) {
         ? `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`
         : `${t.name} missed the ${formatMoney(rentOwed, S.country)} rent on ${prop.name}. The ${formatMoney(Math.round(Number(t.arrearsLocal) || 0), S.country)} they owe is already at the six-month cap, so it does not grow; the rent did not come in this month.`, 'money');
     }
+    noteStandingCue(S, prop, t, standingBefore, 'the rent was missed');
     offerArrearsDecision(S, prop, t, rentOwed);
     return result;
   }
@@ -813,6 +854,7 @@ export function landlordRentForMonth(S, prop) {
     recordJournal(S, `${t.name} paid the rent on ${prop.name} and caught up ${formatMoney(catchUp, S.country)} of the arrears.`, 'money');
   }
   { const pull = arrearsPull(t, rentLocal); t.relationship = clamp(t.relationship + (pull ? -pull : 1)); }
+  noteStandingCue(S, prop, t, standingBefore, 'the arrears still standing against them');
   t.paidOnTimeLastMonth = true;
   result.amount = paid;
   result.label = `Rent from ${prop.name}, paid by ${t.name}`;

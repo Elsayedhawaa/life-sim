@@ -10,7 +10,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability
+  landlordSummary, tenancyStandingWord, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability
 } from '../systems/propertyLandlord.js';
 
 function esc(str) {
@@ -104,7 +104,7 @@ function renderTenantCardHtml(S, prop) {
   if (t) {
     const person = S.people?.[t.personId];
     /* the tenancy's own score (payment record, repairs, renewals), not how the person feels about the player: that is the People card's affection, respect and trust */
-    const relWord = t.relationship >= 75 ? 'good' : t.relationship >= 50 ? 'fair' : t.relationship >= 30 ? 'strained' : 'poor';
+    const relWord = tenancyStandingWord(t.relationship); /* one owner for the word, shared with the diary cue */
     /* v223 T-tenant - a tenant out of work is not "a Driver earning N": the pay is gone, so the line says so and drops it. A count of
        late payments prints only above 0 (a jobless tenant's arrears are not late payments, the engine books them apart). */
     tenantLine = `
