@@ -3746,6 +3746,8 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .bd-person strong{font:700 13px/1.2 'DM Sans',sans-serif;color:var(--ink-main)}
 .bd-person small{font:500 10px/1.3 'JetBrains Mono',monospace;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.03em}
 .bd-person-pay{font:600 13px/1.2 'JetBrains Mono',monospace;color:var(--ink-main);white-space:nowrap}
+.bd-person[data-action]{cursor:pointer}
+.bd-chev{font:600 15px/1 'DM Sans',sans-serif;color:var(--ink-muted);padding-left:2px;font-style:normal}
 .bd-hire{display:grid;grid-template-columns:1fr auto;grid-template-areas:"role wage" "fig btns";align-items:center;gap:3px 8px;padding:9px 2px;border-bottom:1px solid var(--line-soft)}
 .bd-hire>span:first-child{grid-area:role;font:600 12px/1.2 'DM Sans',sans-serif;color:var(--ink-secondary);text-transform:capitalize}
 .bd-hire-wage{grid-area:wage;justify-self:end;font:600 11px/1.2 'JetBrains Mono',monospace;color:var(--ink-muted);white-space:nowrap}

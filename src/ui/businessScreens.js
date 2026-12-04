@@ -758,10 +758,12 @@ function teamHtml(S, biz, pl) {
   const wages = payWages + payBenefits + payManager;
   const avgSkill = staff.length ? Math.round(staff.reduce((n, e) => n + (Number(e.skill) || 0), 0) / staff.length) : 0;
   const roles = staffRolesForType(biz) || [];
-  const roster = staff.map(e => `<div class="bd-person">
+  /* v617 - THE ROW IS THE WAY IN. Only the Open button opened the person, so tapping the name did nothing. The row itself
+     carries the action and the chevron is the affordance. */
+  const roster = staff.map(e => `<div class="bd-person" data-action="biz-employee" data-biz="${esc(biz.id)}" data-staff="${esc(e.id)}" data-open="1">
       <span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')} · skill ${num(e.skill)} · ${num(e.hoursPerWeek || 40)} h</small></span>
       <span class="bd-person-pay">${money(S, e.wageLocal, country)}</span>
-      <button class="bd-mini" data-action="biz-employee" data-staff="${esc(e.id)}" data-open="1">Open</button>
+      <i class="bd-chev">›</i>
     </div>`).join('');
   /* The tier buttons only exist where the engine takes one: an item-catalogue company with a ledger hires at a named
      experience tier, every other business hires at its role's own rate and refuses a tier. Sending a tier the engine will
@@ -777,7 +779,17 @@ function teamHtml(S, biz, pl) {
      so a month that asked for 18,240 items printed 13,029 visits: a figure no month produced. The divisor is the basket the
      month itself settled at. */
   const monthBasket = Number(chainLast && chainLast.ticket) > 0 ? Number(chainLast.ticket) : TICKET.unitsPerVisit;
-  const limitWord = chainLast ? String(chainLast.limit || '') : '';
+  /* v617 - THE LIMIT IS NAMED AS WHAT IT LIMITED. The row printed a bare word, and every limit the engine records that is
+     neither service nor stock fell through to the street: his April month was capped by the posts he had not filled and the
+     screen said "The street". The words are the engine's own (businessCatalog's limitWords) and an unknown limit prints
+     nothing rather than a label with no value beside it. */
+  const LIMIT_NAMES = {
+    staff: { name: 'The team', of: 'the roles you have not filled' },
+    service: { name: 'The team', of: 'what the staff can serve' },
+    stock: { name: 'The shelf', of: 'what was on the shelf' },
+    people: { name: 'The street', of: 'how many people came in' }
+  };
+  const limitNow = chainLast ? LIMIT_NAMES[String(chainLast.limit || '').toLowerCase()] || null : null;
   /* WHAT ONE PAIR OF HANDS CAN SERVE IS THE ROTA'S OWN FIGURE. This divided the month's served items by everyone on the
      payroll, so it counted the cleaner, the driver and the manager as hands at the counter: 1,887 on a coffee shop whose
      hire row quotes 3,460 for one more person. The chain records what one person serves a month, and the row reads it. */
@@ -800,8 +812,8 @@ function teamHtml(S, biz, pl) {
     : '';
   const capacityHtml = serveItems > 0 ? `${sectionHead('What the rota can serve')}
     ${row('The team can serve', `${num(serveItems)} items a month`, '', `about ${num(Math.round(serveItems / monthBasket))} visits`)}
-    ${wantItems > 0 ? row('Customers asked for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / monthBasket))} visits`) : ''}
-    ${limitWord ? row('Last month the limit was', limitWord === 'service' ? 'The team' : limitWord === 'stock' ? 'The shelf' : 'The street', '', limitWord === 'service' ? 'one more person serves more' : limitWord === 'stock' ? 'order stock before hiring' : 'hiring adds nothing until more come') : ''}
+    ${wantItems > 0 ? row('Customers asked for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / monthBasket))} visits at ${num(monthBasket)} items each`) : ''}
+    ${limitNow ? row('Last month the limit was', limitNow.name, '', limitNow.of) : ''}
     ${perHeadItems > 0 ? row('Each person serves', `${num(perHeadItems)} items a month`, '', `about ${num(Math.round(perHeadItems / monthBasket))} visits`) : ''}` : '';
   const takesTier = !!(biz.catalog && Array.isArray(biz.catalog.items));
   const hireRows = roles.map(role => {
@@ -816,7 +828,10 @@ function teamHtml(S, biz, pl) {
     const hf = hireFigures(biz, role, base);
     /* v600 - a hire that adds nothing because the shelf is full says so, in the month's own figures; the row is a cost
        otherwise and the player cannot see why. */
-    const figs = hf ? `<span class="bd-hire-fig">Adds <strong>${hf.adds > 0 ? '+' : ''}${num(hf.adds)}</strong> items a month · Month <strong>${signed(S, hf.month, country)}</strong></span>` : '';
+    /* v617 - A HIRE THAT ADDS NOTHING PRINTS NO FIGURES. Four of eight cards printed "Adds 0 items a month · Month -940
+       EGP", which is the wage the row already carries, framed as a month. The row's own wage is the cost; the why line
+       says what stops it. */
+    const figs = hf && hf.adds > 0 ? `<span class="bd-hire-fig">Adds <strong>+${num(hf.adds)}</strong> items a month · Month <strong>${signed(S, hf.month, country)}</strong></span>` : '';
     /* v601 - THE WHY LINE SITS UNDER THE ROW, NOT IN IT. It was a third span inside the row's grid, which put it in one of
        the auto columns beside the Hire buttons: four rows of one word per line down the screen. It is a plain line under
        the row now, the way the district's unserved line sits under its own row, so the wage, the figure and the Hire
@@ -835,9 +850,9 @@ function teamHtml(S, biz, pl) {
   const mgrWage = mgrNow != null ? mgrNow : payManager;
   const selected = S.career?.businesses?.length ? null : null;
   return `
-    <div class="bd-tiles">
+    <div class="bd-tiles${staff.length ? ' bd-tiles-3' : ''}">
       ${tile('People', num(staff.length))}
-      ${tile(settledPay ? 'Payroll, last month' : 'Payroll a month', money(S, wages, country))}
+      ${staff.length ? '' : tile(settledPay ? 'Payroll, last month' : 'Payroll a month', money(S, wages, country))}
       ${tile('Manager', mgrWage === null ? '—' : money(S, mgrWage, country))}
       ${tile('Skill', num(avgSkill))}
     </div>
@@ -852,8 +867,7 @@ function teamHtml(S, biz, pl) {
     ${sectionHead('Hire', hireRows ? "today's rate for a new hire" : '')}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
     ${sectionHead('Manager')}
-    ${row('Runs it', mgrRow ? esc(mgrRow.name) : (biz.manager ? esc(biz.manager.name) : 'Nobody'), (mgrRow || biz.manager) ? '' : 'warn', (mgrRow || biz.manager) ? `${money(S, mgrWage, country)} a month, what he was hired at` : '')}
-    <button class="bd-link" data-action="biz-tab" data-area="more-manager">Manager</button>`;
+    ${row('Runs it', (mgrRow || biz.manager) ? `<button class="bd-link" data-action="biz-tab" data-area="more-manager">${esc(mgrRow ? mgrRow.name : biz.manager.name)}</button>` : 'Nobody', (mgrRow || biz.manager) ? '' : 'warn', (mgrRow || biz.manager) ? `${money(S, mgrWage, country)} a month, what he was hired at` : '')}`;
 }
 
 /* ---- products */
@@ -1014,27 +1028,39 @@ function movePreviewHtml(S, biz) {
   if (!mv || mv.bizId !== biz.id) return '';
   /* a unit move is confirmed on the premises desk, which prices the district and the unit together: this panel would
      print an empty destination and a button that agrees to nothing */
-  if (mv.unitId && !mv.kind) return '';
+  /* v617 - A UNIT MOVE IS CONFIRMED WHERE IT WAS OFFERED. This returned nothing for a unit move, so "Sign this one" on Places
+     set the preview, showed nothing, and the confirm lived on a desk he was never sent to: a tap that did nothing. The panel
+     renders the preview the engine returned and confirms the same move the premises desk would. */
+  if (mv.unitId && !mv.kind && !mv.preview) return '';
   const pv = mv.preview || {};
   const country = biz.country || S.country;
   /* A BUSINESS MOVES BETWEEN UNITS, NOT HOME: the home branch is gone with the premises kind. */
   const where = pv.to || mv.city || 'that place';
   const head = mv.kind === 'city' ? `Move to ${mv.city || pv.to || 'another city'}`
-    : mv.kind === 'unit' ? 'Move to this unit'
+    : mv.kind === 'unit' ? `Move to the ${pv.unit && pv.unit.label ? String(pv.unit.label).toLowerCase() : 'unit'}`
     : `Place in ${where}`;
   const rows = [];
   if (pv.cost) rows.push(row('Cost now', money(S, pv.cost, country)));
   if (pv.rentSaved) rows.push(row('Rent saved a month', money(S, pv.rentSaved, country)));
+  /* a unit move has no saving: it has the rent he pays and the rent he would pay */
+  if (pv.curRent !== undefined && pv.newRent !== undefined) {
+    rows.push(row('Rent now', money(S, pv.curRent, country)));
+    rows.push(row('Rent there', money(S, pv.newRent, country)));
+  }
   /* v572 - the same three figures as the lease card: takings now, takings there (an estimate), and the month after the rent
      and the payroll he already pays */
-  if (pv.takingsNow !== undefined) rows.push(row('Takings now', money(S, pv.takingsNow, country), '', 'last month'));
-  if (pv.takingsThere !== undefined) rows.push(row('Takings there', money(S, pv.takingsThere, country), '', 'an estimate'));
+  /* v617 - A MONTH THAT NEVER SETTLED PRICES NO TAKINGS. The preview carries 0 for both sides when there is no settled month
+     to move, and the panel printed "Takings now 0 EGP" beside a shop that took 33,751: the rent is what the move changes
+     there, and only the rent and the payroll he already pays print. */
+  const priced = pv.curAfter !== null && pv.curAfter !== undefined;
+  if (priced && pv.takingsNow !== undefined) rows.push(row('Takings now', money(S, pv.takingsNow, country), '', 'last month'));
+  if (priced && pv.takingsThere !== undefined) rows.push(row('Takings there', money(S, pv.takingsThere, country), '', 'an estimate'));
   else if (pv.revThen !== undefined) rows.push(row('Takings there', money(S, pv.revThen, country)));
   if (pv.payroll !== undefined) rows.push(row('Payroll he already pays', money(S, pv.payroll, country)));
-  if (pv.newAfter !== undefined && pv.newAfter !== null) rows.push(row('A month after rent and payroll', money(S, pv.newAfter, country), pv.newAfter < 0 ? 'neg' : 'total'));
+  if (priced && pv.newAfter !== undefined && pv.newAfter !== null) rows.push(row('A month after rent and payroll', money(S, pv.newAfter, country), pv.newAfter < 0 ? 'neg' : 'total'));
   if (pv.fittedOutCost) rows.push(row('The fitted-out month costs', money(S, pv.fittedOutCost, country), '', 'no trade, rent and wages still run'));
-  if (pv.net !== undefined && pv.net !== null) rows.push(row('Profit now', signed(S, pv.net, country), pv.net < 0 ? 'neg' : ''));
-  if (pv.netThen !== undefined && pv.netThen !== null) rows.push(row('Profit there', signed(S, pv.netThen, country), pv.netThen < 0 ? 'neg' : 'total'));
+  if (priced && pv.net !== undefined && pv.net !== null) rows.push(row('Profit now', signed(S, pv.net, country), pv.net < 0 ? 'neg' : ''));
+  if (priced && pv.netThen !== undefined && pv.netThen !== null) rows.push(row('Profit there', signed(S, pv.netThen, country), pv.netThen < 0 ? 'neg' : 'total'));
   if (pv.ceilNow !== undefined) rows.push(row('Ceiling now', money(S, pv.ceilNow, country)));
   if (pv.ceilThen !== undefined) rows.push(row('Ceiling there', money(S, pv.ceilThen, country)));
   return `<div class="bd-confirm">
@@ -1109,6 +1135,11 @@ function leaseCardHtml(S, biz, pl) {
   const netNow = settled ? Math.round(Number(pl.net) || 0) : 0;
   /* v580 - THE DESK ANSWERS THE QUESTION. The rows are sorted by the net they pay and the best one says so, because a list he
      has to compare four figures on is a trap: the best net is the first row he reads. */
+  /* v617 - A BEST STREET MUST BEAT DOING NOTHING. The first row was labelled best net whatever it paid, so Heliopolis read
+     "best net +13,317" on a month that kept +13,350 where it is. The label is only true when the street beats the month he
+     already had, and the month he already had prints above the streets so he can see what he is comparing to. */
+  const bestBeatsNow = !settled || Math.round(rows[0].quote.net) > netNow;
+  const nowRow = settled ? `<div class="bd-person"><span><strong>Where it is now</strong><small>${esc(monthName(pl.year, pl.month))}, rent ${money(S, rentNow, country)}</small></span><span class="bd-person-pay ${netNow < 0 ? 'neg' : 'pos'}">${netNow < 0 ? '−' : '+'}${money(S, Math.abs(netNow), country)}</span></div>` : '';
   const line = rows.map((r, i) => {
     const q = r.quote;
     const takes = Math.round(q.revenue);
@@ -1117,7 +1148,7 @@ function leaseCardHtml(S, biz, pl) {
     const after = Math.round(q.net);
     /* v598 - a street that brings more people than the team can serve carries one plain line under its row, built from the
        month's own figures in the quote. Nothing is printed where the team already serves the street. */
-    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 ? ' · best net' : ''}</strong><small>going rate ${money(S, rowRent, country)} a month</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
+    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 && bestBeatsNow ? ' · best net' : ''}</strong><small>going rate ${money(S, rowRent, country)} a month</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
   }).join('');
   /* v580 - WHY THE STREETS PAY THE SAME: THE TEAM IS THE LIMIT. Two districts with the same takings are not a bug, the rota is
      the cap, and a player reading four rows of takings cannot know that unless the desk says it. */
@@ -1154,7 +1185,7 @@ function leaseCardHtml(S, biz, pl) {
     ${sizes.map(u => `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, rentOf(u), country)} a month</small></span><button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button></div>`).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the going rate, and each row prints the rate that street asks a month. Your own lease is the rent you signed, which is the rent the month charges.</div>
-    ${line}
+    ${nowRow}${line}
     ${rotaNote}
     <div class="bd-note">Each row is a month played out on a copy: takings, rent, wages, goods and bills, with this shop and this staff at that address. The last column is what that month pays him.</div>`;
 }
@@ -1270,7 +1301,7 @@ function branchGrowthHtml(S, branch) {
   return `
     <div class="bd-tiles">
       ${tile('Level', Number.isFinite(cap) ? `${branch.level}/${cap}` : String(branch.level))}
-      ${tile('Repeat custom', `${Math.round((Number(branch.repeatRate) || 0) * 100)}%`)}
+      ${tile('Repeat customers', `${Math.round((Number(branch.repeatRate) || 0) * 100)}%`)}
       ${tile('Last month', hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
       ${tile('Capital in', money(S, capitalIn(S, branch), country))}
     </div>
@@ -1288,7 +1319,7 @@ function growthHtml(S, biz, net, cap) {
   return `
     <div class="bd-tiles">
       ${tile('Level', Number.isFinite(cap) ? `${biz.level}/${cap}` : String(biz.level))}
-      ${tile('Repeat custom', `${Math.round((Number(biz.repeatRate) || 0) * 100)}%`)}
+      ${tile('Repeat customers', `${Math.round((Number(biz.repeatRate) || 0) * 100)}%`)}
       ${tile('Branches', num(branches.length))}
       ${tile('Capital in', money(S, capitalIn(S, biz), country))}
     </div>
@@ -1558,7 +1589,10 @@ function renderOwnership(S, biz) {
   /* THE NAME IS HIS TO SET. The launch named the business from his surname and nothing could change it afterwards, so a
      name he did not want stayed on the portfolio, the branch list, the journal and every screen that reads biz.name. The
      field writes biz.name and nothing else: his papers keep the surname the launch gave them. */
-  const nameRow = row('Name', `<input type="text" id="biz-name-${esc(biz.id)}" value="${esc(biz.name || '')}" maxlength="48" aria-label="Business name" class="bd-name-input"> <button class="bd-mini" data-action="biz-rename" data-biz="${esc(biz.id)}">Rename</button>`);
+  /* v617 - THE ROW READS THE NAME. Its value was the input itself, so the row printed no name at all and the only thing in
+     it was a Rename button. The name prints, and the field under it is the control. */
+  const nameRow = row('Name', esc(biz.name || '')) +
+    `<div class="bd-person"><span><input type="text" id="biz-name-${esc(biz.id)}" value="${esc(biz.name || '')}" maxlength="48" aria-label="Business name" class="bd-name-input"></span><span></span><button class="bd-mini" data-action="biz-rename" data-biz="${esc(biz.id)}">Rename</button></div>`;
   return `${nameRow}
     ${row('Registered owner', owner ? esc(owner) : 'You')}
     ${row('Founded', `${monthShort(biz.foundedMonth || 1)} ${biz.foundedYear || S.year}`)}

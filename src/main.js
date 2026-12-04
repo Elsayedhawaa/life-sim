@@ -1114,9 +1114,13 @@ if (typeof document !== 'undefined') {
     if (action === 'biz-premises-rent') {
       const mvBiz = findBusiness(S, btn.dataset.biz);
       const mvRes = rentBusinessPremises(S, mvBiz, btn.dataset.unit);
-      if (mvRes && mvRes.needsMoveConfirm) { S.career._movePreview = { bizId: mvBiz.id, unitId: btn.dataset.unit }; }
+      /* v617 - THE PREVIEW IS SHOWN WHERE IT WAS ASKED FOR. This stored the unit and redrew nothing, so the screen he tapped
+         on never changed and the confirm panel never appeared: the tap read as dead. The preview the engine priced travels
+         with it and the screen redraws. */
+      if (mvRes && mvRes.needsMoveConfirm) { S.career._movePreview = { bizId: mvBiz.id, unitId: btn.dataset.unit, kind: 'unit', preview: mvRes.preview }; }
       else if (mvRes && mvRes.ok) { S.career._movePreview = null; }
       handleActionResult(mvRes);
+      if (mvRes && mvRes.needsMoveConfirm) renderApp();
       return;
     }
     /* v572 - the district is picked on the move panel, so the move is one decision: the unit sets the rent, the district
