@@ -148,7 +148,7 @@ function buildWearScene(S, inv) {
   const choices = [];
   if (canAfford) choices.push({ label: `Repair it (${formatMoney(cost, S.country)})`, effect: () => { repairShopItem(S, inv.id); } });
   choices.push({ label: `Sell it (${formatMoney(resale, S.country)})`, effect: () => { resellInventoryItem(S, inv.id); } });
-  choices.push({ label: 'Continue - keep using it as it is', effect: () => {} });
+  choices.push({ label: 'Continue - keep using it as it is', dismiss: true });
   /* the body starts with "After" on purpose: the shared scene style renders
      a drop cap, and a two-letter first word reads "I t is 27 months old" */
   return {

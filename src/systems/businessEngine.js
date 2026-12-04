@@ -1032,7 +1032,7 @@ export function tradeOutOfStore(S, biz) {
     category: 'business',
     title: `${biz.name} moved`,
     text: storeText,
-    choices: [{ label: 'Right', effect: () => {} }]
+    choices: [{ label: 'Right', dismiss: true }]
   });
   return unit;
 }
@@ -1068,7 +1068,7 @@ export function moveOutOfRetiredFamily(S, biz) {
     category: 'business',
     title: `${biz.name} moved`,
     text,
-    choices: [{ label: 'Right', effect: () => {} }]
+    choices: [{ label: 'Right', dismiss: true }]
   });
   return unit;
 }
@@ -1102,7 +1102,7 @@ export function houseFromHome(S, biz) {
     category: 'business',
     title: `${biz.name} moved`,
     text,
-    choices: [{ label: 'Right', effect: () => {} }]
+    choices: [{ label: 'Right', dismiss: true }]
   });
   return unit;
 }
@@ -1121,7 +1121,7 @@ export function restoreBusinessMoveScene(S, saved) {
   const text = p.movedFrom
     ? moveText(biz, /home/.test(String(p.movedFrom.label || '')) ? 'home' : p.movedFrom.family === 'storage' ? 'a storage unit' : p.movedFrom.family === 'roasting' ? 'a roasting unit' : 'a unit', p.movedFrom.rent, unit, rent, book)
     : `${biz.name} trades from a ${String(p.label || 'unit').toLowerCase()}${p.district ? ` in ${p.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`;
-  return { ...saved, title: `${biz.name} moved`, text, choices: saved.choices?.length ? saved.choices : [{ label: 'Right', effect: () => {} }] };
+  return { ...saved, title: `${biz.name} moved`, text, choices: saved.choices?.length ? saved.choices : [{ label: 'Right', dismiss: true }] };
 }
 
 export function syncBusinessMirror(S) {
@@ -1704,7 +1704,7 @@ export function closeBusiness(S, biz, reason, opts = {}) {
     category: 'money',
     title: `${target.name} Has Closed`,
     text: `${target.name} could not keep paying its bills and has closed (${reason}). The salvage sale returned ${formatMoney(exit.proceeds, S.country)} after unpaid bills; ${formatMoney(exit.shortfall, S.country)} remains owed in collections.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`,
-    choices: [{ label: 'Understood', effect: () => {} }]
+    choices: [{ label: 'Understood', dismiss: true }]
   });
   return { ok: true, msg: `${target.name} closed, salvage ${formatMoney(salvage, S.country)}.`, salvage: exit.proceeds, grossSalvage: salvage, debtPaid: exit.debtPaid, shortfall: exit.shortfall, staffCount, severancePaid, severanceUnpaid };
 }

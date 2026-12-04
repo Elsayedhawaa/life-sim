@@ -596,7 +596,7 @@ export function monthlyStaffTick(S, biz) {
         category: 'career',
         title: `${emp.name} quit`,
         text: `${emp.name}, your ${emp.role} at ${biz.name}, has handed in their notice. Three months of unresolved low morale. Hire a replacement or reduce work.`,
-        choices: [{ label: 'Acknowledge', effect: () => {} }]
+        choices: [{ label: 'Acknowledge', dismiss: true }]
       });
     }
   }

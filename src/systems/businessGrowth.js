@@ -670,7 +670,7 @@ export function killBusiness(S, biz, cause) {
     category: 'money',
     title: `${name} Has Closed`,
     text: `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in salvage${debtPaid > 0 ? `; ${formatMoney(debtPaid, S.country)} of that paid its unpaid bills` : ''}${remainder > 0 ? `; ${formatMoney(remainder, S.country)} came back to you` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} is still owed and is now in collections` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs, severance ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}.` : ''}`,
-    choices: [{ label: 'Understood', effect: () => {} }]
+    choices: [{ label: 'Understood', dismiss: true }]
   });
   return { ok: true, salvage, debtPaid, debtLeft, staffCount, severancePaid, severanceUnpaid };
 }

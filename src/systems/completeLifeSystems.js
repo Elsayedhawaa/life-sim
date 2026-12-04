@@ -1087,7 +1087,7 @@ export function compareShopItems(S, itemId, otherRef) {
     category: 'lifestyle',
     title: `Compare: ${a.name} vs ${other.name}`,
     text: `Side by side:\n• ${shopCompareLine(S, a)}\n• ${shopCompareLine(S, other)}\n${cheaperName} is the cheaper of the two${a.quality !== other.quality ? `, and ${a.quality >= other.quality ? a.name : other.name} gives the better mood-and-looks lift (+${Math.max(a.quality, other.quality)} vs +${Math.min(a.quality, other.quality)})` : ''}.`,
-    choices: [{ label: 'Done comparing', effect: () => {} }]
+    choices: [{ label: 'Done comparing', dismiss: true }]
   });
   return { ok: true, msg: `Compared ${a.name} with ${other.name}. ${cheaperName} is cheaper.` };
 }
@@ -1112,7 +1112,7 @@ export function askShopkeeperAboutItem(S, itemId) {
     title: `Ask about the ${item.brand} ${item.name}`,
     text: `${formatMoney(priceLocal,S.country)} · +${item.hap||0} Mood${item.looks?` · +${item.looks} Looks`:''}\nCategory median: ${formatMoney(medianLocal,S.country)} · ${verdict}.${item.appreciates?' Collectible value can change.':''}`,
 
-    choices: [{ label: 'Thanks: I will think about it', effect: () => {} }]
+    choices: [{ label: 'Thanks: I will think about it', dismiss: true }]
   });
   recordJournal(S, `Asked the shopkeeper about the ${item.brand} ${item.name}, ${verdict}.`, 'lifestyle');
   return { ok: true, msg: `The shopkeeper says it is ${verdict}.` };
@@ -1187,7 +1187,7 @@ export function cardLimitBenefit(S, ccId) {
     category: 'money',
     title: `${cc.name}, limit & benefits`,
     text: `${cc.name} (${(cc.tier || 'classic').toUpperCase()}): limit ${formatMoney(cc.limit, S.country)}, balance ${formatMoney(cc.balance, S.country)}, so ${formatMoney(available, S.country)} is still available to spend. APR ${Math.round((cc.apr || 0.24) * 100)}% a year, cashback ${((cc.cashbackRate || 0.01) * 100).toFixed(1)}%. Perks: ${perks}.${cc.perkUsedYear === S.year ? ' You already used this year’s perk discount.' : ' This year’s perk discount is still unused. Use it on a wishlist item from this screen.'}`,
-    choices: [{ label: 'Done', effect: () => {} }]
+    choices: [{ label: 'Done', dismiss: true }]
   });
   return { ok: true, msg: `${cc.name}: ${formatMoney(available, S.country)} available of a ${formatMoney(cc.limit, S.country)} limit.` };
 }
@@ -1670,7 +1670,7 @@ export function compareTrips(S, destId, otherId) {
     category: 'lifestyle',
     title: `Compare: ${a.name} vs ${b.name}`,
     text: `Side by side:\n${side(a)}\n${side(b)}\n${cheaper.name} is the cheaper trip${a.days !== b.days ? `, and ${a.days < b.days ? a.name : b.name} is the shorter one (${Math.min(a.days, b.days)} days vs ${Math.max(a.days, b.days)})` : ''}.`,
-    choices: [{ label: 'Done comparing', effect: () => {} }]
+    choices: [{ label: 'Done comparing', dismiss: true }]
   });
   return { ok: true, msg: `Compared ${a.name} with ${b.name}. ${cheaper.name} is cheaper.` };
 }

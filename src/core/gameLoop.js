@@ -653,7 +653,12 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
      a scene is written to storage, so a card restored from an older save came back with a choice that could not run: the
      card stayed up, the month stayed blocked, and the player was told to start a new life. The world that card described
      has already been applied, so the card closes and the month moves on. */
-  if (typeof chosen.effect !== 'function') {
+  /* v624 - A CHOICE THAT ONLY ACKNOWLEDGES IS A NOTICE, NOT A LOST EFFECT. These cards used to carry `effect: () => {}`,
+     which put a function on the save state: JSON dropped it, and the net below then told the player their own life had
+     moved on. They now mark themselves `dismiss: true`, so the card closes, the acknowledgement is journalled by the
+     fallback below, and nothing is written to the state that cannot survive a save. The net still catches a real lost
+     effect, which is the case it was built for. */
+  if (typeof chosen.effect !== 'function' && !chosen.dismiss && !chosen.exit) {
     S.activeScene = null;
     S.sceneQueue = (S.sceneQueue || []).filter(x => x !== scene && !(scene.baseId && x && x.baseId === scene.baseId));
     recordJournal(S, 'A notice from an older save was closed. Nothing was left to choose.', 'life');

@@ -764,7 +764,7 @@ export function managerQuits(S, biz, reason = 'low loyalty') {
     category: 'career',
     title: `${mgr.name} quit`,
     text: `${mgr.name} has left ${biz.name} (${reason}). The business is unmanaged until you hire a new manager or take it over yourself.`,
-    choices: [{ label: 'Understood: I need a new manager', effect: () => {} }]
+    choices: [{ label: 'Understood: I need a new manager', dismiss: true }]
   });
   if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeLocal=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
   biz.manager = null;
