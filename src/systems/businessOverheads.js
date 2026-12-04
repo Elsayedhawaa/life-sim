@@ -104,7 +104,7 @@ export function premisesSize(biz) {
   /* v560 - THE FLOOR IT REALLY HAS. The label's default area was used even when the premises carried its own measured
      floor, so a 45 m2 shop was billed as 70 m2. The premises' own area wins whenever it has one. */
   const realArea = Number(biz?.premises?.areaM2) || 0;
-  if (kind === 'home' || /home|kitchen at home|run from home/.test(label)) return { band: 0, area: realArea || 18, hours: 200, name: 'home', kwh: 0.10 };
+  if (kind === 'home' || /home|kitchen at home/.test(label)) return { band: 0, area: realArea || 18, hours: 200, name: 'home', kwh: 0.10 };
   if (/stall|kiosk|cart|market/.test(label)) return { band: 1, area: realArea || 12, hours: 220, name: 'stall', kwh: 0.15 };
   if (/warehouse|depot|yard|factory|production|farm|estate/.test(label)) return { band: 3, area: realArea || 400, hours: 260, name: 'large', kwh: 0.05 };
   if (/campus|office|studio|clinic|showroom/.test(label)) return { band: 3, area: realArea || 220, hours: 320, name: 'large', kwh: 0.05 };
