@@ -44,6 +44,7 @@ import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
 import { renderBusinessLoanSection } from '../systems/businessLoans.js';
 import { renderExitsHtml } from '../systems/businessExits.js';
+import { resolveBusinessHeir } from '../systems/businessLegacy.js';
 import { renderDecisionsHtml, leverSpec, leverPhrase } from '../systems/businessDecisions.js';
 import { renderBrandHtml } from '../systems/businessGrowth.js';
 import { renderMarketingSectionHtml } from '../systems/businessOperations.js';
@@ -1627,6 +1628,10 @@ function moreHtml(S, biz, area) {
 
 function renderOwnership(S, biz) {
   const owner = biz.registeredOwnerId ? S.people?.[biz.registeredOwnerId]?.fullName : null;
+  /* v223 T8 - THE MENU PROMISED "will, heir" AND THE SCREEN HAD NEITHER. One row, read from the function the death settlement
+     uses (resolveBusinessHeir): the named heir, a company trust, or "Not named" (the business is then sold into the estate). */
+  const { heir } = resolveBusinessHeir(S, biz);
+  const heirValue = biz.trustPlan ? 'Company trust' : heir ? esc(heir.fullName || heir.firstName) : 'Not named';
   /* THE NAME IS HIS TO SET. The launch named the business from his surname and nothing could change it afterwards, so a
      name he did not want stayed on the portfolio, the branch list, the journal and every screen that reads biz.name. The
      field writes biz.name and nothing else: his papers keep the surname the launch gave them. */
@@ -1636,6 +1641,7 @@ function renderOwnership(S, biz) {
     `<div class="bd-person"><span><input type="text" id="biz-name-${esc(biz.id)}" value="${esc(biz.name || '')}" maxlength="48" aria-label="Business name" class="bd-name-input"></span><span></span><button class="bd-mini" data-action="biz-rename" data-biz="${esc(biz.id)}">Rename</button></div>`;
   return `${nameRow}
     ${row('Registered owner', owner ? esc(owner) : 'You')}
+    ${row('Heir', heirValue)}
     ${row('Founded', `${monthShort(biz.foundedMonth || 1)} ${biz.foundedYear || S.year}`)}
     ${row('Capital in', money(S, capitalIn(S, biz), biz.country || S.country))}`;
 }
