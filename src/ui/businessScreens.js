@@ -190,7 +190,7 @@ export function renderBusinessesScreen(S, listed, totals) {
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
     return `<button class="bd-biz${biz.isBranch ? ' is-branch' : ''}" ${open}>
       <span class="bd-biz-name">${esc(biz.name)}<small>${esc(meta)}</small></span>
-      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? money(S, inOwn(biz, m.net), ownOf(biz)) : '—'}</strong>${hasPL && ownOf(biz) !== S.country ? `<small class="bd-biz-home">${money(S, inHome(biz, m.net))} at home</small>` : ''}${left ? `<small>${esc(left)}</small>` : ''}</span>
+      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? signed(S, inOwn(biz, m.net), ownOf(biz)) : '—'}</strong>${hasPL && ownOf(biz) !== S.country ? `<small class="bd-biz-home">(${signed(S, inHome(biz, m.net), S.country)})</small>` : ''}${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
 
@@ -1159,7 +1159,7 @@ function placesHtml(S, biz, pl) {
       const inOwn = v => book === own ? (Number(v) || 0) : convertCurrency(Number(v) || 0, book, own, S.year);
       const inHome = v => own === S.country ? (Number(v) || 0) : convertCurrency(Number(v) || 0, own, S.country, S.year);
       const kind = branchTypeLabel(br.branchType);
-      return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc([br.city || '', kind].filter(Boolean).join(' · '))}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (inOwn(bm.net) < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? money(S, inOwn(bm.net), own) : '—'}</strong>${bm.hasPL && own !== S.country ? `<small class="bd-biz-home">${money(S, inHome(bm.net))} at home</small>` : ''}</span></button>`;
+      return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc([br.city || '', kind].filter(Boolean).join(' · '))}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (inOwn(bm.net) < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, inOwn(bm.net), own) : '—'}</strong>${bm.hasPL && own !== S.country ? `<small class="bd-biz-home">(${signed(S, inHome(bm.net), S.country)})</small>` : ''}</span></button>`;
     }).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Rent, move, repair</button>`;
 }
