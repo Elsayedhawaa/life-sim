@@ -30,7 +30,7 @@ assert.notEqual(header, beforeRepair, 'the repair moves net worth, so the order 
 
 const lines = (L.journal || []).filter(e => String(e.text || '').includes('house-price history'));
 assert.equal(lines.length, 1, 'the revaluation is announced once');
-assert.ok(lines[0].text.includes(`Your net worth is ${formatMoney(header, L.country)},`), 'the line prints the figure the header prints: ' + lines[0].text + ' / header ' + header);
+assert.ok(lines[0].text.includes(`to ${formatMoney(header, L.country)}.`), 'the line prints the figure the header prints: ' + lines[0].text + ' / header ' + header);
 
 /* the repaired save carries the line, and a second load says nothing more */
 const again = loadGameFromStorage();

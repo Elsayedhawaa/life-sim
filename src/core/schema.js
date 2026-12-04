@@ -1732,18 +1732,29 @@ function propertyCountriesPhrase(S) {
 function saysPropertyReprice(S, before, after) {
   const moved = Math.abs(after - before) > Math.max(1, Math.abs(before) * 0.01);
   if (!moved || (S.migrations && S.migrations.propertyValueOwnerAnnounced)) return false;
-  recordJournal(S, `Property values now follow ${propertyCountriesPhrase(S)} house-price history. Your net worth is ${formatMoney(after, S.country)}, ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)}.`, 'money');
+  recordJournal(S, `Property values now follow ${propertyCountriesPhrase(S)} house-price history. That takes your net worth ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)} to ${formatMoney(after, S.country)}.`, 'money');
   S.migrations = { ...(S.migrations || {}), propertyValueOwnerAnnounced: true };
   return true;
 }
 /* Says the deferred notice once, from the finished state: the baseline is today's net worth less what the revaluation added, so
    both figures carry every repair the load made. Returns true when it wrote the line. */
+/* What the tenants' deposits come to, in the player's currency (a stored deposit is already in it). One owner for the net worth
+   liability line and for the load notices that have to state net worth with and without it. */
+export function heldDepositsLocal(S) {
+  let n = 0;
+  for (const prop of (S?.housing?.properties || [])) { const dep = prop?.landlord?.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) n += Number(dep.amountLocal); }
+  return Math.round(n);
+}
 export function announcePropertyReprice(S) {
   const pending = S && pendingPropertyReprice.get(S);
   if (!pending) return false;
   pendingPropertyReprice.delete(S);
   try {
-    const after = computeNetWorthLocal(S);
+    /* P4b - THE FIGURES THE PLAYER LAST SAW. While the held-deposit notice is still to be said, the deposits are still counted as his on
+       the screen he last read, so this line states net worth without that liability and the deposit line (which prints next) takes it
+       off. Both ends of this line then chain: from what he saw, to the revalued figure, to the final one. */
+    const held = S.housing && !S.housing.depositLiabilityNoted ? heldDepositsLocal(S) : 0;
+    const after = computeNetWorthLocal(S) + held;
     return saysPropertyReprice(S, after - (propertyValueSum(S) - pending.valuesBefore), after);
   } catch (_) { return false; }
 }

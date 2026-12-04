@@ -11,8 +11,7 @@ S.housing.properties = [{ id: 'p1', name: 'Flat', country: 'egy', nativeValue: 1
 ensureExtendedState(S);
 assert.equal(count(S), 1, 'the move is announced once');
 const line = (S.journal || []).find(e => String(e.text || '').includes('house-price history')).text;
-assert.match(line, /net worth is/, 'the line names the new figure: ' + line);
-assert.match(line, /up from|down from/, 'the line names the figure it replaced: ' + line);
+assert.match(line, /net worth (up|down) from [\d,]+ EGP to [\d,]+ EGP/, 'the line names the figure it replaced and the new one: ' + line);
 for (let i = 0; i < 4; i++) ensureExtendedState(S);
 assert.equal(count(S), 1, 'and never again on later loads');
 

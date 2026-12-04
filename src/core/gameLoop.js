@@ -1,7 +1,7 @@
 import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
 import { refreshGoalsProgress, migrateGoalDoneFromStages } from '../systems/goalFacts.js';
 import { setPropertyValueLocal } from '../systems/propertyValue.js';
-import { freezeLeaseRents, announceHeldDeposits } from '../systems/propertyLandlord.js';
+import { freezeLeaseRents, announceHeldDeposits, snapshotTenantPay, announceTenantPayRewrite } from '../systems/propertyLandlord.js';
 export { refreshGoalsProgress };
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
 import { discretionaryLock } from './discretionary.js';
@@ -272,6 +272,8 @@ export function loadGameFromStorage() {
          code had already been copied into the school and the bank by the seeding, so the walk found three fields holding
          it and honestly reported three repairs. Checked first, the seeding never sees a code that cannot be priced. */
       const countriesRepaired = guardStoredCountries(parsed);
+      /* A tenant's stored pay is read before the load repairs it, so the diary can say the old figure. */
+      const tenantPayBefore = snapshotTenantPay(parsed);
       ensureExtendedState(parsed, { deferNotice: true });
       /* v561 - A REPAIRED SAVE IS WRITTEN BACK. Loading repairs a business in memory: a home or a store becomes a real
          unit with a rent, a branch whose parent is gone goes back to the business it belongs to, and the stored manager
@@ -292,9 +294,10 @@ export function loadGameFromStorage() {
         const leasesFrozen = freezeLeaseRents(parsed);
         /* Held tenant deposits became a liability: the headline drops on an old save, so the diary says why, once. */
         const depositsSaid = announceHeldDeposits(parsed);
+        const payRewritten = announceTenantPayRewrite(parsed, tenantPayBefore);
         /* A done flag no stage backs is cleared once, and said once, with the Legacy Score before and after. */
         const goalsFixed = migrateGoalDoneFromStages(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) { try { announcePropertyReprice(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;

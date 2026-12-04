@@ -45,7 +45,7 @@
 
 import { residentialGrossYield } from '../data/residentialYields.js';
 import { rand, randInt, clamp } from '../core/rng.js';
-import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
+import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
@@ -276,8 +276,36 @@ export function announceHeldDeposits(S) {
   if (!held.length) return 1;
   const total = held.reduce((n, h) => n + h.amount, 0);
   const parts = held.map(h => `${formatMoney(h.amount, S.country)} on ${h.name}`).join(', ');
-  recordJournal(S, `Your net worth now reads ${formatMoney(total, S.country)} lower than it did, and nothing was lost: your cash has not moved. The deposits your tenants paid (${parts}) were being counted as yours. They are theirs to get back when they leave, so they now count as money you owe.`, 'money');
+  recordJournal(S, `Your net worth is ${formatMoney(computeNetWorthLocal(S), S.country)}. That is ${formatMoney(total, S.country)} lower than it would read if the deposits still counted as yours, and nothing was lost: your cash has not moved. The deposits your tenants paid (${parts}) were being counted as yours. They are theirs to get back when they leave, so they now count as money you owe.`, 'money');
   return 1;
+}
+
+/* P4b - A STORED PAY THAT THE LOAD REWRITES IS SAID, ONCE. The one-income model brings a person's pay back to what the board pays for the
+   job; a tenant let under the old "1.6 times the rent" model carried a figure hundreds of times the board's. The card is the only reader
+   of the figure, but the late-rent rule reads it, so the change is said in the diary: every tenant whose pay moved, the old figure, the
+   new one, and why. Once, because after the rewrite the stored pay equals the board's and a second load finds nothing to rewrite. */
+export function snapshotTenantPay(S) {
+  const out = [];
+  for (const prop of (S?.housing?.properties || [])) {
+    const t = prop?.landlord?.tenant;
+    const c = t && S.people?.[t.personId]?.career;
+    if (c && Number.isFinite(Number(c.monthlyIncomeLocal))) out.push({ propId: prop.id, personId: t.personId, pay: Number(c.monthlyIncomeLocal) });
+  }
+  return out;
+}
+export function announceTenantPayRewrite(S, before) {
+  const moved = [];
+  for (const b of (before || [])) {
+    const prop = (S.housing?.properties || []).find(p => p.id === b.propId);
+    const t = prop?.landlord?.tenant;
+    if (!t || t.personId !== b.personId) continue;
+    const now = Number(S.people?.[t.personId]?.career?.monthlyIncomeLocal);
+    if (Number.isFinite(now) && Math.round(now) !== Math.round(b.pay)) moved.push({ name: t.name, job: t.jobTitle, cid: prop.country || S.country, was: Math.round(b.pay), now: Math.round(now) });
+  }
+  if (!moved.length) return 0;
+  const parts = moved.map(m => `${m.name}${m.job ? `, ${String(m.job).toLowerCase()}` : ''}, from ${formatMoney(m.was, S.country)} a month to ${formatMoney(m.now, m.cid)}`).join('; ');
+  recordJournal(S, `The pay on file for ${moved.length === 1 ? 'one of your tenants was' : 'some of your tenants was'} left over from an older way of working it out, set from the rent they were let at, in your currency. It now comes from what their job pays: ${parts}. Their rent and what they owe are unchanged, but a tenant paid far less than the rent will miss it more often.`, 'money');
+  return moved.length;
 }
 
 export function effectiveMonthlyRentLocal(S, prop) {
@@ -763,6 +791,18 @@ function arrearsPull(t, rentLocal) {
 export function arrearsCeilingLocal(S, prop) {
   return Math.round(rentNetOfManagement(S, prop).gross * ARREARS_CEILING_MONTHS);
 }
+/* P4b - THE CAP, SAID ON THE CARD IN THE SAME FIGURE THE DIARY USES. arrearsCeilingLocal is the one owner of the number; the card
+   reads the clause from here, so the card and the diary line cannot name two caps. Empty when the balance is under the cap. */
+export function arrearsCapClause(S, prop, t) {
+  if (!t || !((Number(t.arrearsLocal) || 0) >= arrearsCeilingLocal(S, prop))) return '';
+  return `at the cap of ${formatMoney(arrearsCeilingLocal(S, prop), S.country)}, no more rent is being added`;
+}
+/* One at-cap miss line per tenancy-quarter: t.capLineMonth is the month index of the last one. A miss after a clean month is said at once. */
+const monthIndex = S => Number(S.year) * 12 + Number(S.month || 1);
+function capLineDue(S, t) {
+  const last = Number(t.capLineMonth);
+  return !Number.isFinite(last) || monthIndex(S) - last >= 3;
+}
 function noteArrearsCeiling(S, prop, t) {
   if (t.arrearsCeilingNoted) return;
   t.arrearsCeilingNoted = true;
@@ -791,18 +831,6 @@ export function landlordRentForMonth(S, prop) {
   if (!prop || !prop.rentedOut || prop.id === S.housing?.currentHomeId) return null;
   if (prop.tenantMode === 'short_term') return null;
   const L = normalizeLandlordState(S, prop);
-/* P4b - THE CAP, SAID ON THE CARD IN THE SAME FIGURE THE DIARY USES. arrearsCeilingLocal is the one owner of the number; the card
-   reads the clause from here, so the card and the diary line cannot name two caps. Empty when the balance is under the cap. */
-export function arrearsCapClause(S, prop, t) {
-  if (!t || !((Number(t.arrearsLocal) || 0) >= arrearsCeilingLocal(S, prop))) return '';
-  return `at the cap of ${formatMoney(arrearsCeilingLocal(S, prop), S.country)}, no more rent is being added`;
-}
-/* One at-cap miss line per tenancy-quarter: t.capLineMonth is the month index of the last one. A miss after a clean month is said at once. */
-const monthIndex = S => Number(S.year) * 12 + Number(S.month || 1);
-function capLineDue(S, t) {
-  const last = Number(t.capLineMonth);
-  return !Number.isFinite(last) || monthIndex(S) - last >= 3;
-}
   const pending = L.pendingMoves.splice(0, L.pendingMoves.length);
   const result = { amount: 0, arrearsPaid: 0, arrearsLabel: null, label: null, voidCost: 0, pending, tenantName: null, late: false, partial: false };
 
