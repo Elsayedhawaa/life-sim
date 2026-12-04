@@ -13,7 +13,7 @@ const mk = (mode) => {
 const venueButtons = (html) => [...html.matchAll(/<button[^>]*data-action="celebrate-wedding"[^>]*>/g)].map(m => m[0]);
 const parents = mk('parents');
 const html = renderPeopleTabHtml(parents, { peopleSub: 'marriage' });
-assert.ok(html.includes('Rent or buy an independent home on the Real Estate tab before celebrating your wedding!'), 'the panel names the requirement');
+assert.ok(html.includes('Rent or buy an independent home on the Real Estate tab before the wedding.'), 'the panel names the requirement');
 const bs = venueButtons(html);
 assert.ok(bs.length > 0 && bs.every(b => / disabled/.test(b)), 'every venue button is off while he lives with his parents');
 const refusal = celebrateWedding(parents, 'registry');

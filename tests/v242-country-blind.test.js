@@ -97,9 +97,12 @@ function life(country, homeCountry = country) {
   const hC = v.renderLifestyleTabHtml(chr, { lifeSub: 'travel' });
   assert.ok(!hC.includes('Nusuk Hajj'), 'non-Muslim player does not see the pilgrimage card');
   assert.ok(hC.includes('Domestic & World Vacations'), 'vacations still render');
-  assert.ok(hM.includes('Trips, Hajj &amp; Umrah'), 'Muslim subtab label names the pilgrimage');
-  assert.ok(hC.includes('Trips &amp; Vacations'), 'non-Muslim subtab label stays neutral');
-  assert.ok(!hC.includes('Trips, Hajj &amp; Umrah'), 'non-Muslim subtab label does not name Hajj');
+  /* The labels were cut plainer (content 0010): the Muslim tab reads "Trips & pilgrimage"
+     and the non-Muslim tab reads "Trips". The block's intent survives, which is that the
+     pilgrimage is named only for a Muslim life, so the assertions follow the new wording. */
+  assert.ok(hM.includes('Trips &amp; pilgrimage'), 'Muslim subtab label names the pilgrimage');
+  assert.ok(!/Trips &amp; pilgrimage/.test(hC), 'non-Muslim subtab label stays neutral');
+  assert.ok(!hC.includes('pilgrimage'), 'non-Muslim subtab label does not name the pilgrimage');
   /* domestic-first: a German life sees German destinations before Egypt's */
   const hDeu = v.renderLifestyleTabHtml(life('deu'), { lifeSub: 'travel' });
   const iDeu = hDeu.search(/Bavaria|Black Forest|Berlin|Germany/i);
@@ -111,11 +114,16 @@ function life(country, homeCountry = country) {
 /* 6b — ledger copy uses the local currency unit, not "pound" everywhere. */
 {
   const deu = life('deu');
+  /* The heading is plain "Transaction History" now (audit copy, 0002): the card no longer
+     explains itself in the title. The currency word this block exists to check still has to
+     appear in the same card, and it does, in the empty-state line that names what will be
+     listed. So the assertion follows the sentence that carries the unit, not the heading. */
   const h = v.renderFinanceTabHtml(deu, { finSub: 'cashflow' });
-  assert.ok(h.includes('every euro traced'), 'Germany reads euros');
-  assert.ok(!h.includes('every pound traced'), 'no GBP flavor outside pound currencies');
+  assert.ok(h.includes('every euro you earn or spend'), 'Germany reads euros');
+  assert.ok(!h.includes('every pound you earn or spend'), 'no GBP flavor outside pound currencies');
+  assert.ok(h.includes('Transaction History'), 'the ledger card is still titled plainly');
   const egy = life('egy');
-  assert.ok(v.renderFinanceTabHtml(egy, { finSub: 'cashflow' }).includes('every pound traced'), 'Egypt keeps the pound flavor');
+  assert.ok(v.renderFinanceTabHtml(egy, { finSub: 'cashflow' }).includes('every pound you earn or spend'), 'Egypt keeps the pound flavor');
 }
 
 /* 7 — remittance panel render: hidden at home, titled to the corridor abroad. */
