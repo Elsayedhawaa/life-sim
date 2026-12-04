@@ -74,6 +74,7 @@ import { formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency, costLevelVsUsa } from '../data/economy.js';
 import { getMergedCareerTracks } from '../systems/careerEducationEngine.js';
 import { repairExitDebtLabels } from './businessLoans.js';
+import { relationLabelText } from './soulEngine.js';
 
 /* XP per achievement. Levels (cumulative XP): L1 0, L2 100, L3 250, L4 450,
    L5 700, L6 1000, L7 1400, L8 1900, L9 2500, L10 3200 (max level 10).
@@ -610,7 +611,7 @@ export function computeStakes(S) {
     if (health >= 50) continue;
     stakes.push({
       section: 'Relationships',
-      title: `${p.firstName} (${p.relationLabel || p.role}) is in poor health (${health}/100)`,
+      title: `${p.firstName} (${relationLabelText(S, p) || p.role}) is in poor health (${health}/100)`,
       detail: 'A parent whose health is this low needs attention now.',
       consequence: 'Poor health can turn serious fast. They may need hospital care, someone to look after them, and someone to pay for it.'
     });

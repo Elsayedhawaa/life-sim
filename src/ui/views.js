@@ -1529,7 +1529,7 @@ function renderActiveSceneHtml(S) {
       <div class="sp-inner">
       <div class="scene-kicker">${sc.major ? 'MAJOR LIFE EVENT' : sc.urgent ? 'URGENT CROSSROADS' : `CHAPTER: ${esc(chapter.name.toUpperCase())}: A DECISION`}</div>
       <h2 class="sp-title">${esc(sc.title)}</h2>
-      ${speaker ? `<div class="muted sp-speaker">${esc(speaker.fullName)} · ${esc(speaker.relationLabel)} (${esc(speaker.traitTags.join(', '))})</div>` : ''}
+      ${speaker ? `<div class="muted sp-speaker">${esc(speaker.fullName)} · ${esc(relationLabelText(S, speaker))} (${esc(speaker.traitTags.join(', '))})</div>` : ''}
       ${Array.isArray(sc.people) && sc.people.length ? `<div class="muted scene-people" style="font-size:0.85rem;margin:2px 0 6px">${sc.people.map(x => `${esc(x.label.charAt(0).toUpperCase() + x.label.slice(1))}, ${esc(x.name)}`).join(" · ")}</div>` : ""}
       <p class="scene-body${sceneBodyDropCapClass(sceneText)}">${esc(sceneText).replace(/\n/g, '<br>')}</p>
       ${sc.details?.text?`<details class="scene-details"><summary>${esc(sc.details.label||'Details')}</summary><p class="muted">${esc(sc.details.text)}</p></details>`:''}
@@ -1858,7 +1858,7 @@ export function renderMemorialGardenHtml(S, departedPeople) {
         <span class="pw-mat mg-mat">${renderPortraitSvg(p, 64)}</span>
         <figcaption>
           <span class="pw-name">${esc(p.fullName)}</span>
-          <span class="pw-rel">${esc(p.relationLabel)}</span>
+          <span class="pw-rel">${esc(relationLabelText(S, p))}</span>
           <span class="mg-years">${esc(years)}</span>
           ${line ? `<span class="mg-line">${esc(line)}</span>` : ''}
         </figcaption>
