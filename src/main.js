@@ -1459,15 +1459,7 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'biz-mbo') {
-      handleActionResult(managementBuyout(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
-    if (action === 'biz-ipo') {
-      handleActionResult(ipoBusiness(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
     if (action === 'biz-franchise') {
       handleActionResult(franchiseBusiness(S, findBusiness(S, btn.dataset.biz)));

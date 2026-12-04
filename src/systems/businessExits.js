@@ -645,15 +645,6 @@ export function renderExitsHtml(S, biz) {
         ${offer ? `<button class="btn btn-sm" data-action="biz-trade-accept" data-biz="${esc(b.id)}">Accept ${money(S, offer.counter ?? offer.offer)}</button>` : ''}
       </div>
     </div>
-    <div style="margin-bottom:8px;">
-      <strong>Management buyout.</strong> ${mgr ? `${esc(mgr.name)} (your manager) can buy it for ${money(S, Math.round(valuation * MBO_DISCOUNT))}, 85% of valuation, cheaper than a trade sale. Outright from savings or with a bank loan at ${(MBO_LOAN_ANNUAL_RATE * 100).toFixed(0)}% over ${MBO_LOAN_MONTHS} months. They stay in the game as the new owner.` : 'No manager, a buyout needs a manager to buy it. Hire one first.'}
-      ${mgr ? `<div style="margin-top:4px;"><button class="btn btn-sm" data-action="biz-mbo" data-biz="${esc(b.id)}">Sell to ${esc(mgr.name)}</button></div>` : ''}
-    </div>
-    <div style="margin-bottom:8px;">
-      <strong>IPO.</strong> ${esc(ipoLine)}
-      ${th.ok && !b.publicFloat ? `<div style="margin-top:4px;"><button class="btn btn-sm" data-action="biz-ipo" data-biz="${esc(b.id)}">List ${esc(b.name)} (fees ${money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE)))}; keep full fee available)</button></div>` : ''}
-      ${b.publicFloat ? `<div class="muted">Already listed, ${b.publicFloat}% owned by public shareholders.</div>` : ''}
-    </div>
     <div>
       <strong>Franchise.</strong> ${esc(franLine)}
       ${franRows ? `<div style="margin-top:4px;">${franRows}</div>` : ''}
