@@ -351,6 +351,8 @@ export const EMPLOYER_FOUNDED = [
   ['Lulu Group International', 1995], // real: same source: the group's retail operation starts with that first Abu Dhabi supermarket in 1995, moet.gov.ae/-/lulu-group-international
   ['Lawson', 1975], // real: the Japanese chain: first store Sakurazuka, Toyonaka, Osaka, opened 14 June 1975 as a Daiei subsidiary (sankei.com/article/20150612-IJVPIN2VKZNJXOD5K6YBG5EH64/); the American Lawson Milk of 1939 is a different firm, lawson.jp/en/about/history/
   ['Migros Turkey', 1954], // real: established in Istanbul in 1954, Migros Ticaret 2011 Annual Report, migroskurumsal.com/userfiles/file/yatirimci_iliskileri/migros_annual_en.pdf
+  ['BOAC', 1940], // real: British Overseas Airways Corporation, "the new state airline, was formed in April 1940", britishairways.com/content/en/information/about-ba/history-and-heritage/explore-our-past, read 4 Dec 2026; merged into British Airways in 1974 (same page), shown as British Airways from 1974 by employerDisplayName
+  ['BEA', 1946], // real: British European Airways was created in 1946 (same BA heritage page: "In 1946 ... British European Airways (BEA) and British South American Airways (BSAA) were created"); merged into British Airways in 1974, shown as British Airways from 1974 by employerDisplayName
   ['Virgin Atlantic', 1984], // real: first flight 22 June 1984, corporate.virginatlantic.com/content/dam/corporate/media-centre/Press%20Kit-2024.pdf
   ['easyJet', 1995], // real: first flight 10 Nov 1995, easy.com/30-years-of-easyjet-from-a-napkin-sketch-to-an-aviation-icon/
   ['British Airways', 1974], // real: formed 1974 by the merger of BOAC and BEA, britishairways.com/content/en/information/about-ba/history-and-heritage/explore-our-past (the two predecessors are not in the pool, so gated, not renamed)
@@ -433,6 +435,8 @@ export function employerDisplayName(name, year) {
   if (name === 'New Cairo British International' && year < 1998) return 'Heliopolis British International School';
   /* Bank of Alexandria: Intesa Sanpaolo took part from 2007 and the bank took the ALEXBANK identity in 2010 (alexbank.com/en/retail/our-group/who-we-are). The pools carry the one bank as three rows ("Bank of Alexandria", "Bank of Alexandria (Intesa)", "AlexBank"), so all three read by year: Bank of Alexandria to 2006, Bank of Alexandria (Intesa) 2007-2009, AlexBank from 2010 (era-c1 0019: before, 2007-2009 listed two names and 2010 on listed AlexBank beside Bank of Alexandria (Intesa)). */
   if (name === 'Bank of Alexandria' || name === 'Bank of Alexandria (Intesa)' || name === 'AlexBank') return year < 2007 ? 'Bank of Alexandria' : year < 2010 ? 'Bank of Alexandria (Intesa)' : 'AlexBank';
+  /* BOAC and BEA were merged into British Airways in 1974 (britishairways.com .../explore-our-past: "In 1974 British Airways was created by the merger of BOAC and BEA"), so from 1974 either predecessor reads British Airways and the three never show together. */
+  if ((name === 'BOAC' || name === 'BEA') && year >= 1974) return 'British Airways';
   /* Mobinil became Orange on 8 Mar 2016 (english.ahram.org.eg/News/190478.aspx). */
   if (name === 'Orange Egypt' && year < 2016) return 'Mobinil';
   /* Click GSM was rebranded Vodafone Egypt in 2002 (web.vodafone.com.eg/en/about-this-report). */

@@ -9416,6 +9416,28 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 5
       },
       {
+        "name": "BOAC",
+        "payMult": 1.35,
+        "benefits": [
+          "health",
+          "pension",
+          "travel"
+        ],
+        "stability": 0.9,
+        "prestige": 5
+      },
+      {
+        "name": "BEA",
+        "payMult": 1.35,
+        "benefits": [
+          "health",
+          "pension",
+          "travel"
+        ],
+        "stability": 0.9,
+        "prestige": 5
+      },
+      {
         "name": "Virgin Atlantic",
         "payMult": 1.3,
         "benefits": [
