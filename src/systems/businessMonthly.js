@@ -105,6 +105,7 @@ import{settlesFromCatalog,catalogItemIds,shelfValueLocal,shelfAddStock,shelfUnit
 
 import { rand, clamp } from '../core/rng.js';
 import { recordJournal } from '../core/schema.js';
+import { FOOTFALL_TRADES } from '../data/ventureCatalog.js';
 import { formatMoney } from '../data/countries.js';
 import { applySupplierMonth, chosenSupplier, inputForItem, catalogSupplierLine } from './businessSuppliers.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex, buyShelfFromMonth } from './businessEngine.js';
@@ -830,15 +831,28 @@ export function launchMonthPreview(S, bp, opts = {}) {
       runBy: opts.runBy === 'manager' ? 'manager' : 'self',
       manager: mgr,
       mode: opts.mode === 'full_time' ? 'full_time' : 'part_time',
-      preview: true
+      /* v668 - A FOOTFALL SHOP'S CARD IS PRICED ON THE SHOP THE PRESS BUILDS, ON ITS STEADY MONTH. A preview launch hired no rota,
+         so the card's wages (egy 10,939, usa 4,915 for a manager-run cafe) were not what the five heads cost and the card showed
+         no loss for a shop that settles near -46,000 a month in Egypt. Footfall trades are built the way the press builds them
+         (launchOpeningRoster is the one owner of the heads, hired inside createBusiness) on this throwaway copy of the state,
+         and settle the steady month (repeat rate 0.83, the same figure forecastSteadyMonth quotes) with no weather draw. */
+      preview: !FOOTFALL_TRADES.has(String(bp.id))
     });
     if (!res || !res.ok) return null;
     const biz = temp.career.businesses[temp.career.businesses.length - 1];
+    if (FOOTFALL_TRADES.has(String(bp.id))) biz.repeatRate = 0.83;
+    /* v668 - ONE OWNER FOR A FOOTFALL SHOP'S CARD MONTH: forecastSteadyMonth, the same function launchDistrictOrder and the district
+       cards use, run on the shop the press just built on this copy. Not a second settle with its own month and its own season. */
+    if (FOOTFALL_TRADES.has(String(bp.id))) {
+      const f = forecastSteadyMonth(temp, biz);
+      if (!f) return null;
+      return { revenue: f.revenue, costs: f.costs, net: f.net, wages: f.wages, rent: f.rent, manager: f.manager, staff: (biz.staff || []).length };
+    }
     let pl = null;
     for (let i = 0; i < Math.max(1, Number(opts.months) || 1); i++) {
       temp.month++;
       if (temp.month > 12) { temp.month = 1; temp.year++; }
-      pl = computeBusinessMonthFull(temp, biz);
+      pl = computeBusinessMonthFull(temp, biz, FOOTFALL_TRADES.has(String(bp.id)) ? { varianceOff: true } : undefined);
     }
     if (!pl) return null;
     return {
@@ -904,5 +918,5 @@ export function forecastSteadyMonth(S, biz) {
   if (net < 0) warnings.push(`At ${where} this shop does not cover its costs: ${Math.abs(net).toLocaleString('en-US')} short in a month.`);
   else if (revenue > 0 && net / revenue < 0.1) warnings.push(`At ${where} the margin is thin: ${Math.round((net / revenue) * 1000) / 10} in every 100 of takings is left.`);
   const units = Array.isArray(pl.items) ? Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0)) : 0;
-  return { revenue, costs, net, units, repeatRate: repeat, district, partTime, chain: pl.chain || null, warnings };
+  return { revenue, costs, net, units, wages: Math.round(Number(pl.wages) || 0), rent: Math.round(Number(pl.rent) || 0), manager: Math.round(Number(pl.manager) || 0), repeatRate: repeat, district, partTime, chain: pl.chain || null, warnings };
 }

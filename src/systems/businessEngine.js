@@ -595,7 +595,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      member registers it. The month is a property of the business, not of the refusal, so it is quoted either way. */
   if (!staged && quoteFn && launchPreviewState.depth === 0) {
     const qSelf = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1 });
-    const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: 'part_time', months: 1 });
+    const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1 });
     if (qSelf && Number(qSelf.revenue) > 0) {
       result.firstMonth = { self: qSelf, manager: qMgr || null };
       result.expectedRevPartTimeHome = qSelf.revenue;
@@ -614,6 +614,9 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
       result.costLocal = Math.max(0, qSelf.costs - qSelf.wages);
       result.rentEstimateLocal = qSelf.rent;
       if (qMgr) { result.monthlyCostPartTimeHomeManagerRun = qMgr.costs; result.monthlyCostManagerRunHome = qMgr.costs; }
+      /* v668 - the manager-run warning compares FULL-TIME takings with the manager-run cost, so a footfall shop quotes both from the one
+         full-time manager-run month the press would settle, not from the part-time owner month. */
+      if (qMgr && FOOTFALL_TRADES.has(String(bp.id)) && Number(qMgr.revenue) > 0) result.expectedRevFullTimeHome = qMgr.revenue;
     }
   }
   /* v640 - A TECH FOUNDER'S CARD QUOTES THE MONTH IT WILL SETTLE. A staged venture kept the household estimate path above, so the card said 546 a month where the month charged 785 (the cloud line was never on it). The costs now come from the same opening month the other ventures are quoted from, in the launch's own room, so the card and the first month are one figure. Revenue stays the staged zero. */
@@ -672,7 +675,9 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
   const mw = Number(e.managerWageEstimateLocal) || 0, eft = Number(e.expectedRevFullTimeHome) || 0;
   const fmt = (n) => formatMoney(Math.round(n), S.country);
   /* v2.21 GAME DESIGN: when the manager's wage alone takes over a fifth of expected full-time sales, a slow stretch turns the business into a loss. The 20% threshold is mine, not sourced. */
-  if (mw > 0 && eft > 0 && mw / eft > 0.2) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Thin margin with a manager</strong> · A manager would take about ${Math.round(100 * mw / eft)}% of expected monthly sales (${fmt(mw)} of ${fmt(eft)}). Run it yourself, or expect a loss in any slow stretch.</div>`;
+  /* v668 - a manager-run month that is a loss is said once, by the loss line below; this line is only for a month that still earns. */
+  const mrcFirst = Number(e.monthlyCostManagerRunHome) || 0;
+  if (mw > 0 && eft > 0 && mw / eft > 0.2 && !(mrcFirst > eft)) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Thin margin with a manager</strong> · A manager would take about ${Math.round(100 * mw / eft)}% of expected monthly sales (${fmt(mw)} of ${fmt(eft)}). Run it yourself, or expect a loss in any slow stretch.</div>`;
   /* v2.21 GAME DESIGN: the manager-run scenario itself. When expected full-time sales leave under 10% after every cost with a manager (wages, other costs, the manager's wage), a slow month is a loss, so the launch screen says so plainly before the player commits. The 10% threshold is mine, not sourced. */
   const mrc = Number(e.monthlyCostManagerRunHome) || 0;
   if (mrc > 0 && eft > 0 && (eft - mrc) / eft < 0.1) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">${(eft - mrc) >= 0 ? 'Thin margin if a manager runs it' : 'Loses money if a manager runs it'}</strong> · With a manager, expected full-time sales of ${fmt(eft)}/mo leave ${(eft - mrc) >= 0 ? `only ${fmt(eft - mrc)}` : `a gap of ${fmt(mrc - eft)}`} after about ${fmt(mrc)}/mo of costs. ${(eft - mrc) >= 0 ? 'Run it yourself for a real profit, or expect little from a manager in a good month and a loss in a slow one.' : 'Run it yourself to cover the gap, or do not hand it to a manager.'}</div>`;
