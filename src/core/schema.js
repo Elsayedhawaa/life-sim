@@ -947,6 +947,41 @@ export function walletMove(S, deltaLocal, label, category = 'general') {
   return true;
 }
 
+
+/* ============================================================================
+   THE MONEY LINE RULE (ruled 4 Dec 2026, after the money/journal audit).
+   Money a player would notice gets ONE journal line that names the amount and
+   says where it came from or went: an inheritance, a funeral contribution, an
+   exit package, notice pay, a loan taken, a wedding gift, family help, a
+   treatment bill, a sale, a fee, a settlement, a forgiven balance. Write it
+   through moneyEvent, which moves the money and writes the sentence in the
+   same call, so a new flow cannot do one without the other.
+   It does NOT cover the ordinary running of a life: salary, living costs,
+   housing, debt payments, business costs and tax. Those settle every month,
+   they are already on the payslip, the Finance ledger and last month's
+   summary, and a journal line for each of them every month is the spam w386
+   exists to stop. The monthly settlement keeps its ledger rows and writes no
+   journal line.
+   ========================================================================== */
+export function moneyEvent(S, deltaLocal, { reason = '', line = null, label = null, category = 'money', journalCategory = null } = {}) {
+  if (!S) return false;
+  const delta = Math.round((Number(deltaLocal) || 0) * 100) / 100;
+  if (delta === 0) return false;
+  const money = formatMoney(Math.abs(Math.round(delta)), S.country);
+  let text = typeof line === 'function' ? String(line(money) || '') : String(line || '');
+  if (!text) text = `${delta > 0 ? 'You received' : 'You paid'} ${money}${reason ? ' ' + reason : ''}.`;
+  /* A money line that does not carry its figure is not a money line: the guard
+     appends the amount rather than let a silent sentence through. */
+  if (!text.includes(money)) text = `${text} The amount was ${money}.`;
+  walletMove(S, delta, label || text, category);
+  recordJournal(S, text, journalCategory || category);
+  /* the entry keeps the figure it moved, so a test can prove no money line is
+     written without one (and the diary can sort by it if it ever wants to) */
+  const entry = Array.isArray(S.journal) ? S.journal[0] : null;
+  if (entry && typeof entry === 'object') entry.moneyAmount = delta;
+  return true;
+}
+
 /* ONE OWNER OF NET WORTH. netWorthLines is the list of named things the figure is made of, each keyed by a stable id (a home, a plot
    or a company by its own id, never by its name) and valued in whole local currency units; computeNetWorthLocal is exactly their
    sum, so a breakdown printed from these lines equals the header to the unit by construction. */

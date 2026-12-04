@@ -1,0 +1,97 @@
+// w722: THE MONEY LINE RULE (ruled 4 Dec 2026, after the money/journal audit).
+// Money a player would notice gets one journal line that names the amount and says where it came
+// from or went. Every one of them is written by moneyEvent, which moves the money and writes the
+// sentence in the same call, so a flow cannot do one without the other.
+// It does NOT cover the ordinary running of a life: salary, living costs, housing, debt payments,
+// business costs and tax settle every month and already sit on the payslip, the Finance ledger and
+// last month's summary. The monthly settlement keeps its ledger rows and writes no journal line.
+//
+// Proof: the standing 20-life harness (10 countries x 2 seeds, monthly pacing, played to 70 or the
+// end) must show each of the eight ranked money flows writing a line that carries its figure, and
+// must show no moneyEvent line anywhere without one. The two thin paths (loan disbursement, exit
+// package) are also driven directly, so a change that makes them unreachable in a played life is
+// caught here rather than silently skipped.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+import { formatMoney } from '../src/data/countries.js';
+import { bookNarrativeLoan } from '../src/systems/narrativeLoans.js';
+import { EVENTS_MONEY_HEALTH_CAREER } from '../src/data/eventsMoneyHealthCareer.js';
+import { EVENTS_EMPLOYMENT_DISPUTE } from '../src/data/eventsEmploymentDispute.js';
+
+const LINES = {
+  'estate share': /as your share of .* estate\./,
+  'funeral contribution': /as your share of the funeral costs/,
+  'exit package': /as the exit package and left the job/,
+  'notice pay': /of notice pay your contract promised and dropped the dispute/,
+  'loan disbursement': /from the corner loan shop|as a student loan at 6% a year/,
+  'wedding gift': /as a wedding gift\. You did not travel for it\./,
+  'family help': /for their flight home for a visit|, a month's rent for |half the deposit on |asked for help with the deposit on a flat/,
+  'serious treatment': /The course cost /,
+};
+const FIGURE = /\d[\d,]*(\.\d+)? [A-Z]{3}\b/;
+const fired = Object.fromEntries(Object.keys(LINES).map(k => [k, 0]));
+const noFigure = [];
+let moneyLines = 0;
+
+for (const [c, i] of ['egy', 'usa', 'gbr', 'deu', 'ind', 'bra', 'jpn', 'fra', 'can', 'aus'].flatMap((c, i) => [[c, i], [c, i + 10]])) {
+  const S = createNewLifeState({ seed: 7000 + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' });
+  ensureExtendedState(S); S.pacing = 'monthly';
+  for (let g = 0; g < 900 && S.player.age < 70 && !S.gameOver; g++) {
+    if (S.activeScene) resolveActiveSceneChoice(S, i % 3 ? 0 : (g % 2)); else advanceSingleTurn(S);
+  }
+  for (const e of S.journal || []) {
+    const t = String(e.text || '');
+    for (const [name, re] of Object.entries(LINES)) if (re.test(t)) { fired[name]++; if (!FIGURE.test(t)) noFigure.push(`${c}: ${name} with no figure: ${t}`); }
+    if (e.moneyAmount) {
+      moneyLines++;
+      if (!t.includes(formatMoney(Math.abs(e.moneyAmount), S.country))) noFigure.push(`${c}: moneyEvent ${e.moneyAmount} not in its line: ${t}`);
+    }
+  }
+}
+
+/* Loan disbursement, driven directly: one line, naming the figure, and the cash actually arrives. */
+const loanState = (kind) => { const s = createNewLifeState({ country: 'egy', seed: 5 }); ensureExtendedState(s); s.player.age = 30; s.money.cash = 0; if (kind === 'student') s.education.university = { id: 'u1' }; return s; };
+for (const [kind, expect] of [['payday', /You borrowed 5,000 EGP from the corner loan shop\. You owe 6,000 EGP next month\./], ['student', /You took 5,000 EGP as a student loan at 6% a year over 60 monthly payments\./]]) {
+  const s = loanState(kind), before = (s.journal || []).length;
+  const r = bookNarrativeLoan(s, kind, 5000);
+  assert.ok(r.ok, `${kind} loan books`);
+  assert.equal(s.money.cash, 5000, `${kind} loan pays out`);
+  assert.equal(s.journal.length, before + 1, `${kind} loan writes one line, not two`);
+  assert.match(String(s.journal[0].text), expect, `${kind} loan line names the amount`);
+  fired['loan disbursement']++;
+}
+
+/* Exit package, driven directly: the line names the money, and the job really ends. */
+{
+  const s = createNewLifeState({ country: 'egy', seed: 6 }); ensureExtendedState(s);
+  s.career.employed = true; s.career.job = { id: 'job_x', monthlyGross: 10000, employer: 'Test Employer' };
+  const ev = EVENTS_MONEY_HEALTH_CAREER.find(e => e.id === 'ev_career_early_retirement');
+  const scene = ev.build(s, {});
+  const cash = s.money.cash, before = s.journal.length;
+  scene.choices[0].effect(s);
+  assert.equal(s.money.cash, cash + 60000, 'exit package pays six months of gross');
+  assert.equal(s.journal.length, before + 1, 'exit package writes one line');
+  assert.match(String(s.journal[0].text), /You accepted 60,000 EGP as the exit package/, 'exit package line names the amount');
+  assert.equal(s.career.employed, false, 'exit package ends the job');
+  fired['exit package']++;
+}
+
+/* Notice pay, driven directly: accepting it names the money; disputing it does not move any. */
+{
+  const s = createNewLifeState({ country: 'egy', seed: 7 }); ensureExtendedState(s);
+  s.career.employed = true; s.career.job = { id: 'job_y', monthlyGross: 9000, employer: 'Test Employer' };
+  const ev = EVENTS_EMPLOYMENT_DISPUTE.find(e => e.id === 'ev_career_documented_dismissal');
+  const scene = ev.build(s, { boss: { firstName: 'Boss' } });
+  const cash = s.money.cash;
+  scene.choices[0].effect(s);
+  assert.equal(s.money.cash, cash + 9000, 'notice pay is paid');
+  assert.match(String(s.journal[0].text), /You took the 9,000 EGP of notice pay your contract promised/, 'notice pay line names the amount');
+  fired['notice pay']++;
+}
+
+const missing = Object.entries(fired).filter(([, n]) => n === 0).map(([k]) => k);
+assert.deepEqual(missing, [], 'money flows that never wrote a line naming the amount: ' + missing.join(', '));
+assert.deepEqual(noFigure, [], 'money lines without their figure:\n' + noFigure.slice(0, 10).join('\n'));
+assert.ok(moneyLines > 100, `moneyEvent wrote ${moneyLines} lines across the 20 lives, expected the helper to be the one writing them`);
+console.log(`w722 ok: ${moneyLines} money lines across 20 lives, each naming its amount (${JSON.stringify(fired)})`);

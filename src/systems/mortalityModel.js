@@ -429,6 +429,8 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
   const p = treatmentSuccessProb(S, cond, care);
   const label = cond.label;
   const stageTxt = cond.stage ? ` (stage ${cond.stage})` : '';
+  /* the bill belongs on the outcome line, not on a second line beside it */
+  const bill = cost > 0 ? ` The course cost ${formatMoney(cost, S.country)}.` : '';
   const chemoWord = isCancer(cond.id) ? 'The chemotherapy course' : 'The treatment course';
   const roll = mortRand(S);
   if (roll < p) {
@@ -438,14 +440,14 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
       S.medical.cancerHistory.push({ id: cond.id, label, stage: cond.stage, year: S.year, outcome: 'remission' });
       S.player.vitals.health = clamp(S.player.vitals.health + 10);
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
-      recordJournal(S, `${chemoWord} worked. After months of treatment your ${label.toLowerCase()}${stageTxt} is in remission. The scans are clear. You will need checkups for years, because it can come back.`, 'health');
+      recordJournal(S, `${chemoWord} worked. After months of treatment your ${label.toLowerCase()}${stageTxt} is in remission. The scans are clear. You will need checkups for years, because it can come back.${bill}`, 'health');
       return { ok: true, outcome: 'remission', msg: `${chemoWord} worked, ${label} is in remission.` };
     }
     cond.treatmentStatus = 'treated';
     cond.managed = true;
     cond.yearsTreated = 0;
     S.player.vitals.health = clamp(S.player.vitals.health + 6);
-    recordJournal(S, `${chemoWord} worked. Your ${label.toLowerCase()}${stageTxt} is now properly controlled with ongoing care.`, 'health');
+    recordJournal(S, `${chemoWord} worked. Your ${label.toLowerCase()}${stageTxt} is now properly controlled with ongoing care.${bill}`, 'health');
     return { ok: true, outcome: 'treated', msg: `${chemoWord} worked, ${label} is now controlled.` };
   }
   /* Failed the success roll: partial response vs outright failure. */
@@ -453,14 +455,14 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
     cond.treatmentStatus = 'partial';
     cond.managed = true;
     S.player.vitals.health = clamp(S.player.vitals.health + 2);
-    recordJournal(S, `${chemoWord} helped, but did not clear your ${label.toLowerCase()}${stageTxt}. It is held back for now. You will need another round later.`, 'health');
+    recordJournal(S, `${chemoWord} helped, but did not clear your ${label.toLowerCase()}${stageTxt}. It is held back for now. You will need another round later.${bill}`, 'health');
     return { ok: true, outcome: 'partial', msg: `${chemoWord} helped only partly, ${label} is held back, not cleared.` };
   }
   advanceStage(cond);
   cond.treatmentStatus = 'failed';
   cond.managed = false;
   S.player.vitals.health = clamp(S.player.vitals.health - 6);
-  recordJournal(S, `${chemoWord} did not work. Your ${label.toLowerCase()}${cond.stage ? ` has advanced to stage ${cond.stage}` : ' has worsened'}, the doctors want to try a different course if you can pay for it.`, 'health');
+  recordJournal(S, `${chemoWord} did not work. Your ${label.toLowerCase()}${cond.stage ? ` has advanced to stage ${cond.stage}` : ' has worsened'}, the doctors want to try a different course if you can pay for it.${bill}`, 'health');
   return { ok: true, outcome: 'failed', msg: `${chemoWord} did not work, ${label} has worsened.` };
 }
 

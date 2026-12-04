@@ -15,7 +15,7 @@ import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from '../systems/
 
 import { chance, clamp, pick, rand, randInt } from '../core/rng.js';
 import { pickFirstName } from '../data/names.js';
-import { recordJournalCapped, recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
+import { recordJournalCapped, recordJournal, walletMove, moneyEvent, moveBalance, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
 import { rememberDeed } from '../systems/soulEngine.js';
@@ -6449,16 +6449,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
         text: `${frName} turns up with the money you lent them, in cash, counted twice. Plus a small gift on top, "for the trouble". They look relieved, and a little proud, to be able to hand it over.`,
         choices: [
           { label: 'Take it back gladly', effect: (st) => {
-              walletMove(st, back, `Loan repaid by ${frName}`, 'money'); settleLoan(st, 'ev_friend_asks_loan', 'repaid');
+              moneyEvent(st, back, { line: m => `${frName} paid back the ${m} you had lent them, in full.`, label: `Loan repaid by ${frName}`, category: 'friends' }); settleLoan(st, 'ev_friend_asks_loan', 'repaid');
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Repaid the loan in full.', { affection: 9, trust: 11 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
-              recordJournal(st, `${frName} paid back the money you had lent them, in full.`, 'friends');
           } },
           { label: 'Refuse the gift on top, the money is enough', effect: (st) => {
-              walletMove(st, back, `Loan repaid by ${frName}`, 'money'); settleLoan(st, 'ev_friend_asks_loan', 'repaid');
+              moneyEvent(st, back, { line: m => `${frName} repaid your loan with a gift on top; you took only the ${m} they owed.`, label: `Loan repaid by ${frName}`, category: 'friends' }); settleLoan(st, 'ev_friend_asks_loan', 'repaid');
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Repaid the loan; you refused the extra gift.', { affection: 10, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              recordJournal(st, `${frName} repaid your loan with a gift on top; you took only the money.`, 'friends');
           } },
         ],
       };
@@ -7830,15 +7828,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
         text: `A year into married life, ${sibName} calls with a plan: a small flat has come up near the family, and the deposit is just out of reach. They are asking the family to help. And they are asking you first.`,
         choices: [
           { label: `Help with the full deposit (${formatMoney(deposit, S.country)})`, effect: (st) => {
-              walletMove(st, -deposit, `Deposit help for ${sibName}'s flat`, 'money');
+              moneyEvent(st, -deposit, { line: m => `${sibName} asked for help with the deposit on a flat a year after their wedding; you paid ${m} in full.`, label: `Deposit help for ${sibName}'s flat`, category: 'family' });
               if (p.sib) rememberDeed(st, p.sib, 'helped_money', 'Helped with the deposit on their first flat.', { affection: 12, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              recordJournal(st, `${sibName} asked for help with the deposit on a flat a year after their wedding; you paid it in full.`, 'family');
+
           } },
           { label: `Pay half and ask them to save the rest (${formatMoney(half, S.country)})`, effect: (st) => {
-              walletMove(st, -half, `Half the deposit for ${sibName}'s flat`, 'money');
+              moneyEvent(st, -half, { line: m => `You paid ${m}, half the deposit on ${sibName}'s first flat, and asked them to save the rest.`, label: `Half the deposit for ${sibName}'s flat`, category: 'family' });
               if (p.sib) rememberDeed(st, p.sib, 'helped_money', 'Paid half the flat deposit.', { affection: 7, trust: 6 });
-              recordJournal(st, `You paid half the deposit on ${sibName}'s first flat and asked them to save the rest.`, 'family');
+
           } },
           { label: 'Say you cannot, the money is not there', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Could not help with the flat deposit.', { affection: -6, trust: -5, resentment: 5 });
@@ -8062,9 +8060,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
               recordJournal(st, `You signed as ${frName}'s guarantor so they could take the flat they wanted.`, 'friends');
           } },
           { label: `Offer a month's rent instead of signing (${formatMoney(rent, S.country)})`, effect: (st) => {
-              walletMove(st, -rent, `A month's rent for ${frName}`, 'money');
+              moneyEvent(st, -rent, { line: m => `You paid ${m}, a month's rent for ${frName}, instead of signing as their guarantor.`, label: `A month's rent for ${frName}`, category: 'friends' });
               if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Paid a month of rent instead of signing.', { affection: 8, trust: 6 });
-              recordJournal(st, `You paid a month of rent for ${frName} instead of signing as their guarantor.`, 'friends');
+
           } },
           { label: 'Say you cannot put your name on it', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Would not sign as their guarantor.', { affection: -6, trust: -5, resentment: 5 });
@@ -8258,10 +8256,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
         text: `${sibName} calls from abroad, late at night their time. The job is fine, the flat is fine. But they miss home in a way they did not expect. They are asking whether they should come back, or stick it out.`,
         choices: [
           { label: `Pay for their flight home for a visit (${formatMoney(flight, S.country)})`, effect: (st) => {
-              walletMove(st, -flight, `Flight home for ${sibName}`, 'money');
+              moneyEvent(st, -flight, { line: m => `${sibName} was homesick abroad; you paid ${m} for their flight home for a visit.`, label: `Flight home for ${sibName}`, category: 'family' });
               if (p.sib) rememberDeed(st, p.sib, 'helped_money', 'Paid for their flight home when they were homesick.', { affection: 10, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              recordJournal(st, `${sibName} was homesick abroad; you paid for their flight home for a visit.`, 'family');
+
           } },
           { label: 'Tell them to stick it out. The first year is the hardest', effect: (st) => {
               if (p.sib) rememberDeed(st, p.sib, 'supported_crisis', 'Told them to stick it out through the first year.', { affection: 5, trust: 6 });

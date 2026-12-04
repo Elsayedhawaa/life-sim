@@ -23,7 +23,7 @@ import {recordCivilLoss} from '../systems/civilClaims.js';
    ========================================================================== */
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
-import { recordJournalCapped, recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
+import { recordJournalCapped, recordJournal, walletMove, moneyEvent, moveBalance, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraLocalCost, eraUsdCost, eraSalary, convertCurrency } from '../data/economy.js';
 /* Medical and dental care is a service, so it follows local wages, not the basket of goods. Event prices are written as US-dollar amounts at US prices; this scales one by how this country's market pays compared with the USA's (the USA is unchanged). GAME DESIGN, not a real-world price level. */
@@ -7666,7 +7666,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       const job=S.career.job;if(!S.career.employed||!job)return null;
       const amount=Math.max(0,Math.round(job.monthlyGross||0))*6,negotiated=Math.round(amount*1.25),id=job.id;
-      const leave=(st,pay)=>{if(!st.career.employed||st.career.job?.id!==id)return;walletMove(st,pay,'Employer exit package','career');st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;recordJournal(st,'Accepted employer exit package and left the job. No automatic pension was created; existing private savings remain yours.','career');};
+      const leave=(st,pay)=>{if(!st.career.employed||st.career.job?.id!==id)return;moneyEvent(st,pay,{line:m=>`You accepted ${m} as the exit package and left the job. No automatic pension was created; existing private savings remain yours.`,label:'Employer exit package',category:'career'});st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;};
       return{key:'ev_career_early_retirement',category:'career',title:'An Employer Exit Package',text:`Your employer offers six months of current gross pay, ${formatMoney(amount,S.country)}, to leave this job. A negotiated offer is ${formatMoney(negotiated,S.country)}. Either payment ends the role. This is not a pension: normal retirement eligibility and your recorded private savings remain separate.`,choices:[{label:'Accept package and leave',effect:st=>leave(st,amount)},{label:'Keep working in this job',effect:st=>{}},{label:'Accept negotiated package and leave',effect:st=>leave(st,negotiated)}]};
     },
   },

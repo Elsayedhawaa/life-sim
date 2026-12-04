@@ -49,17 +49,29 @@ export function snapshotMajor(S) {
   };
 }
 
-function continueChoices(text, journal) {
-  return [{ label: 'Continue', effect: (st) => { recordJournal(st, journal || text, 'milestone'); } }];
+/* A death is recorded once, by soulEngine's death line, so the card's Continue
+   must not write the same event a second time. capKey makes the acknowledgement
+   share that line's cap: whichever of the two runs first writes it, the other
+   finds the key taken. A death that somehow missed soulEngine still records
+   itself here, so nothing is lost and nothing is doubled. */
+function continueChoices(text, journal, capKey = null) {
+  return [{ label: 'Continue', effect: (st) => {
+    if (capKey) {
+      st.journalCaps ??= {};
+      if (st.journalCaps[capKey]) { st.__quietChoice = true; return; } /* already in the record: no "you acknowledged it" second line */
+      st.journalCaps[capKey] = 1;
+    }
+    recordJournal(st, journal || text, 'milestone');
+  } }];
 }
 
 /* A saved announcement keeps its words; only its button is rebuilt. */
 export function restoreMajorScene(S, saved) {
   if (!saved?.major || !saved.title || !saved.text) return null;
-  return { ...saved, choices: continueChoices(saved.text, null) };
+  return { ...saved, choices: continueChoices(saved.text, null, saved.journalCapKey || null) };
 }
 
-function announce(S, kind, { title, text, personId = null, facts = {}, journal = null, noScene = false }) {
+function announce(S, kind, { title, text, personId = null, facts = {}, journal = null, noScene = false, journalCapKey = null }) {
   S.majorEvents ??= [];
   const rec = { kind, year: S.year, month: S.month, turn: S.turn, personId, facts };
   S.majorEvents.push(rec);
@@ -72,7 +84,8 @@ function announce(S, kind, { title, text, personId = null, facts = {}, journal =
   queueScene(S, {
     people,
     key, baseId: key, category: 'milestone', title, text, urgent: true, major: true, majorKind: kind, maxPerLife: 99,
-    choices: continueChoices(text, journal),
+    journalCapKey,
+    choices: continueChoices(text, journal, journalCapKey),
   }, true);
   return rec;
 }
@@ -115,6 +128,8 @@ export function announceMajorChanges(S, before) {
         title: `${b.role in ROLE_WORD && p.firstName ? `${cap(ROLE_WORD[b.role])}, ${p.firstName}, Has Died` : `${p.firstName || 'Someone close'} Has Died`}`,
         text: `${nm}, ${ROLE_WORD[b.role]}, has died${p.age >= 1 ? ` at ${p.age}` : ''}${p.deathCause ? ` from ${p.deathCause}.` : '. The cause is not known.'}`,
         personId: id, facts: { role: b.role, age: p.age || null, cause: p.deathCause || null },
+        /* the record already has this death, from soulEngine's own line */
+        journalCapKey: `death_${id}`,
       }));
     }
   }

@@ -1333,7 +1333,11 @@ export function payAnnualZakat(S) {
   S.credentials.zakatLastYearPaid = S.year;
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 10);
-  recordJournal(S, `Calculated and distributed ${formatMoney(z.due, S.country)} in 2.5% Zakat Al-Mal to families in need.`, 'milestone');
+  /* one clause, and only when an inheritance landed this year: the base is the
+     wealth held now, which includes it, and saying so is what makes the figure read right. */
+  const inheritedThisYear = (S.money.parentEstateReceipts || []).some(r => r && r.year === S.year && Number(r.amount) > 0);
+  recordJournal(S, `Calculated and distributed ${formatMoney(z.due, S.country)} in 2.5% Zakat Al-Mal to families in need.`
+    + (inheritedThisYear ? ' It was charged on the wealth you hold now, including what you inherited this year.' : ''), 'milestone');
   return { ok: true, msg: `Fulfilled Zakat (${formatMoney(z.due, S.country)})!` };
 }
 

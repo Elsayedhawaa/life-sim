@@ -11,7 +11,7 @@ import { completedGoalCount } from './goalFacts.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { estateSettlement } from './estateShares.js';
-import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
+import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
@@ -1325,9 +1325,9 @@ export function buildDiagnosisScene(S,snapshot){
  const record=st=>{st.medical.diagnosisReplies??={};st.medical.diagnosisReplies[key]=true;};
  const choices=['private','public'].map(care=>({label:(care==='private'?'Private':'Public')+' treatment · '+formatMoney(q.costs[care],q.country),available:st=>{const c=current(st);return !!c&&!answered(st)&&(!c.managed||serious)&&c.treatmentStatus!=='treated'&&c.lastTreatmentPeriod!==st.year*12+st.month&&st.money.cash>=q.costs[care]&&treatmentCostLocal(st,c,care)===q.costs[care];},effect:st=>{const c=current(st);if(!c||answered(st)||c.managed&&!serious||c.treatmentStatus==='treated'||c.lastTreatmentPeriod===st.year*12+st.month||st.money.cash<q.costs[care]||treatmentCostLocal(st,c,care)!==q.costs[care])return;
  if(serious){const r=runDiseaseTreatment(st,c.id,care);if(r.ok)record(st);return;}
- walletMove(st,-q.costs[care],'Treatment: '+c.label+' at '+q.hospitals[care],'medical');c.lastTreatmentPeriod=st.year*12+st.month;
+ moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
- record(st);recordJournal(st,'Completed '+care+' care for '+c.label+'.','health');}}));
+ record(st);}}));
  choices.push({label:'Leave care unchanged for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'Deferred diagnosis-scene care. Current condition and treatment records remain.','health');}});
  return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical Diagnosis: '+picked.label,category:'health',title:'Medical Diagnosis: '+picked.label,diagnosisSnapshot:q,text:q.text||('Recorded '+picked.label+(entry.stage?' · stage '+entry.stage:'')+'. Review Health for ongoing treatment; no family or university cover is assumed.'),choices};
 }
