@@ -11,5 +11,9 @@ const loss=findVentureRow(S,'retail'),html=ventureViabilityWarningHtml(S,loss,ev
 assert.match(html,/Loss risk/);assert.match(html,/sales may come in higher or lower than this estimate/);assert.match(html,/Scenario check: if sales match the assumed/);
 /* The cafe now leaves a small profit with a manager: it must say so, and must not call it a loss. */
 const bp=findVentureRow(S,'cafe'),thin=ventureViabilityWarningHtml(S,bp,evaluateBusinessLaunch(S,bp)).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
-assert.match(thin,/Thin margin if a manager runs it/);assert.match(thin,/With a manager, expected full-time sales of 52,040 USD\/mo leave only 1,103 USD after about 50,937 USD\/mo of costs/);assert.doesNotMatch(thin,/Loss risk/);
+/* TEST UPDATED FOR THE v663 ROTA RULING, NOT A FAULT FIXED (parent, 4 Dec 2026). The card now quotes the 5-head launch rota, so the
+   USA 2025 cafe with a manager costs about 69,473 USD/mo against 52,040 sales: a gap of 17,433, where it used to leave only 1,103
+   after 50,937. A loss is not a thin margin, so the card says "Loses money", prints the gap once, and does not offer the manager as
+   the obvious move. */
+assert.match(thin,/Loses money if a manager runs it/);assert.doesNotMatch(thin,/Thin margin/);assert.match(thin,/With a manager, expected full-time sales of 52,040 USD\/mo leave a gap of 17,433 USD after about 69,473 USD\/mo of costs/);assert.equal((thin.match(/gap of/g)||[]).length,1,'the gap prints once');assert.match(thin,/do not hand it to a manager/);/* also re-derived for the v663 rota: the part-time launch month itself is now a loss on the rota (assumed 31,224 against costs 5,539 higher), so the classic Loss-risk line is correct and is asserted here instead of forbidden */assert.match(thin,/Loss risk/);assert.match(thin,/costs run about 5,539 USD\/mo higher/);
 console.log('PASS v221-loss-risk-wording');
