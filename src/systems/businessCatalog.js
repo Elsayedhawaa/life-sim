@@ -12,7 +12,7 @@ import { supplierPriceMult, businessQualityMult, supplierOptions, chosenSupplier
    the Products card, not charged a second time.
    Capacity: the prep minutes the month needs against the hours of the staff in each item's role plus the owner's own hours. A
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
-import { getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
+import { unitCostOf, getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
 import { walletMove, recordJournal } from '../core/schema.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
 export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'roastery_chain'];
@@ -27,8 +27,9 @@ import { BAD_BATCH } from '../data/shopMishaps.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { recipeValueFactor } from './companyRecipes.js';
-import { demandChain, chainLimit, SERVICE, itemsPerPerson } from './companyDemandChain.js';
+import { demandChain, chainLimit, SERVICE, itemsPerPerson, anchoredDoor } from './companyDemandChain.js';
 import { ownerHoursForBusiness, hoursNeededForMode } from './businessCapacity.js';
+import { anchorCeilingRatio } from '../data/ventureCatalog.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
@@ -129,7 +130,7 @@ export function openingStockPlan(S, bizOrTypeId, opts = {}) {
     if (!(n > 0)) continue;
     lines[line.id] = n;
     units += n;
-    cost += n * (Number(localPrice0(S, line.unitCostUsd2026, typeId)) || 0) * (bizRef ? supplierPriceMult(bizRef, line.id) : 1);
+    cost += n * (Number(localPrice0(S, unitCostOf(line, bizRef), typeId)) || 0) * (bizRef ? supplierPriceMult(bizRef, line.id) : 1);
   }
   return { ok: units > 0, units, cost: Math.round(cost), lines };
 }
@@ -146,7 +147,7 @@ export function shelfOrderQuote(S, biz, itemId, days) {
   const keep = Math.max(0.01, 1 - shelfSpoilageRate(biz.typeId));
   const units = Math.max(1, Math.ceil((perDay * Math.max(1, Number(days) || 1)) / keep));
   /* v613 - the order is charged at the house he buys from */
-  const unitCost = Math.round((Number(localPrice0(S, line.unitCostUsd2026, biz.typeId)) || 0) * supplierPriceMult(biz, itemId) * 100) / 100;
+  const unitCost = Math.round((Number(localPrice0(S, unitCostOf(line, biz), biz.typeId)) || 0) * supplierPriceMult(biz, itemId) * 100) / 100;
   const cost = Math.round(units * unitCost);
   const onShelf = Math.max(0, Number((biz.shelf || {})[itemId]) || 0);
   return { ok: true, units, cost, unitCost, days: Math.max(1, Number(days) || 1), onShelf,
@@ -200,7 +201,7 @@ export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, mo
     if (cover >= targetDays) continue;
     const want = Math.max(1, Math.ceil((perDay * targetDays) / keep) - onShelf);
     /* v613 - the shop's own standing order is charged at the house it buys from */
-    const unitCost = Math.round((Number(localPrice0(S, line.unitCostUsd2026, biz.typeId)) || 0) * supplierPriceMult(biz, line.id) * 100) / 100;
+    const unitCost = Math.round((Number(localPrice0(S, unitCostOf(line, biz), biz.typeId)) || 0) * supplierPriceMult(biz, line.id) * 100) / 100;
     lines.push({ id: line.id, name: line.label, units: want, cost: Math.round(want * unitCost), unitCost });
   }
   const units = lines.reduce((n, l) => n + l.units, 0);
@@ -247,7 +248,7 @@ export function shelfUnitCost(S, biz, itemId) {
   const line = cat && Array.isArray(cat.items) ? cat.items.find(i => i.id === itemId) : null;
   if (!line) return 0;
   /* v613 - what he would pay to buy one today, from the house he buys from: the catalogue invoice times that supplier's price */
-  return Math.max(0, (Number(localPrice0(S, line.unitCostUsd2026, biz && biz.typeId)) || 0) * supplierPriceMult(biz, itemId));
+  return Math.max(0, (Number(localPrice0(S, unitCostOf(line, biz), biz && biz.typeId)) || 0) * supplierPriceMult(biz, itemId));
 }
 /* Stock goes on the shelf here and nowhere else: a hand order, the shop's own standing order, the opening stock, the month's
    put-back and the migration all come through this one call, so a line can never hold units whose cost nobody knows. */
@@ -385,7 +386,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     /* v557 - PIASTRES. In 1997 money a coffee is 1.20 and its goods cost 0.55; rounding both to whole pounds made the
        price equal the cost and every item sold at a zero margin. Price and input keep the piastres. */
     id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
-    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * GOODS_HANDLING * 100) / 100),
+    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(unitCostOf(i2, biz)) * GOODS_HANDLING * 100) / 100),
     /* v635 - the item's own minutes (itemLoadMinutes), the figure the launch rota reads too. v560 had flattened this to a
        flat 3 minutes so two cafe staff would not serve what fourteen would; that flatness is what let five salon staff
        "serve" 6,094 services a month, so the minutes are the item's own again. */
@@ -473,8 +474,47 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      sells nothing still earns nothing — it just is not invisible. */
   const reach = 0.3 + 0.7 * demandIndex;
   const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
+  /* v656 - THE DOOR'S LEVEL IS THE TRADE'S OWN TURNOVER PER HEAD, NOT THE DISTRICT'S POPULATION. The door used to be
+     set by the catchment alone (1 in 100 residents walking past times the conversion), so a shop's trade had nothing to
+     do with what the trade actually turns over per person, and a two-person roastery booked a month that could not pay
+     a real wage bill. The level now comes from the measured anchor in ventureCatalog.js - turnover per full-time head,
+     from the trade's filed accounts - and the district modulates around it. A MEDIAN DISTRICT (the one whose population
+     equals the city's median district population, the same figure chainPopulation already uses when a shop has no
+     district) sits at exactly 1.0, so the anchor means what it says there. The modulation is clamped 0.6 to 1.6, which
+     is an ASSUMPTION: no source says a district's passing trade tracks its population that tightly, only that it moves
+     with it. 45 m2 is the neutral unit for the frontage factor, so the anchor is a 45 m2 unit in a median district. */
+  const anchorRevenue = Number(levers.anchorMonthlyRevenue) || 0;
+  const weightAll = items.reduce((a, x) => a + Math.max(0.01, x.weight || 1), 0);
+  const avgItemPrice = items.reduce((a, x) => a + x.price * Math.max(0.01, x.weight || 1), 0) / Math.max(0.01, weightAll);
+  const { anchorFootfallDay, anchorUnitsCap } = anchoredDoor({ anchorMonthlyRevenue: anchorRevenue, avgItemPrice, country: biz.country || ctx.country });
+  /* v663 - THE CAP IS THE ROTA. The service cap was built from each role's own load, and those loads came out so large that
+     two people on the payroll booked a full 45 m2 cafe's month (measured: 2 heads 214,409, 8 heads 210,282), so a player
+     could staff a counter with two and sell as if eight were behind it. What one person hands over in a month is
+     itemsPerPerson (10,380 paid minutes over 3 minutes an item, 3,460), the same function the rota and the hire row read,
+     checked against published Transactions per Labor Hour (10 to 16 an hour; 3,460 items is 14.3 visits an hour at the
+     1.4-item ticket). The month now cannot hand over more than its people can serve. */
+  /* v663 - launch-flag gated: a shop opened before v656 keeps the month it always had, and a saved shop is never restated
+     by a capacity rule that arrives with the anchor. */
+  /* v664 - THE CAP IS THE ROTA'S OWN HOURS, NOT ITS HEADCOUNT. serviceUnits is already what the binding role's available
+     minutes can hand over (bindHours over its load), so a headcount times itemsPerPerson cap on top of it ignored two things
+     the month already knows: the owner's own hours, which stand on the counter, and a person off sick, whose week never
+     reaches the cap. Measured: a self-run one-barista cafe read the same 5,916 items served with the barista well and with
+     her off a week, so a sick rota cost that shop nothing and the mishap line priced to 0.000. The per-head figure still
+     binds where the item's own load is lighter than three minutes: 10,380 paid minutes over SERVICE.minutesPerPoint is
+     itemsPerPerson, the TPLH-checked 3,460 for a cafe. */
+  /* v664 - THE CAP IS THE ROTA IN PAID MINUTES, NOT ITS HEADCOUNT. A headcount times itemsPerPerson ignored two things the
+     month already knows: the owner's own hours, which stand on the counter, and a person off sick, whose week never reached
+     the cap. Measured: a self-run one-barista cafe read the same 5,916 items served with the barista well and with her off
+     a week, so a sick rota cost that shop nothing and the mishap line priced to 0.000. The cap is now the rota's available
+     minutes over SERVICE.minutesPerPoint (10,380 paid minutes a head, so a cafe head is the TPLH-checked 3,460 items), which
+     is the same figure it was for a full rota with nobody off, and it moves with the owner's hours and with a week lost. */
+  if (biz.demandAnchorV656 === true) {
+    const rotaMinutes = Object.values(roleHave).reduce((a, m) => a + (Number(m) || 0), 0);
+    const capUnits = (rotaMinutes / STAFF_MINUTES_PER_MONTH) * itemsPerPerson(bindLoad || SERVICE.minutesPerPoint);
+    serviceUnits = Math.min(Number.isFinite(serviceUnits) ? serviceUnits : Infinity, Math.max(1, capUnits));
+  }
   const chain = frontage
-    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
+    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, anchorUnitsCap, anchorFootfallDay, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
 
     /* v560 - A STUDIO WITH NO FRONTAGE IS STILL LIMITED BY ITS PEOPLE. This branch set the month to the whole audience and
        carried the service cap beside it, so a studio sold more than its staff could hand over - the same displayed-but-not-
@@ -558,7 +598,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      the month reads it. One figure, one owner. */
   const spoilageExact = settled.rows.reduce((a, r) => a + (Number(r.expiredCost) || 0), 0);
   const cogsExact = outItems.reduce((a, x) => a + x.cogs, 0);
-  const cogsDefault = c.items.reduce((a, i2) => a + i2.baselineUnitsPerMonth * demandIndex * lp(i2.unitCostUsd2026), 0);
+  const cogsDefault = c.items.reduce((a, i2) => a + i2.baselineUnitsPerMonth * demandIndex * lp(unitCostOf(i2, biz)), 0);
   const best = outItems.reduce((b2, it) => (!b2 || it.revenue > b2.revenue ? it : b2), null);
   const lostUnits = settled.rows.reduce((a, r) => a + (r.lost || 0), 0);
   const limit = shortages.length ? 'staff' : (lostUnits > 0 ? (settled.rows.some(r => r.bound === 'staff') ? 'service' : 'stock') : 'people');
@@ -742,7 +782,7 @@ export function catalogCardHtml(S, biz, opts = {}) {
        settleItemLedger keeps the piastres (a coffee's goods cost 0.89 in 1997 Cairo, not 1), so the card keeps them
        too: rounding either side to the pound printed a margin the month does not run. Totals stay whole. */
     const price = Math.max(0.01, Math.round(localPrice0(S, i.priceUsd2026, biz.typeId, biz) * m * 100) / 100);
-    const cost = Math.max(0.01, Math.round(localPrice0(S, i.unitCostUsd2026, biz.typeId, biz) * 100) / 100);
+    const cost = Math.max(0.01, Math.round(localPrice0(S, unitCostOf(i, biz), biz.typeId, biz) * 100) / 100);
     const margin = price > 0 ? Math.round((price - cost) / price * 100) : 0;
     const sold = last ? last.items.find(x => x.id === i.id) : null;
     /* v565 - WHAT IS ON THE SHELF, AND HOW LONG IT LASTS. Stock expired and a shop ran dry with nothing said: the first

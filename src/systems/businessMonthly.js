@@ -104,6 +104,8 @@ import{settlesFromCatalog,catalogItemIds,shelfValueLocal,shelfAddStock,shelfUnit
    ========================================================================== */
 
 import { rand, clamp } from '../core/rng.js';
+import { recordJournal } from '../core/schema.js';
+import { formatMoney } from '../data/countries.js';
 import { applySupplierMonth, chosenSupplier, inputForItem, catalogSupplierLine } from './businessSuppliers.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex, buyShelfFromMonth } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
@@ -172,7 +174,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const me = readMonthEffects(biz);
   /* v643 - A SIGNED BIG CLIENT IS A STANDING LEVER THE MONTH READS, NOT A WRITTEN FIELD. The card used to write monthlyRev, which a catalogue shop's settled month never reads, so the promise paid nothing (measured: promise 154,297, settled change -953). The lever is a multiplier on the takings the month already builds, for the signed term only, read from the state alone so a month replayed gives the same answer. */
   { const sc = biz.standingClient, idxNow = S.year * 12 + S.month;
-    if (sc && Number(sc.mult) > 0 && idxNow >= Number(sc.fromIdx) && idxNow <= Number(sc.untilIdx)) me.revenueMult *= Number(sc.mult); }
+    if (sc && Number(sc.mult) > 0 && idxNow >= Number(sc.fromIdx) && idxNow <= Number(sc.untilIdx)) { me.revenueMult *= Number(sc.mult); me.contractMult = Number(sc.mult); } }
 
   /* 1. Manager morale moves the team before the base P&L. */
   const mfx = applyManagerEffects(S, biz);
@@ -215,7 +217,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   /* v614 - the cause the screen line is priced against has to reach the engine, or the replay is the month it is meant to
      be compared with and every line comes back zero. */
   const varianceOff = opts.varianceOff || null;
-  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { worldRevenueMult: Number(opts.worldRevenueMult) || 1, demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true, varianceOff, mishaps: opts.mishaps || null } : { varianceOff, mishaps: opts.mishaps || null });
+  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { worldRevenueMult: Number(opts.worldRevenueMult) || 1, demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0, contract: Number(me.contractMult) || 1 }, chainLevers, unmanagedInDemand: true, varianceOff, mishaps: opts.mishaps || null } : { varianceOff, mishaps: opts.mishaps || null });
   /* v594 - THE SUPPLIER LINES GO ON THE MONTH AFTER THE MONTH EXISTS. They were written two lines above the const that
      creates it, so `pl` was in its temporal dead zone: on any save where a supplier had missed a delivery the note array
      was not empty, the line ran, and the whole month fold threw "Cannot access 'pl' before initialization". That took out
@@ -513,7 +515,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       for (const it of pl.items) {
         const drew = Math.max(0, Math.round(Number(biz.shelfDrawnUnits[it.id]) || 0));
         const sold = Math.max(0, Math.round(Number(it.units) || 0));
-        const extra = drew - sold;
+        /* v660 - SPOILED STOCK DOES NOT COME BACK. The draw is what sold PLUS what expired (businessEngine shelfDrawnUnits), so
+           drew minus sold put the expired units straight back on the shelf after their cost had been written off as spoilage:
+           a phantom shelf asset each month, counted again by Products and the shelf value. Only units that were drawn and
+           neither sold nor expired (the ones the month could not serve) go back. */
+        const extra = drew - sold - Math.max(0, Math.round(Number(it.expired) || 0));
         /* v612 - the units go back at the cost they left at, so putting them back cannot move the shelf's average */
         if (extra > 0) { shelfAddStock(S, biz, it.id, extra, shelfUnitCost(S, biz, it.id)); putBack += extra; }
       }
@@ -522,6 +528,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
         pl.shelfPutBackUnits = putBack;
       }
       pl.shelfDraw = { goods: Math.round(Number(pl.goods) || 0), spoilage: Math.round(Number(pl.spoilage) || 0) };
+      /* one journal line per shop, the first month the fix applies, with what it is worth to that shop a month */
+      if (!biz.shelfNoteV660 && pl.shelfDraw.spoilage > 0) {
+        biz.shelfNoteV660 = true;
+        recordJournal(S, `${biz.name}: spoiled stock no longer returns to the shelf, so your orders now have to cover it. That is worth about ${formatMoney(pl.shelfDraw.spoilage, biz.figuresCurrency || biz.country || S.country)} a month to this shop. The stock already on the shelf stays as it is.`, 'career');
+      }
     }
     /* a slice that raises the conversion while the door already takes 30 in 100 changes nothing: say so plainly */
     if (pl.chain && pl.chain.conversionCapped && effPre && effPre.levers && effPre.levers.conversionShare > 0) {
@@ -857,3 +868,41 @@ export function bigClientQuote(S, bizId, mult) {
   } catch (e) { return null; }
 }
 globalThis.__wlBigClientQuote = bigClientQuote;
+
+/* v664 — THE FORECAST ON A SHOP'S CARD IS ONE STEADY-STATE MONTH, NOT THE OPENING RAMP, AND IT IS THE MONTH THE ENGINE WOULD
+   SETTLE. Parent ruling, 4 Dec 2026: a launch's forecast quotes a steady-state month built on the repeat rate a settled shop
+   reaches, with the study cited here, and it is produced by the same settlement the game runs on a copy of the state - one
+   function per figure, so the card cannot drift from the till.
+   THE REPEAT RATE. A settled coffee shop keeps about 84 in every 100 customers and a fine-dining room about 70, with 50 for
+   retail (Handground / Five Stars loyalty study, 2016-03-31); the academic series that follows shops from opening puts the
+   settled figure at 82.6 per cent, reached after trading above the steady state for the first months (Kennesaw State
+   University, American Journal of Management 15(2), 2026-10-07, https://digitalcommons.kennesaw.edu/amj/vol15/iss2/5).
+   The forecast therefore sets the repeat rate to 0.83 - the settled 82.6 rounded to the hundredth the engine stores - and
+   settles one month, so it quotes the month the shop settles into rather than the ramp that precedes it.
+   WHAT IT RETURNS. revenue, costs, net, units and the chain the month ran on, plus warnings computed from the numbers
+   themselves and not from a list of districts: a month that does not cover its costs says so, and a month that keeps less
+   than a tenth of its takings says the margin is thin. Measured on the launch rota (5 heads, cafe, full time and part time):
+   Maadi full time loses money, Maadi part time keeps a thin margin, and Smouha part time does not cover its costs - the three
+   warnings the owner asked for, produced by the rule rather than hard-coded to those districts.
+   A PART-TIME SHOP IS FORECAST AS PART TIME: the mode is read off the shop, so the same call prices both. */
+export function forecastSteadyMonth(S, biz) {
+  if (!S || !biz || !biz.id) return null;
+  const S2 = cloneForPreview(S);
+  if (!S2) return null;
+  const b2 = (S2.career && Array.isArray(S2.career.businesses)) ? S2.career.businesses.find((x) => x && x.id === biz.id) : null;
+  if (!b2) return null;
+  const repeat = 0.83;
+  b2.repeatRate = repeat;
+  /* the month it settles into is the month it would settle now: the same rent, the same rota, the same shelf */
+  const pl = computeBusinessMonthFull(S2, b2, { varianceOff: true });
+  if (!pl) return null;
+  const revenue = Math.round(Number(pl.revenue) || 0), costs = Math.round(Number(pl.costs) || 0), net = Math.round(Number(pl.net) || 0);
+  const district = String(biz.district || (biz.premises && biz.premises.district) || '');
+  const partTime = String(biz.mode || '') === 'part_time';
+  const where = `${district || 'this district'} ${partTime ? 'part time' : 'full time'}`;
+  const warnings = [];
+  if (net < 0) warnings.push(`At ${where} this shop does not cover its costs: ${Math.abs(net).toLocaleString('en-US')} short in a month.`);
+  else if (revenue > 0 && net / revenue < 0.1) warnings.push(`At ${where} the margin is thin: ${Math.round((net / revenue) * 1000) / 10} in every 100 of takings is left.`);
+  const units = Array.isArray(pl.items) ? Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0)) : 0;
+  return { revenue, costs, net, units, repeatRate: repeat, district, partTime, chain: pl.chain || null, warnings };
+}
