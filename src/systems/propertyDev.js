@@ -986,7 +986,14 @@ export function suspendedLine(S, p) {
   if (!company || !cost) return '';
   const book = companyBookCurrency(S, company);
   const inBook = Math.round(convertCurrency(cost.total, S.country, book, S.year));
-  return `Suspended, ${cost.months} month${cost.months === 1 ? '' : 's'} missed. Resuming costs ${formatMoney(inBook, book)} (${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'}) and the ${company.name} account holds ${formatMoney(accountBalance(company), book)}.`;
+  /* v659 - THE BUILDER IS CLOSED. A closed company cannot take money, so the card does not tell him to fund it. The build stays
+     stopped and nothing is lost: the instalments already paid and the site are his. Two ways out, his choice: another property
+     company takes the site over and pays what is owed (reassignBuild), or he walks away and the site is written off
+     (abandonBuild). Nothing is taken from his cash and nothing is written off on its own. */
+  if (company.dead) {
+    return `${company.name} has closed${company.deadYear ? ` (${MONTH_NAMES_SHORT[(company.deadMonth || 1) - 1]} ${company.deadYear})` : ''}, so this build stays stopped and nothing is lost. ${formatMoney(inBook, book)} is owed for ${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'}. Another of your property companies can take the site over and pay it, or you can walk away and write the site off; neither happens until you choose.`;
+  }
+  return `Suspended ${cost.months} month${cost.months === 1 ? '' : 's'}. Resuming costs ${formatMoney(inBook, book)} (${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'}) and the ${company.name} account holds ${formatMoney(accountBalance(company), book)}.`;
 }
 /* the hand-over hold, from the live balance, for the Develop tab's list */
 export function handoverLine(S, p) {
@@ -1027,6 +1034,23 @@ export function resumeBuild(S, p) {
   p.suspendedHistory = (p.suspendedHistory || []).concat([{ months: cost.months, paid: inBook }]);
   p.suspended = null; p.stalled = null;
   return { ok: true, paid: inBook, lines };
+}
+/* v659 - a closed builder's site is his to move. The new company must be a living company of his; the missed instalments stay
+   owed and are taken from its account by the ordinary resume at the next month's turn. */
+export function reassignBuild(S, p, newCompanyId) {
+  const to = companyById(S, newCompanyId), from = companyById(S, p && p.companyId);
+  if (!p || p.done || p.abandoned || !from || !from.dead) return { ok: false, msg: 'That build does not have a closed builder.' };
+  if (!to || to.dead || !isConstructionCompany(to)) return { ok: false, msg: 'Pick a property company of yours that is still trading.' };
+  p.companyId = to.id; p.builderClosed = null;
+  recordJournal(S, `${to.name} takes over ${p.name || 'the build'} from ${from.name}. The missed instalments are taken from its account when it holds them; nothing comes from your cash.`, 'career');
+  return { ok: true };
+}
+export function abandonBuild(S, p) {
+  if (!p || p.done || p.abandoned) return { ok: false, msg: 'Nothing to write off.' };
+  p.abandoned = { year: S.year, month: S.month, paid: Math.round(Number(p.paidSoFar) || 0) };
+  p.stalled = null;
+  recordJournal(S, `You wrote off ${p.name || 'the build'}. ${formatMoney(p.abandoned.paid, S.country)} already paid is not recovered.`, 'career');
+  return { ok: true };
 }
 export function resumeSuspendedBuilds(S, company) {
   const out = [];
@@ -1070,6 +1094,19 @@ export function advancePropertyDevelopment(S) {
     if (p.done) continue;
     /* v527 — a suspended company build first tries to resume (the missed instalments, in order, from the
        company account). If it cannot, this month is another suspended month: nothing builds, nothing new is charged. */
+    if (p.abandoned) continue;
+    /* v659 - a closed builder takes no instalment and accrues nothing: the stored months and missed instalments stay as they are,
+       the status line says what happened, and a journal line names it once when the builder closed this month or last. */
+    { const builder = p.ownerPays && p.companyId ? companyById(S, p.companyId) : null;
+      if (builder && builder.dead) {
+        if (!p.builderClosed) {
+          p.builderClosed = { year: S.year, month: S.month };
+          const fresh = builder.deadYear && (S.year * 12 + S.month) - (builder.deadYear * 12 + (builder.deadMonth || S.month)) <= 1;
+          if (fresh) recordJournal(S, `${builder.name} closed. ${p.name || 'The build'} stays stopped and nothing is lost. You decide whether another property company takes it over or the site is written off.`, 'career');
+        }
+        if (p.suspended) p.stalled = { month: p.monthsLeft, amountDue: (suspensionCost(S, p) || {}).total || 0, shortfall: 0, code: 'builder_closed', reason: suspendedLine(S, p) };
+        continue;
+      } }
     if (p.suspended && p.ownerPays) {
       const back = resumeBuild(S, p);
       if (!back.ok) {
@@ -1247,7 +1284,7 @@ export function propertyDevSummary(S) {
   const owned = dev.units.filter(u => !u.sold);
   return {
     plots: dev.plots.length,
-    building: dev.projects.filter(p => !p.done).length,
+    building: dev.projects.filter(p => !p.done && !p.abandoned).length,
     units: owned.length,
     rented: owned.filter(u => u.rented).length,
     monthlyRent: owned.filter(u => u.rented).reduce((n, u) => n + unitRentNow(S, u), 0)
