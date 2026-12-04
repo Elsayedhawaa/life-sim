@@ -1081,30 +1081,32 @@ html.nl-open, html.nl-open body { overflow: hidden; }
    an underline for the one you are on. The era themes keep their accent on
    that underline instead of filling the tab. */
 .subtab-bar {
-  position: relative; /* v366: so the active tab's offsetLeft is measured inside the strip */
+  position: relative; /* the active tab's offsetLeft is measured inside the strip */
   display: flex;
-  /* v366: wrap, not sideways scroll. Lifestyle has six long labels that cannot
-     fit one 390px row; scrolling hid the first two behind the active one and cut
-     a label mid-word at the edge. Two rows show every tab. */
-  flex-wrap: wrap;
-  /* v367 — the baseline is drawn by the tabs themselves, not by the bar. A bar
-     that wraps needs one rule per row, otherwise the single bar border sits far
-     below row one and the active tab's underline floats mid-block, which read as
-     a stray divider and made the row look like a table of contents. With the
-     tabs owning the rule, each row closes properly and the active tab's segment
-     is the accent. */
-  /* v367 — two ruled columns instead of ragged wrapped lines. Every row then
-     closes with a rule that runs the full width, so the strip reads as an index
-     of sections rather than a list of headings, and a three-tab tab gets a
-     full-width last row instead of a stub. */
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* ONE ROW, SIDEWAYS. This bar used to lay its tabs out as a two-column grid,
+     which wrapped a three-tab bar into two rows and left the third tab alone on
+     a line directly above the card below it. A lone pill above a card heading
+     reads as a section heading, not as a control: the player has no way to tell
+     "Part-Time & Cash Gigs" from "Local Job Market". Every tab now sits on one
+     row and the strip scrolls sideways when they do not fit, so a tab is always
+     a tab. The strip nudges itself to the active tab (nudgeSubtabs in main.js),
+     so a tab that starts off the right edge comes into view when it is opened. */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   gap: 0;
   margin-bottom: 14px;
-  padding: 0;
+  /* The strip runs off the right edge when it scrolls, and a pill cut mid-word
+     at the edge reads as broken text. The fade says "there is more this way"
+     without a scrollbar, and the right padding is its width so the last pill
+     clears the fade once it is scrolled to the end. */
+  padding: 0 20px 0 0;
   background: transparent;
   border: 0;
   border-radius: 0;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
 }
 .subtab-bar::-webkit-scrollbar { display: none; }
 
@@ -1120,13 +1122,12 @@ html.nl-open, html.nl-open body { overflow: hidden; }
   font-family: inherit;
   font-size: 0.79rem;
   font-weight: 700;
-  white-space: normal; /* a long label wraps inside its cell instead of overflowing */
+  white-space: nowrap; /* one row: a label never wraps into a second line */
+  flex: 0 0 auto;      /* and never shrinks under its own text */
   text-align: left;
   cursor: pointer;
   transition: color 0.12s ease, border-color 0.12s ease;
 }
-/* An odd last tab takes the whole row, so no row ends with a half rule. */
-.subtab-pill:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .subtab-pill:hover {
   background: transparent;
