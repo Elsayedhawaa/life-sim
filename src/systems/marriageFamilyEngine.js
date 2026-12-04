@@ -139,7 +139,7 @@ export function moveInTogetherCohabitation(S) {
     return { ok: false, msg: `Unmarried cohabitation is not legally/socially permitted in ${getCountry(S.country).name} in ${S.year}. Propose formal engagement instead.` };
   }
   if (S.housing.mode === 'parents') {
-    return { ok: false, msg: 'Rent or buy your own apartment on the Wealth & Home screen before moving in together.' };
+    return { ok: false, msg: 'Rent or buy your own home on the Real Estate tab before moving in together.' };
   }
 
   partner.relationLabel = 'Live-In Partner';
@@ -533,7 +533,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   if (['egy', 'sau', 'uae'].includes(S.country) && S.housing.mode === 'parents') {
     return {
       ok: false,
-      msg: `Independent marital housing is required before the wedding in ${cObj.name}, rent or buy an apartment on the Wealth & Home screen first!`
+      msg: `Independent marital housing is required before the wedding in ${cObj.name}, rent or buy an independent home on the Real Estate tab first!`
     };
   }
 

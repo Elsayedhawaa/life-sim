@@ -1934,6 +1934,8 @@ export function renderFamilyLedgerCardHtml(S) {
 }
 
 function renderMarriageSubtabHtml(S) {
+  /* THE WEDDING NEEDS A HOME OF HIS OWN where the engine says so (marriageFamilyEngine celebrateWedding); the panel names it and the venue buttons are off until he has one. */
+  const weddingNeedsHome = ['egy', 'sau', 'uae'].includes(S.country) && S.housing && S.housing.mode === 'parents';
   if (S.player.age < 18) {
     return `<div class="card"><p class="muted">Relationships open at age 18.</p></div>`;
   }
@@ -2027,7 +2029,7 @@ function renderMarriageSubtabHtml(S) {
         <div style="background:var(--bg-accent-warm);border:1px solid var(--brand-gold);padding:12px;border-radius:8px;margin-top:8px">
           <strong>Engaged to ${esc(S.people[S.marriage.engagement.partnerId]?.fullName || '')}</strong>
           <div class="muted" style="margin:4px 0 10px">
-            ${['egy', 'sau', 'uae'].includes(S.country) && S.housing.mode === 'parents'
+            ${weddingNeedsHome
               ? '⚠ Rent or buy an independent home on the Real Estate tab before celebrating your wedding!'
               : `Choose your wedding ceremony venue (guests will also gift ${S.country === 'egy' ? 'Noqta / wedding cash envelopes' : 'wedding cash gifts'}!):`}
           </div>
@@ -2057,15 +2059,15 @@ function renderMarriageSubtabHtml(S) {
                  so a narrow card can never split "43,795" from "EGP". */
               const money = (x) => esc(formatMoney(x, S.country)).replace(/ /g, '&nbsp;');
               return `
-              <button type="button" class="wed-venue" data-action="celebrate-wedding" data-venue="${v.id}">
+              <button type="button" class="wed-venue" data-action="celebrate-wedding" data-venue="${v.id}"${weddingNeedsHome ? ' disabled aria-disabled="true"' : ''}>
                 <span class="wed-venue-name">${esc(v.label)}</span>
                 <span class="wed-venue-total">${money(v.totalDue)}</span>
                 <span class="wed-venue-parts">${[
-                  `venue ${money(v.venueCost)}`,
+                  v.totalDue !== v.venueCost ? `venue ${money(v.venueCost)}` : '',
                   v.totalDue - v.venueCost > 0 ? `plus Mahr and home setup ${money(v.totalDue - v.venueCost)}` : '',
                   v.familyShare > 0 ? `your family covers ${money(v.familyShare)}, you need ${money(v.cashNeeded)} in cash` : ''
                 ].filter(Boolean).map(part => `<span class="wed-part">${part}</span>`).join('')}</span>
-                <span class="wed-venue-go">Celebrate here</span>
+                ${weddingNeedsHome ? '' : '<span class="wed-venue-go">Celebrate here</span>'}
               </button>`; }).join('')}
           </div>
           ${!prof.hasMahr ? `<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn btn-sm" data-action="toggle-prenup">${S.marriage.engagement.prenupSigned ? '✓ Prenup Signed' : 'Draft Prenup Agreement'}</button></div>` : ''}
