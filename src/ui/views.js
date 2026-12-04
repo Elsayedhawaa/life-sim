@@ -1850,7 +1850,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
     return renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'marriage'), 'Relationships & Marriage') + nav + renderMarriageSubtabHtml(S);
   }
   if (sub === 'children') {
-    return renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'children'), 'Generations, Nurseries & Family Heritage') + nav + renderChildrenSubtabHtml(S);
+    return renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'children'), 'Children & family') + nav + renderChildrenSubtabHtml(S);
   }
 
   const orderedIds = [
@@ -2605,7 +2605,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
   const mySystem = schoolSystemFor(mySchool, S.country);
   const mySystemLabel = (TRACK_SYSTEM_INFO[mySystem] || TRACK_SYSTEM_INFO.national).label;
   const tansikFootnote = 'Admission scores, course availability, durations and tuition here are simplified. They are not official university requirements or a guide to applying in real life.';
-  const banner = renderEditorialBannerHtml(pickDynamicBanner(S, 'education'), `${getCountry(S.country).name} Schools, Universities & Scholarships`);
+  const banner = renderEditorialBannerHtml(pickDynamicBanner(S, 'education'), 'School & university');
 
   const tierLabel = t => t === 'state' ? 'State (free)' : t === 'private' ? 'Private' : 'International';
   const schoolRows = ['state', 'private', 'international'].map(tier => {
@@ -3249,14 +3249,14 @@ export function renderWorkTabHtml(S, uiState = {}) {
      goes with it; school, university, IELTS and boards live on the
      Education tab itself. */
   const nav = renderSubtabs('work', [
-    /* A count is a promise of listings, so the counts come off every tab while
-       he is inside and the market is closed. (Deploy 17.) */
-    { id: 'jobs', label: jailed ? 'Job Market' : `Job Market (${allJobs.length} Tracks)` },
-    { id: 'ventures', label: jailed ? 'Enterprises' : `Enterprises (${allVentures.length})` },
-    { id: 'gigs', label: 'Part-Time & Cash Gigs' }
+    /* Deploy 17 took the counts off while he is inside and the market is closed;
+       c31 takes them off everywhere: a tab is a place, not a catalogue number. */
+    { id: 'jobs', label: 'Jobs' },
+    { id: 'ventures', label: 'Businesses' },
+    { id: 'gigs', label: 'Part-time work' }
   ], sub);
 
-  const careerBanner = renderEditorialBannerHtml(pickDynamicBanner(S, 'work', sub), `${getCountry(S.country).name} Vocations & Private Enterprise`);
+  const careerBanner = renderEditorialBannerHtml(pickDynamicBanner(S, 'work', sub), 'Work');
   if (sub === 'ventures') {
     return careerBanner + nav + renderVenturesSubtabHtml(S, uiState, allVentures);
   }
@@ -3920,11 +3920,11 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
 
   const propertyCompanyCount = ((S.career && S.career.businesses) || []).filter(b => b && !b.dead && isPropertyCompany(b)).length;
   const nav = isMinor ? '' : renderSubtabs('realestate', [
-    { id: 'myhome', label: 'My Home 3D, Rooms & Staff' },
+    { id: 'myhome', label: 'My home' },
     { id: 'companies', label: `Property companies${propertyCompanyCount ? ` (${propertyCompanyCount})` : ''}` },
-    { id: 'compounds', label: `Compounds & Districts (${compoundsHere})` },
-    { id: 'lands', label: `Land & Custom Build (${LAND_PLOTS.length})` },
-    { id: 'develop', label: 'Develop (Build & Rent)' }
+    { id: 'compounds', label: 'Where to live' },
+    { id: 'lands', label: 'Land & building' },
+    { id: 'develop', label: 'Build & rent out' }
   ], sub);
 
   if (sub === 'companies') {
@@ -3934,7 +3934,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
     return nav + renderCompoundsSubtabHtml(S, uiState);
   }
   if (sub === 'lands') {
-    return renderEditorialBannerHtml(pickDynamicBanner(S, 'realestate', 'lands'), 'Freehold Land Surveys & Custom Architectural Construction') + nav + renderLandAndBuildSubtabHtml(S, uiState);
+    return renderEditorialBannerHtml(pickDynamicBanner(S, 'realestate', 'lands'), 'Land & building') + nav + renderLandAndBuildSubtabHtml(S, uiState);
   }
   if (sub === 'develop') {
     return nav + renderDevelopSubtabHtml(S);
@@ -4428,7 +4428,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
   }
 
   return `
-    ${renderEditorialBannerHtml(selUnit.shape === 'chalet' ? 'coastal_summer_chalet_ink.jpg' : pickDynamicBanner(S, 'realestate', 'compounds'), `${mktCountryObj.name} Real Estate, Gated Compounds & National Housing`)}
+    ${renderEditorialBannerHtml(selUnit.shape === 'chalet' ? 'coastal_summer_chalet_ink.jpg' : pickDynamicBanner(S, 'realestate', 'compounds'), 'Homes to rent or buy')}
     ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),S.country))}</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p><button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year)?'':'disabled'}>Buy cabin</button></div>`:''}
     <div class="card card-elevated">
       <div class="section-head">
@@ -5025,7 +5025,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
   ], sub);
 
   const cObj = getCountry(S.country);
-  const finBanner = renderEditorialBannerHtml(pickDynamicBanner(S, 'finance', sub), `${cObj.name} Banking, Savings, Loans & Markets${['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? ' & Zakat' : ''}`);
+  const finBanner = renderEditorialBannerHtml(pickDynamicBanner(S, 'finance', sub), (['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Money, banks & zakat' : 'Money & banks'));
   if (sub === 'banks') return finBanner + nav + renderBanksSubtabHtml(S, cObj);
   if (sub === 'cards') return finBanner + nav + renderCardsAndBnplSubtabHtml(S, cObj);
   if (sub === 'markets') return finBanner + nav + renderMarketsAndGoldSubtabHtml(S, cObj);
@@ -5961,12 +5961,12 @@ export function renderLifestyleTabHtml(S, uiState = {}) {
   const hardLifeRow = `<div class="item-row hard-life-row"><div><strong>Hard life events</strong><br><span class="muted">Burglary, street robbery and trouble at work can happen to you. Turn off to play without them.</span></div><button class="btn btn-sm ${S.prefs?.hardLifeEvents === false ? '' : 'btn-navy'}" data-action="toggle-hard-life" aria-pressed="${S.prefs?.hardLifeEvents !== false}">${S.prefs?.hardLifeEvents === false ? 'Off' : 'On'}</button></div>`;
   const nav = renderSubtabs('lifestyle', allSubs, sub) + (sub === allSubs[0].id ? hardLifeRow : '');
 
-  if (sub === 'appearance') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'appearance'), 'Editorial Ink Portrait Plates, Character Anatomy & Bespoke Tailoring') + nav + renderAppearanceStudioSubtabHtml(S);
-  if (sub === 'shop') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'shop'), 'Boutique Acquisitions, Horology & Appreciating Collectibles') + nav + renderShoppingMallSubtabHtml(S, uiState);
-  if (sub === 'pets') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'pets'), 'Companion Animals, Arabian Stables & Falconry') + nav + renderPetsSubtabHtml(S);
+  if (sub === 'appearance') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'appearance'), 'Looks & clothes') + nav + renderAppearanceStudioSubtabHtml(S);
+  if (sub === 'shop') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'shop'), 'Shops') + nav + renderShoppingMallSubtabHtml(S, uiState);
+  if (sub === 'pets') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'pets'), 'Pets') + nav + renderPetsSubtabHtml(S);
   if (sub === 'travel') return nav + renderTravelAndHajjSubtabHtml(S, uiState);
-  if (sub === 'medical') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'medical'), 'Specialist Hospitals, Diagnostics, LASIK & Reproductive Medicine') + nav + renderMedicalAndSurgeriesSubtabHtml(S);
-  if (sub === 'legal') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'legal'), 'Civil & Labor Courts, Jurisprudence & Criminal Risk') + nav + renderCourtsAndCrimeSubtabHtml(S);
+  if (sub === 'medical') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'medical'), 'Doctors & hospitals') + nav + renderMedicalAndSurgeriesSubtabHtml(S);
+  if (sub === 'legal') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'legal'), 'Courts & the law') + nav + renderCourtsAndCrimeSubtabHtml(S);
 
   return nav + renderCarShowroomSubtabHtml(S, uiState);
 }
@@ -6454,7 +6454,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
   const destImgHtml = (v) => `<img decoding="async" src="assets/banners/${destImgFor(v)}"${bannerSrcsetAttr(destImgFor(v), '72px')} alt="${esc(v.name)}" loading="lazy" style="width:72px;height:54px;object-fit:cover;border-radius:8px;flex-shrink:0">`;
 
   return `
-    ${renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'travel'), (['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Pilgrimages, Airport Departures & World Destinations' : 'Airport Departures & World Destinations'))}
+    ${renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'travel'), (['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Trips & pilgrimage' : 'Trips'))}
     ${(S.tripPlans || []).length > 0 ? `
     <div class="card card-elevated">
       <div class="section-head">
@@ -6797,7 +6797,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
     { id: 'global', label: 'Chancenkarte (6-Pt), Study & Global Visas' }
   ], sub);
 
-  const passBanner = renderEditorialBannerHtml(pickDynamicBanner(S, 'world', sub), 'ICAO Biometric Travel Documents, Consular Visa Foils & Global Mobility');
+  const passBanner = renderEditorialBannerHtml(pickDynamicBanner(S, 'world', sub), 'Passport & visas');
   if (sub === 'gulf') return passBanner + nav + renderGulfMigrationSubtabHtml(S, uiState);
   if (sub === 'global') return passBanner + nav + renderGlobalMigrationSubtabHtml(S,uiState);
 
