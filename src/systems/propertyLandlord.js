@@ -540,10 +540,10 @@ export function tickLandlordMonth(S, prop) {
     },{kind:'job',propId:prop.id,tenantId:t.personId}));
   }
 
-  /* --- Grace: a tenant given time may find new work. --- */
-  if (t.jobLost && t.graceMonthsLeft > 0) {
-    t.graceMonthsLeft -= 1;
-    if (rand(S) < 0.35) {
+  /* --- Work: an out-of-work tenant keeps looking every month, whether or not you gave them time. --- */
+  if (t.jobLost && !t.eviction) {
+    const givenTime = t.graceMonthsLeft > 0;
+    if (rand(S) < RETURN_TO_WORK_MONTHLY) {
       const employers = tenantEmployersFor(prop.country || S.country);
       const newEmployer = employers.length ? employers[Math.floor(rand(S) * employers.length)] : t.employer;
       const incomeNative = Math.round(boardWageFor(prop.country || S.country, S.year, t.jobTitle) || (S.people?.[t.personId]?.career?.previousIncomeNative) || 0);
@@ -557,9 +557,12 @@ export function tickLandlordMonth(S, prop) {
         person.career.monthlyIncomeLocal = incomeNative;
       }
       t.relationship = clamp(t.relationship + 8);
-      recordJournal(S, `${t.name} found a new job at ${newEmployer} and is paying the rent on ${prop.name} in full again. Giving them time paid off.`, 'money');
-    } else if (t.graceMonthsLeft === 0) {
-      recordJournal(S, `${t.name} still has no job after the 3 months you gave them at ${prop.name}. The arrears stand at ${formatMoney(t.arrearsLocal, S.country)}, give them more time, or start an eviction.`, 'money');
+      recordJournal(S, `${t.name} found a new job at ${newEmployer} and is paying the rent on ${prop.name} in full again.${givenTime ? ' Giving them time paid off.' : ''}`, 'money');
+    } else if (givenTime) {
+      t.graceMonthsLeft -= 1;
+      if (t.graceMonthsLeft === 0) {
+        recordJournal(S, `${t.name} still has no job after the 3 months you gave them at ${prop.name}. The arrears stand at ${formatMoney(t.arrearsLocal, S.country)}, give them more time, or start an eviction.`, 'money');
+      }
     }
   }
 
@@ -647,9 +650,44 @@ export function damageCostLocal(S, prop, spec) {
    3 points: a little under a late month's 4, so the debt alone takes a good tenant (75) to strained (under 50) in about nine months. */
 export const ARREARS_PULL_MONTHS = 3;
 export const ARREARS_PULL = 3;
+/* AN OUT-OF-WORK TENANT KEEPS LOOKING, every month, whether or not the player gave them time. Job loss is 1.5% a month,
+   so a tenancy job lasts about five and a half years (1 / 0.015 = 67 months). The chance of finding work is set so a
+   spell out of work lasts about as long as the three months the game already gives a tenant to find work: at 35% a month
+   the average spell is 2.9 months, half are back inside two, nine in ten inside six, and a tenant is out of work about
+   4% of the time (0.015 / (0.015 + 0.35)). It is the rate the grace path already used, so "give them time" no longer
+   buys better odds, only goodwill. */
+export const RETURN_TO_WORK_MONTHLY = 0.35;
+/* ARREARS STOP AT SIX MONTHS OF THE RENT THE TENANT OWES: the existing decision scene is put in front of the player once
+   and the figure does not grow again until he acts. */
+export const ARREARS_CEILING_MONTHS = 6;
 function arrearsPull(t, rentLocal) {
   return rentLocal > 0 && (Number(t.arrearsLocal) || 0) >= ARREARS_PULL_MONTHS * rentLocal ? ARREARS_PULL : 0;
 }
+/* Arrears are booked at the rent the tenant owes (gross), not at what lands after the management cut, and they stop at
+   six months of it. A stored figure already above the ceiling is not restated: it simply stops there, and one line says
+   so, naming the figure and the ceiling. */
+export function arrearsCeilingLocal(S, prop) {
+  return Math.round(rentNetOfManagement(S, prop).gross * ARREARS_CEILING_MONTHS);
+}
+function noteArrearsCeiling(S, prop, t) {
+  if (t.arrearsCeilingNoted) return;
+  t.arrearsCeilingNoted = true;
+  const rentOwed = rentNetOfManagement(S, prop).gross;
+  recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(Math.round(Number(t.arrearsLocal) || 0), S.country)} and stop there: arrears are held at six months of the ${formatMoney(rentOwed, S.country)} rent, ${formatMoney(arrearsCeilingLocal(S, prop), S.country)}. They will not grow until you act on the tenancy.`, 'money');
+}
+/* Adds what the tenant owes this month, never past the ceiling. Returns what was actually added. */
+function addArrears(S, prop, t, owed) {
+  const ceiling = arrearsCeilingLocal(S, prop);
+  const before = Math.round(Number(t.arrearsLocal) || 0);
+  const after = before >= ceiling ? before : Math.min(ceiling, before + Math.round(owed));
+  if (after !== before) t.arrearsLocal = after;
+  if (after >= ceiling) {
+    noteArrearsCeiling(S, prop, t);
+    if (!t.arrearsCeilingScene && offerArrearsDecision(S, prop, t, rentNetOfManagement(S, prop).gross, true)) t.arrearsCeilingScene = true;
+  }
+  return after - before;
+}
+
 export function landlordRentForMonth(S, prop) {
   if (!prop || !prop.rentedOut || prop.id === S.housing?.currentHomeId) return null;
   if (prop.tenantMode === 'short_term') return null;
@@ -664,27 +702,29 @@ export function landlordRentForMonth(S, prop) {
   }
   const t = L.tenant;
   result.tenantName = t.name;
-  /* The rent that lands is net of the management cut: rentNetOfManagement is the one owner of it. */
-  const rentLocal = rentNetOfManagement(S, prop).net;
+  /* The rent that lands is net of the management cut: rentNetOfManagement is the one owner of it. What the tenant owes,
+     and what arrears are booked at, is the gross rent. */
+  const rentNet = rentNetOfManagement(S, prop);
+  const rentLocal = rentNet.net;
+  const rentOwed = rentNet.gross;
   if (t.eviction) {
     /* An evicted tenant pays nothing while the case runs. */
     return result;
   }
   if (t.jobLost) {
     const paid = t.reliability >= 60 ? Math.round(rentLocal * 0.4) : 0;
-    const shortfall = rentLocal - paid;
-    t.arrearsLocal = Math.round((t.arrearsLocal || 0) + shortfall);
-    t.relationship = clamp(t.relationship - 2 - arrearsPull(t, rentLocal));
+    addArrears(S, prop, t, rentOwed - paid);
+    t.relationship = clamp(t.relationship - 2 - arrearsPull(t, rentOwed));
     if (paid > 0) {
       result.amount = paid;
       result.partial = true;
       result.label = `Rent from ${prop.name}, paid by ${t.name} (partial: out of work, ${formatMoney(paid, S.country)} of ${formatMoney(rentLocal, S.country)})`;
     }
-    if (!t.arrearsNoted && t.arrearsLocal >= rentLocal) {
+    if (!t.arrearsNoted && t.arrearsLocal >= rentOwed) {
       t.arrearsNoted = true;
       recordJournal(S, `${t.name} now owes ${formatMoney(t.arrearsLocal, S.country)} in unpaid rent on ${prop.name}.`, 'money');
     }
-    offerArrearsDecision(S, prop, t, rentLocal);
+    offerArrearsDecision(S, prop, t, rentOwed);
     return result;
   }
   /* A reliable tenant pays on time; an unreliable one is late, but rarely: across the population this is one
@@ -697,14 +737,14 @@ export function landlordRentForMonth(S, prop) {
     if (t.paymentPlan) lateChance *= 0.5; }
   if (rand(S) < lateChance) {
     t.lateMonths += 1;
-    t.arrearsLocal = Math.round((t.arrearsLocal || 0) + rentLocal);
-    t.relationship = clamp(t.relationship - 4 - arrearsPull(t, rentLocal));
+    addArrears(S, prop, t, rentOwed);
+    t.relationship = clamp(t.relationship - 4 - arrearsPull(t, rentOwed));
     /* One line when the lateness starts and one when it hardens; the decision scene carries the rest. */
     if (t.lateMonths === 1 || t.lateMonths % 6 === 0) recordJournal(S, `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`, 'money');
-    offerArrearsDecision(S, prop, t, rentLocal);
+    offerArrearsDecision(S, prop, t, rentOwed);
     return result;
   }
-  offerArrearsDecision(S, prop, t, rentLocal);
+  offerArrearsDecision(S, prop, t, rentOwed);
   let paid = rentLocal;
   if ((t.arrearsLocal || 0) > 0 && (t.reliability > 70 || t.paymentPlan)) {
     const catchUp = Math.min(t.arrearsLocal, Math.round(rentLocal * 0.5));
@@ -712,6 +752,7 @@ export function landlordRentForMonth(S, prop) {
     result.arrearsLabel = `Arrears paid back on ${prop.name} by ${t.name}`;
     t.arrearsLocal = Math.round(t.arrearsLocal - catchUp);
     if (t.arrearsLocal <= 0) { t.arrearsNoted = false; t.paymentPlan = false; t.arrearsOffers = 0; }
+    if ((t.arrearsLocal || 0) < arrearsCeilingLocal(S, prop)) { t.arrearsCeilingNoted = false; t.arrearsCeilingScene = false; }
     recordJournal(S, `${t.name} paid the rent on ${prop.name} and caught up ${formatMoney(catchUp, S.country)} of the arrears.`, 'money');
   }
   { const pull = arrearsPull(t, rentLocal); t.relationship = clamp(t.relationship + (pull ? -pull : 1)); }
@@ -742,14 +783,17 @@ export function writeOffArrears(S, propId) {
   const lost = Math.round(t.arrearsLocal || 0);
   const name = t.name;
   t.arrearsLocal = 0;
+  t.arrearsCeilingNoted = false; t.arrearsCeilingScene = false;
   recordJournal(S, `You wrote off the ${formatMoney(lost, S.country)} ${name} owed at ${prop.name} and asked them to leave. No court, no fee, and the money is gone.`, 'money');
   const r = endTenancy(S, prop, 'written off');
   return { ok: true, msg: `${formatMoney(lost, S.country)} written off. ${name} is leaving.`, ended: r };
 }
-/* Offered once arrears reach three months of rent, and again each time they climb three months further after an answer. */
-function offerArrearsDecision(S, prop, t, rentLocal) {
-  const threshold = rentLocal * 3 * ((t.arrearsOffers || 0) + 1);
-  if (t.arrearsSceneKey || t.eviction || (t.arrearsLocal || 0) < threshold) return;
+/* Offered once arrears reach three months of the rent owed, and again each time they climb three months further after an
+   answer. At the six-month ceiling it is offered whatever the count, so the player always sees the decision there. */
+function offerArrearsDecision(S, prop, t, rentOwed, force = false) {
+  const threshold = rentOwed * 3 * ((t.arrearsOffers || 0) + 1);
+  if (t.arrearsSceneKey || t.eviction) return false;
+  if (!force && (t.arrearsLocal || 0) < threshold) return false;
   const law = evictionLawFor(prop.country || S.country);
   const months = law.noticeMonths + law.courtMonths;
   const cost = Math.round(effectiveMonthlyRentLocal(S, prop) * law.costRentMonths);
@@ -759,15 +803,16 @@ function offerArrearsDecision(S, prop, t, rentLocal) {
   const owed = formatMoney(Math.round(t.arrearsLocal), S.country);
   const queued = queueScene(S, decorateLandlordScene(S, {
     key, category: 'money', title: `${t.name} is months behind, ${prop.name}`,
-    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round((t.arrearsLocal || 0) / Math.max(1, rentLocal))} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(Math.round(convertCurrency(S.people?.[t.personId]?.career?.monthlyIncomeLocal || 0, prop.country || S.country, S.country, S.year)), S.country)}. Waiting does not clear it.`,
+    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round((t.arrearsLocal || 0) / Math.max(1, rentOwed))} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(Math.round(convertCurrency(S.people?.[t.personId]?.career?.monthlyIncomeLocal || 0, prop.country || S.country, S.country, S.year)), S.country)}. Waiting does not clear it.`,
     choices: [
       { label: `Start eviction (${formatMoney(cost, S.country)}, ${months} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) },
       { label: 'Agree a payment plan (they add half a month of rent each month until it is cleared)', effect: () => agreePaymentPlan(S, prop.id) },
       { label: `Write off ${owed} and ask them to leave (no court, no cost, the money is lost)`, effect: () => writeOffArrears(S, prop.id) }
     ]
   }, { kind: 'arrears', propId: prop.id, tenantId: t.personId }));
-  if (!queued) { t.arrearsSceneKey = null; return; }
+  if (!queued) { t.arrearsSceneKey = null; return false; }
   t.arrearsOffers = (t.arrearsOffers || 0) + 1;
+  return true;
 }
 
 /* ------------------------------------------------------------------ *
