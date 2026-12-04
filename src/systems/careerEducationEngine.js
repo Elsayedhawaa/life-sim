@@ -1328,10 +1328,10 @@ const ERA_TRACK_TITLES = {
        jobs then), so the board prints its own name and the gate would delete a track the year really had.
      bpo 2003 - call centres exist in the world by 1990, but Egypt's BPO industry is a 2000s industry, and a 1997 Cairene
        could not get that job here. Gated globally at 2003 so no country prints it early. */
-const ERA_TRACK_START = {
+export const ERA_TRACK_START = {
   cloud_devops_engineer: 2009, mobile_app_development: 2008, telecom_5g: 2019,
-  cybersecurity: 2005, cybersecurity_analyst: 2005, data_science: 2008, social_media_management: 2007,
-  ai_ml: 2010, ai_automation: 2015, last_mile_delivery_ops: 2014,
+  cybersecurity: 2005, cybersecurity_analyst: 2005, data_science: 2008, social_media_management: 2008,
+  ai_ml: 2014, ai_automation: 2022, last_mile_delivery_ops: 2014,
   ev_technician: 2012, automotive_ev: 2010, fintech_product: 2012, ecommerce_growth: 2012,
   ecommerce_operations: 1998, bpo: 2003,
   /* v705: a solar installer is not a 1997 Cairo post. The track's own era-pay note

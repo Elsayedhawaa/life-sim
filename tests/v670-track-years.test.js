@@ -30,17 +30,19 @@ const BOARD_1997 = {
   aerospace_sat: 'Aerospace & Satellite Systems'
 };
 for (const [id, name] of Object.entries(BOARD_1997)) assert.equal(label(1997, id), name, `${id} prints its own name on the 1997 board`);
-/* 77 tracks in 1997 before the gate. The six that arrive later go (bpo 2003, cybersecurity and cybersecurity_analyst 2005,
-   data_science 2008, ecommerce_operations 1998, telecom_5g 2019) and nothing else does: 77 - 6 = 71. */
-assert.equal(Object.keys(getMergedCareerTracks(1997)).length, 71, 'the 1997 board carries the 77 tracks it had less the six that start later');
+/* 77 tracks in 1997 before the gate. The seven that arrive later go (bpo 2003, cybersecurity and cybersecurity_analyst 2005,
+   data_science 2008, ecommerce_operations 1998, telecom_5g 2019, and renewable_energy 2005, added to ERA_TRACK_START in v705:
+   "a solar installer is not a 1997 Cairo post") and nothing else does: 77 - 7 = 70. This test still said six and 71, and
+   still expected a 1997 "Solar Installer", after v705 gated the track; the gate is the later, deliberate change, so the test is the stale side. */
+assert.equal(Object.keys(getMergedCareerTracks(1997)).length, 70, 'the 1997 board carries the 77 tracks it had less the seven that start later');
+assert.equal(has(1997, 'renewable_energy'), false, 'v705: no solar installer on the 1997 board');
+assert.equal(has(2005, 'renewable_energy'), true, 'the solar installer arrives in 2005');
 
 assert.equal(label(1997, 'web_development'), 'Webmaster');
 assert.equal(label(2010, 'web_development'), 'Web Development');
 assert.equal(label(1997, 'analytics'), 'Business Analyst');
-assert.equal(label(1997, 'renewable_energy'), 'Solar Installer');
 assert.equal(firstRung(1997, 'web_development'), 'Webmaster');
 assert.equal(firstRung(1997, 'analytics'), 'Junior Business Analyst');
-assert.equal(firstRung(1997, 'renewable_energy'), 'Solar Installer');
 assert.equal(firstRung(2010, 'analytics'), 'Junior Data Analyst', 'the modern title starts at its own year');
 assert.equal(firstRung(2010, 'web_development'), 'Web Developer');
 

@@ -67,7 +67,11 @@ assert.ok(Array.isArray(sum.seasonLines), 'the summary carries the month\'s caus
 assert.equal(sum.seasonLines.reduce((a, l) => a + l.amount, 0), sum.basketMonthDelta, 'the statement\'s causes add up to the month\'s shape');
 assert.equal(sum.basketFlat, livingBasketParts(settled, settled.money.lifestyleMode).flat, 'the flat basket on the summary is the same flat basket');
 const slip = renderMonthlyCashflowSlipHtml(settled);
-assert.ok(slip.includes('Basket shape this month'), 'the statement names the shape: ' + slip.slice(0, 300));
+/* The statement no longer prints a "Basket shape this month:" lead-in. Since the estate-recut statement change (bcf5a159) the block prints a base line
+   ("Living basket, tuition, insurance & vehicles") and then one counted line per cause, each with its signed amount, so the block adds up. This test
+   still looked for the old lead-in, so the test was the stale side: the causes are still printed, by name, which is what it exists to hold. */
+assert.ok(slip.includes('Living basket, tuition, insurance &amp; vehicles'), 'the statement prints the base line');
+for (const l of sum.seasonLines.filter((x) => Math.round(x.amount) !== 0)) assert.ok(slip.includes(l.label), 'the statement names the cause: ' + l.label);
 assert.ok(slip.includes('School start'), 'the September statement names the school start');
 assert.equal((slip.match(/<div/g) || []).length, (slip.match(/<\/div>/g) || []).length, 'balanced html');
 

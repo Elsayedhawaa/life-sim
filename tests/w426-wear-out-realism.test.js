@@ -98,7 +98,12 @@ const fireWearScene = S => {
   const restored = restoreShopWearScene(S, saved);
   assert.ok(restored, 'the saved card is rebuilt on load');
   assert.equal(restored.choices.length, 3, 'repair / sell / keep restored');
-  assert.ok(restored.choices.every(ch => typeof ch.effect === 'function'), 'restored choices work');
+  /* v624 (1adc9557): the keep choice is "Continue - keep using it" with dismiss: true and no effect, and gameLoop accepts effect, exit or dismiss (gameLoop.js
+     lines 264 and 633). This line demanded an effect function on every choice, so it was the stale side: each restored choice must be repair/sell with an
+     effect, or the dismiss choice. */
+  assert.ok(restored.choices.every(ch => typeof ch.effect === 'function' || ch.dismiss === true), 'restored choices work');
+  assert.equal(restored.choices.filter(ch => typeof ch.effect === 'function').length, 2, 'repair and sell carry effects');
+  assert.equal(restored.choices.filter(ch => ch.dismiss === true).length, 1, 'keep is the one dismiss choice');
   /* tapping the restored Repair charges and restores */
   const cashBefore = S.money.cash;
   restored.choices[0].effect();

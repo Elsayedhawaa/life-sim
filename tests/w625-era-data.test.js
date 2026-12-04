@@ -9,7 +9,10 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const E = await import('../src/systems/careerEducationEngine.js');
 
 /* ---- cars ---- */
-assert.equal(CARS_MEGA_CATALOG.length, 926, 'catalogue after the 156 relabelled rows went, and 29 unsourced pre-1990 rows left (deploy 29)');
+/* 926 before egypt-year-lists v4 (97a4ca60), 940 after it: that patch added the 14 period rows car_1111 to car_1124 (spec sources in EGY_PERIOD_SPEC_SOURCES).
+   The pin was the stale side. The count is 926 + 14, and the 14 are asserted by id so the number cannot drift to hide another change. */
+assert.equal(CARS_MEGA_CATALOG.length, 940, 'catalogue after the 156 relabelled rows went, 29 unsourced pre-1990 rows left (deploy 29), and the 14 Egyptian period rows were added (v4)');
+assert.equal(CARS_MEGA_CATALOG.filter(c => /^car_11(1[1-9]|2[0-4])$/.test(c.id)).length, 14, 'the 14 period rows car_1111 to car_1124');
 assert.equal(CARS_MEGA_CATALOG.filter(c => /\(90s\)/.test(c.model)).length, 0, 'no "(90s)" row left');
 const car = id => CARS_MEGA_CATALOG.find(c => c.id === id);
 assert.equal(car('car_94').yearFrom, 2001, 'Honda Jazz (Fit) launched June 2001');
@@ -51,7 +54,10 @@ for (const [id, year] of Object.entries(SOURCED)) {
 for (const i of SHOP_MEGA_CATALOG.filter(i => /air\s*fryer/i.test(i.name))) assert.ok(i.yearFrom >= 2010, 'no air fryer before September 2010: ' + i.id);
 for (const i of SHOP_MEGA_CATALOG.filter(i => /dyson/i.test(i.brand + ' ' + i.name))) assert.ok(i.yearFrom >= 2016, 'no Dyson purifier or cordless V before 2016: ' + i.id);
 /* the rest are left on the default on purpose, not dated by guess: this is the count still to research */
-assert.equal(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, 577, 'rows still undated (default 1960)');
+/* 577 until c9c72b0d, which dated Nautilus 5711 and its signature twin sh_214 and sh_214_sig to 2006 (the reference 5711 launched in 2006); 575 since. The
+   two rows are asserted by id below, so the pin moves for a named reason, not to match whatever the data says. */
+assert.equal(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === 1960).length, 575, 'rows still undated (default 1960)');
+for (const id of ['sh_214', 'sh_214_sig']) assert.equal(shop(id).yearFrom, 2006, id + ': Nautilus 5711, 2006');
 /* a brand that did not exist in 1997 cannot be on the 1997 shelf */
 const brandFloor = { Ninja: 2009, Shark: 2000, Fellow: 2013, CB2: 2000, Lululemon: 1998, Bershka: 1998, 'West Elm': 2002, DeFacto: 2003, 'Tory Burch': 2004, 'Tom Ford': 2005, 'Le Labo': 2006, YellowKorner: 2006, 'Maison Francis Kurkdjian': 2009, 'On Running': 2010 };
 for (const [brand, year] of Object.entries(brandFloor)) {
@@ -74,9 +80,17 @@ assert.ok(!jobs.some(j => j.employer === 'IBM Egypt' && /^Junior Developer$/.tes
 assert.ok(!jobs.some(j => /First Officer/.test(j.title) && j.employer === 'EgyptAir' && j.track === 'aviation_pilot'), 'one First Officer row at EgyptAir');
 const byEmployerTitle = new Map();
 for (const j of jobs) { const k = j.employer + '|' + j.title; assert.ok(!byEmployerTitle.has(k), 'duplicate listing ' + k); byEmployerTitle.set(k, 1); }
-/* the ladder: a junior statistician no longer out-earns a junior software engineer */
-assert.ok(at('data_science').monthlyGross < at('software').monthlyGross, `statistician ${at('data_science').monthlyGross} below software ${at('software').monthlyGross}`);
-assert.ok(at('cybersecurity').monthlyGross < at('software').monthlyGross, 'a security operator sits below a software engineer');
+/* the ladder: a junior statistician no longer out-earns a junior software engineer. In 1997 that statistician and the computer security operator are no
+   longer on the board at all: v670 gates data_science to 2008 and cybersecurity to 2005 ("the board does not know the future"; tests/v670-track-years.test.js
+   holds it). The two comparisons below were written before that gate, so they were the stale side; the ranking they held is checked in the first year
+   each track exists. */
+assert.ok(!at('data_science') && !at('cybersecurity'), '1997 has no data science or cybersecurity post (v670 gate)');
+{
+  const S09 = mkS(['business', 'cs']); S09.year = 2009; S09.player.age = 38; S09.birthYear = 1971;
+  const j09 = E.listAvailableJobs(S09), at09 = (t) => j09.find(j => j.track === t);
+  assert.ok(at09('data_science').monthlyGross < at09('software').monthlyGross, 'in 2009 a statistician is below software: ' + at09('data_science').monthlyGross + ' vs ' + at09('software').monthlyGross);
+  /* no security-operator comparison: ERA_TRACK_PAY only prices cybersecurity as an operations post before 2000, and the track exists from 2005, as the modern job */
+}
 assert.ok(at('legacy_pc_support').monthlyGross < at('engineering').monthlyGross, 'a repair technician sits below a graduate engineer');
 /* the design job names its degree: a business graduate cannot take it */
 assert.equal(at('product_design').qualifiedByDegree, false, 'industrial design needs the design degree');

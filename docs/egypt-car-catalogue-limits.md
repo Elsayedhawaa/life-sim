@@ -7,6 +7,28 @@ Written with the Egyptian year lists (patch egypt-year-lists-v4). Each line is a
 - 1996 to 2002 hold 0 to 8 cars a year. 2003 to 2006 hold 12, 15, 17 and 13.
 - Every used-lot price before 2003 is a converted-dollar figure from the catalogue, not an Egyptian price.
 
+## Egyptian list price against the converted-dollar path (known limit)
+For each year, the same car priced two ways: its Egyptian list price, and what the converted-dollar path gives. Ratio is converted over list. Rows whose catalogue dollar price was set to reproduce the list (the period rows) are left out, because they read 1.00 by construction. Nothing was changed.
+
+| Year | Cars | Median | Lowest | Highest |
+|---|---|---|---|---|
+| 1996 | 6 | 0.68 | 0.23 | 0.74 |
+| 1997 | 7 | 0.70 | 0.23 | 0.75 |
+| 1998 | 7 | 0.71 | 0.23 | 0.80 |
+| 1999 | 7 | 0.72 | 0.23 | 0.80 |
+| 2000 | 7 | 0.72 | 0.24 | 0.81 |
+| 2001 | 3 | 0.92 | 0.82 | 1.15 |
+| 2002 | 0 | no list | | |
+| 2003 | 10 | 1.30 | 0.88 | 1.71 |
+| 2004 | 10 | 1.29 | 0.87 | 1.70 |
+| 2005 | 10 | 1.28 | 0.87 | 1.69 |
+| 2006 | 9 | 1.07 | 0.81 | 1.68 |
+
+- Before 2001, used lots priced by the converted-dollar path sit about 30% under the Egyptian list price. In 2003 to 2005 they sit about 30% over.
+- Two outliers: Fiat 128 in 1999 (list 27,000 EGP, converted 6,324, ratio 0.23) and Skoda Octavia I in 2003 (list 87,000, converted 149,046, ratio 1.71).
+- Old cheap cars can be off by a factor of four. Mainstream cars land within about 30%.
+- Left as a known limit. The per-car rows are in the CSV the audit produced, not in the repo.
+
 ## Specs
 - A listed car takes the catalogue's blanket specs for the model, so a Corolla reads 140 hp in 2012. Specs by era are a separate task.
 - Sunny N16, Golf Mk4 and Passat B5 carry a template 165 hp and safety 5.
