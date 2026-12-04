@@ -96,7 +96,7 @@ function life(country, homeCountry = country) {
   const chr = life('usa'); chr.player.religion = 'christian';
   const hC = v.renderLifestyleTabHtml(chr, { lifeSub: 'travel' });
   assert.ok(!hC.includes('Nusuk Hajj'), 'non-Muslim player does not see the pilgrimage card');
-  assert.ok(hC.includes('Domestic & World Vacations'), 'vacations still render');
+  assert.ok(hC.includes('Where to go'), 'vacations still render');
   /* The labels were cut plainer (content 0010): the Muslim tab reads "Trips & pilgrimage"
      and the non-Muslim tab reads "Trips". The block's intent survives, which is that the
      pilgrimage is named only for a Muslim life, so the assertions follow the new wording. */
