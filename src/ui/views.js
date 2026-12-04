@@ -1974,7 +1974,7 @@ function renderMarriageSubtabHtml(S) {
         </div>` : (partner ? `
         <div style="display:flex;gap:10px;align-items:center;background:var(--bg-canvas);padding:10px 12px;border-radius:10px;margin:2px 0 12px">
           ${renderPortraitSvg(partner, 96)}
-          <div><strong>${esc(partner.fullName)}</strong><br><span class="muted">Seeing · Age ${partner.age}${partner.career?.title ? ` · ${esc(partner.career.title)}` : ''}</span></div>
+          <div><strong>${esc(partner.fullName)}</strong><br><span class="muted">${S.marriage.engagement ? 'Engaged' : 'Seeing'} · Age ${partner.age}${partner.career?.title ? ` · ${esc(partner.career.title)}` : ''}</span></div>
         </div>` : '')}
 
       ${gehazCredit > 0 ? `
@@ -2009,13 +2009,12 @@ function renderMarriageSubtabHtml(S) {
 
       ${(partner && !S.marriage.engagement) ? `
         <div style="background:var(--bg-canvas);padding:12px;border-radius:8px;margin-top:8px">
-          <p class="muted">${courtshipMonthsApart(S,partner)} months since time together.</p>
+          <p class="muted">${(() => { const m = Number(courtshipMonthsApart(S,partner)) || 0; return m === 0 ? 'Last time together: this month' : `Last time together: ${m} month${m === 1 ? '' : 's'} ago`; })()}</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
             <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="time">Make Time</button>
             <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="later">${S.career.employed&&S.career.job?'Work First · performance +2, stress +3':'Not Ready Yet'}</button>
             <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="end">End Courtship</button>
           </div>
-          <strong>Seeing: ${esc(partner.fullName)}</strong> <span class="muted">(Age ${partner.age}, ${esc(partner.career.title)}, ${esc(getCountry(partner.nationality).adjective)})</span>
           ${prof.hasShabkaGold ? `<div class="muted" style="margin-top:4px">21K Gold today: <strong class="mono">${esc(formatMoney(goldPricePerGram(S.country, S.year, 21), S.country))}/g</strong>. ${S.country === 'egy' ? 'Wali vetting checks job stability, military clearance & Qa\'ima.' : ''}</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center">
             <button class="btn btn-sm" data-action="propose-engagement" data-tier="modest" data-qaima="1">Propose (Modest ${prof.hasShabkaGold ? `${prof.shabkaGramsTiers.modest}g Shabka` : 'Ring'})</button>
