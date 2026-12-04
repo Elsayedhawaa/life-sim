@@ -1954,7 +1954,7 @@ function renderMarriageSubtabHtml(S) {
 
       ${gehazCredit > 0 ? `
         <div class="muted" style="margin-bottom:10px;padding:8px 10px;background:#EAF6F0;border-radius:8px;color:#1B734E">
-          ✓ <strong>3D Home Gehaz Furnishing Credit:</strong> ${esc(formatMoney(gehazCredit, S.country))} already furnished on your home blueprint (reduces wedding home-setup cost & backs Qa'ima valuation!).
+          ✓ <strong>3D Home Gehaz Furnishing Credit:</strong> ${esc(formatMoney(gehazCredit, S.country))} already furnished on your home blueprint. It reduces the wedding home-setup cost and backs the Qa'ima valuation.
         </div>
       ` : `
         <div class="muted" style="margin-bottom:10px"></div>
