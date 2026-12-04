@@ -644,6 +644,8 @@ function renderSubtabs(tabId, subtabs, currentSub) {
    state in the header and another on the Career tab, and a retired man is not still Founder of anything. The order is the
    order of the world: prison, a soldier, a man in work is his post, a retired man is retired even if the company he founded
    still trades under his name, and only then a founder, a student, a schoolchild, and a man looking for work. */
+/* v223 - "Seeking Work" is the stored title that logic keys on; the player reads the same wording as his own chip. Display only. */
+export function workTitleWord(title) { return title === 'Seeking Work' ? 'No work right now' : title; }
 export function careerStatusWord(S) {
   const c = S?.career || {};
   if (isInJail(S)) return `In prison until ${S.legal.jail.untilYear}`;
@@ -1768,7 +1770,7 @@ export function renderLegacyScreenHtml(S) {
           <div class="scene-choices">
             ${sum.livingChildren.map(ch => `
               <button type="button" class="choice-btn" data-action="continue-as-child" data-id="${ch.id}">
-                Continue as ${esc(ch.fullName)} (Age ${ch.age}, ${esc(ch.career.title)} in ${esc(countryInSentence(ch.residenceCountry))}) →
+                Continue as ${esc(ch.fullName)} (Age ${ch.age}, ${esc(workTitleWord(ch.career.title))} in ${esc(countryInSentence(ch.residenceCountry))}) →
               </button>
             `).join('')}
           </div>
@@ -2068,12 +2070,12 @@ function renderMarriageSubtabHtml(S) {
           ${spouses.map(sp => `
             <div style="display:flex;gap:10px;align-items:center;background:var(--bg-canvas);padding:10px 12px;border-radius:10px">
               ${renderPortraitSvg(sp, 96)}
-              <div><strong>${esc(sp.fullName)}</strong><br><span class="muted">Your spouse · Age ${sp.age}${sp.career?.title ? ` · ${esc(sp.career.title)}` : ''}${sp.nationality ? ` · ${esc(getCountry(sp.nationality).adjective)}` : ''}</span></div>
+              <div><strong>${esc(sp.fullName)}</strong><br><span class="muted">Your spouse · Age ${sp.age}${sp.career?.title ? ` · ${esc(workTitleWord(sp.career.title))}` : ''}${sp.nationality ? ` · ${esc(getCountry(sp.nationality).adjective)}` : ''}</span></div>
             </div>`).join('')}
         </div>` : (partner ? `
         <div style="display:flex;gap:10px;align-items:center;background:var(--bg-canvas);padding:10px 12px;border-radius:10px;margin:2px 0 12px">
           ${renderPortraitSvg(partner, 96)}
-          <div><strong>${esc(partner.fullName)}</strong><br><span class="muted">${S.marriage.engagement ? 'Engaged' : 'Seeing'} · Age ${partner.age}${partner.career?.title ? ` · ${esc(partner.career.title)}` : ''}</span></div>
+          <div><strong>${esc(partner.fullName)}</strong><br><span class="muted">${S.marriage.engagement ? 'Engaged' : 'Seeing'} · Age ${partner.age}${partner.career?.title ? ` · ${esc(workTitleWord(partner.career.title))}` : ''}</span></div>
         </div>` : '')}
 
       ${gehazCredit > 0 ? `
@@ -2451,7 +2453,7 @@ function renderNpcCardHtml(S, p) {
             <span class="npc-role-badge">${esc(relationLabelText(S, p))} · ${esc(pCountry.name)}</span>
           </div>
           <div class="muted" style="font-size:0.8rem">
-            ${esc(p.career.title)}${p.role === 'sibling' ? esc(siblingEmployerLine(S, p.id)) : ''}${p.career.monthlyIncomeLocal > 0 ? ` (${esc(formatMoney(p.career.monthlyIncomeLocal, p.residenceCountry, true))}/mo${p.career.title === 'Retired' ? ' pension' : ''})` : ''}${(Number(p.career.holdingsIncomeLocal) || 0) >= (Number(p.career.monthlyIncomeLocal) || 0) * 0.1 && p.career.holdingsIncomeLocal > 0 ? `, plus ${esc(formatMoney(p.career.holdingsIncomeLocal, p.residenceCountry, true))}/mo from the family's company and savings` : ''} · Traits: <strong>${esc(p.traitTags.join(', '))}</strong>
+            ${esc(workTitleWord(p.career.title))}${p.role === 'sibling' ? esc(siblingEmployerLine(S, p.id)) : ''}${p.career.monthlyIncomeLocal > 0 ? ` (${esc(formatMoney(p.career.monthlyIncomeLocal, p.residenceCountry, true))}/mo${p.career.title === 'Retired' ? ' pension' : ''})` : ''}${(Number(p.career.holdingsIncomeLocal) || 0) >= (Number(p.career.monthlyIncomeLocal) || 0) * 0.1 && p.career.holdingsIncomeLocal > 0 ? `, plus ${esc(formatMoney(p.career.holdingsIncomeLocal, p.residenceCountry, true))}/mo from the family's company and savings` : ''} · Traits: <strong>${esc(p.traitTags.join(', '))}</strong>
           </div>
           ${['father', 'mother', 'sibling', 'spouse', 'partner', 'child'].includes(p.role) ? `
             <div class="muted" style="font-size:0.8rem">
