@@ -2951,9 +2951,9 @@ export function customizePlayerAppearance(S, field, rawVal) {
 export const HAIRCUT_STYLES = [
   { id: 'classic_trim', label: 'Classic Trim', priceUsd: 15, looks: 1, charisma: 0 },
   { id: 'fade', label: 'Skin Fade', priceUsd: 25, looks: 2, charisma: 1 },
-  { id: 'executive', label: 'Executive Cut & Shave', priceUsd: 45, looks: 3, charisma: 2 },
-  { id: 'salon_restlye', label: 'Salon Restyle', priceUsd: 70, looks: 4, charisma: 2 },
-  { id: 'celebrity', label: 'Celebrity Stylist Session', priceUsd: 150, looks: 5, charisma: 3 }
+  { id: 'executive', label: 'Cut and shave', priceUsd: 45, looks: 3, charisma: 2 },
+  { id: 'salon_restlye', label: 'Salon restyle', priceUsd: 70, looks: 4, charisma: 2 },
+  { id: 'celebrity', label: 'Top salon, full restyle', priceUsd: 150, looks: 5, charisma: 3 }
 ];
 
 export const OUTFIT_STYLES = [

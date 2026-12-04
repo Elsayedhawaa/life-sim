@@ -6092,7 +6092,7 @@ function renderAppearanceStudioSubtabHtml(S) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Barber &amp; Salon</h3>
+        <h3>Barber and salon</h3>
         <span class="muted">${app.haircut ? `Current: ${esc(app.haircut.label)} (${app.haircut.year})` : 'No haircut yet this life'}</span>
       </div>
       <p class="muted" style="margin-bottom:8px">A haircut costs real money, changes your looks on your record, and someone close to you reacts to it. The portrait toggles above are free. These are not.</p>
@@ -6116,7 +6116,7 @@ function renderAppearanceStudioSubtabHtml(S) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Style &amp; Outfits</h3>
+        <h3>Clothes</h3>
         <span class="muted">${app.outfit ? `Wearing: ${esc(app.outfit.label)} (${app.outfit.year})` : 'No outfit bought yet'}</span>
       </div>
       <p class="muted" style="margin-bottom:8px"></p>
@@ -6343,8 +6343,8 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         </select>
         <select class="filter-select" data-filter="shopEra" aria-label="Era">
           <option value="all" ${eraSel === 'all' ? 'selected' : ''}>ALL YEARS</option>
-          <option value="new" ${eraSel === 'new' ? 'selected' : ''}>NEW IN ${S.year}</option>
-          <option value="ending" ${eraSel === 'ending' ? 'selected' : ''}>ENDING ${S.year}</option>
+          ${eraItems.some(i => i.yearFrom === S.year) ? `<option value="new" ${eraSel === 'new' ? 'selected' : ''}>New this year</option>` : ''}
+          ${eraItems.some(i => i.yearTo === S.year) ? `<option value="ending" ${eraSel === 'ending' ? 'selected' : ''}>Last year on sale</option>` : ''}
         </select>
       </div>
 
@@ -6378,7 +6378,6 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         return `
           <article class="shop-product" data-shop-item="${esc(it.id)}">
             <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(it.category)}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${S.year===it.yearFrom?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
-            <div class="shop-effects">+${it.hap} Mood${it.looks?` · +${it.looks} Looks`:''}</div>
             <div class="shop-primary-actions"><button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy · ${esc(formatMoney(pLocal,S.country))}</button><button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}
             <details class="shop-options"><summary>Payment options &amp; compare</summary><div class="shop-more-actions">

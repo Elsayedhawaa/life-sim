@@ -111,7 +111,7 @@ assert.ok(launch && ending && mid, 'launch / final-year / mid-life fixtures exis
   const html = renderLifestyleTabHtml(S, { lifeSub: 'shop' });
   assert.ok(html.includes('New this year'), 'launch chip renders');
   assert.ok(html.includes('Final year · clearance'), 'final-year chip renders');
-  assert.ok(html.includes(`NEW IN 2024`), 'the era filter offers the launch view');
+  assert.ok(html.includes(`>New this year</option>`), "the era filter offers the launch view");
   const newOnly = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopEra: 'new' });
   const ids = [...newOnly.matchAll(/data-shop-item="([^"]+)"/g)].map(m => m[1]);
   assert.ok(ids.length > 0, 'the new filter finds launch items');

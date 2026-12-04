@@ -33,57 +33,57 @@ export const IRIS_COLORS = [
 ];
 
 export const FACE_SHAPES = [
-  { id: 0, label: 'Balanced Oval' },
-  { id: 1, label: 'Chiseled Angular' },
-  { id: 2, label: 'Soft Heart' },
-  { id: 3, label: 'Aristocratic Long' },
-  { id: 4, label: 'Warm Full' },
-  { id: 5, label: 'Strong Square' }
+  { id: 0, label: 'Oval' },
+  { id: 1, label: 'Angular' },
+  { id: 2, label: 'Heart-shaped' },
+  { id: 3, label: 'Long' },
+  { id: 4, label: 'Round' },
+  { id: 5, label: 'Square' }
 ];
 
 export const HAIR_STYLES = [
-  { id: 0, label: 'Classic Side-Part' },
-  { id: 1, label: 'Textured Curls' },
-  { id: 2, label: 'Executive Slick-Back' },
-  { id: 3, label: 'Cropped Taper Fade' },
-  { id: 4, label: 'Flowing Shoulder Waves' },
-  { id: 5, label: 'Silk Chignon Updo' },
-  { id: 6, label: 'Editorial Bob' },
-  { id: 7, label: 'Parted Long Layers' }
+  { id: 0, label: 'Side parting' },
+  { id: 1, label: 'Curly' },
+  { id: 2, label: 'Slicked back' },
+  { id: 3, label: 'Short, faded sides' },
+  { id: 4, label: 'Wavy, to the shoulder' },
+  { id: 5, label: 'Bun' },
+  { id: 6, label: 'Bob' },
+  { id: 7, label: 'Long, layered' }
 ];
 
 export const BEARD_STYLES = [
   { id: 0, label: 'Clean-Shaven' },
-  { id: 1, label: 'Designer 5-O’Clock Stubble' },
-  { id: 2, label: 'Sculpted Short Beard' },
-  { id: 3, label: 'Royal Goatee & Mustache' },
-  { id: 4, label: 'Full Distinguished Beard' }
+  { id: 1, label: 'Stubble' },
+  { id: 2, label: 'Short beard' },
+  { id: 3, label: 'Goatee and moustache' },
+  { id: 4, label: 'Full beard' }
 ];
 
 export const EYEWEAR_STYLES = [
   { id: 0, label: 'No Eyewear' },
-  { id: 1, label: 'Tortoiseshell Intellectual' },
-  { id: 2, label: 'Titanium Geometric' },
-  { id: 3, label: 'Gold Half-Rim Browline' }
+  { id: 1, label: 'Tortoiseshell frames' },
+  { id: 2, label: 'Metal frames' },
+  { id: 3, label: 'Gold half-rim frames' }
 ];
 
 export const HEADWEAR_STYLES = [
-  { id: 'auto',    label: 'Cultural Default / Natural' },
-  { id: 'none',    label: 'Uncovered Hair' },
-  { id: 'shemagh', label: 'Saudi Red Shemagh & Agal' },
-  { id: 'ghutra',  label: 'Emirati White Ghutra & Agal' },
-  { id: 'hijab',   label: 'Draped Silk Hijab' }
+  { id: 'auto',    label: 'Usual for where you live' },
+  { id: 'none',    label: 'Bare head' },
+  { id: 'shemagh', label: 'Red shemagh and agal' },
+  { id: 'ghutra',  label: 'White ghutra and agal' },
+  { id: 'hijab',   label: 'Hijab' }
 ];
 
 export const WARDROBE_STYLES = [
-  { id: 0, label: 'Savile Row Navy Suit',        jacket: '#1D3044', shirt: '#FAF8F3', tie: '#C84B31', bg: '#EDE8DC', style: 'suit' },
-  { id: 1, label: 'Anthropic Clay Cashmere',     jacket: '#9E4733', shirt: '#FAF6EE', tie: null,      bg: '#F2EBE1', style: 'knit' },
-  { id: 2, label: 'Mediterranean Linen Blazer',  jacket: '#6B5E4C', shirt: '#FFFDF9', tie: null,      bg: '#EFECE4', style: 'open_blazer' },
-  { id: 3, label: 'Crisp Gulf Thobe / Kandura',  jacket: '#FAF9F5', shirt: '#EFECE4', tie: null,      bg: '#E8E4DA', style: 'thobe' },
-  { id: 4, label: 'Consultant Medical Coat',     jacket: '#FFFFFF', shirt: '#2A6F97', tie: null,      bg: '#E6EEF0', style: 'doctor' },
-  { id: 5, label: 'Founder Obsidian Turtleneck', jacket: '#232220', shirt: '#2E2C2A', tie: null,      bg: '#EAE6DF', style: 'turtleneck' },
-  { id: 6, label: 'Cambridge Sage Tweed',        jacket: '#2E493C', shirt: '#FAF8F2', tie: '#A97115', bg: '#E8EFEA', style: 'suit' },
-  { id: 7, label: 'Gala Midnight Couture',       jacket: '#171923', shirt: '#FFFDF9', tie: '#B68A28', bg: '#E9E7EE', style: 'gala' }
+  { id: 0, label: 'Navy suit',        jacket: '#1D3044', shirt: '#FAF8F3', tie: '#C84B31', bg: '#EDE8DC', style: 'suit' },
+  { id: 1, label: 'Brick-red knit',     jacket: '#9E4733', shirt: '#FAF6EE', tie: null,      bg: '#F2EBE1', style: 'knit' },
+  { id: 2, label: 'Linen jacket',  jacket: '#6B5E4C', shirt: '#FFFDF9', tie: null,      bg: '#EFECE4', style: 'open_blazer' },
+  { id: 3, label: 'White thobe',  jacket: '#FAF9F5', shirt: '#EFECE4', tie: null,      bg: '#E8E4DA', style: 'thobe' },
+  { id: 4, label: 'White doctor coat',     jacket: '#FFFFFF', shirt: '#2A6F97', tie: null,      bg: '#E6EEF0', style: 'doctor' },
+  { id: 5, label: 'Black polo-neck', jacket: '#232220', shirt: '#2E2C2A', tie: null,      bg: '#EAE6DF', style: 'turtleneck' },
+  { id: 6, label: 'Green tweed suit',        jacket: '#2E493C', shirt: '#FAF8F2', tie: '#A97115', bg: '#E8EFEA', style: 'suit' },
+  { id: 7, label: 'Evening dress suit',       jacket: '#171923', shirt: '#FFFDF9', tie: '#B68A28', bg: '#E9E7EE', style: 'gala' }
 ];
 
 const HIJAB_PALETTES = [
@@ -136,7 +136,7 @@ export const INK_PORTRAIT_ARCHETYPES = [
   { id: 'p_ym_creative_linen', label: 'Creative Architect in Olive Linen' },
   { id: 'p_ym_western',        label: 'Continental Tweed Gentleman' },
   { id: 'p_ym_east_asian',     label: 'East Asian Minimalist & Glasses' },
-  { id: 'p_man_shemagh',       label: 'Saudi Red Shemagh & Agal' },
+  { id: 'p_man_shemagh',       label: 'Red shemagh and agal' },
   { id: 'p_man_ghutra',        label: 'Emirati White Ghutra & Kandura' },
   { id: 'p_gulf_businessman',  label: 'Gulf Businessman, Thobe & Ghutra' },
   { id: 'p_doctor_coat',       label: 'Male Physician & Stethoscope' },
