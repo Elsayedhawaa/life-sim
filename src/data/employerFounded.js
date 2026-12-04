@@ -483,6 +483,14 @@ export function employerDisplayName(name, year) {
   }
   /* BOAC and BEA were merged into British Airways in 1974 (britishairways.com .../explore-our-past: "In 1974 British Airways was created by the merger of BOAC and BEA"), so from 1974 either predecessor reads British Airways and the three never show together. */
   if ((name === 'BOAC' || name === 'BEA') && year >= 1974) return 'British Airways';
+  /* era-c1 0044: NUS took its present name on 8 August 1980, when the University of Singapore merged with Nanyang University. The National Archives of Singapore agency history (nas.gov.sg/archivesonline/government_records/agency-details/102) gives the chain: the University of Malaya from the 1949 merger, autonomous divisions in Singapore and Kuala Lumpur in 1959, "the establishment of the University of Singapore in 1962", and the 1980 merger (the merger Act is the National University of Singapore Bill 1980, sso.agc.gov.sg). The university exists in every year the game can be played, so this is a name change, not a gate: NUS from 1980, University of Singapore 1962 to 1979, University of Malaya in 1960 and 1961. */
+  if (name === 'NUS') {
+    if (year < 1962) return 'University of Malaya';
+    if (year < 1980) return 'University of Singapore';
+    return 'NUS';
+  }
+  /* era-c1 0044: EPFL took its name in 1969, when the Ecole polytechnique de l'Universite de Lausanne (EPUL) changed its name and joined ETH Zurich as Switzerland's second federal institute of technology (actu.epfl.ch/news/highlights-from-our-50th-anniversary-year/; epfl.ch/about/overview/ says the school was "renamed Ecole Polytechnique Federale de Lausanne in 1969"). The school goes back to 1853, so again a name change and not a gate: EPFL from 1969, EPUL before it. */
+  if (name === 'EPFL' && year < 1969) return "Ecole Polytechnique de l'Universite de Lausanne (EPUL)";
   /* Mobinil became Orange on 8 Mar 2016 (english.ahram.org.eg/News/190478.aspx). */
   if (name === 'Orange Egypt' && year < 2016) return 'Mobinil';
   /* Click GSM was rebranded Vodafone Egypt in 2002 (web.vodafone.com.eg/en/about-this-report). */
