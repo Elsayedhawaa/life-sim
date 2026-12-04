@@ -352,6 +352,16 @@ export const EMPLOYER_FOUNDED = [
   ['Lawson', 1975], // real: the Japanese chain: first store Sakurazuka, Toyonaka, Osaka, opened 14 June 1975 as a Daiei subsidiary (sankei.com/article/20150612-IJVPIN2VKZNJXOD5K6YBG5EH64/); the American Lawson Milk of 1939 is a different firm, lawson.jp/en/about/history/
   ['Migros Turkey', 1954], // real: established in Istanbul in 1954, Migros Ticaret 2011 Annual Report, migroskurumsal.com/userfiles/file/yatirimci_iliskileri/migros_annual_en.pdf
   ['EgyptAir', 1932],
+  ['Rashid Hospital', 1973], // era-c1 0042: "having opened in 1973", Dubai Health Authority, dubaihealth.ae/facility/hospital/rashid-hospital
+  ['NMC Healthcare', 1975], // era-c1 0042: "NMC has been a trusted healthcare provider ... since 1975", nmc.ae
+  ['National University Hospital', 1985], // era-c1 0042: the hospital's 40th anniversary in February 2025, Ministry of Health speech, moh.gov.sg (nuh.com.sg for the institution)
+  ['Hospital Albert Einstein', 1971], // era-c1 0042: inauguration of the hospital in 1971, einstein.br timeline (the society was founded 1955, the hospital opened 1971)
+  ['Bupa Cromwell', 1981], // era-c1 0042: "Since 1981", cromwellhospital.com/about-us/cromwell-hospital/
+  ['Bupa Cromwell Hospital', 1981], // era-c1 0042: same hospital, the second pool spelling (EMPLOYER_ONE_NAME maps the two); same source
+  ['Ospedale San Raffaele', 1971], // era-c1 0042: "established in 1971", research.hsr.it
+  ['King Fahd Medical City', 2004], // era-c1 0042: "It started in 1425 H corresponding to 2004 G", kfmc.med.sa publications
+  ['Policlinico Gemelli', 1964], // era-c1 0042: "Inaugurated on July 10, 1964", policlinicogemelli.it/en/information/history-future/
+  ['Asklepios Klinik', 1985], // era-c1 0042: "1985: Company founded", asklepios.com/en/group/about-us/milestones
   ['BCG', 1963], // era-c1 0041: "Bruce Henderson founded BCG in 1963", bcg.com/about/overview/our-history and the BCG Introduction PDF, media-publications.bcg.com/pdf/BCG_Introduction_EN.pdf
   ['Bain', 1973], // era-c1 0041: "Founded in 1973 by Bill Bain", bain.com/offices/boston/
   ['Wachtell', 1965], // era-c1 0041: "Wachtell Lipton was founded on a handshake in 1965", wlrk.com/Firm/
