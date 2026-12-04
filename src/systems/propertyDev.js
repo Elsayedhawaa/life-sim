@@ -419,7 +419,9 @@ export function districtLandOffers(country = 'egy', era = 2026) {
     /* v498 — where a district holds more than one land market, the row is named by the market it is, not by the
        district: Smouha's fringe and its villa street are two different places, and calling either one "Smouha" is how a
        fringe price ends up read as the district's. */
-    const subMarket = (String(c.place || '').split(',').slice(1).join(',').trim()) || name;
+    const placeHead = String(c.place || '').split(',')[0].trim();
+    /* a place that opens with the district itself ("New Cairo / Fifth Settlement, building plots") is named by the district, like every other district row; one that opens with the city ("Alexandria, Smouha ...") is named by what follows, as before. The tail alone read "building plots", a description with no place in it. */
+    const subMarket = placeHead === name ? name : ((String(c.place || '').split(',').slice(1).join(',').trim()) || name);
     rows.push({
       id: 'd_' + rows.length, district: name, place: c.place, short: (land.otherRows && land.otherRows.length) ? subMarket : name, sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
       perPlotSqm: land.perPlotSqm, lowest: land.lowestPerPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
