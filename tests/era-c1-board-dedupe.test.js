@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /* era-c1 0001: one employer, one name, one row on the 1997 Egyptian board. Before: "Junior Analyst / Teller, NBE (National Bank of Egypt)" 618 and
    "Junior Analyst, National Bank of Egypt" 393 both listed. After: only the core finance row. */
 const store=new Map();globalThis.localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(String(k),String(v)),removeItem:k=>store.delete(k)};
