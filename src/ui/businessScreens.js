@@ -643,6 +643,22 @@ function teamHtml(S, biz, pl) {
   const wantItems = chainLast ? Math.round(Number(chainLast.wantedUnits) || Number(chainLast.unitsMonth) || 0) : 0;
   const limitWord = chainLast ? String(chainLast.limit || '') : '';
   const perHeadItems = chainLast && staff.length ? Math.round(serveItems / staff.length) : 0;
+  /* WHAT THE SHOP NEEDS, BY POST. A supermarket floor has a rota with departments; a shop has posts, and the Team screen
+     used to print only the people he holds, so firing the last person on a post left nothing on the screen saying the post
+     was empty. One row per post this trade hires, with how many he has on it, and the licensed role the trade cannot run a
+     month without marked as the one the month needs (staffingRequirement, the same function the settle refuses on). What
+     the team can serve against what the door brings is the block below this one; this block never prints a need the engine
+     does not read. */
+  const licensedRole = staffingRequirement(biz);
+  const postRoles = Array.from(new Set((roles || []).map(r => String(r)).filter(r => r && r !== 'manager')));
+  const postsHtml = postRoles.length
+    ? `${sectionHead('Posts')}
+    ${postRoles.map(r => {
+      const have = staff.filter(e => String(e.role || '') === r).length;
+      const need = licensedRole === r;
+      return row(roleLabel(r), have ? `${num(have)} on the payroll` : 'None on the payroll', need ? 'warn' : '', need ? 'the trade needs one' : '');
+    }).join('')}`
+    : '';
   const capacityHtml = serveItems > 0 ? `${sectionHead('What the rota can serve')}
     ${row('The team can serve', `${num(serveItems)} items a month`, '', `about ${num(Math.round(serveItems / TICKET.unitsPerVisit))} visits`)}
     ${wantItems > 0 ? row('The door brought buyers for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / TICKET.unitsPerVisit))} visits`) : ''}
@@ -685,6 +701,7 @@ function teamHtml(S, biz, pl) {
     ${row('Manager', money(S, payManager, country))}
     ${row('Payroll a month', money(S, wages, country), 'total')}` : ''}
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
+    ${postsHtml}
     ${capacityHtml}
     ${sectionHead('Hire', hireRows ? "today's rate for a new hire" : '')}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
