@@ -1342,7 +1342,12 @@ export const ERA_TRACK_START = {
 /* A country's own first year for a track, where the world estimate above is wrong for it. ev_technician in Egypt: 2018, the year the first public EV
    charging station opened (11 Feb 2018: Ahram Online, english.ahram.org.eg/NewsContentP/1/290785, and Masrawy of the same date); no earlier EV service post is
    sourced there. Every other country keeps the 2012 estimate in ERA_TRACK_START. */
-const ERA_TRACK_START_BY_COUNTRY = { ev_technician: { egy: 2018 } };
+/* era-c1: quant_risk in Egypt starts in 2009, an ESTIMATE, not a fact. The track's own availableFrom is 1985, which put "Junior Quantitative Risk Specialist,
+   EFG Hermes" on the 1997 board. No dated source says when an Egyptian bank or broker first had a quantitative risk function. The earliest sourced
+   driver found is the Central Bank of Egypt's strategy for implementing the Basel Accords, announced to the banks at an expanded meeting in October 2009
+   (cbe.org.eg/en/laws-regulations/regulations/basel/strategy); the Basel II regulations followed on 18 December 2012 (cbe.org.eg/en/laws-regulations/regulations/basel/basel-ii).
+   Those are rule dates, so a desk may be somewhat later and the year is kept as the first year a source points to. Every other country keeps the catalogue's 1985. */
+const ERA_TRACK_START_BY_COUNTRY = { ev_technician: { egy: 2018 }, quant_risk: { egy: 2009 } };
 const trackStartFor = (id, country) => ERA_TRACK_START_BY_COUNTRY[id]?.[country] ?? ERA_TRACK_START[id];
 /* v625 ERA PAY (design calls, mine, disclosed): the era title above changes the job's name but the listing kept pricing it as
    the modern occupation. In 1997 Cairo that put a junior statistician (1,106 EGP) above a junior software engineer (728), a
@@ -1440,6 +1445,7 @@ export function getMergedCareerTracks(year = 2026, country = null) {
   for (const et of (EXTRA_MODERN_TRACKS || [])) {
     if (map[et.id]) continue;
     if (et.availableFrom && year < et.availableFrom) continue;
+    if (country && ERA_TRACK_START_BY_COUNTRY[et.id]?.[country] && year < ERA_TRACK_START_BY_COUNTRY[et.id][country]) continue; /* era-c1: a country's own first year, same table the V1 loop reads */
     map[et.id] = {
       id: et.id,
       label: et.label,
