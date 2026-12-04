@@ -1385,7 +1385,7 @@ function renderProgressPanelHtml(S) {
         <div style="height:100%;width:${barPct}%;background:var(--brand-emerald);border-radius:4px"></div>
       </div>
       ${prog.next ? `
-        <div style="font-size:0.85rem;margin-bottom:8px"><strong>Next milestone: ${esc(prog.next.label)}</strong> (+${prog.next.xp} XP), ${esc(prog.next.desc)}</div>
+        <div style="font-size:0.85rem;margin-bottom:8px"><strong>Next milestone: ${esc(prog.next.label)}</strong> (+${prog.next.xp} XP)${milestoneDescRestatesLabel(prog.next.label, prog.next.desc) ? '' : `, ${esc(prog.next.desc)}`}</div>
       ` : `
         <div style="font-size:0.85rem;margin-bottom:8px"><strong>Every milestone earned.</strong></div>
       `}
@@ -1445,6 +1445,17 @@ function renderStakesDashboardHtml(S) {
 
 /* Adult life goals, the Legacy Score and the milestone ladder (first job, first home) are not shown to a child. Data keeps accruing underneath. */
 const ADULT_PANEL_MIN_AGE = 16;
+
+/* v223 S7 - a milestone's description is written for the earned list ("Got your first car."), so under its own label on a
+   milestone not yet reached it only said the label twice. It stays when it adds something ("Saved 1,000,000 EGP.") and goes
+   when every word of the label already appears in it (compared on the first five letters, so "Promotion" meets "Promoted"). */
+export function milestoneDescRestatesLabel(label, desc) {
+  const stems = w => String(w || '').toLowerCase().match(/[a-z]+/g) || [];
+  const d = stems(desc).map(w => w.slice(0, 5));
+  const l = stems(label);
+  if (!l.length || !d.length) return !d.length;
+  return l.every(w => d.includes(w.slice(0, 5)));
+}
 
 function renderGoalsCardHtml(S) {
   if (S.gameOver || !Array.isArray(S.goals) || S.goals.length === 0 || (S.player?.age ?? 0) < ADULT_PANEL_MIN_AGE) return '';
