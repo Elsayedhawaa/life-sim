@@ -58,6 +58,9 @@ import {
    Normalisation — old saves and Worker 1's businesses work without
    a migration step.
    ------------------------------------------------------------------ */
+/* v646 - the month-on-month move in a let property's rent that earns a journal line. DESIGN ESTIMATE: 10% is a move a landlord notices
+   on a statement; below it the market and condition drift is monthly noise. */
+export const LET_RENT_NOTE_PCT = 10;
 export function normalizeLandlordState(S, prop) {
   if (!prop || typeof prop !== 'object') return null;
   if (!prop.landlord || typeof prop.landlord !== 'object') prop.landlord = {};
@@ -391,22 +394,37 @@ export function tickLandlordMonth(S, prop) {
      income line can read a pre-condition, pre-cycle number as "the rent". */
   prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
 
-  /* A tenancy nobody in the country can pay cannot stand: the tenant leaves, and the arrears they already owe stay owed by
-     them as a personal receivable instead of vanishing with the tenancy record. */
-  if (L.tenant && !rentAffordability(S, prop).affordable) {
-    const t = L.tenant;
-    /* The deposit is set against the arrears first (endTenancy); only what it did not cover stays owed as a receivable. */
-    /* v645 - the reason is taken BEFORE the tenancy is touched and carried through the removal: the message describes the state that
-       ended it, not the state after it ended. */
-    const rentShown = rentAffordability(S, prop);
-    endTenancy(S, prop, 'the rent is more than anyone in the country can pay for this home');
-    const owed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
-    if (owed > 0) {
-      S.money.personalReceivables ??= [];
-      S.money.personalReceivables.push({ id: `receivable_${prop.id}_${S.year}_${S.month}`, personId: t.personId, principal: owed, balance: owed, country: S.country, dueAt: S.year * 12 + S.month + 1, status: 'open', repaid: 0 });
+  /* v646 - A CHANGE IN THE RENT THAT PAYS THE PLAYER IS ALWAYS TOLD. A let property's rent moved by a third in one tick on a save that
+     met a newer formula, and nothing said so. Two lines, both with the old and the new figure:
+     1. the rent moves by LET_RENT_NOTE_PCT or more from last month's (market, condition or the cycle);
+     2. the rent the tenancy was let at (kept on the deposit) differs by that much from what the current formula prices, once. */
+  if (prop.rentedOut && prop.id !== S.housing?.currentHomeId && (L.tenant || prop.tenantMode === 'short_term')) {
+    const effNative = effectiveMonthlyRentNative(S, prop);
+    const prevNative = Number(L.lastRentNative) || 0;
+    const toLocal = (n) => Math.round(convertCurrency(n, prop.country || S.country, S.country, S.year));
+    if (prevNative > 0 && Math.abs(effNative - prevNative) / prevNative >= LET_RENT_NOTE_PCT / 100) {
+      const pct = Math.round(((effNative - prevNative) / prevNative) * 100);
+      recordJournal(S, `The rent on ${prop.name} ${effNative > prevNative ? 'rose' : 'fell'} from ${formatMoney(toLocal(prevNative), S.country)} to ${formatMoney(toLocal(effNative), S.country)} a month (${pct > 0 ? '+' : ''}${pct}%).`, 'money');
     }
-    recordJournal(S, `${prop.name} is empty: the rent of ${formatMoney(rentShown.rentLocal, S.country)} a month is more than anyone in ${rentShown.countryName} can pay, because the home is priced above the local market.${owed > 0 ? ` ${t.name} still owes ${formatMoney(owed, S.country)} of it.` : ''}`, 'money');
-    return;
+    /* a tenancy let before the record kept its signing rent: the deposit is that many months' rent, so it gives the same figure */
+    const atSigning = Number(L.deposit?.rentAtSigningLocal) || (Number(L.deposit?.months) > 0 ? Math.round((Number(L.deposit?.amountLocal) || 0) / Number(L.deposit.months)) : 0);
+    if (L.tenant && atSigning > 0 && !L.rentSigningNoted) {
+      L.rentSigningNoted = true;
+      const nowLocal = toLocal(effNative);
+      if (Math.abs(nowLocal - atSigning) / atSigning >= LET_RENT_NOTE_PCT / 100) {
+        recordJournal(S, `${L.tenant.name} was let ${prop.name} at ${formatMoney(atSigning, S.country)} a month. The rent this home prices at now is ${formatMoney(nowLocal, S.country)}, and the rent you receive follows that figure from this month.`, 'money');
+      }
+    }
+    L.lastRentNative = effNative;
+  }
+
+  /* v646 - THE AFFORDABILITY CEILING GATES LETTING ONLY (findTenant). It never ends a tenancy that exists: a tenant who is paying is not
+     sent away by a test the player never sees. If a tenancy now fails it, it runs to the end of its lease and is not renewed (see the
+     lease-end block), and the player is told once, with the months left. */
+  if (L.tenant && !L.ceilingNoted && !rentAffordability(S, prop).affordable) {
+    L.ceilingNoted = true;
+    const q = rentAffordability(S, prop);
+    recordJournal(S, `The rent on ${prop.name}, ${formatMoney(q.rentLocal, S.country)} a month, is more than any new tenant in ${q.countryName} could pay. ${L.tenant.name} stays until the lease ends in ${L.lease.monthsLeft} months and it will not be renewed.`, 'money');
   }
   if (!prop.rentedOut || prop.id === S.housing?.currentHomeId || prop.tenantMode === 'short_term') return;
 
@@ -498,6 +516,17 @@ export function tickLandlordMonth(S, prop) {
 
   /* --- Lease end: the player chooses, the tenant answers. --- */
   if (L.lease.monthsLeft <= 0 && !L.lease.renewalOffered) {
+    if (!rentAffordability(S, prop).affordable) {
+      /* v646 - the lease ran out and the rent is above what a new tenant could pay: the tenancy ends here, for a reason the player has been told. */
+      const t = L.tenant; const q = rentAffordability(S, prop);
+      endTenancy(S, prop, `the lease ended and the rent of ${formatMoney(q.rentLocal, S.country)} a month is more than any new tenant in ${q.countryName} could pay`);
+      const owed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
+      if (owed > 0) {
+        S.money.personalReceivables ??= [];
+        S.money.personalReceivables.push({ id: `receivable_${prop.id}_${S.year}_${S.month}`, personId: t.personId, principal: owed, balance: owed, country: S.country, dueAt: S.year * 12 + S.month + 1, status: 'open', repaid: 0 });
+      }
+      return;
+    }
     L.lease.renewalOffered = true;
     const rentLocal = effectiveMonthlyRentLocal(S, prop);
     const raiseLocal = Math.round(rentLocal * 1.05);
