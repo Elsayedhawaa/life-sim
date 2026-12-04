@@ -6103,7 +6103,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -7682,7 +7682,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -8790,7 +8790,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -9782,7 +9782,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -10792,7 +10792,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -11756,7 +11756,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12279,7 +12279,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13096,7 +13096,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13497,7 +13497,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13898,7 +13898,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -14288,7 +14288,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -14678,7 +14678,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -15080,7 +15080,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -15471,7 +15471,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -15905,7 +15905,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 2
       },
       {
-        "name": "EV Charging Installer",
+        "name": "EV Charging Network",
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,

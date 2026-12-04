@@ -1322,7 +1322,7 @@ const ERA_TRACK_TITLES = {
      social_media_management 2007 (estimate).
      ai_ml 2010, ai_automation 2015 (estimates).
      digital_content_creator keeps the catalogue's own 2005 (its availableFrom), which w435 pins.
-     last_mile_delivery_ops 2014, ev_technician 2012, automotive_ev 2010, fintech_product 2012, ecommerce_growth 2012,
+     last_mile_delivery_ops 2014, ev_technician 2012 (estimate, every country but Egypt; see ERA_TRACK_START_BY_COUNTRY), automotive_ev 2010, fintech_product 2012, ecommerce_growth 2012,
        ecommerce_operations 1998 (estimate).
      biotech_genomics is NOT gated: the work existed in 1997 (mRNA research and genomics R&D were real Cairene laboratory
        jobs then), so the board prints its own name and the gate would delete a track the year really had.
@@ -1338,6 +1338,11 @@ const ERA_TRACK_START = {
      already called it "a young trade" before 2005; now the row is absent until then. */
   renewable_energy: 2005
 };
+/* A country's own first year for a track, where the world estimate above is wrong for it. ev_technician in Egypt: 2018, the year the first public EV
+   charging station opened (11 Feb 2018: Ahram Online, english.ahram.org.eg/NewsContentP/1/290785, and Masrawy of the same date); no earlier EV service post is
+   sourced there. Every other country keeps the 2012 estimate in ERA_TRACK_START. */
+const ERA_TRACK_START_BY_COUNTRY = { ev_technician: { egy: 2018 } };
+const trackStartFor = (id, country) => ERA_TRACK_START_BY_COUNTRY[id]?.[country] ?? ERA_TRACK_START[id];
 /* v625 ERA PAY (design calls, mine, disclosed): the era title above changes the job's name but the listing kept pricing it as
    the modern occupation. In 1997 Cairo that put a junior statistician (1,106 EGP) above a junior software engineer (728), a
    computer security operator on the same figure, and a repair technician on 983 - a technician above a graduate engineer.
@@ -1364,7 +1369,7 @@ export function eraTrackTitles(trackId, year) {
   const v = (ERA_TRACK_TITLES[trackId] || []).find(e => year < e.before);
   return v || null;
 }
-export function getMergedCareerTracks(year = 2026) {
+export function getMergedCareerTracks(year = 2026, country = null) {
   const map = {};
   /* 1. Core 10 normalized tracks */
   for (const [id, tr] of Object.entries(CAREER_TRACKS)) {
@@ -1376,7 +1381,7 @@ export function getMergedCareerTracks(year = 2026) {
     const ind = String(vt.industry || '');
     if (vt.availableFrom && year < Number(vt.availableFrom)) continue;
     if (vt.availableUntil && year > Number(vt.availableUntil)) continue;
-    if (ERA_TRACK_START[vt.id] && year < ERA_TRACK_START[vt.id]) continue;
+    if (trackStartFor(vt.id, country) && year < trackStartFor(vt.id, country)) continue;
     if (ind.startsWith('legacy_') && year > 1998) continue;
     if (ind.startsWith('emerging_') && year < 1996) continue;
     if (ind === 'emerging_ai_automation' && year < 2016) continue;
@@ -1386,7 +1391,7 @@ export function getMergedCareerTracks(year = 2026) {
     const base0 = Math.max(36000, Number(lvls[0].baseSalaryEGP || 84000));
     const isDoctorOrDentist = ['medicine', 'dentistry'].includes(vt.requiresDegree);
     const rawPayMult = Number((base0 / 90000).toFixed(2));
-    const payMult = isDoctorOrDentist ? Math.max(1.22, rawPayMult) : clamp(rawPayMult, 0.78, 2.25);
+    const payMult = isDoctorOrDentist ? Math.max(1.22, rawPayMult) : clamp(rawPayMult, 0.78, vt.id === 'aviation' ? 2.25 : 4.1);
     map[vt.id] = {
       id: vt.id,
       label: vt.label,
@@ -1404,6 +1409,26 @@ export function getMergedCareerTracks(year = 2026) {
         mult: Number(Math.max(1.0, isDoctorOrDentist && idx >= 2 ? ((lv.baseSalaryEGP || base0) / base0) * 1.18 : (lv.baseSalaryEGP || base0) / base0).toFixed(2))
       }))
     };
+  }
+  /* THE TRACKS THE OLD 2.25 CAP CLIPPED (level-0 base above 202,500; not doctors, not aviation, which keeps its own shape and the 2.25 cap).
+     Level 0 now reads its own base: P0 = payMult = base0 / 90,000. A top rung may not end higher than it did before that change, because the sourced
+     Egyptian software and data bands (cvpromaker.com July 2026, paylab.com/eg) already sit below those tops: Ptop = 2.25 x (top base / base0), the old
+     value. Between the two, with P = payMult x rung mult, each rung reads P_i = P0^(1-t) x Ptop^t, where t = ln(base_i / base0) / ln(top base / base0).
+     So the rung sits on the geometric path from entry to top by its own base: strictly increasing within a track, no random term, and two tracks tie at a
+     rung only if their bases tie. The rung mult is P_i / payMult. */
+  for (const vt of (V1_CAREER_TRACKS || [])) {
+    const tr = map[vt.id];
+    if (!tr || vt.id === 'aviation' || !vt.levels?.length || ['medicine', 'dentistry'].includes(vt.requiresDegree)) continue;
+    const x0 = Math.max(36000, Number(vt.levels[0].baseSalaryEGP || 84000));
+    if (x0 / 90000 <= 2.25) continue;
+    const n = vt.levels.length, xt = Number(vt.levels[n - 1].baseSalaryEGP);
+    if (n < 2 || !(xt > x0)) continue;
+    const P0 = tr.payMult, Ptop = 2.25 * (xt / x0);
+    tr.rungs = tr.rungs.map((r, i) => {
+      if (i === 0) return r;
+      const t = Math.log(Number(vt.levels[i].baseSalaryEGP) / x0) / Math.log(xt / x0);
+      return { ...r, mult: Number((Math.pow(P0, 1 - t) * Math.pow(Ptop, t) / P0).toFixed(3)) };
+    });
   }
   /* 3. All 31 Extra Web-Researched Modern Tracks */
   for (const et of (EXTRA_MODERN_TRACKS || [])) {
@@ -1434,8 +1459,8 @@ export function getMergedCareerTracks(year = 2026) {
   }
   /* v670 - THE GATE APPLIES TO THE WHOLE BOARD, not only to the deep tracks: a core or extra track that arrives later is
      absent before its year, so no screen can print a 1997 5G engineer or a 1997 BPO agent. */
-  for (const [id, startYear] of Object.entries(ERA_TRACK_START)) {
-    if (year < Number(startYear)) delete map[id];
+  for (const id of Object.keys(ERA_TRACK_START)) {
+    if (year < Number(trackStartFor(id, country))) delete map[id];
   }
   return map;
 }
@@ -1775,7 +1800,7 @@ export function internMonthlyPayToLocal(country, year, usdMonthly) {
 export function listAvailableJobs(S) {
   const cObj = getCountry(S.country);
   const degrees = S.education.degrees;
-  const merged = getMergedCareerTracks(S.year);
+  const merged = getMergedCareerTracks(S.year, S.country);
   const jobs = [];
 
   for (const [trackId, track] of Object.entries(merged)) {
@@ -1822,7 +1847,8 @@ export function listAvailableJobs(S) {
   const employerOf = new Map(jobs.map(j => [j.track, j.employer]));
   return jobs.filter(j => {
     const core = MARKET_ALIAS[j.track];
-    if (!core || employerOf.get(core) !== j.employer) return true;
+    /* one trade entered twice (Pilot / Aviation and Commercial Airline Pilot): the twin is hidden whoever the employer is. Other twins (tech and software) differ in pay, so they still need the same employer. */
+    if (!core || (employerOf.get(core) !== j.employer && !(j.track === 'aviation_pilot' && employerOf.has(core)))) return true;
     return (S.career?.trackExperience?.[j.track] || 0) > 0;
   });
 }

@@ -1,0 +1,28 @@
+# What the Egyptian car catalogue cannot do
+
+Written with the Egyptian year lists (patch egypt-year-lists-v4). Each line is a limit the data has today, not a promise to fix it.
+
+## Coverage
+- 1990 to 1995 and 2002 have no Egyptian new-car price list. The showroom says so and prices nothing. No price is made up to fill a gap.
+- 1996 to 2002 hold 0 to 8 cars a year. 2003 to 2006 hold 12, 15, 17 and 13.
+- Every used-lot price before 2003 is a converted-dollar figure from the catalogue, not an Egyptian price.
+
+## Specs
+- A listed car takes the catalogue's blanket specs for the model, so a Corolla reads 140 hp in 2012. Specs by era are a separate task.
+- Sunny N16, Golf Mk4 and Passat B5 carry a template 165 hp and safety 5.
+- Safety, happiness, prestige, depreciation and fuel code on the 14 period rows (car_1111 to car_1124) are copied from a neighbour row, not sourced. The names are in EGY_PERIOD_COPIED_FIELDS and EGY_UNSOURCED_PERIOD_SPECS in src/data/egyCarListByYear.js.
+
+## Prices and sources
+- El Balad (the 2005 list) wins where it names a car. A forum list and the Daily News Egypt list of 2 Feb 2007 disagree with it on some 2005 and 2006 cars. That disagreement is unresolved and written on the row's source string.
+- Prices are the lowest trim, or the low end of a range, as the press list prints them. A press list is not a dealer sheet.
+- A pre-float July 2016 list prices 2016.
+- The February 2024 Sayarat El Youm page may have been updated after its date.
+- Spectra, Echo, Tucson, Rio and Ibiza were dropped for lack of a spec or price source.
+
+## Honda City 2005 (car_1124: 1.5-litre manual, 91,500 EGP)
+- Price: one source only, the shonline forum price list (shonline.ahlamontada.com/t1612-topic). No second source for a 2005 new City price was found.
+- Engine power is not settled. The game's row says 88 hp (carspecsguru.com/honda/city/1166/1793, a website that collects specs from other places). Another site, hatgebk.com/en/catalog/honda/city/2006, says 109 hp for the same car (the 2002 to 2008 City with the 1.5-litre i-DSI engine). Honda's own 2002 launch release (global.honda/en/newsroom/worldnews/2002/4021112.html) names the engine but gives no hp. Both numbers stay as they are until a maker's sheet settles it.
+
+## Not audited
+- 29 rows in KEPT_UNAUDITED.
+- Owned cars that read usedBookFraction.
