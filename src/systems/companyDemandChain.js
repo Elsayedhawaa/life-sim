@@ -32,6 +32,15 @@ export const DAYS_PER_MONTH = 30.4;
    minutes an item is about twenty items an hour at a counter - take the order, make it, hand it over - and it is an
    assumption with nothing measured behind it. */
 export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 3, itemsPerHourOne: 20, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one item sold costs 3 minutes of staff time (about twenty items an hour at a counter: take the order, make it, hand it over).' };
+/* v594 - ONE PER-PERSON NUMBER, ONE PLACE. What one person on the floor hands over in a month is the shop's paid minutes
+   in a month over the minutes one item takes, and that is the whole of it: 10,380 minutes a month over 3 minutes an item
+   is 3,460 items. The catalogue month's service cap, the rota the door asks for and the hire row all read this function,
+   so one screen cannot print two different figures for what a person serves. The cap used to count 160 paid hours a month
+   while this one counted 173, which is how the same shop came to read 3,200 a head on the cap and 3,460 on the rota: a
+   month is 4.345 weeks of 40 hours, not four weeks, and wages are charged for the month. */
+export function itemsPerPerson(minutesPerItem = SERVICE.minutesPerPoint) {
+  return Math.max(1, SERVICE.minutesPerMonth / Math.max(0.01, Number(minutesPerItem) || SERVICE.minutesPerPoint));
+}
 
 /* Who walks past. District population from the CAPMAS census, grown to the year. */
 /* v554 — A SHOPFRONT WITH NO NAMED DISTRICT TRADES AS AN AVERAGE LOCATION IN ITS OWN CITY. It used to fall back to the
@@ -127,7 +136,7 @@ export function catchmentVisitsDay(pop, { mainStreet = true } = {}) {
   return perUnit * (mainStreet ? CATCHMENT.mainStreetLift.value : 1);
 }
 
-export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1 } = {}) {
+export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1, minutesPerItem = SERVICE.minutesPerPoint } = {}) {
   const who = chainPopulation(S, b);
   /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
      that district's census, and with no district yet it trades on the neighbourhood fallback at the full passing trade of
@@ -165,7 +174,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      the same 12 minutes an item the service cap already uses (order, make, carry, clean), and the rota is the month's items
      divided by it. A shop serving three hundred people a day does not run on three people, and this is the figure that says
      so: customers a day, times items a visit, times the days in the month, divided by what one pair of hands can do. */
-  const itemsPerPersonMonth = Math.max(1, SERVICE.minutesPerMonth / SERVICE.minutesPerPoint);
+  const itemsPerPersonMonth = itemsPerPerson(minutesPerItem);
   /* the rota the door asks for, not the rota the current staff can carry: what it would take to serve what comes in */
   const rotaNeeded = Math.max(0, Math.ceil(wantedMonth / itemsPerPersonMonth));
   return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, rotaNeeded, itemsPerPersonMonth: Math.round(itemsPerPersonMonth), priceFit, qualityFit, stockFit,

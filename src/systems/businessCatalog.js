@@ -25,13 +25,17 @@ const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_C
 import { formatMoney } from '../data/countries.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
-import { demandChain, chainLimit, SERVICE } from './companyDemandChain.js';
+import { demandChain, chainLimit, SERVICE, itemsPerPerson } from './companyDemandChain.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
-const STAFF_HOURS_PER_MONTH = 160;
+/* v594 - ONE HOURS FIGURE FOR THE WHOLE SHOP. This was 160 hours, four weeks of a month that is 4.345 weeks long, so the
+   cap and the rota counted different hours and printed different per-person figures for the same shop: 3,200 a head on
+   the cap against 3,460 on the rota. The cap now reads the chain's own paid month, so cap, rota and hire row are one
+   arithmetic: heads x minutesPerMonth / minutes an item. */
+const STAFF_MINUTES_PER_MONTH = SERVICE.minutesPerMonth;
 const WEEKS_PER_MONTH = 4.345;
 
 export function hasCatalog(typeId) { return !!getVentureCatalog(typeId); }
@@ -314,7 +318,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
        so the hire screen offered a role that could not serve a single item. Every frontage shop's floor staff count
        toward whichever role the catalogue says does the work. */
     const onFloor = w => { const r = String(w.role || '').toLowerCase(); return r === role || (frontage && (r === 'waiter' || r === 'server')); };
-    const have = staff.filter(onFloor).length * STAFF_HOURS_PER_MONTH * 60 + ownerMinutes;
+    const have = staff.filter(onFloor).length * STAFF_MINUTES_PER_MONTH + ownerMinutes;
     const can = have / Math.max(.01, roleLoad);
     if (can < 1) shortages.push({ role, neededHours: Math.round(roleLoad), availableHours: Math.round(have / 60),
       line: `Nothing is served without a ${roleLabel(role)}: the staff have no hours for it. Hire one on the Team tab.` });
@@ -335,7 +339,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const reach = 0.3 + 0.7 * demandIndex;
   const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
   const chain = frontage
-    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
+    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
 
     /* v560 - A STUDIO WITH NO FRONTAGE IS STILL LIMITED BY ITS PEOPLE. This branch set the month to the whole audience and
        carried the service cap beside it, so a studio sold more than its staff could hand over - the same displayed-but-not-
@@ -347,7 +351,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      away at the counter - the queue is a figure on the card, never a silent cap - and one more pair of hands is what
      shortens it. PEAK_SHARE is an assumption, stated here and nowhere on a player's screen. */
   const PEAK_SHARE = 0.20;
-  const staffOnService = bindHours / (STAFF_HOURS_PER_MONTH * 60);
+  const staffOnService = bindHours / STAFF_MINUTES_PER_MONTH;
   const minutesPerVisit = Math.max(0.01, bindLoad * (Number(chain.ticket) || 1));
   const teamVisitsHour = staffOnService * 60 / minutesPerVisit;
   const rushUnits = teamVisitsHour / PEAK_SHARE * (Number(chain.ticket) || 1) * 30.4;
@@ -381,6 +385,12 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const lostUnits = settled.rows.reduce((a, r) => a + (r.lost || 0), 0);
   const limit = shortages.length ? 'staff' : (lostUnits > 0 ? (settled.rows.some(r => r.bound === 'staff') ? 'service' : 'stock') : 'people');
   const settledLimit = chainLimit({ staffFactor: 1, rows: settled.rows });
+  /* v594 - WHEN THE RUSH IS WHAT STOPS THE MONTH, THE LIMIT IS THE TEAM. The settle was handed the door's items already
+     trimmed to what the busiest hour can turn, so it lost nothing and called the limit the door - while the hire row, on
+     the same screen, priced a hire against the rush and said one more person adds 2,520 items. The two rows contradicted
+     each other on his coffee shop. The rush is the limit when the rush trimmed the door, and the shelf keeps precedence
+     because stock is the thing he can fix today. */
+  const limitWord = shortages.length ? 'staff' : (settledLimit === 'stock' ? 'stock' : (rushCapped ? 'service' : settledLimit));
   /* v558 - WHAT THE STAFF COULD ACTUALLY MAKE. The rota's role average says 6,302 items, but the mix decides: seven
      espressos an hour and one cake are not the same minutes. When the month is bound by what the staff can make, the
      card says the number they really made and how many the door would have bought, instead of a capacity figure the
@@ -395,7 +405,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   return { shelfAfter, shelfRate: hasShelf ? shelfSpoilageRate(biz.typeId) : 0,
     revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), spoilage: hasShelf ? Math.round(spoilageExact) : null, cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
     items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
-    chain: { ...chain, wantedUnits, unitsMonth: soldUnits, serviceUnits: servedUnits, lostUnits: Math.round(lostUnits), limit: settledLimit, frontage,
+    chain: { ...chain, wantedUnits, unitsMonth: soldUnits, serviceUnits: servedUnits, lostUnits: Math.round(lostUnits), limit: limitWord, frontage,
       itemsPerHour: load > 0 ? Math.round(60 / load) : null, mixMinutes: Math.round(load * 100) / 100,
       peakVisits: Math.round((Number(chain.visitsDay) || 0) * PEAK_SHARE), peakServed: Math.round(teamVisitsHour),
       staffOnService: Math.round(staffOnService * 100) / 100, rushUnits: Math.round(rushUnits), doorUnits,
@@ -423,9 +433,17 @@ export function hireFigures(biz, role, wage) {
   const units = Number(ch.unitsMonth) || 0;
   const contribution = units > 0 ? (Number(pl.revenue) - Number(pl.goods)) / units : 0;
   const floorRole = FLOOR_ROLES.includes(String(role || '').toLowerCase());
-  const adds = floorRole ? Math.max(0, Math.round(Math.min(ch.doorUnits, ch.rushUnits / ch.staffOnService * (ch.staffOnService + 1)) - Math.min(ch.doorUnits, ch.rushUnits))) : 0;
+  /* v594 - WHAT ONE PERSON SERVES IS THE CAP'S OWN FIGURE, NOT A SECOND ONE WORKED OUT HERE. serves is the same number the
+     rota divides the door by and the cap multiplies the heads by: the paid minutes in a month over the minutes an item
+     takes. adds is how much of it this shop can actually sell, so the row never promises a hire the door will not use. */
+  const serves = Math.max(0, Math.round(Number(ch.itemsPerPersonMonth) || itemsPerPerson()));
+  const rushAdd = floorRole ? Math.max(0, Math.round(Math.min(ch.doorUnits, ch.rushUnits / ch.staffOnService * (ch.staffOnService + 1)) - Math.min(ch.doorUnits, ch.rushUnits))) : 0;
+  /* v594 - A HIRE CANNOT SELL WHAT IS NOT ON THE SHELF. When the settled month was stopped by the shelf, one more person
+     adds nothing until stock is ordered, and the row says so instead of pricing a hire against trade the shop cannot
+     supply. The block above it already names the shelf as the limit. */
+  const adds = String(ch.limit || '') === 'stock' ? 0 : Math.min(serves, rushAdd);
   const payItems = contribution > 0 && Number(wage) > 0 ? Math.ceil(Number(wage) / contribution) : null;
-  return { adds, contribution: Math.round(contribution * 100) / 100, payItems, month: Math.round(adds * contribution - (Number(wage) || 0)), floorRole };
+  return { serves, adds, contribution: Math.round(contribution * 100) / 100, payItems, month: Math.round(adds * contribution - (Number(wage) || 0)), floorRole };
 }
 
 /* ---------------------------------------------------------------- *
