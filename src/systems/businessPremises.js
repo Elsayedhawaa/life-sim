@@ -764,8 +764,16 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
      between units, where a street of customers is really left behind. */
   const wasHomed = !biz.premises || String(biz.premises.kind || 'home') === 'home';
   const nextMoveIdx = wasHomed ? null : S.year * 12 + S.month + 1;
-  if (unit.kind === 'rented') {
-    walletMove(S, -rentCharge, `First month's rent, ${unit.label} for ${biz.name}`, 'business');
+  /* v624 - THE RENT IS TAKEN ONCE, IN THE MONTH IT BELONGS TO. This charged a month of rent at signing and the month's own
+     P&L charged the same month again, so every player who signed a rented unit paid it twice - and on a business whose
+     books are in another currency the signing charge went through a converter, which is how a 20,655 EGP branch rent
+     appeared as 370 USD next to the same rent charged again in the month. The month's P&L is the one owner.
+     THE ONE GAP THIS OPENS, CLOSED HERE: if the signing month's books have already settled, that month will never charge
+     the new rent, and the player would get the rest of the month for nothing. So the charge stays for exactly that case -
+     the month already settled - and nowhere else. */
+  const monthSettled = !!biz.lastPL && Number(biz.lastPL.year) === S.year && Number(biz.lastPL.month) === S.month;
+  if (unit.kind === 'rented' && monthSettled) {
+    walletMove(S, -rentCharge, `First month's rent, ${unit.label} for ${biz.name} (this month's books had already settled)`, 'business');
   }
   /* v572 - the district he picked on the confirm panel is part of the move, not a second decision afterwards */
   const keepDistrict = unit.district || opts.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
