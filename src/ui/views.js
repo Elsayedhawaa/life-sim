@@ -4917,6 +4917,15 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
    recordLedgerEntry shape: year, month, age, label, category, account,
    delta, balanceAfter), so any pound in the balance traces back to the
    line that moved it. */
+/* P4 - THE FLAG IS NOT A MISSED PAYMENT. inCollections means "balance frozen, no interest, paid by instalment": a business-exit shortfall is
+   created in that state with missedMonths 0 and is paid on time to zero, and a defaulted loan goes back to missedMonths 0 on its first
+   payment. The card said "overdue" for all of them. It says overdue only while a payment is actually missed. */
+export function loanCollectionsWord(l) {
+  if (Number(l.missedMonths) > 0) return 'overdue, no new interest';
+  if (l.purpose === 'business_exit') return 'unpaid bills from the closed shop, paid by instalment, no interest';
+  return 'in collections, being paid, no new interest';
+}
+
 function ledgerGroupOf(e) {
   const c = String(e.category || 'general');
   if (c === 'tenant_deposit') return 'deposit'; /* P4 - a held tenant deposit is its own group, not spending on the home */
@@ -5635,7 +5644,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
           <span class="muted">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}</span>
         </div>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
-          <div class="muted" style="margin-bottom:6px">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'deferred while enrolled, no interest':l.inCollections ? 'overdue, no new interest' : `${l.remainingMonths}m left`})</div>
+          <div class="muted" style="margin-bottom:6px">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'deferred while enrolled, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths}m left`})</div>
         `).join('')}
         ${[3, 8, 18].map((mult, idx) => {
           const amt = eraLocalCost(cObj.monthlyBasket2026.rentStandard * mult, S.country, S.year);
