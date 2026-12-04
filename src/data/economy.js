@@ -1295,7 +1295,9 @@ export function computeEgyptWageTax1994(gross, year, isCitizenOrPR, household) {
 export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_YEAR, isCitizenOrPR = true, household = null, options = null) {
   const gross = Math.max(0, Number(monthlyGross) || 0);
   if (gross <= 0) return { gross: 0, incomeTax: 0, socialSecurity: 0, net: 0, effectiveRate: 0, taxBands: [], socialPct: 0, taxFree: isNoPersonalIncomeTaxCountry(countryId), taxBase: 0, exemptMonthly: 0 };
-  if (countryId === 'egy' && year >= 2020) return computeEgyptPayroll(gross, year, isCitizenOrPR);
+  /* v657: 2020 is a WAGE year on Law 26/2020 (v655), but a business profit tax for 2020 stays on the path it had before v655, as 2019
+     does (v651). 2021 onward is unchanged: it has always read computeEgyptPayroll, profit tax included. */
+  if (countryId === 'egy' && (year >= 2021 || (year === 2020 && !(options && options.profitTax)))) return computeEgyptPayroll(gross, year, isCitizenOrPR);
   /* v651: the 1994-2004 schedule is a WAGE schedule (family relief, duty on pay). Business profit tax is deliberately outside it:
      computeBusinessTax (businessEngine.js) passes { profitTax: true } and keeps the path it had before v650. */
   if (countryId === 'egy' && egyptWageSchedule1994Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax1994(gross, year, isCitizenOrPR, household || {});
