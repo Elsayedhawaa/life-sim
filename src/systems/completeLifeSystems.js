@@ -29,6 +29,7 @@ import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
 import { sendToPrison } from './jail.js';
+import { holdsDegree } from './qualifications.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
@@ -1388,7 +1389,7 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
   const lic = PROFESSIONAL_LICENSES.find(l => l.id === examId);
   if (!lic) return { ok: false, msg: 'Board not found.' };
   if (S.credentials.licenses.includes(lic.id)) return { ok: false, msg: 'Already licensed!' };
-  if (lic.reqDegree && !S.education.degrees.includes(lic.reqDegree)) {
+  if (lic.reqDegree && !holdsDegree(S, lic.reqDegree)) { /* v223: the same qualification match the Education tab uses to offer the button */
     return { ok: false, msg: `Requires a completed ${degreeLabel(lic.reqDegree)} degree.` };
   }
   if (lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')))) {
