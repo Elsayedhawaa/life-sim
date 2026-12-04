@@ -28,7 +28,9 @@ ce.hireIntoJob(N, { id: 'j2', employer: 'Acme', title: 'Consultant', track: 'bus
 assert.equal(N.journal.filter(j => /came out of retirement/.test(j.text)).length, 0, 'a man who was not retired is told nothing');
 const text = (S) => views.renderWorkTabHtml(S, { workSub: 'jobs' }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const R = text(mk());
-assert.equal((R.match(/Taking a post ends your pension\./g) || []).length, 1, 'the retired board says what a post costs, once');
+/* The sentence the card printed ("Taking a post ends your pension.") was replaced in 0167 by the one below. The fault was the card's, not this
+   test's intent: after 0031 the card said the pension itself is paid, which is false for a man who takes a post. */
+assert.equal((R.match(/If you take a post, your pension stops while you work\./g) || []).length, 1, 'the retired board says what a post costs, once');
 /* The Retired card directly above already prints the pension figure; the line does not print it a second time. */
 assert.equal((R.match(/5,000 EGP\/mo/g) || []).length, 1, 'the pension figure is printed once on the tab');
 assert.ok(!/Closed to you/.test(R), 'the board is not closed: the rules do not close it');
