@@ -378,6 +378,10 @@ export const EMPLOYER_FOUNDED = [
   ['FairPrice', 1973], // era-c1 0046: "Founded by the labour movement in 1973", fairprice.com.sg/our-retail-formats/
   ['Sheng Siong', 1985], // era-c1 0046: "Sheng Siong Supermarket ... was founded in 1985 by the Lim brothers", corporate.shengsiong.com.sg/about/
   ['PepsiCo', 1965], // era-c1 0046: "In 1965, when the ..." (the merger of Pepsi-Cola and Frito-Lay that created PepsiCo, and PepsiCo's 50th year in 2015), pepsico.com 2014 annual report (the Pepsi drink itself is 1890s, the company PepsiCo is 1965)
+  ['ExxonMobil', 1999], // era-c1 0047: "On November 30, 1999, Exxon and Mobil join to form Exxon Mobil Corporation", corporate.exxonmobil.com/who-we-are/our-global-organization/our-history (Exxon and Mobil each predate 1960; the employer name ExxonMobil starts in 1999)
+  ['SABIC', 1976], // era-c1 0047: the Saudi Exchange listed-securities profile, "Year company founded: 1976", 200listedsecurities.saudiexchange.sa/Resources/200ListedSecurities/materials/saudi_basic_industries_corporation.html (a regulator filing)
+  ['ADNOC', 1971], // era-c1 0047: "A remarkable journey since its establishment in 1971", the UAE Ministry of Economy and Tourism page on ADNOC, moet.gov.ae/en/-/abu-dhabi-national-oil-company-adnoc-1
+  ['Maaden', 1997], // era-c1 0047: "Since 1997, Maaden has been realizing its vision to unlock Saudi Arabia's mineral wealth", maaden.com/discover-us/our-story (formed by Royal Decree m/17 of 14/11/1417 in its 2023 sustainability report)
   ['BCG', 1963], // era-c1 0041: "Bruce Henderson founded BCG in 1963", bcg.com/about/overview/our-history and the BCG Introduction PDF, media-publications.bcg.com/pdf/BCG_Introduction_EN.pdf
   ['Bain', 1973], // era-c1 0041: "Founded in 1973 by Bill Bain", bain.com/offices/boston/
   ['Wachtell', 1965], // era-c1 0041: "Wachtell Lipton was founded on a handshake in 1965", wlrk.com/Firm/
