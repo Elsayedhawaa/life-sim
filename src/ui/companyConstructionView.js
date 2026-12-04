@@ -740,6 +740,8 @@ function smallerFit(district, kindId, held, country, era) {
 function statementCard(S, biz) {
   const st = companyStatement(S, biz);
   if (!st) return `<div class="card" id="cc-statement"><h3>Last month, line by line</h3><p class="muted">No month has closed yet. The first statement appears after the next month turns.</p></div>`;
+  /* what the company still owes (the treasury's standing arrears, the figure the Cash row and a payment in act on), not the last month's shortfall */
+  const standingArrears = Math.max(0, Math.round(Number(biz.construction?.treasury?.arrears) || 0));
   const line = (label, value, strong) => `<tr><td>${strong ? `<strong>${esc(label)}</strong>` : esc(label)}</td><td style="text-align:right" class="figs">${strong ? `<strong>${esc(value)}</strong>` : esc(value)}</td></tr>`;
   return `<div class="card" id="cc-statement">
     <h3>Last month, line by line</h3>
@@ -757,7 +759,7 @@ function statementCard(S, biz) {
       ${st.left > 0 ? line(st.leftLabel, `−${money(S, biz, st.left)}`) : st.left < 0 ? line(st.leftLabel, `+${money(S, biz, -st.left)}`) : ''}
       ${line('The account closed at', money(S, biz, st.closesAt), true)}
     </table>
-    ${st.arrears ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, st.arrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}
+    ${standingArrears > 0 ? `<p class="text-bad">Unpaid: ${esc(money(S, biz, standingArrears))} of wages and bills the account could not cover. The team has felt it.</p>` : ''}
   </div>`;
 }
 

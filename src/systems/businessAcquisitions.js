@@ -47,7 +47,8 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import {
   businessValuation, normalizeBusiness, migrateBusinesses, syncBusinessMirror,
-  listAllBusinessVentures, findVentureRow, ventureLocalPricing, ventureRepriced
+  listAllBusinessVentures, findVentureRow, ventureLocalPricing, ventureRepriced,
+  BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, BUSINESS_PART_TIME_REV_MULT
 } from './businessEngine.js';
 import { seedStartingStaff } from './businessStaff.js';
 import {houseBusiness, listCommercialPremises } from './businessPremises.js';
@@ -499,8 +500,10 @@ export function buyBusiness(S, listingId, opts = {}) {
   const hoursNote = manager
     ? `${manager.name || 'Your manager'} runs it, it does not take your hours (manager salary applies, §2).`
     : mode === 'full_time'
-      ? 'You run it yourself full-time, about 40 hours a week.'
-      : 'You run it yourself part-time, 18 hours a week (revenue ×0.6).';
+      ? `You run it yourself full-time, ${BUSINESS_FULL_TIME_HOURS} hours a week.`
+      /* v223 - the same words and the same constants as the launch card's part-time row (businessScreens.js): the hours, the
+         share of full-time takings, and the share of the full-time wage bill, so a bought shop and a launched one say one thing. */
+      : `You run it yourself part-time, ${BUSINESS_PART_TIME_HOURS} hours a week: takings ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)}% of full-time, wages ${Math.round(BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS * 100)}% of the full-time bill.`;
   recordJournal(S, `You bought ${listing.name} (${listing.typeLabel} in ${listing.city}) from ${listing.sellerName} for ${formatMoney(price, S.country)}${diligent && debtSettled > 0 ? `, the ask was ${formatMoney(listing.ask, S.country)}, cut by the ${formatMoney(debtSettled, S.country)} hidden debt diligence found` : ''}. It comes with ${staff.length} employee${staff.length === 1 ? '' : 's'} and its premises. ${hoursNote}${blindWarning ? ` ${blindWarning}` : ''}${!diligent && (h.debt || 0) > 0 ? ` The hidden debt of ${formatMoney(h.debt, S.country)} is now on the business.` : ''}`, 'milestone');
   return {
     ok: true,

@@ -66,7 +66,7 @@ export function storyLines(S) {
   if (lines.length < 3 && (S.money?.savings || 0) > 0 && S.money.bankName) {
     const rate = playerSavingsRate(S);
     lines.push({
-      text: `${S.money.bankName} is paying ${(rate * 100).toFixed(1)}% on your ${formatMoney(S.money.savings, S.country)} of savings.`,
+      text: `${S.money.bankName} is paying ${(rate * 100).toFixed(2)}% on your ${formatMoney(S.money.savings, S.country)} of savings.`,
       tab: 'finance',
     });
   }

@@ -5495,7 +5495,7 @@ function renderBanksSubtabHtml(S, cObj) {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         ${banksHere.slice(0, 6).map(b => `
-          <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.shortName || b.name)} · ${(bankEffectiveSavingsRate(S, b) * 100).toFixed(1)}%</button>
+          <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.shortName || b.name)} · ${(bankEffectiveSavingsRate(S, b) * 100).toFixed(2)}%</button>
         `).join('')}
       </div>
 ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate and loan rows were plain item-rows; they are
@@ -5505,7 +5505,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
     ${examCardHtml({
       title: 'Savings Account',
       facts: `at ${esc(S.money.bankName || 'your bank')} · auto-protects against overdrafts`,
-      figs: [['APY', `${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(1)}%`], ['BALANCE', esc(formatMoney(S.money.savings, S.country))]],
+      figs: [['APY', `${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}%`], ['BALANCE', esc(formatMoney(S.money.savings, S.country))]],
       chip: S.money.savings > 0 ? ['#2F6B4F', 'EARNING'] : ['#8A857A', 'EMPTY'],
       note: `<details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rates are estimates anchored to each country's inflation era; the per-bank spread is approximate, not quoted from real banks.</p></details>
       ${(() => {

@@ -69,8 +69,13 @@ function checkSlip(label, S) {
   /* Subtotals are not added again: "Total income" and each block's own total
      row are the sum of lines already printed above or under them. */
   const subtotals = ['Total income', ...blocks.map(b => b.key)];
-  const allRows = rs.reduce((n, r) => n + (subtotals.some(k => r.label.startsWith(k)) ? 0 : (r.value || 0)), 0);
+  /* Only the rows ABOVE the net total belong to the statement. Rows printed under it (the school-fee memo, paid from the family's
+     savings and never part of the net) are a separate block, so they are not added into it. */
+  const above = rows(html.slice(0, totalAt));
+  const allRows = above.reduce((n, r) => n + (subtotals.some(k => r.label.startsWith(k)) ? 0 : (r.value || 0)), 0);
   assert.equal(Math.round(allRows), Math.round(netPrinted), `${label}: the printed rows add to ${allRows}, the printed net says ${netPrinted}`);
+  const memo = rows(html.slice(totalAt)).filter(r => /paid from your family/.test(r.label));
+  assert.ok(memo.every(r => r.value > 0), `${label}: a memo row under the net carries its own figure`);
   return counted;
 }
 

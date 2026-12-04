@@ -682,30 +682,34 @@ function npcMove(S, person) {
     const income = Number(person.career.monthlyIncomeLocal) || 0;
     const monthsCover = income > 0 ? (Number(person.career.savingsLocal) || 0) / income : 0;
     const sponsored = income > 0 && person.traits.ambition > 75;
-    if (!spouseAbroad && monthsCover < 6 && !sponsored) return;
+    if (!spouseAbroad && monthsCover < 6 && !sponsored) return false;
     const dests = COUNTRY_IDS.filter(id => id !== fromCountry && !(id === 'uae' && S.year < 1971));
     const dest = npcPick(S, dests);
-    if (!dest) return;
+    if (!dest) return false;
     const dCountry = getCountry(dest);
     const reason = spouseAbroad ? 'to join their spouse' : npcPick(S, ['a job offer', 'lower living costs', 'a fresh start', 'a company transfer']);
     npcRelocateMoney(S, person, fromCountry, dest);
     person.residenceCountry = dest;
     person.city = npcPick(S, dCountry.cities) || dCountry.cities[0];
     recordJournal(S, spouseAbroad ? `Your ${kin} ${person.firstName} moved to ${dCountry.name} to join ${person.gender === 'f' ? 'her' : 'his'} spouse after a work visa came through.` : `Your ${kin} ${person.firstName} moved to ${dCountry.name} after a work visa came through. The reason was ${reason}.`, 'relationship');
+    return true;
   } else {
     const cities = getCountry(fromCountry).cities.filter(c => c !== fromCity);
-    if (!cities.length) return;
+    if (!cities.length) return false;
     const toCity = npcPick(S, cities);
     const reason = npcPick(S, ['to find a bigger place', 'to be closer to family', 'to shorten the commute', 'for a fresh start']);
     person.city = toCity;
     recordJournal(S, `Your ${kin} ${person.firstName} moved to another city in ${getCountry(fromCountry).name}, ${reason}.`, 'relationship'); /* the journal keeps places at country level, so naming the two cities read "from Egypt to Egypt" */
+    return true;
   }
+  return false;
 }
 
+/* true when the person actually moved (a poor emigrant who stays put is not a move), so the yearly pass can give a person one move a year. */
 function npcMaybeMove(S, person) {
-  if (person.age < 18 || person.age > 65) return;
-  if (!npcChance(S, 0.008+personMind(S,person).adventure/10000)) return;
-  npcMove(S, person);
+  if (person.age < 18 || person.age > 65) return false;
+  if (!npcChance(S, 0.008+personMind(S,person).adventure/10000)) return false;
+  return npcMove(S, person) === true;
 }
 
 function npcLeaveHome(S, person) {
@@ -958,8 +962,10 @@ export function tickNpcAutonomyYearly(S) {
         npcBondDriftAndDivorce(S, person);
         npcMaybeMarry(S, person);
         npcMaybeBirth(S, person);
-        npcMaybeMove(S, person);
-        npcMaybeLeaveHome(S, person);
+        /* ONE MOVE PER PERSON PER YEAR: a move that happened comes first and the leave-home roll is skipped for that person this year,
+           so the journal never says they left home for a city and then moved to another in the same pass. Neither percentage changes. */
+        const movedThisYear = npcMaybeMove(S, person);
+        if (!movedThisYear) npcMaybeLeaveHome(S, person);
         npcJobChange(S, person);
       }
     }

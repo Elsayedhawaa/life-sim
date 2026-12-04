@@ -966,7 +966,7 @@ export function savingsRateCauseRows(S) {
   rows.push({ label: 'The era', detail: `${S.country.toUpperCase()} ${S.year}: the policy anchor for savings is ${(rates.savings * 100).toFixed(1)}% a year, set by the country's inflation regime.` });
   rows.push({ label: S.money.bankName || 'Your bank', detail: factor === 1 ? 'Pays the country average. No better, no worse.' : factor > 1 ? `Pays above the country average: ×${factor.toFixed(2)} on the anchor.` : `Pays below the country average: ×${factor.toFixed(2)} on the anchor.` });
   if (wShift) rows.push({ label: 'World events', detail: `${wShift > 0 ? '+' : ''}${(wShift * 100).toFixed(1)} points from what is happening in the world this year.` });
-  rows.push({ label: 'Your rate', detail: `${(apy * 100).toFixed(1)}% a year, paid monthly. On ${formatMoney(S.money.savings, S.country)} saved that is about ${aboutMoney(Math.round(S.money.savings * apy / 12), S.country)} a month.` });
+  rows.push({ label: 'Your rate', detail: `${(apy * 100).toFixed(2)}% a year, paid monthly. On ${formatMoney(S.money.savings, S.country)} saved that is about ${aboutMoney(Math.round(S.money.savings * apy / 12), S.country)} a month.` });
   return rows;
 }
 

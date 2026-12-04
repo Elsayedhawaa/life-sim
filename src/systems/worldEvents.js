@@ -37,6 +37,7 @@
 import { eraLocalCost, eraLocalHouseCost } from '../data/economy.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { queueScene, recordJournal, ensureExtendedState } from '../core/schema.js';
+import { playerSavingsRate } from './economyEngine.js';
 import { WORLD_EVENTS, POLICY_RATE_ANCHORS, eventHeadline, eventMeaning } from '../data/worldEvents.js';
 
 export { WORLD_EVENTS };
@@ -70,7 +71,6 @@ export function eraLoanRates(countryId, year) {
     policyRate: Number(policy.toFixed(4)),
     mortgageRate: Number(Math.max(0.005, policy + 0.02).toFixed(4)),
     personalLoanRate: Number(Math.max(0.01, policy + 0.055).toFixed(4)),
-    savingsRate: Number(Math.max(0.001, policy * 0.6).toFixed(4)),
   };
 }
 
@@ -231,7 +231,7 @@ export function getMarketState(S, countryId) {
     rateShift: Number(eff.rateShift.toFixed(4)),
     policyRate: rates.policyRate,
     mortgageRate: rates.mortgageRate,
-    savingsRate: rates.savingsRate,
+    savingsRate: playerSavingsRate(S),
     activeEvents,
     history: (S.worldEvents.history || []).map((h) => ({ ...h })),
   };
