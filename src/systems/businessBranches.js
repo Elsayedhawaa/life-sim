@@ -393,7 +393,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   const cityNote = branch.openingNote || null;
   const hoursNote = branch.mode === 'full_time'
     ? 'You run the branch yourself full-time, about 40 hours a week.'
-    : 'You run the branch yourself part-time, 18 hours a week. Or hire a manager for it (§2) and it runs without your hours.';
+    : 'You run the branch yourself part-time, 18 hours a week (revenue ×0.6). Or hire a manager for it (§2) and it runs without your hours.';
   const typeNote = type.id === 'warehouse'
     ? ' It earns little itself. Its real value is the supply chain: it cuts what every branch pays for stock by another 5%.'
     : type.id === 'kiosk'

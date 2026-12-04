@@ -15,6 +15,12 @@ function child(country = 'gbr', seed = 7) {
   S.year = 1989; S.month = 9;
   S.player.age = 8;
   S.education.stage = 'primary';
+  /* A life at primary has a named school on file: the stage change records it (0021), and the row
+     can only name a quality multiplier for a school it can name. This fixture used to lean on a
+     school seeded at birth, which is no longer seeded. */
+  const pool = getSchoolsFor(country, 1989) || [];
+  const sc = pool.find(x => /primary|elementary/i.test(x.name) && !/secondary|high|preparatory|academy|college|institute/i.test(x.name)) || pool[0];
+  if (sc) { S.education.schoolId = sc.id; S.education.schoolName = sc.name; S.education.schoolTier = sc.tier; }
   return S;
 }
 
@@ -57,6 +63,15 @@ function child(country = 'gbr', seed = 7) {
     assert.ok(labels.includes(need), 'cause row present: ' + need);
   }
   assert.ok(rows[0].detail.includes('quality'), 'school row names its quality multiplier');
+  /* Both directions: with no school named there is no multiplier to name, and the row says so
+     rather than borrowing the tier's number as if it were the school's. */
+  {
+    const bare = child();
+    bare.education.schoolId = null; bare.education.schoolName = null;
+    const bareRow = E.schoolGrowthCauseRows(bare)[0];
+    assert.ok(!bareRow.detail.includes('quality'), 'no named school, no multiplier claimed');
+    assert.ok(bareRow.detail.includes('baseline'), 'no named school, the row says it is the baseline');
+  }
   assert.ok(rows.at(-1).detail.includes(String(E.examProjection(S))), 'projected exam in the chain');
 }
 

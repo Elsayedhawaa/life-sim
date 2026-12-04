@@ -11,7 +11,7 @@ import{BASE_CREWS,BASE_LABELS}from'./companyConstruction.js';
 import{staffingRequirement,playerHoldsRole}from'./businessSafety.js';
 import{spacePlan}from'./companySpace.js';
 import{computeCatalogCompanyMonth}from './companyCatalog.js';
-import{operatingQuote,tickOperating}from './companyOperatingContent.js';
+import{operatingQuote,tickOperating,companyUnitPrice}from './companyOperatingContent.js';
 import {getCountry,formatMoney} from '../data/countries.js';
 import {eraSalary,convertCurrency,eraBuildCostPerM2} from '../data/economy.js';
 import {walletMove,recordJournal} from '../core/schema.js';
@@ -149,7 +149,7 @@ if(!delayed&&t.cycleMonth>=cycleLen){units=core?(t.wipUnits||0):0;if(t.sector===
 const requiredRole=staffingRequirement(b),roleOnRoster=!!(requiredRole&&(b.staff||[]).some(x=>x&&String(x.role||'')===requiredRole)),ownerQualified=!!(requiredRole&&playerHoldsRole(S,requiredRole)),blockedRole=requiredRole&&!roleOnRoster&&!ownerQualified?requiredRole:null;
 if(blockedRole){b.blockedRole=blockedRole;b.blockedRoster=!roleOnRoster;b.blockedOwnerQualified=ownerQualified;}else if(b.blockedRole){delete b.blockedRole;delete b.blockedRoster;delete b.blockedOwnerQualified;}
 const unitsSold=blockedRole?0:units;
-const actualPrice=p.cycle&&units?(t.wipPrice||t.price):Math.max(1,Math.round(t.price*(op?.price||1)));const revenue=blockedRole?0:(p.cycle&&t.sector==='construction')?Math.round(Number(t._cycleRevenue)||0):units*Math.round(actualPrice*(p.cycle?1:competitionQuote(S,b)?.price||1)),wages=staff.reduce((sum,w)=>sum+(w.wageLocal||0),0)+benefitsCost(b),rent=b.premises?.monthlyRentLocal||0,manager=b.manager?.wage||0,fixedRest=(customerQuote(S,b)?.cost||0)+(complianceQuote(S,b)?.cost||0)+(competitionQuote(S,b)?.cost||0)+(op?.fixed||0)+(op?.incidentCost||0),/* v554 — CONSTRUCTION PAYS THE SAME BILLS AS EVERYTHING ELSE. Its month used to carry one lump of other costs. The named
+const actualPrice=p.cycle&&units?(t.wipPrice||t.price):companyUnitPrice(S,b,t);const revenue=blockedRole?0:(p.cycle&&t.sector==='construction')?Math.round(Number(t._cycleRevenue)||0):units*(p.cycle?Math.round(actualPrice):actualPrice),wages=staff.reduce((sum,w)=>sum+(w.wageLocal||0),0)+benefitsCost(b),rent=b.premises?.monthlyRentLocal||0,manager=b.manager?.wage||0,fixedRest=(customerQuote(S,b)?.cost||0)+(complianceQuote(S,b)?.cost||0)+(competitionQuote(S,b)?.cost||0)+(op?.fixed||0)+(op?.incidentCost||0),/* v554 — CONSTRUCTION PAYS THE SAME BILLS AS EVERYTHING ELSE. Its month used to carry one lump of other costs. The named
    bills are the same function the shops use, driven by the premises, the goods and the takings; the equipment is its own
    line; whatever is left is the quotes for customers, compliance and competition, and it prints under its own name. */
 ohLines=t.sector==='construction'?[...businessOverheads(S,b,{takings:revenue,goods:variableCost+inventoryCost}).lines,{id:'equipment',label:'Equipment',amount:Math.round(equipmentPlan(b).monthly||0),basis:'ASSUMPTION: what the machines and tools cost to keep running each month.'}]:null,
@@ -172,7 +172,7 @@ if(area==='operations'){/* v624 - THE PRICE THE PATIENT PAYS, AND WHAT THIS UNIT
      lines, both from the month's own numbers: what a customer actually pays, and how many of them this unit needs to pay
      its rent and its core wage against how many the street brings. Neither gives advice; both are figures he can act on. */
 const opPrice=Number(operatingQuote(S,b)?.price)||1;
-const chargedPrice=Math.max(1,Math.round(t.price*opPrice));
+const chargedPrice=companyUnitPrice(S,b,t);
 const leverShare=Math.round((1-opPrice)*100);
 const priceLine=leverShare>0?`<p class="muted">A customer pays ${money(chargedPrice)}. Your list price is ${money(t.price)}; the operations lever takes ${leverShare}%.</p>`:'';
 const coreWage=(b.staff||[]).reduce((n,w)=>n+(Number(w.wageLocal)||0),0);
