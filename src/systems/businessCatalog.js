@@ -281,7 +281,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     /* v557 - PIASTRES. In 1997 money a coffee is 1.20 and its goods cost 0.55; rounding both to whole pounds made the
        price equal the cost and every item sold at a zero margin. Price and input keep the piastres. */
     id: i2.id, name: i2.label, price: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * itemPriceMult(biz, i2.id) * 100) / 100),
-    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * GOODS_HANDLING * supplierPriceMult(biz, i2.id) * 100) / 100),
+    basePrice: Math.max(0.01, Math.round(lp(i2.priceUsd2026) * 100) / 100), input: Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * GOODS_HANDLING * 100) / 100),
     /* v560 - ONE THROUGHPUT FIGURE. The rota was priced off each item's own prep minutes, which made a person able to hand
        over a dozen items an hour, so two on the payroll served what fourteen would. The trade's own minutes an item is the
        figure the service cap uses, and it is the figure the rota is sized on. */
@@ -366,7 +366,9 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
     return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
-      units: Math.round(r.units * 100) / 100, revenue: Math.round(r.revenue), cogs: Math.round(r.direct),
+      /* THE SUPPLIER'S PRICE LANDS ON THE GOODS LINE, HERE. The shelf is priced at what it was bought for, so a cheaper
+         supplier never reached the goods cost; the month charges the goods it sold at the price of the house it buys from. */
+      units: Math.round(r.units * 100) / 100, revenue: Math.round(r.revenue), cogs: Math.round(r.direct * supplierPriceMult(biz, r.id)),
       priceMult: itemPriceMult(biz, r.id), bound: r.bound || 'people' };
   });
   const revenueExact = outItems.reduce((a, x) => a + x.revenue, 0);

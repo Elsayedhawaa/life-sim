@@ -102,7 +102,7 @@ import{settlesFromCatalog,catalogItemIds}from './businessCatalog.js';
    ========================================================================== */
 
 import { rand, clamp } from '../core/rng.js';
-import { applySupplierMonth } from './businessSuppliers.js';
+import { applySupplierMonth, chosenSupplier, inputForItem, catalogSupplierLine } from './businessSuppliers.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
 import { applyManagerEffects, managerShortlist } from './businessManager.js';
@@ -203,6 +203,8 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) }
     : leversPre;
   if (biz.supplierNotes && biz.supplierNotes.length) pl.supplierNotes = [...biz.supplierNotes];
+  /* WHO HE BUYS FROM, ON THE MONTH. One short line, so the money tab can say it without a hunt. */
+  try { const line = catalogSupplierLine(biz); if (line) pl.supplierLine = line; } catch (e) {}
   const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true } : {});
   const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
