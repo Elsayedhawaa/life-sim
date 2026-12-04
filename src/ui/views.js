@@ -595,7 +595,8 @@ const MODERN_BANNER_STANDIN = {
   'era_modern_city_ink.jpg': 'era_vintage_street_ink.jpg',
   'passport_world_ink.jpg': 'cairo_nile_felucca_ink.jpg',
   'airport_departure_terminal_ink.jpg': 'cairo_nile_felucca_ink.jpg',
-  'city_gulf_skyline.jpg': 'cairo_nile_felucca_ink.jpg'
+  'city_gulf_skyline.jpg': 'cairo_nile_felucca_ink.jpg',
+  'showroom_automotive.jpg': 'era_vintage_street_ink.jpg'
 };
 function eraBanner(S, file) {
   if (String(S?.country || 'egy').toLowerCase() === 'egy' && Number(S?.year || 2000) < 2000 && MODERN_BANNER_STANDIN[file]) return MODERN_BANNER_STANDIN[file];
@@ -2223,8 +2224,8 @@ function renderChildrenReadinessHtml(S) {
     state: 'info',
     label: 'IVF, if it does not happen on its own',
     detail: ivf
-      ? `Also needs a spouse at home · ${ivf.label} ${formatMoney(ivfCost, S.country)} · ${Math.round(ivf.successPct * 100)} in 100 a cycle · Lifestyle → Hospitals, LASIK & IVF`
-      : 'Under Lifestyle → Hospitals, LASIK & IVF'
+      ? `Also needs a spouse at home · ${ivf.label} ${formatMoney(ivfCost, S.country)} · ${Math.round(ivf.successPct * 100)} in 100 a cycle · Lifestyle → Doctors & hospitals`
+      : 'Under Lifestyle → Doctors & hospitals'
   });
 
   return `
@@ -4542,7 +4543,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
 
 function renderLandAndBuildSubtabHtml(S, uiState) {
   const propMarket = (uiState.propMarket === 'home' && S.country !== S.homeCountry) ? S.homeCountry : S.country;
-  const plots = LAND_PLOTS.filter(l => l.country === propMarket && (!l.launchYear || l.launchYear <= S.year));
+  const plots = LAND_PLOTS.filter(l => l.country === propMarket && (!l.launchYear || l.launchYear <= S.year) && !(S.year < 2000 && /Ras El Hekma/.test(l.name || ''))); /* c37: Ras El Hekma was a remote beach in 1997, with no plots on sale */
   const pTypes = (PROPERTY_DEV_SPECS?.PROJECT_TYPES || []).slice(0, 5);
   /* v2.12 item 1 — same actions as Compounds: view cheaper filters on
      what the player could put toward a plot today (cash + savings +
@@ -4596,7 +4597,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Freehold Land Plots in ${esc(getCountry(propMarket).name)} (${plots.length} Available)</h3>
+        <h3>Land for sale in ${esc(getCountry(propMarket).name)}</h3>
         ${S.country !== S.homeCountry ? `
           <div style="display:flex;gap:5px">
             <button class="btn btn-sm ${propMarket === S.country ? 'btn-navy' : ''}" data-action="set-prop-market" data-mkt="local">Local</button>
@@ -5947,13 +5948,13 @@ export function renderLifestyleTabHtml(S, uiState = {}) {
   const ageNow = S.player?.age ?? 0;
   const allSubs = [
     { id: 'cars', label: 'Cars' },
-    { id: 'appearance', label: 'Face & Tailor Studio' },
+    { id: 'appearance', label: 'Looks & clothes' },
     { id: 'shop', label: 'Shopping' },
-    { id: 'pets', label: `Pets & Companions (${(S.pets || []).length})` },
+    { id: 'pets', label: 'Pets' },
     /* v2.42 — subtab label names Hajj only for Muslim players (card inside is gated the same way); others see a neutral trips label. */
-    { id: 'travel', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Trips, Hajj & Umrah' : 'Trips & Vacations' },
-    { id: 'medical', label: 'Hospitals, LASIK & IVF' },
-    { id: 'legal', label: 'Courts & Crime' }
+    { id: 'travel', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Trips & pilgrimage' : 'Trips' },
+    { id: 'medical', label: 'Doctors & hospitals' },
+    { id: 'legal', label: 'Courts & the law' }
   ].filter(s => ageNow >= (LIFESTYLE_SUB_MIN_AGE[s.id] || 0));
   const sub = allSubs.some(s => s.id === uiState.lifeSub) ? uiState.lifeSub : allSubs[0].id;
   /* v414 (mine, disclosed): the hard-life toggle used to ride the shared nav, so it repeated at the

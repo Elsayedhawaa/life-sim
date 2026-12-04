@@ -26,7 +26,7 @@ const text = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').re
   assert.ok(t.includes('Try for a Baby') && t.includes('Opens after the wedding'), 'the switch is explained, not offered early');
   assert.ok(t.includes('It is not a percent per try'), 'the score is described as what it is');
   assert.ok(t.includes('Also needs a spouse at home'), 'IVF states its own spouse requirement');
-  assert.ok(t.includes('Hospitals, LASIK & IVF'), 'the pointer names the real tab');
+  assert.ok(t.includes('Doctors & hospitals'), 'the pointer names the real tab');
   assert.ok(!t.includes('Lifestyle → Medical'), 'the stale pointer is gone');
   assert.ok(!/1 in 100 a cycle/.test(t) === false || t.includes('in 100 a cycle'), 'the IVF chance is stated per cycle');
 }
