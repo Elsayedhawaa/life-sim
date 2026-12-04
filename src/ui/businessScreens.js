@@ -329,8 +329,8 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
        the house as the reason for the cap. The cap is real and stays; the house does not get a name on the screen. */
     const rows = [`This shop runs with ${num(staff)} on the payroll. The unit carries ${HOME_STAFF_CAP}.`];
     if (visits !== null) rows.push(perVisit > 0
-      ? `The door brings ${num(visits)} in a day out of ${num(passed)} who pass, ${perVisit.toFixed(2)} EGP a visit: ${cash(took)} last month.`
-      : `The door brings ${num(visits)} in a day out of ${num(passed)} who pass.`);
+      ? `${num(visits)} customers a day out of ${num(passed)} who pass, ${perVisit.toFixed(2)} EGP a visit: ${cash(took)} last month.`
+      : `${num(visits)} customers a day out of ${num(passed)} who pass.`);
     rows.push('Sign a lease on Places to trade from a street.');
     return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
   })();
@@ -548,7 +548,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     const line = `Sold ${num(sold)} items${shelfOff}${spoiledWords}, and the team could hand over ${num(team)}${leftWords}${verdict}.`;
     const rampShare = Number(c.rampShare);
     const ramp = rampShare > 0 && rampShare < 1
-      ? ` The street does not know it yet: the door is at ${Math.round(rampShare * 100)}% of the trade it settles at, and a shop finds its regulars over ${OPENING_RAMP.monthsToFull} months.`
+      ? ` The street does not know it yet: customers are at ${Math.round(rampShare * 100)}% of the trade it settles at, and a shop finds its regulars over ${OPENING_RAMP.monthsToFull} months.`
       : '';
     return `<div class="bd-note">${line}${ramp}</div>`;
   })();
@@ -637,7 +637,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     })()}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
     ${history.length ? sectionHead('Months') + history.map(h => row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '')).join('') : ''}
-    ${sectionHead('Money desk', `<button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`)}`;
+    <button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`;
 }
 
 /* WHO RUNS IT IS THE MAN ON THE ROSTER. If a roster row holds the manager role, that person is the manager: the roster is
@@ -712,8 +712,8 @@ function teamHtml(S, biz, pl) {
     : '';
   const capacityHtml = serveItems > 0 ? `${sectionHead('What the rota can serve')}
     ${row('The team can serve', `${num(serveItems)} items a month`, '', `about ${num(Math.round(serveItems / TICKET.unitsPerVisit))} visits`)}
-    ${wantItems > 0 ? row('The door brought buyers for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / TICKET.unitsPerVisit))} visits`) : ''}
-    ${limitWord ? row('Last month the limit was', limitWord === 'service' ? 'The team' : limitWord === 'stock' ? 'The shelf' : 'The door', '', limitWord === 'service' ? 'one more person serves more' : limitWord === 'stock' ? 'order stock before hiring' : 'hiring adds nothing until more come') : ''}
+    ${wantItems > 0 ? row('Customers asked for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / TICKET.unitsPerVisit))} visits`) : ''}
+    ${limitWord ? row('Last month the limit was', limitWord === 'service' ? 'The team' : limitWord === 'stock' ? 'The shelf' : 'The street', '', limitWord === 'service' ? 'one more person serves more' : limitWord === 'stock' ? 'order stock before hiring' : 'hiring adds nothing until more come') : ''}
     ${perHeadItems > 0 ? row('Each person serves', `${num(perHeadItems)} items a month`, '', `about ${num(Math.round(perHeadItems / TICKET.unitsPerVisit))} visits`) : ''}` : '';
   const takesTier = !!(biz.catalog && Array.isArray(biz.catalog.items));
   const hireRows = roles.map(role => {
@@ -765,7 +765,7 @@ function teamHtml(S, biz, pl) {
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
     ${sectionHead('Manager')}
     ${row('Runs it', mgrRow ? esc(mgrRow.name) : (biz.manager ? esc(biz.manager.name) : 'Nobody'), (mgrRow || biz.manager) ? '' : 'warn', (mgrRow || biz.manager) ? `${money(S, mgrWage, country)} a month, what he was hired at` : '')}
-    <button class="bd-link" data-action="biz-tab" data-area="more-manager">Manager desk</button>`;
+    <button class="bd-link" data-action="biz-tab" data-area="more-manager">Manager</button>`;
 }
 
 /* ---- products */
@@ -892,7 +892,7 @@ function productsHtml(S, biz, pl) {
   return `<div class="bd-empty">${staged ? 'No item lines are open yet' : 'This business sells no listed items'}</div>
     ${staged ? `<div class="bd-note">${esc(catalogDoorWhy(biz))}</div>` : ''}
     ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
-    <button class="bd-link" data-action="biz-tab" data-area="more-operating">Operating desk</button>`;
+    <button class="bd-link" data-action="biz-tab" data-area="more-operating">Suppliers and stock</button>`;
 }
 
 /* ---- places */
@@ -1001,7 +1001,7 @@ function leaseCardHtml(S, biz, pl) {
     const after = Math.round(q.net);
     /* v598 - a street that brings more people than the team can serve carries one plain line under its row, built from the
        month's own figures in the quote. Nothing is printed where the team already serves the street. */
-    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 ? ' · best net' : ''}</strong><small>rent ${money(S, rowRent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, pay, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>${q.unservedLine ? `<div class="bd-row-note">${esc(q.unservedLine)}</div>` : ''}`;
+    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 ? ' · best net' : ''}</strong><small>rent ${money(S, rowRent, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
   }).join('');
   /* v580 - WHY THE STREETS PAY THE SAME: THE TEAM IS THE LIMIT. Two districts with the same takings are not a bug, the rota is
      the cap, and a player reading four rows of takings cannot know that unless the desk says it. */
@@ -1023,7 +1023,7 @@ function leaseCardHtml(S, biz, pl) {
   const rotaNote = !sameEverywhere
     ? ''
     : rotaBinds
-      ? `<div class="bd-note">The team is the limit, not the street: ${num(staffNow)} staff can serve about ${num(rotaVisits)} visits a month, and the top streets here ask for more than that. One more hire serves about ${num(visitsPerStaff)} more visits a month, ${money(S, Math.round(visitsPerStaff * perVisit), country)} of takings at what your shop takes a visit.</div>`
+      ? `<div class="bd-note">${num(staffNow)} staff can serve about ${num(rotaVisits)} visits a month. One more hire serves about ${num(visitsPerStaff)} more visits a month, ${money(S, Math.round(visitsPerStaff * perVisit), country)} of takings at what your shop takes a visit.</div>`
       : shelfNote
         ? `<div class="bd-note">Every street pays the same this month because the shop sells only what it has on the shelf. The street is not the limit yet: stock is. ${esc(shelfNote)}</div>`
         : levelBinds
@@ -1073,9 +1073,9 @@ function placesHtml(S, biz, pl) {
     ${sectionHead('Floor')}
     ${areaM2 ? row('Floor area', `${num(areaM2)} m²`) : ''}
     ${frontM ? row('Frontage', `${frontM} m`) : ''}
-    ${sectionHead('The door')}
+    ${sectionHead('Customers')}
     ${door
-      ? `${row('People past the door', `${num(door.footfallDay)} a day`)}${row('Came in', `${num(door.visitsDay)} a day`)}${row('The door is worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`)}`
+      ? `${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`)}`
       : `<div class="bd-note">No premises on record for this business.</div>`}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
@@ -1084,7 +1084,7 @@ function placesHtml(S, biz, pl) {
       <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button>
     </div>
     ${branches.length ? sectionHead('Branches') + branches.map(br => { const bm = monthOf(S, br).net; return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc(br.city || '')}${br.premises?.label ? ` · ${esc(br.premises.label)}` : ''}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong></span></button>`; }).join('') : ''}
-    <button class="bd-link" data-action="biz-tab" data-area="more-premises">Premises desk: rent, move, repair</button>`;
+    <button class="bd-link" data-action="biz-tab" data-area="more-premises">Rent, move, repair</button>`;
 }
 
 /* ONE CAPITAL FIGURE. A construction company keeps its own record of what he moved in and took back out, in its treasury;
@@ -1431,7 +1431,7 @@ function renderBranchArea(S, branch, area) {
   if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
   if (area === 'places') {
     const door = branch.premises ? doorTakingsFor(S, { typeId: branch.typeId, city: branch.city || S.city, country, premises: branch.premises }) : null;
-    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('People past the door', `${num(door.footfallDay)} a day`) + row('Came in', `${num(door.visitsDay)} a day`) + row('The door is worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
+    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
   }
   if (area === 'growth') return branchGrowthHtml(S, branch);
   if (area.startsWith('more')) return moreHtml(S, branch, area);
@@ -1548,7 +1548,7 @@ export function renderStartScreen(S, ventures, uiState) {
     const self = company ? null : projectedMonth(S, bp);
     const locked = !ev.ok;
     return `<button class="bd-start${locked ? ' is-locked' : ''}" data-action="biz-plan" data-type="${esc(bp.id)}">
-      <span class="bd-start-name">${esc(bp.label)}<small>${esc(`${sectorLabel(bp)} · ${company ? 'company' : 'shop'}`)}</small>${company ? '<small class="bd-start-note">Sells nothing until it is fitted out and opened</small>' : ''}</span>
+      <span class="bd-start-name">${esc(bp.label)}<small>${esc(`${sectorLabel(bp)}${company ? ' · company' : ''}`)}</small>${company ? '<small class="bd-start-note">Sells nothing until it is fitted out and opened</small>' : ''}</span>
       <span class="bd-start-fig">
         <strong>${money(S, cost, country)}</strong>
         ${company ? '' : `<small>${self ? `${signed(S, self.net, country)} a month` : (locked && ev.locks && ev.locks.length ? esc(ev.locks[0]) : 'no month priced')}</small>`}
@@ -1565,6 +1565,12 @@ export function renderStartScreen(S, ventures, uiState) {
 }
 
 function sectorLabel(bp) {
+  /* THE TRADE THE CARD IS OFFERING, IN ITS OWN WORD. The illustration map's sector read Health for a clothing label and
+     Services for a car rental, a produce exporter, a haulage firm and a logistics company. These five read the
+     blueprint's own trade instead; every other card keeps the map's word. */
+  const words = { fashion_atelier: 'Fashion', car_rental_fleet: 'Transport', cold_logistics: 'Transport', agro_export: 'Produce', logistics: 'Logistics' };
+  const own = words[String(bp?.typeId || bp?.id || '')];
+  if (own) return own;
   const s = String(businessSector(bp) || '').toLowerCase();
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Business';
 }
@@ -1693,7 +1699,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     const heads = r.run ? r.run.needed : 0;
     return `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
       <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day · ${heads} ${heads === 1 ? 'person' : 'people'}</small></span>
-      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>staffed for its door</small></span>
+      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>staffed for its customers</small></span>
     </button>`;
   }).join('');
   const staffNote = firstStaff > 0
@@ -1761,7 +1767,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${pmOther ? row('Power, repairs, insurance, card, waste and the rest', money(S, pmOther, country)) : ''}
       ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
-      <div class="bd-note">The door trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
+      <div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
       ${row('Wages', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
