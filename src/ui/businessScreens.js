@@ -1957,14 +1957,16 @@ export function renderLaunchScreen(S, bp, uiState) {
   const headlineWay = ev.selfRunFullTimeOk ? { mode: 'full_time', runBy: 'self' }
     : ev.selfRunPartTimeOk ? { mode: 'part_time', runBy: 'self' }
       : (mgrFirst ? { mode: 'full_time', runBy: 'manager', manager: { name: mgrFirst.name, skill: mgrFirst.skill, wage: mgrFirst.wage, loyalty: mgrFirst.loyalty, personId: mgrFirst.personId } } : { mode: 'part_time', runBy: 'self' });
-  const preview = !company && districtQuote.ok ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
+  /* A COUNTRY WITH NO DISTRICT TABLE STILL OPENS IN A UNIT: the quote has the unit, its rent and the payroll (ok is false only because there are no district rows), so the card prices the shop the press opens instead of falling back to a second estimate. */
+  const quoteUsable = !company && (districtQuote.ok || districtQuote.usable);
+  const preview = quoteUsable ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
   /* computed after the preview, so the stock on the bill is the stock the card prints */
   const openCost = openingCost(S, bp, (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0));
   const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
-  const firstRent = districtQuote.ok ? Math.round(Number(districtQuote.rent) || 0) : 0;
-  const firstStaff = districtQuote.ok ? Math.round(Number(districtQuote.payroll) || 0) : 0;
+  const firstRent = quoteUsable ? Math.round(Number(districtQuote.rent) || 0) : 0;
+  const firstStaff = quoteUsable ? Math.round(Number(districtQuote.payroll) || 0) : 0;
   const openTotal = openCost + firstRent + firstStaff;
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
@@ -2008,7 +2010,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* v573 - ONE FIGURE PER WAY, AND IT COMES FROM THE SAME ENGINE AS THE CARD. Three estimates for one shop on one screen is
      how the payroll mess started. Each way of running it is settled on its own throwaway copy, exactly as the month above. */
   const wayPreview = (mode, runBy) => {
-    if (!districtQuote.ok || !launchDistrict) return null;
+    if (!quoteUsable || (districtQuote.ok && !launchDistrict)) return null;
     const mgr = runBy === 'manager' ? (mgrPick || (launchManagers(S, ev)[0] || null)) : null;
     if (runBy === 'manager' && !mgr) return null;
     const r = launchPreviewMonth(S, bp.id, launchDistrict, {
@@ -2114,7 +2116,7 @@ export function renderLaunchScreen(S, bp, uiState) {
          saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
          and the manager way opens the shortlist instead of a button the engine will refuse. */
       const act = canRun
-        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.unitId ? `${districtQuote.district ? ` data-district="${esc(districtQuote.district)}"` : ''} data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${rowStockUnits}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
+        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${quoteUsable && districtQuote.unitId ? `${districtQuote.district ? ` data-district="${esc(districtQuote.district)}"` : ''} data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${rowStockUnits}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
         : runBy === 'manager'
           ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
           /* The reason prints once. For a shop the price column already says "16 h free, not enough for it"; for a company
@@ -2156,7 +2158,7 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
     copy.money = copy.money || {};
     copy.money.cash = 1e12;
     const quote = launchDistrictQuote(copy, typeId, district, copy.city);
-    if (!quote.ok || !quote.unitId) return null;
+    if (!quote.unitId) return null;
     const res = createBusiness(copy, typeId, 'Preview', {
       district, unitId: quote.unitId, unitLabel: quote.unit && quote.unit.label, unitRent: quote.rent, unitCondition: 90,
       mode: opts.mode || 'part_time', runBy: opts.runBy === 'manager' ? 'manager' : 'self',

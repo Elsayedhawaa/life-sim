@@ -1182,7 +1182,7 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
     } catch (e) { running = null; }
   }
   return {
-    ok: priced.length > 0, rows: priced, unit, unitId: unit ? unit.unitId : null, rent, payroll, roles, ticket,
+    ok: priced.length > 0, usable: !!unit, rows: priced, unit, unitId: unit ? unit.unitId : null, rent, payroll, roles, ticket,
     district: picked ? picked.district : null, door: picked ? picked.takings : 0, visits: picked ? picked.visits : 0,
     after: picked ? picked.after : null, rota, firstMonth, firstGoods, firstShare, running, monthsToFull: OPENING_RAMP.monthsToFull
   };

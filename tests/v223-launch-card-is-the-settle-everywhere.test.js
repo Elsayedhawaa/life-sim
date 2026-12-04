@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+/* v223 - THE LAUNCH CARD IS THE SETTLE, IN EVERY COUNTRY AND EVERY SHOP. In the 17 countries with no district table (and on the
+   no-district path in Egypt) the card threw its quote away and priced a different shop: gbr cafe printed "A month -9,972" and
+   "108,896 to open" while the press charged 124,775 and the first month settled -11,464 (stock 1,913 on the card against
+   6,768 bought, hiring 10,304 and rent 720 left off the bill). Measured the way v535 measures Egypt: render the card, press the
+   full-time self-run Open button with the data it carries, settle one month, compare headline with the settled month and
+   "to open" with the cash paid. Every country, every venture the engine lets a fresh life press. NOT COVERED, and counted:
+   the staged companies (enterprise_*, tech_founder: the card prints no month for them) and the ventures the engine refuses
+   a fresh life (degree or licence gates); the count of each is asserted so a change in what is uncovered is seen. */
+const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+const be = await import('../src/systems/businessEngine.js');
+const { renderLaunchScreen } = await import('../src/ui/businessScreens.js');
+const { computeBusinessMonthFull } = await import('../src/systems/businessMonthly.js');
+const { worldEventEffects } = await import('../src/systems/worldEvents.js');
+const { launchSmallBusiness } = await import('../src/systems/careerEducationEngine.js');
+const { COUNTRY_IDS } = await import('../src/data/countries.js');
+const mk = (c) => { const S = createNewLifeState({ seed: 7, country: c, birthYear: 1990, familyTier: 'wealthy', gender: 'm' }); ensureExtendedState(S); S.year = 2025; S.month = 3; S.player.age = 35; S.money.cash = 90000000; return S; };
+const num = t => Number(String(t).replace(/[^\d−-]/g, '').replace('−', '-'));
+const only = process.env.ONLY_COUNTRY;
+let pressed = 0, companies = 0, gated = 0;
+for (const c of (only ? [only] : COUNTRY_IDS)) {
+  for (const r of be.listAllBusinessVentures(mk(c))) {
+    const S = mk(c);
+    const h = renderLaunchScreen(S, be.findVentureRow(S, r.id), {});
+    const hm = (h.match(/A month<\/span><strong>([^<]*)/) || [])[1];
+    if (hm === undefined) { companies++; continue; }
+    const btn = (h.match(/<button class="bd-mini" data-action="launch-business"[^>]*data-mode="full_time" data-runby="self"[^>]*>/) || [''])[0];
+    const at = n => (btn.match(new RegExp(' data-' + n + '="([^"]*)"')) || [])[1];
+    const toOpen = num((h.match(/>([\d,]+) [A-Z]{3} to open/) || [])[1]);
+    const cash0 = S.money.cash;
+    const res = launchSmallBusiness(S, r.id, '', { mode: 'full_time', runBy: 'self', district: at('district') || null,
+      ...(at('unit') ? { unitId: at('unit'), unitLabel: at('unit-label'), unitRent: Number(at('unit-rent')), rentUpfrontLocal: Number(at('unit-rent')), unitCondition: Number(at('unit-cond')), stockMonthUnits: Number(at('stock-month')) } : {}) });
+    if (!res || res.ok === false) { gated++; continue; }
+    const paid = Math.round(cash0 - S.money.cash);
+    const biz = S.career.businesses.slice(-1)[0]; S.month += 1; biz.rngLock = 1;
+    const net = Math.round(computeBusinessMonthFull(S, biz, { worldRevenueMult: worldEventEffects(S, S.country).businessRevenue }).net);
+    assert.equal(num(hm), net, `${c} ${r.id}: the headline is the month the opened shop settles`);
+    assert.equal(toOpen, paid, `${c} ${r.id}: "to open" is the cash the press charged`);
+    pressed++;
+  }
+}
+assert.ok(pressed > 0, 'the sweep pressed shops');
+if (!only) {
+  assert.equal(companies, COUNTRY_IDS.length * 12, 'uncovered: staged companies, twelve per country');
+  assert.equal(gated, 363, 'uncovered: ventures the engine refuses a fresh life (degree or licence), 20 per country, 23 in jpn');
+  assert.equal(pressed, 573, 'covered: shops pressed');
+  console.log(`launch card = settle: ${pressed} shops pressed, ${companies} staged companies and ${gated} gated ventures not covered`);
+} else console.log(`launch card = settle (${only}): ${pressed} pressed, ${companies} companies, ${gated} gated`);

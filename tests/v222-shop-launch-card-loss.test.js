@@ -15,8 +15,10 @@ const card = (cc, id) => {
 };
 for (const [cc, id] of [['usa', 'cafe'], ['egy', 'retail_shop']]) {
   const { html, text } = card(cc, id);
-  const head = /A month\s+([−-][\d,]+) /.exec(text), profit = /Profit\s+([−-][\d,]+) /.exec(text);
-  assert.ok(head && profit, `${cc} ${id}: a loss month prints a signed headline and a signed Profit row: ${text.slice(0, 200)}`);
+  /* the month section's bottom line is the "A month" row (v223: every shop card prints the settle's layout, the old "Profit" row belonged to the estimate fallback) */
+  const aMonth = [...text.matchAll(/A month\s+([−-][\d,]+) /g)];
+  const head = aMonth[0], profit = aMonth.length > 1 ? aMonth[aMonth.length - 1] : null;
+  assert.ok(head && profit, `${cc} ${id}: a loss month prints a signed headline and a signed bottom-line row: ${text.slice(0, 200)}`);
   assert.equal(num(head[1]), num(profit[1]), `${cc} ${id}: the headline is the Profit row`);
   const ways = [...html.matchAll(/<div class="bd-way">[\s\S]*?<\/div>/g)].map(m => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
   assert.equal(ways.length, 3, `${cc} ${id}: three ways to run it`);
