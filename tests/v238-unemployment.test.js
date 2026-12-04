@@ -119,7 +119,9 @@ function employedState(country, gross, monthsInRole) {
   const html = v.renderWorkTabHtml(s, { workSub: 'jobs' });
   assert.ok(html.includes('Unemployment Insurance'), 'benefit card renders on the Career tab');
   assert.ok(html.includes('2,547'), 'benefit amount renders');
-  assert.ok(html.includes('12 month(s) left'), 'months-left pill renders');
+  /* v670 - this used to assert the literal '12 month(s) left'. 0057 (plurals-and-sentence-case) deliberately replaced the
+     "(s)" form with a real plural, so the pill now reads "12 months left". The card still renders; the wording changed. */
+  assert.ok(/12 months? left/.test(html), 'months-left pill renders');
   const s2 = employedState('sgp', 9000, 36);
   makeRedundant(s2, { force: true });
   assert.ok(!v.renderWorkTabHtml(s2, { workSub: 'jobs' }).includes('Unemployment Insurance'), 'no card where no scheme exists');

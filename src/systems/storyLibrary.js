@@ -968,7 +968,13 @@ export function getCurrentChapter(S) {
   /* v624 - THE CARD SAYS WHERE AND WHEN, FROM THE RECORD. "Building a Life" and a sentence about a steady life being built
      read the same in every life and every year, while the city, the year and the age are all in the state. The card's own
      line is built here from those three and nothing else; the chapter's name and meaning stay as the chapter's. */
-  const place = [S.city, S.year].filter(v => v !== undefined && v !== null && v !== '').join(', ')
+  /* v670 - the card says where and when, but only when the where is real. A life created without a city, or one whose city
+     is not one the country knows, printed the placeholder straight onto the first screen ("Unspecified district, 2026. You
+     are 0."). The country is always true; the city is true only when it is one of the country's own. */
+  const cObj = getCountry(S.country);
+  const knownCities = Array.isArray(cObj?.cities) ? cObj.cities : [];
+  const where = knownCities.includes(S.city) ? S.city : (cObj?.name || '');
+  const place = [where, S.year].filter(v => v !== undefined && v !== null && v !== '').join(', ')
     + (Number.isFinite(Number(S.player?.age)) ? `. You are ${Number(S.player.age)}.` : '.');
   return { id, name: def.name, place, meaning: id==='building'&&!employed?'You have work behind you and are between jobs now. Your experience remains while you choose what comes next.':id==='long_middle'&&kids===0?'The big building years are behind you. Now it is about what the life you built is for.':def.meaning, beats: chapterBeats(S, id) };
 }
