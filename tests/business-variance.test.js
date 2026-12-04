@@ -94,7 +94,8 @@ assert.equal(seasonName(1998, 6), 'Season');
     assert.ok(priced.variance && Array.isArray(priced.variance.causes), 'the month names its causes');
     const lines = priced.varianceLines || [];
     for (const l of lines) {
-      assert.notEqual(l.amountLocal, 0, 'a line with no difference is not printed');
+      /* a cause that costs nothing still prints when the event happened (someone off sick on a quiet month); the sky does not */
+      if (!l.amountLocal) assert.ok(!l.material, 'a line with no difference is never material');
       assert.equal(typeof l.material, 'boolean');
     }
     /* v615 - A CAUSE CAN BE A TAKINGS CAUSE OR A SPOILAGE CAUSE, and each line is priced on the row it moves. The takings
