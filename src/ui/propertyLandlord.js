@@ -10,7 +10,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, tenancyStandingWord, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability
+  landlordSummary, arrearsCapClause, tenancyStandingWord, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability
 } from '../systems/propertyLandlord.js';
 
 function esc(str) {
@@ -110,7 +110,7 @@ function renderTenantCardHtml(S, prop) {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100 · Tenancy standing ${esc(relWord)} (${t.relationship}/100)
-        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
+        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
       </div>`;
   } else {
     const afford = rentAffordability(S, prop);

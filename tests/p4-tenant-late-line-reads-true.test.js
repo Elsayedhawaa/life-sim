@@ -111,6 +111,7 @@ function stateRollingUnder(limit) {
 {
   const { S, prop } = lateState({ lateMonths: 7 });
   prop.landlord.tenant.paidOnTimeLastMonth = false;
+  prop.landlord.tenant.capLineMonth = S.year * 12 + S.month - 1; /* the first miss at the cap was said last month: this is the one after it */
   S.rngState = stateRollingUnder(0.1);
   landlordRentForMonth(S, prop);
   assert.equal(prop.landlord.tenant.lateMonths, 8, 'the eighth miss');

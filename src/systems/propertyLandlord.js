@@ -791,6 +791,18 @@ export function landlordRentForMonth(S, prop) {
   if (!prop || !prop.rentedOut || prop.id === S.housing?.currentHomeId) return null;
   if (prop.tenantMode === 'short_term') return null;
   const L = normalizeLandlordState(S, prop);
+/* P4b - THE CAP, SAID ON THE CARD IN THE SAME FIGURE THE DIARY USES. arrearsCeilingLocal is the one owner of the number; the card
+   reads the clause from here, so the card and the diary line cannot name two caps. Empty when the balance is under the cap. */
+export function arrearsCapClause(S, prop, t) {
+  if (!t || !((Number(t.arrearsLocal) || 0) >= arrearsCeilingLocal(S, prop))) return '';
+  return `at the cap of ${formatMoney(arrearsCeilingLocal(S, prop), S.country)}, no more rent is being added`;
+}
+/* One at-cap miss line per tenancy-quarter: t.capLineMonth is the month index of the last one. A miss after a clean month is said at once. */
+const monthIndex = S => Number(S.year) * 12 + Number(S.month || 1);
+function capLineDue(S, t) {
+  const last = Number(t.capLineMonth);
+  return !Number.isFinite(last) || monthIndex(S) - last >= 3;
+}
   const pending = L.pendingMoves.splice(0, L.pendingMoves.length);
   const result = { amount: 0, arrearsPaid: 0, arrearsLabel: null, label: null, voidCost: 0, pending, tenantName: null, late: false, partial: false };
 
@@ -853,7 +865,9 @@ export function landlordRentForMonth(S, prop) {
     /* One line when the lateness starts, one when it comes back after a clean month, one when it hardens; the decision scene
        carries the rest. At the cap the balance cannot grow, so the line says the rent did not come in instead of repeating a figure
        that did not move. */
-    if (t.lateMonths === 1 || t.lateMonths % 6 === 0 || resumed) {
+    /* P4b - AT THE CAP THE RULE IS ONE LINE A QUARTER, NEVER ONE A MONTH: the rent was missed, how much, and that the balance cannot grow. */
+    if (added > 0 ? (t.lateMonths === 1 || t.lateMonths % 6 === 0 || resumed) : (resumed || capLineDue(S, t))) {
+      if (added <= 0) t.capLineMonth = monthIndex(S);
       recordJournal(S, added > 0
         ? `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`
         : `${t.name} missed the ${formatMoney(rentOwed, S.country)} rent on ${prop.name}. The ${formatMoney(Math.round(Number(t.arrearsLocal) || 0), S.country)} they owe is already at the six-month cap, so it does not grow; the rent did not come in this month.`, 'money');
