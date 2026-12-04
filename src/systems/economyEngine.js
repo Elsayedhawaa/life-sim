@@ -1142,6 +1142,9 @@ export function settleHouseholdMonth(S) {
         recordJournal(S, amountBook < 0 ? `${biz.name} lost ${formatMoney(-home, S.country)} this month (${formatMoney(-amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}).` : `${biz.name} sent home ${formatMoney(home, S.country)}: ${formatMoney(amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}.`, 'money');
       };
       const rateNote = v => bookCur === S.country ? '' : ` (${formatMoney(v, bookCur)} at ${fxRate.toFixed(4)})`;
+      /* A BOOK FIGURE ON A HOUSEHOLD LINE IS CONVERTED AND SAYS SO. The business's debt is kept in its own book money; the unpaid-bills
+         ledger lines and the debt warnings printed that number under the household's label (5,933 GBP read "5,933 EGP"). */
+      const homeText = v => bookCur === S.country ? formatMoney(v, S.country) : `${formatMoney(toHome(v), S.country)} (${formatMoney(v, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)})`;
       const pl = computeBusinessMonthFull(S, biz, { worldRevenueMult: wEff.businessRevenue });
       plBook.set(pl, { bookCur, fxRate, toHome });
       /* v493 — a construction company trades through its own account: revenue, wages, rent and tax settle into the
@@ -1279,12 +1282,15 @@ export function settleHouseholdMonth(S) {
             biz.debtSinceYear = S.year;
             biz.debtSinceMonth = S.month;
           }
+          const debtBefore = Number(biz.debtLocal) || 0;
           biz.debtLocal = Math.round((biz.debtLocal || 0) + Math.max(0,pl.costs-(pl.fundingUsed||0)) + fee);
           netDelta += toHome(pl.revenue);
           addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
           applyUnpaidWagesMorale(biz); /* W2: unpaid wages sink team morale −10 */
-          recordLedgerEntry(S, pl.costs, `Unpaid ${biz.name} costs, added to business debt (miss ${biz.misses})`, 'debt', 'loan', biz.debtLocal);
-          recordLedgerEntry(S, fee, `Late fee on ${biz.name} unpaid costs (miss ${biz.misses})`, 'debt', 'loan', biz.debtLocal);
+          recordLedgerEntry(S, toHome(pl.costs), `Unpaid ${biz.name} costs, added to business debt (miss ${biz.misses})${rateNote(pl.costs)}`, 'debt', 'loan', toHome(biz.debtLocal));
+          recordLedgerEntry(S, toHome(fee), `Late fee on ${biz.name} unpaid costs (miss ${biz.misses})${rateNote(fee)}`, 'debt', 'loan', toHome(biz.debtLocal));
+          /* the covered branch says what the month cost the household; this one says what it put on the debt (a business abroad only, as noteRepatriation does) */
+          if (bookCur !== S.country) recordJournal(S, `${biz.name} could not pay its bills this month. ${homeText(biz.debtLocal - debtBefore)} went onto its debt, the bills and a late fee.`, 'money');
           adjustCreditScore(S, -12);
           const catchUpActive = Number(biz.fate?.bankCatchUpUntil) >= S.year * 12 + S.month;
           /* One warning per missed-bill streak, whatever the bank's catch-up window says: the window pauses closure, it never removes the warning. The streak is identified by the month the debt began. */
@@ -1294,7 +1300,7 @@ export function settleHouseholdMonth(S) {
           if (biz.misses === 2 && !warned) {
             biz.fate.closureWarnedStreak = streak;
             debtMissedWarning(S, `missed_biz_${biz.id}`, `Second Missed Business Payment. ${biz.name}`,
-              `${biz.name} has missed two months of its bills (${formatMoney(biz.debtLocal, S.country)} now owed). ${catchUpActive ? 'Your bank\'s catch-up window pauses closure for now, but it ends soon. ' : ''}One more missed month once the pause is over and the business will be closed and sold for salvage. Repay the bills if you have the cash: use the Repay debt button on the business card (Career, Enterprises).`);
+              `${biz.name} has missed two months of its bills (${homeText(biz.debtLocal)} now owed). ${catchUpActive ? 'Your bank\'s catch-up window pauses closure for now, but it ends soon. ' : ''}One more missed month once the pause is over and the business will be closed and sold for salvage. Repay the bills if you have the cash: use the Repay debt button on the business card (Career, Enterprises).`);
           } else if (catchUpActive) {
             recordJournal(S, `${biz.name} remains open under its catch-up agreement. Bills and late fees still add to the debt.`, 'money');
           } else if (biz.misses >= 3 && !warned) {
@@ -1302,7 +1308,7 @@ export function settleHouseholdMonth(S) {
             biz.fate.closureWarnedStreak = streak;
             biz.misses = 2;
             debtMissedWarning(S, `missed_biz_${biz.id}_final_${S.year}_${S.month}`, `Final Warning, ${biz.name}`,
-              `The catch-up window for ${biz.name} has ended and ${formatMoney(biz.debtLocal, S.country)} is still owed. Miss one more month and the business will be closed and sold for salvage. Repay the bills if you have the cash: use the Repay debt button on the business card (Career, Enterprises).`);
+              `The catch-up window for ${biz.name} has ended and ${homeText(biz.debtLocal)} is still owed. Miss one more month and the business will be closed and sold for salvage. Repay the bills if you have the cash: use the Repay debt button on the business card (Career, Enterprises).`);
           } else if (biz.misses >= 3) {
             const closed = closeBusiness(S, biz, '3 missed monthly payments', { viaSettlement: true });
             if (closed.ok && closed.salvage > 0) {
