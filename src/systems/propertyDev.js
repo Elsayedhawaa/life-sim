@@ -421,9 +421,11 @@ export function districtLandOffers(country = 'egy', era = 2026) {
        fringe price ends up read as the district's. */
     const subMarket = (String(c.place || '').split(',').slice(1).join(',').trim()) || name;
     rows.push({
-      id: 'd_' + rows.length, district: name, place: c.place, short: (land.otherRows && land.otherRows.length) ? subMarket : name, cityName: String(c.place || '').split(',')[0].trim(), sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
+      id: 'd_' + rows.length, district: name, place: c.place, short: (land.otherRows && land.otherRows.length) ? subMarket : name, sizeSqm: STANDARD_PLOT.sizeSqm, floors: STANDARD_PLOT.floors,
       perPlotSqm: land.perPlotSqm, lowest: land.lowestPerPlotSqm, high: land.high, basis: land.basis, source: land.source, date: land.date, listings: land.listings,
-      cityFallback: !!land.cityFallback, cityName: land.cityName || null,
+      cityFallback: !!land.cityFallback,
+      /* the city a row sits in: the city's own label on a fallback row, else the city the district belongs to. A later duplicate key here used to overwrite this with null on every own-price row, so the company's "near" list never held one. */
+      cityName: land.cityFallback ? land.cityName : (cityForDistrict(name, country, era) || String(c.place || '').split(',')[0].trim() || null),
       premium: false, price: plotPriceFor(name, STANDARD_PLOT.sizeSqm, country, era)?.total ?? null
     });
     /* the premium row beside an ordinary district price: a single listing on a villa street, never the district price */
