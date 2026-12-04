@@ -12,7 +12,7 @@ import { businessValuation } from '../data/businessValuation.js';
 import { hashSeed, rand, randInt, pick, clamp } from './rng.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
-import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency } from '../data/economy.js';
+import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
 import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
@@ -799,6 +799,53 @@ export function recordJournalCapped(S, key, variants, category = 'life', max = 3
   S.journalCaps[key] = n + 1;
   recordJournal(S, variants[n % variants.length], category);
 }
+/* v627 - THE SAVE BOUNDARY IS WHERE A COUNTRY CODE IS CHECKED, NOT THE SETTLEMENT.
+   convertCurrency now refuses a country it cannot price, and there are hundreds of callers, so a
+   stale save holding a dead market would turn into a throw in the middle of a settlement: the month
+   would be lost as well as the figure. This walks the loaded save once, before any of that runs, and
+   repairs a code the exchange-rate table does not carry to the player's own country (Egypt when even
+   that is unpriceable), journalled in plain words so the player is never handed a repair in silence.
+   A code that is only missing (undefined, null, '') is left alone: the game reads that before a
+   country is chosen and it is not evidence of a bad market. */
+const COUNTRY_FIELD_KEYS = new Set(['country', 'residenceCountry', 'figuresCurrency', 'currencyCountry', 'homeCountry', 'nationality', 'countryId', 'market']);
+function countryFieldWords(path) {
+  if (/^country$/.test(path)) return 'your own country';
+  if (/business/i.test(path)) return 'one of your businesses';
+  if (/propert|housing|home/i.test(path)) return 'one of your properties';
+  if (/passport|citizen|legal/i.test(path)) return 'one of your documents';
+  if (/people|relations|person|spouse/i.test(path)) return 'one of the people in your life';
+  if (/career|job|employer/i.test(path)) return 'your job';
+  return 'a saved record';
+}
+export function guardStoredCountries(S) {
+  if (!S || typeof S !== 'object') return 0;
+  const fallback = canPriceCountry(S.country) ? S.country : 'egy';
+  const repairs = [];
+  const seen = new Set();
+  const walk = (node, path, depth) => {
+    if (!node || typeof node !== 'object' || depth > 8 || seen.has(node)) return;
+    seen.add(node);
+    const keys = Array.isArray(node) ? node.map((_, i) => i) : Object.keys(node);
+    for (const k of keys) {
+      const v = node[k];
+      const here = Array.isArray(node) ? `${path}[${k}]` : (path ? `${path}.${k}` : k);
+      if (typeof v === 'string' && !Array.isArray(node) && COUNTRY_FIELD_KEYS.has(k) && v.trim() && !canPriceCountry(v)) {
+        node[k] = fallback;
+        repairs.push({ path: here, from: v, to: fallback });
+      } else if (v && typeof v === 'object') walk(v, here, depth + 1);
+    }
+  };
+  walk(S, '', 0);
+  if (!repairs.length) return 0;
+  S.countryRepairs = (S.countryRepairs || []).concat(repairs.map(r => ({ year: S.year, from: r.from, to: r.to })));
+  if (!Array.isArray(S.journal)) S.journal = [];
+  /* The player reads plain words; the dead codes stay in S.countryRepairs for a bug report. */
+  const where = [...new Set(repairs.map(r => countryFieldWords(r.path)))].join(' and ');
+  recordJournal(S, `This save named a country the game does not price in ${where}. `
+    + `It has been set to ${getCountry(fallback).name}, so the month can be played at a real exchange rate.`, 'money');
+  return repairs.length;
+}
+
 export function recordJournal(S, text, category = 'life', meta = {}) {
   if (!S || !text) return;
   const clean = pronounizeJournal(S, String(text).trim());

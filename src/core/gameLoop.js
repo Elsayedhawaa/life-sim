@@ -29,7 +29,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
    ========================================================================== */
 
 import { chance } from './rng.js';
-import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal } from './schema.js';
+import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
@@ -221,6 +221,8 @@ export function loadGameFromStorage() {
   return readSave(localStorage, parsed => {
     {
       ensureExtendedState(parsed);
+      /* v627 - A COUNTRY CODE THE GAME CANNOT PRICE IS REPAIRED HERE, BEFORE ANY SETTLEMENT SEES IT. */
+      const countriesRepaired = guardStoredCountries(parsed);
       /* v561 - A REPAIRED SAVE IS WRITTEN BACK. Loading repairs a business in memory: a home or a store becomes a real
          unit with a rent, a branch whose parent is gone goes back to the business it belongs to, and the stored manager
          record takes the roster row's name and wage. Without writing it back, the file on the device kept the home
@@ -234,7 +236,7 @@ export function loadGameFromStorage() {
            them and two screens could disagree. The backfill fills only what a record lacks and the save is written back,
            so the documents keep reading exactly what they read before. */
         const identityFilled = backfillIdentityRecords(parsed);
-        if (parsed.businessRepairPending || identityFilled) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) {}
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;

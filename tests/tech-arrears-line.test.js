@@ -1,0 +1,12 @@
+import assert from'node:assert/strict';import{createNewLifeState,ensureExtendedState}from'../src/core/schema.js';import{createBusiness}from'../src/systems/businessEngine.js';import{techAction,computeTechMonth,renderTech}from'../src/systems/techStartup.js';import{catalogAction}from'../src/systems/companyCatalog.js';import{branchAction}from'../src/systems/companyBranches.js';import{checkFundingAfterMonth}from'../src/systems/businessGrowth.js';import{settleHouseholdMonth}from'../src/systems/economyEngine.js';
+/* v629 - arrears are a fact about what the startup owes and stay on the money screen whatever the warning says.
+   Before this, the unpaid bills were printed only inside the funding warning, so the first positive month cleared
+   the warning and the arrears line with it. Measured: the startup owes 40,456, a positive month clears the warning,
+   and the money screen still names the 40,456. */
+const s=createNewLifeState({country:'usa',seed:61});ensureExtendedState(s);s.year=2026;s.month=1;s.player.age=30;s.money.cash=1e9;const b=createBusiness(s,'tech_founder','Regional App',{mode:'full_time'}).biz;techAction(s,b,'niche','saas');b.tech.stage='live';b.tech.users=1000;b.tech.reserve=100000;catalogAction(s,b,'enable');b.growth={locations:[{name:'Regional product office',monthly:1000}],equipment:0,history:[],used:[]};branchAction(s,b,'split',0);const site=b.growth.locations[0].site;branchAction(s,b,'audience',0);branchAction(s,b,'fund',0);for(const role of['developer','developer','support','cto'])branchAction(s,b,'hire',0,role);branchAction(s,b,'manager',0,site.staff[0].id);s.month=2;computeTechMonth(s,b,()=>({tax:0,label:'t'}));branchAction(s,b,'manager',0);s.month=3;computeTechMonth(s,b,()=>({tax:0,label:'t'}));s.month=4;settleHouseholdMonth(s);
+const owed=b.tech.arrears;assert.ok(owed>0);const fig=String(Math.round(owed)).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const warned=renderTech(s,b,'money');assert.ok(warned.includes(fig));assert.match(warned,/still owes/);
+s.month=5;checkFundingAfterMonth(s,b,{...b.lastPL,net:5000,tax:0});assert.equal(b.fundingStage,0);assert.equal(b.tech.arrears,owed);
+const quiet=renderTech(s,b,'money');assert.doesNotMatch(quiet,/No runway|does not cover a month/);assert.match(quiet,/still owes/);assert.ok(quiet.includes(fig));
+b.tech.arrears=0;assert.doesNotMatch(renderTech(s,b,'money'),/still owes/);
+console.log('Arrears stay on the startup money screen after a positive month clears the warning, and clear when paid pass');

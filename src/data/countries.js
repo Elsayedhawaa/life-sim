@@ -693,6 +693,22 @@ export function setUnknownCountryPolicy(mode) {
    and that is the one place a throw would cost more than a wrong label. */
 const outsideBrowser = () => typeof window === 'undefined';
 
+/* v627 - ONE ANSWER TO "IS THIS CODE STRICT?", SHARED BY EVERY LOOKUP THAT PRICES OR NAMES A COUNTRY.
+   getCountry and the exchange-rate table both have to decide whether an unknown code is a loud
+   failure or a labelled fallback, and they must decide it the same way, or a save can crash in one
+   and be silently mispriced in the other. */
+export function unknownCountryStrict() {
+  return unknownCountryPolicy.mode === 'throw'
+    || (unknownCountryPolicy.mode === 'auto' && outsideBrowser());
+}
+/* The same once-per-code console warning getCountry uses, so a code named by two lookups is named once. */
+export function warnUnknownCountryOnce(key, message) {
+  if (!key || warnedUnknownCountries.has(key)) return false;
+  warnedUnknownCountries.add(key);
+  if (typeof console !== 'undefined' && console.error) console.error('[world-life] ' + message);
+  return true;
+}
+
 export function getCountry(countryId) {
   const key = countryId == null ? '' : String(countryId).toLowerCase();
   if (key && COUNTRIES[key]) return COUNTRIES[key];

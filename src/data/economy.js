@@ -1,4 +1,4 @@
-import { COUNTRIES } from './countries.js';
+import { COUNTRIES, unknownCountryStrict, warnUnknownCountryOnce } from './countries.js';
 /* ============================================================================
    World Life 2.0 — Canonical Historical Economy, CPI, FX, Gold & Tax Engine
    Covers 1960–2100 across all 18 countries with ZERO currency round-trip drift.
@@ -509,8 +509,36 @@ export function eraLocalHouseCost(amount2026Local, countryId, year) {
 }
 
 
+/* v627 - A COUNTRY WITH NO EXCHANGE RATE IS NOT A DOLLAR COUNTRY.
+   The old line was `FX_PER_USD_ANCHORS[countryId] ? countryId : 'usa'`, so any code the table did
+   not carry was priced one-for-one as US dollars and nothing said so: a stale save, a typo in a
+   listing's market, or a market added without an anchor would convert a figure at the wrong rate
+   and the number would look ordinary. Every one of the 18 markets the game ships has an anchor,
+   so this only ever fires on a code that should not exist.
+   It follows getCountry's rule exactly (see unknownCountryStrict): loud wherever the game code runs
+   outside a browser, a labelled fallback in play, because a throw in front of a player costs the
+   session. The save boundary (guardStoredCountries) checks stored codes before any of this runs, so
+   in normal play neither branch is reached. */
+export function canPriceCountry(countryId) {
+  return countryId != null && Object.prototype.hasOwnProperty.call(FX_PER_USD_ANCHORS, countryId);
+}
+function pricedCountryId(countryId) {
+  if (canPriceCountry(countryId)) return countryId;
+  const key = countryId == null ? '' : String(countryId).toLowerCase();
+  /* A missing code is not a wrong one: the game reads it before a country is chosen, and getCountry
+     keeps its default for it too. Only a code that names something unpriced is a bug. */
+  if (!key) return 'usa';
+  if (unknownCountryStrict()) {
+    throw new Error(`No exchange rate for country code "${countryId}". Priced codes: ${Object.keys(FX_PER_USD_ANCHORS).join(', ')}. `
+      + 'Converting it would price it one-for-one as US dollars, which is a wrong figure with no error attached.');
+  }
+  warnUnknownCountryOnce(key, `no exchange rate for country code "${countryId}": converting at the US dollar rate so play keeps running, `
+    + 'but this is a bug. Add the market to FX_PER_USD_ANCHORS or fix the code.');
+  return 'usa';
+}
+
 export function usdRate(countryId, year) {
-  const cid = FX_PER_USD_ANCHORS[countryId] ? countryId : 'usa';
+  const cid = pricedCountryId(countryId);
   if (cid === 'usa') return 1.0;
   const y = Number(year) || REFERENCE_YEAR;
   const base = interpolateCurve(FX_PER_USD_ANCHORS[cid], Math.min(y, REFERENCE_YEAR));
