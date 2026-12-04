@@ -1582,6 +1582,8 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     ownerOneRoleV636: true,
     /* v656 - a shop LAUNCHED NOW is sized to the trade's measured turnover per head (ventureCatalog.js); a shop already open keeps the old door */
     demandAnchorV656: FOOTFALL_TRADES.has(String(bp.id)),
+    /* v671 - a shop LAUNCHED NOW gets v660's shelf rule (spoiled stock does not return to the shelf); a shop already open keeps the old return (businessMonthly.js) */
+    shelfV671: true,
     /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
        Law, clinic and gym keep the profit-based brand: items a month is not a measure for a high-price, low-volume trade, and
        giving a law firm the customers rule cut its brand-driven takings (egy law year-1 pre-tax 19.5% against the 22-36% band). */
