@@ -50,7 +50,10 @@ export const CREW_GEAR = { tools: 1, machine: 1 };
 export const MATERIAL_SHARE = 0.55;
 
 /* How many crews each premises level can hold. A home office holds none: a crew needs a yard to load from. */
-export const BASE_CREWS = [0, 1, 2, 4];
+/* v624 - the opening rung holds one crew: a company that opens unable to put a crew on site is a broken start, not a
+   hard one. Rung 0 is kept as it was so an older save that reads at rung 0 keeps its meaning, but no construction
+   company opens there: a builder opens in the yard it rents, which is rung 1. */
+export const BASE_CREWS = [1, 1, 2, 4];
 /* v562 - A BASE IS A UNIT, NOT A HOUSE. The first rung was a home office, and home is not an address a business trades
    from. The rungs now read as sizes in plain words, the same words the premises desk uses: Small unit, Medium unit,
    Large unit, Very large unit. The crew allowance per rung is unchanged. */
@@ -90,6 +93,11 @@ export function companyBookCurrency(S, b) {
 
 export function ensureConstruction(S, b) {
   if (!b) return null;
+  /* v624 - A BUILDER OPENS IN ITS YARD. The company rents a workshop unit (the "Small yard" family), and that yard is
+     the second rung of the base ladder: one crew on site, which is what v581 says the opening unit runs. Before this the
+     company was recorded at rung 0 while it paid for a yard, so it opened unable to put a crew on site and its staff cap
+     was 2 against a six-person roster. The rung follows the unit it actually rents, and only while the record has none. */
+  if (b.enterprise && !Number(b.enterprise.office) && /yard|workshop/i.test(String(b.premises?.unitId || '') + ' ' + String(b.premises?.label || ''))) b.enterprise.office = 1;
   if (!b.construction) {
     b.construction = {
       version: 1,

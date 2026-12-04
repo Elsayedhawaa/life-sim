@@ -12,7 +12,7 @@ import {
   reputationBand, TENDER_SCOPES, tenderRequirement, companyShortfall, recoveryOptions, companyRunway, companyValuation, ownerStake,
   sellAllGear, cutWages, closeCompany, gearSalePrice, lastResortTerms, takeLastResortLoan, coverCompanyShortfall, companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, hireApplicant,
   ensureConstruction, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
-  crewFormBlocker, siteCapacityBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier,
+  crewFormBlocker, siteCapacityBlocker, projectBlocker, accountBalance, siteBase, gearCoverage, buySiteGear, setSupplier, BASE_CREWS,
   materialsForProject, settleCompanyAccountMonth, supplierFor, staffCap
 } from '../src/systems/companyConstruction.js';
 import { getMarket, constructionFor } from '../src/data/propertyMarket.js';
@@ -38,8 +38,10 @@ function constructionCompany(S, name = 'Hawaa Contracting') {
 const S = fresh();
 const b = constructionCompany(S);
 /* v581 removed the home office. A new company opens in the smallest rented unit of its own trade, which for a builder
-   is the trade workshop, and that unit runs one crew on site. This block used to assert that a home office ran none. */
-assert.equal(siteBase(b).label, 'Trade workshop', 'a new construction company opens in a rented trade workshop');
+   is the workshop yard, and that unit runs one crew on site. This block used to assert that a home office ran none.
+   v624 - the unit keeps its own name: the workshop family's small unit is called "Small yard", and the rung only
+   decides the crew allowance, so this line no longer expects the ladder's legacy word "Trade workshop". */
+assert.equal(siteBase(b).label, 'Small yard', 'the opening unit keeps the name it was rented under');
 assert.equal(siteBase(b).crews, 1, 'the trade workshop it opens in runs one crew on site');
 /* v498: space limits how many crews can be ON SITE at once, never whether a crew can exist. */
 assert.notEqual((crewFormBlocker(S, b) || {}).code, 'base', 'forming a crew is never refused for want of a base');
@@ -52,8 +54,9 @@ assert.equal(S.money.cash, cashBefore - 30e6, 'the player paid for the deposit')
 assert.equal(accountBalance(b), 30e6, 'the company holds it');
 
 /* The base is rented through the company's premises, and it is what limits crews. */
-/* the company already opened in the workshop, so this takes the next size up, which holds two crews */
+/* the company already opened in the workshop yard (rung 1), so this takes the next size up, which holds two crews */
 assert.ok(companyAction(S, b, 'premises', '').ok, 'took the next size of base');
+assert.equal(siteBase(b).level, 2, 'the base moved up one rung');
 assert.equal(siteBase(b).crews, 2, 'the next size up holds two crews');
 assert.ok(siteBase(b).rent > 0, 'the base costs rent every month');
 
@@ -148,11 +151,13 @@ b.enterprise.office = 1;
 assert.equal(siteBase(b).level, officeLevel, 'the bigger of the label and the level wins');
 assert.equal(b.enterprise.office, officeLevel, 'the stored level is written back to agree with the label');
 assert.equal(b.premises.label, premisesLabel, 'and the label stays what the player rented');
-/* A real home office, both halves saying so, refuses a site and names the base. */
+/* v624 - RUNG 0 HOLDS ONE CREW. A legacy home-office save is read at rung 0, so it now runs one crew on site instead
+   of none: a business that opens unable to work is a broken start, and v581 removed the home office as a place to
+   trade. Rung 0 is otherwise dead for construction, and the base no longer refuses a site on its own. */
 b.enterprise.office = 0;
 b.premises.label = 'Home office';
-assert.equal(siteBase(b).crews, 0, 'a home office runs no crew on site');
-assert.equal(projectBlocker(S, b, plot2).code, 'base', 'a home office refuses a site and names the base');
+assert.equal(siteBase(b).crews, BASE_CREWS[0], 'a rung-0 base runs the crew the ladder allows');
+assert.notEqual((projectBlocker(S, b, plot2) || {}).code, 'base', 'the base no longer refuses a site on its own');
 b.enterprise.office = officeLevel;
 b.premises.label = premisesLabel;
 const other = createBusiness(S, 'enterprise_food', 'Cafe Not Building', { mode: 'full_time' }).biz;
