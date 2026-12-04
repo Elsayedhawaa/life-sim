@@ -1155,7 +1155,12 @@ export function settleHouseholdMonth(S) {
         const unfunded = Math.max(0, Math.round(-pl.net - (pl.fundingUsed || 0)));
         netDelta += pl.revenue;
         addIncome(pl.revenue, `Business revenue: ${biz.name}`);
-        bizSettlePLs.push(pl);
+        /* v624 - THE MONTH IS PAID ONCE. This used to hand every startup P&L to bizSettlePLs, which the month then
+           charges to the household as "Business costs" and business tax, while the reserve paid the same loss through
+           fundingUsed: a funded startup paid its month twice. A month the reserve paid anything from is the reserve's
+           month and does not reach the household; whatever the reserve could not cover is arrears on the startup
+           (v576), never a second household bill. An unfunded month is still the owner's bill, paid once. */
+        if (!(Number(pl.fundingUsed) > 0)) bizSettlePLs.push(pl);
         if (unfunded > 0) {
           biz.tech.arrears = Math.round((Number(biz.tech.arrears) || 0) + unfunded);
           pl.unfunded = unfunded;

@@ -49,8 +49,9 @@ export const CREW_GEAR = { tools: 1, machine: 1 };
    assumption. */
 export const MATERIAL_SHARE = 0.55;
 
-/* How many crews each premises level can hold. A home office holds none: a crew needs a yard to load from. */
-export const BASE_CREWS = [0, 1, 2, 4];
+/* How many crews each premises level can hold. v624 - the opening rung holds one: a company that opens unable to put a
+   crew on site is a broken start, not a hard one (v581). The rest of the ladder is unchanged. */
+export const BASE_CREWS = [1, 1, 2, 4];
 /* v562 - A BASE IS A UNIT, NOT A HOUSE. The first rung was a home office, and home is not an address a business trades
    from. The rungs now read as sizes in plain words, the same words the premises desk uses: Small unit, Medium unit,
    Large unit, Very large unit. The crew allowance per rung is unchanged. */
@@ -90,6 +91,11 @@ export function companyBookCurrency(S, b) {
 
 export function ensureConstruction(S, b) {
   if (!b) return null;
+  /* v624 - A BUILDER OPENS IN ITS YARD. The company rents a workshop unit (the "Small yard" family), and that yard is
+     the second rung of the base ladder: one crew on site, which is what v581 says the opening unit runs. Before this the
+     company was recorded at rung 0 while it paid for a yard, so it opened unable to put a crew on site and its staff cap
+     was 2 against a six-person roster. The rung follows the unit it actually rents, and only while the record has none. */
+  if (b.enterprise && !Number(b.enterprise.office) && /yard|workshop/i.test(String(b.premises?.unitId || '') + ' ' + String(b.premises?.label || ''))) b.enterprise.office = 1;
   if (!b.construction) {
     b.construction = {
       version: 1,
@@ -153,10 +159,13 @@ export function siteBase(b) {
   const namedLevel = named >= 0 ? named : legacy;
   if (namedLevel > level) level = namedLevel;
   if (b && b.enterprise && Number(b.enterprise.office) !== level) b.enterprise.office = level;
-  if (b && b.premises && (namedLevel !== level || !b.premises.label)) b.premises.label = BASE_LABELS[level];
+  /* v624 - THE UNIT KEEPS ITS OWN NAME. A unit rented as "Small yard" is not renamed into the rung's words: only a
+     label written by an older build (a legacy word) or an empty one is brought up to the current words. The rung
+     decides the crew allowance; it does not rename the place the player rented. */
+  if (b && b.premises && (legacy >= 0 || !b.premises.label)) b.premises.label = BASE_LABELS[level];
   return {
     level,
-    label: BASE_LABELS[level],
+    label: String(b?.premises?.label || BASE_LABELS[level]),
     rent: Math.max(0, Number(b?.premises?.monthlyRentLocal) || 0),
     crews: BASE_CREWS[level]
   };
