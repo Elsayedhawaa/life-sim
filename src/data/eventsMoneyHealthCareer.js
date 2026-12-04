@@ -51,6 +51,7 @@ import { businessesOf, ensureBusinessContract } from '../systems/businessPremise
    buyShopItemForEvent in economyEngine.js): real item, real price, charged
    through the ledger, and the item exists in the player's possessions after. */
 import { cheapestShopItem, shopItemPriceLocal, buyShopItemForEvent } from '../systems/economyEngine.js';
+import { adjustCreditScore } from '../systems/creditScoreScale.js';
 
 /* Cheapest mobile phone on sale this year (landlines and pagers excluded) —
    the real phone a child or a parent would actually be bought. */
@@ -142,7 +143,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Pay half now and ask for a payment plan', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
-              st.money.creditScore = clamp(st.money.creditScore + (-5), 300, 900);
+              adjustCreditScore(st, -5);
               recordJournal(st, `You paid half the electricity bill and arranged to pay the rest over the next two months.`, 'money');
             },
           },
@@ -641,7 +642,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             label: "Use it to clear a debt",
             effect: (st) => {
               walletMove(st, +A, 'Use it to clear a debt', 'money');
-              st.money.creditScore = clamp(st.money.creditScore + (+6), 300, 900);
+              adjustCreditScore(st, 6);
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-5));
               recordJournal(st, `You used the ${formatMoney(A, S.country)} bonus to clear an old debt. The weight of it lifted at once.`, 'money');
             },
@@ -1735,7 +1736,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Pay it late and accept the extra fee', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              st.money.creditScore = clamp(st.money.creditScore + (-3), 300, 900);
+              adjustCreditScore(st, -3);
               recordJournal(st, `You put the fine aside and paid it late, with the extra fee: ${formatMoney(B, S.country)} in total.`, 'money');
             },
           },
@@ -5873,7 +5874,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             label: "Use it to pay down debt",
             effect: (st) => {
               if (st.career.job) st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * (1 + (+5) / 100));
-              st.money.creditScore = clamp(st.money.creditScore + (+4), 300, 900);
+              adjustCreditScore(st, 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-4));
               recordJournal(st, `You used the raise to pay down debt, ${formatMoney(A, S.country)} a month at a time.`, 'career');
             },

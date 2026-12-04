@@ -7,8 +7,19 @@ export function familyNameKnown(S) {
 }
 export function familyNameCreditPoints(S) { return familyNameKnown(S) ? NAME_CREDIT_POINTS[S.familyTier] : 0; }
 export function familyNameInterviewPoints(S) { return familyNameKnown(S) ? NAME_INTERVIEW_POINTS[S.familyTier] : 0; }
-/* The score a lender reads: your own score plus the name, capped at the scale's top. */
-export function lenderCreditScore(S) { return Math.min(900, (S.money?.creditScore ?? 0) + familyNameCreditPoints(S)); }
+/* ============================================================================
+   ONE OWNER FOR THE CREDIT SCORE.
+   Two numbers carried this name. Every screen printed S.money.creditScore;
+   every gate a lender runs — the card application, the personal loan, the
+   business loan, the rescue loan, the mortgage capacity — read that score plus
+   the family-name lift. In a life where the name is known those are two
+   numbers thirty points apart, so the Wallet printed 696 while the engine
+   approved as 726: a card needing 700 showed SCORE SHORT above a button that
+   worked, and a refusal printed a score it had not tested.
+   The number a lender reads is the number the player is shown. It is worked
+   out here, once, and every surface asks this.
+   ============================================================================ */
+export function creditScore(S) { return Math.min(900, (Number(S?.money?.creditScore) || 0) + familyNameCreditPoints(S)); }
 
 /* v553 — A NAME TYPED ONCE AT SETUP COULD NEVER BE CORRECTED, and every surname-derived string inherited the typo: the
    documents card, the driving licence, the journal and the company names createBusiness builds from the surname

@@ -52,7 +52,7 @@ export function remainingTermAfterPaydown(balance, payment, annualRate) {
      biz, loanId) once the business exists.
    ========================================================================== */
 
-import { lenderCreditScore } from './familyName.js';
+import { creditScore } from './familyName.js';
 import { clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
@@ -61,6 +61,7 @@ import { V1_LOAN_PRODUCTS } from '../data/megaFinanceAndMarkets.js';
 import { hasValidResidenceForBanking } from './economyEngine.js';
 /* v2.12 Worker 3 — the one central disabled-button reason helper. */
 import { lockReason } from '../ui/lockReason.js';
+import { adjustCreditScore } from './creditScoreScale.js';
 
 const MAX_ACTIVE_LOANS = 2; // same cap as takePersonalLoan
 const FALLBACK_REQ_SCORE = 620;
@@ -131,8 +132,8 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
   const amt = Math.round(Number(amountLocal) || 0);
   if (!Number.isFinite(amt) || amt <= 0) return { ok: false, msg: 'Invalid loan amount.' };
   const terms = businessLoanTerms(S, amt, { typeId, years: opts.years });
-  if (lenderCreditScore(S) < terms.reqScore) {
-    return { ok: false, msg: `Credit score (${S.money.creditScore}) is below the ${terms.reqScore} this business loan requires.` };
+  if (creditScore(S) < terms.reqScore) {
+    return { ok: false, msg: `Credit score (${creditScore(S)}) is below the ${terms.reqScore} this business loan requires.` };
   }
   if (terms.minAmount > 0 && amt < terms.minAmount) {
     return { ok: false, msg: `This loan starts at ${formatMoney(terms.minAmount, S.country)}.` };
@@ -207,7 +208,7 @@ export function payExtraOnBusinessLoan(S, biz, amountLocal) {
     loan.balance = 0;
     S.money.loans = (S.money.loans || []).filter(l => l.id !== loan.id);
     biz.loanId = null;
-    S.money.creditScore = clamp(S.money.creditScore + 18, 300, 850);
+    adjustCreditScore(S, 18);
     recordJournal(S, `Cleared the business loan for ${biz.name} in full with an extra payment.`, 'money');
     return { ok: true, msg: `Business loan for ${biz.name} cleared in full.`, cleared: true };
   }
@@ -242,7 +243,7 @@ export function renderBusinessLoanSection(S, biz) {
   const sample = terms.maxAmount > 0
     ? [terms.minAmount, Math.round((terms.minAmount + terms.maxAmount) / 2), terms.maxAmount]
     : [];
-  const canBorrow = lenderCreditScore(S) >= terms.reqScore && (S.money.loans || []).length < MAX_ACTIVE_LOANS;
+  const canBorrow = creditScore(S) >= terms.reqScore && (S.money.loans || []).length < MAX_ACTIVE_LOANS;
   const buttons = sample.map(amt => {
     const t = businessLoanTerms(S, amt, { typeId: biz?.typeId || null });
     return `<button class="btn btn-sm" data-action="biz-loan-take" data-biz="${biz ? escHtml(biz.id) : ''}" data-type="${biz ? escHtml(biz.typeId) : ''}" data-amount="${amt}" ${canBorrow ? '' : 'disabled'}>Borrow ${formatMoney(amt, countryId)} (${formatMoney(t.monthlyPayment, countryId)}/mo)</button>`;
@@ -254,7 +255,7 @@ export function renderBusinessLoanSection(S, biz) {
   <div class="biz-loan-section" style="margin-top:10px;">
     <h4>Business loan</h4>
     <div class="muted">${escHtml(terms.source)}${terms.maxAmount > 0 ? ` · ${formatMoney(terms.minAmount, countryId)}–${formatMoney(terms.maxAmount, countryId)} · up to ${terms.termYears} years` : ''}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${buttons || '<span class="muted">No loan amounts available.</span>'}${!canBorrow ? lockReason(lenderCreditScore(S) < terms.reqScore ? `Credit score ${S.money.creditScore}${lenderCreditScore(S) > S.money.creditScore ? ` (${lenderCreditScore(S)} to lenders with your family name)` : ''} is below the ${terms.reqScore} this loan requires` : 'You already have the maximum 2 active loans', lenderCreditScore(S) < terms.reqScore ? 'Raise your credit score first' : 'Pay a loan off first') : ''}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${buttons || '<span class="muted">No loan amounts available.</span>'}${!canBorrow ? lockReason(creditScore(S) < terms.reqScore ? `Credit score ${S.money.creditScore}${creditScore(S) > S.money.creditScore ? ` (${creditScore(S)} to lenders with your family name)` : ''} is below the ${terms.reqScore} this loan requires` : 'You already have the maximum 2 active loans', creditScore(S) < terms.reqScore ? 'Raise your credit score first' : 'Pay a loan off first') : ''}</div>
     <div class="muted" style="font-size:12px;margin-top:4px;">Payments run through your normal debts: miss one and there is a fee, miss two and you get a warning, miss three and it goes to collections. If the business closes, the loan stays. You still owe it.</div>
   </div>`;
 }

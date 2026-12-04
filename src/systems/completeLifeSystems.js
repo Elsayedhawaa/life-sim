@@ -2,7 +2,7 @@ import { egyptHouseholdFor } from '../data/economy.js';
 import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
-import { lenderCreditScore } from './familyName.js';
+import { creditScore } from './familyName.js';
 import {closePlayerLease} from './playerTenancy.js';
 import{careerHours}from'./careerSchedule.js';
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
@@ -98,6 +98,7 @@ import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, gra
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal } from './economyEngine.js';
 import { effectiveResaleLocal, isConsumableItem } from './shopWearOut.js';
 import { startPregnancy } from './marriageFamilyEngine.js';
+import { adjustCreditScore } from './creditScoreScale.js';
 
 /* ============================================================================
    1. DEEP REAL ESTATE: COMPOUNDS, UNIT SHAPES, FINISHING, ROOMS, STAFF & LAND
@@ -1134,8 +1135,8 @@ export function openCreditCard(S, cardId) {
   const spec = cardsHere.find(c => c.id === cardId);
   if (!spec) return { ok: false, msg: 'That card is not offered yet.' };
   if (S.creditCards.some(c => c.catalogId === spec.id)) return { ok: false, msg: 'You already hold this card.' };
-  if (lenderCreditScore(S) < (spec.reqScore || 580)) {
-    return { ok: false, msg: `Requires ${spec.reqScore} credit score (yours: ${S.money.creditScore}).` };
+  if (creditScore(S) < (spec.reqScore || 580)) {
+    return { ok: false, msg: `Requires ${spec.reqScore} credit score (yours: ${creditScore(S)}).` };
   }
 
   const limitLocal = eraLocalCost(spec.maxLimit ? Math.round((spec.minLimit + spec.maxLimit) / 2) : 25000, S.country, S.year);
@@ -1162,7 +1163,7 @@ export function payCreditCard(S, ccId, full = true) {
 
   walletMove(S, -pay, `Credit card payment: ${cc.name}`, 'bank');
   cc.balance = Math.max(0, Math.round(cc.balance - pay));
-  if (cc.balance === 0) S.money.creditScore = clamp(S.money.creditScore + 8, 300, 850);
+  if (cc.balance === 0) adjustCreditScore(S, 8);
   return { ok: true, msg: `Paid ${formatMoney(pay, S.country)} toward ${cc.name}.` };
 }
 

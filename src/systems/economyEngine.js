@@ -5,7 +5,7 @@ import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCos
 import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egyptRepairCosts.js';
 import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.js';
 import { plateFor } from '../ui/carDocuments.js';
-import { lenderCreditScore } from './familyName.js';
+import { creditScore } from './familyName.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';
 import {closePlayerLease,reconcilePlayerLease,recordPlayerRentDue,tickPlayerRentalDamage} from './playerTenancy.js';
@@ -76,6 +76,7 @@ import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenan
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
 /* v2.15 W2 — career market: the pension pot accrues in the settlement. */
 import { accruePensionMonth, pensionSlipFor } from './careerMarket.js';
+import { adjustCreditScore } from './creditScoreScale.js';
 
 const LIFESTYLE_MULTS = {
   frugal: 0.74,
@@ -739,7 +740,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       summary.living += sharePaid;
       d -= sharePaid;
     } else {
-      S.money.creditScore = clamp(S.money.creditScore - 22, 300, 850);
+      adjustCreditScore(S, -22);
       for (const fid of [...S.relations.friendIds, ...S.relations.siblingIds].slice(0, 3)) {
         const fp = S.people[fid];
         if (fp && fp.alive) rememberDeed(S, fp, 'broke_promise', `Missed monthly share in ${gm.name}.`, { trust: -15, respect: -14, resentment: 18 });
@@ -751,7 +752,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       if(gm.arrears>0)S.money.loans.push({id:nextId(S,'circledebt'),label:'Unpaid savings circle shares',balance:gm.arrears,monthlyPayment:Math.ceil(gm.arrears/12),annualRate:0,remainingMonths:12,country:S.country,missedMonths:0});
       S.money.gamiyaHistory??=[];S.money.gamiyaHistory.push({...gm,endedYear:S.year,endedMonth:S.month});
       S.gamiya = null;
-      if(!gm.arrears)S.money.creditScore = clamp(S.money.creditScore + 12, 300, 850);
+      if(!gm.arrears)adjustCreditScore(S, 12);
     }
   }
 
@@ -855,7 +856,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       const fee = Math.max(10, Math.round(plan.monthlyPay * 0.10));
       plan.balanceRemaining = Math.round(plan.balanceRemaining + fee);
       recordLedgerEntry(S, fee, `Late fee on ${plan.label} (miss ${plan.missedMonths})`, 'debt', 'bnpl', plan.balanceRemaining);
-      S.money.creditScore = clamp(S.money.creditScore - 12, 300, 850);
+      adjustCreditScore(S, -12);
       if (plan.missedMonths === 2) {
         debtMissedWarning(S, `missed_bnpl_${plan.id}`, `Second Missed BNPL Split, ${plan.label}`,
           `You have missed two ${plan.label} splits. One more and the plan is cancelled and the balance sent to collections as a loan.`);
@@ -886,13 +887,13 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         d -= minDue;
         cc.balance = Math.max(0, cc.balance - minDue);
         cc.missedMonths = 0;
-        if (cc.balance === 0) S.money.creditScore = clamp(S.money.creditScore + 8, 300, 850);
+        if (cc.balance === 0) adjustCreditScore(S, 8);
       } else {
         cc.missedMonths += 1;
         const fee = Math.max(25, Math.round(cc.balance * 0.05));
         cc.balance = Math.round(cc.balance + fee);
         recordLedgerEntry(S, fee, `Late fee on ${cc.name} (miss ${cc.missedMonths})`, 'debt', 'card', cc.balance);
-        S.money.creditScore = clamp(S.money.creditScore - 15, 300, 850);
+        adjustCreditScore(S, -15);
         if (cc.missedMonths === 2) {
           debtMissedWarning(S, `missed_card_${cc.id}`, `Second Missed Card Payment. ${cc.name}`,
             `You have missed two minimum payments on ${cc.name}. One more and the bank cuts your limit and raises your APR.`);
@@ -901,7 +902,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
           cc.limit = Math.max(100, Math.round(cc.limit * 0.5));
           cc.apr = Math.round(((cc.apr || 0.24) + 0.06) * 1000) / 1000;
           cc.missedMonths = 0;
-          S.money.creditScore = clamp(S.money.creditScore - 20, 300, 850);
+          adjustCreditScore(S, -20);
           recordJournal(S, `After 3 missed minimums, ${cc.name} cut your limit to ${formatMoney(cc.limit, S.country)} and raised your APR to ${Math.round(cc.apr * 100)}% (penalty APR).`, 'money');
         }
       }
@@ -1284,7 +1285,7 @@ export function settleHouseholdMonth(S) {
           applyUnpaidWagesMorale(biz); /* W2: unpaid wages sink team morale −10 */
           recordLedgerEntry(S, pl.costs, `Unpaid ${biz.name} costs, added to business debt (miss ${biz.misses})`, 'debt', 'loan', biz.debtLocal);
           recordLedgerEntry(S, fee, `Late fee on ${biz.name} unpaid costs (miss ${biz.misses})`, 'debt', 'loan', biz.debtLocal);
-          S.money.creditScore = clamp(S.money.creditScore - 12, 300, 850);
+          adjustCreditScore(S, -12);
           const catchUpActive = Number(biz.fate?.bankCatchUpUntil) >= S.year * 12 + S.month;
           /* One warning per missed-bill streak, whatever the bank's catch-up window says: the window pauses closure, it never removes the warning. The streak is identified by the month the debt began. */
           const streak = `${biz.debtSinceYear}-${biz.debtSinceMonth}`;
@@ -1497,7 +1498,7 @@ export function settleHouseholdMonth(S) {
         prop.nativeInstallmentRemaining = (prop.nativeInstallmentRemaining || 0) + feeNative;
         prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining, prop.country, S.country, S.year));
         recordLedgerEntry(S, feeLocal, `Late fee on ${prop.name} instalment (miss ${prop.missedMonths})`, 'debt', 'loan', prop.installmentRemaining);
-        S.money.creditScore = clamp(S.money.creditScore - 12, 300, 850);
+        adjustCreditScore(S, -12);
         if (prop.missedMonths === 2) {
           debtMissedWarning(S, `missed_inst_${prop.id}`, `Second Missed Instalment, ${prop.name}`,
             `You have missed two monthly instalments on ${prop.name}. One more missed payment and the lender will foreclose and auction the property.`);
@@ -1736,7 +1737,7 @@ export function settleHouseholdMonth(S) {
         loan.missedMonths = 0;
         if (loan.balance <= 0) {
           recordJournal(S, `Cleared collections debt in full: ${loan.label}.`, 'money');
-          S.money.creditScore = clamp(S.money.creditScore + 10, 300, 850);
+          adjustCreditScore(S, 10);
           continue;
         }
       }
@@ -1748,7 +1749,7 @@ export function settleHouseholdMonth(S) {
       const fee = Math.max(10, Math.round(payAmt * 0.05));
       loan.balance = Math.round(loan.balance + fee);
       recordLedgerEntry(S, fee, `Late fee on ${loan.label} (miss ${loan.missedMonths})`, 'debt', 'loan', loan.balance);
-      S.money.creditScore = clamp(S.money.creditScore - 12, 300, 850);
+      adjustCreditScore(S, -12);
       if (loan.missedMonths === 2) {
         debtMissedWarning(S, `missed_loan_${loan.id}`, `Second Missed Payment, ${loan.label}`,
           `You have missed two payments on ${loan.label}. One more and the lender moves to repossession / collections.`);
@@ -1768,7 +1769,7 @@ export function settleHouseholdMonth(S) {
           }
         }
         loan.inCollections = true;
-        S.money.creditScore = clamp(S.money.creditScore - 30, 300, 850);
+        adjustCreditScore(S, -30);
         recordJournal(S, `${loan.label} was sent to collections after 3 missed payments. The balance is frozen, your credit score fell sharply, and collectors will pursue it.`, 'money');
       }
       remainingLoans.push(loan);
@@ -1789,7 +1790,7 @@ export function settleHouseholdMonth(S) {
       remainingLoans.push(loan);
     } else {
       recordJournal(S, `Cleared loan in full: ${loan.label}.`, 'money');
-      S.money.creditScore = clamp(S.money.creditScore + 18, 300, 850);
+      adjustCreditScore(S, 18);
     }
   }
   S.money.loans = remainingLoans;
@@ -1959,7 +1960,7 @@ export function settleHouseholdMonth(S) {
 
   /* 15. REAL INSOLVENCY, EVICTION & BANKRUPTCY CONSEQUENCES */
   if (S.money.cash < 0||summary.rentArrearsAdded>0) {
-    S.money.creditScore = clamp(S.money.creditScore - 12, 300, 850);
+    adjustCreditScore(S, -12);
     S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
 
     // Explicit lease evidence wins over unrelated food/debt insolvency.
@@ -2011,7 +2012,7 @@ export function settleHouseholdMonth(S) {
       S.legal.travelBanInCountry = null;
     }
     if (S.month === 12 && S.year > S.money.bankruptUntilYear) {
-      S.money.creditScore = clamp(S.money.creditScore + 8, 300, 850);
+      adjustCreditScore(S, 8);
     }
   }
 }
@@ -2259,7 +2260,7 @@ export function personalLoanGates(S) {
   if (S.player.age < 21) return 'Must be at least 21 for bank credit.';
   if (!hasValidResidenceForBanking(S)) return 'New bank credit requires a valid residence status. Regularise your visa first.';
   if (S.year <= S.money.bankruptUntilYear) return `Bankruptcy flag blocks new credit until ${S.money.bankruptUntilYear}.`;
-  if (lenderCreditScore(S) < 560) return `Credit score (${S.money.creditScore}) is too low for approval.`;
+  if (creditScore(S) < 560) return `Credit score (${creditScore(S)}) is too low for approval.`;
   if (S.money.loans.length >= 2) return 'Maximum active personal loans reached.';
   return null;
 }

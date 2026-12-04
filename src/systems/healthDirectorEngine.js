@@ -30,6 +30,7 @@ import {
   dementiaOnsetProb, maybeQueueAgingSign, mortChance, mortPickWeighted,
   onsetWeight
 } from './mortalityModel.js';
+import { adjustCreditScore } from './creditScoreScale.js';
 
 /* ============================================================================
    1. HEALTH, HOSPITALS, EXTREME-STAT CRISES & MORTALITY
@@ -1221,7 +1222,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
             label: 'Freeze new impulse splits until current plans clear (-stress)',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress - 8);
-              st.money.creditScore = clamp(st.money.creditScore + 10, 300, 850);
+              adjustCreditScore(st, 10);
               recordJournal(st, `Put a strict freeze on new BNPL split purchases and regained control of your monthly cashflow.`, 'money');
             }
           },

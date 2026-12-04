@@ -1,5 +1,5 @@
 import { cardsOnOffer, cardTierHeader } from '../data/cardEra.js';
-import { lenderCreditScore, familyNameCreditPoints, familyNameInterviewPoints } from '../systems/familyName.js';
+import { creditScore, familyNameCreditPoints, familyNameInterviewPoints } from '../systems/familyName.js';
 import { holdsDegree } from '../systems/qualifications.js';
 import { discretionaryLock } from '../core/discretionary.js';
 import { listPhrase } from '../core/listPhrase.js';
@@ -4451,7 +4451,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
 export function loanCapacityLocal(S) {
   if (!S || !S.money) return 0;
   if ((S.player?.age || 0) < 21) return 0;
-  if (lenderCreditScore(S) < 560) return 0;
+  if (creditScore(S) < 560) return 0;
   if (S.year <= (S.money.bankruptUntilYear || 0)) return 0;
   if ((S.money.loans || []).length >= 2) return 0;
   const cObj = getCountry(S.country);
@@ -5492,7 +5492,7 @@ function renderBanksSubtabHtml(S, cObj) {
     <div class="card card-elevated">
       <div class="section-head">
         <h3>Deposits &amp; Certificates</h3>
-        <span class="hud-pill mono">Credit Score: ${S.money.creditScore}</span>
+        <span class="hud-pill mono">Credit Score: ${creditScore(S)}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         ${banksHere.slice(0, 6).map(b => `
@@ -5596,7 +5596,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${bnplExists(S) ? `Wallet: Credit Cards & Regional BNPL (${esc(bnpl.name)})` : 'Wallet: Credit Cards'}</h2>
-        <span class="hud-pill mono">Score: ${S.money.creditScore}</span>
+        <span class="hud-pill mono">Score: ${creditScore(S)}</span>
       </div>
       ${S.creditCards.length > 0 ? `
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px">
@@ -5649,7 +5649,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
 ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figures are the catalog's own (required score,
             cashback, APR). The Requirements list shows score and age against the player's real state; the engine's gate is
             unchanged (age 21+ and not already held), a low score shows as a red cross but the Apply button behaves exactly as
-            before, since the engine owns the real decision on open-card. */''}
+            before, since the engine owns the real decision on open-card. The red cross and the chip now read the same number the engine tests (creditScore), so they can no longer disagree about one score. */''}
           ${examCardHtml({
             title: spec.name,
             facts: `${esc((spec.tier || 'classic'))} tier`,
@@ -5661,11 +5661,11 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
               ['APR', spec.apr != null ? `${Math.round(spec.apr * 100)}%` : 'not set']
             ],
             reqs: [
-              { text: spec.reqScore != null ? `Credit score ${spec.reqScore} (yours ${S.money.creditScore})` : `No credit score recorded for this card (yours ${S.money.creditScore})`, met: spec.reqScore == null ? true : S.money.creditScore >= spec.reqScore },
+              { text: spec.reqScore != null ? `Credit score ${spec.reqScore} (yours ${creditScore(S)})` : `No credit score recorded for this card (yours ${creditScore(S)})`, met: spec.reqScore == null ? true : creditScore(S) >= spec.reqScore },
               { text: `Age 21+ to apply (you are ${S.player.age})`, met: S.player.age >= 21 }
             ],
             held, heldText: 'IN WALLET',
-            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#8A5A00', 'UNDER 21'] : (spec.reqScore != null && S.money.creditScore < spec.reqScore) ? ['#B03A2E', 'SCORE SHORT'] : ['#2F6B4F', 'CAN APPLY'],
+            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#8A5A00', 'UNDER 21'] : (spec.reqScore != null && creditScore(S) < spec.reqScore) ? ['#B03A2E', 'SCORE SHORT'] : ['#2F6B4F', 'CAN APPLY'],
             btn: `<button class="btn btn-sm ${held ? '' : 'btn-primary'}" data-action="open-card" data-id="${spec.id}" ${(held || tooYoung) ? 'disabled' : ''}>${held ? '✓ In Wallet' : 'Apply'}</button>`
           })}
         `;

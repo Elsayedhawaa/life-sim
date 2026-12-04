@@ -25,5 +25,5 @@ console.log('family name OK');
 { const BF = await import('../src/systems/businessFate.js'); const mkb = (tier) => { const S = mk(tier); S.money.creditScore = 680; S.money.loans = []; return S; };
   const biz = { typeId: null, capitalInvested: 100000 };
   const B = await import('../src/systems/businessLoans.js');
-  for (const tier of ['middle', 'very_wealthy']) { const S = mkb(tier); const t = B.businessLoanTerms(S, Math.round(biz.capitalInvested * 0.5), {}); const offer = BF.biggerLoanOffer(S, biz); assert.equal(!!offer, N.lenderCreditScore(S) >= t.reqScore, tier); assert.equal(!!offer, tier === 'very_wealthy', 'only the lifted score clears 700'); } }
+  for (const tier of ['middle', 'very_wealthy']) { const S = mkb(tier); const t = B.businessLoanTerms(S, Math.round(biz.capitalInvested * 0.5), {}); const offer = BF.biggerLoanOffer(S, biz); assert.equal(!!offer, N.creditScore(S) >= t.reqScore, tier); assert.equal(!!offer, tier === 'very_wealthy', 'only the lifted score clears 700'); } }
 console.log('same-product gates OK');

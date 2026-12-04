@@ -1,4 +1,4 @@
-import{lenderCreditScore}from'./familyName.js';
+import{creditScore}from'./familyName.js';
 import{convertCurrency}from'../data/economy.js';
 /* ============================================================================
    World Life 2.0 — Business Fate (v2.17 W5, §6)
@@ -59,6 +59,7 @@ import { businessesOf } from './businessPremises.js';
 import {
   getBusinessLoan, takeBusinessLoan, payExtraOnBusinessLoan, businessLoanTerms,
 } from './businessLoans.js';
+import { adjustCreditScore } from './creditScoreScale.js';
 
 /* One fate scene per business per month; two per monthly call, so a
    portfolio of failing businesses never floods the scene queue. */
@@ -204,7 +205,7 @@ function rawBankCallScene(S, biz) {
             if (!l || l.inCollections) return {ok:false};
             l.monthlyPayment = extendedPayment;
             l.remainingMonths = extendedMonths;
-            if (st.money) st.money.creditScore = clamp(Math.round((Number(st.money.creditScore) || 600) - 5), 300, 850);
+            if (st.money) adjustCreditScore(st, -5);
             recordJournal(st, `Restructured the ${biz.name} loan, ${formatMoney(l.monthlyPayment, st.country)}/month for ${l.remainingMonths} months at the existing rate. The final payment is capped at the balance; the bank notes the change on your credit file.`, 'money');
           },
         },
@@ -214,7 +215,7 @@ function rawBankCallScene(S, biz) {
           effect: (st) => {
             const r = payExtraOnBusinessLoan(st, biz, extraPayment);
             if (r.ok) {
-              if (st.money) st.money.creditScore = clamp(Math.round((Number(st.money.creditScore) || 600) + 5), 300, 850);
+              if (st.money) adjustCreditScore(st, +5);
               recordJournal(st, `Paid ${formatMoney(extraPayment, st.country)} off the ${biz.name} loan principal. ${r.cleared ? 'The loan is cleared.' : 'Normal monthly payments still apply.'}`, 'money');
             }
             return r;
@@ -223,7 +224,7 @@ function rawBankCallScene(S, biz) {
         {
           label: 'Decline a plan, keep the current payment schedule',
           effect: (st) => {
-            if (st.money) st.money.creditScore = clamp(Math.round((Number(st.money.creditScore) || 600) - 3), 300, 850);
+            if (st.money) adjustCreditScore(st, -3);
             shiftVitals(st, { stress: 4 });
             recordJournal(st, `Declined a new plan for the ${biz.name} loan. Nothing is paid or deferred; the current payment schedule and any existing missed payments remain.`, 'money');
           },
@@ -479,7 +480,7 @@ export function biggerLoanOffer(S, biz) {
   if (terms0.maxAmount > 0) amount = Math.min(amount, terms0.maxAmount);
   if (amount <= 0) return null;
   const terms = businessLoanTerms(S, amount, { typeId: biz.typeId });
-  if (lenderCreditScore(S) < terms.reqScore) return null;
+  if (creditScore(S) < terms.reqScore) return null;
   if ((S.money?.loans || []).length >= 2) return null;
   return { amount, terms };
 }
