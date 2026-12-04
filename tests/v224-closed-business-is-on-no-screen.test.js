@@ -1,0 +1,36 @@
+/* A closed business (dead: true) is on no screen that counts or warns, and an open one is always on all of them.
+   Fixture: the two closed records from his May 1998 save (Hawaa Tech 7/1997, Hawaa Construction 12/1997), which kept a frozen
+   lastPL and monthsLosing after they closed. */
+import assert from 'node:assert/strict';
+import { createNewLifeState } from '../src/core/schema.js';
+import { businessesLastMonthNet } from '../src/systems/moneyTruth.js';
+import { computeStakes } from '../src/systems/progressEngine.js';
+import { openBusinesses } from '../src/systems/businessPremises.js';
+import { buildSpouseReactionScene } from '../src/systems/businessFate.js';
+
+const s = createNewLifeState({ country: 'egy', seed: 7 });
+const mk = (id, name, extra) => ({ id, name, typeId: 'roastery_chain', country: 'egy', figuresCurrency: 'egy', staff: [], history: [], level: 1, capitalInvested: 1000,
+  lastPL: { year: 1998, month: 5, revenue: 100, costs: 90, tax: 0, net: 10 }, monthsLosing: 0, ...extra });
+const open = mk('b_open', 'Hawaa Specialty');
+const tech = mk('b_tech', 'Hawaa Tech', { dead: true, deathCause: 'closed for want of funding', monthsLosing: 32, lastPL: { year: 1997, month: 7, revenue: 0, costs: 12712, tax: 0, net: -12712 } });
+const cons = mk('b_cons', 'Hawaa Construction', { dead: true, deathCause: 'closed for want of funding', monthsLosing: 26, lastPL: { year: 1997, month: 12, revenue: 0, costs: 21874, tax: 0, net: -21874 } });
+s.career.businesses = [tech, cons, open];
+s.career.business = tech;
+
+const strip = businessesLastMonthNet(s);
+assert.deepEqual(strip.perBusiness.map(r => r.name), ['Hawaa Specialty'], 'a closed business never appears in the strip');
+assert.equal(strip.totalNet, 10, 'the total counts only open businesses');
+assert.deepEqual(openBusinesses(s).map(b => b.name), ['Hawaa Specialty'], 'one list of open businesses');
+const stakes = computeStakes(s).filter(x => x.section === 'Business');
+assert.equal(stakes.filter(x => /Hawaa (Tech|Construction)/.test(x.title)).length, 0, 'a closed business has no stake card');
+
+/* open businesses are always counted by the strip, and the strip and the openBusinesses list agree */
+open.dead = false;
+assert.equal(businessesLastMonthNet(s).perBusiness.length, openBusinesses(s).length);
+
+/* the spouse card about a closed business never offers to trim its costs */
+const spouse = { id: 'sp', firstName: 'Hoda', fullName: 'Hoda Test', rel: { affection: 80, trust: 60 }, alive: true };
+const costBefore = tech.monthlyCost = 500;
+const scene = buildSpouseReactionScene(s, tech, spouse);
+assert.ok(scene && scene.choices.every(c => !/trim|cut costs/i.test(c.label)), 'no cost-cut choice on a closed business');
+console.log('v224 closed business test: pass');

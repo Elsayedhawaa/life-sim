@@ -292,8 +292,25 @@ function rawSpouseReactionScene(S, biz, spouse) {
       maxPerLife: 1,
       category: 'relationship',
       title: `${first} Worries About ${biz.name}`,
-      text: `${deadNote} ${first} sits down with you after dinner. "I know this hurts. We will get through it, but we have to stop the bleeding. Let us go through the costs together and cut what we can."`,
-      choices: [
+      text: `${deadNote} ${first} sits down with you after dinner. ${biz.dead === true ? '"I know this hurts. It is over now, and we will get through it. Let us look at what is left and what comes next."' : '"I know this hurts. We will get through it, but we have to stop the bleeding. Let us go through the costs together and cut what we can."'}`,
+      choices: biz.dead === true ? [
+        {
+          label: 'Sit down together and go through what is left',
+          effect: (st) => {
+            shiftAffection(spouse, 5);
+            shiftVitals(st, { stress: -5 });
+            recordJournal(st, `${first} sat down with you after ${biz.name} closed and went through what was left. It is finished, and you faced it together.`, 'relationship');
+          },
+        },
+        {
+          label: "Say you'll handle it alone",
+          effect: (st) => {
+            shiftAffection(spouse, -4);
+            shiftVitals(st, { stress: 4 });
+            recordJournal(st, `Told ${first} you would deal with the closing of ${biz.name} alone. They backed off, but the worry did not go away.`, 'relationship');
+          },
+        },
+      ] : [
         {
           label: 'Cut costs together, trim the business by 5%',
           effect: (st) => {
@@ -326,10 +343,12 @@ function rawSpouseReactionScene(S, biz, spouse) {
       {
         label: 'Apologise and make a plan together',
         effect: (st) => {
-          biz.monthlyCost = Math.max(1, Math.round((Number(biz.monthlyCost) || 0) * 0.97));
+          if (biz.dead !== true) biz.monthlyCost = Math.max(1, Math.round((Number(biz.monthlyCost) || 0) * 0.97));
           shiftAffection(spouse, 6);
           shiftVitals(st, { stress: -3 });
-          recordJournal(st, `Apologised to ${first} about ${biz.name} and made a real plan together. Costs trimmed by 3%, and the row ended in a plan instead of silence.`, 'relationship');
+          recordJournal(st, biz.dead === true
+            ? `Apologised to ${first} about ${biz.name} and made a real plan together for what comes after it. The row ended in a plan instead of silence.`
+            : `Apologised to ${first} about ${biz.name} and made a real plan together. Costs trimmed by 3%, and the row ended in a plan instead of silence.`, 'relationship');
         },
       },
       {

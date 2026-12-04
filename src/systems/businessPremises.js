@@ -61,6 +61,12 @@ export function businessesOf(S) {
   return [];
 }
 
+/* THE ONE LIST OF BUSINESSES HE STILL RUNS. A closed business stays on the record (dead: true, with its cause and its journal
+   line) so the fate scenes and the ledger can name it, but it is not a business any more: it trades nothing, earns nothing and
+   loses nothing. Every screen that counts, sums or warns about businesses reads this list, so the portfolio, the Timeline strip,
+   the stake card and the Finance tab cannot disagree about which businesses exist. Branches are in it; closed ones are not. */
+export function openBusinesses(S) { return businessesOf(S).filter((b) => b && !b.dead); }
+
 /* A company still being planned, prepared or waiting to open has no stock, staff turnover, customers or trading premises to suffer a fire, a theft or a tax inspection. Legacy businesses with no enterprise record count as trading. */
 export function businessIsOperating(b) {
   const stage = b && b.enterprise && b.enterprise.stage;

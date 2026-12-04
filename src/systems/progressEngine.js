@@ -662,7 +662,7 @@ export function computeStakes(S) {
 
   /* Businesses: losing money, or at risk of closure. */
   for (const biz of (S.career?.businesses || [])) {
-    if (!biz) continue;
+    if (!biz || biz.dead) continue; /* a closed business has no stake left: it is in the journal, not on this card */
     const losing = Number(biz.monthsLosing) || 0;
     const misses = Number(biz.misses) || 0;
     if (losing <= 0 && misses <= 0) continue;

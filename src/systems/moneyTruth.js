@@ -86,7 +86,7 @@ export function businessLastMonthNet(S, biz) {
 /* Every business's last-month net, plus the portfolio total — the
    Finance tab and the Timeline both read this, never a local sum. */
 export function businessesLastMonthNet(S) {
-  const list = (S?.career?.businesses || []).map((biz) => businessLastMonthNet(S, biz));
+  const list = (S?.career?.businesses || []).filter((biz) => biz && !biz.dead).map((biz) => businessLastMonthNet(S, biz)); /* closed businesses are not counted: same list as the portfolio (openBusinesses) */
   const settled = list.filter((r) => r.hasPL);
   return {
     perBusiness: list,
