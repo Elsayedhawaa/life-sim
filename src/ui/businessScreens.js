@@ -24,7 +24,7 @@ import { businessIsManaged, managementCapacityInfo } from '../systems/businessCa
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
 import { evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
-import { computeBusinessMonthFull } from '../systems/businessMonthly.js';
+import { computeBusinessMonthFull, cloneForPreview } from '../systems/businessMonthly.js';
 import { renderSiteTabHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
@@ -1481,7 +1481,8 @@ function openingCost(S, bp, unitsPerMonth = 0) {
   for (const a of attempts) {
     try {
       const opts = { mode: a.mode, runBy: a.runBy };
-      const clone = structuredClone(S);
+      const clone = cloneForPreview(S);
+      if (!clone) continue;
       if (a.runBy === 'manager') {
         /* The shortlist is drawn off the copy: managerShortlist takes rng draws from the state it is handed, and drawing
            them from his own save made every screen render move the game's own dice. */
@@ -1571,7 +1572,11 @@ function businessKindLabel(bp) {
 function projectMonth(S, bp, mode, runBy) {
   let clone, made, biz;
   const opts = { mode, runBy: runBy === 'manager' ? 'manager' : 'self' };
-  try { clone = structuredClone(S); } catch (_) { return null; }
+  /* v594 - A CARD PRICES A MONTH WHILE A DECISION IS OPEN. structuredClone throws the moment the state holds a callback,
+     and an open decision holds one, so the projection gave up and every card read "no month priced". The preview copy
+     drops the scene callbacks and falls back to JSON; nothing here writes to his state. */
+  clone = cloneForPreview(S);
+  if (!clone) return null;
   if (runBy === 'manager') {
     /* On the copy, never on his save: managerShortlist draws from the state it is given, so asking it about his own save
        moved the game's dice every time a row was drawn. That is also why the same business printed a different month
@@ -1626,7 +1631,8 @@ function projectMonth(S, bp, mode, runBy) {
    is handed, so asking it about his own save would move the game's dice every time the screen was drawn. */
 function launchManagers(S, ev) {
   try {
-    const clone = structuredClone(S);
+    const clone = cloneForPreview(S);
+    if (!clone) return [];
     return (managerShortlist(clone, { country: clone.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null }) || []).slice(0, 3);
   } catch (_) { return []; }
 }

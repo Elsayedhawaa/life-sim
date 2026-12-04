@@ -102,7 +102,7 @@ import{settlesFromCatalog,catalogItemIds}from './businessCatalog.js';
    ========================================================================== */
 
 import { rand, clamp } from '../core/rng.js';
-import { applySupplierMonth } from './businessSuppliers.js';
+import { applySupplierMonth, chosenSupplier, inputForItem, catalogSupplierLine } from './businessSuppliers.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
 import { applyManagerEffects, managerShortlist } from './businessManager.js';
@@ -202,8 +202,14 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const chainLevers = catalogueBiz
     ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) }
     : leversPre;
-  if (biz.supplierNotes && biz.supplierNotes.length) pl.supplierNotes = [...biz.supplierNotes];
   const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true } : {});
+  /* v594 - THE SUPPLIER LINES GO ON THE MONTH AFTER THE MONTH EXISTS. They were written two lines above the const that
+     creates it, so `pl` was in its temporal dead zone: on any save where a supplier had missed a delivery the note array
+     was not empty, the line ran, and the whole month fold threw "Cannot access 'pl' before initialization". That took out
+     the month advance and the launch card together, because both come through this fold. */
+  if (biz.supplierNotes && biz.supplierNotes.length) pl.supplierNotes = [...biz.supplierNotes];
+  /* WHO HE BUYS FROM, ON THE MONTH. One short line, so the money tab can say it without a hunt. */
+  try { const line = catalogSupplierLine(biz); if (line) pl.supplierLine = line; } catch (e) {}
   const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:
@@ -658,8 +664,10 @@ export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz
    business on a copy of the state and runs the same settlement the game runs, so the figure on the card and the first real
    month come from one function. Nothing is written to the real state. */
 /* One copy for every preview: the world copy that drops scene callbacks, with a JSON fallback that drops any other
-   function rather than throwing. Returns null only when neither can copy the state at all. */
-function cloneForPreview(S) {
+   function rather than throwing. Returns null only when neither can copy the state at all. v594 - exported, because the
+   launch card's own projection in the screens file was still calling structuredClone and giving up the moment a decision
+   was open, so every card on the Start screen read "no month priced" while he had a decision waiting. */
+export function cloneForPreview(S) {
   try { return cloneWorld(S); }
   catch (e) {
     try { return JSON.parse(JSON.stringify(S)); }

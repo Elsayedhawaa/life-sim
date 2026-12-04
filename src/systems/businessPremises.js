@@ -35,7 +35,7 @@ import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor } from '../data/propertyMarket.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
 import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
-import { doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP } from './companyDemandChain.js';
+import { doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads } from './businessOverheads.js';
@@ -999,8 +999,10 @@ export function districtChangePreview(S, biz, district) {
    needs set the payroll. One table, three screens, one arithmetic: takings less the rent and the payroll. */
 /* v573 - WHAT THE ROTA HE OPENS WITH CAN ACTUALLY SERVE. The door is what the street feeds; the rota is what the shop can
    hand over the counter. Both are printed, and the month is the smaller of the two, because a card that printed the door
-   while five people worked the counter was a promise the month broke. The arithmetic is the settle's own: 160 paid hours a
-   person, the item's own prep minutes as the load, and the bottleneck role sets the cap. */
+   while five people worked the counter was a promise the month broke. The arithmetic is the settle's own: the chain's paid
+   minutes in a month a person, the item's own prep minutes as the load, and the bottleneck role sets the cap. v594 - the
+   hours figure is SERVICE.minutesPerMonth, the one number the shop's cap and its rota both read, instead of a second 160
+   written out here. */
 export function launchRotaCapacity(S, typeId, roles) {
   const vc = getVentureCatalog(typeId);
   if (!vc || !Array.isArray(vc.items) || !vc.items.length) return null;
@@ -1012,7 +1014,7 @@ export function launchRotaCapacity(S, typeId, roles) {
     const roleLoad = mine.reduce((a, x) => a + x.weight * x.load, 0) / Math.max(0.01, mine.reduce((a, x) => a + x.weight, 0));
     const heads = (roles || []).filter(r => r === role).length;
     if (!heads) { cap = 0; continue; }
-    cap = Math.min(cap, heads * 160 * 60 / Math.max(0.01, roleLoad));
+    cap = Math.min(cap, heads * SERVICE.minutesPerMonth / Math.max(0.01, roleLoad));
   }
   const price = items.reduce((a, x) => a + x.weight * x.price, 0) / wsum;
   const cost = items.reduce((a, x) => a + x.weight * x.cost, 0) / wsum;
@@ -1022,7 +1024,7 @@ export function launchRotaCapacity(S, typeId, roles) {
     for (const role of [...new Set(items.map(i => i.role))]) {
       const mine = items.filter(i => i.role === role);
       const roleLoad = mine.reduce((a, x) => a + x.weight * x.load, 0) / Math.max(0.01, mine.reduce((a, x) => a + x.weight, 0));
-      const one = 160 * 60 / Math.max(0.01, roleLoad);
+      const one = SERVICE.minutesPerMonth / Math.max(0.01, roleLoad);
       if (worst === null || one < worst) worst = one;
     }
     return Math.round(worst || 0);

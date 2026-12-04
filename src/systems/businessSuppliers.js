@@ -140,3 +140,18 @@ export function businessQualityMult(biz) {
   }
   return n ? sum / n : 1;
 }
+
+/* The one line a month prints about who it buys from: the house, and what it does to the price. */
+export function catalogSupplierLine(biz) {
+  const inputs = ['beans'];
+  const parts = [];
+  for (const inputId of inputs) {
+    const sup = chosenSupplier(biz, inputId);
+    if (!sup) continue;
+    const price = sup.priceMult < 1 ? `${Math.round((1 - sup.priceMult) * 100)}% cheaper than the usual house`
+      : sup.priceMult > 1 ? `${Math.round((sup.priceMult - 1) * 100)}% dearer than the usual house`
+      : 'the usual price';
+    parts.push(`${inputId === 'beans' ? 'Beans' : inputId} from ${sup.name}, ${price}`);
+  }
+  return parts.join(' · ');
+}
