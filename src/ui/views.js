@@ -5059,7 +5059,16 @@ function financeLineSvg(S, pts, opts) {
       ${dots}
     </svg>${(() => {
       const hi = pts.reduce((bi, p, k) => (p.value > pts[bi].value ? k : bi), 0);
-      const picks = [...new Set([0, hi, pts.length - 1])].sort((x, y) => x - y);
+      /* v223 - ONE LABEL PER MONTH. The highest point and the last point can fall in the same
+         month (his May 1998 held both the peak and the closing balance), which printed the month
+         twice with two figures. Keep the closing point's label; the caption already names the
+         highest and lowest cash figures. */
+      const picked = [...new Set([0, hi, pts.length - 1])];
+      const kept = [];
+      for (const k of [...picked].sort((a, b) => b - a)) {
+        if (!kept.some(j => pts[j].label === pts[k].label)) kept.push(k);
+      }
+      const picks = kept.sort((x, y) => x - y);
       return `<div class="chart-labels" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:0.78rem;margin-top:4px;color:var(--ink-secondary)">${picks.map(k => `<span>${esc(pts[k].label)}: ${opts.valueWord ? esc(opts.valueWord) + ' ' : ''}${esc(formatMoney(pts[k].value, S.country))}</span>`).join('')}</div>`;
     })()}`;
 }
