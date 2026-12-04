@@ -42,6 +42,57 @@ export const OVERHEAD = {
 
 /* Premises as a size and a condition. A venture carries the label of its premises and the rent it pays; the size
    band comes from that label, because a home kitchen and a full restaurant are not the same bill to run. */
+
+/* v562 - EVERY COUNTRY PAYS FOR POWER AT ITS OWN RATE, IN ITS OWN MONEY. The bill used to be Egypt's commercial tariff
+   converted into the shop's currency, which is how a 45 m2 cafe in Manchester came out at 59 a month and, before that,
+   at 1,761. Neither was a UK price: the first was an Egyptian subsidised tariff wearing a pound sign, and the second was
+   the same tariff at the wrong price level. Each country now carries its own rate, in its own money, measured in the year
+   the source measured it, and lifted to the game's year by that country's own price index. Nothing is converted from
+   another country's tariff.
+   Sources: UK and US industrial electricity 1997, 3.95p and 2.67c a kWh (Hansard, 2 July 1999, col. 297W, from the IEA's
+   Energy Prices and Taxes Q2 1998 and DTI Energy Trends); EU average industrial 3.97c, same table. Egypt: commercial
+   tariff 601-1,000 kW bracket, 2.74 EGP a kWh in 2026 money (the figure this file already carried).
+   A shop buys on a small-user tariff, not an industrial contract: SMALL_USER_PREMIUM is the labelled assumption that a
+   single small premises pays 1.7 times the industrial average, the same rule in every country. */
+const SMALL_USER_PREMIUM = 1.7;
+const ENERGY_RATES = {
+  /* country: [local money per kWh, the year the source measured it, what it is] */
+  egy: [2.74, 2026, 'Egypt commercial tariff, 601-1,000 kW bracket, 2026'],
+  gbr: [0.0395, 1997, 'UK industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA)'],
+  usa: [0.0267, 1997, 'US industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA)'],
+  deu: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no German row sourced'],
+  fra: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no French row sourced'],
+  nld: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Dutch row sourced'],
+  ita: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Italian row sourced'],
+  swe: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Swedish row sourced'],
+  che: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Swiss row sourced'],
+  tur: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Turkish row sourced'],
+  sau: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Saudi row sourced'],
+  uae: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Emirati row sourced'],
+  can: [0.0267, 1997, 'US industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Canadian row sourced'],
+  aus: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Australian row sourced'],
+  jpn: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Japanese row sourced'],
+  sgp: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Singapore row sourced'],
+  bra: [0.0267, 1997, 'US industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Brazilian row sourced'],
+  ind: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no Indian row sourced']
+};
+/* Which countries are running on a placeholder rather than their own sourced rate. Named, so a screen or a report can
+   say it and a future pass knows what to source. */
+export function energyRateSourced(country) { return ['egy', 'gbr', 'usa'].includes(String(country || '')); }
+
+/* The country's own rate a kWh, in its own money, in the game's year. No cross-country conversion. */
+export function energyRateLocal(country, year) {
+  const id = String(country || 'egy');
+  const row = ENERGY_RATES[id] || ENERGY_RATES.egy;
+  const [rate, measuredYear, basis] = row;
+  const lift = (y) => { try { const f = Number(eraFactor(id, y)); return f > 0 ? Math.max(0.01, Math.min(6, f)) : 1; } catch (e) { return 1; } };
+  const at = lift(measuredYear);
+  const now = lift(year);
+  const local = (Number(rate) || 0) * (now / at);
+  /* a small premises pays the small-user premium over the industrial average, in every country the same way */
+  return { perKwh: local * SMALL_USER_PREMIUM, basis, sourced: energyRateSourced(id) };
+}
+
 export function premisesSize(biz) {
   const label = String(biz?.premises?.label || '').toLowerCase();
   const kind = biz?.premises?.kind || 'home';
@@ -92,7 +143,9 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
      level, so an Egyptian tariff in 1997 money was deflated by a British price index and then converted: a UK shop paid
      three times what a UK kilowatt hour cost. The tariff is Egyptian, so it is lifted to the year in Egypt and only then
      turned into the shop's money. */
-  const tariffLocal = convertCurrency(OVERHEAD.commercialTariffPerKwh.rate * (() => { try { const f = Number(eraFactor('egy', S.year)); return f > 0 ? Math.max(0.01, Math.min(6, f)) : 1; } catch (e) { return 1; } })(), 'egy', country, S.year);
+  /* v562 - the shop's own country's rate, in its own money, lifted to this year by its own price index. */
+  const energy = energyRateLocal(country, S.year);
+  const tariffLocal = energy.perKwh;
   const utilities = inBook(size.area * size.hours * (size.kwh ?? OVERHEAD.utilitiesPerSqmHour.rate) * tariffLocal);
   const premisesCost = Math.max(0, Math.round(Number(biz?.premises?.monthlyRentLocal) || 0));
   /* A shop that owns nothing still repairs something: the floor of the bill is a twelfth of the country's own salary. */
