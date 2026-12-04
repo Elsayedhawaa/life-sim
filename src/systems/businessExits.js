@@ -625,9 +625,19 @@ export function renderExitsHtml(S, biz) {
   const ipoLine = th.ok
     ? `Big enough to list. An IPO ${th.text}. Yours: annual revenue ${money(S, th.annualRevenue)}, ${th.years.toFixed(1)} years in business. Listing costs 5% of valuation, with a 1,000 local-currency minimum (${money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE)))}), sells ${IPO_FLOAT_PCT}% of the business, and can fail.`
     : `Too small to list. An IPO ${th.text}. Yours: ${money(S, th.annualRevenue)} a year, ${th.years.toFixed(1)} years.`;
+  /* EACH REQUIREMENT WITH HIS OWN FIGURE BESIDE IT. The line listed a "Yours" tail that left out the brand (his 1,160
+     against a 4,000 need) and printed "60% repeat customers" as a need while he already had 62%. Every requirement now
+     carries what he has, and the ones he already clears are ticked, so a cleared need cannot read as a missing one. */
+  const franReqs = [
+    [`level ${fth.minLevel}`, `level ${fth.level}`, fth.levelOk],
+    [`${fth.minMonths} months trading`, `${fth.monthsInBusiness} months`, fth.monthsOk],
+    [`${fth.minProfitableMonths} profitable months in a row`, `${fth.profitableMonths}`, fth.profitableOk],
+    [`${Math.round(fth.minRepeatRate * 100)}% repeat customers`, `${Math.round(fth.repeatRate * 100)}%`, fth.repeatRateOk],
+    [`a brand of ${fth.minBrand}`, money(S, fth.brand), fth.brandOk]
+  ].map(([need, yours, ok]) => `${ok ? '✓ ' : ''}${need} (yours ${yours})`).join(', ');
   const franLine = fth.ok
-    ? `Proven enough to franchise, franchising ${fth.text}. Yours: level ${fth.level}, ${fth.monthsInBusiness} months trading, ${fth.profitableMonths} profitable months in a row, ${Math.round(fth.repeatRate * 100)}% repeat customers. Each franchisee pays ${money(S, Math.max(10000, Math.round(b.monthlyRev * 3)))} up front plus 5% of monthly revenue (${money(S, Math.round(b.monthlyRev * FRANCHISE_ROYALTY_RATE))}/month).`
-    : `Not proven enough to franchise, franchising ${fth.text}. Yours: level ${fth.level}, ${fth.monthsInBusiness} months trading, ${fth.profitableMonths} profitable months in a row, ${Math.round(fth.repeatRate * 100)}% repeat customers.`;
+    ? `Proven enough to franchise: ${franReqs}. Each franchisee pays ${money(S, Math.max(10000, Math.round(b.monthlyRev * 3)))} up front plus 5% of monthly revenue (${money(S, Math.round(b.monthlyRev * FRANCHISE_ROYALTY_RATE))}/month).`
+    : `Not proven enough to franchise: ${franReqs}.`;
   const franRows = (b.franchisees || []).map(f => `
       <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;">
         <span>${esc(f.name)}, ${f.status === 'bad' ? '<strong>damaging the brand</strong>' : 'in good standing'} · ${money(S, f.monthlyRoyalty)}/mo royalties</span>
