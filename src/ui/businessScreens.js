@@ -541,6 +541,11 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       : '';
     return `<div class="bd-note">The door brought buyers for ${num(wanted)} items this month and the team could hand over ${num(could)}: ${who}.${ramp}</div>`;
   })();
+  /* WHAT THE MONTH BOUGHT, IN THE ENGINE'S OWN WORDS. The settle records the line for the month it bought on
+     (pl.supplierLine): which house the input came from and what that house does to the cost. The statement printed the
+     goods figure with no word on where the goods came from. It prints above the cost rows with the month's other lines, and
+     a month that carries no line prints nothing. */
+  const supplierNote = pl && pl.supplierLine ? `<div class="bd-note">${esc(String(pl.supplierLine))}</div>` : '';
   const lines = blockedNote + (legacy
     ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
     : '') + businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
@@ -556,6 +561,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     </div>
     ${sectionHead('Last month')}
     ${chainNote}
+    ${supplierNote}
     ${row('Takings', money(S, net.revenue, country), 'strong')}
     ${lines}
     ${row('Profit', signed(S, profit, country), 'total')}
