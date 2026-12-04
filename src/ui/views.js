@@ -6728,6 +6728,7 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
       </div>
       ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Charged, waiting on your decision'}</p>`).join('')}
       ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Hearing pending · '+Math.max(0,x.dueAt-S.year*12-S.month)+' mo':x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'Waived':'Reviewed · Collection unavailable'}</p>`).join('')}
+      ${(() => { const none = CIVIL_LAWSUITS.filter(su => !civilClaimQuote(S, su.id).available); return none.length === CIVIL_LAWSUITS.length ? '<p class="muted">No dispute is on file. A claim appears here when you lose money to a breach you can prove.</p>' : ''; })()}
       ${CIVIL_LAWSUITS.map(su => {
         const fee = Math.round(convertCurrency(su.lawyerFeeUsd, 'usa', S.country, S.year));
         const claim=civilClaimQuote(S,su.id);
@@ -6739,7 +6740,7 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
            error box. The retainer figure goes with them: a price for a dispute that
            does not exist is noise; it appears when a real recorded loss does. */
         if (!claim.available) {
-          return `
+          return CIVIL_LAWSUITS.every(x => !civilClaimQuote(S, x.id).available) ? '' : `
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(su.label)}</strong>
@@ -6763,17 +6764,16 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
     </div>
 
     <div class="card">
-      <div class="section-head">
-        <h3>Crimes you could commit</h3>
-        <span class="muted">${(() => {
+      <details>
+      <summary><strong>Break the law</strong> <span class="muted">(${(V1_CRIMES || []).length} ways)</span></summary>
+      <p class="muted">${(() => {
           /* The intro has to match the character too: a retired or jobless player
              loses no job, and a player with no family left has nobody to shake. */
           const hasJob = !!S.career.employed && !isInJail(S);
           const fam = [S.relations?.fatherId, S.relations?.motherId, ...(S.relations?.spouseIds || [])].some(id => id && S.people?.[id]?.alive);
           const head = hasJob ? 'A conviction costs you your job' : 'A conviction goes on your record';
           return `${head}${fam ? ', makes visas harder and shakes your family' : ' and makes visas harder'}.`;
-        })()}</span>
-      </div>
+        })()}</p>
       ${isInJail(S) ? `<p class="muted">You are inside for ${jailMonthsLeft(S)} more month${jailMonthsLeft(S) === 1 ? '' : 's'}. Nothing on this card is available until you are out.</p>` : ''}
       ${(V1_CRIMES || []).map(cr => `
         <div class="item-row">
@@ -6789,10 +6789,11 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
               return `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))}${inside}, and a criminal record on file.${S.career.employed && !isInJail(S) ? ' Your job goes too.' : ''}</span>`;
             })()}
           </div>
-          <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) && !isInJail(S) ? '' : 'disabled'}>Do it</button>
+          <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) && !isInJail(S) ? '' : 'disabled'}>Go through with it</button>
           ${S.player.age < (cr.minAge || 16) ? lockReason(`This opens at ${cr.minAge || 16}`, `You are ${S.player.age}`) : ''}
         </div>
       `).join('')}
+      </details>
     </div>
   `;
 }

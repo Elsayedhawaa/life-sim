@@ -17,9 +17,8 @@ const clean = renderLifestyleTabHtml(S, { lifeSub: 'legal' });
 assert.ok(!clean.includes('Nothing to file'), 'red Nothing-to-file box still renders');
 assert.ok(!clean.includes('Pay for review'), 'dead Pay-for-review button still renders');
 assert.ok(!clean.includes('data-action="file-lawsuit"'), 'file-lawsuit button renders with no dispute');
-const mutedLines = clean.match(/No dispute on file/g) || [];
-assert.equal(mutedLines.length, CIVIL_LAWSUITS.length, `expected one muted line per suit (${CIVIL_LAWSUITS.length}), got ${mutedLines.length}`);
-assert.ok(/<span class="muted">No dispute on file<\/span>/.test(clean), 'the line is not muted');
+assert.equal((clean.match(/No dispute on file/g) || []).length, 0, 'no per-suit rows on a clean record');
+assert.ok(/<p class="muted">No dispute is on file\./.test(clean), 'one muted sentence instead');
 
 // a recorded loss: the row comes alive with the real fee and the button
 recordCivilLoss(S, 'unpaid_wages', 8000, 'Test employer');
