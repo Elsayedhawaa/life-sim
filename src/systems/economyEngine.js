@@ -1125,7 +1125,7 @@ export function settleHouseholdMonth(S) {
       const noteRepatriation = (amountBook) => {
         if (bookCur === S.country || !amountBook) return;
         const home = Math.round(convertCurrency(amountBook, bookCur, S.country, S.year));
-        recordJournal(S, `${biz.name} sent home ${formatMoney(home, S.country)}: ${formatMoney(amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}.`, 'money');
+        recordJournal(S, amountBook < 0 ? `${biz.name} lost ${formatMoney(-home, S.country)} this month (${formatMoney(-amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}).` : `${biz.name} sent home ${formatMoney(home, S.country)}: ${formatMoney(amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}.`, 'money');
       };
       const pl = computeBusinessMonthFull(S, biz, { worldRevenueMult: wEff.businessRevenue });
       /* v493 — a construction company trades through its own account: revenue, wages, rent and tax settle into the

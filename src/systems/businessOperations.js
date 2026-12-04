@@ -362,7 +362,7 @@ export function orderStock(S, biz, qty, opts = {}) {
   const unitCost = opsUnitCost(S, biz);
   const cost = Math.round(q * unitCost);
   if ((Number(S.money?.cash) || 0) < cost) {
-    return { ok: false, msg: `Ordering ${q} units from ${biz.supplier.name} costs ${fmt(S, cost)}. You have ${fmt(S, S.money?.cash || 0)} in cash.` };
+    return { ok: false, msg: `Ordering ${Number(q).toLocaleString('en-US')} units from ${biz.supplier.name} costs ${fmt(S, cost)}. You have ${fmt(S, S.money?.cash || 0)} in cash.` };
   }
   const now = nowIdx(S);
   const sup = biz.supplier;
@@ -370,13 +370,13 @@ export function orderStock(S, biz, qty, opts = {}) {
     id: nextId(S, 'opdel'), qty: q, unitCost, supplierId: sup.id, supplierName: sup.name,
     reliability: sup.reliability, orderedMonth: now, landsMonth: now + 1, cost
   });
-  const promised = `${q} units from ${sup.name} for ${fmt(S, cost)}, arrives next month if the delivery comes through (${Math.round(sup.reliability * 100)}% of deliveries arrive). If it fails, nothing arrives and nothing is charged, but the shelves stay empty.`;
-  logOps(S, biz, `Ordered ${q} units from ${sup.name} for ${biz.name} (${fmt(S, cost)}), due next month.`);
+  const promised = `${Number(q).toLocaleString('en-US')} units from ${sup.name} for ${fmt(S, cost)}, arrives next month if the delivery comes through (${Math.round(sup.reliability * 100)}% of deliveries arrive). If it fails, nothing arrives and nothing is charged, but the shelves stay empty.`;
+  logOps(S, biz, `Ordered ${Number(q).toLocaleString('en-US')} units from ${sup.name} for ${biz.name} (${fmt(S, cost)}), due next month.`);
   biz.opsEngaged = true; /* ordering stock means the player operates this business now */
   return {
     ok: true, qty: q, unitCost, cost, supplier: sup.name, reliability: sup.reliability, landsMonth: now + 1,
     promised, promisedNumbers: { qty: q, unitCost, cost, landsMonth: now + 1 },
-    msg: `Ordered ${q} units from ${sup.name} for ${fmt(S, cost)}. ${promised}`
+    msg: `Ordered ${Number(q).toLocaleString('en-US')} units from ${sup.name} for ${fmt(S, cost)}. ${promised}`
   };
 }
 
@@ -800,7 +800,7 @@ export function applyOperationsEffects(S, biz, opts = {}) {
   } else if (stock < demand) {
     const m = OPS_STOCKOUT_MULT + (1 - OPS_STOCKOUT_MULT) * (stock / demand);
     revenueMult *= m;
-    notes.push(`Only ${stock} of the ${demand} units the month usually sells were on hand. Sales fell to ${Math.round(m * 100)}% (revenue ×${m.toFixed(2)}).`);
+    notes.push(`Only ${Number(stock).toLocaleString('en-US')} of the ${Number(demand).toLocaleString('en-US')} units the month usually sells were on hand. Sales fell to ${Math.round(m * 100)}% (revenue ×${m.toFixed(2)}).`);
   } else if (stock > demand) {
     const waste = Math.round((stock - demand) * opsBaseUnitCost(S, biz));
     if (waste > 0) {
@@ -912,7 +912,7 @@ export function renderStockSectionHtml(S, biz) {
     const cost = Math.round(qty * unitCost);
     const afford = (Number(S.money?.cash) || 0) >= cost;
     return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 0;">
-      <span><strong>${escHtml(p.label)}</strong>, ${qty} units · costs ${fmt(S, unitCost)} a unit to buy from ${escHtml(biz.supplier.name)}</span>
+      <span><strong>${escHtml(p.label)}</strong>, ${Number(qty).toLocaleString('en-US')} units · costs ${fmt(S, unitCost)} a unit to buy from ${escHtml(biz.supplier.name)}</span>
       <span>${afford
         ? `<button class="btn btn-sm" data-action="biz-ops-stock-order" data-biz="${escHtml(biz.id)}" data-qty="${qty}">Order ${qty} units, costs ${fmt(S, cost)}</button>`
         : `<button class="btn btn-sm" disabled>Order ${qty} units, costs ${fmt(S, cost)}</button> ${lockReason('Not enough cash', `Need ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)}`)}`}</span>

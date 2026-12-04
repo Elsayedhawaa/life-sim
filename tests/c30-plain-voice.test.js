@@ -17,3 +17,6 @@ const { recordJournalCapped } = await import('../src/core/schema.js');
 for (let i = 0; i < 4; i++) recordJournalCapped(s, 'build_instalment_x', ['same line'], 'career', 1);
 assert.equal(s.journal.filter(j => j.text === 'same line').length, 1);
 console.log('c30 ok');
+// c25: a monthly loss is not "sent home"; unit counts carry thousands separators.
+{ const e = fs.readFileSync(new URL('../src/systems/economyEngine.js', import.meta.url), 'utf8'); assert.ok(/amountBook < 0 \? `\$\{biz\.name\} lost /.test(e), 'a loss is called a loss'); }
+{ const o = fs.readFileSync(new URL('../src/systems/businessOperations.js', import.meta.url), 'utf8'); assert.ok(!/\$\{q\} units/.test(o), 'unformatted unit count'); }
