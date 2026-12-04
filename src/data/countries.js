@@ -776,3 +776,23 @@ export function formatMoney(amount, countryIdOrCurrency = 'egy', compact = false
   const rounded = abs >= 100 ? Math.round(abs) : Math.round(abs * 100) / 100;
   return `${sign}${rounded.toLocaleString('en-US')} ${code}`;
 }
+
+/* v646 - THE WORD "ABOUT" PROMISES A ROUNDED FIGURE, SO THE FIGURE IS ROUNDED.
+   A sentence that reads "about 3,418,577 EGP" gives seven significant figures,
+   which is a precision the word denies; a card that says "about" and then an
+   exact number is telling the player two things at once. Every "about" money
+   sentence goes through here: three significant figures, so 367,250 reads
+   367,000 and 3,418,577 reads 3.42M. Figures of a million and up keep the M
+   form because the digits after it are the significant ones. */
+export function aboutMoney(amount, countryIdOrCurrency = 'egy') {
+  const n = Number(amount) || 0;
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '\u2212' : '';
+  const cObj = COUNTRIES[countryIdOrCurrency];
+  const code = cObj ? cObj.currency : String(countryIdOrCurrency || 'USD').toUpperCase();
+  if (!abs) return `0 ${code}`;
+  const scale = Math.pow(10, Math.floor(Math.log10(abs)) - 2);
+  const rounded = Math.round(abs / scale) * scale;
+  if (rounded >= 1_000_000) return `${sign}${(rounded / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M ${code}`;
+  return `${sign}${rounded.toLocaleString('en-US')} ${code}`;
+}

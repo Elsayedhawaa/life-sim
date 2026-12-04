@@ -5,7 +5,7 @@ import { discretionaryLock } from '../core/discretionary.js';
 import { listPhrase } from '../core/listPhrase.js';
 import { faraidSentence } from '../systems/estateShares.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
-import { hasFortune, syncParentHoldings, isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal } from '../systems/familyFortune.js';
+import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
@@ -70,7 +70,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
 import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthLines, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
-import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
+import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
 import { renderSiteTabHtml, renderPropertyCompaniesHtml } from './companyConstructionView.js';
 import { isConstructionCompany, isPropertyCompany } from '../systems/companyConstruction.js';
@@ -1970,16 +1970,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
   `;
 }
 
-/* The ask button states what the family can give and whether the ask will be heard, before the player commits. */
-function askLabelSuffix(S, p) {
-  const pr = askPreview(S, p);
-  if (!pr) return '';
-  if (pr.cooldown) return ` (asked recently, ${pr.monthsLeft} month${pr.monthsLeft === 1 ? '' : 's'} to wait)`;
-  /* v2.34: when the fund/gift-room cap binds, low == high and the label says
-     the one honest number instead of a repeated range. */
-  if (pr.high <= pr.low) return ` (about ${formatMoney(pr.high, S.country, true)})`;
-  return ` (about ${formatMoney(pr.low, S.country, true)} to ${formatMoney(pr.high, S.country, true)})`;
-}
+/* v647 - askLabelSuffix deleted. It was never called: nothing on a person screen printed "(about X to Y)". The ask button's label lives with the button. */
 
 /* Family ledger: the fortune behind the family, in the money of the year being played. Era scaling is done inside the simulation, not shown as a conversion. */
 export function renderFamilyLedgerCardHtml(S) {
@@ -2292,7 +2283,7 @@ function renderChildrenReadinessHtml(S) {
     state: S.marriage.tryingForBaby ? 'ok' : 'open',
     label: 'Try for a Baby',
     detail: S.marriage.tryingForBaby ? 'On, the monthly chance is rolled'
-      : atHome ? 'Off, switch it on below' : 'Opens after the wedding'
+      : atHome ? 'Off, switch it on under Relationships & Marriage' : 'Opens after the wedding'
   });
 
   rows.push(fert != null ? {
@@ -2429,7 +2420,7 @@ function renderNpcCardHtml(S, p) {
           ${['father', 'mother', 'sibling', 'spouse', 'partner', 'child'].includes(p.role) ? `
             <div class="muted" style="font-size:0.8rem">
               ${(Number(p.career?.savingsLocal) || 0) > 0
-                ? `Holds about <strong>${esc(formatMoney(p.career.savingsLocal, p.residenceCountry || S.country))}</strong> in savings of their own.`
+                ? `Holds about <strong>${esc(aboutMoney(p.career.savingsLocal, p.residenceCountry || S.country))}</strong> in savings of their own.`
                 : 'No savings put aside of their own.'}
               ${(p.role === 'father' || p.role === 'mother') && parentAssetsLine(S, p.id) ? ` ${esc(parentAssetsLine(S, p.id))}` : ''}
               ${p.role === 'sibling' && (siblingStakeLine(S, p.id) || siblingAssetsLine(S, p.id) || siblingCompanyLine(S, p.id)) ? ` ${esc(siblingStakeLine(S, p.id))} ${esc(siblingAssetsLine(S, p.id))} ${esc(siblingCompanyLine(S, p.id))}` : ''}
@@ -3199,7 +3190,7 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
   const freeBand = slip.taxBands.find(b => b.rate === 0);
   const taxedBands = slip.taxBands.filter(b => b.rate > 0 && b.taxMonthly > 0);
   const homeNote = S.country !== S.homeCountry
-    ? `<span>Back home (${esc(getCountry(S.homeCountry).name)}) that net is about <strong>${esc(formatMoney(Math.round(convertCurrency(slip.net, S.country, S.homeCountry, S.year)), S.homeCountry))}</strong>/mo at the exchange rate used here.</span>`
+    ? `<span>Back home (${esc(getCountry(S.homeCountry).name)}) that net is about <strong>${esc(aboutMoney(Math.round(convertCurrency(slip.net, S.country, S.homeCountry, S.year)), S.homeCountry))}</strong>/mo at the exchange rate used here.</span>`
     : '';
   return `
     <div style="margin-top:10px" data-salary-net="${slip.net}" data-salary-gross="${slip.gross}">
@@ -3527,7 +3518,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
       </div>
       <div class="muted">
         Your employer cannot legally pay you while your work authorisation in ${esc(cObj.name)} is not valid.
-        ${S.career.job ? `Withheld: about <strong>${esc(formatMoney(S.career.job.monthlyGross, S.country))}</strong> a month (your gross pay).` : 'Your pay is held back this month.'}
+        ${S.career.job ? `Withheld: about <strong>${esc(aboutMoney(S.career.job.monthlyGross, S.country))}</strong> a month (your gross pay).` : 'Your pay is held back this month.'}
         It clears as soon as your residence / work status is regularised. Fix the visa, and pay resumes.
       </div>
     </div>
@@ -3577,7 +3568,13 @@ export function renderWorkTabHtml(S, uiState = {}) {
     ${renderSecondLossNoteHtml(S)}
     ${currentJobHtml}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Ground duty</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
-    ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { const pv = retirementIncomePreview(S); return 'Next pension: '+esc(formatMoney(pv.monthly,S.country))+'/mo'+(pv.private>0?`<br><span class="muted">${esc(formatMoney(pv.state,S.country))} from the state and ${esc(formatMoney(pv.private,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`:''}
+    ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { /* v721 THE PENSION LINE PRINTS THE PENSION HE IS PAID. It read retirementIncomePreview,
+        which projects from work history and printed 3,600 for a man whose recorded pension is 4,200. The
+        recorded monthlyPension is the total; the state part is named in words when it is less than that. */
+        const total = Number(S.career.monthlyPension) || 0;
+        const statePart = Math.max(0, Math.min(total, Number(S.career.statePensionMonthly) || 0));
+        const pot = Math.max(0, total - statePart);
+        return 'Next pension: '+esc(formatMoney(total,S.country))+'/mo'+(pot>0?`<br><span class="muted">${esc(formatMoney(statePart,S.country))} from the state and ${esc(formatMoney(pot,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`:''}
     <div class="card">
       <div class="section-head">
         <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Who is hiring in ${esc(cObj.name)}`}</h3>
@@ -3898,8 +3895,8 @@ function renderSideGigsSubtabHtml(S) {
   const gigRow = (ev, kind, shared) => {
     const hourly = Math.round(ev.pay / Math.max(1, ev.hoursPerWeek * 4.33));
     const payLine = kind === 'cash'
-      ? `Pay: <strong class="figs">${esc(formatMoney(ev.pay, S.country))}</strong>/month, ${8} days at about ${esc(formatMoney(Math.round(ev.pay / 8), S.country))}/day, cash in hand (about ${esc(formatMoney(hourly, S.country))}/hour)`
-      : `Pay: <strong class="figs">${esc(formatMoney(ev.pay, S.country))}</strong>/month, about ${esc(formatMoney(hourly, S.country))}/hour`;
+      ? `Pay: <strong class="figs">${esc(formatMoney(ev.pay, S.country))}</strong>/month, ${8} days at about ${esc(aboutMoney(Math.round(ev.pay / 8), S.country))}/day, cash in hand (about ${esc(aboutMoney(hourly, S.country))}/hour)`
+      : `Pay: <strong class="figs">${esc(formatMoney(ev.pay, S.country))}</strong>/month, about ${esc(aboutMoney(hourly, S.country))}/hour`;
     const repLine = ev.monthsWorked > 0
       ? `<span>Worked ${ev.monthsWorked} month${ev.monthsWorked > 1 ? 's' : ''} · reputation ${ev.reputation}/100${ev.complaints ? ` · ${ev.complaints} complaint${ev.complaints > 1 ? 's' : ''}` : ''}</span>`
       : '';
@@ -3937,10 +3934,10 @@ function renderSideGigsSubtabHtml(S) {
             ${status}
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14);border-bottom:1px solid rgba(20,20,19,0.14)">
-            ${fig(kind === 'cash' ? 'CASH / MO' : 'PAY / MO', esc(formatMoney(ev.pay, S.country)))}${fig('HOURS / WK', String(ev.hoursPerWeek))}${fig('ABOUT / HR', esc(formatMoney(hourly, S.country)))}
+            ${fig(kind === 'cash' ? 'CASH / MO' : 'PAY / MO', esc(formatMoney(ev.pay, S.country)))}${fig('HOURS / WK', String(ev.hoursPerWeek))}${fig('ABOUT / HR', esc(aboutMoney(hourly, S.country)))}
           </div>
           ${!ev.available && ev.lockReason ? `<div style="${ink};font-size:0.8rem;font-weight:700;padding-top:8px">${esc(ev.lockReason)}</div>` : ''}
-          ${kind === 'cash' ? `<div style="${sub};font-size:0.78rem;padding-top:6px">8 days at about ${esc(formatMoney(Math.round(ev.pay / 8), S.country))} a day, cash in hand.</div>` : ''}
+          ${kind === 'cash' ? `<div style="${sub};font-size:0.78rem;padding-top:6px">8 days at about ${esc(aboutMoney(Math.round(ev.pay / 8), S.country))} a day, cash in hand.</div>` : ''}
           <details style="margin-top:8px"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${reqs}</details>
           ${ownRisks.length ? `<div class="gig-own-risk" style="margin-top:8px;display:flex;gap:9px;align-items:flex-start">${jobReqIcon('missing')}<div style="${sub}">${ownRisks.map(r => `<div>${esc(r)}</div>`).join('')}</div></div>` : ''}
           ${ev.monthsWorked > 0 ? `<div style="${sub};font-size:0.78rem;padding-top:8px">Worked ${ev.monthsWorked} month${ev.monthsWorked > 1 ? 's' : ''} · reputation ${ev.reputation}/100${ev.complaints ? ` · ${ev.complaints} complaint${ev.complaints > 1 ? 's' : ''}` : ''}</div>` : ''}
@@ -5310,7 +5307,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
             <button class="btn btn-sm ${S.money.lifestyleMode === m ? 'btn-navy' : ''}" data-action="set-lifestyle" data-mode="${m}">${m.charAt(0).toUpperCase() + m.slice(1)}</button>
           `).join('')}
         </div>
-        <div class="muted" style="font-size:0.8rem;margin-top:2px">At ${esc(S.money.lifestyleMode || 'comfortable')}, the living basket runs about <strong>${esc(formatMoney(livingBasketPreview(S, S.money.lifestyleMode), S.country))}/mo</strong> for this household now (frugal ${esc(formatMoney(livingBasketPreview(S, 'frugal'), S.country))} · lavish ${esc(formatMoney(livingBasketPreview(S, 'lavish'), S.country))}).${(() => { /* v670 - the row and the statement read one breakdown, so they cannot disagree about the basket or about why this month is not the flat month. */ const bd = livingBasketBreakdown(S, S.money.lifestyleMode); if (!bd.delta) return ''; const why = (bd.lines || []).filter(l => l.amount !== 0).map(l => `${l.label} ${l.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(l.amount), S.country)}`).join(', '); return ` This month's shape takes it ${bd.delta > 0 ? 'up' : 'down'} ${esc(formatMoney(Math.abs(bd.delta), S.country))}${why ? ` (${esc(why)})` : ''}.`; })()} The statement above shows last month's settled numbers; the new standard moves them from next month.</div>
+        <div class="muted" style="font-size:0.8rem;margin-top:2px">At ${esc(S.money.lifestyleMode || 'comfortable')}, the living basket runs about <strong>${esc(aboutMoney(livingBasketPreview(S, S.money.lifestyleMode), S.country))}/mo</strong> for this household now (frugal ${esc(formatMoney(livingBasketPreview(S, 'frugal'), S.country))} · lavish ${esc(formatMoney(livingBasketPreview(S, 'lavish'), S.country))}).${(() => { /* v670 - the row and the statement read one breakdown, so they cannot disagree about the basket or about why this month is not the flat month. */ const bd = livingBasketBreakdown(S, S.money.lifestyleMode); if (!bd.delta) return ''; const why = (bd.lines || []).filter(l => l.amount !== 0).map(l => `${l.label} ${l.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(l.amount), S.country)}`).join(', '); return ` This month's shape takes it ${bd.delta > 0 ? 'up' : 'down'} ${esc(formatMoney(Math.abs(bd.delta), S.country))}${why ? ` (${esc(why)})` : ''}.`; })()} The statement above shows last month's settled numbers; the new standard moves them from next month.</div>
         ${(() => { const cc = childcareMonthlyCost(S); if (!(cc.total > 0)) return ''; return `<div class="muted" style="font-size:0.8rem;margin-top:2px">Nursery / childcare: <strong>${esc(formatMoney(cc.total, S.country))}/mo</strong> for ${cc.kids} child${cc.kids > 1 ? 'ren' : ''} under 6 (${esc(formatMoney(cc.per, S.country))} each, ${esc(cc.sourceNote)}). Charged because you work and there is no stay-at-home parent at home.</div>`; })()}
         ${/* v2.45.x, rich parents do not need a standing transfer from their child; his bug: the row showed on a wealthy life. It stays visible while a remittance is actually running so it can always be cancelled. */ (['wealthy', 'very_wealthy'].includes(S.familyTier) && !(S.money.remittanceMonthlyLocal > 0)) ? '' : `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
@@ -6946,7 +6943,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         const notYet = offered.filter(sg => surgeryEligibility(S,sg).reason === 'No matching active condition for this procedure.');
         const shown = offered.filter(sg => !notYet.includes(sg));
         const feeOf = sg => eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year);
-        return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once he has found the cause (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(sg.label)} · about ${esc(formatMoney(feeOf(sg), S.country))} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
+        return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once he has found the cause (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(sg.label)} · about ${esc(aboutMoney(feeOf(sg), S.country))} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
         const eligibility=surgeryEligibility(S,sg);
         const cost = eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year);
         return `

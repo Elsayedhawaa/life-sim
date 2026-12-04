@@ -40,7 +40,10 @@ const text = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').re
   assert.ok(t.includes('Married to Mariam Hassan'), 'the spouse row names her');
   assert.ok(!t.includes('Not yet, you are single'), 'the single-only line is gone');
   assert.ok(t.includes('Whether Mariam wants children'), 'her wish is asked before the switch');
-  assert.ok(t.includes('Off, switch it on below'), 'the switch reads as available once married');
+  /* v538: the switch is not on this tab; the row says where it is, and the page it names really has the button */
+  assert.ok(t.includes('Off, switch it on under Relationships & Marriage'), 'the switch reads as available once married, and says where');
+  assert.ok(!renderPeopleTabHtml(s, { peopleSub: 'children' }).includes('data-action="toggle-baby"'), 'this tab has no switch, so it must not say "below"');
+  assert.ok(renderPeopleTabHtml(s, { peopleSub: 'marriage' }).includes('data-action="toggle-baby"'), 'the page the row names has the switch');
 }
 
 // 3. A spouse living abroad does not count: the engine needs her at home.

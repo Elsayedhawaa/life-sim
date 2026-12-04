@@ -651,11 +651,18 @@ function willSharesHtml(S) {
   const money = (v) => formatMoney(v, S.country);
   if (!st.ok) return `<div class="muted"><strong>If you died today:</strong> your estate is ${esc(money(st.estate?.total || 0))}. ${esc(st.reason || '')} The shares cannot be divided until the save holds the heirs.</div>`;
   const parts = st.estate.parts.map(x => `${esc(money(x.amount))} in ${esc(x.label)}`).join(', ');
+  /* every figure follows from the one above it: the estate, the deferred mahr paid first (a debt owed to the wife), what is left,
+     the charity share of what is left, and what is divided. The settlement already takes them in that order. */
+  const owed = Number(st.mahr && st.mahr.owed) || 0;
+  const wife = owed > 0 && st.mahr.wifeId ? S.people[st.mahr.wifeId] : null;
+  const mahrRow = owed > 0
+    ? `<div class="muted">Deferred mahr${wife ? ` owed to ${esc(wife.fullName || wife.firstName)}` : ''}, paid first: ${esc(money(owed))}. That leaves ${esc(money(Math.max(0, st.estate.total - owed)))}.</div>`
+    : '';
   const charity = st.charity > 0
-    ? `<div class="muted">Your will leaves ${esc(String(st.charityPct))}% (${esc(money(st.charity))}) to charity, so ${esc(money(st.distributable))} is divided.</div>`
+    ? `<div class="muted">Your will leaves ${esc(String(st.charityPct))}% of ${owed > 0 ? 'that' : 'it'} (${esc(money(st.charity))}) to charity, so ${esc(money(st.distributable))} is divided.</div>`
     : '';
   return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(st.estate.total))} (${parts}).</div>
-        ${charity}
+        ${mahrRow}${charity}
         <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)</span><span class="figs">${esc(money(l.amount))}</span></li>`).join('')}</ul>
         <div class="muted">These are the same shares the death card prints.</div>`;
 }
