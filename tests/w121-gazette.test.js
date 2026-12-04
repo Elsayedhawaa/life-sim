@@ -32,7 +32,7 @@ assert.ok(briefs.includes('You bought a second-hand bicycle.'), 'second line is 
 assert.ok(briefs.includes('promoted to senior clerk'), 'third line is a brief');
 
 /* Money block is The Markets; cash-on-hand lives inside it. */
-assert.ok(html.includes('gz-box-label">The Markets<'), 'markets label');
+assert.ok(html.includes('gz-box-label">Money this month<'), 'money label');
 const markets = html.split('gz-markets')[1].split('gz-box-label')[1];
 assert.ok(markets.includes('Cash on hand:'), 'cash on hand inside markets');
 assert.ok(html.includes('Cash change'), 'cash change shown');
@@ -45,7 +45,7 @@ const b2 = snapshotTurn(s2);
 const r2 = buildTurnResult(s2, b2, 'year');
 const h2 = renderTurnResultCardHtml(s2, { turnResult: r2 });
 assert.ok(!h2.includes('gz-headline'), 'quiet turn has no headline');
-assert.ok(h2.includes('A quiet one. Nothing changed.'), 'quiet note');
+assert.ok(h2.includes('A quiet year.'), 'quiet note');
 assert.ok(h2.includes('The Year 1975'), 'yearly issue date');
 
 /* Journal text stays verbatim through countryLevelNarrative (no invented copy). */

@@ -4137,6 +4137,26 @@ export const SCHOOLS = {
       "founded": 1873
     },
     {
+      "id": "egy_state_primary",
+      "name": "Neighbourhood government primary school",
+      "country": "egy",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 500,
+      "academicBoost": 1.0,
+      "founded": 1900
+    },
+    {
+      "id": "egy_experimental_lang",
+      "name": "Experimental Language School",
+      "country": "egy",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 4000,
+      "academicBoost": 1.2,
+      "founded": 1992
+    },
+    {
       "id": "egy_priv_sch",
       "name": "Egypt Private Academy",
       "country": "egy",

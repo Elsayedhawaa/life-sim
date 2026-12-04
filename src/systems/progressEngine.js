@@ -185,6 +185,12 @@ export function achievementDescFor(S, id) {
       const local = Math.round(wealthMilestoneThresholdLocal(S, egp));
       return `Net worth passed ${formatMoney(local, c)}. The local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
     }
+    if (id === 'goal_completed') {
+      /* opening pass: the line named no goal. It now names the most recent one that counts. */
+      const done = (S?.goals || []).filter(g => g && g.done && goalCountsForMilestone(g)).sort((a, b) => (a.doneYear || 0) - (b.doneYear || 0));
+      const g = done[done.length - 1];
+      if (g && g.label) return `Finished your goal: ${g.label}.`;
+    }
     if (id === 'helped_family' && c && c !== 'egy') {
       const local = Math.round(convertCurrency(500_000, 'egy', c, S?.year));
       return `Sent home the equivalent of 500,000 EGP (about ${formatMoney(local, c)}) to family.`;
@@ -194,6 +200,11 @@ export function achievementDescFor(S, id) {
     }
   } catch (_) {}
   return def.desc;
+}
+
+/* A goal counts for the Goal Completed milestone when it was finished after birth, and a family goal only once the player is grown (a child's close circle is the household they were born into). */
+function goalCountsForMilestone(g) {
+  return !!(g && g.done && g.doneAge != null && g.doneAge >= 1 && (g.id !== 'g_family' || g.doneAge >= 18));
 }
 
 function isTopOfTrack(S) {
@@ -367,7 +378,7 @@ const CONDITIONS = {
   }),
   child_graduating: S => childrenOf(S).some(ch => !!(ch.education && ch.education.degree)),
   business_sold_profit: null, /* handled by scanBusinessSales() below */
-  goal_completed: S => (S?.goals || []).some(g => g && g.done && g.doneAge != null && g.doneAge >= 1)
+  goal_completed: S => (S?.goals || []).some(g => goalCountsForMilestone(g))
   /* A goal completed at age 0 is birth circumstance, not an achievement:
      g_family completes on the first advance because a newborn's family
      already counts as a trusted circle. refreshGoalsProgress stamps

@@ -194,6 +194,7 @@ export function createNewLifeState(opts = {}) {
 
   const S = {
     version: '2.0.0',
+    ageOnYearlyTurn: true, /* opening pass: childhood turns land on the birthday year, see ageForBirthYear in gameLoop.js */
     seed: seedInput,
     rngState: hashSeed(seedInput),
     seq: 0,

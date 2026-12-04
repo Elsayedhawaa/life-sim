@@ -955,14 +955,14 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card">
       <div class="section-head">
         <h3>${icon('heart', 17)} Daily Routines & Habits</h3>
-        <span class="muted">Looks: <strong class="mono">${Math.round(S.player.vitals.looks || 65)}%</strong> · Reputation: <strong class="mono">${Math.round(S.reputation || 50)}/100</strong></span>
+        ${S.player.age >= 13 ? `<span class="muted">Looks: <strong class="mono">${Math.round(S.player.vitals.looks || 65)}%</strong> · Reputation: <strong class="mono">${Math.round(S.reputation || 50)}/100</strong></span>` : ''}
       </div>
       ${S.pacing === 'yearly' ? '<p class="habit-pacing-hint">Childhood moves a year at a time. Each habit counts once for the year, as a summary of the year, not one single session.</p>' : ''}
       <div style="display:flex;flex-wrap:wrap;gap:6px">
         ${quickActs.map(a => `
           <button type="button" class="btn btn-sm habit-btn" data-action="do-activity" data-id="${esc(a.id)}" ${activityAvailability(S, a).ok ? '' : 'disabled'}>
             ${esc(a.id === 'jog' && S.player.age < 10 ? 'Play outside' : (a.label || a.name))}${activityAvailability(S, a).ok ? '' : lockReason(activityAvailability(S, a).reason, '')}
-            <span class="muted"> · ${S.player.age < 18 && activityCostLocal(S,a)>0 ? `${esc(formatMoney(activityCostLocal(S,a),S.country))} from living parents’ savings` : activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>
+            <span class="muted"> · ${activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>
           </button>
         `).join('')}
         ${(zakat.eligible && S.credentials.zakatLastYearPaid !== S.year) ? `
@@ -1134,22 +1134,20 @@ export function renderLifeTabHtml(S, uiState = {}) {
   const nextBeat = chapter.beats.find(b => b.state !== 'done');
   const dashboardHtml = !S.gameOver ? `
     <div class="card card-elevated glance-card">
-      <div class="glance-grid">
+      <div class="glance-grid${dashboardDecisions.length ? '' : ' glance-solo'}">
         <div class="glance-left">
           <div class="glance-kicker">${esc(cObj.name)} · ${S.year} · ${esc(chapter.name)}</div>
           <div class="glance-beat">${nextBeat ? `Next: ${esc(countryLevelNarrative(nextBeat.text, S))}` : 'Every beat of this chapter is behind you.'}</div>
         </div>
-        <div class="glance-right">
+        ${dashboardDecisions.length === 0 ? '' : `<div class="glance-right">
           <div class="glance-decisions-head">Needs your decision</div>
-          ${dashboardDecisions.length === 0
-            ? '<div class="muted" style="font-size:0.84rem">Nothing waiting, advance when ready.</div>'
-            : dashboardDecisions.slice(0, 3).map(d => `
+          ${dashboardDecisions.slice(0, 3).map(d => `
               <div class="glance-decision">
                 <span>${esc(d.label)}</span>
                 ${d.action ? `<button type="button" class="btn btn-primary btn-sm" data-action="${esc(d.action)}">${esc(d.cta)}</button>` : `<button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="${esc(d.tab)}">${esc(d.cta)} &rsaquo;</button>`}
               </div>`).join('')
               + (dashboardDecisions.length > 3 ? `<div class="muted" style="font-size:0.78rem">+${dashboardDecisions.length - 3} more</div>` : '')}
-        </div>
+        </div>`}
       </div>
     </div>
   ` : '';
@@ -1199,7 +1197,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
     </div>`;
   })() : '';
   if (S.activeScene) {
-    return `<div class="decision-focus">${topHtml}<p class="decision-pause-note">Choose a response before advancing your life. You can still check the other tabs.</p><details class="decision-background"><summary>Your life at a glance</summary>${chapterHtml}${glanceHtml}</details></div>`;
+    return `<div class="decision-focus">${topHtml}<details class="decision-background"><summary>Your life at a glance</summary>${chapterHtml}${glanceHtml}</details></div>`;
   }
   /* v3 S2 — "This month in your life": the story before the dashboard.
      Lines are honest derivations (journal entries + live world state);
@@ -6964,7 +6962,7 @@ export function renderBottomDockHtml(S, activeTab = 'life', uiState = null) {
       <div class="bottom-dock-inner">
         <button type="button" class="advance-main-btn" ${jump ? 'data-action="switch-tab" data-tab="life" data-jump="1"' : `data-action="advance-one" ${blocked ? 'disabled' : ''}`}>
           ${icon('plus', 18)}
-          <span>${jump ? 'A decision is waiting. Tap to answer it' : blocked ? 'Answer Open Decision Above First' : mainLabel}</span>
+          <span>${jump ? 'A decision is waiting. Tap to answer it' : blocked ? 'Answer the decision first' : mainLabel}</span>
         </button>
         ${(S.pacing === 'monthly' && !blocked) ? `
           <button type="button" class="btn btn-navy" style="padding:13px 14px" data-action="fast-forward-year" title="Runs up to 12 months, one at a time, and stops at the first event that needs you">
@@ -7036,12 +7034,21 @@ const NL_TIER_NOTES = {
   very_wealthy: 'Dynasty money: a palace, international schooling and wealth that outlasts generations.'
 };
 
+/* The painted era scenes exist for two stretches only: the old tram street (the sixties to the mid eighties) and the modern skyline (2010 on). Between them
+   there is no picture that fits, so callers draw a year card or nothing. */
+export function eraArtFor(year) {
+  const y = Number(year) || 0;
+  if (y <= 1985) return 'era_vintage_street_ink.jpg';
+  if (y >= 2010) return 'era_modern_city_ink.jpg';
+  return null;
+}
+function eraLower(year) { return eraNameForYear(year).toLowerCase(); }
+
 export function renderNewLifePreviewInnerHtml(d = {}) {
   const country = COUNTRIES[d.country] ? d.country : 'egy';
   const year = Number(d.birthYear) || 1998;
   const tier = FAMILY_TIERS[d.familyTier] ? d.familyTier : 'middle';
   const banner = nlHeroBanner(country);
-  const old = year <= 1985;
   const cName = getCountry(country).name;
   const tile = (file, alt, cap) => `<figure class="nl-hero-tile"><img decoding="async" src="assets/banners/${file}"${bannerSrcsetAttr(file, '(max-width: 600px) 40vw, 160px')} alt="${esc(alt)}" loading="eager"><figcaption>${esc(cap)}</figcaption></figure>`;
   return `
@@ -7054,10 +7061,30 @@ export function renderNewLifePreviewInnerHtml(d = {}) {
            they read as tappable options. The captions now say what they are:
            the era the chosen year falls in, and the household the chosen
            background gives you. */ ''}
-      ${tile(old ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg', old ? 'An older era street' : 'A modern city', old ? 'Era: older' : 'Era: modern')}
+      ${/* opening pass: the era tile names the era the life starts in. The two painted scenes are a 1950s tram street and a 2020s skyline, so they are used only for
+           the years they fit; the nineties and 2000s get a plain year card instead of a picture of the wrong decade. */ ''}
+      ${eraArtFor(year)
+        ? tile(eraArtFor(year), `${eraNameForYear(year)} street scene`, `Era: ${eraLower(year)}`)
+        : `<figure class="nl-hero-tile"><div class="nl-era-card" role="img" aria-label="${esc(eraNameForYear(year))}">${year}</div><figcaption>Era: ${esc(eraLower(year))}</figcaption></figure>`}
       ${tile('family_hearth_home_ink.jpg', FAMILY_TIERS[tier].label, `Home: ${FAMILY_TIERS[tier].label}`)}
     </div>`;
 }
+
+/* Quick birth years above the free field. 1971 is the player who is 26 in 1997. */
+const NL_YEAR_PRESETS = [
+  { year: 1997, label: 'Born 1997' },
+  { year: 1998, label: 'Born 1998' },
+  { year: 1971, label: 'Age 26 in 1997' }
+];
+
+/* One plain sentence per ambition for the step-3 cards. The engine's own desc lines are three-part lists, too long for a card. */
+const NL_AMBITION_NOTES = {
+  balanced: 'A steady home, a decent income, and a name people trust.',
+  global_passport: 'Pass the exams, get the visa, and build a life in another country.',
+  career_wealth: 'Climb to the top of one field and own real property and gold.',
+  entrepreneur: 'Save a little, take a risk, and run a business of your own.',
+  family_dynasty: 'Look after your parents, keep your marriage, and leave your children something real.'
+};
 
 export function renderNewLifeModalHtml(defaults = {}) {
   const selCountry = defaults.country || 'egy';
@@ -7067,20 +7094,20 @@ export function renderNewLifeModalHtml(defaults = {}) {
   const selAmbition = defaults.ambition || 'global_passport';
   const selFirst = defaults.firstName || '';
   const selFamily = defaults.familyName || '';
-  const selSkin = String(defaults.skinToneIdx ?? '-1');
-  const selFace = String(defaults.faceShapeIdx ?? '');
   const step = Math.min(3, Math.max(1, Number(defaults.step) || 1));
   const NL_STEPS = ['Where your story begins', 'The family you are born into', 'Your name & your dream'];
 
   return `
     <div class="modal-backdrop" id="new-life-modal">
       <div class="modal-sheet nl-sheet">
+        <div class="nl-sticky-top">
         <div class="section-head">
           <h2>Begin a New Life</h2>
           <button class="btn btn-sm" data-action="close-new-life">Close</button>
         </div>
         <p class="muted nl-step-label">Step ${step} of 3, <strong>${esc(NL_STEPS[step - 1])}</strong></p>
         <div class="nl-dots" aria-hidden="true">${NL_STEPS.map((s, i) => `<span class="nl-dot ${i + 1 === step ? 'on' : ''} ${i + 1 < step ? 'done' : ''}"></span>`).join('')}</div>
+        </div>
         <div id="nl-preview" style="margin-bottom:12px">${renderNewLifePreviewInnerHtml({ country: selCountry, birthYear: selYear, familyTier: selTier })}</div>
 
         <form id="new-life-form">
@@ -7126,6 +7153,9 @@ export function renderNewLifeModalHtml(defaults = {}) {
                 <input id="nl-year" name="birthYear" type="number" min="1965" max="2008" value="${selYear}">
                 <button type="button" class="nl-year-step" data-action="nl-year-step" data-delta="1" aria-label="One year later">+</button>
               </div>
+              <div class="nl-year-presets" role="group" aria-label="Quick birth years">
+                ${NL_YEAR_PRESETS.map(pr => `<button type="button" class="nl-year-chip${Number(selYear) === pr.year ? ' on' : ''}" data-action="nl-year-set" data-year="${pr.year}">${esc(pr.label)}</button>`).join('')}
+              </div>
               <span class="muted" style="font-size:0.78rem">The year you are born sets the world you grow up in. Prices, schools and laws follow that era.</span>
             </div>
           </div>
@@ -7155,35 +7185,26 @@ export function renderNewLifeModalHtml(defaults = {}) {
             </div>
 
             <div class="form-field">
-              <label for="nl-first">First Name (blank = random)</label>
-              <input id="nl-first" name="firstName" type="text" value="${esc(selFirst)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Auto-pick cultural name">
+              <label for="nl-first">First Name (blank for a random one)</label>
+              <input id="nl-first" name="firstName" type="text" value="${esc(selFirst)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="A name from your country">
             </div>
 
             <div class="form-field">
-              <label for="nl-family">Family Surname (blank = random)</label>
-              <input id="nl-family" name="familyName" type="text" value="${esc(selFamily)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Auto-pick family surname">
-            </div>
-
-            <div class="form-field">
-              <label for="nl-skin">Complexion</label>
-              <select id="nl-skin" name="skinToneIdx">
-                <option value="-1" ${selSkin === '-1' ? 'selected' : ''}>Authentic Regional Default</option>
-                ${SKIN_PALETTES.map(sk => `<option value="${sk.id}" ${selSkin === String(sk.id) ? 'selected' : ''}>${esc(sk.label)}</option>`).join('')}
-              </select>
-            </div>
-
-            <div class="form-field">
-              <label for="nl-faceshape">Facial Bone Structure</label>
-              <select id="nl-faceshape" name="faceShapeIdx">
-                ${FACE_SHAPES.map(fs => `<option value="${fs.id}" ${selFace === String(fs.id) ? 'selected' : ''}>${esc(fs.label)}</option>`).join('')}
-              </select>
+              <label for="nl-family">Family Surname (blank for a random one)</label>
+              <input id="nl-family" name="familyName" type="text" value="${esc(selFamily)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="A family name from your country">
             </div>
 
             <div class="form-field full">
-              <label for="nl-ambition">Core Life Ambition</label>
-              <select id="nl-ambition" name="ambition">
-                ${Object.values(LIFE_AMBITIONS).map(a => `<option value="${a.id}" ${a.id === selAmbition ? 'selected' : ''}>${esc(a.label)}, ${esc(a.desc)}</option>`).join('')}
-              </select>
+              <label id="nl-ambition-label">Core Life Ambition</label>
+              <div class="nl-tier-grid nl-ambition-grid" role="radiogroup" aria-labelledby="nl-ambition-label">
+                ${Object.values(LIFE_AMBITIONS).map(a => `
+                  <label class="nl-tier-card ${a.id === selAmbition ? 'selected' : ''}">
+                    <input type="radio" name="ambition" value="${a.id}" ${a.id === selAmbition ? 'checked' : ''}>
+                    <strong>${esc(a.label)}</strong>
+                    <span>${esc(NL_AMBITION_NOTES[a.id] || a.desc)}</span>
+                  </label>
+                `).join('')}
+              </div>
             </div>
           </div>
 
@@ -7209,16 +7230,16 @@ export function renderChapterOneHtml(S) {
   const cObj = getCountry(S.country);
   const chapter = getCurrentChapter(S);
   const banner = nlHeroBanner(S.country);
-  const eraArt = S.year <= 1985 ? 'era_vintage_street_ink.jpg' : 'era_modern_city_ink.jpg';
+  const eraArt = eraArtFor(S.year);
   const entries = S.journal || [];
   let birth = null;
   for (let i = entries.length - 1; i >= 0; i--) { if (entries[i] && entries[i].category === 'milestone') { birth = entries[i]; break; } }
   return `
     <div class="chapter-one-backdrop">
       <div class="chapter-one-card">
-        <div class="chapter-one-art">
+        <div class="chapter-one-art${eraArt ? '' : ' chapter-one-art-2'}">
           <img decoding="async" src="assets/banners/${banner}"${bannerSrcsetAttr(banner, '(max-width: 700px) 100vw, 560px')} alt="${esc(cObj.name)}" loading="eager">
-          <img decoding="async" src="assets/banners/${eraArt}"${bannerSrcsetAttr(eraArt, '(max-width: 700px) 40vw, 220px')} alt="The era you were born into" loading="eager">
+          ${eraArt ? `<img decoding="async" src="assets/banners/${eraArt}"${bannerSrcsetAttr(eraArt, '(max-width: 700px) 40vw, 220px')} alt="The era you were born into" loading="eager">` : ''}
           <img decoding="async" src="assets/banners/family_hearth_home_ink.jpg"${bannerSrcsetAttr('family_hearth_home_ink.jpg', '(max-width: 700px) 40vw, 220px')} alt="The family home" loading="eager">
         </div>
         <div class="chapter-one-kicker">Chapter One, ${esc(chapter.name)}</div>
@@ -7283,7 +7304,7 @@ export function renderYearReviewHtml(S, endedYear, reviewPos = 1, reviewTotal = 
         ${highlights.length
           ? `<div class="year-review-highlights">${highlights.map(t => `<div class="year-review-line">${esc(t)}</div>`).join('')}</div>`
           : `<p class="muted" style="margin:0 0 14px">A quiet year, the record holds nothing remarkable, and that is the honest record.</p>`}
-        ${delta != null ? `<div class="year-review-money ${delta >= 0 ? 'text-good' : 'text-bad'}">Net worth ${delta >= 0 ? 'grew' : 'fell'} ${esc(formatMoney(Math.abs(delta), S.country, true))} over the year<span class="muted"> (recorded at each year's turn)</span></div>` : ''}
+        ${delta ? `<div class="year-review-money ${delta >= 0 ? 'text-good' : 'text-bad'}">Net worth ${delta >= 0 ? 'grew' : 'fell'} ${esc(formatMoney(Math.abs(delta), S.country, true))} over the year</div>` : ''}
         <button type="button" class="btn btn-primary chapter-one-begin" data-action="close-year-review">Continue into ${ey + 1}</button>
         ${/* v357 reviewer fix: a Skip-ahead run can leave a queue of ended years, and
              stepping through them one card at a time is a chore on a phone. This

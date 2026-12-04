@@ -1,3 +1,4 @@
+import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
 import { discretionaryLock } from './discretionary.js';
 import {restoreCourtshipScene,courtshipSceneCurrent} from '../systems/courtshipLife.js';
@@ -239,7 +240,7 @@ export function loadGameFromStorage() {
         if (!scene.eventId && scene.key === 'settle_choice') return buildSettleScene(parsed);
         if (!scene.eventId && scene.key === 'commute_choice') return parsed.career?.job && !parsed.career.job.commute ? buildCommuteScene(parsed) : null; /* v393: a saved commute question is rebuilt from the life, like the other keyed scenes */
         if (!scene.eventId&&scene.key==='st_upstairs_pipe_leak')return buildWaterDamageScene(parsed);
-        if (!scene.eventId) return restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
+        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
         return restoreRandomLifeScene(parsed, scene);
       };
       migrateV245HouseRebase(parsed);
@@ -314,7 +315,7 @@ export function refreshGoalsProgress(S) {
       g.done = true;
     }
     const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
-    if (g.id === 'g_family' && (S.relations.spouseIds.length > 0 || closeCircle >= 3)) {
+    if (g.id === 'g_family' && (S.relations.spouseIds.length > 0 || (closeCircle >= 3 && (S.player?.age ?? 0) >= 18))) { /* opening pass: a child's close circle is the household they were born into, not a goal they finished; it completed at age 1 in about four lives in nine */
       g.done = true;
     }
     if (g.id === 'g_ambition') {
@@ -351,6 +352,10 @@ function emitHistoricalHeadlineIfAny(S) {
    November is still 17 in September of the year they turn 18, and NPC ages
    no longer jump a year early in January either.) */
 function ageForBirthYear(S, person) {
+  /* Opening pass: while a new life is a child (one yearly turn per step) the turn lands on the player's birthday year, so age is always the year minus the
+     birth year. Before this, a player born in October to December was age 0 in the second year and everyone else was age 1, for the same birth year.
+     Lives started before the rule keep the old arithmetic so no saved child jumps two ages. */
+  if (person === S.player && S.pacing === 'yearly' && S.ageOnYearlyTurn) return Math.max(0, S.year - person.birthYear);
   const bm = person.birthMonth || 1;
   return Math.max(0, S.year - person.birthYear - (S.month < bm ? 1 : 0));
 }
@@ -434,6 +439,7 @@ export function advanceSingleTurn(S) {
     tickPeopleAutonomy(S);
     refillSocialEnergy(S); /* v2.15 W3 — one year-turn is one refill (see import note above). */
     tickEducationYearly(S);
+    queueChildhoodDecisions(S); /* opening pass: the first-school choice and the Egyptian childhood cards */
     tickHealthAndMortalityYearly(S);
     tickFamilyFortuneYearly(S); /* v2.21 — childhood years also revalue the fortune and fund the trust */
     settleChildAllowanceYear(S); // v2.7: named pocket money from parents (ages 6–17)
@@ -448,6 +454,8 @@ export function advanceSingleTurn(S) {
     if (S.player.age >= 18) {
       S.pacing = 'monthly';
       // Keep September: entering adulthood must not rewind the calendar.
+      /* A birthday later than September would make the monthly formula read 17 again; move forward to the birth month so the player stays 18. */
+      if (S.ageOnYearlyTurn && S.month < (S.player.birthMonth || 1)) S.month = S.player.birthMonth;
     }
 
     announceMajorChanges(S, majorBefore);

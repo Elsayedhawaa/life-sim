@@ -1,0 +1,224 @@
+/* ============================================================================
+   Childhood decisions (opening pass).
+   Before this, a child in the first ten years was asked nothing: the home
+   screen promised "Start school at six" and then flipped the chapter without
+   a question, and the curated life scenes only start at age seven.
+
+   Four decisions, each a card with a key so a saved game can rebuild it:
+   - first_school_choice, age 5, every country: which school you start at in
+     September. Real schools from the country's own list (institutions.js), the
+     fee each one really charges that year, and only the ones the family can
+     carry. Choosing writes the same school fields the age-6 tick reads, so the
+     fee, the yearly learning boost and the language all follow from it.
+   - childhood_nursery, age 3, Egypt: hadana or Teta's flat.
+   - childhood_summer, age 8, Egypt: where the long school holiday goes.
+   - childhood_game_shop, age 9, Egypt, births 1985 to 2006: the corner game shop.
+
+   GAME DESIGN CALLS (mine, unsourced, disclosed): the stat nudges below are small
+   (2 to 5 points) and are balance numbers, not statistics. The era details are
+   general knowledge of an Egyptian city childhood from the nineties to the 2000s
+   and carry no prices or dates the game does not hold.
+   ========================================================================== */
+import { getSchoolsFor } from '../data/institutions.js';
+import { formatMoney } from '../data/countries.js';
+import { recordJournal, queueScene, ensureExtendedState } from '../core/schema.js';
+import { clamp } from '../core/rng.js';
+import { schoolAnnualFee, familyCanAffordSchool, schoolSystemFor, ensureEduExtras } from './careerEducationEngine.js';
+import { educationFamilyPayers } from './educationFunding.js';
+
+const TIER_ORDER = { state: 0, private: 1, international: 2 };
+
+function nameOf(S, id, fallback) {
+  const p = id && S.people ? S.people[id] : null;
+  return (p && p.firstName) || fallback;
+}
+
+function bumpSkill(S, key, d) {
+  if (S.skills && Number.isFinite(S.skills[key])) S.skills[key] = clamp(S.skills[key] + d, 0, 100);
+}
+function bumpVital(S, key, d) {
+  const v = S.player && S.player.vitals;
+  if (v && Number.isFinite(v[key])) v[key] = clamp(v[key] + d);
+}
+
+/* ---- first school ------------------------------------------------------- */
+
+function schoolOptions(S) {
+  const edu = ensureEduExtras(S);
+  const all = getSchoolsFor(S.country, S.year + 1);
+  const city = String(S.city || '').toLowerCase();
+  const local = all.filter(s => !s.city || String(s.city).toLowerCase() === city);
+  const pool = (local.length ? local : all).filter(s => {
+    const n = String(s.name || '');
+    if (S.player.gender === 'm' && /\bgirls\b/i.test(n)) return false;
+    if (S.player.gender === 'f' && /\bboys\b/i.test(n)) return false;
+    return true;
+  });
+  /* A school year is a cost every year until eighteen, so a family must have the money in hand AND be able to carry it: a paid school may not
+     take more than a quarter of what the two parents earn in a year. (Game balance, not a statistic.) */
+  const income = educationFamilyPayers(S).reduce((n, p) => n + Math.max(0, Number(p.career?.monthlyIncomeLocal) || 0) * 12, 0);
+  /* The data holds secondary schools under names that would be odd for a five year old; use them only when nothing else is left. */
+  const primaryish = pool.filter(s => !/secondary/i.test(String(s.name)));
+  const names = primaryish.filter(s => s.tier === 'state').length ? primaryish : pool;
+  const rows = names.map(s => {
+    const fee = schoolAnnualFee(S, s);
+    return { s, fee, ok: fee <= 0 || s.tier === 'state' || (fee <= income * 0.25 && familyCanAffordSchool(S, fee)), tier: TIER_ORDER[s.tier] ?? 0, boost: Number(s.academicBoost) || 1 };
+  }).filter(r => r.ok);
+  /* The cards: the plainest state school (the one the street goes to), the best-teaching state school if it is a different one, the best paid school
+     the family can carry on each rung above, and always the school the family would have picked anyway. Up to five cards. */
+  const picked = [];
+  const add = r => { if (r && !picked.some(x => x.s.id === r.s.id)) picked.push(r); };
+  const states = rows.filter(r => r.tier === 0);
+  const cheapest = states.slice().sort((a, b) => a.fee - b.fee || (/azhar/i.test(a.s.name) ? 1 : 0) - (/azhar/i.test(b.s.name) ? 1 : 0) || b.boost - a.boost)[0];
+  add(cheapest);
+  const sharper = states.slice().sort((a, b) => b.boost - a.boost || a.fee - b.fee)[0];
+  if (sharper && cheapest && sharper.fee > cheapest.fee) add(sharper);
+  add(states.find(r => /azhar/i.test(r.s.name)));
+  for (const t of [1, 2]) add(rows.filter(r => r.tier === t).sort((a, b) => b.boost - a.boost || a.fee - b.fee)[0]);
+  add(rows.find(r => r.s.id === edu.schoolId));
+  return picked.sort((a, b) => a.tier - b.tier || a.fee - b.fee).slice(0, 5);
+}
+
+function schoolLine(S, r) {
+  const n = r.s.name;
+  const fee = r.fee > 0 ? `${formatMoney(r.fee, S.country)} a year` : 'No fees';
+  if (/azhar/i.test(n)) return `${n}. ${fee}. The religious lessons run beside the ordinary ones, and the day starts early.`;
+  if (/experimental language/i.test(n)) return `${n}. ${fee}. A state school with English from the first year, and the places go quickly.`;
+  if (/government primary/i.test(n)) return `${n}. ${fee}, big classes, and half of your street goes there.`;
+  const homeSys = schoolSystemFor(null, S.country);
+  const sys = schoolSystemFor(r.s, S.country);
+  const langs = { french: 'French as well as Arabic from the first week', british: 'English from the first day', american: 'English from the first day', german: 'German lessons from the start' };
+  const lang = sys !== homeSys ? langs[sys] : null;
+  if (r.s.tier === 'state') return `${n}. ${fee}, a big school with children from all over the area.`;
+  if (r.s.tier === 'international') return `${n}. ${fee}. ${lang || 'An international curriculum'}, and children from a dozen countries.`;
+  return `${n}. ${fee}. ${lang || 'Smaller classes'}, and parents who ask about homework.`;
+}
+
+export function buildFirstSchoolScene(S) {
+  const opts = schoolOptions(S);
+  if (opts.length < 2) return null;
+  const mother = nameOf(S, S.relations?.motherId, 'Your mother');
+  const father = nameOf(S, S.relations?.fatherId, 'your father');
+  const egy = S.country === 'egy';
+  const text = egy
+    ? `School starts in September, and ${mother} and ${father} have talked about nothing else for weeks. Everyone at work and on the stairs has an opinion, and the opinions do not agree. The little ones are asked to sit and talk to a teacher before they are let in. Where you start sets a lot of what comes after.`
+    : `School starts in September, and ${mother} and ${father} have been weighing it up all year. Where you start sets a lot of what comes after.`;
+  return {
+    key: 'first_school_choice',
+    category: 'life',
+    title: 'Which school in September?',
+    text,
+    speakerId: S.relations?.motherId || undefined,
+    choices: opts.map(r => ({
+      label: schoolLine(S, r),
+      effect: st => {
+        const edu = ensureEduExtras(st);
+        edu.schoolId = r.s.id;
+        edu.schoolName = r.s.name;
+        edu.schoolTier = r.s.tier;
+        edu.firstSchoolChosen = true;
+        const m = nameOf(st, st.relations?.motherId, 'Your mother');
+        recordJournal(st, r.s.tier === 'state'
+          ? `You will start at ${r.s.name} in September. ${m} has already bought the notebooks.`
+          : `You will start at ${r.s.name} in September. The fees are settled and ${m} has already bought the uniform.`, 'milestone');
+      }
+    }))
+  };
+}
+
+/* ---- Egyptian childhood ---------------------------------------------------- */
+
+function buildNurseryScene(S) {
+  const mother = nameOf(S, S.relations?.motherId, 'Your mother');
+  const mj = S.people?.[S.relations?.motherId]?.career;
+  const working = !!(mj && mj.title && !/homemaker|housewife/i.test(mj.title));
+  return {
+    key: 'childhood_nursery',
+    category: 'life',
+    title: 'Nursery, or Teta\u2019s flat?',
+    text: working
+      ? `${mother} goes back to work and somebody has to have you. There is a nursery two streets away with a yard and a teacher who sings, and there is Teta\u2019s flat, where the television is always on and nobody ever says no.`
+      : `${mother} could keep you at home, but the neighbours\u2019 children have started at the nursery two streets away, and Teta says you will be spoiled if you stay in her flat all day.`,
+    choices: [
+      { label: 'The nursery. A yard, songs, and children your own age.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'smarts', 2); recordJournal(st, 'You started at the nursery. The first week you cried at the gate, and by the second you did not want to leave.', 'life'); } },
+      { label: 'Teta\u2019s flat. Her cooking, her stories, and all the sweets you can carry.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days at Teta\u2019s flat. She taught you the names of everyone in the family and fed you twice as much as you needed.', 'life'); } },
+      { label: 'Stay at home with the family.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'creativity', 2); recordJournal(st, 'You stayed at home and played among the furniture, and made up your own games.', 'life'); } }
+    ]
+  };
+}
+
+function buildSummerScene(S) {
+  const alex = String(S.city || '').toLowerCase() === 'alexandria';
+  return {
+    key: 'childhood_summer',
+    category: 'life',
+    title: 'The long summer',
+    text: 'School is out for three months and the heat sits on the city. Half of your friends are going away. Your parents say you can choose, within reason.',
+    choices: [
+      alex
+        ? { label: 'Cairo, at your uncle\u2019s flat. The zoo, the Nile at night, and cousins you hardly know.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at your uncle\u2019s flat in Cairo. The city was louder than you expected, and you loved it.', 'life'); } }
+        : { label: 'Alexandria, at your uncle\u2019s flat. The sea every afternoon.', effect: st => { bumpVital(st, 'happiness', 5); bumpVital(st, 'health', 2); recordJournal(st, 'You spent the summer by the sea in Alexandria. You came back brown, and with a shell you refused to put down.', 'life'); } },
+      { label: 'The club. Swimming lessons in the morning, football in the evening.', effect: st => { bumpSkill(st, 'fitness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at the club. By August you could swim the length of the pool.', 'life'); } },
+      { label: 'Stay in the street with your cousins. Football until the call to prayer.', effect: st => { bumpVital(st, 'happiness', 3); bumpSkill(st, 'charisma', 3); bumpSkill(st, 'fitness', 2); recordJournal(st, 'You spent the summer in the street with your cousins. Nobody knew where you were, and nobody worried.', 'life'); } },
+      { label: 'A summer course. Your mother found one for reading and maths.', effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 3); recordJournal(st, 'You did a summer course. You hated it in July, and in September school was easy.', 'life'); } }
+    ]
+  };
+}
+
+function buildGameShopScene(S) {
+  return {
+    key: 'childhood_game_shop',
+    category: 'life',
+    title: 'The corner game shop',
+    text: 'The shop on the corner has a row of game consoles and a boy who watches the clock. Every child you know has a few coins and an opinion about which game is best. You have your pocket money.',
+    choices: [
+      { label: 'Spend it at the shop with your friends, every Thursday.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); bumpVital(st, 'smarts', -1); recordJournal(st, 'Your pocket money went on the corner game shop. You were never the best player, but you were always there.', 'life'); } },
+      { label: 'Keep it in the tin and count it on Fridays.', effect: st => { bumpSkill(st, 'financialIq', 4); bumpVital(st, 'happiness', -1); recordJournal(st, 'You kept your pocket money in a tin and counted it every Friday. Your friends called you the bank.', 'life'); } },
+      { label: 'Spend half there and keep half.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'financialIq', 2); recordJournal(st, 'You split your pocket money between the game shop and the tin, and told yourself it was a system.', 'life'); } }
+    ]
+  };
+}
+
+const SCENE_BUILDERS = {
+  first_school_choice: buildFirstSchoolScene,
+  childhood_nursery: buildNurseryScene,
+  childhood_summer: buildSummerScene,
+  childhood_game_shop: buildGameShopScene
+};
+
+/* Called once from the childhood yearly turn, after the education tick. */
+export function queueChildhoodDecisions(S) {
+  if (!S || !S.player || S.gameOver) return;
+  ensureExtendedState(S);
+  const age = S.player.age;
+  const edu = ensureEduExtras(S);
+  const egy = S.country === 'egy';
+  /* Only lives started with the opening pass ask these; an older save in the middle of childhood is left alone. */
+  if (!S.ageOnYearlyTurn) return;
+  const asked = (S.childhoodAsked ??= {});
+  const ask = key => {
+    if (asked[key]) return;
+    asked[key] = S.year;
+    const sc = SCENE_BUILDERS[key](S);
+    if (sc && queueScene(S, sc)) {
+      /* The queue deals one card a year. These cards come first, ahead of a world-news card that was already waiting, so the school choice is
+         asked the year before school and the summer is asked in the summer it belongs to. */
+      const i = S.sceneQueue.findIndex(x => x && x.key === sc.key);
+      if (i > 0) S.sceneQueue.unshift(S.sceneQueue.splice(i, 1)[0]);
+    }
+  };
+  if (egy && age === 3) ask('childhood_nursery');
+  if (age === 5 && edu.stage === 'infancy' && !edu.firstSchoolChosen) ask('first_school_choice');
+  if (egy && age === 8) ask('childhood_summer');
+  if (egy && age === 9 && S.year >= 1992 && S.year <= 2012) ask('childhood_game_shop');
+}
+
+/* A saved, still-open card is rebuilt from the life, like the other keyed scenes. */
+export function restoreChildhoodScene(S, saved) {
+  const key = String(saved?.key || '');
+  const build = SCENE_BUILDERS[key];
+  if (!build) return null;
+  if (key === 'first_school_choice' && (S.education?.firstSchoolChosen || S.education?.stage !== 'infancy')) return null;
+  const sc = build(S);
+  return sc ? { ...saved, ...sc } : null;
+}

@@ -516,7 +516,7 @@ export function ensureEduExtras(S) {
   return edu;
 }
 
-function schoolAnnualFee(S, school) {
+export function schoolAnnualFee(S, school) {
   return eraLocalCost(school.annualTuition2026 || 0, S.country, S.year);
 }
 
@@ -524,7 +524,7 @@ function schoolAnnualFee(S, school) {
    Wealthy and upper-middle families cover any school; middle families
    cover fees up to about six months of a mid-tier salary; working and
    struggling families can only cover a free or near-free state school. */
-function familyCanAffordSchool(S,fee){return fee<=0||familyCoversUniversity(S,fee,S.country);}
+export function familyCanAffordSchool(S,fee){return fee<=0||familyCoversUniversity(S,fee,S.country);}
 
 /* ============================================================================
    v2.7 — LOCK REASONS, AFFORDABILITY, SCHOOL SYSTEMS. The tab shows a

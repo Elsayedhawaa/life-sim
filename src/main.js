@@ -416,7 +416,7 @@ ensureExtendedState(S);
 /* New-life form draft: what the player has picked so far survives any
    re-render (theme toggle, toast) and a page reload, until a life starts. */
 const NL_DRAFT_KEY = 'world_life_newlife_draft_v1';
-const NL_DRAFT_FIELDS = ['country', 'birthYear', 'gender', 'familyTier', 'firstName', 'familyName', 'skinToneIdx', 'faceShapeIdx', 'ambition'];
+const NL_DRAFT_FIELDS = ['country', 'birthYear', 'gender', 'familyTier', 'firstName', 'familyName', 'ambition'];
 function loadNewLifeDraft() {
   try { const d = JSON.parse(localStorage.getItem(NL_DRAFT_KEY) || '{}'); return d && typeof d === 'object' ? d : {}; } catch (_) { return {}; }
 }
@@ -827,6 +827,17 @@ if (typeof document !== 'undefined') {
       const next = Math.min(max, Math.max(min, cur + Number(btn.dataset.delta || 0)));
       if (next === cur) return;
       inp.value = String(next);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+
+    /* opening pass: the quick birth-year chips set the same number input the steppers move. */
+    if (action === 'nl-year-set') {
+      const form = btn.closest('#new-life-form');
+      const inp = form && form.querySelector('input[name="birthYear"]');
+      if (!inp) return;
+      inp.value = String(Number(btn.dataset.year) || inp.value);
+      form.querySelectorAll('.nl-year-chip').forEach(c => c.classList.toggle('on', c === btn));
       inp.dispatchEvent(new Event('input', { bubbles: true }));
       return;
     }
@@ -1533,6 +1544,7 @@ if (typeof document !== 'undefined') {
     if (action === 'advance-one') {
       const before = snapshotTurn(S);
       const yearBefore = S.year;
+      const yearlyStep = S.pacing === 'yearly';
       uiState.skipReceipt = null; /* v364: the receipt belongs to the skip that produced it */
       const res = advanceSingleTurn(S);
       try { evaluateProgress(S); } catch (_) {}
@@ -1550,7 +1562,9 @@ if (typeof document !== 'undefined') {
          pauses for a scene, the stored year went stale (card said 2024 over a
          2026 page). Now every crossed year is QUEUED, oldest first, and the
          card steps through them with a "Year i of n" label. */
-      if (S.year > yearBefore && !S.gameOver) {
+      /* Opening pass: a childhood step IS a year, and the Gazette already reports it, so the year-in-review card was a second full-screen card for the same year
+         (three clicks a year). A yearly step now shows the Gazette only; the review card stays for the adult years, where a calendar year takes twelve steps. */
+      if (S.year > yearBefore && !S.gameOver && !yearlyStep) {
         if (!uiState.yearReview.length) uiState.yearReviewSeen = 0;
         for (let y = yearBefore; y < S.year; y++) {
           if (!uiState.yearReview.includes(y)) uiState.yearReview.push(y);
@@ -2915,8 +2929,6 @@ if (typeof document !== 'undefined') {
       const firstName = String(fd.get('firstName') || '').trim();
       const familyName = String(fd.get('familyName') || '').trim();
       const ambition = String(fd.get('ambition') || 'global_passport');
-      const skinToneIdx = Number(fd.get('skinToneIdx') ?? -1);
-      const faceShapeIdx = Number(fd.get('faceShapeIdx') ?? 0);
 
       // The seed itself comes from one OS-entropy draw (crypto), then the
       // whole life runs on the seeded RNG from that seed — the only
@@ -2937,8 +2949,6 @@ if (typeof document !== 'undefined') {
         ambition
       });
       ensureExtendedState(S);
-      if (skinToneIdx >= 0) S.player.appearance.skinToneIdx = skinToneIdx;
-      S.player.appearance.faceShapeIdx = faceShapeIdx;
       uiState.showNewLifeModal = false;
       uiState.newLifeDraft = {};
       clearNewLifeDraft();
