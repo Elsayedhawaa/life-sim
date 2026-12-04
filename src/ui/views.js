@@ -4476,15 +4476,18 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
           ${rentalUnits.map(h => {
             const quote = rentalMoveInQuote(S, h);
             const rCost = quote.monthlyRent;
-            /* v403 LISTING CARD (rental). DESIGN CALL (mine): same cream card; rent, move-in fee and deposit as figures, the engine's own
-               sentence about what is refundable under them, and a chip for whether your cash covers the required amount. Sign Lease unchanged. */
+            /* v403 LISTING CARD (rental). DESIGN CALL (mine): same cream card; rent and the due-at-signing total as figures,
+               one short note for what is refundable, and a chip for whether your cash covers the required amount. Sign Lease unchanged.
+               v223: the engine sets fee, deposit and reserve all equal to one month's rent, so printing fee and deposit as their own
+               figures printed the rent three times; the card keeps RENT / MO and one DUE AT SIGNING figure, and the note carries the
+               refundable fact and the cash-needed total once each. */
             const enough = S.money.cash >= quote.cashRequired;
             return examCardHtml({
               title: `Lease: ${h.name} (${h.rooms} rooms)`,
               facts: 'Billed from the next monthly turn.',
-              figs: [['RENT / MO', `<span class="figs" style="color:#141413">${esc(formatMoney(rCost, S.country))}</span>`], ['MOVE-IN FEE', `<span class="figs" style="color:#141413">${esc(formatMoney(quote.moveInFee, S.country))}</span>`], ['DEPOSIT', `<span class="figs" style="color:#141413">${esc(formatMoney(quote.deposit, S.country))}</span>`]],
+              figs: [['RENT / MO', `<span class="figs" style="color:#141413">${esc(formatMoney(rCost, S.country))}</span>`], ['DUE AT SIGNING', `<span class="figs" style="color:#141413">${esc(formatMoney(quote.dueOnSigning, S.country))}</span>`]],
               reqs: [], chip: enough ? ['#2F6B4F', 'CASH OK'] : ['#8A5E12', 'NEED CASH'],
-              note: `Due at signing: ${esc(formatMoney(quote.dueOnSigning, S.country))}, the fee (not refunded) and the deposit (refunded when you move out). The first month's rent, ${esc(formatMoney(quote.reserve, S.country))}, is billed on the next monthly turn: keep it in cash. Cash needed: ${esc(formatMoney(quote.cashRequired, S.country))}.`,
+              note: `Deposit refunded when you move out. Cash needed: ${esc(formatMoney(quote.cashRequired, S.country))}, the ${esc(formatMoney(quote.dueOnSigning, S.country))} due at signing plus the first month's rent.`,
               btn: `<button class="btn btn-sm" data-action="rent-home" data-id="${h.id}">Sign Lease</button>`,
             });
           }).join('')}
