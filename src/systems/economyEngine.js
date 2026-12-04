@@ -622,12 +622,27 @@ export function restoreDebtWarningScene(S,saved){
 function repayBusinessDebtFromMonth(S, biz, summary, netDelta, maxRepay) {
   const debt = Math.round(Number(biz.debtLocal) || 0);
   if (debt <= 0) return { repaid: 0, netDelta };
-  const repay = Math.max(0, Math.min(debt, Math.round(Number(maxRepay) || 0)));
+  /* v223 0178 — THE REPAY IS HOUSEHOLD MONEY, THE DEBT IS BOOK MONEY. maxRepay arrives in the household's currency
+     (the profitable branch sends toHome(its book profit); the covered-loss branch sends half the household cash
+     left after the loss) while debtLocal is kept in the business's own book money. The old line repaid
+     min(book debt, household cap), took that many BOOK units off the household's netDelta and printed the
+     remaining BOOK debt under the household's currency, so a GBP shop on an Egyptian household had its debt
+     fall by pounds the cash never moved (50,000 EGP erased 50,000 GBP of debt). The cap now bites in book
+     units, the household side moves by the converted figure, and the line prints household money first with
+     the book figure and the rate in brackets. `repaid` stays in book units: pl.debtRepaid is book money. */
+  const bookCur = biz.figuresCurrency || biz.country || S.country;
+  const fxRate = bookCur === S.country ? 1 : convertCurrency(1, bookCur, S.country, S.year);
+  const toHome = v => bookCur === S.country ? v : Math.round(convertCurrency(v, bookCur, S.country, S.year));
+  const curCode = (c) => { try { return getCountry(c).currency; } catch (_) { return String(c || '').toUpperCase(); } };
+  const capBook = bookCur === S.country ? Math.round(Number(maxRepay) || 0) : Math.floor(Math.max(0, Math.round(Number(maxRepay) || 0)) / fxRate);
+  const repay = Math.max(0, Math.min(debt, capBook));
   if (repay <= 0) return { repaid: 0, netDelta };
+  const repayHome = toHome(repay);
   biz.debtLocal = debt - repay;
-  netDelta -= repay;
-  summary.debt += repay;
-  recordLedgerEntry(S, -repay, `Repaid business debt, ${biz.name} (${formatMoney(biz.debtLocal, S.country)} still owed)`, 'debt', 'loan', biz.debtLocal);
+  netDelta -= repayHome;
+  summary.debt += repayHome;
+  const owedText = bookCur === S.country ? formatMoney(biz.debtLocal, S.country) : `${formatMoney(toHome(biz.debtLocal), S.country)} (${formatMoney(biz.debtLocal, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)})`;
+  recordLedgerEntry(S, -repayHome, `Repaid business debt, ${biz.name} (${owedText} still owed)`, 'debt', 'loan', toHome(biz.debtLocal));
   if (biz.debtLocal <= 0) {
     biz.debtLocal = 0;
     biz.misses = 0;
@@ -1171,7 +1186,8 @@ export function settleHouseholdMonth(S) {
           recordLedgerEntry(S, -toHome(keptForStock), `Kept in the shop for stock, ${biz.name}`, 'business', 'business', 0);
           recordJournal(S, `${biz.name} kept ${formatMoney(keptForStock, bookCur)} of the month to fill its shelf, and ${formatMoney(toHousehold, bookCur)} came home.`, 'money');
         }
-        const debtFirst=repayBusinessDebtFromMonth(S,biz,summary,netDelta,toHousehold);netDelta=debtFirst.netDelta;pl.debtRepaid=debtFirst.repaid;
+        /* 0178: repayBusinessDebtFromMonth takes its cap in household money now, so the book profit is converted at the boundary */
+        const debtFirst=repayBusinessDebtFromMonth(S,biz,summary,netDelta,toHome(toHousehold));netDelta=debtFirst.netDelta;pl.debtRepaid=debtFirst.repaid;
         const distributable=Math.max(0,toHousehold-debtFirst.repaid);pl.distributable=distributable;const retained=Math.round(distributable*(biz.familyRetention||0));if(retained>0){biz.retainedCash=(biz.retainedCash||0)+retained;netDelta-=retained;summary.living+=retained;summary.bizLiving+=retained;pl.familyRetained=retained;}
         const investorPct=biz.tech?.investorShare??biz.enterprise?.investorShare??null;pl.investorDistribution=investorPct==null?Math.round((pl.investorDistribution||0)*(distributable-retained)/Math.max(1,pl.net)):Math.round((distributable-retained)*investorPct/100);
         const familyPool=distributable-retained;for(const co of biz.familyCoOwners||[]){const distribution=Math.round(familyPool*co.equityPercent/100),person=S.people[co.personId];netDelta-=distribution;summary.living+=distribution;summary.bizLiving+=distribution;if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution,S.country,person.residenceCountry||S.country,S.year);}recordLedgerEntry(S,-distribution,'Family company dividend','family','business',0);}
