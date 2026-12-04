@@ -93,7 +93,7 @@ export function licenceNumberFor(S) {
 }
 
 const CARD = 'border:1.5px solid rgba(20,20,19,0.34);border-radius:12px;overflow:hidden;background:#FCF9F2;color:#26221B;box-shadow:0 8px 20px -10px rgba(20,20,19,0.18)';
-const LABEL = 'display:block;font-size:0.6rem;font-weight:800;color:#7D7569;letter-spacing:0.08em';
+const LABEL = 'display:block;font-size:0.6rem;font-weight:800;color:#6B6257;letter-spacing:0.08em';
 const FIELD = 'font-size:0.8rem';
 
 /* v494 REGISTRATION CHARGE, EGYPT. Three statutory layers by engine capacity plus compulsory insurance, each priced from the
@@ -107,7 +107,7 @@ const FIELD = 'font-size:0.8rem';
    Every figure is the sourced sheet's, and where a class has no service row the card says so instead of inventing one. */
 /* v494: one tap holds every source note, so a card shows a short line per figure and keeps its reasoning behind it. */
 function whyPanel(lines) {
-  return `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:0.66rem;font-weight:700;color:#7D7569">Where these figures come from</summary><div style="font-size:0.66rem;color:#7D7569;line-height:1.5;margin-top:4px">${lines.filter(Boolean).map(l => `<div>${l}</div>`).join('')}</div></details>`;
+  return `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:0.66rem;font-weight:700;color:#6B6257">Where these figures come from</summary><div style="font-size:0.66rem;color:#6B6257;line-height:1.5;margin-top:4px">${lines.filter(Boolean).map(l => `<div>${l}</div>`).join('')}</div></details>`;
 }
 export function renderRunningCostsHtml(S, car) {
   if ((car.country || S.country) !== 'egy') return '';
@@ -124,7 +124,7 @@ export function renderRunningCostsHtml(S, car) {
   const svcPaid = svc ? (paidSvc ? `<span class="muted" style="font-size:0.7rem">Serviced in ${esc(String(S.year))}.</span>` : `<button class="btn btn-sm" data-action="pay-car-service" data-id="${esc(car.id)}">Service now</button>`) : '';
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
-      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">THE YEARLY BILLS - EGYPT ${esc(String(S.year))}</div>
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:6px">THE YEARLY BILLS - EGYPT ${esc(String(S.year))}</div>
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Comprehensive cover</span><span style="white-space:nowrap">${value > 0 ? `<strong class="mono">${esc(money(prem.premium))}</strong> a year ${insPaid}` : '<span class="muted">no price recorded</span>'}</span></div>
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Dealer service</span><span style="white-space:nowrap">${svc ? `<strong class="mono">${esc(money(svc.yearly))}</strong> a year ${svcPaid}` : '<span class="muted">no row for this class</span>'}</span></div>
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0"><span>92 octane fuel</span><strong class="mono" style="white-space:nowrap">${fuel ? `${esc(String(fuel.price))} EGP a litre` : 'no price this month'}</strong></div>
@@ -154,13 +154,13 @@ export function renderRepairsHtml(S, car) {
   const inWorkshop = car.workshopUntil && Number(car.workshopUntil.year) >= Number(S.year);
   const rows = list.map(({ repair, quote }) => `
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA">
-        <span>${esc(repair)}<br><span style="font-size:0.62rem;color:#7D7569">charges for ${esc(quote.item)}, parts ${esc(money(quote.partsLow))} to ${esc(money(quote.partsHigh))}, labour allowance ${esc(money(quote.labour))}, out of use ${esc(String(quote.waitDays))} day${quote.waitDays === 1 ? '' : 's'}</span></span>
+        <span>${esc(repair)}<br><span style="font-size:0.62rem;color:#6B6257">charges for ${esc(quote.item)}, parts ${esc(money(quote.partsLow))} to ${esc(money(quote.partsHigh))}, labour allowance ${esc(money(quote.labour))}, out of use ${esc(String(quote.waitDays))} day${quote.waitDays === 1 ? '' : 's'}</span></span>
         <span style="white-space:nowrap"><strong class="mono">${esc(money(quote.total))}</strong>${inWorkshop ? '' : ` <button class="btn btn-sm" data-action="repair-car" data-id="${esc(car.id)}" data-repair="${esc(repair)}">Repair</button>`}</span>
       </div>`).join('');
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
-      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REPAIRS - PARTS AND LABOUR</div>
-      <div style="font-size:0.68rem;color:#7D7569;margin-bottom:6px">Parts read 2 Dec 2026, shown in ${esc(String(S.year))} money. Labour is our flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% allowance.</div>
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:6px">REPAIRS - PARTS AND LABOUR</div>
+      <div style="font-size:0.68rem;color:#6B6257;margin-bottom:6px">Parts read 2 Dec 2026, shown in ${esc(String(S.year))} money. Labour is our flat ${esc(String(Math.round(EGY_LABOUR_SHARE * 100)))}% allowance.</div>
       <details><summary style="cursor:pointer;font-size:0.78rem;font-weight:700">${esc(String(list.length))} repairs, each with parts, labour and days out of use</summary>
       ${rows || `<div style="${FIELD}">No repair row for this class of car, so no price is shown.</div>`}
       </details>
@@ -189,7 +189,7 @@ export function renderRegistrationCostsHtml(S, car) {
   const ccRow = engineCcForCar(car);
   const wrap = (inner) => `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
-      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:6px">REGISTRATION RENEWAL - EGYPT ${esc(String(S.year))}</div>
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:6px">REGISTRATION RENEWAL - EGYPT ${esc(String(S.year))}</div>
       ${inner}
     </div>`;
   if (!ccRow) {
@@ -245,10 +245,10 @@ export function renderVehicleRegistrationHtml(S, car) {
       </div>
       <div style="display:grid;grid-template-columns:150px 1fr;gap:10px;padding:10px 12px;align-items:start">
         <div style="border:2px solid #26221B;border-radius:8px;background:#FFF;padding:6px 8px;text-align:center;align-self:start">
-          <div style="font-size:0.55rem;font-weight:800;color:#7D7569;letter-spacing:0.08em">PLATE</div>
+          <div style="font-size:0.55rem;font-weight:800;color:#6B6257;letter-spacing:0.08em">PLATE</div>
           ${second ? `<div dir="rtl" style="font-size:0.98rem;font-weight:800;color:#26221B;line-height:1.5">${esc(second.letters)} ${esc(second.digits)}</div>` : ''}
           <div class="mono" style="font-size:1.15rem;font-weight:800;letter-spacing:0.12em">${esc(plate)}</div>
-          <div style="font-size:0.52rem;color:#7D7569">${esc((PLATE_SPECS[car.country || S.country] || PLATE_SPECS.default).note)}</div>
+          <div style="font-size:0.52rem;color:#6B6257">${esc((PLATE_SPECS[car.country || S.country] || PLATE_SPECS.default).note)}</div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 12px;${FIELD}">
           <div><span style="${LABEL}">MAKE AND MODEL</span><strong>${esc(car.name)}</strong></div>
@@ -274,7 +274,7 @@ export function renderLicenceRenewalHtml(S) {
   const LINE = 'display:flex;justify-content:space-between;gap:10px;padding:2px 0';
   return `
     <div style="border:1px solid #E3DACA;border-radius:10px;background:#F7F1E4;padding:9px 11px;margin:0 14px 12px;color:#141413">
-      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#7D7569;margin-bottom:5px">LICENCE RENEWAL - EGYPT</div>
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:5px">LICENCE RENEWAL - EGYPT</div>
       <div style="${FIELD}">Ten years. Renew within ${esc(String(R.renewWithinDays))} days of expiry.</div>
       <div style="${FIELD};margin-top:6px">
         <div style="${LINE}"><span>Service fee</span><strong class="mono" style="white-space:nowrap">${esc(money(R.serviceFee))}</strong></div>

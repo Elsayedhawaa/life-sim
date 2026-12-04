@@ -1899,7 +1899,7 @@ export function renderFamilyLedgerCardHtml(S) {
   const age = S.player.age;
   const tr = f.trust, rel = tr.released;
   const schedule = [[18, 'at18', 0.25], [21, 'at21', 0.25], [25, 'at25', 0.5]].map(([a, k, sh]) => `${a}: ${rel[k] ? 'paid' : 'due'}`).join(' · ');
-  const recent = (f.grants || []).slice(-5).reverse().map(g => `<div class="muted" style="font-size:0.82rem">${g.year} · ${esc(g.kind)} · ${m(g.amountLocal)}${g.note ? ' · ' + esc(g.note) : ''}</div>`).join('');
+  const recent = (f.grants || []).slice(-5).reverse().map(g => `<div class="muted" style="font-size:0.82rem;display:flex;gap:6px;align-items:baseline"><span style="white-space:nowrap">${g.year} · ${esc(g.kind)} · ${m(g.amountLocal)}</span>${g.note ? `<span style="min-width:0">${esc(g.note)}</span>` : ''}</div>`).join('');
   return `<div class="card" id="family-ledger">
     <div class="section-head"><h3>Family fortune</h3><span class="muted mono">${esc(FAMILY_TIERS[f.tier]?.label || '')}</span></div>
     ${f.company?.sold ? `<div class="muted" style="font-size:0.88rem">The family company, ${esc(f.company.name)}, was sold${f.company.soldYear ? ' in ' + f.company.soldYear : ''}. No shares, dividends or company income remain.</div>` : f.company ? `<div class="muted" style="font-size:0.88rem">The family company: ${esc(f.company.name)}, ${esc(f.company.sector)}${f.company.sites.length > 1 ? `, ${f.company.sites.length} sites in ${[...new Set(f.company.sites.map(s => getCountry(s.country).name))].join(', ')}` : ''}.</div>` : ''}
@@ -2942,7 +2942,7 @@ function renderJobActionsHtml(S, job) {
    Every word still comes from the record: the reasons are the engine's own, nothing is added or reworded here. */
 const JOB_BLOCKED_LABELS = ['Right to work here', 'Military service', 'Getting there', 'Finished university'];
 function jobReqIcon(state) {
-  const c = { met: '#2F6B4F', missing: '#A8741A', blocked: '#B03A2E', later: '#8A857A' }[state];
+  const c = { met: '#2F6B4F', missing: '#8A5A00', blocked: '#B03A2E', later: '#8A857A' }[state];
   const path = { met: 'M5 10.5l3.2 3.2L15 6.8', missing: 'M10 15V5M5.8 9.2L10 5l4.2 4.2', blocked: 'M6 6l8 8M14 6l-8 8', later: 'M7 10h6' }[state];
   return `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex:none"><circle cx="10" cy="10" r="9" fill="${c}" fill-opacity="0.14" stroke="${c}" stroke-width="1.4"/><path d="${path}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
@@ -2990,7 +2990,7 @@ function renderMarketListingHtml(S,j){
  const lab=`font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${sub}`;
  const rows=elig.rows.map(r=>({ ...r, state: r.met ? 'met' : (JOB_BLOCKED_LABELS.includes(r.label) ? 'blocked' : 'missing') }));
  const blocked=rows.filter(r=>r.state==='blocked').length, missing=rows.filter(r=>r.state==='missing').length;
- const chip = elig.eligible ? ['Open to you','#2F6B4F'] : blocked ? ['Blocked','#B03A2E'] : ['Not yet','#A8741A'];
+ const chip = elig.eligible ? ['Open to you','#2F6B4F'] : blocked ? ['Blocked','#B03A2E'] : ['Not yet','#8A5A00'];
  const stat=(l,v)=>`<div style="flex:1 1 0;min-width:0"><div style="${lab}">${l}</div><div class="mono" style="${ink};font-weight:700;font-size:0.92rem">${v}</div></div>`;
  const reqRow=r=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dotted rgba(20,20,19,0.18)">${jobReqIcon(r.state)}<div style="min-width:0"><div style="${ink};font-weight:700;font-size:0.84rem">${esc(r.label)}</div><div style="${sub};font-size:0.8rem">${esc(r.reason)}</div></div></div>`;
  return `<div class="job-card" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin:10px 0;box-sizing:border-box;max-width:100%;overflow:hidden">
@@ -5252,7 +5252,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
       facts: `1-year certificate at ${esc(S.money.bankName || 'your bank')}`, /* v404 review fix: Lock books a 1-year certificate at the player's own bank
           (buy-cd -> buyBankCertificate(S, amt, 1)); the card used to name cdsHere[0], a catalog product Lock never books. */
       figs: [['APY', `${(bankEffectiveCdRate(S, 1) * 100).toFixed(1)}%`], ['ACTIVE CDS', `${S.money.certificates.length} (${esc(formatMoney(S.money.certificates.reduce((a, c) => a + c.principal, 0), S.country))})`], ['LOCK', esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year), S.country))]],
-      chip: S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? ['#2F6B4F', 'CAN LOCK'] : ['#A8741A', 'NEED CASH'],
+      chip: S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? ['#2F6B4F', 'CAN LOCK'] : ['#8A5A00', 'NEED CASH'],
       btn: `<button class="btn btn-primary btn-sm" data-action="buy-cd" ${S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? '' : 'disabled'}>Lock ${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year), S.country))}</button>
         ${S.money.cash < eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? lockReason('Not enough cash to lock this certificate', `Need ${esc(formatMoney(Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) - S.money.cash), S.country))} more`) : ''}`,
       reqs: []
@@ -5385,7 +5385,7 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
               { text: `Age 21+ to apply (you are ${S.player.age})`, met: S.player.age >= 21 }
             ],
             held, heldText: 'IN WALLET',
-            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#A8741A', 'UNDER 21'] : (spec.reqScore != null && S.money.creditScore < spec.reqScore) ? ['#B03A2E', 'SCORE SHORT'] : ['#2F6B4F', 'CAN APPLY'],
+            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#8A5A00', 'UNDER 21'] : (spec.reqScore != null && S.money.creditScore < spec.reqScore) ? ['#B03A2E', 'SCORE SHORT'] : ['#2F6B4F', 'CAN APPLY'],
             btn: `<button class="btn btn-sm ${held ? '' : 'btn-primary'}" data-action="open-card" data-id="${spec.id}" ${(held || tooYoung) ? 'disabled' : ''}>${held ? '✓ In Wallet' : 'Apply'}</button>`
           })}
         `;
@@ -6768,7 +6768,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
               figs: [['EMBASSY FEE', esc(formatMoney(fee, S.country))], ['MIN BANK', esc(formatMoney(reqBank, S.country, true))], ['VALIDITY', `${vs.validYears} yr`]],
               held: !!(activeFoil || (exemptByPass && passOk)),
               heldText: exemptByPass ? 'VISA-FREE' : 'STAMPED',
-              chip: activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : S.money.cash < fee ? ['#A8741A', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
+              chip: activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : S.money.cash < fee ? ['#8A5A00', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
               btn: `<button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(activeFoil || exemptByPass || !passOk || S.money.cash < fee) ? 'disabled' : ''}>
                 ${exemptByPass ? '✓ Visa-Free Passport' : activeFoil ? `✓ Stamped (→ ${activeFoil.expiresYear})` : 'Submit Biometrics'}
               </button>
@@ -6824,7 +6824,7 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
         title: 'Saudi Permanent Premium Residency',
         facts: 'Lifetime self-sponsored Saudi residency (or buy 4M SAR real estate / earn 35k–80k SAR Special Talent!)',
         figs: [["COST", "800,000 SAR one-time"]],
-        chip: (S.country !== 'sau' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        chip: (S.country !== 'sau' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#8A5A00', 'FROM 2019'],
         btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="sau" data-tier="permanent" ${(S.year >= 2019 && (S.country === 'sau' || passOk)) ? '' : 'disabled'}>Apply (800k SAR)</button>
         ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
         reqs: []
@@ -6833,7 +6833,7 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
         title: 'Saudi Annual Premium Residency',
         facts: '1-year renewable self-sponsored Iqama Mumayaza',
         figs: [["COST", "100,000 SAR / year"]],
-        chip: (S.country !== 'sau' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        chip: (S.country !== 'sau' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#8A5A00', 'FROM 2019'],
         btn: `<button class="btn btn-sm" data-action="apply-premium-res" data-dest="sau" data-tier="annual" ${(S.year >= 2019 && (S.country === 'sau' || passOk)) ? '' : 'disabled'}>Apply (100k SAR)</button>
         ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
         reqs: []
@@ -6842,7 +6842,7 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
         title: 'UAE 10-Year Investor Golden Visa',
         facts: 'Self-sponsored 10-year residency (also auto-granted at 30k+ AED/mo salary or 2M AED property!)',
         figs: [["COST", "2,000,000 AED"], ["VALIDITY", "10 yr"]],
-        chip: (S.country !== 'uae' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#A8741A', 'FROM 2019'],
+        chip: (S.country !== 'uae' && !passOk) ? ['#B03A2E', 'PASSPORT EXPIRED'] : S.year >= 2019 ? ['#2F6B4F', 'OPEN'] : ['#8A5A00', 'FROM 2019'],
         btn: `<button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="uae" data-tier="golden" ${(S.year >= 2019 && (S.country === 'uae' || passOk)) ? '' : 'disabled'}>Apply (2M AED)</button>
         ${S.year < 2019 ? lockReason('Premium residency starts in 2019', `You are in ${S.year}`) : ''}`,
         reqs: []

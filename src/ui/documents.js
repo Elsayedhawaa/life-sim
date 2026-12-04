@@ -166,15 +166,15 @@ export function renderPassportVisualHtml(S) {
             ${renderPortraitSvg(S.player, 64, { isMilitaryActive: S.legal.military?.status === 'active_duty' })}
           </div>
           <div class="ps-info" style="flex:1;min-width:200px">
-            <div style="font-size:0.6rem;font-weight:800;color:#7D7569;letter-spacing:0.08em">PASSPORT HOLDER</div>
+            <div style="font-size:0.6rem;font-weight:800;color:#6B6257;letter-spacing:0.08em">PASSPORT HOLDER</div>
             <div style="font-size:1rem;font-weight:800">${esc(S.player.fullName || `${S.player.firstName || ''} ${S.player.familyName || ''}`.trim())}</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 12px;margin-top:6px;font-size:0.8rem">
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">BORN</span><strong>${S.player.birthYear || 'n/a'} · ${esc(S.homeCity || '')}</strong></div>
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">NATIONALITY</span><strong>${esc(passCountry.adjective)}</strong></div>
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUED → EXPIRES</span><strong class="mono">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
+              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">BORN</span><strong>${S.player.birthYear || 'n/a'} · ${esc(S.homeCity || '')}</strong></div>
+              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong>${esc(passCountry.adjective)}</strong></div>
+              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUED → EXPIRES</span><strong class="mono">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
+              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
             </div>
-            <div style="margin-top:6px;font-size:0.8rem"><span style="font-size:0.6rem;font-weight:800;color:#7D7569">CITIZENSHIPS HELD: </span><strong>${esc(citizenshipNames)}</strong></div>
+            <div style="margin-top:6px;font-size:0.8rem"><span style="font-size:0.6rem;font-weight:800;color:#6B6257">CITIZENSHIPS HELD: </span><strong>${esc(citizenshipNames)}</strong></div>
           </div>
         </div>
       </div>
@@ -234,13 +234,10 @@ export function renderPassportDocumentHtml(S) {
   const W129_PILG_KIND = new Map(ALL_VACATIONS.filter(v => v.pilgrimage).map(v => [v.id, v.pilgrimage]));
   const w129TakenPilgrimage = (kind) => (S.tripPlans || []).find(p => p && p.status === 'taken' && W129_PILG_KIND.get(p.destId) === kind) || null;
 
-  stamps.push({
-    port: AIRPORT_CODES[S.homeCountry] || 'BORDER CONTROL',
-    kind: 'ORIGIN REGISTERED',
-    year: S.player.birthYear,
-    color: '#1D3557',
-    rot: -3
-  });
+  /* NO ORIGIN STAMP. This bar is the record of what happened to the booklet, and a birth is not a passport
+     event: the stamp printed his birth year with the home country's airport code as its port, so on a booklet
+     issued 1993 it read "CAI · CAIRO INTL · 1970 ORIGIN REGISTERED", 23 years before the book existed. The
+     data page already carries the date and place of birth, so nothing is lost by leaving it off here. */
   /* Past countries lived in, in catalog order, before the current entry. */
   for (const cid of Object.keys(COUNTRIES)) {
     if (cid === S.homeCountry || cid === S.country) continue;
@@ -384,18 +381,18 @@ export function renderPassportDocumentHtml(S) {
               </div>
 
               <div class="ps-datagrid" style="display:grid;grid-template-columns:repeat(3, minmax(110px, 1fr));gap:6px 12px;flex:1">
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">SURNAME / اللقب</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">GIVEN NAMES / الاسم</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE &amp; PLACE OF BIRTH</span><strong class="mono" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE OF ISSUE / EXPIRY</span><strong class="mono" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">SURNAME / اللقب</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">GIVEN NAMES / الاسم</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE &amp; PLACE OF BIRTH</span><strong class="mono" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE OF ISSUE / EXPIRY</span><strong class="mono" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
               </div>
             </div>
 
             <!-- VISA FOILS & INKED BORDER ENTRY STAMPS BAR -->
             <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(20,20,19,0.16);display:flex;flex-wrap:wrap;gap:7px;align-items:center">
-              <span class="mono" style="font-size:0.64rem;font-weight:800;color:#7D7569">VISAS &amp; STAMPS:</span>
+              <span class="mono" style="font-size:0.64rem;font-weight:800;color:#6B6257">VISAS &amp; STAMPS:</span>
               ${stamps.map(st => `
                 <span style="display:inline-flex;flex-direction:column;padding:2px 8px;border:1.4px solid ${st.color};border-radius:5px;color:${st.color};font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;transform:rotate(${st.rot}deg);background:rgba(255,255,255,0.65)">
                   <span>${esc(st.port)}${st.year ? ` · ${st.year}` : ''}</span>
@@ -403,7 +400,7 @@ export function renderPassportDocumentHtml(S) {
                 </span>
               `).join('')}
               ${w129TripOverflow > 0 ? `
-                <span class="mono" style="font-size:0.61rem;font-weight:800;color:#7D7569;padding:2px 4px">+${w129TripOverflow} MORE STAMPED JOURNEYS</span>
+                <span class="mono" style="font-size:0.61rem;font-weight:800;color:#6B6257;padding:2px 4px">+${w129TripOverflow} MORE STAMPED JOURNEYS</span>
               ` : ''}
               ${milStatus ? `
                 <span style="padding:2px 7px;border:1.4px dashed ${S.legal.military.travelPermitted ? '#186A47' : '#B42318'};border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;color:${S.legal.military.travelPermitted ? '#186A47' : '#B42318'}">
