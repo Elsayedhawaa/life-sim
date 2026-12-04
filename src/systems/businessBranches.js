@@ -475,7 +475,7 @@ export function renderBranchesHtml(S, biz) {
     : branches.map(b => {
       const pl = b.lastPL;
       const plText = pl
-        ? `Last month: revenue ${formatMoney(pl.revenue, bookOf(b))} − costs ${formatMoney(pl.costs, bookOf(b))} − tax ${formatMoney(pl.tax, bookOf(b))} = net ${formatMoney(pl.net, S.country)}`
+        ? `Last month: revenue ${formatMoney(pl.revenue, bookOf(b))} − costs ${formatMoney(pl.costs, bookOf(b))} − tax ${formatMoney(pl.tax, bookOf(b))} = net ${formatMoney(pl.net, bookOf(b))}`
         : 'No month settled yet. Its first P&L lands at the next monthly settlement.';
       /* v2.20 merge — the branch row reads the ALLOCATED hours, not
          the intent (same rule as the card's manager line): a branch
@@ -494,7 +494,7 @@ export function renderBranchesHtml(S, biz) {
       <div class="item-row" style="border-bottom:1px solid var(--hatch-widget-border, #ddd);padding:6px 0;">
         <div class="item-row-main">
           <strong>${escHtml(b.name)}</strong> · ${escHtml(branchTypeLabel(b.branchType))} · ${escHtml(b.city)}
-          <span class="muted">· ${(b.staff || []).length} employee${(b.staff || []).length === 1 ? '' : 's'} · repeat customers ${Math.round((Number(b.repeatRate ?? 0.5)) * 100)}% · premises: ${escHtml(b.premises?.label || 'its own premises')}${b.premises?.monthlyRentLocal ? ` (${formatMoney(b.premises.monthlyRentLocal, S.country)}/mo)` : ''}</span>
+          <span class="muted">· ${(b.staff || []).length} employee${(b.staff || []).length === 1 ? '' : 's'} · repeat customers ${Math.round((Number(b.repeatRate ?? 0.5)) * 100)}% · premises: ${escHtml(b.premises?.label || 'its own premises')}${b.premises?.monthlyRentLocal ? ` (${formatMoney(b.premises.monthlyRentLocal, bookOf(b))}/mo)` : ''}</span>
           <div class="muted" style="font-size:12px;">${plText}</div>
           <div class="muted" style="font-size:12px;">${managerText}</div>
           ${b.international?`<details data-panel="subsidiary_${escHtml(b.id)}"><summary>Manage subsidiary team &amp; products</summary>${renderStaffListHtml(S,b)}${renderPricingSectionHtml(S,b)}</details>`:''}
