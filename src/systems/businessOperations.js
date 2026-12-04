@@ -1062,7 +1062,9 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
     const revenueAdd = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.revFrac * factor));
     const afford = (Number(S.money?.cash) || 0) >= cost;
     const dimNote = n === 0 ? ''
-      : `Spend ${n + 1} on ${escHtml(ch.label)} this month, worth ${Math.round(factor * 100)}% of the first (diminishing returns).`;
+      /* the label is escaped once, at the point this string is printed: escaping it here too printed "Flyers &amp; local
+         posters" as "Flyers &amp;amp; local posters" */
+      : `Spend ${n + 1} on ${ch.label} this month, worth ${Math.round(factor * 100)}% of the first (diminishing returns).`;
     return `<div style="padding:4px 0;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">
         <strong>${escHtml(ch.label)}</strong><span class="muted">${escHtml(ch.blurb)}</span>

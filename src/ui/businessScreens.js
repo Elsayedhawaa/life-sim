@@ -1274,7 +1274,10 @@ function brandConditionsHtml(html) {
     const m = body.match(/^(.*?)\s*\(needs\s*(.+?)\)\s*$/);
     /* "1 profitable months in a row" is wrong at one: the count is one, the noun is singular. */
     const label = (m ? m[1] : body).replace(/\s+$/, '').replace(/\b1\s+((?:[A-Za-z]+\s+)*?)([A-Za-z]+?)s\b/g, (mm, pre, w) => `1 ${pre}${w}`);
-    out.push(row(`${met ? '✓ ' : ''}${label}`, m ? `needs ${esc(m[2])}` : met ? 'met' : 'not yet'));
+    /* A CONDITION HE CLEARS IS NOT A NEED. The source marks a cleared line with a tick and still writes its threshold in
+       brackets, so "✓ Team skill 70" printed "needs 60" beside it and "62% repeat customers" printed "needs 65%". A met
+       line says met; only a line he has not met prints what it still needs. */
+    out.push(row(`${met ? '✓ ' : ''}${label}`, met ? 'met' : (m ? `needs ${esc(m[2])}` : 'not yet')));
   }
   return out.join('');
 }
