@@ -53,16 +53,14 @@ function quoteUncached(S, biz, unitId, district) {
     lastReviewMonth: null,
     pendingReview: null
   };
-  /* A MOVE COSTS A MONTH OF TRADE FIRST. The month after a lease is the fit-out: rent and wages run, nothing sells, and the
-     shelf it draws down is the one the trading month then sells from. The quote plays that month out too, so the figure it
-     prints is the first month the shop actually trades at the new address, not a month that never happens. */
-  const step = () => {
-    temp.month = Number(temp.month) + 1;
-    if (temp.month > 12) { temp.month = 1; temp.year = Number(temp.year) + 1; }
-    return computeBusinessMonthFull(temp, b);
-  };
+  /* v597 - THE ROW IS ONE MONTH ON THE SAME BASIS AS THE SHOP'S OWN MONTH.
+     The quote used to play a fit-out month first and quote the month after it, so the shelf the trading month sold from
+     had already been drawn down: his own address quoted 23,415 where the real month paid 33,893, and every district
+     landed on that same drawn-down figure, which made the whole table read as one number. The row is now the single month
+     the engine settles at that address, on the shop as it stands, so the address he is already in lands on the figure his
+     own month pays. The fit-out is a separate cost and is not a month of trade, so it is not priced here. */
   let pl = null;
-  try { step(); pl = step(); } catch (e) { return null; }
+  try { pl = computeBusinessMonthFull(temp, b); } catch (e) { return null; }
   if (!pl) return null;
   const num = v => Math.round(Number(v) || 0);
   return {
