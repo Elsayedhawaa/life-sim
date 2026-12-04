@@ -166,7 +166,7 @@ function renderTenantCardHtml(S, prop) {
   return `
     <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
       <strong>${esc(prop.name)} (${esc(getCountry(prop.country).name)})</strong>
-      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> · Market ${esc(sum.market.label)} (×${sum.market.rentIndex})</span>
+      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.gross, S.country))}/mo</strong>, agent fee <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.fee, S.country))}</strong>, you receive <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.net, S.country))}</strong> · Market ${esc(sum.market.label)} (×${sum.market.rentIndex})</span>
       ${tenantLine}
       ${depositLine}
       ${leaseLine}
