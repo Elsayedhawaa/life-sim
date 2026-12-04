@@ -583,9 +583,23 @@ export function pickDynamicBanner(S, section = 'life', sub = '') {
      the office picture, or the modern city picture on the next turn so Work is not one photo. Both are untagged, so they fit every country. */
   if (section === 'work' && fitted === pickDynamicBanner(S, 'education')) {
     /* v446 follow-up (reviewer): the tie-break uses turn alone, because turn and month rise together and (turn+month) never flips in adult play. Up to 1985 the modern city would be an era mismatch, so the office picture is used alone. */
-    return (Number(S?.year || 2000) <= 1985 || Number(S?.turn || 0) % 2 === 0) ? 'business_office_ink.jpg' : 'era_modern_city_ink.jpg';
+    return eraBanner(S, (Number(S?.year || 2000) <= 1985 || Number(S?.turn || 0) % 2 === 0) ? 'business_office_ink.jpg' : 'era_modern_city_ink.jpg');
   }
-  return fitted;
+  return eraBanner(S, fitted);
+}
+
+/* c40: the painted banners that show laptops, glass offices, glass towers and a modern terminal are not used for an Egyptian life before 2000.
+   Existing painted pictures stand in. No new art. */
+const MODERN_BANNER_STANDIN = {
+  'business_office_ink.jpg': 'career_enterprise_ink.jpg',
+  'era_modern_city_ink.jpg': 'era_vintage_street_ink.jpg',
+  'passport_world_ink.jpg': 'cairo_nile_felucca_ink.jpg',
+  'airport_departure_terminal_ink.jpg': 'cairo_nile_felucca_ink.jpg',
+  'city_gulf_skyline.jpg': 'cairo_nile_felucca_ink.jpg'
+};
+function eraBanner(S, file) {
+  if (String(S?.country || 'egy').toLowerCase() === 'egy' && Number(S?.year || 2000) < 2000 && MODERN_BANNER_STANDIN[file]) return MODERN_BANNER_STANDIN[file];
+  return file;
 }
 
 /* Counts computed from the live data, never hand-typed: merged career tracks
