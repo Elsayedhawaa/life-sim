@@ -1143,20 +1143,8 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'biz-premises-review') {
-      handleActionResult(reviewBusinessRent(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
-    if (action === 'biz-premises-review-accept') {
-      handleActionResult(acceptBusinessRentReview(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
-    if (action === 'biz-premises-review-decline') {
-      handleActionResult(declineBusinessRentReview(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
     if (action === 'renovate-prop') {
       handleActionResult(renovateProperty(S, btn.dataset.id));
