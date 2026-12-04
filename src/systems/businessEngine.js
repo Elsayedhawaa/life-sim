@@ -1494,7 +1494,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     /* v635 - a shop LAUNCHED NOW is priced on each item's own prepMinutes and on each role's own hours (businessCatalog.js itemLoadMinutes). A shop already on the books keeps the flat 3-minute shared pool it was settling on until the owner closes it and opens again: nothing changes for a save that exists. */
     itemMinutesV635: true,
     /* v636 - the owner's hours go to one role (businessCatalog.js catalogMonth); shops already open keep them on every role */
-    ownerOneRoleV636: true
+    ownerOneRoleV636: true,
+    /* v657 - a shop LAUNCHED NOW sells less when its recipes are diluted (companyDemandChain.js recipeFactor); shops already open keep selling at full takings */
+    recipeDemandV657: true
   });
   /* v561 - A LAUNCH TRADES FROM A UNIT. If the card named a unit, the block below opens it there and charges the first
      month. If it named none, the trade takes the smallest real unit in its own city at that unit's own rent, and a city

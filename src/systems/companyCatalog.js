@@ -5,7 +5,7 @@ import{lotQualityFactor,finalizeLotSales}from'./companyLots.js';
 import{competitionQuote}from'./companyCompetition.js';
 import{specialtyProfile}from'./companySpecialtyProfiles.js';
 import{activityValue,applyRecipeActivity}from'./companyActivities.js';
-import{recipeValueFactor}from'./companyRecipes.js';
+
 import{tickRestock}from'./companyRestock.js';
 import{staffFTE}from './companyRota.js';
 import{equipmentPlan,tickEquipment}from'./companyEquipment.js';

@@ -26,6 +26,7 @@ import { formatMoney } from '../data/countries.js';
 import { BAD_BATCH } from '../data/shopMishaps.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
+import { recipeValueFactor } from './companyRecipes.js';
 import { demandChain, chainLimit, SERVICE, itemsPerPerson } from './companyDemandChain.js';
 import { ownerHoursForBusiness, hoursNeededForMode } from './businessCapacity.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
@@ -473,7 +474,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const reach = 0.3 + 0.7 * demandIndex;
   const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
   const chain = frontage
-    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
+    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
 
     /* v560 - A STUDIO WITH NO FRONTAGE IS STILL LIMITED BY ITS PEOPLE. This branch set the month to the whole audience and
        carried the service cap beside it, so a studio sold more than its staff could hand over - the same displayed-but-not-
@@ -933,4 +934,12 @@ function safetyNow(biz) {
 function robberyLoss(biz, pl) {
   const revenue = Math.round(Number(pl && pl.revenue) || 0);
   return Math.round(revenue * 0.05 * (1 - safetyNow(biz) / 120));
+}
+
+/* v657 - the shop's recipe factor: each item's recipeValueFactor weighted by its share of the mix. Shops with no input ledger read 1. */
+function recipeFactorOf(biz, items) {
+  if (!biz.inputs) return 1;
+  let w = 0, f = 0;
+  for (const it of items) { const x = Math.max(0.01, it.weight || 1); w += x; f += x * recipeValueFactor(biz, it.id); }
+  return w > 0 ? f / w : 1;
 }

@@ -1,5 +1,5 @@
 import{traceDelivery}from'./companyLots.js';
-import{recipeValueFactor}from'./companyRecipes.js';
+
 import{recipeCapacity,consumeRecipe,recipeQuote}from './companyInputs.js';
 import{catalogFor}from'./companyCatalogData.js';
 /* Pure monthly item subledger. Caller owns cash settlement and shared fixed cost.
