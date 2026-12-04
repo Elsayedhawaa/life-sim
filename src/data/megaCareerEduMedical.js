@@ -1364,7 +1364,7 @@ export const V1_CAREER_TRACKS = [
   {
     "id": "product_design",
     "label": "Product Design (UX)",
-    "requiresDegree": null,
+    "requiresDegree": "architecture",
     "industry": "tech",
     "levels": [
       {

@@ -1131,6 +1131,28 @@ const ERA_TRACK_TITLES = {
 };
 /* v420 DESIGN CALL (tuning): first year a V1 emerging track exists as a job, where the data's own availableFrom is too early. Cloud/DevOps follows AWS 2006 and the DevOps term 2009. (Mobile apps 2008 and digital content 2005 already come from the track data's own availableFrom; w435 pins both.) */
 const ERA_TRACK_START = { cloud_devops_engineer: 2009 };
+/* v625 ERA PAY (design calls, mine, disclosed): the era title above changes the job's name but the listing kept pricing it as
+   the modern occupation. In 1997 Cairo that put a junior statistician (1,106 EGP) above a junior software engineer (728), a
+   computer security operator on the same figure, and a repair technician on 983 - a technician above a graduate engineer.
+   Before the modern job existed the same track was an ordinary graduate or trade post, so it is priced as one. Each figure is
+   a multiplier on the country's own entry wage, set below the software track's 1.48 and above the cashier/entry floor of
+   0.78-0.88; the rung multipliers are unchanged, so the whole ladder moves down with the entry rung. */
+const ERA_TRACK_PAY = {
+  data_science: [{ before: 2010, payMult: 1.20 }],        /* "Statistics & Applied Mathematics" - a statistics post, not a data scientist */
+  cybersecurity: [{ before: 2000, payMult: 1.30 }],      /* "Computer Security" - an operations post */
+  cybersecurity_analyst: [{ before: 2000, payMult: 1.30 }],
+  web_development: [{ before: 2000, payMult: 1.35 }],    /* a web studio's hand, not a platform engineer */
+  legacy_pc_support: [{ before: 2000, payMult: 1.05 }],  /* computer repair technician */
+  renewable_energy: [{ before: 2005, payMult: 1.10 }],   /* solar installer, a young trade */
+  ecommerce_operations: [{ before: 2005, payMult: 1.10 }] /* online retail operations, before online retail */
+};
+/* v625 ONE ROLE, ONE ROW (design call, mine): three pairs of tracks are the same occupation listed twice, and in 1997 Cairo
+   two of them landed on the same employer in the same year - core `software` next to V1 `tech` (Junior Software Engineer and
+   Junior Developer, both IBM Egypt, 728 and 983 EGP), and `aviation` next to `aviation_pilot` (both First Officer at EgyptAir).
+   The V1 twin is left out of the market when it resolves to the same employer as the core track, unless the player already has
+   experience on the twin, so an existing career still sees its own track's listing. The track itself is never removed: saves
+   resolve, and two different firms hiring for the same trade stay two listings. */
+const MARKET_ALIAS = { tech: 'software', cybersecurity_analyst: 'cybersecurity', aviation_pilot: 'aviation' };
 export function eraTrackTitles(trackId, year) {
   const v = (ERA_TRACK_TITLES[trackId] || []).find(e => year < e.before);
   return v || null;
@@ -1195,6 +1217,13 @@ export function getMergedCareerTracks(year = 2026) {
     if (!tr || !v) continue;
     const rungs = tr.rungs.map((r, k) => ({ ...r, title: (v.rungs && v.rungs[k]) || r.title }));
     map[id] = { ...tr, label: v.label, rungs };
+  }
+  /* v625: the era occupation's pay, not the modern one's (see ERA_TRACK_PAY) */
+  for (const id of Object.keys(ERA_TRACK_PAY)) {
+    const tr = map[id];
+    if (!tr) continue;
+    const v = ERA_TRACK_PAY[id].find(e => year < e.before);
+    if (v) map[id] = { ...tr, payMult: v.payMult };
   }
   return map;
 }
@@ -1487,7 +1516,15 @@ export function listAvailableJobs(S) {
       minExp: bestRung.minExp
     });
   }
-  return jobs;
+  /* v625 one role, one row: when a V1 twin of a core track lands at the same employer in the same year (Junior Software
+     Engineer and Junior Developer, both IBM Egypt), only the core row is listed. Two firms hiring for the same trade stay two
+     listings, and the player's own track is always listed, so nobody loses the market for the career they are already on. */
+  const employerOf = new Map(jobs.map(j => [j.track, j.employer]));
+  return jobs.filter(j => {
+    const core = MARKET_ALIAS[j.track];
+    if (!core || employerOf.get(core) !== j.employer) return true;
+    return (S.career?.trackExperience?.[j.track] || 0) > 0;
+  });
 }
 
 export function canLegallyWorkInCurrentCountry(S) {
@@ -1641,7 +1678,7 @@ export function getJobContract(S) {
   const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on probation' : 'Permanent contract';
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
-  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, rules.weeklyHours);
+  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, rules.weeklyHours));
   /* v395: the team line shows ONLY people on file. The old team size was a hash of employer and title and the direct-report count was a
      guess from the job level; neither is data, so both are gone. */
   const colleagues = (S.relations?.colleagueIds || []).filter(id => S.people?.[id]?.alive && S.people[id].role === 'colleague').length;
@@ -1861,6 +1898,9 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
     track: jobOffer.track,
     level: jobOffer.level,
     monthlyGross: gross,
+    /* v625: the week this role keeps, stored on the job so the work model, the warnings and the contract card all read the
+       same figure the listing showed. Part-time keeps the 20-hour student-visa week. */
+    weeklyHours: workAuth.partTimeOnly ? 20 : weeklyHoursForTrack(jobOffer.track, contractRuleFor(S.country).weeklyHours),
     startYear: S.year, payIndexYear: S.year,
     monthsInRole: 0,
     performance: 68,
@@ -2142,6 +2182,30 @@ export function shiftFor(trackId, industry, weeklyHours) {
   if (weeklyHours) return `Office hours, ${weeklyHours} hours a week`;
   return jobShiftLabel(industry);
 }
+/* v625 ROLE HOURS (design calls, mine, disclosed). Every listing printed the country's statutory week (Egypt 48) on every
+   row, so a resident doctor and a brand manager read the same 48 hours. The country's statutory week stays the baseline
+   (economy.js LABOUR_LAW, sourced); these tracks are the ones whose real week is not the office week, as a change on top of
+   that baseline so the figure still moves with each country's law:
+   - hospital residents: +16 (a full day list plus the on-call nights Egyptian residency runs on), specialist rotas +8, +4
+   - clinics (dentistry, physiotherapy, psychology): a booked appointment week, about 0.9 or 0.85 of the office week
+   - aviation: a rostered flight-duty week of 40, which is the same shape in every country
+   - teaching: a school timetable plus preparation, 32; curriculum work 34
+   - customer service: 0.9 of the office week, because the desks run shifts */
+const TRACK_WEEKLY_HOURS = {
+  medicine: s => s + 16, surgery: s => s + 16, pediatrics: s => s + 16, cardiology: s => s + 16,
+  cardiology_surg: s => s + 8, radiology_imaging: s => s + 8, sports_medicine: s => s + 4,
+  dentistry: s => Math.round(s * 0.9), physiotherapy: s => Math.round(s * 0.9),
+  psychology: s => Math.round(s * 0.85), clinical_psych: s => Math.round(s * 0.85),
+  aviation: () => 40, aviation_pilot: () => 40,
+  teaching: () => 32, edtech_curriculum: () => 34,
+  bpo: s => Math.round(s * 0.9)
+};
+/* The week a listing shows. Everything not named above keeps the country's own statutory week. */
+export function weeklyHoursForTrack(trackId, statutoryWeek) {
+  const base = Number(statutoryWeek) || 40;
+  const rule = TRACK_WEEKLY_HOURS[trackId];
+  return rule ? rule(base) : base;
+}
 function jobShiftLabel(industry) {
   const ind = String(industry || '');
   if (/medic|nurs|health/.test(ind)) return 'Shift work, including nights and weekends';
@@ -2194,7 +2258,7 @@ export function describeJobOffer(S, job) {
     nextGross,
     trackExp,
     contract: `Permanent, full-time, ${contract.probationMonths} months' probation`,
-    hoursPerWeek: contract.weeklyHours,
+    hoursPerWeek: weeklyHoursForTrack(job.track, contract.weeklyHours),
     shift: shiftFor(job.track, track.industry),
     location: cObj.name,
     /* v2.18 purge — only the pension stays per listing (its amounts
