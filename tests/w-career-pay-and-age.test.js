@@ -49,11 +49,13 @@ function board(age, degrees = ['engineering', 'business']) {
 
 /* 3. Age closes the posts with a real ceiling and says why. */
 {
-  const { S, jobs } = board(113, ['bsc_engineering', 'mba', 'md']);
+  /* Age 50: under the retirement age (60 in Egypt), so the 45 ceiling is the rule that fires. A 113-year-old now meets the
+     board's retirement-age rule first (0031) and cannot reach it. */
+  const { S, jobs } = board(50, ['bsc_engineering', 'mba', 'md']);
   const ho = jobs.find(j => /House Officer/i.test(j.title));
   assert.ok(ho, 'the house officer post should be on the board to be refused');
   const e = jobEligibility(S, ho);
-  assert.equal(e.eligible, false, 'a 113-year-old must not be eligible for a first hospital post');
+  assert.equal(e.eligible, false, 'a 50-year-old must not be eligible for a first hospital post');
   const row = e.rows.find(r => r.label === 'Age');
   assert.ok(row && row.met === false && /past 45/.test(row.reason), 'the card must say why it closed');
 }

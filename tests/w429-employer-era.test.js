@@ -75,7 +75,7 @@ const jobsIn = (c, y) => { const S = createNewLifeState({ seed: 3, country: c, b
    newspaper cannot hold film, a hotel holds hotel work), and a solar installer is not
    a post before 2005. usa and egy each list one or two fewer rows in the older years
    and one fewer in 2026; gbr, deu, jpn and ind are unchanged. These are the counts
-   with the rule in, so any further shrink still trips the assertion. */
-const floors = { usa: [55, 63, 66, 75], egy: [55, 61, 69, 77], gbr: [51, 58, 62, 69], deu: [43, 48, 53, 60], jpn: [26, 28, 32, 39], ind: [36, 39, 43, 50] };
+   with the rule in (and since d6c75a97 one pilot card per board: the duplicate aviation_pilot First Officer row is gone, one fewer for usa in every year and egy in 2010 and 2026), so any further shrink still trips the assertion. */
+const floors = { usa: [54, 62, 65, 74], egy: [55, 61, 68, 76], gbr: [51, 58, 62, 69], deu: [43, 48, 53, 60], jpn: [26, 28, 32, 39], ind: [36, 39, 43, 50] };
 for (const [c, f] of Object.entries(floors)) [1978, 1995, 2010, 2026].forEach((y, i) => assert.ok(jobsIn(c, y).length >= f[i], `${c} ${y} list shrank below ${f[i]}`));
 console.log('w429 ok');

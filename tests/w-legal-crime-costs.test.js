@@ -47,7 +47,18 @@ assert.match(views, /some\(c => c\.status === 'charged'\) \? 'Charged · no reco
 assert.match(views, /crimeConvictionPreview\(S, cr\.id\)/, 'the crime row prints the price');
 assert.match(views, /const head = hasJob \? 'A conviction costs you your job' : 'A conviction goes on your record'/, 'the section intro matches the character');
 assert.doesNotMatch(views, />A conviction costs you your job, makes visas harder and shakes your family\.</, 'the intro is not a fixed sentence');
-assert.match(views, /from the state and \$\{esc\(formatMoney\(pv\.private/, 'the pension card names both parts');
+/* Render the card, not the source: a retired man whose 5,000 EGP/mo pension is 3,000 from the state and 2,000 from his pot. */
+{
+  const store = new Map(); globalThis.localStorage = globalThis.localStorage || { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  const { renderWorkTabHtml } = await import('../src/ui/views.js');
+  const R = createNewLifeState({ seed: 77, country: 'egy', birthYear: 1960 }); ensureExtendedState(R);
+  R.year = 2025; R.month = 3; R.player.age = 64; R.activeScene = null;
+  Object.assign(R.career, { retired: true, employed: false, job: null, monthlyPension: 5000, statePensionMonthly: 3000, retirementCountry: 'egy' });
+  const card = renderWorkTabHtml(R, { workSub: 'jobs' }).replace(/<br>/g, ' | ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(card, /Next pension: 5,000 EGP\/mo \| 3,000 EGP from the state and 2,000 EGP from your pot/, 'the pension card names one total and both parts');
+  R.career.statePensionMonthly = 5000;
+  assert.doesNotMatch(renderWorkTabHtml(R, { workSub: 'jobs' }).replace(/<[^>]+>/g, ' '), /from your pot/, 'with no pot the card names no second part');
+}
 
 const market = fs.readFileSync(new URL('../src/systems/careerMarket.js', import.meta.url), 'utf8');
 assert.match(market, /Your pension is now \$\{formatMoney\(stateNow \+ monthlyTopUp/, 'the payout line names the total, not a second figure');
