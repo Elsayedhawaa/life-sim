@@ -137,6 +137,44 @@ export function schoolGrowthCauseRows(S) {
   return rows;
 }
 
+
+/* v712 THE SCHOOL RECORD MOVES WITH THE STAGE. A life that went through primary into
+   secondary kept its primary school on file: the stage advanced and nothing wrote the
+   school he then attended, so the School file read "Neighbourhood government primary
+   school" while the stage said "Ready for university". The stage change is now the one
+   place that records the school for that stage, keeping his tier and city, and keeping
+   his current school when it already fits the stage he is entering. */
+const STAGE_SCHOOL_RE = {
+  primary: /primary|elementary|preparatory|school|institute/i,
+  middle: /preparatory|middle|prep|secondary|institute|school/i,
+  high: /secondary|high|preparatory|institute|college|academy|lyc[e\u00e9]e|gymnasium/i,
+};
+function schoolForStage(S, stage) {
+  const edu = S.education;
+  const pool = getSchoolsFor(S.country, S.year) || [];
+  if (!pool.length) return null;
+  const fits = (sc) => (STAGE_SCHOOL_RE[stage] || /school/i).test(String(sc.name || ''));
+  const city = String(S.city || '').toLowerCase();
+  const current = pool.find(sc => sc.id === edu.schoolId) || null;
+  if (current && fits(current)) return current;
+  const candidates = pool.filter(fits);
+  const tier = edu.schoolTier || current?.tier || null;
+  return candidates.find(sc => String(sc.city || '').toLowerCase() === city && (!tier || sc.tier === tier))
+    || candidates.find(sc => String(sc.city || '').toLowerCase() === city)
+    || candidates.find(sc => !tier || sc.tier === tier)
+    || candidates[0]
+    || current;
+}
+function recordSchoolForStage(S, stage) {
+  const sc = schoolForStage(S, stage);
+  if (!sc) return null;
+  const edu = S.education;
+  edu.schoolId = sc.id;
+  edu.schoolName = sc.name;
+  edu.schoolTier = sc.tier;
+  return sc;
+}
+
 export function tickEducationYearly(S) {
   const age = S.player.age;
   const cObj = getCountry(S.country);
@@ -164,14 +202,16 @@ export function tickEducationYearly(S) {
     recordJournal(S, `Started primary school at ${edu.schoolName}.`, 'milestone');
   }
 
-  /* Age 12: Middle / Prep School */
+  /* Age 12: Middle / Prep School, and the school on file moves with him. */
   if (age === 12 && edu.stage === 'primary') {
     edu.stage = 'middle';
+    recordSchoolForStage(S, 'middle');
   }
 
   /* Age 15: Secondary / High School — Offer Study Effort & Private Tutoring (Dorous Khosousia) */
   if (age === 15 && edu.stage === 'middle') {
     edu.stage = 'high';
+    recordSchoolForStage(S, 'high');
     queueScene(S, buildHighSchoolStrategyScene(S));
   }
 

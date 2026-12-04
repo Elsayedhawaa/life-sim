@@ -1116,12 +1116,17 @@ export function computeEgyptPayroll(gross, year, isCitizenOrPR) {
   }
   const monthlyTax = Math.round(annualTax / 12 * 100) / 100;
   const net = Math.max(0, Math.round((gross - monthlyTax - monthlySocial) * 100) / 100);
-  return { gross: Math.round(gross * 100) / 100, incomeTax: monthlyTax, socialSecurity: monthlySocial, net, effectiveRate: Number(((monthlyTax + monthlySocial) / gross).toFixed(4)), taxBands, socialPct, taxFree: false };
+  /* The base the bands were applied to, and the exemption already taken off
+     it, so the payslip can show why the bands do not add to the gross: social
+     insurance is not taxed and the personal exemption is not income. */
+  const taxBase = Math.round(annualNet / 12 * 100) / 100;
+  const exemptMonthly = Math.round(era.exemption / 12 * 100) / 100;
+  return { gross: Math.round(gross * 100) / 100, incomeTax: monthlyTax, socialSecurity: monthlySocial, net, effectiveRate: Number(((monthlyTax + monthlySocial) / gross).toFixed(4)), taxBands, socialPct, taxFree: false, taxBase, exemptMonthly };
 }
 
 export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_YEAR, isCitizenOrPR = true) {
   const gross = Math.max(0, Number(monthlyGross) || 0);
-  if (gross <= 0) return { gross: 0, incomeTax: 0, socialSecurity: 0, net: 0, effectiveRate: 0, taxBands: [], socialPct: 0, taxFree: isNoPersonalIncomeTaxCountry(countryId) };
+  if (gross <= 0) return { gross: 0, incomeTax: 0, socialSecurity: 0, net: 0, effectiveRate: 0, taxBands: [], socialPct: 0, taxFree: isNoPersonalIncomeTaxCountry(countryId), taxBase: 0, exemptMonthly: 0 };
   if (countryId === 'egy' && year >= 2021) return computeEgyptPayroll(gross, year, isCitizenOrPR);
 
   const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
@@ -1173,7 +1178,11 @@ export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_Y
     effectiveRate: Number(((monthlyTax + monthlySocial) / gross).toFixed(4)),
     taxBands,
     socialPct,
-    taxFree: isNoPersonalIncomeTaxCountry(countryId)
+    taxFree: isNoPersonalIncomeTaxCountry(countryId),
+    /* The generic path charges the bands on the whole gross, so the base is
+       the gross and nothing is exempt ahead of it. */
+    taxBase: Math.round(gross * 100) / 100,
+    exemptMonthly: 0
   };
 }
 

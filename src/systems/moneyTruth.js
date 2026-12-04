@@ -167,6 +167,8 @@ export function salaryNetFor(S) {
     employerPension: Math.round(gross * (EMPLOYER_PENSION_PCT[S.country] || 0)),
     effectiveRate: pay.effectiveRate,
     taxBands: pay.taxBands,
+    taxBase: pay.taxBase,
+    exemptMonthly: pay.exemptMonthly,
     socialPct: pay.socialPct,
     taxFree: pay.taxFree,
     salaryMult,

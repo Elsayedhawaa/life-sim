@@ -124,7 +124,7 @@ import {
 import {
   CAR_TRIMS,
   CAR_COLORS,
-  CARS_MEGA_CATALOG, carSoldInCountry,
+  CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor,
   SHOP_MEGA_CATALOG,
   BNPL_PROVIDERS,
   CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence, carInsuranceHistoryLine,
@@ -3091,7 +3091,18 @@ function renderMarketListingHtml(S,j){
  return `<div class="job-card" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin:10px 0;box-sizing:border-box;max-width:100%;overflow:hidden">
   <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="display:flex;gap:10px;align-items:center;min-width:0">${sectorIconHtml(j.track)}<div style="min-width:0"><div style="font-weight:800;${ink}">${esc(j.title)}</div><div style="${sub};font-size:0.82rem">${esc(j.employer)}</div></div></div><span style="flex:none;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;color:${chip[1]};border:1.3px solid ${chip[1]};border-radius:999px;padding:2px 9px;text-transform:uppercase">${chip[0]}</span></div>
   <div style="display:flex;gap:12px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)">${stat('GROSS / MO',esc(formatMoney(pay.gross,S.country)))}${stat('NET / MO',esc(formatMoney(pay.net,S.country)))}${stat('HOURS / WK',esc(String(detail.hoursPerWeek)))}</div><div style="margin-top:6px;font-size:0.68rem;font-weight:700;letter-spacing:0.04em;opacity:0.75">PAY PRICED AT ${esc(String(pay.year ?? S.year))}</div>
-  ${/* The card prints two pay figures; this says where the difference went, in the payslip's own numbers. */ (()=>{const t=pay.incomeTax||0,si=pay.socialSecurity||0;if(!(t>0)&&!(si>0))return '';const parts=[];if(t>0)parts.push(`income tax ${formatMoney(t,S.country)}`);if(si>0)parts.push(`social insurance ${formatMoney(si,S.country)}`);return `<div style="margin-top:3px;${sub};font-size:0.72rem">Net is what is left after ${parts.join(' and ')} a month.</div>`;})()}
+  ${/* The card prints two pay figures; this says where the difference went, in the payslip's own numbers. */ (()=>{const t=pay.incomeTax||0,si=pay.socialSecurity||0;if(!(t>0)&&!(si>0)){
+    /* v713 A BLANK IS NOT A FACT. When neither tax nor social insurance is taken, the two
+       figures are identical and the card used to say nothing at all, which reads as a
+       missing deduction rather than as a country that does not tax this pay. The line now
+       says why, and it reads the country's own bracket table so a country that starts
+       taxing gets its own sentence without anyone editing the card. */
+    const cObj=getCountry(S.country)||{};
+    const noIncomeTax=!(cObj.incomeTaxBrackets2026||[]).length;
+    const why=[noIncomeTax?'No income tax here':'No income tax was due this month'];
+    why.push('no social insurance is deducted from this pay');
+    return `<div style="margin-top:3px;${sub};font-size:0.72rem">${why.join(', and ')}.</div>`;
+  }const parts=[];if(t>0)parts.push(`income tax ${formatMoney(t,S.country)}`);if(si>0)parts.push(`social insurance ${formatMoney(si,S.country)}`);return `<div style="margin-top:3px;${sub};font-size:0.72rem">Net is what is left after ${parts.join(' and ')} a month.</div>`;})()}
   ${!elig.eligible?`<div style="${sub};font-size:0.8rem;margin-top:8px">${blocked?'Blocked':'Not yet'}: ${esc((rows.find(r=>r.state===(blocked?'blocked':'missing'))||{}).reason||elig.blockedBy[0]||'Not eligible')}</div>`:''}
   <details style="margin-top:8px"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Role and requirements${missing+blocked?` (${missing+blocked} you do not meet yet)`:''}</summary>
    <div style="margin-top:8px"><div style="${lab}">WHAT YOU DO</div><div style="${ink};font-size:0.84rem;padding-top:3px">${esc(detail.involves)}</div><div style="${sub};font-size:0.8rem;padding-top:3px">${esc(detail.contract)} · ${esc(detail.shift)}</div>${detail.nextRung?`<div style="${sub};font-size:0.8rem;padding-top:3px">Next step: ${esc(detail.nextRung.title)}, after ${detail.nextRung.minExp} years of experience.</div>`:''}</div>
@@ -3140,7 +3151,28 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
           const r = (l, v, note, strong) => `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="min-width:0"><div style="${ink};font-size:0.84rem;${strong ? 'font-weight:800' : ''}">${l}</div>${note ? `<div style="${sub};font-size:0.76rem;padding-top:1px">${note}</div>` : ''}</div><strong class="mono" style="${ink};white-space:nowrap;font-size:0.9rem">${v}</strong></div>`;
           const taxNote = slip.taxFree ? `No personal income tax in ${esc(cObj.name)}; salaries are not taxed here.`
             : slip.incomeTax <= 0 ? 'No income tax was due this month.'
-            : `${freeBand ? `First ${esc(formatMoney(freeBand.taxableMonthly, S.country))} a month tax-free; ` : ''}${taxedBands.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.taxableMonthly, S.country))} a month`).join('; ')}`;
+            : (() => {
+              /* THE BANDS ADD TO THE BASE, AND THE BASE ADDS TO THE GROSS. The
+                 bands are slices of the taxable base, not of the gross: social
+                 insurance is not taxed, and the personal exemption is not
+                 income. Printing the bands alone left a reader adding them up
+                 and finding the difference missing with no line to account for
+                 it, so the base is named with its two deductions, and the last
+                 slice carries the rounding so the printed slices add to the
+                 printed base exactly. */
+              const exempt = Math.max(0, Math.round(Number(slip.exemptMonthly) || 0));
+              const base = Math.round(slip.gross - slip.socialSecurity - exempt);
+              const slices = taxedBands.map(b => ({ rate: b.rate, amount: Math.round(b.taxableMonthly) }));
+              const freeSlice = freeBand ? Math.round(freeBand.taxableMonthly) : 0;
+              const bandText = slices.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.amount, S.country))} a month`).join('; ');
+              if (!(base > 0) || base >= slip.gross) return freeSlice > 0 ? `First ${esc(formatMoney(freeSlice, S.country))} a month tax-free; ${bandText}` : bandText;
+              const printed = freeSlice + slices.reduce((n, b) => n + b.amount, 0);
+              if (slices.length && printed !== base) {
+                slices[slices.length - 1].amount += base - printed;
+                return `Income tax is charged on ${esc(formatMoney(base, S.country))} a month: ${esc(formatMoney(slip.gross, S.country))} gross less ${esc(formatMoney(slip.socialSecurity, S.country))} social insurance${exempt > 0 ? ` less ${esc(formatMoney(exempt, S.country))} exempt` : ''}. Of that, the first ${esc(formatMoney(freeSlice, S.country))} is tax-free; ${slices.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.amount, S.country))} a month`).join('; ')}`;
+              }
+              return `Income tax is charged on ${esc(formatMoney(base, S.country))} a month: ${esc(formatMoney(slip.gross, S.country))} gross less ${esc(formatMoney(slip.socialSecurity, S.country))} social insurance${exempt > 0 ? ` less ${esc(formatMoney(exempt, S.country))} exempt` : ''}. Of that, the first ${esc(formatMoney(freeSlice, S.country))} is tax-free; ${bandText}`;
+            })();
           return r('Base pay', esc(formatMoney(slip.baseGross, S.country)), '')
             + (slip.overtimePay > 0 ? r('Overtime pay', '+' + esc(formatMoney(slip.overtimePay, S.country)), '20 extra hours at the overtime rate') : '')
             + r('Gross paid', esc(formatMoney(slip.gross, S.country)), '', true)
@@ -6303,6 +6335,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
      is not offered there. Rows the check could not settle stay, and no other country's list is touched. */
   const egyListed = (c) => { const a = egyAvailabilityFor(c.brandName, c.model); return !a || a.status !== 'not_sold'; };
   const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year
+    && (carOnShowroomFloor(c, S.year) || (S.country === 'egy' && egyPriceCurrent(S, c.id))) /* a sourced Egyptian list price replaces the row, so the window gates only the converted dollar figure */
     && (S.country !== 'egy' || (egyListed(c) && egyPriceCurrent(S, c.id))) /* c34: in Egypt a car without an Egyptian price is not listed at a converted one */
     /* a trim is offered as a variant of its base model, not as a car of its own */
     && !isTrimRow(c));

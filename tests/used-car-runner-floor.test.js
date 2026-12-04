@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { convertCurrency } from '../src/data/economy.js';
-import { CARS_MEGA_CATALOG } from '../src/data/megaCarsAndShop.js';
+import { CARS_MEGA_CATALOG, carOnShowroomFloor } from '../src/data/megaCarsAndShop.js';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { usedListings } = await import('../src/systems/usedCars.js');
@@ -16,7 +16,7 @@ const life = year => {
   return S;
 };
 const cheapestNewEcon = S => {
-  const econ = CARS_MEGA_CATALOG.filter(c => c.class === 'econ' && Number(c.yearFrom) <= S.year && Number(c.yearTo) >= S.year);
+  const econ = CARS_MEGA_CATALOG.filter(c => c.class === 'econ' && Number(c.yearFrom) <= S.year && Number(c.yearTo) >= S.year && carOnShowroomFloor(c, S.year));
   const usd = Math.min(...econ.map(c => Number(c.priceUsd2026) || Infinity));
   return convertCurrency(usd, 'usa', S.country, S.year);
 };
@@ -38,4 +38,12 @@ for (const year of [1990, 2000, 2010, 2020, 2032, 2050]) {
   const S = life(2010);
   const cheapest = usedListings(S).map(li => li.priceLocal).sort((a, b) => a - b)[0];
   assert.ok(cheapest > 2000, `the cheapest 2010 car is a real car, not 399 EGP: ${cheapest}`);
+}
+
+// The floor is set by a car somebody could buy new that year, not by a 1968-priced Beetle.
+{
+  const S = life(1997);
+  const lot = usedListings(S);
+  const beetleFloor = Math.floor(convertCurrency(1699, 'usa', 'egy', 1997) * 0.25);
+  assert.ok(lot.every(li => li.priceLocal > beetleFloor * 2), 'the 1997 lot is not floored at a quarter of a 1968 Beetle');
 }

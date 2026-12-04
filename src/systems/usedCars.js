@@ -29,7 +29,7 @@ import { clamp } from '../core/rng.js';
 import { convertCurrency } from '../data/economy.js';
 import { formatMoney } from '../data/countries.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
-import { CARS_MEGA_CATALOG, carSoldInCountry } from '../data/megaCarsAndShop.js';
+import { CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor } from '../data/megaCarsAndShop.js';
 import { finalizeCarPurchase, carDepreciationPct } from './economyEngine.js';
 import { recordJournal } from '../core/schema.js';
 
@@ -67,7 +67,7 @@ function usedPool(S) {
    year, and none is dearer than the same model new. DESIGN CALL on the quarter: in this
    economy that is the scrap-and-runner level, the price of something that starts and moves. */
 function usedFloorLocal(S) {
-  const econ = CARS_MEGA_CATALOG.filter(c => c.class === 'econ' && Number(c.yearFrom) <= S.year && Number(c.yearTo) >= S.year);
+  const econ = CARS_MEGA_CATALOG.filter(c => c.class === 'econ' && Number(c.yearFrom) <= S.year && Number(c.yearTo) >= S.year && carOnShowroomFloor(c, S.year));
   const usd = econ.length ? Math.min(...econ.map(c => Number(c.priceUsd2026) || Infinity)) : Infinity;
   return usd === Infinity ? 0 : Math.round(convertCurrency(usd, 'usa', S.country, S.year) * 0.25);
 }
