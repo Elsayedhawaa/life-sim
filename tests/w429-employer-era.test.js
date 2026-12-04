@@ -65,6 +65,11 @@ const jobsIn = (c, y) => { const S = createNewLifeState({ seed: 3, country: c, b
 // 1978 floors are one lower for gbr, deu and ind: the BPO / call-centre track has no employer before outsourcing existed (disclosed design call).
 // v625: the floors are one or two lower again where a V1 twin track (tech, aviation_pilot) resolved to the same employer as its
 // core track in that year, so the market now lists that one job once instead of twice at two different pays.
-const floors = { usa: [59, 68, 71, 76], egy: [61, 68, 74, 78], gbr: [53, 61, 65, 69], deu: [45, 51, 56, 60], jpn: [29, 31, 35, 39], ind: [38, 42, 46, 50] };
+/* v670 - THE FLOOR IS THE POST-GATE COUNT. Six tracks start after 1978 (ecommerce_operations 1998, bpo 2003, cybersecurity and
+   cybersecurity_analyst 2005, data_science 2008, telecom_5g 2019), so the 1978 board lists three fewer jobs, 1995 four fewer,
+   2010 four fewer, and 2026 is untouched. These are the counts with the gate in, so a filter that shrinks a list again still
+   trips the assertion; a gate that deletes a track the year had shows up as a smaller number here and as a missing label in
+   v670-track-years. */
+const floors = { usa: [56, 64, 67, 76], egy: [58, 64, 70, 78], gbr: [51, 58, 62, 69], deu: [43, 48, 53, 60], jpn: [26, 28, 32, 39], ind: [36, 39, 43, 50] };
 for (const [c, f] of Object.entries(floors)) [1978, 1995, 2010, 2026].forEach((y, i) => assert.ok(jobsIn(c, y).length >= f[i], `${c} ${y} list shrank below ${f[i]}`));
 console.log('w429 ok');

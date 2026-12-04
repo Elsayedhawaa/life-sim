@@ -310,6 +310,10 @@ export const EMPLOYER_FOUNDED = [
   ['Clifford Chance', 1987], // real: merger of Coward Chance and Clifford-Turner 1987
   ['Baker McKenzie KSA', 2010], // safe later year
   ['Dar Al Fouad', 1998], // real: Dar Al Fouad Hospital opened in 1998 (era agent, 4 Dec 2026), so it is not a 1997 employer
+  /* v670 - THE ROW HAS TO CARRY THE NAME THE BOARD PRINTS. The employer list offers "Dar Al Fouad Hospital" and the lookup is
+     exact-match, so the bare brand above gated nothing: a 1978 Cairo hospital list still carried a hospital that opened in
+     1998 (w429-employer-era). Same firm, same year, the spelling players actually see. */
+  ['Dar Al Fouad Hospital', 1998],
   ['Bain Egypt', 2000], // safe later year: no sourced 1997 presence in Egypt (era agent, 4 Dec 2026)
   ['Valeo Egypt', 2000], // safe later year
   ['Valeo Cairo', 2000], // safe later year

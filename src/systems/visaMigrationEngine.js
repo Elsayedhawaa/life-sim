@@ -1299,6 +1299,39 @@ export function sponsorLetterAsk(spec) {
   return 'a sponsor letter naming who they are, how they are related to you, that they will put you up and cover your costs, and their own income or bank statement';
 }
 
+/* v670 - THE SPONSOR IS A RECORD, NOT AN INFERENCE. A long-route visa needs a named person's letter, and a refusal has to
+   point at that person and that letter rather than at a vague "weak sponsor". The candidates come from the people the
+   player actually knows, with their own income from their own career record; the letter that is submitted is written to
+   S.legal.visaSponsor so the player can see whose name the desk read and what it said. */
+function sponsorIncomeLocal(p) {
+  return Math.max(0, Number(p?.career?.monthlyIncomeLocal || p?.monthlyIncomeLocal || 0));
+}
+function sponsorRelation(p) {
+  return String(p?.relationship || p?.role || p?.kinship || 'relative');
+}
+export function sponsorCandidates(S, spec) {
+  if (!SPONSOR_ROUTES.has(spec.id)) return [];
+  const dest = (spec.covers && spec.covers[0]) || null;
+  const out = [];
+  for (const [id, p] of Object.entries(S.people || {})) {
+    if (!p || p.alive === false) continue;
+    /* The applicant cannot sign his own letter of support: the player's own household record sits in S.people and
+       carries his wage, so without this he is his own sponsor and the desk reads his own income back to him. */
+    if (id === 'player' || p.isPlayer === true || p.relationship === 'player') continue;
+    if ((Number(p.age) || 0) < 18) continue;
+    const income = sponsorIncomeLocal(p);
+    if (income <= 0) continue;
+    out.push({
+      personId: id,
+      name: (p.fullName || `${p.firstName || ''} ${p.familyName || ''}`.trim()) || 'Unnamed',
+      relationship: sponsorRelation(p),
+      incomeLocal: income,
+      livesInDestination: dest ? p.residenceCountry === dest : false
+    });
+  }
+  return out.sort((a, b) => (b.livesInDestination ? 1 : 0) - (a.livesInDestination ? 1 : 0) || b.incomeLocal - a.incomeLocal);
+}
+
 const HIGH_MOBILITY_PASSPORTS = new Set(['uae', 'deu', 'fra', 'ita', 'nld', 'gbr', 'usa', 'can', 'aus', 'jpn', 'sgp']);
 
 export function needsTouristVisaFor(S, destCountry) {
@@ -1346,6 +1379,31 @@ export function applyConsularTouristVisa(S, visaId) {
   const reqBankLocal = trip.total;
   const hasHomeTies = !!(S.career.employed&&S.career.job) || getBusinesses(S).some(b=>b&&b.status!=='closed'&&!b.closed&&b.country===S.country) || !!S.education.university || S.housing.properties.some(p=>p.country===S.country) || S.relations.spouseIds.some(id=>S.people[id]?.alive&&S.people[id]?.residenceCountry===S.country);
 
+  /* The sponsor's letter is part of the record: who signed it, what they earn, and what they promised. A refusal names the
+     letter and the two numbers rather than saying the sponsor was weak. */
+  let sponsorRecord = null;
+  if (SPONSOR_ROUTES.has(spec.id)) {
+    const cands = sponsorCandidates(S, spec);
+    if (!cands.length) {
+      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+      recordJournal(S, `Consular refusal for ${era.label}: no sponsor letter. Nobody on your record is an adult with an income who could sign one (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
+      return { ok: false, msg: `Visa Refused (${era.ruleCode}): no sponsor letter. Nobody on your record is an adult with an income who could sign one.` };
+    }
+    const sp = cands[0];
+    sponsorRecord = {
+      name: sp.name, relationship: sp.relationship, incomeLocal: sp.incomeLocal,
+      year: S.year, visaId: spec.id,
+      statement: 'will put you up and cover your costs during the stay'
+    };
+    S.legal.visaSponsor = sponsorRecord;
+    if (sp.incomeLocal < reqBankLocal) {
+      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+      const why = `the letter says ${formatMoney(sp.incomeLocal, S.country)} a month, the desk wants ${formatMoney(reqBankLocal, S.country)} for the trip`;
+      recordJournal(S, `Consular refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
+      return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${sp.name} (${sp.relationship}) signed the letter, but ${why}.` };
+    }
+  }
+
   if (liquidTotal < reqBankLocal || (!hasHomeTies && S.player.age >= 22)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
     const why = liquidTotal < reqBankLocal
@@ -1366,7 +1424,8 @@ export function applyConsularTouristVisa(S, visaId) {
     id: spec.id,
     regionLabel: era.label,
     issuedYear: S.year,
-    expiresYear: S.year + era.validYears
+    expiresYear: S.year + era.validYears,
+    sponsor: sponsorRecord
   });
   /* v624 - the foil just stamped is inside a book dated before it */
   try { ensurePassportBeforeVisas(S); } catch (e) {}

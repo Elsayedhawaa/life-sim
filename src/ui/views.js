@@ -162,7 +162,7 @@ import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
-import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk } from '../systems/visaMigrationEngine.js';
+import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorCandidates } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -6884,6 +6884,14 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
               </button>
               ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
               ${sponsorAsk ? `<div class="muted" style="margin-top:4px">The desk wants ${esc(sponsorAsk)}.</div>` : ''}
+              ${sponsorAsk ? (() => {
+                /* v670 - whose letter the desk will read, and what it says once it has been submitted */
+                const cands = sponsorCandidates(S, vs);
+                const rec = S.legal.visaSponsor && S.legal.visaSponsor.visaId === vs.id ? S.legal.visaSponsor : null;
+                if (rec) return `<div class="muted" style="margin-top:4px">On the record: <strong>${esc(rec.name)}</strong> (${esc(rec.relationship)}), ${esc(formatMoney(rec.incomeLocal, S.country))} a month, who ${esc(rec.statement)}.</div>`;
+                if (cands.length) return `<div class="muted" style="margin-top:4px">The desk will read <strong>${esc(cands[0].name)}</strong>'s letter (${esc(cands[0].relationship)}, ${esc(formatMoney(cands[0].incomeLocal, S.country))} a month).</div>`;
+                return `<div class="muted" style="margin-top:4px">Nobody on your record is an adult with an income who could sign one.</div>`;
+              })() : ''}
               <div class="muted" style="margin-top:4px">About ${esc(formatMoney(reqBank, S.country))}: a return ticket and ${tripF.days} days at the destination's daily rate.</div>`,
               reqs: []
             })}
