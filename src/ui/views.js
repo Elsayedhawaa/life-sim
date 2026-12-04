@@ -5768,11 +5768,11 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
         <div>
           <div class="muted" style="margin-bottom:8px">Vault Valuation: <strong class="figs">${esc(formatMoney(Math.round(S.money.goldGrams21k * goldG), S.country))}</strong></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="5" ${S.money.cash >= goldG * 5 ? '' : 'disabled'}>Buy 5g</button>
+            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="5" ${S.money.cash >= goldG * 5 ? '' : 'disabled'}>Buy 5g · ${esc(formatMoney(Math.round(goldG * 5), S.country))}</button>
             ${S.money.cash < goldG * 5 ? lockReason('Not enough cash for 5g of gold', `Need ${esc(formatMoney(Math.round(goldG * 5 - S.money.cash), S.country))} more`) : ''}
-            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="20" ${S.money.cash >= goldG * 20 ? '' : 'disabled'}>Buy 20g</button>
+            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="20" ${S.money.cash >= goldG * 20 ? '' : 'disabled'}>Buy 20g · ${esc(formatMoney(Math.round(goldG * 20), S.country))}</button>
             ${S.money.cash < goldG * 20 ? lockReason('Not enough cash for 20g of gold', `Need ${esc(formatMoney(Math.round(goldG * 20 - S.money.cash), S.country))} more`) : ''}
-            <button class="btn btn-sm" data-action="buy-gold" data-grams="100" ${S.money.cash >= goldG * 100 ? '' : 'disabled'}>Buy 100g Bar</button>
+            <button class="btn btn-sm" data-action="buy-gold" data-grams="100" ${S.money.cash >= goldG * 100 ? '' : 'disabled'}>Buy 100g Bar · ${esc(formatMoney(Math.round(goldG * 100), S.country))}</button>
             ${S.money.cash < goldG * 100 ? lockReason('Not enough cash for a 100g bar', `Need ${esc(formatMoney(Math.round(goldG * 100 - S.money.cash), S.country))} more`) : ''}
             ${S.money.goldGrams21k >= 1 ? `<button class="btn btn-sm" data-action="sell-gold" data-grams="${Math.min(10,S.money.goldGrams21k)}">Sell ${Math.min(10, S.money.goldGrams21k)}g</button>` : ''}
           </div>
@@ -5783,7 +5783,6 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
     <div class="card">
       <div class="section-head">
         <h3>Markets you can invest in (${marketAssetsFor(S).length})</h3>
-        <span class="muted">Ticket: ${esc(formatMoney(investTicket, S.country, true))}</span>
       </div>
       ${S.investments.length > 0 ? `
         <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
@@ -5803,7 +5802,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
         <div class="item-row">
           <div class="item-row-main">
             <strong>${esc(marketAssetName(a, S.year))} ${a.shariaCompliant ? '· ✓ Sharia' : ''}</strong>
-            <span>Avg Return: ~${(a.meanReturn * 100).toFixed(1)}%/yr · Yield: ${((a.dividendPct || 0) * 100).toFixed(1)}% · Risk: ${a.volatility > 0.25 ? 'High' : a.volatility > 0.12 ? 'Moderate' : 'Low'}</span>
+            <span>Avg Return: ~${(a.meanReturn * 100).toFixed(1)}%/yr${((a.dividendPct || 0) * 100).toFixed(1) === (a.meanReturn * 100).toFixed(1) ? '' : ` · Yield: ${((a.dividendPct || 0) * 100).toFixed(1)}%`} · Risk: ${a.volatility > 0.25 ? 'High' : a.volatility > 0.12 ? 'Moderate' : 'Low'}</span>
           </div>
           <button class="btn btn-sm btn-primary" data-action="buy-asset" data-id="${a.id}" data-amt="${investTicket}" ${(S.player.age >= 18 && S.money.cash >= investTicket) ? '' : 'disabled'}>
             Invest ${esc(formatMoney(investTicket, S.country, true))}
