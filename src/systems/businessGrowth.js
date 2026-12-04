@@ -406,7 +406,15 @@ export function distressCause(S, biz) {
   const totalIn = Number(biz.totalCapitalIn ?? biz.capitalInvested) || 0;
   const debt = Number(biz.debtLocal) || 0;
   if (debt > 0 && debt >= totalIn) {
-    return `debts of ${formatMoney(debt, S.country)} the business could not pay`;
+    /* v223 item 6 — debtLocal is BOOK money (v577: a shop abroad keeps its books in its own currency), so
+       printing it under the household's label named a debt the figures never owed. Household figure first,
+       the book figure and the rate in brackets; a home-currency shop prints exactly as before. */
+    const bookCur = biz.figuresCurrency || biz.country || S.country;
+    const curCode = (c) => { try { return getCountry(c).currency; } catch (_) { return String(c || '').toUpperCase(); } };
+    const debtText = bookCur === S.country
+      ? formatMoney(debt, S.country)
+      : `${formatMoney(Math.round(convertCurrency(debt, bookCur, S.country, S.year)), S.country)} (${formatMoney(debt, bookCur)} at ${convertCurrency(1, bookCur, S.country, S.year).toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)})`;
+    return `debts of ${debtText} the business could not pay`;
   }
   const mgr = biz.manager;
   if (mgr && ((Number(mgr.skill) || 0) < 30 || (Number(mgr.loyalty) || 0) < 25)) {
