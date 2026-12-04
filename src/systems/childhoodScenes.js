@@ -33,6 +33,23 @@ function nameOf(S, id, fallback) {
   return (p && p.firstName) || fallback;
 }
 
+/* Who is actually raising you when a card asks. The game has no guardian model:
+   relations.motherId and fatherId are fixed at birth and their labels are
+   "Mother" and "Father" for life, and there are no grandparents or aunts in the
+   cast. What can change is that a parent dies. So the card names a living
+   parent when there is one, and otherwise speaks about the family without
+   naming anyone, instead of telling a child that a dead mother is back at work.
+   The speaker line follows the same person, so it never says Mother over a
+   father who is the one at home. (Opening pass, deploy 9.) */
+function caregiverOf(S) {
+  const mother = S.people?.[S.relations?.motherId];
+  const father = S.people?.[S.relations?.fatherId];
+  const alive = p => p && p.alive !== false;
+  if (alive(mother)) return { person: mother, name: mother.firstName || 'your mother', label: 'mother' };
+  if (alive(father)) return { person: father, name: father.firstName || 'your father', label: 'father' };
+  return { person: null, name: 'the family', label: 'family' };
+}
+
 function bumpSkill(S, key, d) {
   if (S.skills && Number.isFinite(S.skills[key])) S.skills[key] = clamp(S.skills[key] + d, 0, 100);
 }
@@ -111,7 +128,8 @@ function schoolLine(S, r) {
 export function buildFirstSchoolScene(S) {
   const opts = schoolOptions(S);
   if (opts.length < 2) return null;
-  const mother = nameOf(S, S.relations?.motherId, 'Your mother');
+  const caregiver = caregiverOf(S);
+  const mother = caregiver.name;
   const father = nameOf(S, S.relations?.fatherId, 'your father');
   const egy = S.country === 'egy';
   const text = egy
@@ -122,7 +140,7 @@ export function buildFirstSchoolScene(S) {
     category: 'life',
     title: 'Which school in September?',
     text,
-    speakerId: S.relations?.motherId || undefined,
+    speakerId: caregiver.person ? caregiver.person.id : undefined,
     choices: opts.map(r => ({
       label: schoolLine(S, r),
       effect: st => {
@@ -144,13 +162,15 @@ export function buildFirstSchoolScene(S) {
 /* ---- Egyptian childhood ---------------------------------------------------- */
 
 function buildNurseryScene(S) {
-  const mother = nameOf(S, S.relations?.motherId, 'Your mother');
-  const mj = S.people?.[S.relations?.motherId]?.career;
+  const caregiver = caregiverOf(S);
+  const mother = caregiver.name;
+  const mj = caregiver.person?.career;
   const working = !!(mj && mj.title && !/homemaker|housewife/i.test(mj.title));
   return {
     key: 'childhood_nursery',
     category: 'life',
     title: 'Nursery, or Teta\u2019s flat?',
+    speakerId: caregiver.person ? caregiver.person.id : undefined,
     /* The card sets its first letter as a drop cap, so a body never opens on a
        name: "Aliia" would print a huge A and "liia goes back to work" beside it. */
     text: working
