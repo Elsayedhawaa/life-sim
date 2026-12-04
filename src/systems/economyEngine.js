@@ -44,6 +44,7 @@ import {
   computeOvertimePay,
   inflationRate,
   statutoryMinMonthlyGross,
+  jobLegalFloorGross,
   eraLocalHouseCost,
   housePriceFactor,
 } from '../data/economy.js';
@@ -1020,9 +1021,7 @@ export function settleHouseholdMonth(S) {
        saved job paid below it. Only dated legal rows trigger this; the
        game-indexed extension past the last row does not rewrite saved jobs. */
     {
-      const legalFloor = statutoryMinMonthlyGross(S.country, S.year, { datedOnly: true, month: S.month });
-      const frac = (job.employmentFraction === 0.45 || /^part-time/i.test(job.title || '')) ? 0.45 : 1;
-      const need = Math.round(legalFloor * frac);
+      const need = jobLegalFloorGross(S.country, S.year, S.month, job);
       if (need > 0 && Number(job.monthlyGross) < need) {
         job.monthlyGross = need;
         recordJournal(S, `The legal minimum wage now applies to your job, and your pay was raised to ${formatMoney(need, S.country)} a month.`, 'money');

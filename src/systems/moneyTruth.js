@@ -33,7 +33,8 @@ import {
   computeMonthlyNetPay,
   computeOvertimePay,
   pensionShareFor,
-  EMPLOYER_PENSION_PCT
+  EMPLOYER_PENSION_PCT,
+  jobLegalFloorGross
 } from '../data/economy.js';
 import { worldEventEffects, crisisSalaryMultForTrack } from './worldEvents.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
@@ -143,7 +144,9 @@ export function salaryNetFor(S) {
   const wEff = worldEventEffects(S, S.country);
   const salaryMult = crisisSalaryMultForTrack(wEff.salary || 1, job.track); /* v3.4: sector exposure scales the event cut */
   const overtimePay = job.workMode === 'overtime' ? computeOvertimePay(job, S.country) : 0;
-  const baseGross = Math.max(0, Math.round(Number(job.monthlyGross) || 0));
+  /* A saved job paid under the legal minimum prints what the monthly tick will repair it to (jobLegalFloorGross); the record itself is
+     not touched here. */
+  const baseGross = Math.max(0, Math.round(Number(job.monthlyGross) || 0), jobLegalFloorGross(S.country, S.year, S.month, job));
   const gross = Math.round((baseGross + overtimePay) * salaryMult);
   const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit);
   const net = Math.round(pay.net);

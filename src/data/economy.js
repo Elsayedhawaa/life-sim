@@ -706,6 +706,15 @@ export function statutoryMinMonthlyGross(countryId, year, options = {}) {
   return minWageFromRows(STATUTORY_MIN_WAGE_ROWS[countryId], countryId, year, options);
 }
 
+/* The legal minimum a job pays this month: the dated statutory monthly floor, times the 0.45 part-time share for a part-time job.
+   One owner: the monthly tick (economyEngine tickCareerMonthly) repairs a saved job to it, the payslip (moneyTruth salaryNetFor) prints
+   the pay that repair will produce, and a new hire (careerEducationEngine hireIntoJob) is never taken below it. */
+export function jobLegalFloorGross(countryId, year, month, job) {
+  const legalFloor = statutoryMinMonthlyGross(countryId, year, { datedOnly: true, month });
+  const part = !!job && (job.employmentFraction === 0.45 || /^part-time/i.test(job.title || ''));
+  return Math.max(0, Math.round(legalFloor * (part ? 0.45 : 1)));
+}
+
 /* The floor that bound the state, as an employer. Same shape, its own rows. */
 export function statutoryPublicMinMonthlyGross(countryId, year, options = {}) {
   return minWageFromRows(STATUTORY_PUBLIC_MIN_WAGE_ROWS[countryId], countryId, year, options);

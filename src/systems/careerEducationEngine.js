@@ -24,7 +24,7 @@ import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraSalary, wageFactor, statutoryMinMonthlyGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge } from '../data/economy.js';
+import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge } from '../data/economy.js';
 import {
   MAJORS,
   CAREER_TRACKS,
@@ -1883,7 +1883,10 @@ function offerGross(S, jobOffer, workAuth) {
    path; extra.exactGross hires at the exact offered gross, so the offer
    letter and the pay match. */
 export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
-  const gross = extra.exactGross != null ? Math.round(extra.exactGross) : offerGross(S, jobOffer, workAuth);
+  /* Never taken below the legal minimum (jobLegalFloorGross, the same rule the monthly tick repairs to). exactGross is the unfloored door
+     (headhunter offers), so it is floored here. */
+  const rawGross = extra.exactGross != null ? Math.round(extra.exactGross) : offerGross(S, jobOffer, workAuth);
+  const gross = Math.max(rawGross, jobLegalFloorGross(S.country, S.year, S.month, { title: workAuth.partTimeOnly ? 'Part-Time' : '' }));
   const prevGross = S.career.job?.monthlyGross || 0;
 
   S.career.employed = true;
