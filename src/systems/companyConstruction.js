@@ -21,7 +21,8 @@ import { roleWageLocal, makeEmployee, severanceFor } from './businessStaff.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { employeePerson } from './businessPeople.js';
 import { equipmentQuote, ASSET_TYPES, ASSET_TIERS, gearBookNow } from './companyEquipment.js';
-import { companyBuildDueNextMonth } from './propertyDev.js'; /* v586 - the runway's build part is the payment's own figure */
+import { companyBuildDueNextMonth } from './propertyDev.js';
+import { lastSettledNet } from './settledMonths.js'; /* v624 - one runway definition, shared with businessRunway */ /* v586 - the runway's build part is the payment's own figure */
 import { operatingBase } from './companyOperatingContent.js';
 import { businessLoanTerms, takeBusinessLoan } from './businessLoans.js';
 import { eraDepositRates, wageFactor } from '../data/economy.js';
@@ -1380,30 +1381,40 @@ export function companyRunway(S, b, extra = 0) {
   const money = v => formatMoney(Math.round(Number(v) || 0), book);
   const h = (t.history || [])[0] || null;
   const bills = h ? Math.round((Number(h.wages) || 0) + (Number(h.rent) || 0) + (Number(h.other) || 0)) : 0;
-  /* v586 — ONE BURN, NAMED. A company building on its own plot is asked for that instalment out of the same account its
-     trading settles into, so a runway that counted only wages and bills read 17 months on a company whose own build was
-     about to take 208,419 out of it. The burn is the bills plus what the builds will ask for next month, from the same
-     helper the payment uses, and the line names both parts so the number cannot read as the company dying when what is
-     happening is his own build calling for cash. */
   const build = companyBuildDueNextMonth(S, b.id);
   const owed = Math.round(Number(t.arrears) || 0);
   const cash = accountBalance(b) + Math.round(Number(extra) || 0);
   const burn = bills + build.due;
+  /* v624 - ONE RUNWAY, ONE DEFINITION, THE SAME NUMBER WHEREVER IT IS PRINTED. This runway used to divide the account by
+     the bills PLUS the next instalment of his own build, so a company losing 15,068 a month with 315,882 in the account
+     read "Cash lasts about 1 month" while the home block counted 28 against a different month and the truth was 20. A
+     build instalment is money going into his own asset, not a monthly loss (patch 0008), so the runway is the account
+     divided by the loss of the last settled month: the same definition, and the same number, businessRunway prints.
+     The instalment is named on its own line (buildNote, and buildLine in businessRunway), never folded into the loss.
+     billMonths keeps the old bills-and-build coverage for the top-up ladder, which answers a different question: if he
+     puts money in, how long do the wages and bills keep getting paid. */
+  const lastNet = lastSettledNet(b);
+  const losing = lastNet < 0;
+  const months = losing ? cash / Math.abs(lastNet) : null;
+  const billMonths = burn > 0 ? cash / burn : null;
+  const whole = months == null ? null : Math.floor(months);
   const unpaid = owed > 0 ? `, and ${money(owed)} of wages and bills is already unpaid` : '';
-  if (burn <= 0) return { bills, build: build.due, burn: 0, months: null, cash, owed, short: 'no bills due yet', line: 'No wages or bills are due yet, so there is nothing to run out of.' };
-  const months = cash / burn;
-  const whole = Math.floor(months);
-  const parts = build.due > 0
-    ? `${money(bills)} of wages and bills and ${money(build.due)} for the next instalment of your own build`
-    : `${money(bills)} of wages and bills`;
-  const short = `${money(cash)} · ${months < 1 ? 'under a month' : `about ${whole} month${whole === 1 ? '' : 's'}`} of bills and build`;
-  const buildNote = build.due > 0 && build.due > cash
-    ? ` The build's next instalment alone is ${money(build.due)} and the account holds ${money(cash)}, so that instalment is the one to look at: without money in, the build waits rather than the company closing.`
+  const buildNote = build.due > 0
+    ? ` Its own build asks the account for ${money(build.due)} next month: that is money going into the build, not a loss, and if the account cannot cover it the build waits rather than the company closing.`
     : '';
+  if (!losing) {
+    const line = lastNet > 0
+      ? `It made money last month, so there is no countdown: the account holds ${money(cash)}.${buildNote}`
+      : (burn <= 0
+          ? 'No wages or bills are due yet, so there is nothing to run out of.'
+          : `No month has settled a loss yet; the account holds ${money(cash)} against ${money(burn)} of wages, bills and build a month.${buildNote}`);
+    return { bills, build: build.due, burn, months: null, billMonths, lastNet, cash, owed, short: 'no loss last month', line, buildLines: build.lines };
+  }
+  const short = `${money(cash)} · ${months < 1 ? 'under a month' : `about ${whole} month${whole === 1 ? '' : 's'}`} at the last settled month's loss`;
   const line = months < 1
-    ? `${money(cash)} covers less than a month of ${parts}${unpaid}.${buildNote} When the bills cannot be paid the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`
-    : `${money(cash)} covers about ${whole} month${whole === 1 ? '' : 's'} of ${parts} a month${unpaid}.${buildNote} When the bills cannot be paid the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`;
-  return { bills, build: build.due, burn, months, cash, owed, short, line, buildLines: build.lines };
+    ? `${money(cash)} covers less than a month at the loss of the last settled month, ${money(Math.abs(lastNet))} a month${unpaid}.${buildNote} When the bills cannot be paid the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`
+    : `${money(cash)} covers about ${whole} month${whole === 1 ? '' : 's'} at the loss of the last settled month, ${money(Math.abs(lastNet))} a month${unpaid}.${buildNote} When the bills cannot be paid the wages go unpaid, the team's morale drops, and the company ends up in the record as a failure unless money or work arrives.`;
+  return { bills, build: build.due, burn, months, billMonths, lastNet, cash, owed, short, line, buildLines: build.lines };
 }
 
 /* Gear sold on at what is left in it: a used price of 60% of the book value at its condition (a model, and plainly
@@ -1584,8 +1595,8 @@ export function recoveryOptions(S, b) {
   const left = Math.max(0, Math.round(Number(c.treasury.balance) || 0) + gap.needed - gap.owed);
   out.push({
     code: 'topup',
-    short: `Clears ${money(gap.owed)} owed · leaves ${money(left)} · ${after.months == null ? 'no bills yet' : after.months < 1 ? 'under a month of bills' : `${Math.floor(after.months)} months of bills`}`,
-    text: `Put ${money(gap.needed)} in from your own cash: it clears the ${money(gap.owed)} owed and leaves ${money(left)}, which covers ${after.months == null ? 'no bills yet' : after.months < 1 ? 'less than a month' : `about ${Math.floor(after.months)} month${Math.floor(after.months) === 1 ? '' : 's'}`} of wages and bills at ${money(gap.bills)} a month.`,
+    short: `Clears ${money(gap.owed)} owed · leaves ${money(left)} · ${after.billMonths == null ? 'no bills yet' : after.billMonths < 1 ? 'under a month of bills' : `${Math.floor(after.billMonths)} months of bills`}`,
+    text: `Put ${money(gap.needed)} in from your own cash: it clears the ${money(gap.owed)} owed and leaves ${money(left)}, which covers ${after.billMonths == null ? 'no bills yet' : after.billMonths < 1 ? 'less than a month' : `about ${Math.floor(after.billMonths)} month${Math.floor(after.billMonths) === 1 ? '' : 's'}`} of wages and bills at ${money(gap.bills)} a month.`,
     label: `Put in ${money(gap.needed)}`, action: 'cc-topup'
   });
   const payroll = (b.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
