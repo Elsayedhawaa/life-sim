@@ -83,7 +83,7 @@ function nextCard(S, biz) {
      calm line, which read "Every crew is on a site" while the site underneath wanted 132,078 and the account held 27,619:
      true about the crews, useless about the money, and the money is the next move. A stopped build, and a finished one
      held for its soft costs, are named here with their amount, before anything about crews or tenders. */
-  const halted = projectsOf(S, biz).filter(p => !p.done && (p.suspended || (p.stalled && p.stalled.code === 'handover')));
+  const halted = projectsOf(S, biz).filter(p => !p.done && !p.abandoned && (p.suspended || (p.stalled && p.stalled.code === 'handover')));
   if (halted.length) {
     const p = halted[0];
     const cost = p.suspended ? suspensionCost(S, p) : null;
@@ -227,7 +227,7 @@ function projectionCard(S, biz) {
   const y = yearAhead(S, biz);
   /* v561 - A STOPPED SITE DOES NOT SPEND. The guess left a suspended build's months out of its numbers; the line itself
      now says why, and what the site needs to start again, instead of projecting a year it will not pay. */
-  const stopped = projectsOf(S, biz).filter(p => !p.done && p.suspended);
+  const stopped = projectsOf(S, biz).filter(p => !p.done && !p.abandoned && p.suspended);
   if (stopped.length) {
     const need = stopped.map(p => { const c = suspensionCost(S, p); return `${p.name || 'your build'} needs ${money(S, biz, c ? c.total : 0)} to start again`; }).join('; ');
     return `<div class="card">
@@ -240,7 +240,7 @@ function projectionCard(S, biz) {
      missing and when the crew frees, in the company's own numbers. */
   const c = ensureConstruction(S, biz);
   const won = (c.jobs || []).filter(j => !j.done).length;
-  const builds = projectsOf(S, biz).filter(p => !p.done);
+  const builds = projectsOf(S, biz).filter(p => !p.done && !p.abandoned);
   const free = (c.crews || []).filter(x => !x.projectId).length;
   const notes = [];
   if (y.instalments === 0 && !won) notes.push('No tender is in the book, so the year counts no contract money in.');
@@ -269,7 +269,7 @@ function claimLine(S, biz, j) {
 
 function workCard(S, biz) {
   const c = ensureConstruction(S, biz);
-  const own = projectsOf(S, biz).filter(p => !p.done);
+  const own = projectsOf(S, biz).filter(p => !p.done && !p.abandoned);
   const jobs = (c.jobs || []).filter(j => !j.done);
   const doneJobs = (c.jobs || []).filter(j => j.done).slice(-3).reverse();
   const ownRows = own.map(p => {
@@ -598,7 +598,7 @@ function landCard(S, biz) {
   const plotShort = o => Math.round(convertCurrency(Number(o.price) || 0, S.country, companyBookCurrency(S, biz), S.year)) > accountBalance(biz);
   const offers = districtLandOffers(S.country || 'egy', S.year);
   const myPlots = (dev.plots || []).filter(p => !(dev.projects || []).some(x => x.plotId === p.id && !x.done));
-  const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done);
+  const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done && !p.abandoned);
   /* The row has to fit one line at 390 with the button beside it, so a figure of a million or more is compact there
      ("44.55M EGP"); the full number stays in the tap. */
   const rowMoney = v => {
@@ -838,7 +838,7 @@ export function renderPropertyCompaniesHtml(S) {
       ${row('Cash', money(S, biz, accountBalance(biz)), true)}
       ${isSite ? row('Health', health.word) : ''}
       ${isSite ? row('Crews', `${crews.length} of ${base.crews} · gear ${gear.crews}`) : ''}
-      ${row('On site', String(projects.filter(p => !p.done).length + jobs.length))}
+      ${row('On site', String(projects.filter(p => !p.done && !p.abandoned).length + jobs.length))}
       ${plots.length ? row('Plots ready', String(plots.length)) : ''}
       <button class="btn btn-sm btn-primary" data-action="open-company" data-biz="${esc(biz.id)}" data-area="${isSite ? 'site' : 'overview'}">Open the company</button>
     </div>`;

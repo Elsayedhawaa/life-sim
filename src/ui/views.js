@@ -4164,7 +4164,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
     return renderEditorialBannerHtml(pickDynamicBanner(S, 'realestate', 'lands'), 'Land & building') + nav + renderLandAndBuildSubtabHtml(S, uiState);
   }
   if (sub === 'develop') {
-    return nav + renderDevelopSubtabHtml(S);
+    return nav + renderDevelopSubtabHtml(S, uiState);
   }
 
   /* Active Residence 3D Scene + BitLife Room Blueprint */

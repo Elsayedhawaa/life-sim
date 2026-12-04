@@ -10,7 +10,7 @@ const monthLabel = due => {
   return `${MONTH_NAMES[m - 1] || ''} ${y}`.trim();
 };
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { projectIndex, nominalProjection, suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
+import { reassignBuild, abandonBuild, projectIndex, nominalProjection, suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -339,7 +339,43 @@ function supermarketRunBlock(S, u, biz) {
   </div>`;
 }
 
-export function renderDevelopSubtabHtml(S) {
+/* v659 view - A CLOSED BUILDER LEAVES TWO CHOICES, BOTH HIS: another of his property companies takes the site over, or he walks
+   away and the site is written off. Hand-over is one tap (nothing is lost, the new company pays what is owed from its own account);
+   the write-off is two, because it cannot be undone, and the second tap's text says what he paid in and that nothing is refunded. */
+function closedBuilderChoicesHtml(S, p, uiState) {
+  const others = propertyCompanies(S).filter(c => c.id !== p.companyId);
+  const handOver = others.length
+    ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${others.map(c => `<button class="btn btn-sm" data-action="dev-reassign" data-id="${esc(p.id)}" data-biz="${esc(c.id)}">Hand the site to ${esc(c.name)}</button>`).join('')}</div>`
+    : `<p class="muted">You have no other property company to hand it to.</p>`;
+  const confirming = uiState && uiState.devWriteOff === p.id;
+  const writeOff = confirming
+    ? `<div role="alertdialog" style="border:1.5px solid #B42318;border-radius:10px;padding:10px;margin:6px 0">
+        <p><strong>Write off ${esc(p.name || 'this build')}?</strong> You have paid in ${esc(formatMoney(Math.round(Number(p.paidSoFar) || 0), S.country))} so far. Nothing is refunded, and this cannot be undone.</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" data-action="dev-abandon-confirm" data-id="${esc(p.id)}" style="border-color:#B42318;color:#B42318">Yes, write the site off</button><button class="btn btn-sm" data-action="dev-abandon-cancel" data-id="${esc(p.id)}">Keep it</button></div>
+      </div>`
+    : `<div style="margin:6px 0"><button class="btn btn-sm" data-action="dev-abandon" data-id="${esc(p.id)}">Walk away and write the site off</button></div>`;
+  return handOver + writeOff;
+}
+
+/* The four buttons above, one function: main.js and the test both call it, so a tap does what the test says it does. The first tap on
+   "Walk away" only opens the confirmation; nothing is written off until "Yes, write the site off". */
+export const DEV_CLOSED_ACTIONS = ['dev-reassign', 'dev-abandon', 'dev-abandon-confirm', 'dev-abandon-cancel'];
+export function devClosedBuilderAction(S, uiState, action, data) {
+  const proj = (S.propertyDev?.projects || []).find(x => x.id === data.id);
+  if (!proj) return { ok: false, msg: 'That build is not on your books.' };
+  if (action === 'dev-abandon') { uiState.devWriteOff = proj.id; return { ok: true, rerenderOnly: true }; }
+  if (action === 'dev-abandon-cancel') { uiState.devWriteOff = null; return { ok: true, rerenderOnly: true }; }
+  uiState.devWriteOff = null;
+  if (action === 'dev-reassign') {
+    const to = (S.career?.businesses || []).find(b => b && b.id === data.biz);
+    const res = reassignBuild(S, proj, data.biz);
+    return res && res.ok ? { ...res, msg: `${to ? to.name : 'Your company'} takes over ${proj.name || 'the build'}.` } : res;
+  }
+  const res = abandonBuild(S, proj);
+  return res && res.ok ? { ...res, msg: `${proj.name || 'The build'} is written off.` } : res;
+}
+
+export function renderDevelopSubtabHtml(S, uiState = {}) {
   const dev = ensurePropertyDev(S);
   const city = S.city || getCountry(S.country).cities[0];
   const market = getMarket(S.country, S.year, city);
@@ -433,11 +469,12 @@ export function renderDevelopSubtabHtml(S) {
       </div>`;
     }).join('')}</div>` : '';
 
-  const building = dev.projects.filter(p => !p.done);
+  const building = dev.projects.filter(p => !p.done && !p.abandoned);
   const buildingList = building.length ? `<div class="card"><h3>Under construction (${building.length})</h3>
     ${building.map(p => {
       const pct = Math.round(((p.totalMonths - p.monthsLeft) / p.totalMonths) * 100);
-      const stall = p.suspended ? `<p style="color:var(--warn-ink,#B67D1E)">${esc(suspendedLine(S, p))} Moving money into the company resumes it. Your own cash is not touched.</p>` : (p.stalled && p.stalled.code === 'handover' && handoverLine(S, p)) ? `<p style="color:var(--warn-ink,#B67D1E)">${esc(handoverLine(S, p))}</p>` : p.stalled ? `<p style="color:var(--warn-ink,#B67D1E)">Stalled: ${esc(p.stalled.reason)}. Amount due ${money(S, p.stalled.amountDue)}, short ${money(S, p.stalled.shortfall)}. The build waits until the cash is there.</p>` : '';
+      const closedBuilder = !!p.suspended && (!!p.builderClosed || /has closed/.test(suspendedLine(S, p)));
+      const stall = p.suspended ? `<p style="color:var(--warn-ink,#B67D1E)">${esc(suspendedLine(S, p))}${closedBuilder ? '' : ' Moving money into the company resumes it. Your own cash is not touched.'}</p>${closedBuilder ? closedBuilderChoicesHtml(S, p, uiState) : ''}` : (p.stalled && p.stalled.code === 'handover' && handoverLine(S, p)) ? `<p style="color:var(--warn-ink,#B67D1E)">${esc(handoverLine(S, p))}</p>` : p.stalled ? `<p style="color:var(--warn-ink,#B67D1E)">Stalled: ${esc(p.stalled.reason)}. Amount due ${money(S, p.stalled.amountDue)}, short ${money(S, p.stalled.shortfall)}. The build waits until the cash is there.</p>` : '';
       return `<div style="margin-bottom:10px">
         <div style="display:flex;justify-content:space-between"><strong>${esc(p.name || 'Apartment block, ' + cityLabel(p.city || city))}</strong><span>${pct}%</span></div>
         <div style="display:flex;gap:6px;align-items:center;margin:4px 0">

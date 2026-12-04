@@ -328,6 +328,7 @@ import {
 } from './systems/companyConstruction.js';
 import { devQuoteText, districtFactsHtml, devDerivationHtml } from './ui/propertyDevView.js';
 import { developDistrictQuote, resumeSuspendedBuilds } from './systems/propertyDev.js';
+import { devClosedBuilderAction, DEV_CLOSED_ACTIONS } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
 import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
 import { buyUsedCar } from './systems/usedCars.js';;
@@ -2270,6 +2271,13 @@ if (typeof document !== 'undefined') {
     }
     if (action === 'dev-start') {
       handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', buildKind: 'apartments' }));
+      return;
+    }
+    /* v659 view - a closed builder's site: hand it to another property company of his, or write it off after a second tap. */
+    if (DEV_CLOSED_ACTIONS.includes(action)) {
+      const res = devClosedBuilderAction(S, uiState, action, btn.dataset);
+      if (res.rerenderOnly) { renderApp(); return; }
+      handleActionResult(res);
       return;
     }
     if (action === 'dev-start-company') {

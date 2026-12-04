@@ -907,7 +907,7 @@ export function companyStatement(S, b) {
   if (!h) return null;
   const book = companyBookCurrency(S, b);
   const money = v => formatMoney(Math.round(Number(v) || 0), book);
-  const sites = (c.jobs || []).filter(j => !j.done).length + ((S.propertyDev?.projects || []).filter(p => p.companyId === b.id && !p.done).length);
+  const sites = (c.jobs || []).filter(j => !j.done).length + ((S.propertyDev?.projects || []).filter(p => p.companyId === b.id && !p.done && !p.abandoned).length);
   const inBits = [], outBits = [];
   if (h.revenue > 0) inBits.push(`${money(h.revenue)} from trading`);
   if (h.contractIn > 0) inBits.push(`${money(h.contractIn)} in contract instalments`);
@@ -934,7 +934,7 @@ export function companyStatement(S, b) {
   const live = Math.round(Number(c.treasury.balance) || 0);
   const gap = Math.round(live - closesAt);
   const left = gap === 0 ? 0 : -gap;
-  const ownBuild = (S.propertyDev?.projects || []).some(p => p && p.companyId === b.id && !p.done);
+  const ownBuild = (S.propertyDev?.projects || []).some(p => p && p.companyId === b.id && !p.done && !p.abandoned);
   const leftLabel = left === 0 ? '' : (left > 0 && ownBuild ? 'To your own build' : left > 0 ? 'Left this account, not shown above' : 'Came into this account, not shown above');
   const closesOn = gap === 0 ? closesAt : live;
   const opening = closesAt - kept + build;
