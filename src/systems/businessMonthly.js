@@ -622,6 +622,16 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       if (bc.ok) formGroup(S, biz);
     }
     checkDistressAndDeath(S, biz, pl);
+    /* v561 - A REFUSED MONTH STAYS REFUSED. The block in computeBusinessMonth zeroes the takings, and then three things
+       downstream can put money back on the line: a month effect's additive revenue, a reinvest boost and a district
+       ceiling that overwrites the total with the street's pool. A clinic with no doctor was taking 17,050 that way. A
+       refusal is a refusal, so the takings are zeroed once more after every one of them, and the cost rows stay: the rent
+       and the payroll are still owed whether or not the trade may open. */
+    if (pl.blockedRole) {
+      pl.revenue = 0;
+      if (Array.isArray(pl.items)) for (const it of pl.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
+      pl.refusedRevenue = true;
+    }
   }
   return pl;
 }

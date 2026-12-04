@@ -6,6 +6,7 @@ import{businessProfile}from './businessProfiles.js';
 import{hasCatalog,settlesFromCatalog,displayCatalogFor,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
 import{getVentureCatalog}from '../data/ventureCatalog.js';
 import{benefitsCost}from './businessBenefits.js';
+import{houseBusiness}from './businessPremises.js';
 import{fulfillEmployeeRequest}from './businessPeople.js';
 /* ============================================================================
    World Life 2.0 — Business Operations (v2.17 W4: §5, operate the business)
@@ -674,15 +675,22 @@ export function moveBusiness(S, biz, newCity, opts = {}) {
     return { ok: false, msg: `Moving ${biz.name} to ${newCity} costs ${fmt(S, cost)}. You have ${fmt(S, S.money?.cash || 0)} in cash.` };
   }
   const oldCity = biz.city;
-  walletMove(S, -cost, `Moved ${biz.name} from ${oldCity} to ${newCity}`, 'business');
   biz.city = newCity;
+  /* v561 - A MOVE IS A MOVE TO A UNIT. The old lease does not travel: the business takes the smallest real unit in the
+     city it moves to, at that city's rent, and a city where nothing can be rented refuses the move before the cost is
+     taken. Home is not an address, so it is never the destination. */
+  if (!houseBusiness(S, biz)) {
+    biz.city = oldCity;
+    return { ok: false, msg: `There is no unit to rent in ${newCity}. ${biz.name} stays in ${oldCity} and nothing was charged.` };
+  }
+  walletMove(S, -cost, `Moved ${biz.name} from ${oldCity} to ${newCity}`, 'business');
   /* W1's new-city rule: nobody knows you there yet — repeat customers
      start at 30%. The base P&L's repeat effect then cuts next month's
      revenue until regulars build up again. */
   biz.repeatRate = 0.30;
   biz.opsEngaged = true; /* moving the business means the player operates it now */
   biz.remote = newCity !== S.city;
-  biz.premises = { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 };
+
   logOps(S, biz, `Moved ${biz.name} from ${oldCity} to ${newCity} for ${fmt(S, cost)}, repeat customers reset to 30% in the new city${biz.remote ? ', and it is now run remotely' : ''}.`);
   return {
     ok: true, from: oldCity, to: newCity, cost, repeatRateAfter: 0.30, remote: biz.remote,
@@ -1084,7 +1092,7 @@ export function renderPremisesSectionHtml(S, biz, extras = {}) {
     </div>`).join('');
   return `
   <details class="biz-ops-premises" style="margin:6px 0;">
-    <summary><strong>Premises</strong>, <span class="muted">${escHtml(biz.premises?.label || 'Run from home')} · condition ${cond}% · in ${escHtml(biz.city || S.city)}</span></summary>
+    <summary><strong>Premises</strong>, <span class="muted">${escHtml(biz.premises?.label || 'No premises')} · condition ${cond}% · in ${escHtml(biz.city || S.city)}</span></summary>
     <div class="muted" style="margin:4px 0;">Condition below 60% drags revenue down. Repairs keep it up.</div>
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 0;">
       <span><strong>Maintain the premises</strong>, repair to 100% condition</span>
