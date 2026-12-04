@@ -3650,6 +3650,9 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 
 /* figures */
 .bd-tiles{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);border-radius:12px;overflow:hidden}
+/* THREE TILES FILL THE WIDTH. A row that carries three figures gives the last one the full width rather than leaving the
+   fourth slot empty or squeezing three figures into a phone's width, where "41,751 EGP" wraps onto two lines. */
+.bd-tiles-3 .bd-tile:last-child{grid-column:1 / -1}
 .bd-tile{background:var(--bg-card);padding:13px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .bd-tile span{font:700 9px/1 'DM Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
 .bd-tile strong{font:700 17px/1.15 'JetBrains Mono',monospace;letter-spacing:-.02em;color:var(--ink-main);overflow-wrap:anywhere}

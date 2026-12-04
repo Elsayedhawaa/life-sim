@@ -574,12 +574,18 @@ function moneyHtml(S, biz, net, pl, hasPL) {
   /* v607 - THE KEPT ROW PRINTS ONLY WHEN IT DIFFERS FROM PROFIT. On a month with no tax the two rows carried the same figure
      twice in one column; the builder's rule is one answer per month, so a no-tax month shows Profit alone. */
   const history = (Array.isArray(biz.history) ? biz.history : []).slice(-6).reverse();
+  /* v609 - THE KEPT TILE PRINTS ONLY WHEN IT DIFFERS FROM PROFIT, the rule the row below already follows: a no-tax month
+     with nothing kept for stock carried the same figure twice in one row of tiles. The runway and the stock tile stay as
+     they are; with three tiles the last one takes the full width, so nothing is left where a figure used to be. */
+  const keptTile = rw.losing
+    ? tile('Cash runway', rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`, rw.months !== null && rw.months <= 6 ? 'neg' : '')
+    : (Math.round(keep) !== Math.round(profit) ? tile(keep < 0 ? 'Kept for stock' : 'Kept', signed(S, keep, country), keep < 0 ? 'neg' : 'pos') : '');
   return `${fundHtml}
-    <div class="bd-tiles">
+    <div class="bd-tiles${keptTile ? '' : ' bd-tiles-3'}">
       ${tile('Takings', money(S, net.revenue, country))}
       ${tile('Costs', cost(S, net.costs, country))}
       ${tile('Profit', signed(S, profit, country), profit < 0 ? 'neg' : 'pos')}
-      ${tile(rw.losing ? 'Cash runway' : (keep < 0 ? 'Kept for stock' : 'Kept'), rw.losing ? (rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`) : signed(S, keep, country), rw.losing ? (rw.months !== null && rw.months <= 6 ? 'neg' : '') : (keep < 0 ? 'neg' : 'pos'))}
+      ${keptTile}
     </div>
     ${sectionHead('Last month')}
     ${chainNote}
