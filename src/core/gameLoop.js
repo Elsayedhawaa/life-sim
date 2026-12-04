@@ -596,6 +596,25 @@ export function fastForwardTurns(S, maxSteps = 12) {
   return { stepsRun, pausedForScene: !!S.activeScene };
 }
 
+/* A card whose every option has gone unavailable is a dead end: the dock is disabled by S.activeScene alone, so the
+   month could not advance and the only way out was a reload. Both helpers below keep that from happening. */
+function sceneHasAnswerableChoice(S, scene) {
+  return (scene.choices || []).some(ch => {
+    if (typeof ch.available === 'function' && !ch.available(S)) return false;
+    if (discretionaryLock(S, scene, ch)) return false;
+    return true;
+  });
+}
+
+function closeUnanswerableScene(S, scene) {
+  S.activeScene = null;
+  S.sceneQueue = (S.sceneQueue || []).filter(x => x !== scene && !(scene.baseId && x && x.baseId === scene.baseId));
+  /* one line per scene in a life, never one every month the scene is restored */
+  recordJournalCapped(S, 'unanswerable_' + String(scene.baseId || scene.title).replace(/[\d(),]+/g, '#'), ['Nothing on that card could be chosen any more, so it was closed. No choice was made.'], 'life', 1);
+  try { saveGameToStorage(S); } catch (_) {}
+  return { ok: true, noticeOnly: true };
+}
+
 /* Resolve the player's choice on an open scene cleanly — NEVER logs raw button labels! */
 export function resolveActiveSceneChoice(S, choiceIdx) {
   if (!S || !S.activeScene) return { ok: false };
@@ -612,8 +631,14 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
   if (!Number.isInteger(choiceIdx) || choiceIdx < 0) return { ok: false, reason: 'invalid_choice' };
   const chosen = scene.choices[choiceIdx];
   if (!chosen) return { ok: false, reason: 'invalid_choice' };
-  if (typeof chosen.available === 'function' && !chosen.available(S)) return { ok: false, reason: 'unavailable' };
-  if (discretionaryLock(S, scene, chosen)) return { ok: false, reason: 'unavailable' };
+  if (typeof chosen.available === 'function' && !chosen.available(S)) {
+    if (!sceneHasAnswerableChoice(S, scene)) return closeUnanswerableScene(S, scene);
+    return { ok: false, reason: 'unavailable' };
+  }
+  if (discretionaryLock(S, scene, chosen)) {
+    if (!sceneHasAnswerableChoice(S, scene)) return closeUnanswerableScene(S, scene);
+    return { ok: false, reason: 'unavailable' };
+  }
   /* v599 - A STORED CHOICE WHOSE EFFECT DID NOT SURVIVE THE SAVE IS A NOTICE, NOT A LOCK. The effect functions are lost when
      a scene is written to storage, so a card restored from an older save came back with a choice that could not run: the
      card stayed up, the month stayed blocked, and the player was told to start a new life. The world that card described
@@ -630,7 +655,14 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
   const journalHeadBefore = S.journal[0]?.id; /* newest entry, not length: the journal is capped, so its length stops changing */
   delete S.__quietChoice;
   if (typeof chosen.effect === 'function') {
-    chosen.effect(S);
+    /* A choice whose effect throws used to take the whole click handler with it: the scene had already been cleared, the
+       save was never written and the page was never re-rendered, so the player kept looking at a card whose buttons did
+       nothing and a Next Month that stayed disabled. A fault in one effect now costs that choice, not the month. */
+    try {
+      chosen.effect(S);
+    } catch (_) {
+      recordJournalCapped(S, 'effect_fault_' + String(scene.baseId || scene.title).replace(/[\d(),]+/g, '#'), ['That decision could not be applied, so it was closed. Nothing was changed.'], 'life', 1);
+    }
   }
   /* Guarantee outcome is always recorded in human words if effect didn't write one */
   /* v386 (design call, mine): a choice may mark itself quiet (S.__quietChoice) when its own journal line was deliberately skipped by a repeat cap. */
