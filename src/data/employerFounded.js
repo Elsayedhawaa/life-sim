@@ -333,6 +333,14 @@ export const EMPLOYER_FOUNDED = [
   ['AAIB (Arab African)', 1964], // real: "established in 1964" by special law, aaib.com/about/history
   ['Mashreq Bank', 1967], // real: "Since our inception in 1967", mashreq.com/en/uae/about-us/our-company/history/ (founded as Bank of Oman; the old name is not renamed here, no dated source for the rename)
   ['Mashreq', 1967], // real: same source; the Islamic window (2009) is a separate rule in islamicBankingBasis.js
+  ['Commercial Bank of Dubai', 1969], // real: established 1969 by Emiri Decree, cbd.ae annual report 2024 (Our History)
+  ['RAKBANK', 1976], // real: founded 1976, rakbank.ae/en/about-us/investor-relations/investor-relations/bank-profile
+  ['Algemene Bank Nederland', 1964], // real: created 3 Oct 1964 by the merger of the Nederlandsche Handel-Maatschappij and Twentsche Bank (ABN AMRO Art & Heritage, Algemene Bank Nederland 1964-1991); merged with Amro Bank in 1991 to form ABN AMRO, shown as ABN AMRO from 1991 by employerDisplayName
+  ['Amsterdam-Rotterdam Bank', 1964], // real: Amro Bank established July 1964 by the merger of Amsterdamsche Bank and Rotterdamsche Bank (ABN AMRO Art & Heritage, Amsterdam-Rotterdam Bank 1964-1991); shown as ABN AMRO from 1991
+  ['Banco do Brasil', 1808], // real: the bank dates itself from its charter of 12 Oct 1808 (encyclopedia.com/.../banco-do-brasil; scielo.br/j/rbh/a/JJgTM6Q3Fkv7dGB8dtTr7Vj); the first bank was wound up in 1829 and the present bank is a later refounding that keeps the 1808 date
+  ['Caixa Econômica Federal', 1861], // real: Decree 2.723 of 12 Jan 1861 (ri.caixa.gov.br/a-companhia/historia/)
+  ['Punjab National Bank', 1894], // real: registered 19 May 1894 (pnb.bank.in/origin-of-PNB.html)
+  ['Bank of Baroda', 1908], // real: founded 20 July 1908 (bankofbaroda.bank.in/about-us/history)
   ['National Commercial Bank', 1953], // real: created by Royal Decree 26 Dec 1953, 200listedsecurities.saudiexchange.sa/Resources/200ListedSecurities/financials/saudi_national_bank.html and alahli.com/en/pages/about-us/who-we-are; the surviving bank of the April 2021 merger with Samba, renamed Saudi National Bank (ciratings.com/cra/saudi-national-banks-ratings-affirmed/, spa.gov.sa/w1513630); shown as Saudi National Bank (SNB) from 2021 by employerDisplayName
   ['Saudi British Bank', 1978], // real: established 1978 taking over the Saudi operations of the British Bank of the Middle East, disclosures.ifc.org/project-detail/SPI/23211/saudi-british-bank and sab.com 2022 annual report; renamed Saudi Awwal Bank (SAB) in April 2023, sab.com/en/about-us/newsroom/news-year-2023/following-the-successful-merger-and-integration-of-sabb-and-alawwal-bank/
   ['Al Rajhi Bank', 1987], // real: formed and licensed as a bank June 1987, alrajhibank.com.sa/ir24/overview/this_is_alrajhi_bank.html (the 1957/1978 entities were exchange and trading houses); same source as islamicBankingBasis.js
@@ -421,6 +429,8 @@ export function employerDisplayName(name, year) {
   if ((name === 'National Commercial Bank') && year >= 2021) return 'Saudi National Bank (SNB)';
   /* Saudi British Bank (SABB) took the name Saudi Awwal Bank (SAB) in April 2023 (sab.com newsroom, April 2023). */
   if (name === 'Saudi British Bank' && year >= 2023) return 'Saudi Awwal Bank';
+  /* Algemene Bank Nederland (1964) and Amsterdam-Rotterdam Bank (1964) merged in 1991 into ABN AMRO (ABN AMRO Art & Heritage); from 1991 either reads ABN AMRO, so the three never show together. */
+  if ((name === 'Algemene Bank Nederland' || name === 'Amsterdam-Rotterdam Bank') && year >= 1991) return 'ABN AMRO';
   if (name === 'HSBC Egypt' && year < 1994) return 'Hongkong Egyptian Bank';
   if (name === 'HSBC Egypt' && year < 2001) return 'Egyptian British Bank';
   /* Islamic Bank of Britain opened in 2004 and was renamed Al Rayan Bank in December 2014 (alrayanbank.co.uk/values-and-heritage). */

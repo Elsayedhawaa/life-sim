@@ -21208,6 +21208,70 @@ export const EXTRA_MODERN_TRACKS = [
 ];
 export const EXTRA_REAL_COMPANIES = [
   {
+    "id": "co_cbd_uae",
+    "name": "Commercial Bank of Dubai",
+    "country": "uae",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1969
+  },
+  {
+    "id": "co_rakbank_uae",
+    "name": "RAKBANK",
+    "country": "uae",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1976
+  },
+  {
+    "id": "co_abn_nld",
+    "name": "Algemene Bank Nederland",
+    "country": "nld",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1964
+  },
+  {
+    "id": "co_amro_nld",
+    "name": "Amsterdam-Rotterdam Bank",
+    "country": "nld",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1964
+  },
+  {
+    "id": "co_bb_bra",
+    "name": "Banco do Brasil",
+    "country": "bra",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1808
+  },
+  {
+    "id": "co_caixa_bra",
+    "name": "Caixa Econômica Federal",
+    "country": "bra",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1861
+  },
+  {
+    "id": "co_pnb_ind",
+    "name": "Punjab National Bank",
+    "country": "ind",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1894
+  },
+  {
+    "id": "co_bob_ind",
+    "name": "Bank of Baroda",
+    "country": "ind",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1908
+  },
+  {
     "id": "co_ncb_sau",
     "name": "National Commercial Bank",
     "country": "sau",
