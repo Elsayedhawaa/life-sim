@@ -1,5 +1,6 @@
 import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
 import { refreshGoalsProgress } from '../systems/goalFacts.js';
+import { setPropertyValueLocal } from '../systems/propertyValue.js';
 export { refreshGoalsProgress };
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
 import { discretionaryLock } from './discretionary.js';
@@ -146,7 +147,7 @@ function migrateV245HouseRebase(S) {
       prop.nativeInstallmentRemaining = Math.round(prop.nativeInstallmentRemaining * ratio);
       prop.nativeMonthlyInstallment = Math.round((prop.nativeMonthlyInstallment || 0) * ratio);
     }
-    prop.valueLocal = Math.round(convertCurrency(prop.nativeValue || 0, c, S.country, S.year));
+    setPropertyValueLocal(S, prop);
   }
   if (touched > 0) {
     recordJournal(S, `Market correction: historical house prices now follow real property-price history, so ${touched} owned ${touched === 1 ? 'home was' : 'homes were'} re-valued to true ${S.year} levels (mortgage balances moved with them).`, 'money');
@@ -185,7 +186,7 @@ function migrateV245PpmRebase(S) {
         prop.nativeInstallmentRemaining = Math.round(prop.nativeInstallmentRemaining * ratio);
         prop.nativeMonthlyInstallment = Math.round((prop.nativeMonthlyInstallment || 0) * ratio);
       }
-      prop.valueLocal = Math.round(convertCurrency(rebased, c, S.country, S.year));
+      setPropertyValueLocal(S, prop);
       touched++;
     }
   }

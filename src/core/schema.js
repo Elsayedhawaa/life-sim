@@ -1,5 +1,6 @@
 import {playerDepositValue} from '../systems/playerTenancy.js';
 import { goalIsComplete } from '../systems/goalFacts.js';
+import { setPropertyValueLocal } from '../systems/propertyValue.js';
 import { ensureWorld } from '../systems/worldRoster.js';
 import{ownedCompanyNetValue}from'../systems/companyLiability.js';
 import { businessValuation } from '../data/businessValuation.js';
@@ -1623,6 +1624,24 @@ export function repairPersonRecords(S) {
 }
 export function ensureExtendedState(S) {
   if (!S) return S;
+  /* ONE OWNER FOR A HOME'S VALUE, applied on load: the field is written by propertyValue.js only, so a
+     save written by six different formulas opens with the one number. */
+  try {
+    const props = (S.housing && S.housing.properties) || [];
+    if (props.length) {
+      const before = computeNetWorthLocal(S);
+      for (const prop of props) setPropertyValueLocal(S, prop);
+      const after = computeNetWorthLocal(S);
+      /* A revaluation that moves his wealth has to say so, once, in his terms: a silent 21% jump is
+         worse than a stale number. The flag is a migration marker, not a latch on a fact — the fact
+         (the value) is recomputed every load; only the announcement is said once. */
+      const moved = Math.abs(after - before) > Math.max(1, Math.abs(before) * 0.01);
+      if (moved && !(S.migrations && S.migrations.propertyValueOwnerAnnounced)) {
+        recordJournal(S, `Property values now follow ${getCountry(S.country).name}'s house-price history. Your net worth is ${formatMoney(after, S.country)}, ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)}.`, 'money');
+        S.migrations = { ...(S.migrations || {}), propertyValueOwnerAnnounced: true };
+      }
+    }
+  } catch (_) {}
   /* v411 review: a partial or corrupted save can reach render with no legal block at all, and the
      tourist-visa init below then throws before the first paint. Seed an empty shell so migration
      can proceed; fields beyond the travel arrays stay absent and readers keep their own guards. */

@@ -399,7 +399,10 @@ export function tickLandlordMonth(S, prop) {
   if (!(Number(prop.valueBaseLocal) > 0)) prop.valueBaseLocal = Math.round((Number(prop.valueLocal) || 0) / (market.priceIndex || 1));
   const fromHouse = housePriceFactor(cid, prop.valueYear) || 1;
   const toHouse = housePriceFactor(cid, S.year) || 1;
-  prop.valueLocal = Math.round(Number(prop.valueBaseLocal) * (toHouse / fromHouse) * market.priceIndex);
+  /* The district index is a RENT signal, not a capital one: it no longer writes the
+     home's value. Capital follows the house-price history in propertyValue.js, the one
+     owner of that number. */
+  prop.marketIndexLocal = Math.round(Number(prop.valueBaseLocal) * (toHouse / fromHouse) * market.priceIndex);
 
   /* One owner for the market rent: the derived figure is written into the field the property screens read, so no screen
      prints a stored rent the lease does not charge. */
