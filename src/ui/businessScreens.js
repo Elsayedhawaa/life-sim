@@ -25,7 +25,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
 import { evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview } from '../systems/businessMonthly.js';
-import { renderSiteTabHtml } from './companyConstructionView.js';
+import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
 import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET, openingRampShare, OPENING_RAMP } from '../systems/companyDemandChain.js';
@@ -859,6 +859,7 @@ function teamHtml(S, biz, pl) {
       ${tile('Manager', mgrWage === null ? '—' : money(S, mgrWage, country))}
       ${tile('Skill', num(avgSkill))}
     </div>
+    ${isConstructionCompany(biz) && crewRosterHtml(S, biz) ? sectionHead('Crews') + crewRosterHtml(S, biz) : ''}
     ${sectionHead('On the payroll')}
     ${staff.length ? `${row('Wages to the roster', money(S, payWages, country))}
     ${row('Benefits on the wages', money(S, payBenefits, country))}
@@ -1016,7 +1017,7 @@ function productsHtml(S, biz, pl) {
      read "This business sells no listed items" while More -> Operating offered an Open item catalog button, so the two
      screens disagreed about whether there was a catalogue at all. */
   const staged = !!(biz.enterprise || biz.tech) && !biz.catalog;
-  return `${decisionsEndingHtml(S, biz)}<div class="bd-empty">${staged ? 'No item lines are open yet' : 'This business sells no listed items'}</div>
+  return `${decisionsEndingHtml(S, biz)}${isConstructionCompany(biz) ? '' : `<div class="bd-empty">${staged ? 'No item lines are open yet' : 'This business sells no listed items'}</div>`}
     ${staged ? `<div class="bd-note">${esc(catalogDoorWhy(biz))}</div>` : ''}
     ${roles.length ? sectionHead('Roles it needs') + roles.map(r => row(r, money(S, roleWageLocal(S, r, country, biz), country))).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-operating">Suppliers and stock</button>`;
@@ -1256,21 +1257,20 @@ function placesHtml(S, biz, pl) {
   const options = districts.map(d => `<option value="${esc(districtName(d))}"${districtName(d) === storedDistrict ? ' selected' : ''}>${esc(districtName(d))}</option>`).join('');
   const districtPlaceholder = storedDistrict || !districts.length ? '' : '<option value="" selected>Pick a district</option>';
   return `
-    <div class="bd-tiles">
+    <div class="bd-tiles${isConstructionCompany(biz) && !branches.length && place ? ' bd-tiles-3' : ''}">
       ${place ? tile('Where', esc(place)) : ''}
       ${tile('Rent a month', pf.held && !(Number(pl?.rent) > 0) ? `${money(S, pf.rentHeld, country)} from next month` : money(S, pl?.rent || biz.premises?.monthlyRentLocal || 0, country))}
       ${tile('City', esc(biz.city || S.city || '—'))}
-      ${tile('Branches', num(branches.length))}
+      ${isConstructionCompany(biz) && !branches.length ? '' : tile('Branches', num(branches.length))}
     </div>
 
     ${leaseCardHtml(S, biz, pl)}
     ${sectionHead('Floor')}
     ${areaM2 ? row('Floor area', `${num(areaM2)} m²`) : ''}
     ${frontM ? row('Frontage', `${frontM} m`) : ''}
-    ${sectionHead('Customers')}
     ${door
-      ? `${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(door.itemsMonth)} items a month`)}`
-      : `<div class="bd-note">No premises on record for this business.</div>`}
+      ? `${sectionHead('Customers')}${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(door.itemsMonth)} items a month`)}`
+      : (biz.premises ? '' : `${sectionHead('Customers')}<div class="bd-note">No premises on record for this business.</div>`)}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
     <div class="bd-picker">

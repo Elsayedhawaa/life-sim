@@ -792,6 +792,28 @@ function statementCard(S, biz) {
   </div>`;
 }
 
+/* THE CREWS, READ-ONLY, FOR THE TEAM TAB. A construction company's people are in crews of named engineers and workers on a
+   job, and the Team tab used to print only the length of the staff list ("People 16") over crews it never read. One row per
+   crew: its name, how many are in it now, and the job it is on. A post that has since emptied is not counted. */
+export function crewRosterHtml(S, biz) {
+  const c = biz && biz.construction;
+  const crews = (c && Array.isArray(c.crews)) ? c.crews : [];
+  if (!crews.length) return '';
+  const staff = biz.staff || [];
+  const here = id => staff.some(e => e && e.id === id);
+  const jobName = id => {
+    const job = (c.jobs || []).find(j => j.id === id);
+    if (job) return job.label;
+    const pr = projectsOf(S, biz).find(x => x.id === id);
+    return pr ? (pr.name || 'your own site') : null;
+  };
+  return crews.map(crew => {
+    const members = [crew.engineerId, ...(crew.workerIds || [])].filter(here).length;
+    const where = crew.projectId ? jobName(crew.projectId) : null;
+    return `<div class="bd-person"><span><strong>${esc(crew.name)}</strong><small>${members} ${members === 1 ? 'person' : 'people'} · ${where ? `on ${esc(where)}` : 'free'}</small></span><span></span></div>`;
+  }).join('');
+}
+
 export function renderSiteTabHtml(S, biz) {
   if (!biz) return '';
   ensureConstruction(S, biz);

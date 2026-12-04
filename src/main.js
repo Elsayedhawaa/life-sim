@@ -322,7 +322,7 @@ import {
   companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
   coverCompanyShortfall, cutWages, sellAllGear, sellGearLot, loanCoverShortfall, closeCompany,
-  listCompanyForSale, sellCompany, takeLastResortLoan, setStaffingBrief, SITE_ROLES
+  listCompanyForSale, sellCompany, takeLastResortLoan, setStaffingBrief, SITE_ROLES, isConstructionCompany
 } from './systems/companyConstruction.js';
 import { devQuoteText, districtFactsHtml, devDerivationHtml } from './ui/propertyDevView.js';
 import { developDistrictQuote, resumeSuspendedBuilds } from './systems/propertyDev.js';
@@ -2764,7 +2764,7 @@ if (typeof document !== 'undefined') {
     if(action==='biz-tab'){uiState.bizTab=btn.dataset.area;if(uiState.bizView==='home'||uiState.bizView==='branch')uiState.bizView='detail';renderApp();return;}
     if(action==='biz-company'){uiState.bizCompany=btn.dataset.biz;uiState.bizTab='overview';renderApp();return;}
     /* v533 — the four business screens: list → business → branch, and back. */
-    if(action==='biz-open'){uiState.bizCompany=btn.dataset.biz;uiState.bizView='home';uiState.bizTab='overview';renderApp();return;}
+    if(action==='biz-open'){uiState.bizCompany=btn.dataset.biz;uiState.bizView='home';/* A builder opens on its site, the first thing it owns; every other business opens on its overview. */const opened=(S.career?.businesses||[]).find(b=>b&&b.id===btn.dataset.biz);uiState.bizTab=(opened&&isConstructionCompany(opened))?'more-site':'overview';renderApp();return;}
     if(action==='biz-back'){uiState.bizView='list';uiState.bizPlan=null;renderApp();return;}
     if(action==='biz-plan'){uiState.bizPlan=btn.dataset.type;uiState.bizDesk='owned';uiState.bizView='plan';renderApp();return;}
     if(action==='biz-more'){uiState.bizView='detail';renderApp();return;}
