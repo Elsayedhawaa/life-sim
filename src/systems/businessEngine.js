@@ -2087,7 +2087,17 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (stockOrder && stockOrder.units > 0) pl.stockOrder = stockOrder;
   if (shelfDraw) pl.shelfDraw = shelfDraw;
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
-  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain; }
+  /* v620 - EVERY MONTH SAYS WHAT LIMITED IT, OR SAYS IT DOES NOT KNOW. Capacity comes from launchRotaCapacity, the same
+     function the ledger month's rota reads, so the two branches cannot drift; what the month sold was never written down,
+     so it is a named unknown rather than an absent field. */
+  const unknownChain = () => {
+    const roles = [...new Set(staffRolesForType(biz.typeId) || [])].filter((r) => r && r !== 'manager');
+    const cap = roles.length ? (launchRotaCapacity(S, biz.typeId, roles) || {}).unitsMonth : null;
+    const units = Number.isFinite(Number(cap)) && Number(cap) > 0 ? Math.round(Number(cap)) : null;
+    return { limit: 'not recorded', known: false, why: 'this month was priced before the shop kept an item record, so what it sold and which of the two limited it were not written down', unitsMonth: null, wantedUnits: null, serviceUnits: units, capacityBasis: units === null ? null : 'the rota this venture type needs, from the same capacity function the ledger month reads', frontage: false };
+  };
+  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain || unknownChain(); }
+  else { pl.chain = unknownChain(); }
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
   biz.lastPL = pl;
   /* ONE ROW PER MONTH. The month can be settled twice on the player path (a preview run, then the real one), and each

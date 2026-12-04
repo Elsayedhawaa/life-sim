@@ -1067,7 +1067,12 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
   const unitPrice = soldUnits > 0 ? (Number(biz.lastPL?.revenue) || 0) / soldUnits : 0;
   const headroomUnits = teamUnits > 0 ? Math.max(0, teamUnits - soldUnits) : null;
   const headroomRevenue = headroomUnits == null ? null : Math.round(headroomUnits * unitPrice);
-  const teamBound = headroomUnits != null && headroomUnits <= 0 && (chainLimit === 'service' || chainLimit === 'staff');
+  /* v620 - THE TEAM IS THE LIMIT WHEN THE SETTLE SAYS SO, not when the units left over happen to be zero. His roastery sold
+     18,240 items against a rota that could hand over 20,760 and still recorded limit 'service', with 2,520 items lost to the
+     queue: the slack is at the counter's quiet hours, and the binding hour is the peak. More people through the door become
+     more queue, not more sales, so the spend buys nothing and the screen says why. */
+  const teamBound = chainLimit === 'service' || chainLimit === 'staff';
+  const chainUnknown = !!chain && chain.known === false;
   const rows = OPS_MARKETING_CHANNELS.map(ch => {
     const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
     const n = Number(biz.opsMarketing.counts[ch.id] || 0);
@@ -1089,6 +1094,8 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
           ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The door is already full', biz.premises?.kind === 'home' ? 'A shop at home takes all the trade a house door can. Sign a lease on Places and the spend has somewhere to go.' : 'This shop converts every visitor its street brings. A bigger unit or a busier district is what lifts it.')}`
           : teamBound
           ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The team is the limit', `Last month the shop sold ${soldUnits.toLocaleString('en-US')} items and the rota could hand over ${teamUnits.toLocaleString('en-US')}. More customers cannot become more sales until someone is hired or a shift is added, so the spend would buy nothing.`)}`
+          : chainUnknown
+          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('Not recorded', `${chain.why}. There is no figure for what the team could hand over last month, so there is no honest number to promise you here.`)}`
           : afford
           ? `<button class="btn btn-sm" data-action="biz-ops-market" data-biz="${escHtml(biz.id)}" data-channel="${escHtml(ch.id)}">Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} revenue next month</button>`
           : `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} revenue next month</button> ${lockReason('Not enough cash', `Need ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)}`)}`}
