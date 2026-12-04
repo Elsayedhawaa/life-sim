@@ -937,16 +937,12 @@ export function tickManagerMonth(S, biz) {
      which the coordinator applies in the P&L — this tick deliberately
      does NOT apply it again, or morale would move twice a month. */
   /* A new ask, sometimes — the kind depends on the policy brief. */
-  let ask = null;
-  if ((biz.managerAsks || []).length < 2 && rand(S) < 0.35) {
-    ask = generateManagerAsk(S, biz);
-  }
-  /* Skimming: only a low-loyalty manager, and only sometimes. */
-  let skimmed = 0;
-  if (mgr.loyalty < 35 && rand(S) < (35 - mgr.loyalty) * 0.02) {
-    skimmed = doSkim(S, biz, Math.max(100, Math.round((Number(biz.monthlyRev) || 0) * (0.03 + rand(S) * 0.05))));
-    notes.push(`skimmed ${formatMoney(skimmed, biz.figuresCurrency || biz.country || S.country)}, see the clues on the business card`);
-  }
+  /* CUT: the manager's requests and the skim are gone. The rolls stay exactly where they were, so the month's other
+     random draws (revenue variance, loyalty drift) do not shift under a manager who was asked or skimmed. */
+  const ask = null;
+  if ((biz.managerAsks || []).length < 2) rand(S);
+  const skimmed = 0;
+  if (mgr.loyalty < 35) { rand(S); rand(S); }
   /* Quitting: loyalty at the floor, or a better offer elsewhere. */
   if (mgr.loyalty <= MANAGER_QUIT_LOYALTY) {
     const q = managerQuits(S, biz, 'low loyalty');
@@ -985,12 +981,9 @@ export function renderManagerSectionHtml(S, biz) {
   const clues = biz.embezzlement?.clues || [];
   const caught = biz.embezzlement?.caught;
   const head = `<h4>Manager</h4>`;
-  const sueRow = caught && !caught.sued
-    ? (() => { const q = sueManagerCost(S, biz); return q.ok ? `
-      <div style="margin-top:8px;"><strong>${esc(caught.name)} was caught stealing ${formatMoney(caught.stolenTotal, countryId)}, ${formatMoney(caught.recovered, countryId)} recovered.</strong>
-      <div class="muted" style="font-size:12px;">${esc(q.text)}</div>
-      <button class="btn btn-sm" data-action="biz-sue-manager" data-biz="${esc(biz.id)}">Take them to court (${formatMoney(q.cost, countryId)})</button></div>` : ''; })()
-    : caught ? `<div class="muted" style="font-size:12px;margin-top:8px;">Court case against ${esc(caught.name)}: ${esc(caught.sued)}.</div>` : '';
+  /* CUT: the court case, the manager's requests and the skimming clues were three scenes around one wage. The
+     manager, his policy, his wage and firing him are what the player decides on, and they stay. */
+  const sueRow = '';
 
   if (!mgr) {
     const shortlist = managerShortlist(S, biz);
@@ -1039,20 +1032,8 @@ export function renderManagerSectionHtml(S, biz) {
   const inv = investigationCost(S, biz);
   const policyBtns = MANAGER_POLICIES.map(p => `
     <button class="btn btn-sm ${mgr.policy === p ? 'btn-navy' : ''}" data-action="biz-manager-policy" data-biz="${esc(biz.id)}" data-policy="${p}">${mgr.policy === p ? '✓ ' : ''}${p[0].toUpperCase() + p.slice(1)}</button>`).join(' ');
-  const askRows = asks.length === 0
-    ? `<div class="muted">No requests waiting.</div>`
-    : asks.map(a => `
-      <div style="padding:6px 0;border-bottom:1px solid var(--hatch-widget-border, #ddd);">
-        <div>${esc(a.text)}${a.cost > 0 ? `, costs ${formatMoney(a.cost, countryId)}` : ', no cash cost'}</div>
-        <button class="btn btn-sm" data-action="biz-manager-ask" data-biz="${esc(biz.id)}" data-ask="${esc(a.id)}" data-accept="yes">Accept</button>
-        <button class="btn btn-sm" data-action="biz-manager-ask" data-biz="${esc(biz.id)}" data-ask="${esc(a.id)}" data-accept="no">Decline</button>
-      </div>`).join('');
-  const clueRows = clues.length === 0 ? '' : `
-    <div style="margin-top:8px;"><strong>Something is wrong with the books:</strong>
-      ${clues.map(c => `<div class="muted" style="font-size:12px;">• ${esc(c)}</div>`).join('')}
-      <div class="muted" style="font-size:12px;margin-top:4px;">${esc(inv.text)}</div>
-      <button class="btn btn-sm" data-action="biz-investigate" data-biz="${esc(biz.id)}">Investigate (${formatMoney(inv.cost, countryId)})</button>
-    </div>`;
+  const askRows = '';
+  const clueRows = '';
   const row = rosterManagerRow(biz);
   const whoLine = row
     ? `<strong>${esc(row.name)}</strong> <span class="muted">Skill ${Math.round(Number(row.skill) || 0)} · wage ${formatMoney(Math.round(Number(row.wageLocal) || 0), countryId)}/mo${Number(row.hoursPerWeek) ? ` · ${Math.round(Number(row.hoursPerWeek))} h a week` : ''}</span>`
@@ -1072,6 +1053,5 @@ export function renderManagerSectionHtml(S, biz) {
       <button class="btn btn-sm" data-action="biz-fire-manager" data-biz="${esc(biz.id)}">Fire manager</button>
       <span class="muted" style="font-size:12px;">Severance under ${esc(getCountry(countryId).name || countryId)} law, from your own cash; the team is shaken (morale −8).</span>
     </div>
-    <div style="margin-top:8px;"><strong>Requests</strong>${askRows}</div>
-    ${clueRows}${sueRow}</div>`;
+    </div>`;
 }

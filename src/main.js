@@ -1334,20 +1334,8 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'biz-manager-ask') {
-      handleActionResult(answerManagerAsk(S, findBusiness(S, btn.dataset.biz), btn.dataset.ask, btn.dataset.accept === 'yes'));
-      return;
-    }
 
-    if (action === 'biz-investigate') {
-      handleActionResult(investigateEmbezzlement(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
-    if (action === 'biz-sue-manager') {
-      handleActionResult(sueManager(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
     if (action === 'biz-take-over') {
       handleActionResult(takeOverBusiness(S, findBusiness(S, btn.dataset.biz)));
