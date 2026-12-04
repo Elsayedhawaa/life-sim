@@ -371,7 +371,9 @@ export function countryLevelNarrative(text,S){
   /* ONE OWNER FOR A BUSINESS NAME. A shop called "Second shop Edinburgh" is a name, not a place: its tokens are set aside before the
      city rewrite and put back after, so a card's title and its body print the same name. */
   const kept=[];
+  /* v223 - a property's name is a name too: "Custom-Built Villa (Katameya / Eastern Cairo)" read "Eastern Egypt" in the journal and "Eastern Cairo" on Real Estate. */
   { const names=new Set(); for(const b of S?.career?.businesses||[]){ const n=typeof b?.name==='string'?b.name.trim():''; if(n.length>2)names.add(n); }
+    for(const pr of S?.housing?.properties||[]){ const n=typeof pr?.name==='string'?pr.name.trim():''; if(n.length>2)names.add(n); }
     for(const n of [...names].sort((x,y)=>y.length-x.length)){ if(!out.includes(n))continue; const tok='\uE000'+kept.length+'\uE001'; kept.push(n); out=out.split(n).join(tok); } }
   const entries=Object.values(COUNTRIES).flatMap(c=>(c.cities||[]).map(city=>[city,c.name]));
   /* v2.24 proper fix: a city token that is the first name of anyone the
