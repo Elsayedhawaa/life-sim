@@ -935,7 +935,8 @@ function renderChapterShelfHtml(S, chapter) {
           /* Without any begin line the record cannot say how the pages
              split across past chapters, so only the current chapter prints
              a count; a spine never claims a zero the record cannot prove. */
-          const showCount = anyBegin ? state !== 'future' : state === 'current';
+          /* v223 S15 - a chapter this life passed without living (no spouse or children, so no Family Years) holds no pages; "0 pages" under it is a statement about nothing. Past chapters print a count only when they have pages. */
+          const showCount = anyBegin ? (state === 'current' || (state === 'past' && pages > 0)) : state === 'current';
           return `<div class="shelf-spine spine-${state} spine-h${i % 4}">
             <span class="spine-name">${esc(c.name)}</span>
             ${showCount ? `<span class="spine-pages">${pages} page${pages === 1 ? '' : 's'}</span>` : ''}
