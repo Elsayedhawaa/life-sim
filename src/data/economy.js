@@ -658,8 +658,13 @@ const STATUTORY_RETIREMENT_AGE = {
   nld: 67, fra: 64, jpn: 60, ita: [65, 64], sgp: 65, bra: [65, 62], ind: 58,
   che: [63, 62], swe: 63, tur: [60, 58],
 };
-export function statutoryRetirementAge(countryId, gender = 'm') {
+/* year is optional so an older caller keeps the figure it had; pass the life's year where the
+   age steps by law. EGY: Social Insurance and Pensions Law 148 of 2019, art 1(10) sets the old-age
+   pension age at 60 for employees and 65 for business owners and irregular workers, and art 41
+   unifies it at 65 from 1 July 2040 by decree (npiegypt.com, read 4 Dec 2026). */
+export function statutoryRetirementAge(countryId, gender = 'm', year = 2026) {
   const row = STATUTORY_RETIREMENT_AGE[countryId];
+  if (countryId === 'egy' && Number(year) >= 2040) return 65;
   if (row == null) return 60; // unlisted countries: GAME DEFAULT, not a law
   return Array.isArray(row) ? row[gender === 'f' ? 1 : 0] : row;
 }

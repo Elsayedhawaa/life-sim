@@ -3568,7 +3568,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
     ${renderSecondLossNoteHtml(S)}
     ${currentJobHtml}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Ground duty</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
-    ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { /* v721 THE PENSION LINE PRINTS THE PENSION HE IS PAID. It read retirementIncomePreview,
+    ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender, S.year)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { /* v721 THE PENSION LINE PRINTS THE PENSION HE IS PAID. It read retirementIncomePreview,
         which projects from work history and printed 3,600 for a man whose recorded pension is 4,200. The
         recorded monthlyPension is the total; the state part is named in words when it is less than that. */
         const total = Number(S.career.monthlyPension) || 0;
@@ -3580,7 +3580,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Who is hiring in ${esc(cObj.name)}`}</h3>
         <span class="muted">${jailed ? 'Closed to you' : (showAll ? `${allJobs.length} roles` : `${openJobs.length} you can apply for today`)}</span>
       </div>
-      ${S.career.retired && !jailed ? `<p class="muted">Taking a post ends your pension.</p>` : ''}
+      ${S.career.retired && !jailed ? `<p class="muted">You are retired: this board takes nobody back full-time. Work after retirement is possible and earns no further pension rights; the pension itself is paid.</p>` : ''}
       ${(() => {
         /* THE APPLICATION LINE SAYS WHAT HAPPENED AFTER IT. Hired is the outcome of the application, not the state of the
            man: read alone it contradicted a header that said he was between jobs. It carries its date and whether he is

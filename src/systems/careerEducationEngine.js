@@ -2502,8 +2502,18 @@ export function jobEligibility(S, job) {
      button all follow one answer instead of three. (Deploy 17.) */
   const gate = job.ageMax ? { ageMax: job.ageMax, why: job.ageReason } : ageGateFor(job.track, job.level, job.title);
   const age = Number(S.player.age) || 0;
-  const ageMet = age <= gate.ageMax;
-  const ageRow = { label: 'Age', met: ageMet, reason: ageMet ? `You are ${age}.` : gate.why };
+  /* v721 THE BOARD STOPS AT RETIREMENT. A flat ceiling of 70 offered a 70-year-old nine full-time
+     posts. New full-time posts now end at the country's own retirement age for the life's year, and
+     a man already retired is offered none: work after retirement is possible and earns no further
+     pension rights (Egypt: Law 148/2019 art 1(10) and art 41; Labour Law 14/2025 arts 171-172). */
+  const retireAge = statutoryRetirementAge(S.country, S.player.gender, S.year);
+  const pastRetirement = age > Math.min(gate.ageMax, retireAge);
+  const alreadyRetired = !!S.career?.retired;
+  const ageMet = !pastRetirement && !alreadyRetired;
+  const ageWhy = alreadyRetired
+    ? 'You are retired. This board takes nobody back full-time; work after retirement earns no further pension rights.'
+    : (age > retireAge ? `This board stops taking new full-time applications at ${retireAge}, the retirement age in ${getCountry(S.country).name}.` : gate.why);
+  const ageRow = { label: 'Age', met: ageMet, reason: ageMet ? `You are ${age}.` : ageWhy };
   /* When age is what closes the card it leads the list: a degree can be earned
      later, a birth year cannot, so the card's one "Not yet" line says age first. */
   if (ageMet) rows.push(ageRow); else rows.unshift(ageRow);
@@ -3075,7 +3085,7 @@ export function resignCurrentJob(S) {
 
 export function retireFromCareer(S) {
   if(S.career.retired)return {ok:false,msg:'You are already retired.'};
-  const retireAge = statutoryRetirementAge(S.country, S.player.gender);
+  const retireAge = statutoryRetirementAge(S.country, S.player.gender, S.year);
   if (S.player.age < retireAge) return { ok: false, msg: `Standard retirement starts from age ${retireAge} in ${getCountry(S.country).name}.` };
   /* v2.8 — projectedPension is the one formula: the Benefits card shows
      this same number before you retire. */
