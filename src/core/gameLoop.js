@@ -220,9 +220,12 @@ export function loadGameFromStorage() {
   /* v530: readSave keeps the stored text and says why when a life cannot be opened, instead of returning null silently */
   return readSave(localStorage, parsed => {
     {
-      ensureExtendedState(parsed);
-      /* v627 - A COUNTRY CODE THE GAME CANNOT PRICE IS REPAIRED HERE, BEFORE ANY SETTLEMENT SEES IT. */
+      /* v627 - A COUNTRY CODE THE GAME CANNOT PRICE IS REPAIRED HERE, BEFORE ANY SETTLEMENT SEES IT - AND BEFORE
+         ensureExtendedState, which seeds the world from the player's country. With the guard after it, one bad top-level
+         code had already been copied into the school and the bank by the seeding, so the walk found three fields holding
+         it and honestly reported three repairs. Checked first, the seeding never sees a code that cannot be priced. */
       const countriesRepaired = guardStoredCountries(parsed);
+      ensureExtendedState(parsed);
       /* v561 - A REPAIRED SAVE IS WRITTEN BACK. Loading repairs a business in memory: a home or a store becomes a real
          unit with a rent, a branch whose parent is gone goes back to the business it belongs to, and the stored manager
          record takes the roster row's name and wage. Without writing it back, the file on the device kept the home

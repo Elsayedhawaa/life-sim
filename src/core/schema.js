@@ -831,20 +831,29 @@ export function guardStoredCountries(S) {
       const here = Array.isArray(node) ? `${path}[${k}]` : (path ? `${path}.${k}` : k);
       if (typeof v === 'string' && !Array.isArray(node) && COUNTRY_FIELD_KEYS.has(k) && v.trim() && !canPriceCountry(v)) {
         node[k] = fallback;
-        repairs.push({ path: here, from: v, to: fallback });
+        /* ONE REPAIR IS ONE FIELD. The count and the sentence are built from the field paths the walk actually
+           changed, so a save that held one bad code is reported as one repair and a save that held three is reported
+           as three, and neither can drift from what the object now says. */
+        if (!repairs.some(r => r.path === here)) repairs.push({ path: here, from: v, to: fallback });
       } else if (v && typeof v === 'object') walk(v, here, depth + 1);
     }
   };
   walk(S, '', 0);
   if (!repairs.length) return 0;
-  S.countryRepairs = (S.countryRepairs || []).concat(repairs.map(r => ({ year: S.year, from: r.from, to: r.to })));
+  /* ONE LOAD, ONE ENTRY PER PATH. The load path can reach the guard more than once for the same save, so the record
+     is keyed on the path and the value it held: a repair already recorded is not recorded again, and the journal
+     line is written once for the repairs that are new. */
+  const prior = S.countryRepairs || [];
+  const fresh = repairs.filter(r => !prior.some(p => p && p.path === r.path && p.from === r.from));
+  if (!fresh.length) return 0;
+  S.countryRepairs = prior.concat(fresh.map(r => ({ year: S.year, path: r.path, from: r.from, to: r.to })));
   if (!Array.isArray(S.journal)) S.journal = [];
-  /* The player reads plain words; the dead codes stay in S.countryRepairs for a bug report. */
-  const where = [...new Set(repairs.map(r => countryFieldWords(r.path)))].join(' and ');
+  /* The sentence names what the repair actually wrote, never a constant, and never the place: the place is in the
+     repair record, and a journal line that named it read "set to Egypt in your own country" - it said it twice. */
   const written = getCountry(fallback).name;
   recordJournal(S, `A country in your record could not be priced, so it has been set to ${written}. `
     + `Everything priced there now uses that country's money.`, 'money');
-  return repairs.length;
+  return fresh.length;
 }
 
 export function recordJournal(S, text, category = 'life', meta = {}) {
