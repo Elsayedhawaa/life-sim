@@ -353,8 +353,21 @@ export function citySaleMedian(districtName, country = 'egy', era = 2026) {
   return { perSqm: medianOf(rows.map(r => Number(r.price))), listings: rows.length, date: latestDate(rows), city, cityName };
 }
 
+/* v661 - A CITY NAME IS NOT A DISTRICT. 'Alexandria' matched every row whose place names the city, and pairableLandRow then
+   took the one with the most listings, which is Borg El Arab, the cheapest fringe of the city: the city itself was priced at
+   2,400 per plot m2 while every Alexandria district without a row of its own was priced on the city median, 19,718. A name
+   that IS a market city and that spans more than one district is a city-level request, so it reads the city median through
+   the same fallback an unsourced district uses, and the card carries cityFallback and the city's name. A name that is a
+   city and matches a single district's rows (New Cairo) keeps that district's own row, because that is the district. */
+function isCityWideRequest(districtName, country, era) {
+  const city = cityForDistrict(districtName, country, era);
+  if (!city || norm(city) !== norm(districtName)) return false;
+  const districts = new Set(landRowsFor(districtName).map(r => norm(r.district || r.place)));
+  return districts.size > 1;
+}
+
 export function landFor(districtName, country = 'egy', era = 2026) {
-  const row = pairableLandRow(districtName);
+  const row = isCityWideRequest(districtName, country, era) ? null : pairableLandRow(districtName);
   if (!row) {
     const fb = cityLandMedian(districtName, country, era);
     if (!fb) return null;
