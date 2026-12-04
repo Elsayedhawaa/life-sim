@@ -158,7 +158,7 @@ import {
   CIVIL_LAWSUITS,
   V1_CRIMES
 } from '../data/megaCareerEduMedical.js';
-import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal } from '../systems/soulEngine.js';
+import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal, relationLabelText } from '../systems/soulEngine.js';
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
@@ -1809,7 +1809,7 @@ export function renderPortraitWallHtml(S, livingPeople) {
           <span class="pw-mat">${renderPortraitSvg(p, 72)}</span>
           <figcaption>
             <span class="pw-name">${esc(p.fullName)}</span>
-            <span class="pw-rel">${esc(p.relationLabel)}</span>
+            <span class="pw-rel">${esc(relationLabelText(S, p))}</span>
             <span class="pw-bond">Bond: ${esc(portraitWallBondLabel(c))}${touch ? ` · ${esc(touch)}` : ''}</span>
           </figcaption>
         </figure>`;
@@ -2417,7 +2417,7 @@ function renderNpcCardHtml(S, p) {
         <div class="npc-info">
           <div class="npc-title-row">
             <span class="npc-name">${esc(p.fullName)} · Age ${p.age}</span>
-            <span class="npc-role-badge">${esc(p.relationLabel)} · ${esc(pCountry.name)}</span>
+            <span class="npc-role-badge">${esc(relationLabelText(S, p))} · ${esc(pCountry.name)}</span>
           </div>
           <div class="muted" style="font-size:0.8rem">
             ${esc(p.career.title)}${p.role === 'sibling' ? esc(siblingEmployerLine(S, p.id)) : ''}${p.career.monthlyIncomeLocal > 0 ? ` (${esc(formatMoney(p.career.monthlyIncomeLocal, p.residenceCountry, true))}/mo${p.career.title === 'Retired' ? ' pension' : ''})` : ''}${(Number(p.career.holdingsIncomeLocal) || 0) >= (Number(p.career.monthlyIncomeLocal) || 0) * 0.1 && p.career.holdingsIncomeLocal > 0 ? `, plus ${esc(formatMoney(p.career.holdingsIncomeLocal, p.residenceCountry, true))}/mo from the family's company and savings` : ''} · Traits: <strong>${esc(p.traitTags.join(', '))}</strong>

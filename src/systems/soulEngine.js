@@ -269,6 +269,23 @@ export function spawnUniversityPeer(S, uniName, majorLabel) {
   return peer;
 }
 
+/* v223 - A LABEL THAT NAMES AN EMPLOYER MUST NOT CLAIM HE STILL WORKS THERE. These labels are written once, when the person
+   is created ("Colleague at X", "Senior colleague at X", "Manager at X"), and they are the relationship's record: the employer
+   and the role stay in it, so whatever the relationship drives in the engine reads exactly what it read before. Only the
+   display text is derived, from whether he holds that job now, so an old save and a new one come out the same way and a person
+   met after he leaves never reads as a current colleague. */
+export function relationLabelText(S, person) {
+  const raw = String((person && person.relationLabel) || '').trim();
+  const m = /^(Senior colleague|Colleague|Manager)\s+at\s+(.+)$/i.exec(raw);
+  if (!m) return raw;
+  const employer = m[2].trim();
+  const job = S && S.career && S.career.employed !== false ? (S.career.job || null) : null;
+  if (job && String(job.employer || '').trim().toLowerCase() === employer.toLowerCase()) return raw;
+  const kind = m[1].toLowerCase();
+  const former = kind === 'senior colleague' ? 'Former senior colleague' : kind === 'manager' ? 'Former manager' : 'Former colleague';
+  return `${former}, ${employer}`;
+}
+
 export function spawnWorkplaceCast(S, employerName, track, monthlyGross) {
   const used = Object.values(S.people).map(p => p.firstName);
   const boss = createPerson(S, {
