@@ -906,6 +906,16 @@ export function migrateBusinesses(S) {
   return S;
 }
 
+/* WHAT THE MOVE SAYS. One line, three facts: where the business traded, where it trades now, and the rent it pays
+   there. The same sentence goes on the scene and in the journal, so a player who reloads before answering still has it. */
+function moveText(biz, oldLabel, oldRent, unit, rent, book) {
+  const old = Number(oldRent) > 0
+    ? `a ${String(oldLabel || 'unit').toLowerCase()} at ${formatMoney(Number(oldRent), book)} a month`
+    : String(oldLabel || 'home').toLowerCase();
+  const now = `${String(unit?.label || 'unit').toLowerCase()}${unit?.district ? ` in ${unit.district}` : ''}`;
+  return `${biz.name} used to trade from ${old}. It now trades from a ${now}. Rent is ${formatMoney(Number(rent) || 0, book)} a month.`;
+}
+
 export function tradeOutOfStore(S, biz) {
   if (!S || !biz || biz.dead) return null;
   const p = biz.premises;
@@ -922,15 +932,18 @@ export function tradeOutOfStore(S, biz) {
   if (!unit) return null;
   const rent = Number(unit.monthlyRentLocal) || 0;
   const wasLabel = String(p.label || 'storage unit').toLowerCase();
+  const wasRentStore = Number(p.monthlyRentLocal) || 0;
   biz.premises = { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
-    monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: (Number(S.year) || 0) * 12 + (Number(S.month) || 0) };
+    monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: (Number(S.year) || 0) * 12 + (Number(S.month) || 0),
+    movedFrom: { label: wasLabel, rent: wasRentStore } };
   ensurePremisesSize(biz);
   biz.maxLevel = businessLevelCap(biz);
+  const storeText = moveText(biz, wasLabel, wasRentStore, unit, rent, book);
   queueScene(S, {
     key: `biz_store_moved_${biz.id}`,
     category: 'business',
     title: `${biz.name} moved`,
-    text: `${biz.name} traded from a ${wasLabel}, a store with no shopfront. It now trades from a ${String(unit.label || 'unit').toLowerCase()}${unit.district ? ` in ${unit.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`,
+    text: storeText,
     choices: [{ label: 'Right', effect: () => {} }]
   });
   return unit;
@@ -948,11 +961,15 @@ export function moveOutOfRetiredFamily(S, biz) {
   const unit = houseBusiness(S, biz);
   if (!unit) return null;
   const book = biz.figuresCurrency || biz.country || S.country;
+  const rent = Number(biz.premises?.monthlyRentLocal) || 0;
+  biz.premises.movedFrom = { label: wasLabel, rent: wasRent };
+  const text = moveText(biz, wasLabel, wasRent, unit, rent, book);
+  recordJournal(S, text, 'money');
   queueScene(S, {
     key: `biz_family_moved_${biz.id}`,
     category: 'business',
     title: `${biz.name} moved`,
-    text: `${biz.name} was in a ${wasLabel} at ${formatMoney(wasRent, book)} a month, which is not a place this trade trades from. It now trades from a ${String(unit.label || 'unit').toLowerCase()}${unit.district ? ` in ${unit.district}` : ''}. Rent is ${formatMoney(Number(unit.monthlyRentLocal) || 0, book)} a month.`,
+    text,
     choices: [{ label: 'Right', effect: () => {} }]
   });
   return unit;
@@ -974,18 +991,40 @@ export function houseFromHome(S, biz) {
   } catch (e) { unit = null; }
   if (!unit) return null;
   const rent = Number(unit.monthlyRentLocal) || 0;
+  const wasLabel = String(p?.label || 'home').toLowerCase();
+  const wasRent = Number(p?.monthlyRentLocal) || 0;
   biz.premises = { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
-    monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: (Number(S.year) || 0) * 12 + (Number(S.month) || 0) };
+    monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: (Number(S.year) || 0) * 12 + (Number(S.month) || 0),
+    movedFrom: { label: wasLabel, rent: wasRent } };
   ensurePremisesSize(biz);
   biz.maxLevel = businessLevelCap(biz);
+  const text = moveText(biz, wasLabel, wasRent, unit, rent, book);
+  recordJournal(S, text, 'money');
   queueScene(S, {
     key: `biz_moved_${biz.id}`,
     category: 'business',
     title: `${biz.name} moved`,
-    text: `${biz.name} trades from a ${String(unit.label || 'unit').toLowerCase()}${unit.district ? ` in ${unit.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`,
+    text,
     choices: [{ label: 'Right', effect: () => {} }]
   });
   return unit;
+}
+
+/* A MOVE THAT IS STILL WAITING FOR AN ANSWER AFTER A RELOAD STILL SAYS EVERYTHING. The scene is rebuilt from the
+   premises record the move wrote: where it traded, where it trades now, and the rent. */
+export function restoreBusinessMoveScene(S, saved) {
+  const m = /^biz_(family_|store_)?moved_(.+)$/.exec(String(saved?.key || ''));
+  if (!m) return null;
+  const biz = (S?.career?.businesses || []).find(b => b && b.id === m[2]);
+  const p = biz?.premises;
+  if (!p) return null;
+  const book = biz.figuresCurrency || biz.country || S.country;
+  const rent = Number(p.monthlyRentLocal) || 0;
+  const unit = { label: p.label, district: p.district };
+  const text = p.movedFrom
+    ? moveText(biz, p.movedFrom.label, p.movedFrom.rent, unit, rent, book)
+    : `${biz.name} trades from a ${String(p.label || 'unit').toLowerCase()}${p.district ? ` in ${p.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`;
+  return { ...saved, title: `${biz.name} moved`, text, choices: saved.choices?.length ? saved.choices : [{ label: 'Right', effect: () => {} }] };
 }
 
 export function syncBusinessMirror(S) {
