@@ -1203,7 +1203,6 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card card-elevated glance-card">
       <div class="glance-grid${dashboardDecisions.length ? '' : ' glance-solo'}">
         <div class="glance-left">
-          <div class="glance-kicker">${esc(cObj.name)} · ${S.year} · ${esc(chapter.name)}</div>
           <div class="glance-beat">${nextBeat ? `Next: ${esc(countryLevelNarrative(nextBeat.text, S))}` : 'Every beat of this chapter is behind you.'}</div>
         </div>
         ${dashboardDecisions.length === 0 ? '' : `<div class="glance-right">
@@ -1231,7 +1230,6 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('life', 18)} Where you stand</h2>
-        <span class="muted mono">Age ${S.player.age}</span>
       </div>
       <div style="margin-top:8px">
         ${chapter.beats.map(b => `
@@ -1276,7 +1274,6 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card card-elevated life-story">
       <div class="section-head">
         <h2>${icon('life', 18)} This ${S.pacing === 'monthly' ? 'month' : 'year'} in your life</h2>
-        <span class="muted mono">${esc(cObj.name)} · ${S.year}</span>
       </div>
       ${lines.map(l => `
         <div class="story-line">${esc(l.text)} <button type="button" class="story-why" data-action="switch-tab" data-tab="${esc(l.tab)}">Why &rsaquo;</button></div>
