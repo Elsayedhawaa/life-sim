@@ -30,7 +30,7 @@ const out = resolveActiveSceneChoice(saved, 0);
 assert.equal(out.ok, true, 'the restored card answers');
 assert.equal(saved.activeScene, null, 'and closes');
 assert.ok(!(saved.journal || []).some(j => /older save|no longer matched your current life/i.test(String(j.text || ''))), 'without telling the player their life moved on');
-assert.ok((saved.journal || []).some(j => /Waterfall moved[^]*Right/.test(String(j.text || ''))), 'and the choice the player made is journalled against the card, not a fault message');
+assert.ok((saved.journal || []).some(j => /Waterfall moved[^]*acknowledged/.test(String(j.text || ''))), 'and the choice the player made is journalled against the card, not a fault message');
 /* THE NET STAYS: a choice whose effect really was lost still closes, and says so as an older save. */
 {
   const T = createNewLifeState({ country: 'usa', seed: 8 }); ensureExtendedState(T);
