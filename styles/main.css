@@ -3954,3 +3954,15 @@ div.bd-alert{cursor:default}
 .hud-tool-link:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 
 .wed-venue:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* v223 item 5c - ON A PHONE THE SECTION NAV'S SECOND ROW SAT UNDER THE FIXED BAR AT REST.
+   At a true 390 CSS viewport the tile grid ran to y 797 while the bottom dock starts at 777
+   on an 844-tall screen, so Real Estate, Finance, Lifestyle and Passport loaded with their
+   labels behind the bar. The phone hero (below, @media max-width 640) is 130 px of art plus
+   54 px of top padding; shaving those lifts the second tile row clear without dropping a word
+   or changing the type. Measured at 390x844: row bottom 745.7, dock top 777, 31 px clear. */
+@media (max-width: 640px) {
+  .sb-hero-art { height: 96px; }
+  .sb-hero-text { padding: 40px 16px 12px; }
+  .sb-hero { margin-bottom: 10px; }
+}
