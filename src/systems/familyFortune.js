@@ -1323,8 +1323,13 @@ export function syncParentAssets(S) {
     }
     if (mism(p.assets.car)) continue;
     const curC = assetIn(p.assets.car, R, S.year), baseC = pool() + (est ? 0 : curC);
-    const cars = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > curC * 2 && x.price > 0 && x.price <= baseC * 0.03 && room(x.price, curC)).sort((x, y) => y.price - x.price);
-    const wider = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > 0 && x.price <= baseC);
+    /* A car is replaced by a different car, and not before it has been driven a while. Prices in a high-inflation currency
+       (the lira) double every few years, so "the new one costs over twice what the recorded one did" was true each time and
+       the same Porsche 911 replaced itself nine to eleven times in one life. */
+    const owned = p.assets.car;
+    if (owned && owned.year && S.year - owned.year < 5) continue;
+    const cars = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).filter(c => !owned || c.id !== owned.id).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > curC * 2 && x.price > 0 && x.price <= baseC * 0.03 && room(x.price, curC)).sort((x, y) => y.price - x.price);
+    const wider = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).filter(c => !owned || c.id !== owned.id).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > 0 && x.price <= baseC);
     const t = cars.length ? pickCar(S, cars, p, wider) : null;
     if (t) { if (!est) p.career.savingsLocal = baseC - t.price; const had = !!p.assets.car; p.assets.car = { id: t.c.id, name: t.c.name, price: t.price, country: R, year: S.year, estate: est };
       n++; if (seeded) recordJournal(S, `${word} ${had ? 'replaced his car with' : 'bought'} a ${t.c.name} (${formatMoney(t.price, R)}${est ? ', from the family estate' : ''}).`.replace('his car', p.role === 'mother' ? 'her car' : 'his car'), 'family'); }

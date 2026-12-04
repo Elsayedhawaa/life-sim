@@ -21,7 +21,7 @@ const par = S => [S.relations.fatherId, S.relations.motherId].map(i => S.people[
   assert.notEqual(homes[0].assets.home.price, h0); assert.equal(cars[0].assets.car.price, Math.round(c0 * 0.9)); assert.ok(f.otherLocal <= o0 - Math.round((c0 - cars[0].assets.car.price) * 0.99) + 1);
   assert.equal(F.revalueParentAssets(S), 0, 'revalued once a year');
   /* upgrade is journalled, nothing created */
-  const car = cars[0].assets.car; car.price = 1000; const o1 = f.otherLocal, n1 = f.netWorthLocal; assert.ok(F.syncParentAssets(S) >= 1);
+  const car = cars[0].assets.car; car.price = 1000; car.year = S.year - 6; /* v529: a car is kept 5 years before it is replaced; this one is made worthless AND old */ const o1 = f.otherLocal, n1 = f.netWorthLocal; assert.ok(F.syncParentAssets(S) >= 1);
   assert.equal(f.otherLocal, o1); assert.equal(f.netWorthLocal, n1); assert.ok(cars[0].assets.car.price > 1000); assert.match(JSON.stringify(S.journal.slice(0, 3)), /replaced (his|her) car/);
   /* death: the car goes back into the estate (already inside otherLocal), the home passes to the survivor */
   const keeper = homes[0], o2 = f.otherLocal; const surv = par(S).find(p => p !== keeper); handleNpcDeath(S, keeper);

@@ -19,7 +19,8 @@ import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoo
    Anything else that repeats more than three times in a life is a fault in the
    writing or in the mechanic. Do not add a pattern here to make a number go
    down: find where the line is written first. */
-const LEDGER = /^(Annual pay review at|Rent is reviewed yearly|Your parents paid another year of tuition|You and .* are drifting apart|.{1,30} has gone quiet|You called .* after about|You rang .* after about|After about # years|It has been about|Your landlord .{1,40} raised the rent on)/;
+/* School fees: one record per school year, stamped "(school year N)" and printing that year's fee. They match only because this test strips digits (13 years of one school = 13 records). */
+const LEDGER = /^(School fees: |Annual pay review at|Rent is reviewed yearly|Your parents paid another year of tuition|You and .* are drifting apart|.{1,30} has gone quiet|You called .* after about|You rang .* after about|After about # years|It has been about|Your landlord .{1,40} raised the rent on)/;
 const C = ['egy', 'usa', 'gbr', 'deu', 'ind', 'bra', 'jpn', 'fra', 'can', 'aus', 'tur', 'uae'];
 let rs = 12345; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
 const bad = [];
