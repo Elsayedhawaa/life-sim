@@ -37,10 +37,11 @@ import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor } from '../data/propertyMarket.js';
 import { RETAIL_RENT_ROWS } from '../data/egyptDevelopmentCosts.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
-import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
+import { BUSINESS_HOME_REV_MULT, createBusiness } from './businessEngine.js';
 import { anchoredDoor, doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH, itemsPerPerson } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
+import { cloneForPreview, forecastSteadyMonth } from './businessMonthly.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES } from '../data/ventureCatalog.js';
@@ -1449,4 +1450,39 @@ export function renderBusinessPremisesSection(S, biz) {
       </div>
     </div>
   `;
+}
+
+/* v664 - A DISTRICT THE FORECAST WARNS ABOUT IS NEVER THE DEFAULT PICK. Parent ruling, 4 Dec 2026: where the forecast says
+   a shop loses money in a district, the card says so in plain words and that district is not offered as the obvious move.
+   This is the one function that decides the order, so the screen renders what it returns instead of ranking districts itself.
+   Each district is quoted through launchDistrictQuote and settled through forecastSteadyMonth on a copy of the state, so the
+   warning a district carries is the same figure its card would print - one owner per number, as everywhere else.
+   WHAT IT RETURNS: rows sorted so every district the forecast does not warn about comes first, best net first, and the
+   warned ones after them, worst last; and defaultPick, the first unwarned district, or null when every district is warned
+   (in which case the screen must not pre-select anything and must show the warnings).
+   THE CALL, for the screens builder:
+     const { rows, defaultPick } = launchDistrictOrder(S, 'cafe', districtNames, 'full_time');
+     rows: [{ district, rent, net, warned, warning }]   warning is '' unless warned.
+   Nothing is written to the real state: every shop is built and settled on a clone. */
+export function launchDistrictOrder(S, typeId, districts = [], mode = null) {
+  const wantMode = mode === 'part_time' ? 'part_time' : 'full_time';
+  const rows = [];
+  for (const d of (Array.isArray(districts) ? districts : [])) {
+    if (!d) continue;
+    let row = { district: String(d), rent: 0, net: 0, warned: true, warning: 'no month could be priced for this district' };
+    try {
+      const q = launchDistrictQuote(S, typeId, d, null, wantMode);
+      const S2 = cloneForPreview(S);
+      if (S2) {
+        const made = createBusiness(S2, typeId, 'Preview', { district: d, unitId: q.unitId, unitLabel: q.unit && q.unit.label, unitRent: q.rent, unitCondition: 90, mode: wantMode, runBy: 'self' });
+        const b2 = made && made.biz;
+        const f = b2 ? forecastSteadyMonth(S2, b2) : null;
+        if (f) row = { district: String(d), rent: Math.round(Number(q.rent) || 0), net: Math.round(Number(f.net) || 0), warned: f.warnings.length > 0, warning: f.warnings[0] || '' };
+      }
+    } catch (_e) { /* a district that cannot be priced keeps its warned row and is never the default pick */ }
+    rows.push(row);
+  }
+  rows.sort((a, b) => (a.warned ? 1 : 0) - (b.warned ? 1 : 0) || b.net - a.net);
+  const first = rows.find(r => !r.warned);
+  return { rows, defaultPick: first ? first.district : null };
 }
