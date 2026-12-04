@@ -242,8 +242,14 @@ export function loadGameFromStorage() {
       migrateV245FamilyBoss(parsed);
       migrateV247Companies(parsed);
       const pending = parsed.activeScene;
+      /* v599 - A CARD THAT CANNOT BE ANSWERED IS NOT A CARD. A stored scene whose choices lost their effects when it was
+         written cannot be played, and leaving it up blocks every future month. It is dropped on load instead; the world it
+         describes has already been applied, so nothing is lost and no choice is made for the player. */
+      const playable = sc => !!sc && Array.isArray(sc.choices) && sc.choices.length > 0
+        && sc.choices.some(c => c && (typeof c.effect === 'function' || c.exit || c.dismiss));
       parsed.activeScene = restore(pending);
-      parsed.sceneQueue = (parsed.sceneQueue || []).map(restore).filter(Boolean);
+      if (parsed.activeScene && !playable(parsed.activeScene)) parsed.activeScene = null;
+      parsed.sceneQueue = (parsed.sceneQueue || []).map(restore).filter(sc => sc && playable(sc));
       if (pending && !parsed.activeScene) {
         recordJournal(parsed, 'A saved decision no longer matched your current life and was set aside. No choice was made for you.', 'life');
       }
@@ -592,7 +598,17 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
   if (!chosen) return { ok: false, reason: 'invalid_choice' };
   if (typeof chosen.available === 'function' && !chosen.available(S)) return { ok: false, reason: 'unavailable' };
   if (discretionaryLock(S, scene, chosen)) return { ok: false, reason: 'unavailable' };
-  if (typeof chosen.effect !== 'function') return { ok: false, reason: 'missing_effect' };
+  /* v599 - A STORED CHOICE WHOSE EFFECT DID NOT SURVIVE THE SAVE IS A NOTICE, NOT A LOCK. The effect functions are lost when
+     a scene is written to storage, so a card restored from an older save came back with a choice that could not run: the
+     card stayed up, the month stayed blocked, and the player was told to start a new life. The world that card described
+     has already been applied, so the card closes and the month moves on. */
+  if (typeof chosen.effect !== 'function') {
+    S.activeScene = null;
+    S.sceneQueue = (S.sceneQueue || []).filter(x => x !== scene && !(scene.baseId && x && x.baseId === scene.baseId));
+    recordJournal(S, 'A notice from an older save was closed. Nothing was left to choose.', 'life');
+    try { saveGameToStorage(S); } catch (_) {}
+    return { ok: true, noticeOnly: true };
+  }
 
   S.activeScene = null;
   const journalHeadBefore = S.journal[0]?.id; /* newest entry, not length: the journal is capped, so its length stops changing */
