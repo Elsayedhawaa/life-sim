@@ -1,3 +1,4 @@
+import { egyptHouseholdFor } from '../data/economy.js';
 /* ============================================================================
    World Life 2.0 — v2.15 Worker 2: Career — a market, not a ladder (UI)
    Renders the career-market sections inside the Career tab's current-job
@@ -81,8 +82,8 @@ function renderOfferHtml(S) {
   if (!offer) return '';
   const job = S.career.job;
   const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
-  const slip = computePayslip(offer.monthlyGross, S.country, S.year, isCit, 'normal');
-  const currentSlip = job ? computePayslip(job.monthlyGross, S.country, S.year, isCit, job.workMode) : null;
+  const slip = computePayslip(offer.monthlyGross, S.country, S.year, isCit, 'normal', { household: egyptHouseholdFor(S) });
+  const currentSlip = job ? computePayslip(job.monthlyGross, S.country, S.year, isCit, job.workMode, { household: egyptHouseholdFor(S) }) : null;
   const raise = currentSlip ? offer.monthlyGross - job.monthlyGross : 0;
   return `
     <div style="margin-top:12px">

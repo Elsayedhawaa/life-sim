@@ -1,3 +1,4 @@
+import { egyptHouseholdFor } from '../data/economy.js';
 import { carResaleLocal } from './carResale.js';
 import { engineCcForCar } from '../data/carEngineCc.js';
 import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
@@ -1047,7 +1048,7 @@ export function settleHouseholdMonth(S) {
     const salaryMult = crisisSalaryMultForTrack(wEff.salary, job.track); /* v3.4: sector exposure scales the event cut */
     const gross = Math.round((job.monthlyGross*duty.payFraction + overtimeGross) * salaryMult);
     const isCit = isCitizenOrPermanentInCurrentCountry(S);
-    const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit);
+    const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
 
     /* Check Exploitative Gulf Sponsor delayed wage risk */
     let paidThisMonth = true;
@@ -1076,7 +1077,7 @@ export function settleHouseholdMonth(S) {
          payslip of the pay that actually landed (gross after any
          world-event pay move), so the pot never records money that was
          not paid. Accrued into the pot at the end of the settlement. */
-      pensionAccrual = pensionSlipFor(gross, S.country, S.year, isCit);
+      pensionAccrual = pensionSlipFor(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
     }
   }
 

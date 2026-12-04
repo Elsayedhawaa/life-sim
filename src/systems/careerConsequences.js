@@ -1,3 +1,4 @@
+import { egyptHouseholdFor } from '../data/economy.js';
 /* ============================================================================
    World Life 2.0 — v2.18 Worker 2: Career consequences (spec §3).
    A career failure reaches the rest of the life, and the world reaches
@@ -296,7 +297,7 @@ export function makeRedundant(S, opts = {}) {
     const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency?.kind === 'permanent_resident';
     const base = ubRule.flat2026
       ? eraLocalCost(ubRule.flat2026, S.country, S.year)
-      : Math.round(computeMonthlyNetPay(gross, S.country, S.year, isCit).net * ubRule.shareOfNet);
+      : Math.round(computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S)).net * ubRule.shareOfNet);
     const cap = ubRule.cap2026 ? eraLocalCost(ubRule.cap2026, S.country, S.year) : Infinity;
     const monthlyBenefit = Math.max(0, Math.min(base, cap));
     if (monthlyBenefit > 0) {

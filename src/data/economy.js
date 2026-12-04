@@ -1157,10 +1157,80 @@ export function computeEgyptPayroll(gross, year, isCitizenOrPR) {
   return { gross: Math.round(gross * 100) / 100, incomeTax: monthlyTax, socialSecurity: monthlySocial, net, effectiveRate: Number(((monthlyTax + monthlySocial) / gross).toFixed(4)), taxBands, socialPct, taxFree: false, taxBase, exemptMonthly };
 }
 
-export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_YEAR, isCitizenOrPR = true) {
+/* ---- Egypt wage tax, 1994 to 2004: the Law 187/1993 schedule (v650) ------
+   Before this, every Egyptian year before 2021 went through the generic path, which charges scaled modern bands on the
+   whole gross. The real wage tax of those years had its own schedule, read in docs/egypt-tax-schedule-sources.md:
+   - PRIMARY (Law 187/1993, https://www.mksegypt.org/ar/laws/23770): art. 54(a) social insurance is exempt, so it comes off
+     before the bands; art. 55 takes 10% of the taxable pay plus LE 2,000 (after the insurance, before the family relief).
+   - SECONDARY (the statute page is cut before articles 88 and 90, so these are not read from the law): 20% up to LE 50,000 a
+     year and 32% above; a 2% development duty on income above LE 18,000 (Kitamura and Abdellatif, A115; docslib Appendix I;
+     FEMISE). OPEN DISCREPANCY, not used: the IMF summary as of 1 July 1997 reads 30% above 50,000 and a duty threshold of
+     LE 16,000; that text is OCR with visible misreads.
+   - FAMILY RELIEF moves over time. 1 July 1997 (IMF Appendix I): 1,440 single; 1,680 married without children or unmarried
+     with children; 1,920 married with children. Kitamura A115 (undated, after 2003): 2,000 unmarried; 2,500 married without
+     dependents; 3,000 married with dependents. THE YEAR THE SET CHANGED IS NOT SOURCED: the code uses the 1997 set through
+     2002 and the Kitamura set from 2003. That switch year is a modelling choice, not law. The Kitamura set does not say what an
+     unmarried person with children gets; the middle tier (2,500) is an inference from the 1997 table's shape.
+   - NOT MODELLED, named: the work-nature (480), representation (2,500) and incentive (3,000) allowances, because the game's
+     gross is not split into allowances; the 15%-or-LE-1,000 cap on private and life insurance; and whether the duty is
+     charged before or after the deductions (open: the duty here is charged on the same base as the bands).
+   - GAPS KEPT ON THE OLD PATH, named: every year before 1994 (Law 157/1981's own schedule is not sourced) and 2005 to 2020
+     (Law 91/2005 and its amendments; the personal exemption by year is not sourced). Law 91/2005 took force on 9 June 2005.
+   The money is the game's nominal pounds of that year, so the thresholds are applied as written. */
+const EGY_WAGE_1994 = { bands: [[50000, 0.20], [Infinity, 0.32]], dutyRate: 0.02, dutyFrom: 18000, costPct: 0.10, costFlat: 2000 };
+export function egyptWageSchedule1994Applies(year) { return year >= 1994 && year <= 2004; }
+/* Family relief by year and household: { married: bool, children: count of dependants }. */
+export function egyptFamilyRelief1994(year, household = {}) {
+  const married = !!household.married, kids = Math.max(0, Math.floor(Number(household.children) || 0)) > 0;
+  if (year <= 2002) return married ? (kids ? 1920 : 1680) : (kids ? 1680 : 1440);
+  return married ? (kids ? 3000 : 2500) : (kids ? 2500 : 2000);
+}
+/* The household the relief reads: a living spouse, and living children under 18. One place; callers pass it in. */
+export function egyptHouseholdFor(S) {
+  const live = id => S?.people?.[id]?.alive !== false && !!S?.people?.[id];
+  const married = (S?.relations?.spouseIds || []).some(live);
+  const children = (S?.relations?.childIds || []).filter(id => live(id) && (Number(S.people[id].age) || 0) < 18).length;
+  return { married, children };
+}
+/* The annual arithmetic, from the pay left after social insurance. Exported so a test can feed the published worked example. */
+export function egyptWageTaxAnnual1994(afterInsurance, year, household) {
+  const T = EGY_WAGE_1994;
+  const costRelief = afterInsurance > 0 ? afterInsurance * T.costPct + T.costFlat : 0;
+  const family = egyptFamilyRelief1994(year, household);
+  const annualBase = Math.max(0, afterInsurance - costRelief - family);
+  let prev = 0, bandTax = 0; const bands = [];
+  for (const [top, rate] of T.bands) {
+    if (annualBase > prev) {
+      const inBand = Math.min(annualBase, top) - prev;
+      bandTax += inBand * rate;
+      bands.push({ rate, inBand, tax: inBand * rate });
+    }
+    prev = top; if (annualBase <= top) break;
+  }
+  const duty = Math.max(0, annualBase - T.dutyFrom) * T.dutyRate;
+  return { costRelief, family, annualBase, bandTax, duty, bands };
+}
+export function computeEgyptWageTax1994(gross, year, isCitizenOrPR, household) {
+  const socialPct = isCitizenOrPR ? 0.11 : 0;
+  const monthlySocial = Math.round(gross * socialPct * 100) / 100;
+  const afterInsurance = Math.max(0, gross * 12 - monthlySocial * 12);
+  const a = egyptWageTaxAnnual1994(afterInsurance, year, household);
+  const taxBands = a.bands.map(b => ({ rate: b.rate, taxableMonthly: Math.round(b.inBand / 12 * 100) / 100, taxMonthly: Math.round(b.tax / 12 * 100) / 100 }));
+  const developmentDuty = Math.round(a.duty / 12 * 100) / 100;
+  const monthlyTax = Math.round((Math.round(a.bandTax / 12 * 100) / 100 + developmentDuty) * 100) / 100;
+  const net = Math.max(0, Math.round((gross - monthlyTax - monthlySocial) * 100) / 100);
+  const taxBase = Math.round(a.annualBase / 12 * 100) / 100;
+  const exemptMonthly = Math.round((afterInsurance / 12 - a.annualBase / 12) * 100) / 100;
+  return { gross: Math.round(gross * 100) / 100, incomeTax: monthlyTax, developmentDuty, socialSecurity: monthlySocial, net, effectiveRate: Number(((monthlyTax + monthlySocial) / gross).toFixed(4)), taxBands, socialPct, taxFree: false, taxBase, exemptMonthly, familyRelief: a.family };
+}
+
+export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_YEAR, isCitizenOrPR = true, household = null, options = null) {
   const gross = Math.max(0, Number(monthlyGross) || 0);
   if (gross <= 0) return { gross: 0, incomeTax: 0, socialSecurity: 0, net: 0, effectiveRate: 0, taxBands: [], socialPct: 0, taxFree: isNoPersonalIncomeTaxCountry(countryId), taxBase: 0, exemptMonthly: 0 };
   if (countryId === 'egy' && year >= 2021) return computeEgyptPayroll(gross, year, isCitizenOrPR);
+  /* v651: the 1994-2004 schedule is a WAGE schedule (family relief, duty on pay). Business profit tax is deliberately outside it:
+     computeBusinessTax (businessEngine.js) passes { profitTax: true } and keeps the path it had before v650. */
+  if (countryId === 'egy' && egyptWageSchedule1994Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax1994(gross, year, isCitizenOrPR, household || {});
 
   const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
   const annualGross = gross * 12;
@@ -1335,7 +1405,7 @@ export function computePayslip(monthlyGross, countryId, year = REFERENCE_YEAR, i
   const baseGross = Math.max(0, Math.round(Number(monthlyGross) || 0));
   const overtimePay = workMode === 'overtime' ? computeOvertimePay(baseGross, countryId) : 0;
   const gross = Math.round(baseGross + overtimePay);
-  const pay = computeMonthlyNetPay(gross, countryId, year, isCitizenOrPR);
+  const pay = computeMonthlyNetPay(gross, countryId, year, isCitizenOrPR, opts.household || null);
   const pension = pensionShareFor(countryId, isCitizenOrPR);
   /* v2.18 W2 — pay freeze: opts.payFrozen (with opts.payFreezeNote)
      marks the payslip, in plain words, and reports that the gross

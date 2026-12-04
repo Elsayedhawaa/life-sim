@@ -1,3 +1,4 @@
+import { egyptHouseholdFor } from '../data/economy.js';
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
 import{employerFoundedYear,employerDisplayName}from'../data/employerFounded.js';
 import { worldEventEffects } from './worldEvents.js';
@@ -2626,7 +2627,7 @@ export function describeJobOffer(S, job) {
   const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
   /* W1's payslip (landed after this round started): the market reads the
      same function as the job card — one source of truth, not two. */
-  const slip = computePayslip(job.monthlyGross, S.country, S.year, isCit);
+  const slip = computePayslip(job.monthlyGross, S.country, S.year, isCit, 'normal', { household: egyptHouseholdFor(S) });
   const pay = { gross: slip.gross, incomeTax: slip.incomeTax, socialSecurity: slip.socialSecurity, net: slip.net, year: S.year };
   const contract = contractRuleFor(S.country);
   const vacDays = vacationEntitlementDays(S.country, trackExp);

@@ -1,3 +1,4 @@
+import { egyptHouseholdFor } from '../data/economy.js';
 /* ============================================================================
    World Life 2.0 — v2.18 Worker 2: ONE source of truth for the numbers
    the player sees (spec §2/§3).
@@ -160,7 +161,7 @@ export function salaryNetFor(S) {
      not touched here. */
   const baseGross = Math.max(0, Math.round(Number(job.monthlyGross) || 0), jobLegalFloorGross(S.country, S.year, S.month, job));
   const gross = Math.round((baseGross + overtimePay) * salaryMult);
-  const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit);
+  const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
   const net = Math.round(pay.net);
   const incomeTax = Math.round(pay.incomeTax);
   const socialSecurity = Math.max(0, gross - incomeTax - net);
@@ -179,6 +180,8 @@ export function salaryNetFor(S) {
     employerPension: Math.round(gross * (EMPLOYER_PENSION_PCT[S.country] || 0)),
     effectiveRate: pay.effectiveRate,
     taxBands: pay.taxBands,
+    developmentDuty: pay.developmentDuty || 0,
+    familyRelief: pay.familyRelief ?? null,
     taxBase: pay.taxBase,
     exemptMonthly: pay.exemptMonthly,
     socialPct: pay.socialPct,

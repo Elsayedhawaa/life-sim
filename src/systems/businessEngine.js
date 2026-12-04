@@ -1775,7 +1775,7 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
   /* The P&L of a business abroad is kept in the owner's book currency, so the profit is converted into the trading
      country's money before its brackets are applied, and the tax is converted back to the book the month is kept in. */
   const inLocal = book === cId ? p : convertCurrency(p, book, cId, S.year);
-  const pay = computeMonthlyNetPay(inLocal, cId, S.year, isCit);
+  const pay = computeMonthlyNetPay(inLocal, cId, S.year, isCit, null, { profitTax: true }); /* v651: profit tax is not a wage; it stays outside the Egypt 1994-2004 wage schedule */
   const taxLocal = Math.round(pay.incomeTax || 0);
   const tax = book === cId ? taxLocal : Math.round(convertCurrency(taxLocal, cId, book, S.year));
   if (tax <= 0) {

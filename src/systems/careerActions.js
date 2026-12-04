@@ -1,3 +1,4 @@
+import { egyptHouseholdFor } from '../data/economy.js';
 import{careerHours,partTimeJob}from'./careerSchedule.js';
 /* ============================================================================
    World Life 2.0 — Career actions (v2.8 §3)
@@ -139,8 +140,8 @@ export function overtimePreview(S) {
   const job = S.career.job;
   if (!job) return null;
   const otGross = computeOvertimePay(job, S.country);
-  const netWith = computeMonthlyNetPay(job.monthlyGross + otGross, S.country, S.year, true).net;
-  const netWithout = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true).net;
+  const netWith = computeMonthlyNetPay(job.monthlyGross + otGross, S.country, S.year, true, egyptHouseholdFor(S)).net;
+  const netWithout = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true, egyptHouseholdFor(S)).net;
   const rule = overtimeRuleFor(S.country);
   return {
     otGross,
@@ -604,7 +605,7 @@ export const LEAVE_KINDS = {
 
 export function leavePreview(S) {
   const bal = vacationBalance(S);
-  const net = S.career.job ? computeMonthlyNetPay(S.career.job.monthlyGross, S.country, S.year, true).net : 0;
+  const net = S.career.job ? computeMonthlyNetPay(S.career.job.monthlyGross, S.country, S.year, true, egyptHouseholdFor(S)).net : 0;
   const dailyNet = Math.round(net / 30);
   return {
     balance: bal,
@@ -676,7 +677,7 @@ export function requestLeave(S, kindKey) {
       return { ok: false, msg: 'Parental leave is for a new baby. Your partner is not pregnant and you have no baby under one.' };
     }
     st.parentalLeavePeriod=period;
-    const net = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true).net;
+    const net = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true, egyptHouseholdFor(S)).net;
     const deduction = Math.round(net * 0.5);
     walletMove(S, -deduction, 'Parental leave, 30 days at half pay', 'career');
     job.performance = clamp(job.performance - 2, 0, 100);
@@ -694,7 +695,7 @@ export function requestLeave(S, kindKey) {
     return { ok: false, msg: `Unpaid leave refused, ${reason}.` };
   }
   st.unpaidLeavePeriod=period;
-  const net = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true).net;
+  const net = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true, egyptHouseholdFor(S)).net;
   const deduction = Math.round((net / 30) * def.days);
   walletMove(S, -deduction, `Unpaid leave, ${def.days} days without pay`, 'career');
   job.performance = clamp(job.performance - 2, 0, 100);

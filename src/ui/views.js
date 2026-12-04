@@ -3244,7 +3244,7 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
               /* The deductions clause is printed only when they are what the engine took off; where the base is the
                  gross, the sentence says so and names no deductions it did not make. */
               const offBase = base < slip.gross
-                ? `: ${esc(formatMoney(slip.gross, S.country))} gross less ${esc(formatMoney(slip.socialSecurity, S.country))} social insurance${exempt > 0 ? ` less ${esc(formatMoney(exempt, S.country))} exempt` : ''}. Of that, ${freeText}${bandText}`
+                ? `: ${esc(formatMoney(slip.gross, S.country))} gross less ${esc(formatMoney(slip.socialSecurity, S.country))} social insurance${exempt > 0 ? (slip.familyRelief != null ? ` less ${esc(formatMoney(exempt, S.country))} of reliefs (10% of pay plus LE 2,000 a year, and the family relief)` : ` less ${esc(formatMoney(exempt, S.country))} exempt`) : ''}. Of that, ${freeText}${bandText}`
                 : `. Of that, ${freeText}${bandText}`;
               if (!(base > 0)) return bandText;
               return `Income tax is charged on ${esc(formatMoney(base, S.country))} a month${offBase}`;
@@ -3252,7 +3252,8 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
           return r('Base pay', esc(formatMoney(slip.baseGross, S.country)), '')
             + (slip.overtimePay > 0 ? r('Overtime pay', '+' + esc(formatMoney(slip.overtimePay, S.country)), '20 extra hours at the overtime rate') : '')
             + r('Gross paid', esc(formatMoney(slip.gross, S.country)), '', true)
-            + r('Income tax', (slip.incomeTax > 0 ? '-' : '') + esc(formatMoney(slip.incomeTax, S.country)), taxNote)
+            + r('Income tax', (slip.incomeTax - Math.round(slip.developmentDuty || 0) > 0 ? '-' : '') + esc(formatMoney(slip.incomeTax - Math.round(slip.developmentDuty || 0), S.country)), taxNote)
+            + (slip.developmentDuty > 0 ? r('Development duty', '-' + esc(formatMoney(Math.round(slip.developmentDuty), S.country)), `A 2% surcharge on the part of the taxable income above ${esc(formatMoney(1500, S.country))} a month (18,000 a year). It is part of the income tax deducted, shown on its own line.`) : '')
             + r('Social insurance', (slip.socialSecurity > 0 ? '-' : '') + esc(formatMoney(slip.socialSecurity, S.country)), `${(slip.gross > 0 ? slip.socialSecurity / slip.gross * 100 : 0).toFixed(1)}% of gross${S.country === 'usa' ? ', Social Security and Medicare, separate from 401(k)' : ', of which pension ' + esc(formatMoney(slip.pensionContribution, S.country)) + ' a month'}`)
             + (slip.gross - slip.incomeTax - slip.socialSecurity - slip.net !== 0
               ? r('Other deductions', '-' + esc(formatMoney(Math.abs(slip.gross - slip.incomeTax - slip.socialSecurity - slip.net), S.country)), 'Settled against your pay before it reaches your account')

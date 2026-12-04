@@ -33,7 +33,7 @@ for (const country of ['egy', 'gbr', 'usa', 'deu', 'jpn', 'bra', 'ind', 'sau']) 
       const { text, slip: pay } = card(country, year, gross);
       const label = `${country} ${year} gross ${gross}`;
       if (pay.taxFree || !(pay.incomeTax > 0)) { taxFree++; continue; }
-      const m = text.match(/Income tax is charged on ([\d,]+) \S+ a month(.*?)Of that, (?:the first ([\d,]+) \S+ is tax-free; )?(.*?)([\d,]+) \S+ Social insurance/);
+      const m = text.match(/Income tax is charged on ([\d,]+) \S+ a month(.*?)Of that, (?:the first ([\d,]+) \S+ is tax-free; )?(.*?)([\d,]+) \S+ (?:Development duty .*?)?Social insurance/); /* v650: the Egypt 1994-2004 card has a Development duty row between the two; the tax read here is still the Income tax row */
       assert.ok(m, `${label}: the card names the base and the bands`);
       const [, base, middle, free, bandText, printedTax] = m;
       const bands = [...bandText.matchAll(/([\d.]+)% on ([\d,]+) \S+ a month/g)].map(x => ({ rate: Number(x[1]) / 100, amount: num(x[2]) }));

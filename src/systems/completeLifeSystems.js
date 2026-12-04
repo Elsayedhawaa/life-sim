@@ -1,3 +1,4 @@
+import { egyptHouseholdFor } from '../data/economy.js';
 import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
@@ -1568,7 +1569,7 @@ export function tripLeaveImpact(S,dest) {
   const annual=job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country,Math.floor((job.monthsInRole||0)/12));
   const used=job.leave?.year===S.year?(job.leave.usedDays||0):0;
   const unpaidDays=Math.max(0,(dest.days_typical||5)-Math.max(0,annual-used));
-  return {unpaidDays,lostPay:Math.round(computeMonthlyNetPay(job.monthlyGross,S.country,S.year,true).net/30*unpaidDays)};
+  return {unpaidDays,lostPay:Math.round(computeMonthlyNetPay(job.monthlyGross,S.country,S.year,true,egyptHouseholdFor(S)).net/30*unpaidDays)};
 }
 
 /* v2.42 — the "Visit Family" trip goes to the player's home country, not

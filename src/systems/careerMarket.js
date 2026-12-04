@@ -1,3 +1,4 @@
+import { egyptHouseholdFor } from '../data/economy.js';
 import{eraLocalCost}from '../data/economy.js';
 import{recordUSCoveredEarnings}from './usRetirement.js';
 /* ============================================================================
@@ -179,9 +180,9 @@ export function topUpPrivatePension(S,amount){
  const pen=ensurePension(S);moveBalance(S,'savings',-amt,'One-off private pension top-up','money');pen.pot+=amt;pen.employeeTotal+=amt;pen.voluntaryTopUps=(pen.voluntaryTopUps||0)+amt;pen.history.push({year:S.year,month:S.month,employee:amt,employer:0,growth:0,pot:pen.pot,kind:'one-off top-up'});trimPensionHistory(pen);recordJournal(S,'One-off savings transfer to private pension. No monthly contribution rate changed and no employer match.','money');return{ok:true,msg:'Private pension top-up added.'};
 }
 
-export function pensionSlipFor(gross, countryId, year, isCit) {
+export function pensionSlipFor(gross, countryId, year, isCit, household = null) {
   const g = Math.max(0, Math.round(Number(gross) || 0));
-  const pay = computeMonthlyNetPay(g, countryId, year, isCit);
+  const pay = computeMonthlyNetPay(g, countryId, year, isCit, household);
   const net = Math.round(pay.net);
   const incomeTax = Math.round(pay.incomeTax);
   const socialSecurity = Math.max(0, g - incomeTax - net);
@@ -228,7 +229,7 @@ export function pensionMonthPreview(S) {
   const scheme = PENSION_SCHEMES[S.country] || PENSION_SCHEMES.usa;
   if (!job) return { scheme, pen, employee: 0, employer: 0, cashOut: 0, monthlyTopUp: Math.round(pen.pot / PENSION_PAYOUT_MONTHS) };
   const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
-  const amounts = pensionSlipFor(job.monthlyGross, S.country, S.year, isCit);
+  const amounts = pensionSlipFor(job.monthlyGross, S.country, S.year, isCit, egyptHouseholdFor(S));
   return {
     scheme,
     pen,
