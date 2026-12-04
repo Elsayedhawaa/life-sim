@@ -103,6 +103,8 @@ function plainOf(S) {
   S.money.cash = 500000;
   for (const p of Object.values(S.people)) if (p && (p.role === 'father' || p.role === 'mother')) p.alive = false;
   S.relations.spouseIds = []; S.relations.childIds = [];
+  /* v654: a living brother or sister now inherits, so this life has none, to keep the case it tests: nobody to divide among. */
+  for (const id of S.relations.siblingIds || []) if (S.people[id]) S.people[id].alive = false;
   S.player.alive = false;
   const plain = plainOf(S);
   assert.ok(/no shares|cannot be divided|No children/i.test(plain), 'the page says the shares cannot be divided');

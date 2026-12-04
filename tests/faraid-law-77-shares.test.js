@@ -52,7 +52,8 @@ eq(r.m, { wife: '11.11', mother: '14.81', father: '14.81', daughter: '59.26' });
 assert.match(faraidSentence(r.st), /cut in proportion/);
 /* mother with a spouse and the father only: 1/3 of what is left after the spouse (art. 14) */
 eq(shares({ spouse: 'f', parents: ['mother', 'father'] }).m, { wife: '25.00', mother: '25.00', father: '50.00' });
-/* a spouse alone: brothers, sisters and grandparents are not recorded, so it refuses and says why */
-const S0 = build({ spouse: 'f' }); const st0 = estateSettlement(S0, 'player');
-assert.equal(st0.ok, false); assert.match(st0.reason, /brothers, sisters and grandparents/);
+/* a spouse alone with no brother or sister: the last clause of art. 30 returns the rest to the spouse (v654) */
+r = shares({ spouse: 'f' });
+eq(r.m, { wife: '100.00' });
+assert.match(faraidSentence(r.st), /1\/4 to the surviving wife, and the rest comes back to her because there is no other heir/);
 console.log('Fara\'id shares follow Law 77 of 1943: fixed shares, residuary, return and awl.');

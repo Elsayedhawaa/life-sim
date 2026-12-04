@@ -96,6 +96,8 @@ function build({ country = 'usa', religion = 'christian', year = 2024, spouse = 
 {
   const { S } = build({ country: 'egy', religion: 'muslim', spouse: false, children: false });
   for (const p of Object.values(S.people)) if (p.role === 'mother' || p.role === 'father') p.alive = false;
+  /* v654: a living brother or sister now inherits, so this life has none, to keep the case it tests. */
+  for (const id of S.relations.siblingIds || []) if (S.people[id]) S.people[id].alive = false;
   const st = estateSettlement(S, 'player');
   assert.equal(st.ok, false, 'nobody to divide among');
   const page = plain(renderLegacyScreenHtml(S));
