@@ -11,7 +11,7 @@ const html = renderMedicalAndSurgeriesSubtabHtml(S);
 const ivf = html.match(/<button[^>]*data-action="surgery-ivf" data-kind="ivf"[^>]*>/g) || [];
 assert.ok(ivf.length > 0, 'the clinic options are listed');
 assert.ok(ivf.every(b => /\bdisabled\b/.test(b)), 'every clinic option is disabled with no qualifying spouse');
-assert.ok(/needs a living spouse of the opposite sex/.test(html), 'the reason is printed');
+assert.ok(/needs a spouse of the opposite sex/.test(html), 'the reason is printed');
 const cash = S.money.cash;
 assert.equal(undergoSurgeryOrFertility(S, 'ivf', 'ivf').ok, false, 'the engine refuses too');
 assert.equal(S.money.cash, cash, 'a refused cycle charges nothing');

@@ -11,6 +11,7 @@ const rows=(h.match(/data-action="buy-showroom-car" data-id="[^"]+" data-loan="0
 assert.ok(rows>=5&&rows<=8,'five to eight sourced 1997 models, got '+rows);
 for (const [n,p] of [['Fiat 128','27,000'],['Shahin','37,500'],['Felicia','39,000'],['405','74,900'],['Vectra','85,000'],['3 Series','160,000']]) assert.ok(t.includes(n),n+' is on the list');
 assert.ok(/27,000 EGP/.test(t)&&/160,000 EGP/.test(t),'prices come from the 1998 price guide');
+assert.ok(/How this was priced/.test(t)&&/1998 one/.test(t),'the price-guide caveat is on the screen');
 const cl=await import('../src/systems/completeLifeSystems.js');
 assert.equal(cl.showroomCarQuote(s,'car_200','sport').fullPrice,27000,'the charge is the listed price, with no percent trim');
 assert.equal(cl.showroomCarQuote(s,'car_0','base').ok,false,'a 2026 model is not sold in 1997');

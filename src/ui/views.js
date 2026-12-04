@@ -6245,6 +6245,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         </select>
       </div>
 
+      ${S.country === 'egy' && S.year >= 1997 && S.year <= 1999 && filtered.length ? `<details style="margin:4px 0 8px"><summary style="font-size:0.78rem;cursor:pointer">How this was priced</summary><p class="muted" style="font-size:0.78rem">These are Egyptian list prices from the Akhbar El Sayarat new-car price guide. The guide that survives is the 1998 one (the BMW is its 1997 model), the nearest to ${S.year}, so it is used for 1997 to 1999 only.</p></details>` : ''}
       ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `${S.country === 'egy' && !q ? `The showroom has no new-car price list for ${S.year}. The used lot above is open.` : `No ${clsFilter === 'all' ? '' : clsFilter.toUpperCase() + ' '}car is on sale in ${S.year}.`}`}</p>` : ''}
       ${filtered.slice(0, 26).map(car => {
         /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
@@ -6677,15 +6678,20 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Surgical Procedures (${ALL_SURGERIES.length} catalog entries, incl. LASIK) & IVF Fertility</h3>
-        <span class="muted">Corrective, Vision & Reproductive Medicine</span>
-      </div>
+        <h3>Operations and fertility treatment</h3>
+        </div>
       <div class="card" style="padding:10px">
         <strong>Fertility clinic</strong>
-        <p class="muted">1 cycle/mo <span title="Requires an eligible co-resident couple; estimated outcome." aria-label="Information">ⓘ</span></p>
-        ${V1_FERTILITY_TREATMENTS.map(ft=>`<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${S.money.cash>=fertilityCostLocal(S,ft) && ivfPartner ? '':'disabled'}>${esc(ft.label)} · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}</button>${!ivfPartner ? lockReason("A fertility cycle needs a living spouse of the opposite sex who lives in the country", "You have no spouse who qualifies") : S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}<div class="muted">${ft.successPct>0?`${Math.round(ft.successPct*100)}% conception chance per cycle; no guarantee.`:'Assessment only, no conception attempt.'}</div></div>`).join('')}
+        <p class="muted">One cycle a month. ${ivfPartner ? '' : 'Treatment needs a spouse of the opposite sex who lives in the country with you, and you have none who qualifies.'}</p>
+        ${V1_FERTILITY_TREATMENTS.map(ft=>`<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${S.money.cash>=fertilityCostLocal(S,ft) && ivfPartner ? '':'disabled'}>${esc(ft.label)} · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}</button>${!ivfPartner ? '' : S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}<div class="muted">${ft.successPct>0?`${Math.round(ft.successPct*100)}% conception chance per cycle; no guarantee.`:'Assessment only, no conception attempt.'}</div></div>`).join('')}
       </div>
-      ${ALL_SURGERIES.filter((sg,i,all)=>sg.id!=='ivf_icsi_cycle'&&all.findIndex(x=>x.id===sg.id)===i).map(sg => {
+      ${(() => {
+        /* c21: one row per operation. The catalogue carries second names for the same operation at another price, and two later ones; those are not shown. */
+        const offered = ALL_SURGERIES.filter((sg,i,all)=>sg.id!=='ivf_icsi_cycle'&&all.findIndex(x=>x.id===sg.id)===i&&surgeryOnOffer(S, sg));
+        const notYet = offered.filter(sg => surgeryEligibility(S,sg).reason === 'No matching active condition for this procedure.');
+        const shown = offered.filter(sg => !notYet.includes(sg));
+        const feeOf = sg => eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year);
+        return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once he has found the cause (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(sg.label)} · about ${esc(formatMoney(feeOf(sg), S.country))} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
         const eligibility=surgeryEligibility(S,sg);
         const cost = eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year);
         return `
@@ -6699,9 +6705,18 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
             ${S.money.cash < cost ? lockReason('Not enough cash for this procedure', `Need ${esc(formatMoney(Math.round(cost - S.money.cash), S.country))} more`) : ''}
           </div>
         `;
-      }).join('')}
+      }).join('');
+      })()}
     </div>
   `;
+}
+
+/* c21: second catalogue names for an operation already listed, and operations that did not exist yet */
+const SURGERY_DUPLICATE_IDS = ['lasik_eye', 'cataract_phaco', 'cholecystectomy', 'lithotripsy', 'hernia_mesh'];
+const SURGERY_FIRST_YEAR = { bariatric_sleeve: 2000 };
+function surgeryOnOffer(S, sg) {
+  if (SURGERY_DUPLICATE_IDS.includes(sg.id)) return false;
+  return !(SURGERY_FIRST_YEAR[sg.id] && S.year < SURGERY_FIRST_YEAR[sg.id]);
 }
 
 export function renderCourtsAndCrimeSubtabHtml(S) {
