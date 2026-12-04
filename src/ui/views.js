@@ -1499,6 +1499,10 @@ function renderActiveSceneHtml(S) {
   const speaker = sc.speakerId ? S.people[sc.speakerId] : null;
   /* v2.10 — the scene kicker names the chapter the player is in. */
   const chapter = getCurrentChapter(S);
+  /* The body's newlines are line breaks. Only the two comparison cards (the shop compare and the
+     trip compare) put a newline in a scene text, and both are bullet lists: collapsing them printed
+     the comparison as one run-together paragraph. Every other scene text is a single line. */
+  const sceneText = countryLevelNarrative(sc.text, S);
 
   /* W122 — the decision scene as an illuminated storybook spread.
      GAME DESIGN CALLS (mine, unsourced):
@@ -1524,7 +1528,7 @@ function renderActiveSceneHtml(S) {
       <h2 class="sp-title">${esc(sc.title)}</h2>
       ${speaker ? `<div class="muted sp-speaker">${esc(speaker.fullName)} · ${esc(speaker.relationLabel)} (${esc(speaker.traitTags.join(', '))})</div>` : ''}
       ${Array.isArray(sc.people) && sc.people.length ? `<div class="muted scene-people" style="font-size:0.85rem;margin:2px 0 6px">${sc.people.map(x => `${esc(x.label.charAt(0).toUpperCase() + x.label.slice(1))}, ${esc(x.name)}`).join(" · ")}</div>` : ""}
-      <p class="scene-body${sceneBodyDropCapClass(countryLevelNarrative(sc.text, S))}">${esc(countryLevelNarrative(sc.text,S))}</p>
+      <p class="scene-body${sceneBodyDropCapClass(sceneText)}">${esc(sceneText).replace(/\n/g, '<br>')}</p>
       ${sc.details?.text?`<details class="scene-details"><summary>${esc(sc.details.label||'Details')}</summary><p class="muted">${esc(sc.details.text)}</p></details>`:''}
       <div class="scene-choices">
         ${(() => {
@@ -4859,7 +4863,7 @@ function financeLineSvg(S, pts, opts) {
     </svg>${(() => {
       const hi = pts.reduce((bi, p, k) => (p.value > pts[bi].value ? k : bi), 0);
       const picks = [...new Set([0, hi, pts.length - 1])].sort((x, y) => x - y);
-      return `<div class="chart-labels" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:0.78rem;margin-top:4px;color:var(--ink-secondary)">${picks.map(k => `<span>${esc(pts[k].label)}: ${esc(formatMoney(pts[k].value, S.country))}</span>`).join('')}</div>`;
+      return `<div class="chart-labels" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:0.78rem;margin-top:4px;color:var(--ink-secondary)">${picks.map(k => `<span>${esc(pts[k].label)}: ${opts.valueWord ? esc(opts.valueWord) + ' ' : ''}${esc(formatMoney(pts[k].value, S.country))}</span>`).join('')}</div>`;
     })()}`;
 }
 
@@ -4879,7 +4883,7 @@ function renderFinanceChartsHtml(S) {
       <div data-chart="income-expenses" data-total-in="${Math.round(totalIn)}" data-total-out="${Math.round(totalOut)}">
         ${financeGroupedBarSvg(S, buckets, { ariaLabel: 'Income versus expenses over time' })}
         <div class="muted" style="font-size:0.82rem;margin-top:6px">
-          <span style="color:var(--chart-green)">■ Money in</span> · <span style="color:var(--chart-terracotta)">■ Money out</span>, cash account, ${mode === 'month' ? 'by month' : 'by year'}${truncated ? ' (last 24 years shown)' : ''}. Total in: <strong class="mono">${esc(formatMoney(totalIn, S.country))}</strong> · Total out: <strong class="mono">${esc(formatMoney(totalOut, S.country))}</strong>. Drawn from your ${cashEntries.length} recorded cash transactions.
+          <span style="color:var(--chart-green)">■ Money in</span> · <span style="color:var(--chart-terracotta)">■ Money out</span>, cash account, ${mode === 'month' ? 'by month' : 'by year'}${truncated ? ' (last 24 years shown)' : ''}. Total in: <strong class="mono">${esc(formatMoney(totalIn, S.country))}</strong> · Total out: <strong class="mono">${esc(formatMoney(totalOut, S.country))}</strong> · ${cashEntries.length} of ${ledgerCount} transactions are in the cash account.
         </div>
       </div>`;
   }
@@ -4889,7 +4893,7 @@ function renderFinanceChartsHtml(S) {
      cash-account lines are plotted). Labelled cash, never net worth. */
   let cashHtml = '';
   if (ledgerCount < 2 || cashEntries.length < 2) {
-    cashHtml = `<p class="muted">${cashEntries.length} transactions · More history needed</p>`;
+    cashHtml = `<p class="muted">${cashEntries.length} of ${ledgerCount} transactions are in the cash account · More history needed</p>`;
   } else {
     const chrono = [...cashEntries].reverse();
     const pts = chrono.map(e => ({
@@ -4900,9 +4904,9 @@ function renderFinanceChartsHtml(S) {
     const lo = Math.min(...bals), hi = Math.max(...bals);
     cashHtml = `
       <div data-chart="cash-balance" data-first-balance="${Math.round(pts[0].value)}" data-last-balance="${Math.round(pts[pts.length - 1].value)}" data-min-balance="${Math.round(lo)}" data-max-balance="${Math.round(hi)}">
-        ${financeLineSvg(S, pts, { color: 'var(--chart-navy)', ariaLabel: 'Cash balance over time' })}
+        ${financeLineSvg(S, pts, { color: 'var(--chart-navy)', ariaLabel: 'Cash balance over time', valueWord: 'balance' })}
         <div class="muted" style="font-size:0.82rem;margin-top:6px">
-          Cash now: <strong class="mono">${esc(formatMoney(pts[pts.length - 1].value, S.country))}</strong> · Lowest cash: <strong class="mono">${esc(formatMoney(lo, S.country))}</strong> · Highest cash: <strong class="mono">${esc(formatMoney(hi, S.country))}</strong> · ${pts.length} cash lines, oldest first. This is cash only, not net worth (homes, cars, gold and debts are not in it).
+          Cash now: <strong class="mono">${esc(formatMoney(pts[pts.length - 1].value, S.country))}</strong> · Lowest cash: <strong class="mono">${esc(formatMoney(lo, S.country))}</strong> · Highest cash: <strong class="mono">${esc(formatMoney(hi, S.country))}</strong> · ${pts.length} of ${ledgerCount} transactions are in the cash account, oldest first. This is cash only, not net worth (homes, cars, gold and debts are not in it).
         </div>
       </div>`;
   }
@@ -5002,7 +5006,7 @@ function renderFinanceChartsHtml(S) {
     <div class="card">
       <div class="section-head">
         <h3>Money History</h3>
-        <span class="hud-pill mono">${ledgerCount} ledger lines recorded</span>
+        <span class="hud-pill mono">${ledgerCount} transaction${ledgerCount === 1 ? '' : 's'} recorded</span>
       </div>
       <div class="money-empty">
         <div class="money-empty-kicker">Monthly household statement</div>
@@ -5019,7 +5023,7 @@ function renderFinanceChartsHtml(S) {
   /* v369 — one line, not two, while the ledger is too thin to draw either cash
      chart: the two slots share the same missing history. */
   const cashSlots = ledgerCount < 2
-    ? `<p class="muted">${ledgerCount} transaction${ledgerCount === 1 ? '' : 's'} recorded · More history needed, money in vs money out and the cash balance line both start once there are a few lines to compare.</p>`
+    ? `<p class="muted">More history needed, money in vs money out and the cash balance line both start once there are a few lines to compare.</p>`
     : `<h4 style="font-family:var(--font-editorial);font-size:1rem;margin:10px 0 6px">Money In vs Money Out</h4>
       ${incomeHtml}
       <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Cash Balance Over Time (cash, not net worth)</h4>
@@ -5029,7 +5033,7 @@ function renderFinanceChartsHtml(S) {
     <div class="card">
       <div class="section-head">
         <h3>Money History</h3>
-        <span class="hud-pill mono">${ledgerCount} ledger lines recorded</span>
+        <span class="hud-pill mono">${ledgerCount} transaction${ledgerCount === 1 ? '' : 's'} recorded</span>
       </div>
       ${cashSlots}
       <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Net Worth Over Time</h4>

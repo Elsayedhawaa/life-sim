@@ -45,7 +45,9 @@ const text = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').re
   const t = text(renderFinanceTabHtml(s, { finSub: 'cashflow' }));
   assert.ok(!t.includes('Nothing to chart yet'), 'one line is not the empty state');
   assert.equal((t.match(/More history needed/g) || []).length, 1, 'a thin ledger gets one note, not two');
-  assert.ok(t.includes('1 transaction recorded'), 'the thin note carries the real count');
+  /* re-derived in v514: this used to require the count in the thin note, but the pill directly above already
+     prints it in the same words, and a figure printed twice is a defect. The count is still asserted, once. */
+  assert.equal((t.match(/1 transaction recorded/g) || []).length, 1, 'the count is printed once, in the pill, not again in the note');
   assert.ok(!renderFinanceTabHtml(s, { finSub: 'cashflow' }).includes('data-chart="income-expenses"'), 'no chart from one line');
 }
 
