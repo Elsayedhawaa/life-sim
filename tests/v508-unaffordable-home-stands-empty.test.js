@@ -19,8 +19,11 @@ function life(value) {
   const r = eng.findTenant(S, p);
   assert.equal(r.ok, false); assert.match(r.msg, /priced above the local market/);
   const html = ui.renderLandlordSectionHtml(S);
-  assert.ok(!html.includes('landlord-find-tenant'), 'no search button when it could only refuse'); }
+  /* test updated for the one-button ruling (v223), not a fault fixed: the button stays on every empty property, disabled where it could only refuse */
+  assert.match(html, /data-action="landlord-find-tenant"[^>]*disabled[^>]*>Find a tenant now/, 'the search button is shown disabled, never live, when it could only refuse');
+  assert.ok(html.includes('priced above the local market'), 'the card line still says why'); }
 { const { S, p } = life(60000);
   assert.equal(eng.rentAffordability(S, p).affordable, true, 'a modest flat is affordable');
-  assert.equal(eng.findTenant(S, p).ok, true); }
+  assert.equal(eng.findTenant(S, p).ok, true);
+  assert.doesNotMatch(ui.renderLandlordSectionHtml(S), /data-action="landlord-find-tenant"[^>]*disabled/, 'an affordable home keeps a live button'); }
 console.log('v508 ok');

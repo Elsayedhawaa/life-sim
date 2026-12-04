@@ -161,7 +161,9 @@ function renderTenantCardHtml(S, prop) {
     /* A BUTTON THAT CAN ONLY REFUSE IS WORSE THAN NO BUTTON. With no tenant in the country able to pay this rent, the search
        button is not offered at all; the card's own line says why. */
     const afford = rentAffordability(S, prop);
-    if (afford.affordable) actions.push(`<button class="btn btn-sm" data-action="landlord-find-tenant" data-id="${esc(prop.id)}"${st?.status==='pending'?' disabled':''}>Find a tenant now</button>`);
+    /* v223 - THE SAME BUTTON ON EVERY EMPTY PROPERTY. Where no tenant can pay the rent the button stays, disabled, and the line above it says why
+       (the v508 card line), so an empty home never looks like a dead end and never offers a click that can only refuse. */
+    actions.push(`<button class="btn btn-sm" data-action="landlord-find-tenant" data-id="${esc(prop.id)}"${(!afford.affordable || st?.status==='pending') ? ' disabled' : ''}>Find a tenant now</button>`);
   }
   if (t && t.jobLost && !t.eviction) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-give-time" data-id="${esc(prop.id)}">Give them 3 months to find work</button>`);
