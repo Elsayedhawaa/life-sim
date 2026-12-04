@@ -106,6 +106,18 @@ export function isPayFrozen(S) {
   return (Number(job.payFrozenUntilYear) || 0) >= (Number(S.year) || 0);
 }
 
+/* The cause named on the payslip. A save from before stored the whole clause ("pay is frozen while X lasts. No rises this year"); a new one stores the event name. */
+function freezeCause(reason) {
+  const r = String(reason || '').trim();
+  const m = /^pay is frozen while (.+?) lasts\b/i.exec(r);
+  const name = (m ? m[1] : r).trim();
+  return !name || /^the crisis$/i.test(name) ? '' : name;
+}
+/* Three facts, one sentence each: how long it runs (the field holds the LAST frozen year), the cause, and what it does to the gross. The bold "Pay frozen." heading comes from the screen. */
+export function payFreezeSentence(job) {
+  const year = Number(job?.payFrozenUntilYear) || 0, cause = freezeCause(job?.payFreezeReason);
+  return `${year ? `The freeze runs through ${year}. ` : ''}${cause ? `${cause[0].toUpperCase()}${cause.slice(1)} is the cause. ` : ''}Your gross does not rise while the freeze lasts.`;
+}
 export function payFreezeInfo(S) {
   const job = S?.career?.job;
   if (!isPayFrozen(S)) return { frozen: false, untilYear: null, reason: null };
@@ -136,7 +148,7 @@ export function salaryNetFor(S) {
   const isCit = (S.legal?.citizenships || []).includes(S.country) || S.legal?.residency?.kind === 'permanent_resident';
   const frozen = isPayFrozen(S);
   const freezeNote = frozen
-    ? `Pay is frozen${job.payFrozenUntilYear ? ` until ${job.payFrozenUntilYear}` : ''}, ${job.payFreezeReason || 'the crisis means no rises this year'}. Your gross does not rise while the freeze lasts.`
+    ? payFreezeSentence(job)
     : '';
   if (!canLegallyEarnSalary(S)) {
     return { ...empty, hasJob: true, withheld: true, payFrozen: frozen, freezeNote, workMode: job.workMode || 'normal' };

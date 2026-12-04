@@ -1,15 +1,25 @@
 import assert from 'node:assert/strict';
 /* v526 - THE PART-TIME ROW SAYS WHAT THE PART-TIME CUT IS. A row that goes from +55,591 to -9,066 has to explain itself on the card:
-   the label now carries the sales share, read from BUSINESS_PART_TIME_REV_MULT, not typed. */
+   "the shop sells 60% of what it would full-time" (the share read from BUSINESS_PART_TIME_REV_MULT, not typed). It is one
+   label, so the row reads the same whether he has the free hours or not; the lack of hours adds only its reason. */
 const store = new Map();
 globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const sc = await import('../src/core/schema.js');
 const be = await import('../src/systems/businessEngine.js');
 const bs = await import('../src/ui/businessScreens.js');
-const S = sc.createNewLifeState({ seed: 7, country: 'egy', birthYear: 1990, familyTier: 'wealthy', gender: 'm' });
-sc.ensureExtendedState(S); S.year = 2025; S.month = 3; S.player.age = 35; S.money.cash = 90000000;
-const card = bs.renderLaunchScreen(S, be.findVentureRow(S, 'cafe'), { bizLaunchDistrict_cafe: 'Heliopolis' });
-const rows = [...card.matchAll(/<div class="bd-way">[\s\S]*?<\/div>/g)].map(m => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
-assert.match(rows[1], new RegExp(`part-time · ${be.BUSINESS_PART_TIME_HOURS} h/week · ${Math.round(be.BUSINESS_PART_TIME_REV_MULT * 100)}% of the sales`));
-assert.ok(!/of the sales/.test(rows[0]) && !/of the sales/.test(rows[2]), 'only the part-time row carries the cut');
+const mk = (job) => {
+  const S = sc.createNewLifeState({ seed: 7, country: 'egy', birthYear: 1990, familyTier: 'wealthy', gender: 'm' });
+  sc.ensureExtendedState(S); S.year = 2025; S.month = 3; S.player.age = 35; S.money.cash = 90000000;
+  if (job) { S.career.employed = true; S.career.job = job; }
+  const card = bs.renderLaunchScreen(S, be.findVentureRow(S, 'cafe'), { bizLaunchDistrict_cafe: 'Heliopolis' });
+  return [...card.matchAll(/<div class="bd-way">[\s\S]*?<\/div>/g)].map(m => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+};
+const pct = Math.round(be.BUSINESS_PART_TIME_REV_MULT * 100);
+const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h/week · the shop sells ${pct}% of what it would full-time`;
+const free = mk();
+assert.ok(free[1].startsWith(phrase), free[1]);
+assert.ok(!/of what it would full-time/.test(free[0]) && !/of what it would full-time/.test(free[2]), 'only the part-time row carries the cut');
+const busy = mk({ title: 'Fixture', employer: 'Fixture Co', monthlyGross: 20000, hoursPerWeek: 60, workMode: 'overtime' });
+assert.match(busy[1], /not enough for it/, 'the fixture has no free hours: ' + busy[1]);
+assert.ok(busy[1].startsWith(phrase), 'the same words with no free hours: ' + busy[1]);
 console.log('v526 ok');

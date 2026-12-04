@@ -1977,7 +1977,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   const headMonth = head ? head.m : null;
   const ways = [
     ['full_time', 'self', `Myself, full-time · ${BUSINESS_FULL_TIME_HOURS} h/week`],
-    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week · ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)}% of the sales`],
+    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week · the shop sells ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)}% of what it would full-time`],
     ['full_time', 'manager', 'A manager runs it']
   ];
   const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };

@@ -222,14 +222,14 @@ export function warnCrisisYear(S, info) {
   if (!unwarned.length) return { ok: false, msg: 'Already warned for this crisis.' };
   const names = unwarned.map((e) => e.name).join(', ');
   const untilYear = Math.max(...info.events.map((e) => e.endYear || S.year));
-  const frozenTo = setPayFreeze(S, untilYear, `pay is frozen while ${names} lasts. No rises this year`);
+  const frozenTo = setPayFreeze(S, untilYear, names);
   for (const e of unwarned) c.crisisWarnings[e.id] = { year: S.year, month: S.month };
   const scene = buildCrisisWarningScene(S,{names,untilYear:frozenTo,employer:job.employer,key:`crisis_warn_${unwarned.map(e=>e.id).join('_')}_${S.year}`});
   const queued = queueScene(S, scene, true);
   if (queued) {
-    recordJournal(S, `${names}: headhunters are calling less, ${frozenTo ? `your pay at ${job.employer} is frozen until ${frozenTo}, and ` : ''}redundancies are a real risk while the crisis lasts.`, 'career');
+    recordJournal(S, `${names}: headhunters are calling less, ${frozenTo ? `your pay at ${job.employer} is frozen through ${frozenTo}, and ` : ''}redundancies are a real risk while the crisis lasts.`, 'career');
   }
-  return { ok: queued, msg: queued ? (frozenTo ? `Warned about ${names}, pay frozen until ${frozenTo}.` : `Warned about ${names}.`) : 'Warning could not be queued.' };
+  return { ok: queued, msg: queued ? (frozenTo ? `Warned about ${names}, pay frozen through ${frozenTo}.` : `Warned about ${names}.`) : 'Warning could not be queued.' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -633,7 +633,7 @@ export function buildCrisisWarningScene(S,{names,untilYear,employer,key}){
     maxPerLife: 3,
     category: 'career',
     title: `${names}: Your Job Is About to Feel It`,
-    text: `${job.employer} · ${names}. What changes: ${untilYear ? `pay frozen until ${untilYear}, ` : ''}fewer job leads, higher layoff risk.`,
+    text: `${job.employer} · ${names}. What changes: ${untilYear ? `pay frozen through ${untilYear}, ` : ''}fewer job leads, higher layoff risk.`,
     crisisWarningSnapshot:{names,untilYear,employer:job.employer,key},
     choices: [
       {
@@ -647,7 +647,7 @@ export function buildCrisisWarningScene(S,{names,untilYear,employer,key}){
         label: 'Start looking now, before the cuts come',
         effect: (st) => {
           ensureCareerConsequenceState(st).jobLoss.lookingEarly = true;
-          recordJournal(st, `With ${names} in the news, you started looking for work before the cuts came${untilYear ? `, pay is frozen at ${job.employer} until ${untilYear}` : ''}.`, 'career');
+          recordJournal(st, `With ${names} in the news, you started looking for work before the cuts came${untilYear ? `, pay is frozen at ${job.employer} through ${untilYear}` : ''}.`, 'career');
         }
       }
     ]
