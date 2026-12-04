@@ -6150,12 +6150,15 @@ ${renderPetCornerHtml(S)}
   `;
 }
 
+/* c34: the Egyptian price rows were read in late 2026. A year before that has no Egyptian price, and a converted one is not shown. */
+function egyPriceCurrent(S, id) { const r = egyPriceFor(id); return !!r && egyPriceEgp(r) != null && S.year >= 2026; }
+
 export function renderCarShowroomSubtabHtml(S, uiState) {
   /* v494: Egypt is the one showroom checked against the distributor lineups, so a model absent from every Egyptian lineup
      is not offered there. Rows the check could not settle stay, and no other country's list is touched. */
   const egyListed = (c) => { const a = egyAvailabilityFor(c.brandName, c.model); return !a || a.status !== 'not_sold'; };
   const eraCars = CARS_MEGA_CATALOG.filter(c => carSoldInCountry(c, S.country) && c.yearFrom <= S.year && c.yearTo >= S.year
-    && (S.country !== 'egy' || egyListed(c))
+    && (S.country !== 'egy' || (egyListed(c) && egyPriceCurrent(S, c.id))) /* c34: in Egypt a car without an Egyptian price is not listed at a converted one */
     /* a trim is offered as a variant of its base model, not as a car of its own */
     && !isTrimRow(c));
   const q = String(uiState.carQuery || '').trim().toLowerCase();
@@ -6168,7 +6171,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
 
   const colorIdx = Number(uiState.carColorIdx || 0) % CAR_COLORS.length;
   const selColor = CAR_COLORS[colorIdx] || CAR_COLORS[0];
-  const selTrim = CAR_TRIMS.find(t => t.id === uiState.carTrimId) || CAR_TRIMS[0];
+  const selTrim = S.country === 'egy' ? CAR_TRIMS[0] : (CAR_TRIMS.find(t => t.id === uiState.carTrimId) || CAR_TRIMS[0]); /* c34: the percent trims are not Egyptian list trims, so Egypt shows none */
   const previewCar = filtered[0] || eraCars[0] || CARS_MEGA_CATALOG[0];
   const licValid = S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year;
 
@@ -6194,15 +6197,15 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
-          <div class="muted">Paint for your car: <strong>${esc(selColor.label)}</strong>. Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. ${previewCar.hp} horsepower, a ${esc(String(previewCar.body).toLowerCase())}${previewCar.seats ? ` with ${previewCar.seats} seats` : ''}.</div>
+          <div class="muted">Paint for your car: <strong>${esc(selColor.label)}</strong>. ${S.country === 'egy' ? '' : `Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. `}${previewCar.hp} horsepower${previewCar.seats ? `, ${previewCar.seats} seats` : ''}.</div>
           <div class="color-swatch-row" role="group" aria-label="Paint Color">
             ${CAR_COLORS.slice(0, 14).map((col, idx) => `
               <button type="button" class="color-swatch-btn ${idx === colorIdx ? 'active' : ''}" style="background:${col.hex}" title="${esc(col.label)}" data-action="pick-car-color" data-idx="${idx}"></button>
             `).join('')}
           </div>
-          <select class="filter-select" data-filter="carTrimId" aria-label="Car Trim">
+          ${S.country === 'egy' ? '' : `<select class="filter-select" data-filter="carTrimId" aria-label="Car Trim">
             ${CAR_TRIMS.map(tr => `<option value="${tr.id}" ${tr.id === selTrim.id ? 'selected' : ''}>Trim: ${esc(tr.label)}${tr.mult > 1 ? ` (+${Math.round((tr.mult - 1) * 100)}% price)` : ''}</option>`).join('')}
-          </select>
+          </select>`}
         </div>
       </div>
 
@@ -6218,7 +6221,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         </select>
       </div>
 
-      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `No ${clsFilter === 'all' ? '' : clsFilter.toUpperCase() + ' '}car is on sale in ${S.year}.`}</p>` : ''}
+      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `${S.country === 'egy' && !q ? `The showroom has no new-car price list for ${S.year}. The used lot above is open.` : `No ${clsFilter === 'all' ? '' : clsFilter.toUpperCase() + ' '}car is on sale in ${S.year}.`}`}</p>` : ''}
       ${filtered.slice(0, 26).map(car => {
         /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
            so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
@@ -6234,7 +6237,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
               <span>Cash: <strong class="mono">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: ${esc(formatMoney(down25, S.country, true))}${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
               ${(() => {
                 /* a trim removed from this country's showroom must not survive as a variant of a base that stayed */
-                const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || !((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold'));
+                const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || (!((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold') && egyPriceCurrent(S, v.id)));
                 if (!vs.length) return '';
                 return `<span class="muted">Also sold as: ${vs.map(v => {
                   const vRow = S.country === 'egy' ? egyPriceFor(v.id) : null;
