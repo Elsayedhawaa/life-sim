@@ -23,6 +23,7 @@ import { listPhrase } from '../core/listPhrase.js';
 import { worldEventEffects, crisisSalaryMultForTrack, crisisExposureNote } from './worldEvents.js';
 import { inflationRate } from '../data/economy.js';
 import { fitnessBand } from './mortalityModel.js';
+import { salaryNetFor } from './moneyTruth.js';
 import { entityFor } from './worldRoster.js';
 import { driftGapMonths, quietSpan } from './socialEnergy.js';
 
@@ -113,7 +114,9 @@ export function salaryCauseRows(S) {
   const rows = [];
   const job = S.career?.job;
   if (!S.career?.employed || !job) return rows;
-  rows.push({ label: 'The job', detail: `${job.title} at ${job.employer}, since ${job.startYear}. Your gross pay is ${formatMoney(job.monthlyGross, S.country)} a month.` });
+  /* the payslip's own gross (overtime, the crisis multiplier, the legal-floor repair), never the stored contract figure */
+  const slip = salaryNetFor(S); slip.contractGross = Math.round(Number(job.monthlyGross) || 0);
+  rows.push({ label: 'The job', detail: `${job.title} at ${job.employer}, since ${job.startYear}. ${slip.withheld ? `Your contract pays ${formatMoney(slip.contractGross, S.country)} a month, none of it paid while your work authorisation is not valid.` : `Your gross pay is ${formatMoney(slip.gross, S.country)} a month.`}` });
   if (job.weeklyHours) {
     const stdWeek = Number(job.standardWeek) || Number(contractRuleFor(S.country).weeklyHours) || 40;
     const d = Number(job.weeklyHours) - stdWeek;
