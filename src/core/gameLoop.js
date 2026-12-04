@@ -64,6 +64,7 @@ import { checkCareerConsequences } from '../systems/careerConsequences.js';
 import { noteRandomLifeEventFired, isRandomLifeSceneCurrent, restoreRandomLifeScene } from '../systems/eventEngine.js';
 /* v2.15 W4 — era world events fire on the calendar tick. */
 import { tickWorldEvents } from '../systems/worldEvents.js';
+import { tickJail } from '../systems/jail.js';
 /* v2.15 W2 — career market monthly tick (headhunters, rivals, pension
    growth, teamwork drift). Runs on its own seeded stream, never the
    game's main stream. */
@@ -495,6 +496,7 @@ export function advanceSingleTurn(S) {
        so the month the crisis starts, pay, business revenue and savings
        already feel it. */
     tickWorldEvents(S);
+    tickJail(S); /* a month inside is a month not worked: counts down before the settlement */
 
     if (!S.gameOver) {
       /* Visa first: a spouse who becomes undocumented this month must not

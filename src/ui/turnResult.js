@@ -12,6 +12,7 @@ import { formatMoney, getCountry } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { entryDelta, entryCurrencyIsCurrent } from '../core/ledgerCurrency.js';
 import { esc, countryLevelNarrative } from './views.js';
+import { isInJail } from '../systems/jail.js';
 
 function num(v) {
   const n = Number(v);
@@ -229,6 +230,10 @@ export function renderTurnResultCardHtml(S, uiState) {
         ${shown.map(l => `<li><span>${esc(l.label)}</span><span class="mono ${l.delta >= 0 ? 'text-good' : 'text-bad'}">${esc(signedMoney(l.delta, rc))}</span></li>`).join('')}
         ${more > 0 ? `<li class="muted">and ${more} more movement${more === 1 ? '' : 's'}</li>` : ''}
       </ul>` : ''}`);
+  }
+  if (isInJail(S)) {
+    /* A silent zero is a lie by omission: say why no pay came in. (Deploy 17.) */
+    marketsInner.push(`<div class="trc-note">Inside this month: no pay came in.</div>`);
   }
   if (S.player.age >= 18) {
     marketsInner.push(`<div class="trc-note">Cash on hand: <strong class="mono ${r.cashBalance < 0 ? 'text-bad' : ''}">${esc(formatMoney(num(r.cashBalance), rc))}</strong></div>`);

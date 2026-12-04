@@ -26,6 +26,7 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
+import { sendToPrison } from './jail.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
@@ -1886,11 +1887,45 @@ export function launchCivilLawsuit(S, suitId) {
 export function crimeConvictionPreview(S, crimeId) {
   const cr = V1_CRIMES.find(c => c.id === crimeId);
   if (!cr) return null;
+  const sentence = crimeSentenceFor(S, crimeId);
   const rent = getCountry(S.country).monthlyBasket2026.rentStandard;
   return {
-    baseFine: Math.round(eraLocalCost(rent * 3, S.country, S.year)),
+    baseFine: sentence.fine,
+    months: sentence.months,
     lawyerFee: Math.round(eraLocalCost(rent * 1.5, S.country, S.year)),
   };
+}
+
+/* The sentence ladder (deploy 17). Severity rises down the list, in both columns,
+   so the fine and the months can never disagree about which crime is worse.
+   U is one month of the country's standard rent that year, used as the price
+   index for fines. It is a country price level, not the rent this character
+   happens to pay, so a man living in his parents' flat is fined the same as a
+   man renting next door. Grounded on the Penal Code as it stood in the 1990s:
+   petty theft was a misdemeanour punished by a fine or a short term, and armed
+   robbery under article 314 was hard labour, which is why the top of the ladder
+   is time rather than money. */
+export const CRIME_SENTENCE = {
+  shoplift: { fineU: 2, months: 0 },
+  pickpocket: { fineU: 2.5, months: 0 },
+  bike: { fineU: 3, months: 0 },
+  burgle: { fineU: 4, months: 2 },
+  deal: { fineU: 5, months: 3 },
+  car: { fineU: 6, months: 3 },
+  fraud: { fineU: 7, months: 4 },
+  hack: { fineU: 8, months: 6 },
+  smuggle: { fineU: 9, months: 6 },
+  assault: { fineU: 10, months: 12 },
+  robbery: { fineU: 12, months: 36 },
+};
+export function crimeFineUnitLocal(S) {
+  return Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year));
+}
+export function crimeSentenceFor(S, crimeId) {
+  const t = CRIME_SENTENCE[crimeId];
+  if (!t) return null;
+  const unit = crimeFineUnitLocal(S);
+  return { fine: Math.round(unit * t.fineU), months: t.months, unit };
 }
 
 export const CRIME_NOUN = { shoplift: 'shoplifting', pickpocket: 'pickpocketing', bike: 'bike theft', burgle: 'burglary', car: 'car theft', deal: 'dealing', fraud: 'fraud', hack: 'hacking', assault: 'assault', smuggle: 'smuggling', robbery: 'armed robbery' };
@@ -1912,8 +1947,15 @@ export function commitRiskyCrime(S, crimeId) {
     const lawyerFee = price.lawyerFee;
     const convict = (st, factor, how) => {
       st.legal.criminalRecord = true; kase.status = 'closed'; kase.outcome = 'convicted';
-      const fine = Math.round(baseFine * factor); kase.fine = Math.min(Math.max(0, st.money.cash), fine);
-      walletMove(st, -kase.fine, `Criminal fine & defense: ${cr.label}`, 'legal');
+      /* The fine describes the crime, not his wallet: it is charged in full, and
+         whatever he cannot pay becomes a negative cash balance, which the game
+         already reads as debt. (Deploy 17: the old cap made the fine equal to his
+         cash, which is why armed robbery came out cheaper than shoplifting.) */
+      const fine = Math.round(baseFine * factor);
+      kase.fine = fine;
+      walletMove(st, -fine, `Criminal fine & defense: ${cr.label}`, 'legal');
+      kase.months = Math.max(0, Math.round((crimeSentenceFor(st, crimeId)?.months || 0)));
+      if (kase.months > 0) sendToPrison(st, kase.months, kase.charge);
       const hadJob = !!st.career.employed;
       if (hadJob) { st.career.employed = false; st.career.job = null; }
       st.player.vitals.happiness = clamp(st.player.vitals.happiness - 24);
@@ -1945,7 +1987,10 @@ export function commitRiskyCrime(S, crimeId) {
     }, true);
     return { ok: false, msg: `Arrested and charged with ${CRIME_NOUN[cr.id] || 'a crime'}. Decide how to face it.` };
   } else {
-    const haul = Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year) * Math.max(0.05, cr.payShare || 0.08));
+    /* `cr.payShare || 0.08` turned assault's zero share into an eight percent cut
+       of salary, so beating someone up paid. A crime with no share pays nothing. */
+    const share = Number(cr.payShare) || 0;
+    const haul = share > 0 ? Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year) * Math.max(0.05, share)) : 0;
     walletMove(S, haul, `Illicit proceeds (${cr.label})`, 'money');
     S.player.vitals.stress = clamp(S.player.vitals.stress + 9);
     recordJournal(S, `Slipped away undetected with ${formatMoney(haul, S.country)} from ${CRIME_NOUN[cr.id] || 'a crime'}.`, 'money');

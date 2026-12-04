@@ -23,6 +23,7 @@ import { presentAbroadDestinations, studyAbroadOpen, restoreAbroadDecision } fro
 import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState } from '../core/schema.js';
+import { isInJail } from './jail.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge } from '../data/economy.js';
 import {
@@ -1999,6 +2000,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
 }
 
 export function applyForJob(S, jobOffer) {
+  if (isInJail(S)) return { ok: false, msg: 'You are inside this month. No employer hires from a cell.' };
   const pre = checkJobApplication(S, jobOffer);
   if (!pre.ok) return { ok: false, msg: pre.msg };
   const scored = scoreJobInterview(S, jobOffer);

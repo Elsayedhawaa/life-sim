@@ -195,6 +195,7 @@ import { homeSaleQuote } from '../systems/propertyLandlord.js';
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview } from '../systems/completeLifeSystems.js';
+import { isInJail, jailMonthsLeft } from '../systems/jail.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
@@ -3224,6 +3225,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
      for everyone else; the Job Market section keeps its gate sentence
      untouched for anyone who taps back to it. */
   const sub = uiState.workSub || (S.player.age < 18 ? 'gigs' : 'jobs');
+  const jailed = isInJail(S); /* deploy 17: the Career tab says so instead of offering work */
   const allJobs = listAvailableJobs(S);
   const allVentures = listAllBusinessVentures(S);
 
@@ -3365,16 +3367,23 @@ export function renderWorkTabHtml(S, uiState = {}) {
     ${currentJobHtml}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Ground duty</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
     ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { const pv = retirementIncomePreview(S); return 'Next pension: '+esc(formatMoney(pv.monthly,S.country))+'/mo'+(pv.private>0?`<br><span class="muted">${esc(formatMoney(pv.state,S.country))} from the state and ${esc(formatMoney(pv.private,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`:''}
+    ${jailed ? `<div class="card">
+      <div class="section-head">
+        <h3>In prison</h3>
+        <span class="hud-pill">${jailMonthsLeft(S)} month${jailMonthsLeft(S) === 1 ? '' : 's'} left</span>
+      </div>
+      <p>Inside for ${esc(S.legal.jail.charge || 'the charge')}, until month ${S.legal.jail.untilMonth} of ${S.legal.jail.untilYear}. You cannot work or apply while you are in here.</p>
+    </div>` : ''}
     <div class="card">
       <div class="section-head">
-        <h3>Local Job Market, ${esc(cObj.name)} (${filteredJobs.length}/${allJobs.length})</h3>
-        <span class="muted">Job listings</span>
+        <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Local Job Market, ${esc(cObj.name)} (${filteredJobs.length}/${allJobs.length})`}</h3>
+        <span class="muted">${jailed ? 'Closed to you' : 'Job listings'}</span>
       </div>
       ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)}, ${S.career.lastApplication.hired ? '✓ Hired.' : esc(S.career.lastApplication.reason)}</p>` : ''}
-      <div class="catalog-filter-bar">
+      ${jailed ? '' : `<div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
         <button type="button" class="btn btn-sm ${onlyQual ? 'btn-navy' : ''}" data-action="toggle-job-qual">${onlyQual ? '✓ Qualified Only' : 'Show Qualified Only'}</button>
-      </div>
+      </div>`}
       ${(() => {
         /* v2.18 purge — what every job in this country comes with, printed
            once above the market instead of on all 35 listings: medical
@@ -3387,7 +3396,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         const rise = (mv.steps || []).length ? `, rising to ${mv.steps[mv.steps.length - 1][1]} days after ${mv.steps[mv.steps.length - 1][0]} years` : '';
         return `<p class="muted">Annual leave: ${base} days · Sick leave: ${mc.sickDaysPaid} paid days · Medical insurance: ${esc(mc.note)}</p>`;
       })()}
-      ${filteredJobs.slice(0, 35).map(j => renderMarketListingHtml(S, j)).join('')}
+      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : filteredJobs.slice(0, 35).map(j => renderMarketListingHtml(S, j)).join('')}
     </div>
   `;
 }
@@ -6719,14 +6728,22 @@ function renderCourtsAndCrimeSubtabHtml(S) {
           return `${head}${fam ? ', makes visas harder and shakes your family' : ' and makes visas harder'}.`;
         })()}</span>
       </div>
+      ${isInJail(S) ? `<p class="muted">You are inside for ${jailMonthsLeft(S)} more month${jailMonthsLeft(S) === 1 ? '' : 's'}. Nothing on this card is available until you are out.</p>` : ''}
       ${(V1_CRIMES || []).map(cr => `
         <div class="item-row">
           <div class="item-row-main">
             <strong>${esc(cr.label)}</strong>
             <span>You would be caught about 1 time in ${Math.max(1, Math.round(1 / (cr.risk || 0.35)))}.</span>
-            ${(() => { const price = crimeConvictionPreview(S, cr.id); return price ? `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))} and a criminal record on file.${S.career.employed ? ' Your job goes too.' : ''}</span>` : ''; })()}
+            ${(() => {
+              const price = crimeConvictionPreview(S, cr.id);
+              if (!price) return '';
+              /* Fine and months in one sentence, before the button: nobody presses
+                 this without seeing both halves of the sentence. (Deploy 17.) */
+              const inside = price.months > 0 ? ` and ${price.months} months inside` : '';
+              return `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))}${inside}, and a criminal record on file.${S.career.employed ? ' Your job goes too.' : ''}</span>`;
+            })()}
           </div>
-          <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) ? '' : 'disabled'}>Do it</button>
+          <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) && !isInJail(S) ? '' : 'disabled'}>Do it</button>
           ${S.player.age < (cr.minAge || 16) ? lockReason(`This opens at ${cr.minAge || 16}`, `You are ${S.player.age}`) : ''}
         </div>
       `).join('')}
