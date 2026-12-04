@@ -17,7 +17,17 @@ export function catalogLocalPrice(S, usd, typeId, countryId = null) {
      against a 45,840 wage bill, because 1.10 USD of shelf price became 5.9 EGP. */
   if (typeId === 'retail' || typeId === 'retail_shop' || typeId === 'ecommerce') return convertCurrency(usd, 'usa', where, S.year);
   /* v557 - a roastery sells food and drink, so its items convert at the price level like a cafe's, not at the cost level. */
-  return (typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery' || typeId === 'roastery_chain') ? eraUsdPrice(usd, where, S.year) : eraUsdCost(usd, where, S.year);
+  if (typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery' || typeId === 'roastery_chain') {
+    /* v560 - A CAIRO CUP IS NOT A NEW YORK CUP. The food and drink conversion carries a country factor that puts a 1997
+       Cairo espresso at 2.70 EGP and a cake slice at 4.71 against a 417 EGP month's wage, which is roughly double what a
+       1997 Cairo counter charged. A counter's price tracks the local wage it pays, not a US shelf price, so the Egyptian
+       food factor is scaled here, in the one conversion every catalogue price goes through. The figure is an assumption,
+       picked so the average item lands between 1.50 and 2.00 EGP in 1997, and it is the only place it is applied. */
+    const FOOD_LOCAL_FACTOR = { egy: 0.55 };
+    const f = FOOD_LOCAL_FACTOR[String(where || '')] ?? 1;
+    return eraUsdPrice(usd, where, S.year) * f;
+  }
+  return eraUsdCost(usd, where, S.year);
 }
 
 /* The price a business in this country prints and charges, in the money its own books are kept in. A branch abroad keeps
