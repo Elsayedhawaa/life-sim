@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const raw = JSON.parse(fs.readFileSync('/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json', 'utf8'));
+const store = new Map(Object.entries(raw));
+globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
+const V = await import('../src/ui/views.js');
+const S = loadGameFromStorage();
+const T = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+/* v223 - Banks, CDs & Loans: the savings card's sourcing sentence, "EGY 1998" and "x1.10 on the anchor"; a Deposit sentence that repeated the button's figure; the certificate card's LOCK and ACTIVE CDS figures (the button and the passbook say them); "collections"; "BM". */
+const t = T(V.renderFinanceTabHtml(S, { finSub: 'banks' }));
+assert.ok(!/not quoted from real banks|approximate/.test(t), 'no sourcing prose on the savings card');
+assert.ok(!/EGY 1998|on the anchor|policy anchor/.test(t), 'no country code or anchor jargon');
+assert.match(t, /1998: the savings rate across the country is 3\.3% a year/);
+assert.match(t, /Pays 10% more than the country average/);
+assert.equal((t.match(/1,098,602 EGP/g) || []).length, 1, 'the half-cash figure prints once, on the button');
+assert.ok(!/ACTIVE CDS/.test(t) && !/\bLOCK\b\s+1,270/.test(t), 'no repeat of the lock figure or the certificate count');
+assert.equal((t.match(/1,270 EGP/g) || []).length, 1, 'the lock figure prints once, on the button');
+assert.ok(!/collections/.test(t) && !/\bBM\b/.test(t), 'no collections, no BM');
+assert.match(t, /Banque Misr/);
+console.log('v223 banks repeats and jargon cut - OK');
