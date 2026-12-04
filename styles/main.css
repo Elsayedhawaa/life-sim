@@ -1091,8 +1091,9 @@ html.nl-open, html.nl-open body { overflow: hidden; }
      row and the strip scrolls sideways when they do not fit, so a tab is always
      a tab. The strip nudges itself to the active tab (nudgeSubtabs in main.js),
      so a tab that starts off the right edge comes into view when it is opened. */
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  /* c41: a word must never be cut at the edge. The tabs wrap onto a second row instead of scrolling, and the edge fade is gone. */
+  flex-wrap: wrap;
+  overflow-x: visible;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   gap: 0;
@@ -1101,12 +1102,10 @@ html.nl-open, html.nl-open body { overflow: hidden; }
      at the edge reads as broken text. The fade says "there is more this way"
      without a scrollbar, and the right padding is its width so the last pill
      clears the fade once it is scrolled to the end. */
-  padding: 0 20px 0 0;
+  padding: 0;
   background: transparent;
   border: 0;
   border-radius: 0;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
 }
 .subtab-bar::-webkit-scrollbar { display: none; }
 
