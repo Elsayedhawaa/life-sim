@@ -2444,20 +2444,28 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
    ========================================================================== */
 
 /* Authentic Gam'iya (Rotating Savings & Credit Circle — ROSCA / MoneyFellows) */
+/* v223 ONE OWNER FOR THE CIRCLE'S FIGURES. The monthly share, the pot and the payout month were worked out inside
+   joinGamiyaCircle, so a button could not tell the player what joining would cost. Joining and the buttons both read this. */
+export function gamiyaQuote(S, tier = 'standard', slotType = 'early') {
+  const cObj = getCountry(S.country);
+  const mult = tier === 'property' ? 3.2 : tier === 'wedding' ? 1.4 : 0.55;
+  const monthly = Math.max(50, eraLocalCost(cObj.monthlyBasket2026.rentModest * mult, S.country, S.year));
+  return { monthly, pot: monthly * 10, slotMonth: slotType === 'early' ? 2 : 10 };
+}
+
 export function joinGamiyaCircle(S, tier = 'standard', slotType = 'early') {
   ensureExtendedState(S);
   if (S.player.age < 18) return { ok: false, msg: `Must be 18+ to join a ${savingsCircleWord(S.country)} savings circle.` };
   if (S.gamiya && S.gamiya.active) return { ok: false, msg: `Finish your current 10-month ${S.gamiya.name} first (${10 - S.gamiya.currentMonth}m left).` };
 
-  const cObj = getCountry(S.country);
-  const mult = tier === 'property' ? 3.2 : tier === 'wedding' ? 1.4 : 0.55;
-  const monthlyContrib = Math.max(50, eraLocalCost(cObj.monthlyBasket2026.rentModest * mult, S.country, S.year));
+  const quote = gamiyaQuote(S, tier, slotType);
+  const monthlyContrib = quote.monthly;
   if (S.money.cash < monthlyContrib) {
     return { ok: false, msg: `Need first monthly share (${formatMoney(monthlyContrib, S.country)}) in cash to join.` };
   }
 
-  const potTotal = monthlyContrib * 10;
-  const slotMonth = slotType === 'early' ? 2 : 10;
+  const potTotal = quote.pot;
+  const slotMonth = quote.slotMonth;
   const circleName = savingsCircleTierName(S.country, tier);
 
   walletMove(S, -monthlyContrib, `Month 1/10 contribution: ${circleName}`, 'bank');
