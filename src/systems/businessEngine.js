@@ -45,6 +45,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
 import { openingRampShare } from './companyDemandChain.js';
+import { cityCommercialFactor } from '../data/propertyMarket.js';
 import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce, hireBusinessEmployee } from './businessStaff.js';
 import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
@@ -400,10 +401,15 @@ export { catalogLocalPrice } from './catalogPrice.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 /* v577 - the same pricing for a country that is not the player's: a shop abroad is priced at its own country's pay and
    costs, not Egypt's. */
-export function ventureLocalPricingIn(S, bp, countryId) {
+export function ventureLocalPricingIn(S, bp, countryId, cityId = null) {
   const country = countryId || S.country;
   const scale = ventureWageScale(country, S.year) * ventureEraFactor(S.year);
-  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', country, S.year) * scale);
+  /* v624 - THE TAKINGS ARE PRICED WHERE THE UNIT IS. The rent is the unit's own city rate, so the takings that have to pay it
+     come from the same city: the country row, times the city's commercial factor (see cityCommercialFactor), which is 1.0 for
+     the country's median city. Egypt is the only country with a commercial sheet today, so nothing moves elsewhere. */
+  const city = cityId || (country === S.country ? S.city : null);
+  const cityFactor = cityCommercialFactor(country, city, S.year);
+  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', country, S.year) * scale * cityFactor);
   return {
     scale,
     capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', country, S.year) * scale),
@@ -412,7 +418,9 @@ export function ventureLocalPricingIn(S, bp, countryId) {
   };
 }export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
-  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale);
+  /* v624 - the same city factor as ventureLocalPricingIn, from the player's own city. */
+  const cityFactor = cityCommercialFactor(S.country, S.city, S.year);
+  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale * cityFactor);
   return {
     scale,
     capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', S.country, S.year) * scale),
@@ -1268,6 +1276,13 @@ export function renameBusiness(S, biz, name) {
   return { ok: true, msg: `Renamed to ${clean}.` };
 }
 
+/* v624 - see the note at the launch roster below. */
+function openingRoster(typeId){
+  const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
+  const sector = String(typeId || '').startsWith('enterprise_') ? String(typeId).slice(11) : '';
+  const core = sector ? COMPANY_SECTORS[sector]?.core : null;
+  return core && roles.includes(core) ? [core] : roles;
+}
 export function createBusiness(S, typeId, customName = '', opts = {}) {
   ensureExtendedState(S);
   migrateBusinesses(S);
@@ -1380,7 +1395,11 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   if (!preview && !opts.unitId && !defaultUnit) {
     return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${getCountry(S.country).name} can hold it.` };
   }
-  const launchRoles = !preview && (opts.unitId || defaultUnit) ? [...new Set(staffRolesForType(bp.id) || [])].filter(r => r && r !== 'manager') : [];
+  /* v624 - A SMALL COMPANY IS SMALL. The opening roster used to be every role the type lists, so a clinic opened with
+     five on the payroll (doctor, nurse, receptionist, cleaner, security) against a first premises' takings, and lost
+     money in every country from its first month. A company type with a core role now opens with that role alone and
+     hires up as it grows, the same shape as a builder's yard opening with one crew. */
+  const launchRoles = !preview && (opts.unitId || defaultUnit) ? openingRoster(bp.id) : [];
   /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
      with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
      The shelf it opens with is six weeks of what this rota can actually hand over. */
