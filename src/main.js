@@ -372,6 +372,7 @@ import {
 } from './ui/views.js';
 /* Turn result card: after every advance / decision, say what changed. */
 import { resetLifeScopedUi } from './ui/lifeScopedUi.js';
+import { chapterCardLifeId, shouldShowChapterCard } from './ui/chapterCard.js';
 import { snapshotTurn, buildTurnResult, renderTurnResultCardHtml } from './ui/turnResult.js';
 import {
   resolveFurnishTarget,
@@ -437,7 +438,8 @@ const uiState = {
   worldSub: 'passports',
   showNewLifeModal: firstSession,
   nlStep: 1,        /* v2.49 W116 — current step of the 3-step opening (1 story / 2 family / 3 name) */
-  chapterOne: false, /* v2.49 W116 — show the Chapter One birth card after a life starts */
+  chapterOne: false,
+  chapterOneLife: null, /* which life the Chapter One card was opened for (see ui/chapterCard.js) */ /* v2.49 W116 — show the Chapter One birth card after a life starts */
   yearReview: [],  /* v2.49 W118 — ended years awaiting review, oldest first (queue) */
   yearReviewSeen: 0,  /* how many of the current run of reviews have been closed */
   skipReceipt: null, /* v364: what the last Skip ahead did (span, stop reason, pacing change); ephemeral, never saved */
@@ -585,7 +587,7 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
     </div>
     ${renderBottomDockHtml(S, uiState.activeTab, uiState)}
     ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft, step: uiState.nlStep }) : ''}
-    ${uiState.chapterOne ? renderChapterOneHtml(S) : ''}
+    ${shouldShowChapterCard(uiState, S) ? renderChapterOneHtml(S) : ''}
     ${(uiState.yearReview.length && !S.activeScene) ? renderYearReviewHtml(S, uiState.yearReview[0], uiState.yearReviewSeen + 1, uiState.yearReviewSeen + uiState.yearReview.length) : ''}
   `;
 
@@ -856,6 +858,7 @@ if (typeof document !== 'undefined') {
 
     if (action === 'close-chapter-one') {
       uiState.chapterOne = false;
+      uiState.chapterOneLife = null;
       renderApp();
       return;
     }
@@ -2960,6 +2963,7 @@ if (typeof document !== 'undefined') {
          greeting, not two). Its words are the recorded birth journal
          entry, so no text is invented for the card. */
       uiState.chapterOne = true;
+      uiState.chapterOneLife = chapterCardLifeId(S);
       saveGameToStorage(S);
       renderApp();
     }
