@@ -183,6 +183,7 @@ export const TYPE_OVERRIDES = {
      wholesale runs, price boards and bicycle delivery. It keeps the food decisions, whose own labels already read
      signature roast, coffee reviewer, barista competition and wholesale supply, and loses the fruit ones. */
   roastery_chain: { sectionLabel: 'Roastery', remove: ['fruit_morning_wholesale', 'fruit_seasonal', 'fruit_better_corner', 'fruit_spoilage', 'fruit_regulars_box', 'fruit_price_board', 'fruit_bicycle_delivery'] },
+  cafe: { sectionLabel: 'Coffee shop' },
   fruit_stall: { sectionLabel: 'Fruit Stall', set: ['fruit_morning_wholesale', 'fruit_seasonal', 'fruit_better_corner', 'fruit_spoilage', 'fruit_regulars_box', 'fruit_price_board', 'fruit_bicycle_delivery', 'food_train_staff'] },
   bakery: { remove: ['food_invite_critic'] },
   /* tech_founder trades from day one (its venture row carries real
@@ -214,6 +215,10 @@ export function decisionIdsForType(typeId, group) {
     else if (!ids.includes(newId)) ids.push(newId);
   }
   for (const addId of (ov.add || [])) if (!ids.includes(addId)) ids.push(addId);
+  /* v594 - A FRUIT STALL'S DECISIONS STAY WITH THE FRUIT STALL. They sit in the food group, so every café, bakery and
+     restaurant was offered morning wholesale runs, price boards, a regulars' box and bicycle delivery: fourteen decisions
+     on a coffee shop, eight of them reading "nobody more". The trade gets its own list or none of theirs. */
+  if (String(typeId || '') !== 'fruit_stall') return ids.filter(id => !String(id).startsWith('fruit_'));
   return ids;
 }
 export function decisionIdsForBusiness(biz) {
@@ -446,9 +451,14 @@ export function leverPhrase(S, biz, id, pctOverride = null) {
   if (pct === 0) return 'nothing this month';
   const ch = demandChain({ year: biz?.foundedYear || 2026 }, { premises: biz?.premises }, {});
   if (spec.lever === 'footfall') {
-    const n = Math.round(pct * ch.footfallBase);
-    if (n === 0) return 'nobody more';
-    return n < 0 ? `${-n} fewer people a day past the door` : `${n} more people a day past the door`;
+    /* v594 - THE DOOR HAS A NUMBER. footfallBase is 0 by design (the model measures passing trade as the people the
+       centre brings to the shop), so every footfall decision multiplied zero and printed "nobody more": the reviewer,
+       delivery, catering and every fruit decision read as if they did nothing. The base is the shop's own visits a day,
+       taken from the settled month's chain when there is one so the card and the month read one door. */
+    const base = Number(biz?.lastPL?.chain?.visitsDay) > 0 ? Number(biz.lastPL.chain.visitsDay) : (Number(ch.visitsDay) || 0);
+    const n = Math.round(pct * base);
+    if (n === 0) return 'nothing this month';
+    return n < 0 ? `${-n} fewer people a day through the door` : `${n} more people a day through the door`;
   }
   if (spec.lever === 'ticket') {
     const extra = pct * ch.ticketBase;
