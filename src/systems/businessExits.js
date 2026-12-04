@@ -254,7 +254,7 @@ export function acceptTradeSale(S, bizRef, offerArg) {
   removeFromPortfolio(S, biz);
   walletMove(S, exit.proceeds, `Trade sale, ${biz.name} sold to ${buyer}`, 'business');
   recordExit(S, biz, 'trade_sale', { buyer, amount, valuation, boughtBy: { type: 'trade', name: buyer } });
-  recordJournal(S, `Sold ${biz.name} to ${buyer} for ${money(S, amount)} (valuation ${money(S, valuation)}). ${money(S, exit.debtPaid)} went to its unpaid bills and ${money(S, exit.proceeds)} reached you. All ${staffCount} employee${staffCount === 1 ? '' : 's'} kept their jobs under the new owner. Morale up 5, they were relieved not to be let go.`, 'milestone');
+  recordJournal(S, `Sold ${biz.name} to ${buyer} for ${money(S, amount)} (valuation ${money(S, valuation)}). ${money(S, exit.debtPaid)} went to its unpaid bills and ${money(S, exit.proceeds)} reached you.${staffCount === 0 ? '' : staffCount === 1 ? ' Your one employee kept their job under the new owner. Morale up 5, they were relieved not to be let go.' : ` All ${staffCount} employees kept their jobs under the new owner. Morale up 5, they were relieved not to be let go.`}`, 'milestone');
   return {
     ok: true, amount: exit.proceeds, grossAmount: amount, debtPaid: exit.debtPaid, shortfall: exit.shortfall, buyer, valuation, staffTransferred: staffCount,
     msg: `Sold ${biz.name} to ${buyer}: ${money(S, exit.proceeds)} after unpaid bills, ${money(S, exit.shortfall)} still owed. Your ${staffCount} employee${staffCount === 1 ? '' : 's'} keep their jobs under the new owner.`
