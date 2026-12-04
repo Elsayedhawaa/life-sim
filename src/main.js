@@ -36,7 +36,7 @@ import{companyAction}from './systems/companyLifecycle.js';
 import{techAction}from './systems/techStartup.js';
 import{openInternationalBusiness}from './systems/businessInternational.js';
 import{launchBusinessProduct}from './systems/businessProducts.js';
-import { regulariseBusinessOwnership } from './systems/businessEngine.js';
+import { regulariseBusinessOwnership, renameBusiness } from './systems/businessEngine.js';
 import{improveBusiness}from './systems/businessImprovements.js';
 import{toggleEmployeeBenefit}from './systems/businessBenefits.js';
 import{answerEmployeeRequest,manageEmployee}from './systems/businessPeople.js';
@@ -1090,6 +1090,12 @@ if (typeof document !== 'undefined') {
 
     if (action === 'biz-loan-extra') {
       handleActionResult(payExtraOnBusinessLoan(S, findBusiness(S, btn.dataset.biz), Number(btn.dataset.amount) || 0));
+      return;
+    }
+
+    if (action === 'biz-rename') {
+      const name = document.getElementById('biz-name-' + btn.dataset.biz)?.value || '';
+      handleActionResult(renameBusiness(S, findBusiness(S, btn.dataset.biz), name));
       return;
     }
 

@@ -1023,6 +1023,22 @@ export const launchPreviewState = { depth: 0 };
    settlement registers itself here, so this module never imports it back. */
 export function registerLaunchQuote(fn) { globalThis.__wlLaunchQuote = typeof fn === 'function' ? fn : null; }
 function launchQuoteFnFor() { return typeof globalThis.__wlLaunchQuote === 'function' ? globalThis.__wlLaunchQuote : null; }
+/* A BUSINESS HE NAMED IS HIS TO RENAME. createBusiness builds the name from the surname ("Hawaa Tech"), and until now
+   nothing wrote biz.name again: the portfolio, the branch list, the journal and every screen that reads the name kept the
+   launch's words. This writes the name and nothing else. The player's papers are untouched, which is the one thing
+   correctFamilyName owns: a surname correction still moves the names the game generated from the old surname, and a name
+   he set himself is not one of those. */
+export function renameBusiness(S, biz, name) {
+  if (!biz || biz.dead) return { ok: false, msg: 'That business is not open.' };
+  const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 48);
+  if (!clean) return { ok: false, msg: 'Give the business a name.' };
+  if (clean === biz.name) return { ok: false, msg: `It is already called ${clean}.` };
+  const old = biz.name;
+  biz.name = clean;
+  recordJournal(S, `${old} is now called ${clean}.`, 'business');
+  return { ok: true, msg: `Renamed to ${clean}.` };
+}
+
 export function createBusiness(S, typeId, customName = '', opts = {}) {
   ensureExtendedState(S);
   migrateBusinesses(S);

@@ -1271,7 +1271,12 @@ function moreHtml(S, biz, area) {
 
 function renderOwnership(S, biz) {
   const owner = biz.registeredOwnerId ? S.people?.[biz.registeredOwnerId]?.fullName : null;
-  return `${row('Registered owner', owner ? esc(owner) : 'You')}
+  /* THE NAME IS HIS TO SET. The launch named the business from his surname and nothing could change it afterwards, so a
+     name he did not want stayed on the portfolio, the branch list, the journal and every screen that reads biz.name. The
+     field writes biz.name and nothing else: his papers keep the surname the launch gave them. */
+  const nameRow = row('Name', `<input type="text" id="biz-name-${esc(biz.id)}" value="${esc(biz.name || '')}" maxlength="48" aria-label="Business name" class="bd-name-input"> <button class="bd-mini" data-action="biz-rename" data-biz="${esc(biz.id)}">Rename</button>`);
+  return `${nameRow}
+    ${row('Registered owner', owner ? esc(owner) : 'You')}
     ${row('Founded', `${monthShort(biz.foundedMonth || 1)} ${biz.foundedYear || S.year}`)}
     ${row('Capital in', money(S, capitalIn(S, biz), biz.country || S.country))}`;
 }
