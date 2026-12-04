@@ -21510,7 +21510,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "roastery_chain",
-    "label": "Specialty Coffee Roastery & 3 Kiosks",
+    "label": "Specialty Coffee Shop Chain",
     "capitalUsd2026": 48000,
     "monthlyRevUsd2026": 14200,
     "monthlyCostUsd2026": 11158,

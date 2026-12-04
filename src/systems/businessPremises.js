@@ -303,7 +303,7 @@ function localiseUsd(S, usd2026, countryId) {
    -------------------------------------------------------------------------- */
 export const UNIT_FAMILIES = [
   {
-    id: 'shop', use: 'shop', label: 'Shop', for: ['shop', 'cafe', 'restaurant', 'bakery', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'law_chambers', 'audit_tax_firm', 'consulting', 'prop_brokerage', 'realestate'],
+    id: 'shop', use: 'shop', label: 'Shop', for: ['shop', 'cafe', 'restaurant', 'bakery', 'roastery_chain', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'law_chambers', 'audit_tax_firm', 'consulting', 'prop_brokerage', 'realestate'],
     sizes: [
       { key: 'small', label: 'Small shop', areaM2: 45, levelCap: 4, desc: 'A street-level shop with a window and passing trade.' },
       { key: 'medium', label: 'Medium shop', areaM2: 90, levelCap: 6, desc: 'Twice the floor: more seats, more stock, more room to serve.' },
@@ -311,7 +311,10 @@ export const UNIT_FAMILIES = [
     ]
   },
   {
-    id: 'roastery', use: 'industrial', label: 'Roastery', for: ['roastery_chain'],
+    /* v562 - A COFFEE SELLER IS A SHOP, NOT A ROASTERY. The roastery_chain trade buys its coffee from a factory supplier and
+     sells it, so it rents the shop family like any other seller. This family stays for a trade that actually roasts; no
+     venture uses it yet, and it is not handed to a seller again. */
+    id: 'roastery', use: 'industrial', label: 'Roastery', for: ['roastery_plant'],
     sizes: [
       { key: 'small', label: 'Small unit', areaM2: 120, levelCap: 5, desc: 'One roaster, a bench and a store for green beans.' },
       { key: 'medium', label: 'Medium unit', areaM2: 300, levelCap: 7, desc: 'Two roasters, packing, and a loading door.' },
