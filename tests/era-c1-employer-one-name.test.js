@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* era-c1 0020: one display name per employer, outside banks (banks are 0019). Before: a board could list "Amazon" and "Amazon (retail)", "Enppi" and "Enppi (petroleum)", "Dar Al-Handasah" and "Dar Al-Handasah (Arch.)", "Phillips Academy" and "Andover (Phillips Academy)", "NHS" and "NHS (public)", "Toronto General Hospital" and "Toronto General Hospital (UHN)", "VOIS" and "Vodafone Intelligent Solutions (VOIS)", "Vancouver General" and "Vancouver General Hospital" and 16 more short/full pairs: one employer twice. The bracket is a sector tag, not part of the name, so the bare name survives; for VOIS the bracket is the expansion, so the full name survives. */
 const {employerCandidates,getMergedCareerTracks}=await import('../src/systems/careerEducationEngine.js');
-const {employerDisplayName,EMPLOYER_ONE_NAME:T}=await import('../src/data/employerFounded.js');
+const {employerDisplayName,employerFoundedYear,EMPLOYER_ONE_NAME:T}=await import('../src/data/employerFounded.js');
 const EMPLOYER_ONE_NAME=T||[];
 let fail=0;const check=(n,c,x='')=>{console.log(`${c?'PASS':'FAIL'} ${n}${x?' | '+x:''}`);if(!c)fail++;};
 const COUNTRIES=['usa','egy','gbr','deu','sau','uae','can','aus','nld','fra','jpn','ita','sgp','bra','ind','che','swe','tur'];
@@ -21,9 +21,6 @@ const DISTINCT=new Set([
   'First National City Bank|The First National City Bank of New York',
   'Al-Ahram|Al-Ahram Printing Press',
   'NHS|NHS Guy\'s & St Thomas\'',
-  'ARM Cambridge|ARM Holdings',
-  'ARM|ARM Cambridge',
-  'ARM|ARM Holdings',
   'HSBC|HSBC Canary Wharf',
   'HSBC|HSBC UK',
   'DeepMind|DeepMind London',
@@ -38,7 +35,6 @@ const DISTINCT=new Set([
   'Majid Al Futtaim|Majid Al Futtaim Retail',
   'Talabat|Talabat HQ Dubai',
   'G42 Abu Dhabi|G42 Group',
-  'Noon|Noon.com',
   'ASML|ASML Veldhoven',
   'University of Tokyo|University of Tokyo Hospital',
   'Uppsala University|Uppsala University Hospital',
@@ -49,9 +45,10 @@ const pre=[];
 for(const [c,S] of seen){const a=[...S];for(const x of a)for(const z of a){if(x>=z)continue;const A=norm(x),B=norm(z);if(!A.length||!B.length)continue;const [sh,lo]=A.length<=B.length?[A,B]:[B,A];if(sh.join('').length>=3&&lo.slice(0,sh.length).join(' ')===sh.join(' ')&&!DISTINCT.has(x+'|'+z))pre.push(`${c}: "${x}" and "${z}"`);}}
 check('no country shows one employer under a short and a full spelling',pre.length===0,pre.slice(0,6).join(' ; '));
 check('no alias is ever shown',shown.length===0,shown.join(';'));
-check('the table has 31 aliases and no target is itself an alias',EMPLOYER_ONE_NAME.length===31&&EMPLOYER_ONE_NAME.every(([a,t])=>a!==t&&!EMPLOYER_ONE_NAME.some(r=>r[0]===t)));
+check('the table has 34 aliases and no target is itself an alias',EMPLOYER_ONE_NAME.length===34&&EMPLOYER_ONE_NAME.every(([a,t])=>a!==t&&!EMPLOYER_ONE_NAME.some(r=>r[0]===t)));
 check('each alias reads as its target in every year 1960-2026',EMPLOYER_ONE_NAME.every(([a,t])=>{for(let y=1960;y<=2026;y++)if(employerDisplayName(a,y)!==t||employerDisplayName(t,y)!==t)return false;return true;}));
 check('Amazon, Enppi, Dar Al-Handasah, Phillips Academy read bare',employerDisplayName('Amazon (retail)',2010)==='Amazon'&&employerDisplayName('Enppi (petroleum)',2010)==='Enppi'&&employerDisplayName('Dar Al-Handasah (Arch.)',2010)==='Dar Al-Handasah'&&employerDisplayName('Andover (Phillips Academy)',2010)==='Phillips Academy');
 check('Meta still reads Facebook (Meta) before 2021 (dated rename untouched)',employerDisplayName('Meta',2015)==='Facebook (Meta)'&&employerDisplayName('Meta',2022)==='Meta');
 check('tech and engineering arms read as their parent, in every year',[['Monzo Tech','Monzo'],['Zalando Tech Berlin','Zalando'],['N26 Engineering','N26'],['Thndr Investing','Thndr'],['Noon Tech','Noon'],['Paymob Egypt','Paymob']].every(([a,b])=>[1960,1990,2010,2026].every(y=>employerDisplayName(a,y)===b)));
+check('ARM Holdings and ARM Cambridge read as ARM, Noon.com as Noon, from the family year',[1990,2010,2026].every(y=>employerDisplayName('ARM Holdings',y)==='ARM'&&employerDisplayName('ARM Cambridge',y)==='ARM')&&[2017,2026].every(y=>employerDisplayName('Noon.com',y)==='Noon')&&employerFoundedYear('ARM Holdings')===1990&&employerFoundedYear('ARM Cambridge')===1990&&employerFoundedYear('ARM')===1990&&employerFoundedYear('Noon.com')===2017&&employerFoundedYear('Noon')===2017);
 console.log(fail?`${fail} FAIL`:'0 FAIL');process.exit(fail?1:0);

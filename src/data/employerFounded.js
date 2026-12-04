@@ -397,6 +397,10 @@ export const EMPLOYER_ONE_NAME = [
   ['Thndr Investing', 'Thndr'],
   ['Noon Tech', 'Noon'],
   ['Paymob Egypt', 'Paymob'],
+  /* holding company, operating arm and site name read as one company; the year is the family's earliest, which is the same for every member (ARM 1990, Noon 2017), so no gate moves. */
+  ['ARM Holdings', 'ARM'],
+  ['ARM Cambridge', 'ARM'],
+  ['Noon.com', 'Noon'],
 ];
 const BANK_ALIAS = new Map([...BANK_ONE_NAME, ...EMPLOYER_ONE_NAME]);
 export function employerFoundedYear(name) {
