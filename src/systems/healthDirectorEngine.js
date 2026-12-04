@@ -11,7 +11,7 @@ import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
-import { consultationFeeLocal } from '../data/consultationFees.js';
+import { consultationFeeLocal, publicConsultationFeeLocal } from '../data/consultationFees.js';
 import { MEDICAL_CONDITIONS, getHospitalsFor } from '../data/institutions.js';
 import { V1_MED_TESTS, V1_MED_MEDICATIONS } from '../data/megaCareerEduMedical.js';
 import { buyGold21k, buyBankCertificate } from './economyEngine.js';
@@ -48,11 +48,15 @@ export function visitHospitalCheckup(S, sector = 'public') {
      panel, so the visit that decides whether you need them is now priced from the sourced consultation anchors in
      src/data/consultationFees.js. A country with no anchors keeps the old path exactly. */
   const consultFee = consultationFeeLocal(S.country, S.year);
+  const publicFee = publicConsultationFeeLocal(S.country, S.year);
   const baseFee = consultFee != null ? consultFee : eraLocalCost(cObj.healthcare.checkup2026, S.country, S.year);
+  /* v670 - A PUBLIC FEE IS NOT A PERCENTAGE OF A PRIVATE ONE. The state's ticket has its own sourced anchors (1 EGP
+     in 1997, 15 in 2024); applying the coverage percentage to a private fee produced 275 where a state hospital
+     charged 15. Where no public anchor exists the old coverage formula stays, untouched. */
   const cost = isMinor
     ? 0
     : (sector === 'public'
-      ? Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct))
+      ? (publicFee != null ? Math.round(publicFee) : Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct)))
       : (consultFee != null ? Math.round(baseFee) : Math.round(baseFee * 1.65)));
 
   if (!isMinor && S.money.cash < cost) {

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-const { consultationFeeLocal, consultationBasis, CONSULTATION_ANCHORS } = await import('../src/data/consultationFees.js');
+const { consultationFeeLocal, publicConsultationFeeLocal, consultationBasis, CONSULTATION_ANCHORS, PUBLIC_CONSULTATION_ANCHORS } = await import('../src/data/consultationFees.js');
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const { visitHospitalCheckup } = await import('../src/systems/healthDirectorEngine.js');
 
@@ -40,10 +40,17 @@ const at = (year, sector, country = 'egy') => {
   const before = S.money.cash; visitHospitalCheckup(S, sector); return before - S.money.cash;
 };
 assert.equal(at(1997, 'private'), 10, '1997 private consultation is the sourced figure, not 163');
-assert.equal(at(1997, 'public'), 6, '1997 public consultation is 55% of it');
+assert.equal(at(1997, 'public'), 1, '1997 public consultation is the state ticket, not 55% of a private fee');
 assert.equal(at(2026, 'private'), 500, '2026 private consultation is the specialist floor, not 2,970');
-assert.equal(at(2026, 'public'), 275, '2026 public is 55% of it');
+assert.equal(at(2026, 'public'), 15, '2026 public is the state fee, not 275');
 assert.ok(at(1997, 'private') < at(2005, 'private') && at(2005, 'private') < at(2018, 'private'), 'a 1997 life pays less than a 2005 life, which pays less than 2018');
+
+/* the public ticket is its own series, never a percentage of the private fee */
+assert.equal(publicConsultationFeeLocal('egy', 1997), 1, '1997 public ticket: 1 EGP under the tariff of 1997');
+assert.equal(publicConsultationFeeLocal('egy', 2024), 15, '2024 public clinic fee for a GP: 15 EGP');
+assert.equal(publicConsultationFeeLocal('egy', 2026), 15, 'the 2024 GP figure is carried into 2026');
+assert.ok(publicConsultationFeeLocal('egy', 1997) < consultationFeeLocal('egy', 1997) / 5, 'the state ticket is far below a private fee in 1997');
+assert.equal(publicConsultationFeeLocal('gbr', 1997), null, 'no public anchors outside Egypt, so the old coverage formula stays there');
 
 /* the check-up constant is still the check-up price, and a minor still pays nothing */
 const kid = createNewLifeState({ country: 'egy', seed: 9 }); ensureExtendedState(kid);
