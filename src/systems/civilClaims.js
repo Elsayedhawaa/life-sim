@@ -1,4 +1,4 @@
-import {walletMove,recordJournal,nextId} from '../core/schema.js';
+import {walletMove,recordJournal,nextId,moneyEvent} from '../core/schema.js';
 import {chance,randInt} from '../core/rng.js';
 import {convertCurrency} from '../data/economy.js';
 // Only an actual recorded loss can become a claim. One case per loss.
@@ -15,7 +15,7 @@ export function civilClaimQuote(S,suitId){
 export function fileCivilClaim(S,suit){
  const q=civilClaimQuote(S,suit.id);if(!q.available)return{ok:false,msg:'No dispute on file. Nothing charged.'};
  const fee=Math.round(convertCurrency(suit.lawyerFeeUsd,'usa',S.country,S.year));if(S.money.cash<fee)return{ok:false,msg:'Not enough cash for counsel.'};
- walletMove(S,-fee,'Civil claim counsel','legal');q.loss.status='filed';q.loss.dueAt=S.year*12+S.month+3;q.loss.suitId=suit.id;q.loss.filedCountry=S.country;q.loss.feePaidLocal=fee;
+ moneyEvent(S,-fee,{line:m=>`You paid ${m} in counsel fees to file the claim against ${q.loss.defendant?.name||'the other side'}.`,label:'Civil claim counsel',category:'legal'});q.loss.status='filed';q.loss.dueAt=S.year*12+S.month+3;q.loss.suitId=suit.id;q.loss.filedCountry=S.country;q.loss.feePaidLocal=fee;
  return{ok:true,msg:'Filed · Review in 3 months'};
 }
 export function tickCivilClaims(S){

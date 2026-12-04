@@ -90,6 +90,51 @@ for (const [kind, expect] of [['payday', /You borrowed 5,000 EGP from the corner
   fired['notice pay']++;
 }
 
+/* The button moves from the second list, driven directly: one line, its figure, the cash once. */
+{
+  const { recordCivilLoss, fileCivilClaim, civilClaimQuote } = await import('../src/systems/civilClaims.js');
+  const s = createNewLifeState({ country: 'egy', seed: 12 }); ensureExtendedState(s);
+  s.player.age = 40; s.money.cash = 100000; s.legal.civilLosses = [];
+  recordCivilLoss(s, 'wrongful_dismissal', 50000, 'Test Employer', { frozenLocal: 50000, defendantName: 'Test Employer' });
+  assert.ok(civilClaimQuote(s, 'sue_wrongful_dismissal').available, 'a documented loss is on file');
+  const before = s.journal.length, cash = s.money.cash;
+  assert.ok(fileCivilClaim(s, { id: 'sue_wrongful_dismissal', lawyerFeeUsd: 1200 }).ok, 'counsel is paid and the claim filed');
+  assert.equal(s.journal.length, before + 1, 'counsel fee writes one line');
+  assert.match(String(s.journal[0].text), /You paid [\d,]+ EGP in counsel fees to file the claim against Test Employer\./, 'counsel line names the amount and the other side');
+  assert.ok(s.money.cash < cash, 'counsel fee is charged once');
+  fired['counsel fee'] = 1;
+}
+{
+  const { registerEstateReview, estateReviewAction } = await import('../src/systems/companyEstateReview.js');
+  const s = createNewLifeState({ country: 'gbr', seed: 901 }); ensureExtendedState(s);
+  s.year = 2026; s.month = 6; s.player.age = 30; s.money.cash = 100000; s.money.loans = [];
+  const b = { id: 'b1', name: 'Staffed Company', country: 'gbr', figuresCurrency: 'gbr', foundedYear: 2020, foundedMonth: 1, staff: [{ id: 'w', wageLocal: 100, skill: 80, morale: 80 }], equityOwned: 75, debtLocal: 0, lastPL: { net: 0 }, history: [] };
+  s.career.businesses = [b];
+  registerEstateReview(s, b, { charge: 20000 }, { country: 'gbr', tax: 8000, charity: 2000, explicit: true });
+  const r = s.companyEstateReviews[0];
+  const before = s.journal.length;
+  assert.ok(estateReviewAction(s, r.id, 'appeal').ok, 'the appeal is filed');
+  /* the appeal pays a fee and, when relief is approved, returns part of the tax: one line each, both with their figure */
+  const fresh = s.journal.slice(0, s.journal.length - before);
+  assert.ok(fresh.some(e => /You paid [\d,]+ GBP to file the estate review appeal for Staffed Company\./.test(String(e.text))), 'estate review fee line names the amount');
+  for (const e of fresh) if (e.moneyAmount) assert.ok(String(e.text).includes(formatMoney(Math.abs(e.moneyAmount), s.country)), 'estate review money line carries its figure: ' + e.text);
+  fired['estate review fee'] = 1;
+}
+{
+  const { equipmentAction, equipmentPlan } = await import('../src/systems/companyEquipment.js');
+  const s = createNewLifeState({ country: 'usa', seed: 55 }); ensureExtendedState(s);
+  s.year = 2026; s.month = 1; s.money.cash = 1e7;
+  const b = { id: 'gear', name: 'Gear Co', equityOwned: 100, figuresCurrency: 'usa', capitalInvested: 1000, monthlyRev: 0, monthlyCost: 0, tech: { office: 'home' }, staff: [{ role: 'developer' }] };
+  assert.ok(equipmentAction(s, b, 'enable', '', '', 1000).ok, 'equipment tracking is enabled');
+  const row = equipmentPlan(b).rows.find(x => x.needed);
+  const before = s.journal.length;
+  const res = equipmentAction(s, b, 'buy', row.type, row.tier || 'standard', 1000);
+  assert.ok(res.ok, 'equipment is bought: ' + (res.msg || ''));
+  assert.equal(s.journal.length, before + 1, 'equipment purchase writes one line');
+  assert.match(String(s.journal[0].text), /You paid [\d,]+ USD for \d+ .+ for Gear Co\./, 'equipment line names the amount');
+  fired['equipment purchase'] = 1;
+}
+
 const missing = Object.entries(fired).filter(([, n]) => n === 0).map(([k]) => k);
 assert.deepEqual(missing, [], 'money flows that never wrote a line naming the amount: ' + missing.join(', '));
 assert.deepEqual(noFigure, [], 'money lines without their figure:\n' + noFigure.slice(0, 10).join('\n'));
