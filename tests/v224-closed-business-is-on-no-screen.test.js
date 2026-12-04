@@ -6,7 +6,7 @@ import { createNewLifeState } from '../src/core/schema.js';
 import { businessesLastMonthNet } from '../src/systems/moneyTruth.js';
 import { computeStakes } from '../src/systems/progressEngine.js';
 import { openBusinesses } from '../src/systems/businessPremises.js';
-import { buildSpouseReactionScene, buildBankCallScene } from '../src/systems/businessFate.js';
+import { buildSpouseReactionScene, buildBankCallScene, buildFriendJobScene } from '../src/systems/businessFate.js';
 
 const s = createNewLifeState({ country: 'egy', seed: 7 });
 const mk = (id, name, extra) => ({ id, name, typeId: 'roastery_chain', country: 'egy', figuresCurrency: 'egy', staff: [], history: [], level: 1, capitalInvested: 1000,
@@ -55,4 +55,13 @@ console.log('v224 closed business test: pass');
   const bank2 = buildBankCallScene(s, { ...t2, deathCause: 'sold off after three missed payments' });
   assert.match(bank2.text, /^Hawaa Tech has closed, sold off after three missed payments\. Your bank/);
   console.log('v224 bank card wording: pass');
+}
+
+/* the friend job-offer card reads as clean sentences, same closed clause as the other two */
+{
+  const friend = { id: 'fr', firstName: 'Karim', fullName: 'Karim Test', alive: true, career: { employer: 'Fixture Hospital', title: 'Surgeon', track: 'medicine' }, rel: { affection: 70, trust: 60 } };
+  const card = buildFriendJobScene(s, tech, friend);
+  assert.ok(card && /^Hawaa Tech has closed for want of funding\. It was 12,712 EGP short a month and its reserve held 0 EGP\. Karim knows it\./.test(card.text), card && card.text);
+  assert.ok(!/finished,/.test(card.text));
+  console.log('v224 friend card wording: pass');
 }

@@ -421,7 +421,7 @@ function rawFriendJobScene(S, biz, friend, savedOffer=null) {
   const fname = personName(friend, 'A friend');
   const first = fname.split(' ')[0];
   const deadNote = biz.dead === true
-    ? `${biz.name} is finished${biz.deathCause ? `, ${biz.deathCause}` : ''}, and ${first} knows it.`
+    ? `${closedClause(biz)}. ${first} knows it.`
     : `${biz.name} is bleeding money, and ${first} has watched it happen.`;
   return {
     key: `fate_friendjob_${biz.id}`,
