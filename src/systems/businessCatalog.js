@@ -159,7 +159,12 @@ export function shelfOrder(S, biz, itemId, days) {
 /* v560 - SIX WEEKS OF COVER WAS SIX WEEKS OF WASTE. A shop bought forty-five days of stock for a rota the service cap then
    restricted, so it expired what it was never allowed to sell: 8% of takings in spoilage. Twenty-one days of cover is what
    a counter carries, and it is an assumption with nothing measured behind it. */
-export const SHOP_COVER_TARGET_DAYS = 21;
+/* v578 - TWENTY-ONE DAYS IS LESS THAN A MONTH, SO THE SHELF COULD NOT SERVE A MONTH. The month sells only what is on the
+   shelf, so a twenty-one day shelf sells sixty-nine of every hundred items the shop could hand over, and the next order was
+   priced off the month that had just shrunk: on his save a shop went 6,080 units, 4,205, 2,908, 2,013 while its takings fell
+   16,953, 11,727, 8,109, 5,615, and no trade could stop it. The target is now the month the shelf has to cover. The spoilage
+   divisor in shopRestockQuote still buys the extra units that will spoil, so this is a month of trade, not a month of waste. */
+export const SHOP_COVER_TARGET_DAYS = 31;
 export const SHOP_COVER_WARN_DAYS = 7;
 export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, monthItems = null) {
   const cat = getVentureCatalog(biz && biz.typeId);
