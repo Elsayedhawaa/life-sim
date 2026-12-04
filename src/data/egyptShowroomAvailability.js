@@ -264,7 +264,6 @@ export const EGY_NOT_SOLD = {
   "Audi|RS4": "not in hatgebk's Audi current 9 models for Egypt (distributor price list) and in no other Egyptian source checked",
   "Audi|RS5": "not in hatgebk's Audi current 9 models for Egypt (distributor price list) and in no other Egyptian source checked",
   "Audi|RS6 Avant": "not in hatgebk's Audi current 9 models for Egypt (distributor price list) and in no other Egyptian source checked",
-  "Audi|RS6 Avant": "not in hatgebk's Audi current 9 models for Egypt (distributor price list) and in no other Egyptian source checked",
   "Audi|RS7": "not in hatgebk's Audi current 9 models for Egypt (distributor price list) and in no other Egyptian source checked",
   "Audi|TT": "not in hatgebk's Audi current 9 models for Egypt (distributor price list) and in no other Egyptian source checked",
   "BMW|M2": "not in hatgebk's BMW current 25 models for Egypt (distributor price list) and in no other Egyptian source checked",
