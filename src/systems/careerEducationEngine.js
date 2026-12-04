@@ -194,8 +194,17 @@ export function tickEducationYearly(S) {
   /* Age 17->18 Transition: Sit National Secondary Exam & Issue Adult ID/Passport! */
   if (age === 18 && edu.stage === 'high') {
     if (S.legal.passports.length > 0) {
-      S.legal.passports[0].issuedYear = S.year;
-      S.legal.passports[0].expiresYear = S.year + (cObj.passportValidityYears || 7);
+      /* v624 - A PASSPORT IS NOT RE-DATED OVER THE VISAS ALREADY IN IT. This wrote the current year over the booklet at 18,
+         so his passport read issued 1996 while carrying a UK visa issued in 1994: a stamp older than the book it sits in.
+         The book is dated the year before the earliest foil it carries, and keeps the country's validity from there; with
+         no foil, nothing changes. */
+      const pp = S.legal.passports[0];
+      const valid = cObj.passportValidityYears || 7;
+      let earliestVisa = Infinity;
+      for (const v of (S.legal.touristVisas || [])) { const y = Number(v && v.issuedYear); if (Number.isFinite(y) && y < earliestVisa) earliestVisa = y; }
+      const issued = Number.isFinite(earliestVisa) && earliestVisa < S.year ? earliestVisa - 1 : S.year;
+      pp.issuedYear = issued;
+      pp.expiresYear = issued + valid;
     }
     const rawScore = edu.academicSkill * 0.68 + S.player.vitals.smarts * 0.26 + randInt(S, -4, 6);
     const finalScore = clamp(Math.round(rawScore), 42, 99);

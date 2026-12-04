@@ -35,6 +35,29 @@ export function hasValidPassport(S) {
   return ps.some(p => cz.includes(p.country) && p.expiresYear > S.year);
 }
 
+/* v624 - A PASSPORT IS ISSUED BEFORE THE VISAS STAMPED IN IT. His booklet read issued 1996, expires 2003, while it carried a
+   UK visitor visa issued in 1994: the age-18 step wrote the current year over the booklet, and the visa desk stamped a foil
+   into whatever record was there. A stamp cannot be older than the book it sits in, so a book dated after the earliest foil
+   it carries is re-dated to the year before that foil, and keeps the country's own validity from there. A foil stamped in
+   the same year the book was issued is ordinary and is left alone. */
+export function ensurePassportBeforeVisas(S) {
+  const pps = (S && S.legal && S.legal.passports) || [];
+  const visas = (S && S.legal && S.legal.touristVisas) || [];
+  if (!pps.length || !visas.length) return false;
+  let earliest = Infinity;
+  for (const v of visas) { const y = Number(v && v.issuedYear); if (Number.isFinite(y) && y < earliest) earliest = y; }
+  if (!Number.isFinite(earliest)) return false;
+  let changed = false;
+  for (const pp of pps) {
+    if (!pp || !(Number(pp.issuedYear) > earliest)) continue;
+    const valid = Number(getCountry(pp.country).passportValidityYears) || 7;
+    pp.issuedYear = earliest - 1;
+    pp.expiresYear = pp.issuedYear + valid;
+    changed = true;
+  }
+  return changed;
+}
+
 export function renewPassport(S, countryId = null) {
   const target = countryId || S.legal.passports[0]?.country || S.homeCountry;
   if (!S.legal.citizenships.includes(target)) return { ok: false, msg: 'Not a citizen of that country.' };
@@ -1078,6 +1101,9 @@ export function renewCurrentPermit(st){
 
 /* Monthly Residency, Grace Period, PR & Citizenship Progression */
 export function tickVisaAndLegalMonthly(S) {
+  /* v624 - the booklet is dated before any foil it carries before the foils are pruned, so an old save is corrected the
+     first month that runs and no stamp is ever dropped on its way out of a book that postdates it. */
+  try { ensurePassportBeforeVisas(S); } catch (e) {}
   const res = S.legal.residency;
   if (S.legal.citizenships.includes(S.country)) {
     if (res.kind !== 'citizen') {
@@ -1260,6 +1286,8 @@ export function applyConsularTouristVisa(S, visaId) {
     issuedYear: S.year,
     expiresYear: S.year + spec.validYears
   });
+  /* v624 - the foil just stamped is inside a book dated before it */
+  try { ensurePassportBeforeVisas(S); } catch (e) {}
   recordJournal(
     S,
     `Passport stamped! Granted ${spec.validYears}-year multi-entry ${spec.regionLabel} visa after passing consular bank-statement and home-ties vetting.`,
