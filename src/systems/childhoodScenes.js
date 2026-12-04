@@ -93,7 +93,17 @@ function schoolOptions(S) {
   add(states.find(r => /azhar/i.test(r.s.name)));
   for (const t of [1, 2]) add(rows.filter(r => r.tier === t).sort((a, b) => b.boost - a.boost || a.fee - b.fee)[0]);
   add(rows.find(r => r.s.id === edu.schoolId));
-  return picked.sort((a, b) => a.tier - b.tier || a.fee - b.fee).slice(0, 5);
+  /* Two rows with one name and two prices is nonsense on a money decision: when
+     the plain names collide (two state schools both shown as "the local primary
+     school"), keep the first and drop the rest. */
+  const seenNames = new Set();
+  const unique = picked.filter(r => {
+    const key = (r.name || r.s.name || '').toLowerCase();
+    if (seenNames.has(key)) return false;
+    seenNames.add(key);
+    return true;
+  });
+  return unique.sort((a, b) => a.tier - b.tier || a.fee - b.fee).slice(0, 5);
 }
 
 /* The country school lists were built for teenagers, so outside Egypt most of
@@ -190,7 +200,7 @@ function buildSummerScene(S) {
     key: 'childhood_summer',
     category: 'life',
     title: 'The long summer',
-    text: 'School is out for three months and the heat sits on the city. Half of your friends are going away. Your parents say you can choose, within reason.',
+    text: 'School is out for three months and the heat sits on the city. Half of your friends are going away. Your parents say you can choose, within reason, and none of these costs the household anything this year.',
     choices: [
       alex
         ? { label: 'Cairo, at your uncle\u2019s flat. The zoo, the Nile at night, and cousins you hardly know.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at your uncle\u2019s flat in Cairo. The city was louder than you expected, and you loved it.', 'life'); } }
@@ -207,7 +217,7 @@ function buildGameShopScene(S) {
     key: 'childhood_game_shop',
     category: 'life',
     title: 'The corner arcade',
-    text: 'The shop on the corner has a row of arcade cabinets and a boy behind the counter who watches the clock. Every child you know has a few coins and an opinion about which cabinet is best. You have your pocket money.',
+    text: 'The shop on the corner has a row of arcade cabinets and a boy behind the counter who watches the clock. Every child you know has a few coins and an opinion about which cabinet is best. You have your pocket money, and it is yours: nothing on this card comes out of the household money.',
     choices: [
       { label: 'Spend it at the shop with your friends, every Thursday.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); bumpVital(st, 'smarts', -1); recordJournal(st, 'Your pocket money went on the corner arcade. You were never the best player, but you were always there.', 'life'); } },
       { label: 'Keep it in the tin and count it on Fridays.', effect: st => { bumpSkill(st, 'financialIq', 4); bumpVital(st, 'happiness', -1); recordJournal(st, 'You kept your pocket money in a tin and counted it every Friday. Your friends called you the bank.', 'life'); } },
