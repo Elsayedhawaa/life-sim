@@ -227,6 +227,7 @@ import {
 import { icon } from './icons.js';
 /* v2.15 W4 — the world & markets panel on the Finance tab. */
 import { renderWorldMarketPanelHtml } from './worldEvents.js';
+import { NAME_POOLS } from '../data/names.js';
 /* v2.15 W2 — career market (headhunters, dashboard, pension, mentor /
    rival) on the Career tab's current-job card. */
 import { renderCareerMarketHtml } from './careerMarket.js';
@@ -1580,7 +1581,7 @@ function renderActiveSceneHtml(S) {
       <h2 class="sp-title">${esc(sc.title)}</h2>
       ${speaker ? `<div class="muted sp-speaker">${esc(speaker.fullName)} · ${esc(speaker.relationLabel)} (${esc(speaker.traitTags.join(', '))})</div>` : ''}
       ${Array.isArray(sc.people) && sc.people.length ? `<div class="muted scene-people" style="font-size:0.85rem;margin:2px 0 6px">${sc.people.map(x => `${esc(x.label.charAt(0).toUpperCase() + x.label.slice(1))}, ${esc(x.name)}`).join(" · ")}</div>` : ""}
-      <p class="scene-body">${esc(countryLevelNarrative(sc.text,S))}</p>
+      <p class="scene-body${sceneBodyDropCapClass(countryLevelNarrative(sc.text, S))}">${esc(countryLevelNarrative(sc.text,S))}</p>
       ${sc.details?.text?`<details class="scene-details"><summary>${esc(sc.details.label||'Details')}</summary><p class="muted">${esc(sc.details.text)}</p></details>`:''}
       <div class="scene-choices">
         ${(() => {
@@ -7036,6 +7037,30 @@ const NL_TIER_NOTES = {
 
 /* The painted era scenes exist for two stretches only: the old tram street (the sixties to the mid eighties) and the modern skyline (2010 on). Between them
    there is no picture that fits, so callers draw a year card or nothing. */
+/* ---- the drop cap and names ------------------------------------------------
+   A spread card sets the first letter of its body as a drop cap (CSS
+   .spread .scene-body::first-letter). That is right for "School starts in
+   September" and wrong for "Ibrahim, your friend from school": the name prints
+   a huge I and "brahim, your friend..." beside it, which reads as a lowercased
+   name. Sixty-nine scene bodies in real lives open on a name, so the fix lives
+   here, once, instead of in sixty-nine strings: where the body opens on a first
+   name from the same pools the people are drawn from, the drop cap is off and
+   the name prints normally. */
+const DROP_CAP_NAMES = (() => {
+  const set = new Set();
+  for (const pool of Object.values(NAME_POOLS || {})) {
+    for (const sex of ['male', 'female']) for (const n of pool[sex] || []) set.add(String(n));
+  }
+  return set;
+})();
+export function sceneBodyOpensOnName(text) {
+  const m = String(text || '').trim().match(/^[^\p{L}]*([\p{L}][\p{L}'\u2019-]*)/u);
+  return !!m && DROP_CAP_NAMES.has(m[1]);
+}
+export function sceneBodyDropCapClass(text) {
+  return sceneBodyOpensOnName(text) ? ' no-drop-cap' : '';
+}
+
 export function eraArtFor(year) {
   const y = Number(year) || 0;
   if (y <= 1985) return 'era_vintage_street_ink.jpg';

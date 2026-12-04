@@ -2622,6 +2622,13 @@ h1, h2, h3,
   font-size: 2.7em; line-height: 0.8; float: left;
   padding: 4px 8px 0 0; color: var(--chapter-accent, var(--brand-terracotta));
 }
+/* A body that opens on a person's name keeps its normal first letter: the drop
+   cap would print the name's initial as a huge letter and read as a lowercase
+   name ("Ibrahim" as "I" + "brahim"). Set by views.js sceneBodyDropCapClass. */
+.spread .scene-body.no-drop-cap::first-letter {
+  font-family: inherit; font-weight: inherit; font-size: inherit;
+  line-height: inherit; float: none; padding: 0; color: inherit;
+}
 .spread .scene-details { max-width: 62ch; margin: 0 auto 12px; }
 .spread .scene-choices .choice-btn::before {
   content: counter(sb-choice, upper-roman);
