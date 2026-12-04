@@ -1093,6 +1093,8 @@ export function settleHouseholdMonth(S) {
      one monthly living lump. */
   let bizSettleCosts = 0;
   let bizSettlePLs = [];
+  /* v652 - each settled P&L keeps the book it was made in, so the line that posts it can convert it where it is posted. */
+  const plBook = new WeakMap();
   /* Severance already paid out of personal cash by W2's fireAllStaff
      during a miss-3 closure (its own ledger lines, moved at once) —
      kept out of the generic debt lump below so it is never paid twice. */
@@ -1130,12 +1132,17 @@ export function settleHouseholdMonth(S) {
       const fxRate = bookCur === S.country ? 1 : convertCurrency(1, bookCur, S.country, S.year);
       const toHome = v => bookCur === S.country ? v : Math.round(convertCurrency(v, bookCur, S.country, S.year));
       const curCode = (c) => { try { return getCountry(c).currency; } catch (_) { return String(c || '').toUpperCase(); } };
-      const noteRepatriation = (amountBook) => {
+      const noteRepatriation = (amountBook, homePosted) => {
         if (bookCur === S.country || !amountBook) return;
-        const home = Math.round(convertCurrency(amountBook, bookCur, S.country, S.year));
+        /* v652 - THE SENTENCE PRINTS WHAT THE CASH DID. The month is posted line by line, each converted and rounded on
+           its own, so the home total is the sum of those lines and can sit a unit away from converting the net once.
+           The caller passes that sum; converting the net here is only the fallback. */
+        const home = homePosted !== undefined ? homePosted : Math.round(convertCurrency(amountBook, bookCur, S.country, S.year));
         recordJournal(S, amountBook < 0 ? `${biz.name} lost ${formatMoney(-home, S.country)} this month (${formatMoney(-amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}).` : `${biz.name} sent home ${formatMoney(home, S.country)}: ${formatMoney(amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}.`, 'money');
       };
+      const rateNote = v => bookCur === S.country ? '' : ` (${formatMoney(v, bookCur)} at ${fxRate.toFixed(4)})`;
       const pl = computeBusinessMonthFull(S, biz, { worldRevenueMult: wEff.businessRevenue });
+      plBook.set(pl, { bookCur, fxRate, toHome });
       /* v493 — a construction company trades through its own account: revenue, wages, rent and tax settle into the
          company's cash, not the household's, so the same month is never charged to both books. A month the account
          cannot cover becomes arrears on the site card, not a personal bill. */
@@ -1155,7 +1162,7 @@ export function settleHouseholdMonth(S) {
         const toHousehold = Math.round(Number(pl.net) || 0) - keptForStock;
         pl.householdPaid = toHousehold;
         netDelta += toHome(toHousehold);
-        noteRepatriation(toHousehold);
+        noteRepatriation(toHousehold, toHome(pl.revenue) - toHome(pl.costs) - toHome(pl.tax));
         if (keptForStock > 0) {
           recordLedgerEntry(S, -toHome(keptForStock), `Kept in the shop for stock, ${biz.name}`, 'business', 'business', 0);
           recordJournal(S, `${biz.name} kept ${formatMoney(keptForStock, bookCur)} of the month to fill its shelf, and ${formatMoney(toHousehold, bookCur)} came home.`, 'money');
@@ -1168,7 +1175,7 @@ export function settleHouseholdMonth(S) {
         if(formerShares>0){const distribution=Math.round(familyPool*formerShares/100);netDelta-=distribution;summary.living+=distribution;summary.bizLiving+=distribution;for(const co of biz.divorceCoOwners){const person=S.people[co.personId];if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution*(co.equityPercent/formerShares),S.country,person.residenceCountry||S.country,S.year);}}recordLedgerEntry(S,-distribution,'Divorce business co-owner profit distribution','family','business',0);}
         pl.coOwnerDistribution=Math.round(familyPool*formerShares/100)+(biz.familyCoOwners||[]).reduce((n,c)=>n+Math.round(familyPool*c.equityPercent/100),0);pl.ownerCash=familyPool-pl.coOwnerDistribution-(pl.investorDistribution||0);
         if(pl.investorDistribution>0){netDelta-=pl.investorDistribution;summary.living+=pl.investorDistribution;summary.bizLiving+=pl.investorDistribution;recordLedgerEntry(S,-pl.investorDistribution,`Startup investor profit share. ${biz.name}`,'business','business',0);}
-        addIncome(pl.revenue, `Business revenue: ${biz.name}`);
+        addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
         summary.living += pl.costs;
         summary.bizLiving += pl.costs;
         summary.tax += pl.tax;
@@ -1187,8 +1194,8 @@ export function settleHouseholdMonth(S) {
            own screen. That unpaid part is recorded against the startup and the warning ladder runs. */
         biz.monthsLosing = (biz.monthsLosing || 0) + 1;
         const unfunded = Math.max(0, Math.round(-pl.net - (pl.fundingUsed || 0)));
-        netDelta += pl.revenue;
-        addIncome(pl.revenue, `Business revenue: ${biz.name}`);
+        netDelta += toHome(pl.revenue);
+        addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
         /* v624 - THE MONTH IS PAID ONCE. This used to hand every startup P&L to bizSettlePLs, which the month then
            charges to the household as "Business costs" and business tax, while the reserve paid the same loss through
            fundingUsed: a funded startup paid its month twice. A month the reserve paid anything from is the reserve's
@@ -1208,13 +1215,15 @@ export function settleHouseholdMonth(S) {
            ALSO written as arrears, so one loss was recorded twice. The arrears write is now only the part he could not pay.
            It was reachable on main for any startup with revenue, a loss and a reserve; no saved month is changed or clawed back. */
         bizSettlePLs.push(pl);
-        if (Number(pl.fundingUsed) > 0) netDelta += addIncome(Math.round(pl.fundingUsed), `Startup reserve used, ${biz.name}`);
+        if (Number(pl.fundingUsed) > 0) netDelta += addIncome(toHome(Math.round(pl.fundingUsed)), `Startup reserve used, ${biz.name}${rateNote(Math.round(pl.fundingUsed))}`);
         if (unfunded > 0) {
           pl.unfunded = unfunded; /* the part the reserve did not cover: it drives the warning ladder and is the owner's to pay */
           const availNow = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta;
-          const carried = Math.max(0, Math.min(unfunded, Math.round(pl.costs + pl.tax - availNow)));
-          if (carried > 0) {
-            netDelta += addIncome(carried, `Left unpaid and carried as arrears, ${biz.name}`);
+          /* his cash is in the household's money, the P&L in the startup's book: compare in the household's, record the arrears in the book */
+          const carriedHome = Math.max(0, Math.min(toHome(unfunded), toHome(pl.costs + pl.tax) - availNow));
+          const carried = Math.min(unfunded, Math.round(carriedHome / fxRate));
+          if (carriedHome > 0 && carried > 0) {
+            netDelta += addIncome(carriedHome, `Left unpaid and carried as arrears, ${biz.name}${rateNote(carried)}`);
             biz.tech.arrears = Math.round((Number(biz.tech.arrears) || 0) + carried);
             pl.carried = carried;
           }
@@ -1227,15 +1236,20 @@ export function settleHouseholdMonth(S) {
         const avail = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta + (pl.fundingUsed||0);
         if (avail >= shortfall) {
           /* Household covers the loss this month — the money really moves. */
-          netDelta += toHome(pl.net+(pl.fundingUsed||0));
-          noteRepatriation(pl.net+(pl.fundingUsed||0));
-          if(pl.fundingUsed>0)addIncome(pl.fundingUsed,`Company reserve used, ${biz.name}`);
-          addIncome(pl.revenue, `Business revenue: ${biz.name}`);
-          summary.living += pl.costs;
-          summary.bizLiving += pl.costs;
-          summary.tax += pl.tax;
-          summary.businessTax += pl.tax;
-          bizSettleCosts += pl.costs;
+          /* v652 - ONE HOME FIGURE FOR THE MONEY AND THE SENTENCE. The month is posted line by line, so the household's
+             charge is the sum of those converted lines; the sentence prints that same figure instead of converting the
+             net a second time and landing a unit away from the cash. The living and tax buckets are converted here for
+             the same reason, so a report that reads summary.living reads home money. */
+          const homePosted = toHome(pl.revenue) - toHome(pl.costs) - toHome(pl.tax) + (pl.fundingUsed ? toHome(pl.fundingUsed) : 0);
+          netDelta += homePosted;
+          noteRepatriation(pl.net+(pl.fundingUsed||0), homePosted);
+          if(pl.fundingUsed>0)addIncome(toHome(pl.fundingUsed),`Company reserve used, ${biz.name}${rateNote(pl.fundingUsed)}`);
+          addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
+          summary.living += toHome(pl.costs);
+          summary.bizLiving += toHome(pl.costs);
+          summary.tax += toHome(pl.tax);
+          summary.businessTax += toHome(pl.tax);
+          bizSettleCosts += toHome(pl.costs);
           bizSettlePLs.push(pl);
           /* v2.20 I3 — a covered losing month does NOT reset the miss
              count while debt still stands. Cash left after covering
@@ -1265,8 +1279,8 @@ export function settleHouseholdMonth(S) {
             biz.debtSinceMonth = S.month;
           }
           biz.debtLocal = Math.round((biz.debtLocal || 0) + Math.max(0,pl.costs-(pl.fundingUsed||0)) + fee);
-          netDelta += pl.revenue;
-          addIncome(pl.revenue, `Business revenue: ${biz.name}`);
+          netDelta += toHome(pl.revenue);
+          addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
           applyUnpaidWagesMorale(biz); /* W2: unpaid wages sink team morale −10 */
           recordLedgerEntry(S, pl.costs, `Unpaid ${biz.name} costs, added to business debt (miss ${biz.misses})`, 'debt', 'loan', biz.debtLocal);
           recordLedgerEntry(S, fee, `Late fee on ${biz.name} unpaid costs (miss ${biz.misses})`, 'debt', 'loan', biz.debtLocal);
@@ -1312,8 +1326,8 @@ export function settleHouseholdMonth(S) {
          business did not miss its bills this month — unpaid bills
          come first. */
       if ((S.career.businesses || []).includes(biz) && (biz.misses || 0) === 0 && (pl.harvestOut || 0) > 0) {
-        netDelta += pl.harvestOut;
-        addIncome(pl.harvestOut, `Harvest cash out, ${biz.name}`);
+        netDelta += toHome(pl.harvestOut);
+        addIncome(toHome(pl.harvestOut), `Harvest cash out, ${biz.name}${rateNote(pl.harvestOut)}`);
       }
       /* W2's monthly staff tick: a low-morale employee (morale < 25)
          may quit on their own — only for businesses still standing
@@ -1820,15 +1834,18 @@ export function settleHouseholdMonth(S) {
      The generic living lump below excludes these costs (they are paid
      here, not twice). */
   for (const pl of bizSettlePLs) {
+    /* v652 - THE SHOP'S BOOK IS CONVERTED WHERE ITS LINES ARE POSTED. Costs and tax were posted in the shop's own money as if they were the household's. */
+    const bk = plBook.get(pl) || { bookCur: S.country, fxRate: 1, toHome: v => v };
+    const bc = bk.bookCur, rn = bk.bookCur === S.country ? '' : ` at ${bk.fxRate.toFixed(4)}`;
     if (pl.costs > 0) {
       /* v2.20 I3 (fix-5 label hunk) — the ledger line breaks out every
          component costs now contains, including the head-office /
          regional-manager lines and the two subtractive lines, so the
          label and the total agree with the card's rows. */
-      walletMove(S, -pl.costs, `Business costs, ${pl.name} (rent ${formatMoney(pl.rent, S.country)} + wages ${formatMoney(pl.wages, S.country)} + other ${formatMoney(pl.other, S.country)}${pl.remote > 0 ? ` + remote management ${formatMoney(pl.remote, S.country)}` : ''}${pl.manager > 0 ? ` + manager ${formatMoney(pl.manager, S.country)}` : ''}${pl.reinvest > 0 ? ` + growth reinvestment ${formatMoney(pl.reinvest, S.country)}` : ''}${pl.headOffice > 0 ? ` + head office ${formatMoney(pl.headOffice, S.country)}` : ''}${pl.regionalManager > 0 ? ` + regional manager ${formatMoney(pl.regionalManager, S.country)}` : ''}${pl.staffSavings > 0 ? ` − staff savings ${formatMoney(pl.staffSavings, S.country)}` : ''}${pl.supplyChainSaving > 0 ? ` − supply-chain saving ${formatMoney(pl.supplyChainSaving, S.country)}` : ''}) (${S.month}/${S.year})`, 'monthly_settlement');
+      walletMove(S, -bk.toHome(pl.costs), `Business costs, ${pl.name} (rent ${formatMoney(pl.rent, bc)} + wages ${formatMoney(pl.wages, bc)} + other ${formatMoney(pl.other, bc)}${pl.remote > 0 ? ` + remote management ${formatMoney(pl.remote, bc)}` : ''}${pl.manager > 0 ? ` + manager ${formatMoney(pl.manager, bc)}` : ''}${pl.reinvest > 0 ? ` + growth reinvestment ${formatMoney(pl.reinvest, bc)}` : ''}${pl.headOffice > 0 ? ` + head office ${formatMoney(pl.headOffice, bc)}` : ''}${pl.regionalManager > 0 ? ` + regional manager ${formatMoney(pl.regionalManager, bc)}` : ''}${pl.staffSavings > 0 ? ` − staff savings ${formatMoney(pl.staffSavings, bc)}` : ''}${pl.supplyChainSaving > 0 ? ` − supply-chain saving ${formatMoney(pl.supplyChainSaving, bc)}` : ''}) (${S.month}/${S.year})${rn}`, 'monthly_settlement');
     }
     if (pl.tax > 0) {
-      walletMove(S, -pl.tax, `${pl.taxLabel}, ${pl.name} (${S.month}/${S.year})`, 'monthly_settlement');
+      walletMove(S, -bk.toHome(pl.tax), `${pl.taxLabel}, ${pl.name} (${S.month}/${S.year})${rn}`, 'monthly_settlement');
     }
   }
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
