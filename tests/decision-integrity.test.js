@@ -39,5 +39,5 @@ for (const country of ['egy','usa','sau','uae','gbr','deu','can','aus','fra','jp
 }
 s=state();s.activeScene={title:'Unknown old card',choices:[{label:'No saved function'}]};saveGameToStorage(s);
 const restored=loadGameFromStorage();check(!restored.activeScene,'unrestorable legacy card does not softlock');
-check(restored.journal.some(e=>e.text.includes('No choice was made')),'legacy card skip is explained');
+check(restored.journal.some(e=>e.text.includes('no longer fitted your life')),'legacy card skip is explained');
 console.log(`Passed ${checks} decision and save/reload assertions.`);
