@@ -859,13 +859,9 @@ export function repairBusinessPremises(S, biz) {
    -------------------------------------------------------------------------- */
 
 export function rentReviewDue(S, biz) {
-  if (!biz || !biz.premises || biz.premises.kind !== 'rented') return false;
-  if (biz.premises.pendingReview) return false;
-  const sinceYear = biz.premises.lastReviewYear ?? biz.premises.rentedYear;
-  const sinceMonth = biz.premises.lastReviewMonth ?? biz.premises.rentedMonth;
-  if (sinceYear === null || sinceYear === undefined) return false;
-  const elapsed = (S.year - sinceYear) * 12 + (S.month - (sinceMonth || 1));
-  return elapsed >= 12;
+  /* CUT: the yearly rent review. It put a new rent on the card that the player could only accept or refuse, for a number
+     he never controlled. Rent is still charged every month, from the lease he signed, and it is still on the card. */
+  return false;
 }
 
 export function reviewBusinessRent(S, biz) {

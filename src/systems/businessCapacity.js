@@ -216,9 +216,10 @@ export function managementCapacityInfo(S) {
    Read-only — computeBusinessMonth applies it; the tick advances the
    counter. Never a permanent cut to biz.monthlyRev. */
 export function unmanagedRevenueMult(biz) {
-  const months = Math.max(0, Number(biz?.unmanagedMonths) || 0);
-  if (months <= 0) return 1;
-  return Math.max(UNMANAGED_REVENUE_FLOOR, 1 - UNMANAGED_REVENUE_DECAY_PER_MONTH * months);
+  /* CUT: revenue no longer slides while a business has no manager. The slide was a punishment with no decision in it:
+     the player could only watch a number fall. A business with nobody running it still says so on its row, and the
+     manager is still the thing that runs it. */
+  return 1;
 }
 
 /* One month of unmanaged decay, applied to one business. Returns
@@ -232,46 +233,13 @@ export function unmanagedRevenueMult(biz) {
    Managed again: unmanagedMonths resets to 0, atRisk clears, and a
    business recovering from atRisk gets one plain-words journal line. */
 export function applyUnmanagedDecay(S, biz) {
+  /* CUT: no monthly decay, no morale drop and no at-risk flag. The counters are kept and cleared, so a save that carries
+     them loads clean and nothing on a card reads a number that no longer moves. */
   if (!biz || typeof biz !== 'object') return { revenueMult: 1, moraleDelta: 0, flagged: false };
-  if (typeof biz.unmanagedMonths !== 'number') biz.unmanagedMonths = 0;
-  const graceUntil = Number(S?.rules?.capacityGraceUntil);
-  if (graceUntil > 0 && Number(S.year) * 12 + Number(S.month || 1) <= graceUntil && !businessIsManaged(S, biz)) {
-    if (!S.rules.capacityGraceNoted) {
-      S.rules.capacityGraceNoted = true;
-      recordJournal(S, `Your businesses now need your hours, or a manager. For the next six months nothing slips while you sort it out: hire managers or take them over yourself.`, 'career');
-    }
-    return { revenueMult: 1, moraleDelta: 0, flagged: false };
-  }
-  if (businessIsManaged(S, biz)) {
-    const wasAtRisk = biz.atRisk === true;
-    biz.unmanagedMonths = 0;
-    biz.atRisk = false;
-    biz.unmanagedSince = null;
-    if (wasAtRisk) {
-      recordJournal(S, `${biz.name} is being looked after again. It is managed now, and the slide stops here.`, 'career');
-    }
-    return { revenueMult: 1, moraleDelta: 0, flagged: false };
-  }
-  biz.unmanagedMonths = (biz.unmanagedMonths || 0) + 1;
-  if (!biz.unmanagedSince) biz.unmanagedSince = { year: S.year, month: S.month };
-  let moraleDelta = 0;
-  const staff = Array.isArray(biz.staff) ? biz.staff : [];
-  if (staff.length > 0) {
-    for (const emp of staff) {
-      emp.morale = clamp((Number(emp.morale) || 0) - UNMANAGED_MORALE_DROP_PER_MONTH, 5, 100);
-    }
-    moraleDelta = -UNMANAGED_MORALE_DROP_PER_MONTH;
-  }
-  const revenueMult = unmanagedRevenueMult(biz);
-  let flagged = false;
-  if (biz.unmanagedMonths >= UNMANAGED_AT_RISK_MONTHS) {
-    biz.atRisk = true;
-    if (biz.unmanagedMonths === UNMANAGED_AT_RISK_MONTHS) {
-      flagged = true;
-      recordJournal(S, `${biz.name} has been unmanaged for 3 months. Nobody is running it. Revenue and staff morale are falling each month it stays like this. Hire a manager, take it over yourself, or sell it.`, 'money');
-    }
-  }
-  return { revenueMult, moraleDelta, flagged };
+  biz.unmanagedMonths = 0;
+  biz.atRisk = false;
+  biz.unmanagedSince = null;
+  return { revenueMult: 1, moraleDelta: 0, flagged: false };
 }
 
 /* The monthly business tick: one month of decay for every business in

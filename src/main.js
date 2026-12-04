@@ -1149,20 +1149,8 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'biz-premises-review') {
-      handleActionResult(reviewBusinessRent(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
-    if (action === 'biz-premises-review-accept') {
-      handleActionResult(acceptBusinessRentReview(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
-    if (action === 'biz-premises-review-decline') {
-      handleActionResult(declineBusinessRentReview(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
     if (action === 'renovate-prop') {
       handleActionResult(renovateProperty(S, btn.dataset.id));
@@ -1340,20 +1328,8 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'biz-manager-ask') {
-      handleActionResult(answerManagerAsk(S, findBusiness(S, btn.dataset.biz), btn.dataset.ask, btn.dataset.accept === 'yes'));
-      return;
-    }
 
-    if (action === 'biz-investigate') {
-      handleActionResult(investigateEmbezzlement(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
-    if (action === 'biz-sue-manager') {
-      handleActionResult(sueManager(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
     if (action === 'biz-take-over') {
       handleActionResult(takeOverBusiness(S, findBusiness(S, btn.dataset.biz)));
@@ -1489,15 +1465,7 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'biz-mbo') {
-      handleActionResult(managementBuyout(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
-    if (action === 'biz-ipo') {
-      handleActionResult(ipoBusiness(S, findBusiness(S, btn.dataset.biz)));
-      return;
-    }
 
     if (action === 'biz-franchise') {
       handleActionResult(franchiseBusiness(S, findBusiness(S, btn.dataset.biz)));
@@ -2684,7 +2652,6 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if(action==='biz-international'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(openInternationalBusiness(S,biz,btn.dataset.country));return;}
     if(action==='biz-product-launch'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(launchBusinessProduct(S,biz,btn.dataset.product));return;}
     if(action==='biz-improve'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(improveBusiness(S,biz,btn.dataset.kind));return;}
     if(action==='biz-benefit'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);const emp=biz?.staff?.find(e=>e.id===btn.dataset.staff);handleActionResult(toggleEmployeeBenefit(S,biz,emp,btn.dataset.benefit));return;}
@@ -2714,11 +2681,7 @@ if (typeof document !== 'undefined') {
     if(action==='divorce-share-negotiate'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(negotiateDivorceShares(S,biz,btn.dataset.person,Number(btn.dataset.pct),btn.dataset.offer,btn.dataset.mode,Number(btn.dataset.amount)));return;}
     if(action==='divorce-share-buyout'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(buyoutDivorceShares(S,biz,btn.dataset.person,Number(btn.dataset.amount)));return;}
     if(action==='company-contract'){handleActionResult(contractAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind,btn.dataset.item,btn.dataset.scale));return;}
-    if(action==='company-lot'){handleActionResult(lotAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind,btn.dataset.lot));return;}
     if(action==='company-hiring'){handleActionResult(hiringAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind,btn.dataset.item,btn.dataset.value));return;}
-    if(action==='company-customers'){handleActionResult(customerAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind));return;}
-    if(action==='company-compliance'){handleActionResult(complianceAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind));return;}
-    if(action==='company-competition'){handleActionResult(competitionAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind));return;}
     if(action==='company-receivable'){handleActionResult(receivablesAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind,btn.dataset.value));return;}
     if(action==='company-specialty'){handleActionResult(upgradeSpecialty(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz)));return;}
     if(action==='company-migrate'){const b=(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz);handleActionResult(convertWithTrial(S,b));return;}
@@ -2729,7 +2692,6 @@ if (typeof document !== 'undefined') {
     if(action==='family-council'){const b=(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz);handleActionResult(governanceAction(S,b,btn.dataset.kind));return;}
     if(action==='family-manager'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(hireFamilyManager(S,biz,btn.dataset.person,btn.dataset.switch==='yes'));return;}
     if(action==='family-hire'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(hireFamily(S,biz,btn.dataset.person,btn.dataset.role,btn.dataset.switch==='yes',Number(btn.dataset.hours||40)));return;}
-    if(action==='equipment-choice'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(equipmentAction(S,biz,btn.dataset.kind,btn.dataset.type,btn.dataset.tier,operatingBase(S,biz)));return;}
     if(action==='server-choice'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(serverAction(S,biz,btn.dataset.kind,btn.dataset.kind==='custom-cloud'?JSON.stringify(Object.fromEntries([...btn.closest('.custom-cloud').querySelectorAll('[data-resource]')].map(el=>[el.dataset.resource,el.value]))):btn.dataset.value,techBase(S,biz)));return;}
     if(action==='tech-action'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(techAction(S,biz,btn.dataset.kind,btn.dataset.value));return;}
     if(action==='biz-tab'){uiState.bizTab=btn.dataset.area;if(uiState.bizView==='home'||uiState.bizView==='branch')uiState.bizView='detail';renderApp();return;}

@@ -46,6 +46,10 @@ export const IPO_SUCCESS_BASE = 0.55;     /* base chance, moved by repeat rate/p
 export const FRANCHISE_MIN_LEVEL = 3;
 export const FRANCHISE_MIN_MONTHS = 12;        /* months trading */
 export const FRANCHISE_MIN_PROFITABLE_MONTHS = 6; /* profitable months in a row */
+/* A franchisee buys a name people already know. Brand value starts at 1,000 on a new business and only a business
+   that has been trading and advertising lifts it; 4,000 is four times the start, the first point at which the name is
+   worth something to a stranger. One measure, one place. */
+export const FRANCHISE_MIN_BRAND = 4000;
 export const FRANCHISE_MIN_REPEAT_RATE = 0.60; /* share of customers who come back */
 export const FRANCHISE_MAX = 3;           /* franchisees per business */
 export const FRANCHISE_ROYALTY_RATE = 0.05; /* 5% of monthly revenue per franchisee */
@@ -432,15 +436,21 @@ export function franchiseThreshold(S, biz) {
   const months = monthsInBusiness(S, biz);
   const profitable = consecutiveProfitableMonths(biz);
   const repeatRate = Number(biz.repeatRate ?? 0.5);
+  /* The name is the thing a franchisee buys, so it is the gate: brand value has to be four times where every business
+     starts before anyone else may trade under it. */
+  const brand = Number(biz.brandValue ?? 1000) || 1000;
   return {
-    level, monthsInBusiness: months, profitableMonths: profitable, repeatRate,
+    level, monthsInBusiness: months, profitableMonths: profitable, repeatRate, brand,
     minLevel: FRANCHISE_MIN_LEVEL, minMonths: FRANCHISE_MIN_MONTHS,
     minProfitableMonths: FRANCHISE_MIN_PROFITABLE_MONTHS, minRepeatRate: FRANCHISE_MIN_REPEAT_RATE,
+    minBrand: FRANCHISE_MIN_BRAND,
     levelOk: level >= FRANCHISE_MIN_LEVEL, monthsOk: months >= FRANCHISE_MIN_MONTHS,
     profitableOk: profitable >= FRANCHISE_MIN_PROFITABLE_MONTHS, repeatRateOk: repeatRate >= FRANCHISE_MIN_REPEAT_RATE,
+    brandOk: brand >= FRANCHISE_MIN_BRAND,
     ok: level >= FRANCHISE_MIN_LEVEL && months >= FRANCHISE_MIN_MONTHS
-      && profitable >= FRANCHISE_MIN_PROFITABLE_MONTHS && repeatRate >= FRANCHISE_MIN_REPEAT_RATE,
-    text: `needs level ${FRANCHISE_MIN_LEVEL}, ${FRANCHISE_MIN_MONTHS} months trading, ${FRANCHISE_MIN_PROFITABLE_MONTHS} profitable months in a row and ${Math.round(FRANCHISE_MIN_REPEAT_RATE * 100)}% repeat customers`
+      && profitable >= FRANCHISE_MIN_PROFITABLE_MONTHS && repeatRate >= FRANCHISE_MIN_REPEAT_RATE
+      && brand >= FRANCHISE_MIN_BRAND,
+    text: `needs level ${FRANCHISE_MIN_LEVEL}, ${FRANCHISE_MIN_MONTHS} months trading, ${FRANCHISE_MIN_PROFITABLE_MONTHS} profitable months in a row, ${Math.round(FRANCHISE_MIN_REPEAT_RATE * 100)}% repeat customers and a name people know (brand ${FRANCHISE_MIN_BRAND})`
   };
 }
 export function franchiseIncome(S, biz) {
@@ -460,6 +470,7 @@ export function franchiseBusiness(S, bizRef, opts = {}) {
     if (!th.monthsOk) missing.push(`only ${th.monthsInBusiness} months trading, needs ${FRANCHISE_MIN_MONTHS}`);
     if (!th.profitableOk) missing.push(`only ${th.profitableMonths} profitable months in a row, needs ${FRANCHISE_MIN_PROFITABLE_MONTHS}`);
     if (!th.repeatRateOk) missing.push(`only ${Math.round(th.repeatRate * 100)}% repeat customers, needs ${Math.round(FRANCHISE_MIN_REPEAT_RATE * 100)}%`);
+    if (!th.brandOk) missing.push(`a brand of ${Math.round(th.brand)}, needs ${FRANCHISE_MIN_BRAND}`);
     return {
       ok: false, threshold: th,
       msg: `${biz.name} is not proven enough to franchise: franchising ${th.text}. Yours: ${missing.join('; ')}.`
@@ -633,15 +644,6 @@ export function renderExitsHtml(S, biz) {
         ${offer && !offer.negotiated ? `<button class="btn btn-sm" data-action="biz-trade-negotiate" data-biz="${esc(b.id)}">Negotiate (one round)</button>` : ''}
         ${offer ? `<button class="btn btn-sm" data-action="biz-trade-accept" data-biz="${esc(b.id)}">Accept ${money(S, offer.counter ?? offer.offer)}</button>` : ''}
       </div>
-    </div>
-    <div style="margin-bottom:8px;">
-      <strong>Management buyout.</strong> ${mgr ? `${esc(mgr.name)} (your manager) can buy it for ${money(S, Math.round(valuation * MBO_DISCOUNT))}, 85% of valuation, cheaper than a trade sale. Outright from savings or with a bank loan at ${(MBO_LOAN_ANNUAL_RATE * 100).toFixed(0)}% over ${MBO_LOAN_MONTHS} months. They stay in the game as the new owner.` : 'No manager, a buyout needs a manager to buy it. Hire one first.'}
-      ${mgr ? `<div style="margin-top:4px;"><button class="btn btn-sm" data-action="biz-mbo" data-biz="${esc(b.id)}">Sell to ${esc(mgr.name)}</button></div>` : ''}
-    </div>
-    <div style="margin-bottom:8px;">
-      <strong>IPO.</strong> ${esc(ipoLine)}
-      ${th.ok && !b.publicFloat ? `<div style="margin-top:4px;"><button class="btn btn-sm" data-action="biz-ipo" data-biz="${esc(b.id)}">List ${esc(b.name)} (fees ${money(S, Math.max(1000, Math.round(valuation * IPO_COST_RATE)))}; keep full fee available)</button></div>` : ''}
-      ${b.publicFloat ? `<div class="muted">Already listed, ${b.publicFloat}% owned by public shareholders.</div>` : ''}
     </div>
     <div>
       <strong>Franchise.</strong> ${esc(franLine)}
