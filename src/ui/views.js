@@ -2996,7 +2996,7 @@ function renderMarketListingHtml(S,j){
   <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="display:flex;gap:10px;align-items:center;min-width:0">${sectorIconHtml(j.track)}<div style="min-width:0"><div style="font-weight:800;${ink}">${esc(j.title)}</div><div style="${sub};font-size:0.82rem">${esc(j.employer)}</div></div></div><span style="flex:none;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;color:${chip[1]};border:1.3px solid ${chip[1]};border-radius:999px;padding:2px 9px;text-transform:uppercase">${chip[0]}</span></div>
   <div style="display:flex;gap:12px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)">${stat('GROSS / MO',esc(formatMoney(pay.gross,S.country)))}${stat('NET / MO',esc(formatMoney(pay.net,S.country)))}${stat('HOURS / WK',esc(String(detail.hoursPerWeek)))}</div>
   ${!elig.eligible?`<div style="${sub};font-size:0.8rem;margin-top:8px">${blocked?'Blocked':'Not yet'}: ${esc((rows.find(r=>r.state===(blocked?'blocked':'missing'))||{}).reason||elig.blockedBy[0]||'Not eligible')}</div>`:''}
-  <details style="margin-top:8px"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Role and requirements${missing+blocked?` (${missing+blocked} to sort out)`:''}</summary>
+  <details style="margin-top:8px"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Role and requirements${missing+blocked?` (${missing+blocked} you do not meet yet)`:''}</summary>
    <div style="margin-top:8px"><div style="${lab}">WHAT YOU DO</div><div style="${ink};font-size:0.84rem;padding-top:3px">${esc(detail.involves)}</div><div style="${sub};font-size:0.8rem;padding-top:3px">${esc(detail.contract)} · ${esc(detail.shift)}</div>${detail.nextRung?`<div style="${sub};font-size:0.8rem;padding-top:3px">Next step: ${esc(detail.nextRung.title)}, after ${detail.nextRung.minExp} years of experience.</div>`:''}</div>
    <div style="margin-top:10px"><div style="${lab}">REQUIREMENTS</div>${rows.map(reqRow).join('')}</div>
    <div style="margin-top:10px"><div style="${lab}">BENEFITS</div><div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:5px">${(detail.benefitChips||[]).map(c=>`<div style="flex:1 1 140px;min-width:0;display:flex;gap:8px;align-items:center;border:1.2px solid rgba(20,20,19,0.2);border-radius:10px;background:#F6F0E2;padding:6px 8px">${jobBenefitIcon(c.kind)}<div style="min-width:0"><div style="${lab};font-size:0.62rem">${esc(c.label.toUpperCase())}</div><div style="${ink};font-size:0.8rem;font-weight:600">${esc(c.value)}</div></div></div>`).join('')}${detail.healthNote?`<div style="flex:1 1 100%;display:flex;gap:8px;align-items:center;border:1.2px solid rgba(20,20,19,0.2);border-radius:10px;background:#F6F0E2;padding:6px 8px">${jobBenefitIcon('health')}<div style="min-width:0"><div style="${lab};font-size:0.62rem">HEALTH COVER</div><div style="${ink};font-size:0.78rem;font-weight:500">${esc(detail.healthNote)}</div></div></div>`:''}</div></div>
@@ -6185,6 +6185,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         </select>
       </div>
 
+      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `No ${clsFilter === 'all' ? '' : clsFilter.toUpperCase() + ' '}car is on sale in ${S.year}.`}</p>` : ''}
       ${filtered.slice(0, 26).map(car => {
         /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
            so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
@@ -6306,6 +6307,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         </div>
       ` : ''}
 
+      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${eraSel === 'new' ? `Nothing launched in ${S.year}.` : eraSel === 'ending' ? `Nothing stops being sold in ${S.year}.` : q ? 'No item matches that search.' : `Nothing in this category is on sale in ${S.year}.`}</p>` : ''}
       ${filtered.slice(0, 28).map((it, idx) => {
         const pLocal = shopItemPriceLocal(S, it); /* v413: the ONE era-aware price - card, charge and quotes never drift */
         const affordCash = S.money.cash >= pLocal;
