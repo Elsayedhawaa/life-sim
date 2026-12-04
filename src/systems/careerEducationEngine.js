@@ -1711,6 +1711,8 @@ export function employerCanHold(name, trackId) {
      bank (Faisal Islamic Bank of Egypt is in the data for it). Where no employer can hold the work the track is not offered, as v705
      already does for the ministries. */
   if (t === 'islamic_finance') return !CONVENTIONAL_EGY_BANK_RE.test(n) && !/hermes/i.test(n);
+  /* era-c1: a quantitative risk seat is not a retail-bank desk. It stays with the investment house (EFG Hermes, a brokerage and investment bank) and is refused by the conventional and the Islamic retail banks. */
+  if (t === 'quant_risk') return !CONVENTIONAL_EGY_BANK_RE.test(n) && !/islamic|adib/i.test(n);
   /* Bank of Alexandria is a commercial bank (alexbank.com), not a central bank or a state body: it holds banking tracks as well as the finance ones. Every other "bank of" name keeps the old rule. */
   if (/^bank of alexandria\b/i.test(n)) return t === 'banking' || (GOV_FIELD_TRACKS.finance || []).includes(t);
   if (/central bank|bank of |stock exchange|investment authority|sovereign fund/i.test(n)) {
