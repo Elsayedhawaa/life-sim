@@ -17,7 +17,12 @@ for (const [country, year] of [['egy', 2025], ['usa', 2025], ['egy', 2009]]) {
 const T = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990 }); ensureExtendedState(T);
 const fresh = { capitalInvested: 1000000, staff: [], monthlyRev: 400000, monthlyCost: 100000 };
 const traded = { ...fresh, lastPL: { net: 250000 } };
-assert.ok(businessValuation(traded) > businessValuation(fresh) * 2, 'a month of real profit raises the value');
+/* v624 - ONE MONTH OF PROFIT STILL RAISES THE VALUE, AND THE RULE NOW SAYS BY HOW MUCH. The earnings term is the average
+   of the months that settled, ramped in linearly (33.6 x min(1, settled / 12)), so a single settled month of 250,000 adds
+   250,000 x 33.6 / 12 = 700,000 on top of the 0.7 x capital asset line. The old assertion demanded strictly more than
+   double, which the ramp lands on exactly; the figure is pinned instead. */
+assert.equal(businessValuation(traded) - businessValuation(fresh), Math.round(250000 * 33.6 / 12), 'one settled month of profit adds its share of the multiple');
+assert.ok(businessValuation(traded) > businessValuation(fresh), 'a month of real profit raises the value');
 // Achievement: the sale line carries ", after unpaid bills" and still counts when the price beat the capital.
 const P = createNewLifeState({ seed: 777, country: 'egy', birthYear: 1990, familyTier: 'middle', gender: 'm', ambition: 'entrepreneur' }); ensureExtendedState(P);
 P.year = 2025; P.month = 1; P.player.age = 35; P.money.cash = 5e6; launchSmallBusiness(P, 'cafe', 'Good Cafe', { mode: 'part_time' });

@@ -1484,8 +1484,20 @@ export function companyValuation(S, b) {
   /* v518 - the gear reads in the played year's money here and in the liquidation below, so Value and Sold for parts agree */
   const gear = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round(gearBookNow(l, S) * (Number(l.condition) || 0) / 100)), 0);
   const brand = Math.round(Number(b.brandValue) || 0);
-  const multiple = kept > 0 ? 24 : 0;
-  const goodwill = kept > 0 ? kept * multiple : 0;
+  /* v624 - THE GOODWILL TERM IS THE TRAILING AVERAGE OF THE SETTLED MONTHS, AND IT RAMPS IN. One month set the whole
+     multiple here too, so a good month leaving the window moved a company by 24 x its profit in one month. The term is
+     the average of the newest 12 settled treasury months (the ledger stores 24), divided by the months that settled, with
+     the same linear ramp as the shop rule: 24 x min(1, settledMonths / 12). A month that never happened is not a month
+     that earned nothing; only a month that settled at zero counts as a zero. A losing average adds nothing: the asset
+     floor holds, because the gear is already priced at its condition and salvage prices the downside. */
+  const months = (c.treasury.history || []).filter(h => h && Number.isFinite(Number(h.net)))
+    .map(h => ({ year: Number(h.year) || 0, month: Number(h.month) || 0, kept: Math.round((Number(h.net) || 0) + (Number(h.contractIn) || 0) - (Number(h.materials) || 0)) }))
+    .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month))
+    .slice(0, 12);
+  const keptAvg = months.length ? months.reduce((n, m) => n + m.kept, 0) / months.length : 0;
+  const ramp = Math.min(1, months.length / 12);
+  const multiple = keptAvg > 0 ? 24 : 0;
+  const goodwill = keptAvg > 0 ? Math.round(keptAvg * 24 * ramp) : 0;
   const liquidation = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : gearSalePrice(l, S)), 0);
   return { kept, gear, brand, multiple, goodwill, value: gear + brand + goodwill, liquidation };
 }
