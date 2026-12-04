@@ -8,7 +8,6 @@ import{activityValue}from'./companyActivities.js';
 import{staffFTE}from './companyRota.js';
 import{equipmentPlan,tickEquipment}from'./companyEquipment.js';
 import{BASE_CREWS,BASE_LABELS}from'./companyConstruction.js';
-import{cityCommercialFactor}from'../data/propertyMarket.js';
 import{staffingRequirement,playerHoldsRole}from'./businessSafety.js';
 import{spacePlan}from'./companySpace.js';
 import{computeCatalogCompanyMonth}from './companyCatalog.js';
@@ -69,10 +68,7 @@ if(kind==='niche'){const n=p.choices[Number(value)];if(!n||t.niche!==null)return
    commercial fit-out about 150. */
 const JOB_M2={construction:[25,60,150]};
 const m2=JOB_M2[t.sector]?.[Number(value)];
-/* v624 - THE VISIT IS PRICED WHERE IT IS SOLD. A city that charges more rent charges more for the same visit, from the same
-   property sheet that sets the rent, so a district's cost and its price move together and the country's median city is the
-   country price unchanged. */
-t.price=m2?Math.max(1,Math.round(eraBuildCostPerM2(b.figuresCurrency||b.country||S.country,S.year)*m2)):Math.max(1,Math.round(base*n[1]*cityCommercialFactor(b.figuresCurrency||b.country||S.country,b.city||S.city,S.year)));t.priceBasis=m2?'m2':null;t.unitCost=Math.max(1,Math.round(t.price*n[2]));t.capacity=t.baseCapacity=nicheCapacity(p,t);t.crewScaled=true;if(t.sector==='hospitality')t.crewExp=.75;t.stage='preparing';return{ok:true,msg:'Business brief chosen. Preparation advances each month.'};}
+t.price=m2?Math.max(1,Math.round(eraBuildCostPerM2(b.figuresCurrency||b.country||S.country,S.year)*m2)):Math.max(1,Math.round(base*n[1]));t.priceBasis=m2?'m2':null;t.unitCost=Math.max(1,Math.round(t.price*n[2]));t.capacity=t.baseCapacity=nicheCapacity(p,t);t.crewScaled=true;if(t.sector==='hospitality')t.crewExp=.75;t.stage='preparing';return{ok:true,msg:'Business brief chosen. Preparation advances each month.'};}
 if(kind==='open'){if(t.stage!=='ready')return{ok:false,msg:'Complete preparation first.'};if(t.office<(p.minPremises||0))return{ok:false,msg:'Move into suitable premises before opening.'};if(p.core&&!(b.staff||[]).some(w=>w.role===p.core))return{ok:false,msg:`Hire a ${p.core} before opening.`};t.stage='trading';return{ok:true,msg:'Open for business. Trading starts next month.'};}
 if(b.catalog&&['price','order'].includes(kind))return{ok:false,msg:'Use the individual item controls in Products.'};
 if(kind==='price'){if(t.priceMonth===now)return{ok:false,msg:'One price review per month.'};t.priceMonth=now;t.price=Math.max(1,Math.round(t.price*(value==='up'?1.1:.9)));return{ok:true,msg:'Selling price updated for next month.'};}

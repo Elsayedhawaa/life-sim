@@ -45,7 +45,6 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
    teamMoraleFactor, and the Team Bonus op lifts morale through W2's
    applyStaffBonus — one morale rule, not two. */
 import { openingRampShare } from './companyDemandChain.js';
-import { cityCommercialFactor } from '../data/propertyMarket.js';
 import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce, hireBusinessEmployee } from './businessStaff.js';
 import { businessOverheads } from './businessOverheads.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
@@ -401,15 +400,10 @@ export { catalogLocalPrice } from './catalogPrice.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 /* v577 - the same pricing for a country that is not the player's: a shop abroad is priced at its own country's pay and
    costs, not Egypt's. */
-export function ventureLocalPricingIn(S, bp, countryId, cityId = null) {
+export function ventureLocalPricingIn(S, bp, countryId) {
   const country = countryId || S.country;
   const scale = ventureWageScale(country, S.year) * ventureEraFactor(S.year);
-  /* v624 - THE TAKINGS ARE PRICED WHERE THE UNIT IS. The rent is the unit's own city rate, so the takings that have to pay it
-     come from the same city: the country row, times the city's commercial factor (see cityCommercialFactor), which is 1.0 for
-     the country's median city. Egypt is the only country with a commercial sheet today, so nothing moves elsewhere. */
-  const city = cityId || (country === S.country ? S.city : null);
-  const cityFactor = cityCommercialFactor(country, city, S.year);
-  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', country, S.year) * scale * cityFactor);
+  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', country, S.year) * scale);
   return {
     scale,
     capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', country, S.year) * scale),
@@ -418,9 +412,7 @@ export function ventureLocalPricingIn(S, bp, countryId, cityId = null) {
   };
 }export function ventureLocalPricing(S, bp) {
   const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
-  /* v624 - the same city factor as ventureLocalPricingIn, from the player's own city. */
-  const cityFactor = cityCommercialFactor(S.country, S.city, S.year);
-  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale * cityFactor);
+  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale);
   return {
     scale,
     capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', S.country, S.year) * scale),
