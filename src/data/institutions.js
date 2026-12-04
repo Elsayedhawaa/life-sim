@@ -685,7 +685,7 @@ export const EMPLOYERS = {
     ],
     "pharma": [
       "Apotex",
-      "Shoppers Drug Health"
+      "Shoppers Drug Mart"
     ],
     "law": [
       "McCarthy T\u00e9trault",

@@ -359,7 +359,7 @@ export const EMPLOYER_FOUNDED = [
   ['Jamjoom Pharma', 2000], // era-c1 0039: established operations in 2000, ipo.jamjoompharma.com overview (the family traded in pharma from the 1950s, the company is 2000)
   ['Julphar', 1980], // era-c1 0039: officially opened in 1980, julphar.net UAE plants and the 2024 ESG report ("Established in 1980")
   ['Life Pharmacy Group', 1996], // era-c1 0039: started as a retail pharmacy group in 1996, lifepharmacy.com/about/
-  ['Shoppers Drug Health', 1962], // era-c1 0039: Shoppers Drug Mart, "innovating health and wellness services since 1962", corporate.shoppersdrugmart.ca/en/about-our-history/ (the pool spelling of this name is a separate defect, reported, not fixed here)
+  ['Shoppers Drug Mart', 1962], // era-c1 0040: the company's name is Shoppers Drug Mart (corporate.shoppersdrugmart.ca, the company's own site); the pool carried "Shoppers Drug Health", which is nobody's name. The year is the 0039 founding year, "innovating health and wellness services since 1962", corporate.shoppersdrugmart.ca/en/about-our-history/
   ['Mayne Pharma', 2001], // era-c1 0039: the Mayne Pharma name dates from 2001, maynepharma.com/about-us/from-faulding-to-mayne-pharma/ ("From 1845 until 2001, Mayne Pharma was known as FH Faulding & Co")
   ['Sanofi', 1973], // era-c1 0039: Sanofi itself founded in France in 1973, sanofi.com.br/pt/quem-somos/nosso-legado/nossa-historia ("em 1973, quando a Sanofi propriamente dita foi fundada na Franca")
   ['MSD Singapore', 1993], // era-c1 0039: first sales and marketing office in Singapore in 1993, msd-singapore.com/our-operation/our-operation/

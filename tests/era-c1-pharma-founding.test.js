@@ -9,7 +9,7 @@ import { employerCandidates } from '../src/systems/careerEducationEngine.js';
 const YEARS = {
   'Ibnsina Pharma': [2001, 'egy'], EIPICO: [1980, 'egy'], SPIMACO: [1986, 'sau'],
   'Nahdi Medical': [1986, 'sau'], 'Jamjoom Pharma': [2000, 'sau'], Julphar: [1980, 'uae'],
-  'Life Pharmacy Group': [1996, 'uae'], 'Shoppers Drug Health': [1962, 'can'],
+  'Life Pharmacy Group': [1996, 'uae'], 'Shoppers Drug Mart': [1962, 'can'],
   'Mayne Pharma': [2001, 'aus'], Sanofi: [1973, 'fra'], 'MSD Singapore': [1993, 'sgp'],
   Eurofarma: [1972, 'bra'],
 };
