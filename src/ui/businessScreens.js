@@ -382,7 +382,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
       ${tile('Takings', money(S, net.revenue, country))}
       ${tile('Costs', cost(S, net.costs, country))}
       ${tile('Tax', cost(S, net.tax, country))}
-      ${tile(rw.losing ? 'Money left' : 'Kept', rw.losing ? (rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`) : money(S, net.net, country), rw.losing ? (rw.months !== null && rw.months <= 6 ? 'neg' : '') : 'pos')}
+      ${tile(rw.losing ? 'Cash runway' : 'Kept', rw.losing ? (rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`) : money(S, net.net, country), rw.losing ? (rw.months !== null && rw.months <= 6 ? 'neg' : '') : 'pos')}
     </div>` : `<div class="bd-empty">The first month settles when this month ends</div>`;
   const stockOut = pl && Array.isArray(pl.items) && pl.items.length && (Number(pl.revenue) || 0) === 0;
   /* v572 - AN EMPTY SHELF IS A MONTH OF NOTHING, SAID BEFORE THE MONTH RUNS. The warning used to arrive as "nothing sold
