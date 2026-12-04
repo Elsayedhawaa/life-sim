@@ -61,7 +61,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -773,7 +773,9 @@ export function normalizeBusiness(S, biz) {
   if (typeof biz.repeatRate !== 'number' || Number.isNaN(biz.repeatRate)) biz.repeatRate = 0.5;
   biz.repeatRate = clamp(biz.repeatRate, 0, 1);
   if (!biz.premises) {
-    biz.premises = { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 };
+    /* v561 - NO BUSINESS STARTS AT HOME. A row with no address is unhoused until houseBusiness gives it a real unit on
+       the next pass; it is never handed a house, a zero rent and a level cap of two. */
+    biz.premises = { kind: 'unhoused', unitId: null, label: 'No premises', monthlyRentLocal: 0, conditionPct: 90 };
   }
   /* v2.20 I4 — the stored cap follows the premises (see the note
      above): a home business caps at 2, a rented or owned unit has
@@ -859,8 +861,19 @@ export function migrateBusinesses(S) {
   const liveIds = new Set(S.career.businesses.map(b => b && b.id));
   for (const b of S.career.businesses) {
     if (b && b.parentBusinessId && !liveIds.has(b.parentBusinessId)) {
-      b.orphanedParentId = b.parentBusinessId;
-      b.parentBusinessId = null;
+      /* v561 - A BRANCH WHOSE PARENT IS GONE GOES BACK TO THE BUSINESS IT BELONGS TO. A branch is named
+         "<parent>, <type> <city>", so a live business of the same trade whose name is the branch's own prefix is its
+         parent. Without this the branch kept a parent id that no longer exists, was dropped to "orphaned", and never
+         appeared on the parent's Places tab: three branches, one reachable. Only when no such parent exists is it left
+         orphaned. */
+      /* a branch is named "<parent>, <type> <city>" and the older spelling used a dash: "Hawaa Specialty — Second shop
+         Manchester". Both separators name the same parent. */
+      const namedUnder = (parentName) => [',', ' — ', ' - '].some(sep => String(b.name || '').startsWith(String(parentName || '') + sep));
+      const live = (S.career.businesses || []).filter(x => x && x.id !== b.id && !x.dead && !x.isBranch && x.typeId === b.typeId
+        && namedUnder(x.name));
+      const heir = live.sort((a, c) => (Number(c.capitalInvested) || 0) - (Number(a.capitalInvested) || 0))[0];
+      if (heir) { b.parentBusinessId = heir.id; delete b.orphanedParentId; }
+      else { b.orphanedParentId = b.parentBusinessId; b.parentBusinessId = null; }
       b.isBranch = true;
     }
   }
@@ -869,8 +882,43 @@ export function migrateBusinesses(S) {
      city, at that unit's own rent, and the move is said out loud on the screen with the rent beside it. Nothing is
      invented: the unit and the rent are the lease desk's own numbers for that trade and that street. */
   for (const b of S.career.businesses) { try { houseFromHome(S, b); } catch (e) {} }
+  /* v561 - A STORE IS NOT AN ADDRESS. Storage was offered to every trade, so a business could rent a shutter with no
+     shopfront and a level cap of 0 and stand in it for good. Every business found trading from a store is moved once onto
+     the smallest real unit its own trade can use, in its own city, at that unit's own rent, and the move is said out loud
+     with the rent beside it, exactly as a business found at home is. */
+  for (const b of S.career.businesses) { try { tradeOutOfStore(S, b); } catch (e) {} }
   syncBusinessMirror(S);
   return S;
+}
+
+export function tradeOutOfStore(S, biz) {
+  if (!S || !biz || biz.dead) return null;
+  const p = biz.premises;
+  if (!p || String(p.kind || '') !== 'rented') return null;
+  if (familyOfUnitId(p.unitId) !== 'storage') return null;
+  const book = biz.figuresCurrency || biz.country || S.country;
+  const city = biz.city || S.city, country = biz.country || S.country;
+  let unit = null;
+  try {
+    const units = (listCommercialPremises(S, city, country, book, biz) || [])
+      .filter(u => u && u.kind === 'rented' && familyOfUnitId(u.unitId) !== 'storage');
+    unit = units[0] || null;
+  } catch (e) { unit = null; }
+  if (!unit) return null;
+  const rent = Number(unit.monthlyRentLocal) || 0;
+  const wasLabel = String(p.label || 'storage unit').toLowerCase();
+  biz.premises = { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
+    monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: (Number(S.year) || 0) * 12 + (Number(S.month) || 0) };
+  ensurePremisesSize(biz);
+  biz.maxLevel = businessLevelCap(biz);
+  queueScene(S, {
+    key: `biz_store_moved_${biz.id}`,
+    category: 'business',
+    title: `${biz.name} moved`,
+    text: `${biz.name} traded from a ${wasLabel}, a store with no shopfront. It now trades from a ${String(unit.label || 'unit').toLowerCase()}${unit.district ? ` in ${unit.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`,
+    choices: [{ label: 'Right', effect: () => {} }]
+  });
+  return unit;
 }
 
 export function houseFromHome(S, biz) {
@@ -1179,7 +1227,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     repeatRate: 0.5,
     mode,
     staff: [],
-    premises: { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 },
+    premises: null, /* v561 - the launch rents a real unit below; a business is never opened in a house */
     loanId: null, misses: 0, debtLocal: 0, monthsLosing: 0,
     buffs: { rdUntil: 0, bonusUntil: 0, pricingUntil: 0, pricingDir: 0 },
     lastOpUsed: { rd: -9999, bonus: -9999, pricing: -9999 },
@@ -1191,6 +1239,13 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     ownerHoursPerWeek: managerOpt ? 0 : modeHours,
     unmanagedMonths: 0, atRisk: false
   });
+  /* v561 - A LAUNCH TRADES FROM A UNIT. If the card named a unit, the block below opens it there and charges the first
+     month. If it named none, the trade takes the smallest real unit in its own city at that unit's own rent, and a city
+     with nothing to rent refuses the launch rather than opening a business in a house. */
+  if (!preview && !opts.unitId) {
+    const housed = houseBusiness(S, biz);
+    if (!housed) return { ok: false, msg: `There is no unit to rent in ${biz.city} for a ${String(bp.label || 'business').toLowerCase()}. A business trades from premises.` };
+  }
   /* v2.11 merge: a fresh launch starts with a real team of 3 named
      employees (the old launch's "3 employees" rule). Without this the
      business had no staff at all — no wages, no morale, nothing to

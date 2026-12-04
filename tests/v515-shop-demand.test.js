@@ -9,7 +9,7 @@ import { shelfOrder, catalogItemIds } from '../src/systems/businessCatalog.js';
 function setup(typeId) {
   const s = createNewLifeState({ country: 'egy', seed: 515 }); ensureExtendedState(s);
   s.year = 2026; s.month = 3; s.player.age = 35; s.money.cash = 5e7; s.city = 'Alexandria';
-  const r = createBusiness(s, typeId, 'Test ' + typeId, {});
+  const r = createBusiness(s, typeId, 'Test ' + typeId, { unitId: 'comm_shop', unitLabel: 'Small shop' });
   const biz = s.career.businesses.find(b => b.typeId === typeId) || r.business || r;
   return { s, biz };
 }

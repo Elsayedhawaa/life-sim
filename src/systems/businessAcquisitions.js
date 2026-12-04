@@ -50,7 +50,7 @@ import {
   listAllBusinessVentures, findVentureRow, ventureLocalPricing, ventureRepriced
 } from './businessEngine.js';
 import { seedStartingStaff } from './businessStaff.js';
-import { listCommercialPremises } from './businessPremises.js';
+import {houseBusiness, listCommercialPremises } from './businessPremises.js';
 
 export const FOR_SALE_COUNT = 4;
 export const DUE_DILIGENCE_MONTHS = 1;
@@ -165,7 +165,7 @@ export function makeForSaleListing(S, overrides = {}) {
     lastReviewYear: null,
     lastReviewMonth: null,
     pendingReview: null
-  } : { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 };
+  } : (houseBusiness(S, { typeId: draft.typeId, city: draft.city, country: draft.country || S.country, figuresCurrency: draft.figuresCurrency || S.country }) || { kind: 'unhoused', unitId: null, label: 'No premises', monthlyRentLocal: 0, conditionPct: 90 });
 
   const wages = (draft.staff || []).reduce((sum, st) => sum + (Number(st.wageLocal) || 0), 0);
   const rent = Number(draft.premises?.monthlyRentLocal) || 0;
@@ -439,7 +439,14 @@ export function buyBusiness(S, listingId, opts = {}) {
   for (const emp of staff) emp.morale = clamp((Number(emp.morale) || 0) - TAKEOVER_MORALE_DIP, 5, 100);
   /* Premises: the lease as it stands — blind keeps a short lease,
      diligent gets it renewed to 12 months before handover. */
-  const premises = { ...(listing.premises || { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 }) };
+  /* v561 - A BUSINESS BOUGHT HAS AN ADDRESS. A listing that carries no premises is housed in a real unit in its own city
+     before the money moves; one that cannot be housed is not bought, because a business in a house has no shopfront. */
+  if (!listing.premises) {
+    const housed = houseBusiness(S, { typeId: listing.typeId, city: listing.city, country: listing.country || S.country, figuresCurrency: listing.figuresCurrency || S.country });
+    if (!housed) return { ok: false, msg: `There is no unit to rent in ${listing.city} for ${listing.name}. It is not bought.` };
+    listing.premises = { kind: 'rented', unitId: housed.unitId, label: housed.label, district: housed.district || null, city: listing.city, monthlyRentLocal: Number(housed.monthlyRentLocal) || 0, conditionPct: 90 };
+  }
+  const premises = { ...listing.premises };
   if (h.leaseEnding && !diligent) premises.leaseMonthsLeft = h.leaseEnding.monthsLeft;
   else premises.leaseMonthsLeft = 12;
 

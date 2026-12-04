@@ -390,13 +390,39 @@ export function premisesFrontageM(biz) {
   return frontageFromArea(premisesAreaM2(biz));
 }
 
-/* Which families a business type may rent. Storage is offered to every type; the rest are the type's own trade. */
+/* v561 - A TRADE RENTS THE KIND OF PLACE ITS TRADE USES. Storage is a store, not an address: it has no shopfront and its
+   level cap is 0, so a business that rented one could never grow and was standing in a shutter. It was offered to every
+   type as a catch-all, which is how a clinic came to sit in a storage unit. The offer list is now the trade's own
+   families, and storage is reached only by a caller that has no trade to name (a branch type or an acquisition that
+   resolves its own unit id). */
 export function unitFamiliesFor(typeId) {
   const id = String(typeId || '');
-  /* No type yet (a branch type that names its unit, an acquisition): the shop families, which is what every unit id
-     the rest of the game names belongs to. */
-  if (!id) return UNIT_FAMILIES.filter(f => f.id === 'shop' || f.id === 'stall' || f.for.includes('*'));
-  return UNIT_FAMILIES.filter(f => f.for.includes('*') || f.for.includes(id));
+  const own = id ? UNIT_FAMILIES.filter(f => f.for.includes(id)) : [];
+  if (own.length > 0) return own;
+  /* No family of its own (a branch type that names its unit, an acquisition): the shop families plus the catch-all
+     store, which is what every unit id the rest of the game names belongs to. */
+  return UNIT_FAMILIES.filter(f => f.id === 'shop' || f.id === 'stall' || f.for.includes('*'));
+}
+
+/* Which family a saved unit id belongs to, so a business standing in the wrong kind of place can be found on load.
+   Unit ids keep their legacy spellings for the small step of each family (comm_shop and friends). */
+export function familyOfUnitId(unitId) {
+  const id = String(unitId || '');
+  if (!id) return null;
+  const LEGACY = { comm_shop: 'shop', comm_office: 'office', comm_workshop: 'yard', comm_stall: 'stall' };
+  if (LEGACY[id]) return LEGACY[id];
+  const m = /^unit_([a-z]+)_[a-z]+$/.exec(id);
+  if (m && UNIT_FAMILIES.some(f => f.id === m[1])) return m[1];
+  if (id.startsWith('dev:')) return 'shop';
+  return null;
+}
+
+/* May this trade trade from this unit? A store never holds a business. */
+export function premisesFamilyAllowed(typeId, unitId) {
+  const family = familyOfUnitId(unitId);
+  if (!family) return true; /* an owned property or an unknown id is judged elsewhere */
+  if (family === 'storage') return false;
+  return unitFamiliesFor(typeId).some(f => f.id === family);
 }
 
 /* The city's own commercial rent per square metre a month, and where the figure comes from. Null when nothing is
@@ -743,41 +769,33 @@ export function businessHomePreview(S, biz) {
   };
 }
 
+/* v561 - A BUSINESS TRADES FROM A UNIT WITH A RENT. Home is not a premises: a house has no shopfront, brings less passing
+   trade and caps the business. Every path that used to hand a business a home now hands it the smallest real unit its own
+   trade can use, in its own city, at that unit's own rent, or gets null and refuses. */
+export function houseBusiness(S, biz) {
+  if (!S || !biz) return null;
+  const book = biz.figuresCurrency || biz.country || S.country;
+  const city = biz.city || S.city, country = biz.country || S.country;
+  let unit = null;
+  try {
+    unit = (listCommercialPremises(S, city, country, book, biz) || [])
+      .filter(u => u && u.kind === 'rented' && familyOfUnitId(u.unitId) !== 'storage')[0] || null;
+  } catch (e) { unit = null; }
+  if (!unit) return null;
+  biz.premises = { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
+    monthlyRentLocal: Number(unit.monthlyRentLocal) || 0, conditionPct: 90, rentedYear: S.year, rentedMonth: S.month,
+    lastDecayYear: S.year, leaseMonthsLeft: 12, lastReviewYear: null, lastReviewMonth: null, pendingReview: null };
+  try { ensurePremisesSize(biz); } catch (e) {}
+  biz.maxLevel = businessLevelCap(biz);
+  return unit;
+}
+
 export function setBusinessHomePremises(S, biz, opts = {}) {
   ensureExtendedState(S);
   if (!biz) return { ok: false, msg: 'No business to house.' };
-  const refusal = homeRefusal(biz.typeId);
-  if (refusal) return { ok: false, msg: `${biz.name}: ${refusal}` };
-  if ((biz.history || []).length > 0 && (biz.premises?.kind !== 'home') && opts.confirmedMove !== true) {
-    const preview = businessHomePreview(S, biz);
-    if (preview.ok) return { ok: false, needsMoveConfirm: true, kind: 'home', preview, msg: `This moves ${biz.name} back home: no rent, but it earns less and cannot grow past level ${preview.levelCap}.` };
-  }
-  const wasLevel = Number(biz.level || 1);
-  biz.premises = {
-    kind: 'home',
-    unitId: 'home',
-    label: 'Run from home',
-    monthlyRentLocal: 0,
-    conditionPct: 100,
-    valueLocal: 0,
-    rentedYear: null,
-    rentedMonth: null,
-    lastDecayYear: S.year,
-    leaseMonthsLeft: null,
-    lastReviewYear: null,
-    lastReviewMonth: null,
-    pendingReview: null,
-  };
-  let cutNote = '';
-  if (wasLevel > businessLevelCap(biz)) {
-    biz.level = businessLevelCap(biz);
-    cutNote = ` It was level ${wasLevel}. A home business caps at level ${businessLevelCap(biz)}, so it is cut back to a small operation.`;
-  }
-  recordJournal(S, `${biz.name} now runs from home. No rent, but a home business earns less and cannot grow past level 2.${cutNote}`, 'business');
-  return {
-    ok: true,
-    msg: `${biz.name} now runs from home: no rent, less passing trade, and it cannot grow past level 2.${cutNote}`,
-  };
+  /* v561 - THERE IS NO WAY BACK HOME. A business trades from a unit with a rent; moving one back into a house was a way to
+     keep the trade and drop the rent, and it left businesses with no shopfront and a level cap of two. */
+  return { ok: false, msg: `${biz.name} trades from a unit with a rent. There is no home to move it back to.` };
 }
 
 /* Repair cost: 5% of the unit's value per 10 condition points restored,
@@ -1158,7 +1176,7 @@ export function renderBusinessPremisesSection(S, biz) {
   const giveUp = giveUpRent > 0 ? `, but it could be let for <strong class="mono">${esc(formatMoney(giveUpRent, devUnit.country || S.country))}/mo</strong>, which you give up` : '';
   const current = !p ? `<span class="muted">No premises yet, the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
     : p.kind === 'home'
-      ? `<span><strong>Run from home</strong> · No rent · A house brings less passing trade, so it earns less</span>`
+      ? `<span><strong>No premises</strong> · this business has no unit on its lease yet</span>`
       : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
   /* v532 — one tap must never move a shop that has customers. A traded shop's unit buttons say "Move this branch here", the
@@ -1218,7 +1236,7 @@ export function renderBusinessPremisesSection(S, biz) {
             <button class="btn btn-primary btn-sm" data-action="biz-premises-review-accept" data-biz="${esc(biz.id)}">Accept new rent ${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</button>
             <button class="btn btn-sm" data-action="biz-premises-review-decline" data-biz="${esc(biz.id)}">Decline</button>` : ''}
           ${p && p.kind === 'rented' && !pending && due ? `<button class="btn btn-sm" data-action="biz-premises-review" data-biz="${esc(biz.id)}">Rent review (lease year up)</button>` : ''}
-          ${!p || p.kind !== 'home' ? `<button class="btn btn-sm" data-action="biz-premises-home" data-biz="${esc(biz.id)}">Run from home (no rent, less trade)</button>` : ''}
+
         </div>
       </div>
       ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="mono">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept. The old rent is still charged.</p>` : ''}

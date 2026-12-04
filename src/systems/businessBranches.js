@@ -43,7 +43,7 @@ import {
   resolveBusiness, computeBusinessMonth, closeBusiness, sellBusiness
 } from './businessEngine.js';
 import { seedStartingStaff } from './businessStaff.js';
-import { listCommercialPremises, rentBusinessPremises } from './businessPremises.js';
+import { listCommercialPremises, rentBusinessPremises, familyOfUnitId } from './businessPremises.js';
 /* v2.20 merge — the branch row reads the ALLOCATED hours, not the
    intent (same rule as the card's manager line, businessManager.js):
    a branch the owner has no hours left for says so in plain words
@@ -247,10 +247,18 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   /* v2.20 I4 — units are resolved in the BRANCH's city, so the first
      month's rent is a rent for that city and rentBusinessPremises
      (which checks unit city vs branch city) accepts it. */
-  const unit = (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === type.premisesUnitId)
+  /* v561 - A BRANCH OF A TRADE IS THAT TRADE'S KIND OF PLACE. A roastery's branch is a roasting room, not a small shop: the
+     parent's own family is resolved first, and only a trade with no family of its own falls back to the branch type's
+     unit. Parent and branch then agree about what the family's premises are. */
+  const parentUnits = (listCommercialPremises(S, cityId, countryId, book, parent) || []).filter(u => familyOfUnitId(u.unitId) !== 'storage');
+  const unit = parentUnits[0]
+    || (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === type.premisesUnitId)
     || (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === 'comm_shop')
     || (listCommercialPremises(S, cityId, countryId, book) || [])[0];
-  const firstRent = unit ? Number(unit.monthlyRentLocal) || 0 : 0;
+  /* v561 - A BRANCH WITHOUT A UNIT IS NOT A BRANCH. A city where nothing can be rented refuses it here, before a penny
+     leaves his cash, rather than opening a branch in a house. */
+  if (!unit) return { ok: false, msg: `There is no unit to rent in ${cityId} for a ${String(type.label || 'branch').toLowerCase()}. A branch trades from premises.` };
+  const firstRent = Number(unit.monthlyRentLocal) || 0;
   /* A franchise outlet is funded by the franchisee: you pay only the
      first month's rent. Every other type is paid from your cash. */
   const totalNeeded = costing.fundedByFranchisee ? firstRent : costing.setupCost + firstRent;
@@ -315,7 +323,9 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     repeatRate,
     mode: opts.mode === 'full_time' ? 'full_time' : 'part_time',
     staff: [],
-    premises: { kind: 'home', unitId: null, label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 },
+    /* v561 - A BRANCH IS A UNIT IN A CITY WITH A RENT, exactly like its parent. It is never opened in a house: the unit
+       below is resolved first, and a city with nothing to rent refuses the branch instead. */
+    premises: null,
     loanId: null,
     misses: 0,
     debtLocal: 0,
