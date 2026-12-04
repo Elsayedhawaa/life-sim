@@ -493,8 +493,15 @@ export function renderBranchesHtml(S, biz) {
       return `
       <div class="item-row" style="border-bottom:1px solid var(--hatch-widget-border, #ddd);padding:6px 0;">
         <div class="item-row-main">
+          <!-- v607 - THE ROW OPENS THE BRANCH. The branch's own card is a real screen, reachable from the portfolio list, but
+               these rows printed the branch's figures with no way in: a player tapping the branch on the premises section got
+               nothing, and the only actions left on the row were sell and close. Same action, same two ids the portfolio row
+               carries, so one handler opens the card from either place. The name line is the target, not the whole row, so
+               Hire a manager, Sell and Close still do their own thing. -->
+          <div data-action="biz-branch" data-biz="${escHtml(parent.id)}" data-branch="${escHtml(b.id)}" style="cursor:pointer">
           <strong>${escHtml(b.name)}</strong> · ${escHtml(branchTypeLabel(b.branchType))} · ${escHtml(b.city)}
           <span class="muted">· ${(b.staff || []).length} employee${(b.staff || []).length === 1 ? '' : 's'} · repeat customers ${Math.round((Number(b.repeatRate ?? 0.5)) * 100)}% · premises: ${escHtml(b.premises?.label || 'its own premises')}${b.premises?.monthlyRentLocal ? ` (${formatMoney(b.premises.monthlyRentLocal, bookOf(b))}/mo)` : ''}</span>
+          </div>
           <div class="muted" style="font-size:12px;">${plText}</div>
           <div class="muted" style="font-size:12px;">${managerText}</div>
           ${b.international?`<details data-panel="subsidiary_${escHtml(b.id)}"><summary>Manage subsidiary team &amp; products</summary>${renderStaffListHtml(S,b)}${renderPricingSectionHtml(S,b)}</details>`:''}
