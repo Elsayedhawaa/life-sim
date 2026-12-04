@@ -196,6 +196,31 @@ export const PROPERTY_MARKET = {
 /* v498 COMMERCIAL BY DISTRICT. A build type is priced from its own sheet: an office floor never borrows the
    residential per sqm and a shop never borrows the office. Every figure carries where it came from and whether it
    is a report or an asking price, because the two are not the same claim. Sourced Nov 2026 unless stated. */
+/* v624 - RENT AND PRICE FOLLOW THE SAME MARKET. A district that costs more to sit in charges more, or the best district
+   is a permanent trap: a clinic in New Cairo paid 72,000 a month for 60 m2 while charging the country's flat visit price.
+   This reads the same sheet that already sets the rent and returns the city's own commercial rate against the median
+   city of its country, so the country's median city sits at 1.0, an expensive submarket sits above it and a cheap one
+   below. A country with no sheet, or a city with no rate, returns 1.0 and nothing changes. */
+export function cityCommercialFactor(country, cityId, year = 2026) {
+  const c = String(country || ''), city = String(cityId || '');
+  if (!c || !city) return 1;
+  const era = Number(year) >= 2026 ? '2026' : String(year);
+  const sheet = COMMERCIAL_MARKET[c + '_' + era] || COMMERCIAL_MARKET[c + '_2026'];
+  if (!sheet) return 1;
+  const rateOf = id => {
+    const row = sheet[id];
+    if (!row) return null;
+    const v = Number(row.office?.rentPerSqm ?? row.shop?.rentPerSqm);
+    return Number.isFinite(v) && v > 0 ? v : null;
+  };
+  const rates = Object.keys(sheet).map(rateOf).filter(Boolean).sort((a, b) => a - b);
+  const mine = rateOf(city);
+  if (!mine || rates.length < 2) return 1;
+  const median = rates[Math.floor(rates.length / 2)];
+  if (!median) return 1;
+  return mine / median;
+}
+
 export const COMMERCIAL_MARKET = {
   egy_2026: {
     new_cairo: {
