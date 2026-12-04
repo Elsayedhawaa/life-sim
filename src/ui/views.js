@@ -5561,7 +5561,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
        balance, CAN LOCK/NEED CASH from cash versus the lock amount, OPEN/LOCKED from personalLoanGates. */''}
     ${examCardHtml({
       title: 'Savings Account',
-      facts: `at ${esc(S.money.bankName || 'your bank')} · auto-protects against overdrafts`,
+      facts: `at ${esc(S.money.bankName || 'your bank')} · used first if a bill would leave your cash short`,
       figs: [['APY', `${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}%`], ['BALANCE', esc(formatMoney(S.money.savings, S.country))]],
       chip: S.money.savings > 0 ? ['#2F6B4F', 'EARNING'] : ['#8A857A', 'EMPTY'],
       note: `<details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}</details>
@@ -5574,9 +5574,17 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
             ? `<span class="muted">Where it came from: saved before this breakdown began. This balance was already here when the record started.</span>`
             : `<span class="muted">Where it came from: nothing saved here yet. Move cash in with Deposit below. It comes from your pocket money, gifts and earnings.</span>`;
         }
-        return `<span class="muted">Where it came from: ${esc(formatMoney(dep, S.country))} you moved here from your cash (pocket money, gifts and earnings you chose to save) + ${esc(formatMoney(intr, S.country))} interest earned − ${esc(formatMoney(wd, S.country))} withdrawn.</span>`;
+        /* v223 - ZERO LEGS PRINT NOTHING. The line read "0 EGP you moved here + 643 EGP interest earned − 0 EGP
+           withdrawn", and when its only non-zero fact was the interest the passbook header already prints,
+           it repeated that figure. The line prints only when it combines at least two non-zero facts. */
+        const plus = [];
+        if (dep !== 0) plus.push(`${esc(formatMoney(dep, S.country))} you moved here from your cash (pocket money, gifts and earnings you chose to save)`);
+        if (intr !== 0) plus.push(`${esc(formatMoney(intr, S.country))} interest earned`);
+        const legs = plus.length + (wd !== 0 ? 1 : 0);
+        if (legs < 2) return '';
+        return `<span class="muted">Where it came from: ${plus.join(' + ')}${wd !== 0 ? ` − ${esc(formatMoney(wd, S.country))} withdrawn` : ''}.</span>`;
       })()}
-      <div class="muted" style="margin-top:6px">Savings earns interest, and it is used first if a bill would leave your cash short.</div>`,
+      ${/* v223 - the plain sentence now sits in the card's facts line; a second copy here said it twice. */ ''}`,
       actions: `<button class="btn btn-sm" data-action="bank-deposit" data-pct="0.5" ${halfDepositAmount(S) >= 1 ? '' : 'disabled'}>Deposit 50% of cash (${esc(formatMoney(halfDepositAmount(S), S.country))} → savings)</button>
         ${halfDepositAmount(S) < 1 ? lockReason('Not enough cash to deposit', `You hold ${esc(formatMoney(S.money.cash, S.country))}, half of that is under ${esc(formatMoney(1, S.country))}, so there is nothing to deposit`) : ''}
         <button class="btn btn-sm" data-action="bank-withdraw" ${S.money.savings > 0 ? '' : 'disabled'}>Withdraw All</button>
