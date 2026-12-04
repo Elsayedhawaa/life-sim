@@ -923,3 +923,16 @@ export function forecastSteadyMonth(S, biz) {
   const units = Array.isArray(pl.items) ? Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0)) : 0;
   return { revenue, costs, net, units, wages: Math.round(Number(pl.wages) || 0), rent: Math.round(Number(pl.rent) || 0), manager: Math.round(Number(pl.manager) || 0), repeatRate: repeat, district, partTime, chain: pl.chain || null, warnings };
 }
+
+/* v672 - THE WORDS A LAUNCH ROW PRINTS NEXT TO ITS FIGURE (parent ruling, 4 Dec 2026). The row's figure is the FIRST SETTLED MONTH of that
+   way of running the shop (launchPreviewMonth, v523 pins it to the unit), not the steady month the district cards quote
+   (forecastSteadyMonth, repeat 0.83). Each says which it is, so nobody reads one as the other. businessScreens.js calls this:
+   `${launchRowWords(mode).figure}` after the row's <strong> figure, and `${launchRowWords(mode).partTime}` in place of the old
+   "wages 45% of the full-time bill" text, which v669's one-cut ruling made untrue (part time hires a smaller rota and pays it as hired). */
+export function launchRowWords(mode) {
+  return {
+    figure: 'first month',
+    steady: 'a steady month',
+    partTime: mode === 'part_time' ? 'takings 60% of full-time, a smaller rota' : ''
+  };
+}
