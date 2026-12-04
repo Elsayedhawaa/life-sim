@@ -1088,6 +1088,40 @@ export function netWorthLines(S) {
   return lines;
 }
 
+/* P4 - NET WORTH, BY COMPONENT. Every line netWorthLines produces is assigned to exactly one named component, so the components add
+   up to the figure the game reports by construction: if they did not, this block would be wrong, not the net worth. "Owed to you"
+   is its own line, because a debt someone owes him is not spendable cash; a gam'iya still to pay is named on the liabilities side. */
+export const NET_WORTH_COMPONENTS = [
+  { id: 'cash', label: 'Cash' },
+  { id: 'savings', label: 'Savings' },
+  { id: 'companies', label: 'Companies' },
+  { id: 'property', label: 'Property' },
+  { id: 'owedToYou', label: 'Owed to you' },
+  { id: 'debt', label: 'Debt' },
+  { id: 'gamiya', label: "Gam'iya still to pay" },
+  { id: 'everythingElse', label: 'Everything else' }
+];
+export function netWorthComponentOf(id) {
+  const key = String(id == null ? '' : id);
+  if (key === 'cash' || key === 'blockedAccount') return 'cash';
+  if (key === 'savings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold') return 'savings';
+  if (key === 'receivables') return 'owedToYou';
+  if (key === 'gamiya') return 'gamiya';
+  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentArrears' || key === 'divorceArrears') return 'debt';
+  if (key === 'deposit' || key === 'collectibles' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:')) return 'property';
+  if (key === 'familyStake' || key.startsWith('company:') || key.startsWith('trust:')) return 'companies';
+  return 'everythingElse';
+}
+export function netWorthComponents(S) {
+  const totals = Object.fromEntries(NET_WORTH_COMPONENTS.map(c => [c.id, 0]));
+  for (const l of netWorthLines(S)) {
+    let k = netWorthComponentOf(l.id);
+    /* Money he has already paid into a circle is his; money still to pay is the debt, and it is named. */
+    if (l.id === 'gamiya' && l.value > 0) k = 'savings';
+    totals[k] += l.value;
+  }
+  return NET_WORTH_COMPONENTS.map(c => ({ ...c, value: totals[c.id] }));
+}
 export function computeNetWorthLocal(S) {
   return netWorthLines(S).reduce((n, l) => n + l.value, 0);
 }

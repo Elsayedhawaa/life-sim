@@ -10,6 +10,7 @@
 import { getCountry, formatMoney, instalmentsWord, COUNTRIES } from '../data/countries.js';
 import { businessesLastMonthNet, bookToHousehold } from '../systems/moneyTruth.js';
 import { childPocketMoneyMonthly } from '../systems/economyEngine.js';
+import { netWorthComponents, netWorthComponentOf, netWorthLines } from '../core/schema.js';
 import { ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { renderPortraitSvg } from './portraits.js';
 import { renderWorldMapHtml } from './worldMap.js';
@@ -646,6 +647,33 @@ export function renderMonthlyCashflowSlipHtml(S) {
         return `<div class="doc-slip-total" style="border-top:none"><span>School fees this month</span><span></span></div>`
           + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : formatMoney(Math.round(Number(c.amount) || 0), c.country || S.country)}</strong></div>`).join('')
           + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
+      })()}
+      ${(() => {
+        /* P4 - WHAT MOVED YOUR NET WORTH, by component, under the statement. Each row is one of the named parts net worth is made of,
+           and the rows add up to the change in the figure the game reports: if they did not, this block would be wrong, not the number.
+           "Owed to you" is shown at what it is counted at, with the face value beside it when the two differ. */
+        const comps = netWorthComponents(S);
+        const nowTotal = comps.reduce((n, c) => n + c.value, 0);
+        const rec = S.netWorthLastMonth;
+        const signed = (v) => `${v > 0 ? '+' : '\u2212'}${formatMoney(Math.abs(v), S.country)}`;
+        if (!rec || !rec.lines) {
+          return `<div class="doc-slip-total" style="border-top:none"><span>What moved your net worth</span><span class="figs muted">from your next month</span></div>`;
+        }
+        const prev = {};
+        for (const [id, v] of Object.entries(rec.lines)) { const k = netWorthComponentOf(id); prev[k] = (prev[k] || 0) + (Number(v) || 0); }
+        const prevTotal = Object.values(prev).reduce((n, v) => n + v, 0);
+        const faceOwed = (S.money.personalReceivables || []).filter(r => r.status === 'open').reduce((n, r) => n + Math.max(0, Math.round(Number(r.balance) || 0)), 0);
+        const countedOwed = comps.find(c => c.id === 'owedToYou').value;
+        const moved = comps.map(c => ({ ...c, d: c.value - (prev[c.id] || 0) })).filter(c => c.d !== 0);
+        const label = (c) => c.id === 'owedToYou' && faceOwed !== countedOwed
+          ? `Owed to you (owed in full ${formatMoney(faceOwed, S.country)}, counted up to what they can pay)`
+          : c.label;
+        if (!moved.length) {
+          return `<div class="muted" style="padding:8px 0 2px">Nothing moved your net worth since ${esc(String(rec.month))}/${esc(String(rec.year))}. It stands at <strong class="figs">${formatMoney(nowTotal, S.country)}</strong>.</div>`;
+        }
+        return `<div class="doc-slip-total" style="border-top:none"><span>What moved your net worth since ${esc(String(rec.month))}/${esc(String(rec.year))}</span><span></span></div>`
+          + moved.map(c => `<div class="doc-slip-row counted-row"><span>${esc(label(c))}</span><span class="figs ${c.d >= 0 ? 'text-good' : 'text-bad'}">${signed(c.d)}</span></div>`).join('')
+          + `<div class="doc-slip-row"><strong>Net worth, all of it</strong><strong class="figs">${formatMoney(nowTotal, S.country)}${nowTotal - prevTotal !== 0 ? `, ${signed(nowTotal - prevTotal)} since then` : ''}</strong></div>`;
       })()}
     </div>
   `;
