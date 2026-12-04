@@ -228,6 +228,10 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     return { ok: false, msg: 'A branch cannot have its own branch. Open a new branch from the parent business, not from a branch.' };
   }
   const countryId = parent.country || S.country;
+  /* v560 - A BRANCH'S MONEY IS ITS OWN COUNTRY'S. The units were quoted in the player's currency, so a Manchester branch's
+     first month's rent and its set-up cost were priced in Egyptian pounds and printed with an Egyptian figure. The book is
+     the parent's book, and the parent's book is where the branch keeps its accounts. */
+  const book = parent.figuresCurrency || countryId;
   const knownCities = getCountry(countryId).cities || [];
   if (!cityId || !knownCities.includes(cityId)) {
     return { ok: false, msg: `Branches open in a city in ${getCountry(countryId).name || countryId}. Choose one of: ${knownCities.join(', ')}.` };
@@ -241,17 +245,17 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   /* v2.20 I4 — units are resolved in the BRANCH's city, so the first
      month's rent is a rent for that city and rentBusinessPremises
      (which checks unit city vs branch city) accepts it. */
-  const unit = (listCommercialPremises(S, cityId, countryId, S.country) || []).find(u => u.unitId === type.premisesUnitId)
-    || (listCommercialPremises(S, cityId, countryId, S.country) || []).find(u => u.unitId === 'comm_shop')
-    || (listCommercialPremises(S, cityId, countryId, S.country) || [])[0];
+  const unit = (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === type.premisesUnitId)
+    || (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === 'comm_shop')
+    || (listCommercialPremises(S, cityId, countryId, book) || [])[0];
   const firstRent = unit ? Number(unit.monthlyRentLocal) || 0 : 0;
   /* A franchise outlet is funded by the franchisee: you pay only the
      first month's rent. Every other type is paid from your cash. */
   const totalNeeded = costing.fundedByFranchisee ? firstRent : costing.setupCost + firstRent;
   if ((Number(S.money?.cash) || 0) < totalNeeded) {
     return { ok: false, msg: costing.fundedByFranchisee
-      ? `Opening a franchise outlet in ${cityId} costs ${formatMoney(firstRent, S.country)}. The first month's rent while it opens (the franchisee funds the ${formatMoney(costing.setupCost, S.country)} fit-out). You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}`
-      : `Opening a ${type.label.toLowerCase()} in ${cityId} costs ${formatMoney(costing.setupCost, S.country)} to set up plus the first month's rent (${formatMoney(firstRent, S.country)}), ${formatMoney(totalNeeded, S.country)} in total. You have ${formatMoney(S.money?.cash || 0, S.country)}. ${costing.reason}` };
+      ? `Opening a franchise outlet in ${cityId} costs ${formatMoney(firstRent, book)}. The first month's rent while it opens (the franchisee funds the ${formatMoney(costing.setupCost, book)} fit-out). You have ${formatMoney(S.money?.cash || 0, book)}. ${costing.reason}`
+      : `Opening a ${type.label.toLowerCase()} in ${cityId} costs ${formatMoney(costing.setupCost, book)} to set up plus the first month's rent (${formatMoney(firstRent, book)}), ${formatMoney(totalNeeded, book)} in total. You have ${formatMoney(S.money?.cash || 0, book)}. ${costing.reason}` };
   }
   const isNewCity = costing.isNewCity;
   const revShare = isNewCity ? type.revShareNew : type.revShareHome;

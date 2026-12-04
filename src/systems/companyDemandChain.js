@@ -27,10 +27,11 @@ export const DAYS_PER_MONTH = 30.4;
    month and wages came to 4 percent of takings, which no cafe does. Serving one item is the order, the make, the carry
    and the clean: 12 minutes is the working figure for a counter cafe, and it makes the rota a real constraint. */
 /* v560 - WHAT ONE PAIR OF HANDS DOES IN AN HOUR. Twelve minutes an item was a sit-down restaurant's figure carried into a
-   counter, and it made a shop's rota read as three people however busy the door was. A counter trade hands over about
-   twelve items an hour: take the order, make it, hand it over, clear. Five minutes an item, and every part of it is an
+   counter. Five was the second reading and it was still too slow: at five, a 45 m2 shop needed six people to reach a door
+   that three could serve, and the wage bill came to 55% of takings against the 27% a real sandwich bar runs. Three
+   minutes an item is about twenty items an hour at a counter - take the order, make it, hand it over - and it is an
    assumption with nothing measured behind it. */
-export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 5, itemsPerHourOne: 12, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one item sold costs 5 minutes of staff time (about twelve items an hour at a counter).' };
+export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 3, itemsPerHourOne: 20, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one item sold costs 3 minutes of staff time (about twenty items an hour at a counter: take the order, make it, hand it over).' };
 
 /* Who walks past. District population from the CAPMAS census, grown to the year. */
 /* v554 — A SHOPFRONT WITH NO NAMED DISTRICT TRADES AS AN AVERAGE LOCATION IN ITS OWN CITY. It used to fall back to the

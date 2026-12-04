@@ -151,7 +151,10 @@ export function shelfOrder(S, biz, itemId, days) {
    end every month on an empty shelf and any month that ran hot would sell nothing: on his own save that is what made the
    Manchester shop halve to 6,855 and double back to 15,953 month after month. Forty-five days leaves the fortnight of
    cushion a real counter keeps, and the month still sells only what is on the shelf. */
-export const SHOP_COVER_TARGET_DAYS = 45;
+/* v560 - SIX WEEKS OF COVER WAS SIX WEEKS OF WASTE. A shop bought forty-five days of stock for a rota the service cap then
+   restricted, so it expired what it was never allowed to sell: 8% of takings in spoilage. Twenty-one days of cover is what
+   a counter carries, and it is an assumption with nothing measured behind it. */
+export const SHOP_COVER_TARGET_DAYS = 21;
 export const SHOP_COVER_WARN_DAYS = 7;
 export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, monthItems = null) {
   const cat = getVentureCatalog(biz && biz.typeId);
@@ -333,7 +336,11 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const chain = frontage
     ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0 })
 
-    : { footfallDay: 0, visitsDay: audience / 30.4, conversion: 0, ticket: 1, unitsMonth: audience, serviceUnits, frontage: false, marketing };
+    /* v560 - A STUDIO WITH NO FRONTAGE IS STILL LIMITED BY ITS PEOPLE. This branch set the month to the whole audience and
+       carried the service cap beside it, so a studio sold more than its staff could hand over - the same displayed-but-not-
+       binding cap as the shop floor had. What it can serve is what it sells. */
+    : (() => { const served = Number.isFinite(serviceUnits) ? Math.min(audience, Math.max(0, serviceUnits)) : audience;
+      return { footfallDay: 0, visitsDay: served / 30.4, conversion: 0, ticket: 1, unitsMonth: served, wantedUnits: audience, serviceUnits, frontage: false, marketing }; })();
   /* v559 - THE RUSH. A day's visits do not arrive evenly: the busiest hour carries about a fifth of them, and a team that
      serves N people an hour serves at most N divided by that share in a day. A shop whose door brings more turns them
      away at the counter - the queue is a figure on the card, never a silent cap - and one more pair of hands is what
