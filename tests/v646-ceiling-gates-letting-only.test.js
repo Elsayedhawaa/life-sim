@@ -36,8 +36,9 @@ const tick = (S, p) => { S.month++; if (S.month > 12) { S.month = 1; S.year++; }
   assert.ok(!/rose from|fell from/.test(text(S).slice(before.length)));
 }
 { // a tenancy let at a different rent than the formula prices says so, once
-  const { S, p, L } = scene(); L.deposit.rentAtSigningLocal = Math.round(L.deposit.rentAtSigningLocal * 2.4); tick(S, p);
-  /* the notice quotes the stored rent being replaced (v650 changed the sentence on purpose; this used to pin the old wording) */
+  const { S, p, L } = scene(); p.nativeMonthlyRent = Math.round(effectiveMonthlyRentNative(S, p) * 2.4); tick(S, p);
+  /* v650 moved the source figure: the notice now quotes the rent the tenancy was being charged (prop.nativeMonthlyRent), not the deposit's
+     one month at signing, and the sentence changed on purpose. This block used to pin the old wording and the old source. */
   assert.ok(/The rent on .* changes from .* a month, what .* was being charged, to /.test(text(S)));
   tick(S, p); assert.equal((text(S).match(/changes from/g) || []).length, 1);
 }
