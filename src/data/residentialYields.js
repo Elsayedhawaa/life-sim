@@ -258,10 +258,10 @@ export const RESIDENTIAL_YIELD_ANCHORS = {
       "pct": 5,
       "kind": "estimate",
       "source": {
-        "url": "https://www.acash.org.pk/storage/topics/documents/A-ROADMAP-FOR-HOUSING-POLICY-REFORM-IN-EGYPT.pdf",
-        "title": "World Bank/USAID 2007 Roadmap, rental housing section"
+        "url": "https://www.numbeo.com/property-investment/country_result.jsp?country=Egypt",
+        "title": "Numbeo Property Investment, Egypt, last update 3 December 2026"
       },
-      "reason": "No numeric historical gross-yield series recovered. Policy report explains vacancies and rent control, but does not establish this number; model estimate, not inferred measurement."
+      "reason": "Numbeo gross rental yield 4.86% city centre and 5.19% outside the centre (midpoint 5.03%, rounded to 5), from 682 crowd-sourced entries by 98 contributors over 18 months: apartments in cities, not villas, and user-entered rather than surveyed. Global Property Guide (Oct 2026, asking rents over asking prices from one listings portal) gives 7.68% for Egypt and 8.45% to 11.74% for New Cairo apartments; the two disagree and Numbeo is the lower and the nearer to this figure. Still an estimate, not a measured national yield."
     }
   ],
   "can": [
