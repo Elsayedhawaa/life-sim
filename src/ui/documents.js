@@ -576,11 +576,15 @@ export function renderMonthlyCashflowSlipHtml(S) {
         /* The block's own lines, always: the household total is the sum of
            what is printed under it, whether or not the month has a shape. */
         const signedRow = (amount) => `${amount > 0 ? '−' : amount < 0 ? '+' : ''}${formatMoney(Math.abs(amount), S.country)}`;
-        const shapeRows = hh !== 0
-          ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, tuition, insurance &amp; vehicles</span><span class="figs">${signedRow(shape.length && baseHousehold >= 0 ? baseHousehold : hh)}</span></div>`
-            + (shape.length && baseHousehold >= 0
-              ? shape.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${l.label}</span><span class="figs">${signedRow(l.amount)}</span></div>`).join('')
-              : '')
+        /* v223 - THE TOTAL ROW AND THE BASE LINE DO NOT SHARE A LABEL. A shaped month printed
+           "Your household: living basket, tuition, insurance & vehicles −753" over an indented
+           "Living basket, tuition, insurance & vehicles −760": the same words, two figures. A
+           flat month printed the same figure twice. When causes break the total down the total
+           reads "Your household"; a flat month keeps the full label on the single row. */
+        const hasShape = hh !== 0 && shape.length > 0 && baseHousehold >= 0;
+        const shapeRows = hasShape
+          ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, tuition, insurance &amp; vehicles</span><span class="figs">${signedRow(baseHousehold)}</span></div>`
+            + shape.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${l.label}</span><span class="figs">${signedRow(l.amount)}</span></div>`).join('')
           : '';
         /* v702 - TWO BLOCKS, EACH ONE ADDING UP. The businesses were folded
            into the household row whenever the saved summary predated the
@@ -619,7 +623,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
                 + (bizOther !== 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month'}</span><span class="figs">${bizOther > 0 ? '−' : '+'}${formatMoney(Math.abs(bizOther), S.country)}</span></div>` : '')
               : '';
           })();
-        return `<div class="doc-slip-row"><span>Your household: living basket, tuition, insurance &amp; vehicles</span><strong class="figs">${hh > 0 ? '−' : ''}${formatMoney(hh, S.country)}</strong></div>`
+        return `<div class="doc-slip-row"><span>${hasShape ? 'Your household' : 'Your household: living basket, tuition, insurance &amp; vehicles'}</span><strong class="figs">${hh > 0 ? '−' : ''}${formatMoney(hh, S.country)}</strong></div>`
           + shapeRows
           + bizRows;
       })()}
