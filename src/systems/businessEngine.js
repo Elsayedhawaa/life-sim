@@ -450,7 +450,9 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   if (bp.reqMajor && !holdsDegree(S, bp.reqMajor)) {
     /* v594 - the article follows the word it introduces: "an ENGINEERING qualification", not "a ENGINEERING". */
     const major = String(bp.reqMajor).toUpperCase();
-    locks.push(`Licensing requires ${/^[AEIOU]/.test(major) ? 'an' : 'a'} ${major} qualification.`);
+    /* v596 - the article is decided on the word, not on how it is typed. One trade stored its major in capitals and
+       another in lower case, so the same qualification printed "an ENGINEERING" on one card and "a ENGINEERING" on the next. */
+    locks.push(`Licensing requires ${/^[aeiou]/i.test(String(major || '').trim()) ? 'an' : 'a'} ${major} qualification.`);
   }
   /* v2.18 W4 — repriced per country (ventureWageScale above): the
      row's capital, takings and other costs scale with the country's
