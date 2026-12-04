@@ -4597,7 +4597,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Land for sale in ${esc(getCountry(propMarket).name)}</h3>
+        <h3>Freehold land plots in ${esc(getCountry(propMarket).name)}</h3>
         ${S.country !== S.homeCountry ? `
           <div style="display:flex;gap:5px">
             <button class="btn btn-sm ${propMarket === S.country ? 'btn-navy' : ''}" data-action="set-prop-market" data-mkt="local">Local</button>
