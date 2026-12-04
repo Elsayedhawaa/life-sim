@@ -79,11 +79,10 @@ const monthName = (y, m) => `${['January', 'February', 'March', 'April', 'May', 
 const TABS = [['overview', 'Overview'], ['money', 'Money'], ['team', 'Team'], ['products', 'Products'], ['places', 'Places'], ['growth', 'Growth'], ['more', 'More']];
 
 function tabsHtml(biz, area, extra = []) {
-  /* A BRANCH HAS NO PRODUCTS OR GROWTH DESK. renderBranchArea answers money, team, places and the More desks, and any
-     other area fell through to the branch's overview: the Products and Growth tabs printed the same cards as Overview,
-     bar chart and "Open the parent business" button included, which is a tab that goes nowhere. They are not offered on a
-     branch until the desks are written for one. */
-  const all = (biz && biz.isBranch ? TABS.filter(([id]) => id !== 'growth') : TABS).concat(extra);
+  /* EVERY TAB NOW HAS A DESK BEHIND IT. renderBranchArea answers money, products, team, places, growth and the More desks,
+     so nothing falls through to the branch's overview any more. Growth came back with branchGrowthHtml behind it; it had
+     been taken off because it printed the overview, which is a tab that goes nowhere. */
+  const all = TABS.concat(extra);
   return `<nav class="bd-tabs" aria-label="Business">${all.map(([id, label]) =>
     `<button class="${area === id ? 'active' : ''}" aria-pressed="${area === id}" data-action="biz-tab" data-area="${id}">${esc(label)}</button>`).join('')}</nav>`;
 }
@@ -1022,6 +1021,30 @@ function capitalIn(S, biz) {
 }
 
 /* ---- growth */
+/* A BRANCH GROWS FROM ITS UNIT, NOT FROM A LEVEL OF ITS OWN. expandBusiness refuses a branch by name ("A branch cannot
+   expand on its own, expand the parent business instead, or open a new branch"), so this desk carries no grow button: a
+   press that cannot succeed is not rendered. It prints where the branch stands and the ceiling its unit sets, and the
+   three paths a branch really has, each of which is a desk that renders for a branch. The tab was taken off rather than
+   left printing the parent's cards; it comes back with the desk behind it. */
+function branchGrowthHtml(S, branch) {
+  const country = branch.country || S.country;
+  const { net, hasPL } = monthOf(S, branch);
+  const cap = businessLevelCap(branch);
+  const atCap = Number.isFinite(cap) && branch.level >= cap;
+  return `
+    <div class="bd-tiles">
+      ${tile('Level', Number.isFinite(cap) ? `${branch.level}/${cap}` : String(branch.level))}
+      ${tile('Repeat custom', `${Math.round((Number(branch.repeatRate) || 0) * 100)}%`)}
+      ${tile('Last month', hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
+      ${tile('Capital in', money(S, capitalIn(S, branch), country))}
+    </div>
+    ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling for this unit. A bigger one lifts it.</div>` : ''}
+    ${sectionHead('Grow it')}
+    <button class="bd-link" data-action="biz-tab" data-area="places">Sign a bigger unit</button>
+    <button class="bd-link" data-action="biz-tab" data-area="more-brand">Brand and marketing</button>
+    <button class="bd-link" data-action="biz-tab" data-area="more-decisions">Company decisions</button>`;
+}
+
 function growthHtml(S, biz, net, cap) {
   const country = biz.country || S.country;
   const branches = biz.isBranch ? [] : listBranches(S, biz);
@@ -1326,6 +1349,7 @@ function renderBranchArea(S, branch, area) {
     const door = branch.premises ? doorTakingsFor(S, { typeId: branch.typeId, city: branch.city || S.city, country, premises: branch.premises }) : null;
     return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('People past the door', `${num(door.footfallDay)} a day`) + row('Came in', `${num(door.visitsDay)} a day`) + row('The door is worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
   }
+  if (area === 'growth') return branchGrowthHtml(S, branch);
   if (area.startsWith('more')) return moreHtml(S, branch, area);
   const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
   return `<div class="bd-tiles">
