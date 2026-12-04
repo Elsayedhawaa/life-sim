@@ -72,7 +72,8 @@ const fresh = () => { const s = createNewLifeState({ country: 'egy', seed: 11 })
   const opened = openBranchOfType(s, parent, 'Alexandria', 'shop');
   assert.ok(opened.ok, opened.msg);
   const branch = opened.branch;
-  assert.equal(branch.premises.unitId, 'unit_roastery_small', 'a roastery branch is a roasting room');
+  /* a coffee seller buys its coffee in and sells it, so it and its branches rent the shop family, not a roasting room */
+  assert.equal(branch.premises.unitId, 'comm_shop', 'a coffee seller\'s branch is a shop');
   branch.parentBusinessId = 'biz_gone';
   migrateBusinesses(s);
   assert.equal(branch.parentBusinessId, parent.id, 'the branch is reachable from its parent again');

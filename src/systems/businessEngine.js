@@ -61,7 +61,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -898,6 +898,10 @@ export function migrateBusinesses(S) {
      the smallest real unit its own trade can use, in its own city, at that unit's own rent, and the move is said out loud
      with the rent beside it, exactly as a business found at home is. */
   for (const b of S.career.businesses) { try { if (tradeOutOfStore(S, b)) S.businessRepairPending = true; } catch (e) {} }
+  /* v562 - A TRADE THAT SELLS COFFEE DOES NOT STAND IN A ROASTING ROOM. A business in a family its trade may no longer rent
+     is moved once onto the smallest real unit its trade can use, at that unit's rent, and the move says the rent out loud. */
+  for (const b of S.career.businesses) { try { if (moveOutOfRetiredFamily(S, b)) S.businessRepairPending = true; } catch (e) {} }
+
   syncBusinessMirror(S);
   return S;
 }
@@ -927,6 +931,28 @@ export function tradeOutOfStore(S, biz) {
     category: 'business',
     title: `${biz.name} moved`,
     text: `${biz.name} traded from a ${wasLabel}, a store with no shopfront. It now trades from a ${String(unit.label || 'unit').toLowerCase()}${unit.district ? ` in ${unit.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`,
+    choices: [{ label: 'Right', effect: () => {} }]
+  });
+  return unit;
+}
+
+export function moveOutOfRetiredFamily(S, biz) {
+  if (!S || !biz || biz.dead) return null;
+  const p = biz.premises;
+  if (!p || String(p.kind || '') !== 'rented' || !p.unitId) return null;
+  const family = familyOfUnitId(p.unitId);
+  if (!family) return null;
+  if (unitFamiliesFor(biz.typeId).some(f => f.id === family)) return null;
+  const wasLabel = String(p.label || 'unit').toLowerCase();
+  const wasRent = Number(p.monthlyRentLocal) || 0;
+  const unit = houseBusiness(S, biz);
+  if (!unit) return null;
+  const book = biz.figuresCurrency || biz.country || S.country;
+  queueScene(S, {
+    key: `biz_family_moved_${biz.id}`,
+    category: 'business',
+    title: `${biz.name} moved`,
+    text: `${biz.name} was in a ${wasLabel} at ${formatMoney(wasRent, book)} a month, which is not a place this trade trades from. It now trades from a ${String(unit.label || 'unit').toLowerCase()}${unit.district ? ` in ${unit.district}` : ''}. Rent is ${formatMoney(Number(unit.monthlyRentLocal) || 0, book)} a month.`,
     choices: [{ label: 'Right', effect: () => {} }]
   });
   return unit;

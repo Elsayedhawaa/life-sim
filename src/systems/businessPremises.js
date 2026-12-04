@@ -303,7 +303,7 @@ function localiseUsd(S, usd2026, countryId) {
    -------------------------------------------------------------------------- */
 export const UNIT_FAMILIES = [
   {
-    id: 'shop', use: 'shop', label: 'Shop', for: ['shop', 'cafe', 'restaurant', 'bakery', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'law_chambers', 'audit_tax_firm', 'consulting', 'prop_brokerage', 'realestate'],
+    id: 'shop', use: 'shop', label: 'Shop', for: ['shop', 'cafe', 'restaurant', 'bakery', 'roastery_chain', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'law_chambers', 'audit_tax_firm', 'consulting', 'prop_brokerage', 'realestate'],
     sizes: [
       { key: 'small', label: 'Small shop', areaM2: 45, levelCap: 4, desc: 'A street-level shop with a window and passing trade.' },
       { key: 'medium', label: 'Medium shop', areaM2: 90, levelCap: 6, desc: 'Twice the floor: more seats, more stock, more room to serve.' },
@@ -311,27 +311,30 @@ export const UNIT_FAMILIES = [
     ]
   },
   {
-    id: 'roastery', use: 'industrial', label: 'Roastery', for: ['roastery_chain'],
+    /* v562 - A COFFEE SELLER IS A SHOP, NOT A ROASTERY. The roastery_chain trade buys its coffee from a factory supplier and
+     sells it, so it rents the shop family like any other seller. This family stays for a trade that actually roasts; no
+     venture uses it yet, and it is not handed to a seller again. */
+    id: 'roastery', use: 'industrial', label: 'Roastery', for: ['roastery_plant'],
     sizes: [
-      { key: 'small', label: 'Roasting room', areaM2: 120, levelCap: 5, desc: 'One roaster, a bench and a store for green beans.' },
-      { key: 'medium', label: 'Roastery', areaM2: 300, levelCap: 7, desc: 'Two roasters, packing, and a loading door.' },
-      { key: 'large', label: 'Roasting plant', areaM2: 800, levelCap: 10, desc: 'A plant: production lines, bulk storage, deliveries in and out.' }
+      { key: 'small', label: 'Small unit', areaM2: 120, levelCap: 5, desc: 'One roaster, a bench and a store for green beans.' },
+      { key: 'medium', label: 'Medium unit', areaM2: 300, levelCap: 7, desc: 'Two roasters, packing, and a loading door.' },
+      { key: 'large', label: 'Large unit', areaM2: 800, levelCap: 10, desc: 'A plant: production lines, bulk storage, deliveries in and out.' }
     ]
   },
   {
     id: 'office', use: 'office', label: 'Office', for: ['enterprise_clinic', 'tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe'],
     sizes: [
-      { key: 'small', label: 'Small office', areaM2: 60, levelCap: 4, desc: 'A plain office floor, desks, a door and a sign.' },
-      { key: 'medium', label: 'Office floor', areaM2: 150, levelCap: 6, desc: 'A whole floor: meeting rooms and a place for a team.' },
-      { key: 'large', label: 'Whole floor', areaM2: 400, levelCap: 9, desc: 'A floor of your own with the frontage to match.' }
+      { key: 'small', label: 'Small unit', areaM2: 60, levelCap: 4, desc: 'A plain office floor, desks, a door and a sign.' },
+      { key: 'medium', label: 'Medium unit', areaM2: 150, levelCap: 6, desc: 'A whole floor: meeting rooms and a place for a team.' },
+      { key: 'large', label: 'Large unit', areaM2: 400, levelCap: 9, desc: 'A floor of your own with the frontage to match.' }
     ]
   },
   {
     id: 'yard', use: 'industrial', label: 'Yard', for: ['enterprise_construction'],
     sizes: [
-      { key: 'small', label: 'Trade workshop', areaM2: 180, levelCap: 4, desc: 'A workshop and a place to park the van.' },
-      { key: 'medium', label: 'Builders yard', areaM2: 600, levelCap: 6, desc: 'A yard for materials, plant and more than one crew.' },
-      { key: 'large', label: 'Regional depot', areaM2: 1500, levelCap: 9, desc: 'A depot: stores, plant, and crews coming and going all day.' }
+      { key: 'small', label: 'Small unit', areaM2: 180, levelCap: 4, desc: 'A workshop and a place to park the van.' },
+      { key: 'medium', label: 'Medium unit', areaM2: 600, levelCap: 6, desc: 'A yard for materials, plant and more than one crew.' },
+      { key: 'large', label: 'Large unit', areaM2: 1500, levelCap: 9, desc: 'A depot: stores, plant, and crews coming and going all day.' }
     ]
   },
   {
@@ -343,9 +346,9 @@ export const UNIT_FAMILIES = [
   {
     id: 'storage', use: 'industrial', label: 'Storage', for: ['*'],
     sizes: [
-      { key: 'small', label: 'Storage unit', areaM2: 60, levelCap: 0, desc: 'Stock out of the shop, behind a shutter.' },
-      { key: 'medium', label: 'Warehouse', areaM2: 300, levelCap: 0, desc: 'A warehouse for pallets and deliveries.' },
-      { key: 'large', label: 'Large warehouse', areaM2: 900, levelCap: 0, desc: 'Bulk storage with a loading bay.' }
+      { key: 'small', label: 'Small unit', areaM2: 60, levelCap: 0, desc: 'Stock out of the shop, behind a shutter.' },
+      { key: 'medium', label: 'Medium unit', areaM2: 300, levelCap: 0, desc: 'A warehouse for pallets and deliveries.' },
+      { key: 'large', label: 'Large unit', areaM2: 900, levelCap: 0, desc: 'Bulk storage with a loading bay.' }
     ]
   }
 ];
@@ -395,6 +398,10 @@ export function premisesFrontageM(biz) {
    type as a catch-all, which is how a clinic came to sit in a storage unit. The offer list is now the trade's own
    families, and storage is reached only by a caller that has no trade to name (a branch type or an acquisition that
    resolves its own unit id). */
+/* v562 - A UNIT IS A SIZE, NOT A METAPHOR. The player read "Roasting room" and "Builders yard" as things he had chosen
+   about the business rather than as the size of the floor he was renting. Every non-shop family now names its sizes in
+   plain words: Small unit, Medium unit, Large unit. The sizes, the rents, the level caps and the family rules are
+   untouched; only the words on the card changed. */
 export function unitFamiliesFor(typeId) {
   const id = String(typeId || '');
   const own = id ? UNIT_FAMILIES.filter(f => f.for.includes(id)) : [];

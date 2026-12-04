@@ -10,6 +10,11 @@ function setup(typeId) {
   const s = createNewLifeState({ country: 'egy', seed: 515 }); ensureExtendedState(s);
   s.year = 2026; s.month = 3; s.player.age = 35; s.money.cash = 5e7; s.city = 'Alexandria';
   const r = createBusiness(s, typeId, 'Test ' + typeId, { unitId: 'comm_shop', unitLabel: 'Small shop' });
+  /* v562: a shop opens in a unit now and pays rent from its first month, so the fixture gives it the working capital a
+     player would before measuring six months of trade. Nothing about the ceiling changes; the shop simply survives long
+     enough for the ceiling to be the thing that limits it. */
+  const shop = s.career.businesses.find(b => b.typeId === typeId);
+  if (shop) shop.retainedCash = 2000000;
   const biz = s.career.businesses.find(b => b.typeId === typeId) || r.business || r;
   return { s, biz };
 }
@@ -50,7 +55,7 @@ console.log('CAFE chain', plain.revenue, 'placed', placed.revenue, JSON.stringif
 assert(setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true }).ok);
 /* v572: the fitted-out month is the month after the move, so it is the only month here that trades nothing */
 const fitOut = Number(biz.premises.moveMonthIdx);
-for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); if (s.year * 12 + s.month === fitOut) continue; delete biz.receivables; stockUp(); const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
+for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); if (s.year * 12 + s.month === fitOut) continue; delete biz.receivables; biz.retainedCash = 2000000; biz.capitalInvested = Math.max(Number(biz.capitalInvested) || 0, 2000000); stockUp(); const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
 /* v554: a district ceiling caps what a district can spend; it is not a quota a shop must reach.
    Measured on this head: a cafe in Borg El Arab settles 14,276 / 14,065 / 13,929 / 13,797 / 13,619 / 13,490
    a month against a 90,916 ceiling, so no month is limited, and that is the corrected behaviour: the

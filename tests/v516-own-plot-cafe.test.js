@@ -58,7 +58,9 @@ assert(repairBusinessPremises(s, c1).ok); assert.equal(u1.conditionPct, 100, 're
    when the shop closes, which is the only way out of a lease a cafe has. */
 const homeAsk = setBusinessHomePremises(s, c1);
 assert.equal(homeAsk.ok, false);
-assert.match(String(homeAsk.msg), /no shopfront/);
+/* v562: there is no move back home at all now - a business trades from a unit with a rent */
+assert.equal(homeAsk.ok, false, 'moving back home is refused');
+assert.match(String(homeAsk.msg), /trades from a unit with a rent/);
 closeBusiness(s, c1, 'test');
 assert.equal(unitHeldBy(s, u1), null);
 assert(rentUnit(s, u1.id).ok, 'free after the shop moves out');

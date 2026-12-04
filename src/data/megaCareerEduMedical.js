@@ -1872,7 +1872,7 @@ export const V1_CAREER_TRACKS = [
       },
       {
         "level": 5,
-        "title": "Turnkey Industrial Contractor",
+        "title": "Industrial building contractor",
         "baseSalaryEGP": 720000,
         "requirements": {
           "years": 19
@@ -16842,7 +16842,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "pet_grooming",
-    "label": "Pet grooming",
+    "label": "Pet grooming salon",
     "startupEGP": 500000,
     "monthlyOverheadEGP": 49950,
     "baseRevenueEGP": 120000,
@@ -16872,7 +16872,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "gym_franchise",
-    "label": "Gym franchise",
+    "label": "Gym",
     "startupEGP": 5000000,
     "monthlyOverheadEGP": 600000,
     "baseRevenueEGP": 900000,
@@ -21422,7 +21422,7 @@ export const EXTRA_REAL_COMPANIES = [
 export const EXTRA_BUSINESSES = [
   {
     "id": "saas_ai_agency",
-    "label": "B2B Cloud & AI Automation Studio",
+    "label": "Software and automation agency",
     "capitalUsd2026": 15000,
     "monthlyRevUsd2026": 12500,
     "monthlyCostUsd2026": 8076,
@@ -21433,7 +21433,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "diagnostic_lab",
-    "label": "Medical Pathology & Radiology Lab",
+    "label": "Diagnostic lab",
     "capitalUsd2026": 62000,
     "monthlyRevUsd2026": 19500,
     "monthlyCostUsd2026": 14941,
@@ -21444,7 +21444,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "community_pharmacy",
-    "label": "24-Hour Community Pharmacy",
+    "label": "Pharmacy",
     "capitalUsd2026": 34000,
     "monthlyRevUsd2026": 11800,
     "monthlyCostUsd2026": 8500,
@@ -21455,7 +21455,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "solar_epc",
-    "label": "Solar Rooftop & Inverter EPC Firm",
+    "label": "Solar installer",
     "capitalUsd2026": 42000,
     "monthlyRevUsd2026": 15400,
     "monthlyCostUsd2026": 12334,
@@ -21466,7 +21466,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "prop_brokerage",
-    "label": "Compound & Expat Real-Estate Brokerage",
+    "label": "Estate agency",
     "capitalUsd2026": 19000,
     "monthlyRevUsd2026": 11200,
     "monthlyCostUsd2026": 8562,
@@ -21477,7 +21477,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "exam_academy",
-    "label": "IELTS, Qudurat & Tutoring Center",
+    "label": "Tutoring centre",
     "capitalUsd2026": 16000,
     "monthlyRevUsd2026": 8600,
     "monthlyCostUsd2026": 5586,
@@ -21488,7 +21488,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "law_chambers",
-    "label": "Corporate & Immigration Law Chambers",
+    "label": "Law firm",
     "capitalUsd2026": 24000,
     "monthlyRevUsd2026": 12800,
     "monthlyCostUsd2026": 7643,
@@ -21499,7 +21499,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "car_rental_fleet",
-    "label": "Airport & Executive Car Rental Fleet",
+    "label": "Car rental",
     "capitalUsd2026": 75000,
     "monthlyRevUsd2026": 18500,
     "monthlyCostUsd2026": 14260,
@@ -21510,7 +21510,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "roastery_chain",
-    "label": "Specialty Coffee Roastery & 3 Kiosks",
+    "label": "Coffee shop",
     "capitalUsd2026": 48000,
     "monthlyRevUsd2026": 14200,
     "monthlyCostUsd2026": 11158,
@@ -21521,7 +21521,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "agro_export",
-    "label": "Citrus & Olive Export Trading House",
+    "label": "Produce exporter",
     "capitalUsd2026": 58000,
     "monthlyRevUsd2026": 17200,
     "monthlyCostUsd2026": 11400,
@@ -21532,7 +21532,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "dental_center",
-    "label": "Cosmetic & Implant Dental Center",
+    "label": "Dental clinic",
     "capitalUsd2026": 54000,
     "monthlyRevUsd2026": 17800,
     "monthlyCostUsd2026": 11455,
@@ -21543,7 +21543,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "ev_service_hub",
-    "label": "EV & Hybrid Diagnostics Garage",
+    "label": "Car workshop",
     "capitalUsd2026": 36000,
     "monthlyRevUsd2026": 11500,
     "monthlyCostUsd2026": 6800,
@@ -21554,7 +21554,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "wedding_planner",
-    "label": "Wedding Hall & Event Design Agency",
+    "label": "Wedding and events planner",
     "capitalUsd2026": 29000,
     "monthlyRevUsd2026": 10900,
     "monthlyCostUsd2026": 7756,
@@ -21565,7 +21565,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "audit_tax_firm",
-    "label": "Chartered Tax, Zakat & Audit Practice",
+    "label": "Tax and audit practice",
     "capitalUsd2026": 21000,
     "monthlyRevUsd2026": 11400,
     "monthlyCostUsd2026": 6713,
@@ -21576,7 +21576,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "interior_arch",
-    "label": "Turnkey Super-Lux Finishing Studio",
+    "label": "Interior fit-out firm",
     "capitalUsd2026": 31000,
     "monthlyRevUsd2026": 13600,
     "monthlyCostUsd2026": 9404,
@@ -21587,7 +21587,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "nursery_preschool",
-    "label": "Bilingual Montessori Nursery",
+    "label": "Nursery",
     "capitalUsd2026": 39000,
     "monthlyRevUsd2026": 12200,
     "monthlyCostUsd2026": 9194,
@@ -21598,7 +21598,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "cold_logistics",
-    "label": "Refrigerated Pharma & Food Transport",
+    "label": "Refrigerated haulage",
     "capitalUsd2026": 68000,
     "monthlyRevUsd2026": 18200,
     "monthlyCostUsd2026": 14609,
@@ -21609,7 +21609,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "fashion_atelier",
-    "label": "Modest & Couture Fashion Label",
+    "label": "Clothing label",
     "capitalUsd2026": 25000,
     "monthlyRevUsd2026": 9800,
     "monthlyCostUsd2026": 5900,
