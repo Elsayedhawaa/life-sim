@@ -91,7 +91,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, homeSaleQuote } from './propertyLandlord.js';
+import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal } from './economyEngine.js';
@@ -190,7 +190,6 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   const mortgageInterestShare = months > 0 && plan.aprModel && nativeRem > 0
     ? Math.min(0.9, Math.max(0, (nativeRem - (rawNativePrice - nativeDown)) / nativeRem))
     : 0;
-  const nativeRent = Math.round((marketNative * (dev.rentalYieldPct || 0.065) * finish.rentMult) / 12);
 
   // Pricing and state grants stay here; the purchase itself goes through the
   // ONE property-buy core (D1) — same ledger, same instalment chain, same
@@ -213,13 +212,14 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     shape: unit.shape || 'apartment',
     finishing: finish.id,
     nativeValue: marketNative,
-    nativeMonthlyRent: nativeRent,
+    nativeMonthlyRent: 0, /* v646 - set below from effectiveMonthlyRentNative, the one rent owner (it was a typed yield x the finish) */
     downInPlayerLocal: downInPlayer,
     happinessBoost: Math.max(2, finish.hap + 4)
   }, months > 0 ? { months, nativeRemaining: nativeRem, nativeMonthlyInst, planKind: plan.aprModel ? `${plan.label} at ${((eraLoanRates(targetCountry, S.year).mortgageRate + ((Number(plan.aprAdd) || 0) / 100)) * 100).toFixed(1)}%/yr` : plan.label, markupShare: plan.aprModel ? mortgageInterestShare : (nativeRem > 0 ? Math.min(0.9, Math.max(0, (rawNativePrice - marketNative) / nativeRem)) : 0) } : null,
   { moveIn: finish.canLive && opts.moveIn !== false });
   if (!res.ok) return res;
   const prop = res.prop;
+  prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
 
   /* Check Automatic Investor Golden Visa / Saudi 4M SAR Premium Residency Triggers! */
   checkRealEstateResidencyUnlocks(S, prop);
@@ -279,7 +279,7 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
   prop.finishing = nextF.id;
   prop.nativeValue = Math.round(prop.nativeValue * (1 + diffMult * 0.85));
   prop.valueLocal = Math.round(convertCurrency(prop.nativeValue, prop.country, S.country, S.year));
-  prop.nativeMonthlyRent = Math.round(prop.nativeValue * 0.068 * nextF.rentMult / 12);
+  prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop); /* v646 - one rent owner; was a typed 6.8% x the finish */
 
   if (nextF.canLive && S.housing.mode !== 'owned' && prop.country === S.country) {
     closePlayerLease(S);
@@ -2848,8 +2848,7 @@ export function togglePropertyTenantMode(S, propId) {
   if(prop.landlord?.tenant||prop.landlord?.deposit?.held||prop.landlord?.depositSettlement?.status==='pending')return{ok:false,msg:'End the existing tenancy and settle its deposit before changing lease type.'};
   prop.tenantMode = prop.tenantMode === 'short_term' ? 'long_term' : 'short_term';
   prop.rentedOut = S.housing.currentHomeId !== prop.id;
-  const baseNative = Math.round(((prop.nativeValue || prop.valueLocal) * 0.068) / 12);
-  prop.nativeMonthlyRent = prop.tenantMode === 'short_term' ? Math.round(baseNative * 1.36) : baseNative;
+  prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop); /* v646 - one rent owner (the short-let premium is inside it); was a typed 6.8% and a typed 1.36 */
   return {
     ok: true,
     msg: `${prop.name}: ${prop.tenantMode === 'short_term' ? 'Short-Term Holiday / Executive Let (+36% Yield)' : 'Long-Term Family Lease (Low Wear)'}`
@@ -3200,13 +3199,14 @@ export function tickMegaSystemsMonthly(S) {
           outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
           nativeValue: finishedNativeVal,
           valueLocal: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
-          nativeMonthlyRent: Math.round((finishedNativeVal * 0.075 * (fin.rentMult || 0)) / 12), canLive: !!fin.canLive,
+          nativeMonthlyRent: 0, canLive: !!fin.canLive, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,
           installmentRemaining: 0,
           nativeMonthlyInstallment: 0,
           monthsLeft: 0
         };
+        newProp.nativeMonthlyRent = (fin.rentMult || 0) > 0 ? effectiveMonthlyRentNative(S, newProp) : 0;
         S.housing.properties.push(newProp);
         land.buildProject = null;
         S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
