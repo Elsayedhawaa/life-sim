@@ -24,7 +24,7 @@ b.enterprise.stage = 'trading';
 ensureConstruction(S, b);
 b.staff = []; /* the unit's roster is not what this test is about: it is about the runway */
 assert.ok(moveIntoCompany(S, b, 30e6).ok);
-assert.ok(companyAction(S, b, 'premises', '').ok);
+{const _r=companyAction(S, b, 'premises', '');assert.ok(_r.ok,"companyAction(S, b, 'premises', '') refused: "+_r.msg);}
 assert.ok(buySiteGear(S, b, 'tools', 'standard', false).ok);
 assert.ok(buySiteGear(S, b, 'machine', 'standard', false).ok);
 for (const role of ['architect', 'technician', 'worker', 'worker', 'worker']) assert.ok(hireSiteStaff(S, b, role).ok, role);

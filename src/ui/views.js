@@ -3239,7 +3239,7 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
                 if (byFrac[k].i === -1) freeSlice += 1; else slices[byFrac[k].i].amount += 1;
                 short--;
               }
-              const bandText = slices.map(b => `${Number((b.rate * 100).toFixed(1))}% on ${esc(formatMoney(b.amount, S.country))} a month`).join('; ');
+              const bandText = slices.map(b => `${Number((b.rate * 100).toFixed(2))}% on ${esc(formatMoney(b.amount, S.country))} a month`).join('; ');
               const freeText = freeSlice > 0 ? `the first ${esc(formatMoney(freeSlice, S.country))} is tax-free; ` : '';
               /* The deductions clause is printed only when they are what the engine took off; where the base is the
                  gross, the sentence says so and names no deductions it did not make. */

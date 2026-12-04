@@ -23,7 +23,7 @@ import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
-import { evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, BUSINESS_PART_TIME_REV_MULT } from '../systems/businessEngine.js';
+import { expandBlocker, evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, BUSINESS_PART_TIME_REV_MULT } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview } from '../systems/businessMonthly.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
 import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js';
@@ -453,6 +453,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${sectionHead('The business')}
     ${row('People', `${num(staff)}${biz.manager && !rosterManager(biz) ? ' + manager' : ''}`)}
     ${homePayrollNote}
+    ${(() => { const c = biz.lastPL ? expandBlocker(S, biz) : null; /* a business that has not settled a month is told what to do by its open note */ return c ? `<div class="bd-note">${esc(c.msg)}</div>` : ''; })()}
     ${payrollNote}
     ${row('Branches', num(branches.length))}
     ${row('Run by', (() => { const m = rosterManager(biz); return m ? esc(m.name) : (biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody')); })())}

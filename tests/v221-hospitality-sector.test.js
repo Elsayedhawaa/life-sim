@@ -13,8 +13,8 @@ assert.equal(SECTOR_STAFF.hospitality.primary,'cleaner');
 const occ=p.capacity/(3*30);assert.ok(occ>=.6&&occ<=.8,'sellable nights are 60-80% of 3 rooms: '+occ);
 for(const c of['gbr','usa','egy','ind']){
 const s=createNewLifeState({country:c,seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e9;
-const b=createBusiness(s,'enterprise_hospitality','H',{mode:'full_time'}).biz;assert.ok(companyAction(s,b,'niche',1).ok);b.enterprise.progress=100;b.enterprise.stage='ready';
-assert.ok(hireBusinessEmployee(s,b,'cleaner').ok);assert.ok(hireBusinessEmployee(s,b,'security').ok);assert.ok(companyAction(s,b,'open').ok);
+const b=createBusiness(s,'enterprise_hospitality','H',{mode:'full_time'}).biz;{const _r=companyAction(s,b,'niche',1);assert.ok(_r.ok,"companyAction(s,b,'niche',1) refused: "+_r.msg);}b.enterprise.progress=100;b.enterprise.stage='ready';
+assert.ok(hireBusinessEmployee(s,b,'cleaner').ok);assert.ok(hireBusinessEmployee(s,b,'security').ok);{const _r=companyAction(s,b,'open');assert.ok(_r.ok,"companyAction(s,b,'open') refused: "+_r.msg);}
 let last;for(let m=0;m<30;m++){s.month=(m%12)+1;if(m%12==0&&m)s.year++;settleHouseholdMonth(s);last=b.lastPL;assert.ok(last.units<=last.capacity+1e-6);}
 assert.ok(last.units>0&&last.revenue>0,c+' books room-nights');}
 console.log('ok v221 hospitality sector');

@@ -1569,30 +1569,24 @@ export function averageStaffSkill(biz) {
   return staff.reduce((s, st) => s + (Number(st?.skill) || 0), 0) / staff.length;
 }
 
-export function expandBusiness(S, bizRef) {
-  ensureExtendedState(S);
-  const biz = resolveBusiness(S, bizRef);
-  if (!biz) return { ok: false, msg: 'No active business.' };
-  /* v2.20 I1 — a branch cannot expand on its own: it has no
-     premises, staff or mode of its own to grow. The parent is the
-     business that expands. */
-  if (biz.isBranch) {
-    const parent = (S.career.businesses || []).find(b => b && b.id === biz.parentBusinessId);
-    return { ok: false, msg: `A branch cannot expand on its own, expand ${parent ? parent.name : 'the parent business'} instead, or open a new branch.` };
-  }
-  /* v557 - A HOME HAS NO SHOPFRONT, SO A SHOP AT HOME DOES NOT GROW. His roastery sits at home with eleven people; it is
-     left exactly where it is (nobody is thrown out and no rent is invented), but it cannot expand until he signs a lease. */
+/* The two permanent refusals of expandBusiness (no shopfront at home, the premises' level cap), read without changing anything,
+   so the Overview prints the engine's own sentence. When the engine's wording changes this follows it with no second change. */
+export function expandCapBlocker(biz) {
+  if (!biz || biz.isBranch) return null;
   if (biz.premises && biz.premises.kind === 'home' && !homeAllowedForType(biz.typeId)) {
-    return { ok: false, msg: `${biz.name} runs from home, and a home has no shopfront. Sign a lease to grow.` };
+    return { shopfront: true, msg: `${biz.name} runs from home, and a home has no shopfront. Sign a lease to grow.` };
   }
-  /* v2.20 I4 — the cap is ONE number, businessLevelCap(biz): a home
-     business cannot grow past level 2, a rented or owned unit has no
-     cap — the same number the card pill shows, so the gate and the
-     display can never disagree. */
   const levelCap = businessLevelCap(biz);
   if (Number.isFinite(levelCap) && biz.level >= levelCap) {
-    return { ok: false, msg: `${biz.name} runs from home and cannot grow past level ${levelCap}, rent a shop or office to expand further.` };
+    return { msg: `${biz.name} runs from home and cannot grow past level ${levelCap}, rent a shop or office to expand further.` };
   }
+  return null;
+}
+
+export function expandBlocker(S, biz) {
+  const cap = expandCapBlocker(biz);
+  if (cap) return cap;
+  if (!biz || biz.isBranch) return null;
   /* v2.17 — the level gate is real state now, not a score. To grow to
      level L+1 the business must have traded 3×(L+1) months, made a
      profit for (L+1) months in a row, and have a team good enough for
@@ -1609,8 +1603,29 @@ export function expandBusiness(S, bizRef) {
   if (profitableRun < needProfitable) missing.push(`only ${profitableRun} profitable month${profitableRun === 1 ? '' : 's'} in a row, growing to level ${nextLevel} needs ${needProfitable}`);
   if (staffSkill < needSkill) missing.push(`the team's average skill is ${Math.round(staffSkill)}, growing to level ${nextLevel} needs ${needSkill}`);
   if (missing.length) {
-    return { ok: false, msg: `${biz.name} is not ready to grow to level ${nextLevel}: ${missing.join('; ')}.` };
+    return { msg: `${biz.name} is not ready to grow to level ${nextLevel}: ${missing.join('; ')}.` };
   }
+  return null;
+}
+
+export function expandBusiness(S, bizRef) {
+  ensureExtendedState(S);
+  const biz = resolveBusiness(S, bizRef);
+  if (!biz) return { ok: false, msg: 'No active business.' };
+  /* v2.20 I1 — a branch cannot expand on its own: it has no
+     premises, staff or mode of its own to grow. The parent is the
+     business that expands. */
+  if (biz.isBranch) {
+    const parent = (S.career.businesses || []).find(b => b && b.id === biz.parentBusinessId);
+    return { ok: false, msg: `A branch cannot expand on its own, expand ${parent ? parent.name : 'the parent business'} instead, or open a new branch.` };
+  }
+  /* v557 - A HOME HAS NO SHOPFRONT, SO A SHOP AT HOME DOES NOT GROW. His roastery sits at home with eleven people; it is
+     left exactly where it is (nobody is thrown out and no rent is invented), but it cannot expand until he signs a lease. */
+  /* v2.20 I4 — the cap is ONE number, businessLevelCap(biz): a home
+     business cannot grow past level 2, a rented or owned unit has no
+     cap — the same number the card pill shows, so the gate and the
+     display can never disagree. */
+  { const gate = expandBlocker(S, biz); if (gate) return { ok: false, msg: gate.msg }; }
   const expandCost = Math.round(biz.capitalInvested * 0.55);
   if ((S.money?.cash || 0) < expandCost) return { ok: false, msg: `Need ${formatMoney(expandCost, S.country)} to expand.` };
   walletMove(S, -expandCost, `Expanded ${biz.name} (+capacity)`, 'business');

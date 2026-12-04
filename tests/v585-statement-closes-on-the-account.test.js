@@ -86,7 +86,7 @@ b2.enterprise.stage = 'trading';
 ensureConstruction(S2, b2);
 b2.staff = [];
 assert.ok(moveIntoCompany(S2, b2, 5e6).ok);
-assert.ok(companyAction(S2, b2, 'premises', '').ok);
+{const _r=companyAction(S2, b2, 'premises', '');assert.ok(_r.ok,"companyAction(S2, b2, 'premises', '') refused: "+_r.msg);}
 tickCompanyMonth(S2, b2, pl);
 finalizeCompanyMonth(S2, b2);
 const st2 = companyStatement(S2, b2);

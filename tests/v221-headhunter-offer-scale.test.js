@@ -8,8 +8,9 @@ const {getMergedCareerTracks}=await import('../src/systems/careerEducationEngine
 const {payRatio}=await import('../src/systems/payShape.js');
 const C=['egy','sau','uae','gbr','usa','deu','can','aus','nld','fra','jpn','ita','sgp','bra','ind','che','swe','tur'];
 let r=5;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;
-let n=0,worst=0;const t0=Date.now();
-for(let seed=1;seed<=18&&Date.now()-t0<60000;seed++){
+/* v222: the loop ran on a 60-second wall clock, so a slow or loaded machine checked fewer offers (30 on the publisher's run, 153 on a quiet one) and failed the count. It now stops on a count, so every machine checks the same offers. */
+let n=0,worst=0;
+for(let seed=1;seed<=18&&n<60;seed++){
   const s=createNewLifeState({country:C[seed%18],seed:seed*53+3,familyTier:'middle'});ensureExtendedState(s);let last=-1;
   for(let i=0;i<2500&&!s.gameOver;i++){
     if(s.career?.employed&&s.career.job&&s.year!==last){last=s.year;

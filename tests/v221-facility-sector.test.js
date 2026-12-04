@@ -13,7 +13,7 @@ const p=COMPANY_SECTORS.facility;assert.ok(p&&p.unit==='service-hours'&&p.roles.
 assert.equal(SECTOR_STAFF.facility.primary,'cleaner');
 for(const c of['gbr','usa','deu','ind']){
 const s=createNewLifeState({country:c,seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e9;
-const b=createBusiness(s,'enterprise_facility','F',{mode:'full_time'}).biz;assert.ok(companyAction(s,b,'niche',2).ok);b.enterprise.progress=100;b.enterprise.stage='ready';
+const b=createBusiness(s,'enterprise_facility','F',{mode:'full_time'}).biz;{const _r=companyAction(s,b,'niche',2);assert.ok(_r.ok,"companyAction(s,b,'niche',2) refused: "+_r.msg);}b.enterprise.progress=100;b.enterprise.stage='ready';
 /* v557 - A COMPANY WITH NO PREMISES OPERATES FROM THE HOME, AND A HOME HOLDS TWO PEOPLE. The cap applies to companies
    too: two hires stand, the third is refused in plain words, and signing a lease lifts it. */
 assert.ok(hireBusinessEmployee(s,b,'cleaner').ok,c+' cleaner');
@@ -26,7 +26,7 @@ assert.ok(units.length>0,c+' a unit to lease');
 const leased=rentBusinessPremises(s,b,units[0].unitId);
 assert.ok(leased.ok,c+' lease signed: '+leased.msg);
 assert.ok(hireBusinessEmployee(s,b,'bookkeeper').ok,c+' third hire after the lease');
-assert.ok(companyAction(s,b,'open').ok);
+{const _r=companyAction(s,b,'open');assert.ok(_r.ok,"companyAction(s,b,'open') refused: "+_r.msg);}
 let last;for(let m=0;m<24;m++){s.month=(m%12)+1;if(m%12==0&&m)s.year++;companyAction(s,b,'order','full');settleHouseholdMonth(s);last=b.lastPL;assert.ok(last.units<=last.capacity+1e-6);}
 assert.ok(last.units>0&&last.revenue>0,c+' books service-hours');assert.ok(last.units>=last.capacity*.9,c+' one crew of three fills the base capacity: '+last.units+'/'+last.capacity);
 const share=last.wages/last.revenue;assert.ok(share>=.6&&share<=.85,c+' labour share '+share.toFixed(2));

@@ -1119,9 +1119,17 @@ const EGY_LAW91_TABLES = {
   /* v653: Law 11/2013 (in force 19 May 2013; Law 53/2014 lists the same table) and Law 96/2015 (in force 21 Aug 2015). The personal exemption
      is LE 7,000 from 19 May 2013. Single derived source for the bands (fahmqanon art. 8); the doc lists what is cross-checked. */
   t2013: { exemption: 7000, bands: [[5000, 0], [30000, 0.10], [45000, 0.15], [250000, 0.20], [Infinity, 0.25]] },
-  t2015: { exemption: 7000, bands: [[6500, 0], [30000, 0.10], [45000, 0.15], [200000, 0.20], [Infinity, 0.225]] }
+  t2015: { exemption: 7000, bands: [[6500, 0], [30000, 0.10], [45000, 0.15], [200000, 0.20], [Infinity, 0.225]] },
+  /* v654: Law 82/2017 (in force 22 Jun 2017) and Law 97/2018 (24 Jun 2018). The article gives bands 2, 3 and 4 a discount "from the tax
+     due on them" (80/40/5%, then 85/45/7.5%), once, by the highest bracket reached, none in the fifth. MODELLING CHOICE, NOT SETTLED LAW:
+     the discount is taken BAND BY BAND (each band's tax is cut by its own discount), which is what aliateck's effective-rate rows say
+     (2%, 9%, 19% and 1.5%, 8.25%, 18.5%) and which has no jump at a band edge. The other reading, one discount on the whole tax by the top
+     bracket reached, is what the words "once, by the highest bracket" say; it jumps from 330 to 1,210.83 for ten pounds more income at
+     LE 30,000 (2018 table). The executive regulation was not read. The doc has both readings and the figures. */
+  t2017: { exemption: 7000, bands: [[7200, 0], [30000, 0.10], [45000, 0.15], [200000, 0.20], [Infinity, 0.225]], discounts: [0, 0.80, 0.40, 0.05, 0] },
+  t2018: { exemption: 7000, bands: [[8000, 0], [30000, 0.10], [45000, 0.15], [200000, 0.20], [Infinity, 0.225]], discounts: [0, 0.85, 0.45, 0.075, 0] }
 };
-const EGY_LAW91_YEARS = [[2005, 2012, 't2005'], [2013, 2015, 't2013'], [2016, 2016, 't2015']];
+const EGY_LAW91_YEARS = [[2005, 2012, 't2005'], [2013, 2015, 't2013'], [2016, 2016, 't2015'], [2017, 2017, 't2017'], [2018, 2019, 't2018']];
 export function egyptLaw91TableFor(year) {
   const hit = EGY_LAW91_YEARS.find(([a, b]) => year >= a && year <= b);
   return hit ? EGY_LAW91_TABLES[hit[2]] : null;
@@ -1180,14 +1188,19 @@ export function noticeAndSeveranceFor(countryId, yearsService = 0) {
    GAME DESIGN: the game works in whole years, so 2023 uses the 1 Jul 2023 values (zero band 21,000, exemption 15,000), not the
    three in-year steps. The high-income phase-out (lower bands drop away above 600k net a year) follows the 2024 table read in
    Deloitte; for 2021-2023 its shape is copied with the 1m threshold from the KPMG header, not read band by band. Before 2021 the old scaled table stays. */
-const EGY_CAPS = { 2021: [1200, 8100], 2022: [1400, 9400], 2023: [1700, 10900], 2024: [2000, 12600], 2025: [2300, 14500], 2026: [2700, 16700], 2027: [3200, 19300] };
+/* v655: 2020 takes the Law 26/2020 table for the WHOLE YEAR. WHOLE-YEAR APPROXIMATION, not law: the law took effect for salary tax on
+   1 July 2020, so a true 2020 is six months on Law 97/2018 (0 to 8,000 free, 1.5% / 8.25% / 18.5% effective, exemption 7,000 until the
+   rise) and six on Law 26/2020 (exemption 9,000, 0% to 15,000, 2.5%, 10%, 15%, 20%); the blend is not modelled. 2020 insurance is its own
+   entry: 11% from 1 Jan 2020 (Law 148/2019) on a floor of 1,000 and a ceiling of 7,000 a month (Mercans alert 11 Jan 2020; OECD IOPS profile).
+   Before this, 2020 ran on the generic path (the 2026 table scaled by a wage index), which no Egyptian law ever set for any year. */
+const EGY_CAPS = { 2020: [1000, 7000], 2021: [1200, 8100], 2022: [1400, 9400], 2023: [1700, 10900], 2024: [2000, 12600], 2025: [2300, 14500], 2026: [2700, 16700], 2027: [3200, 19300] };
 const EGY_ERA_LAW26 = { exemption: 9000, brackets: [[15000, 0], [30000, 0.025], [45000, 0.10], [60000, 0.15], [200000, 0.20], [400000, 0.225], [Infinity, 0.25]], phase: [600000, 700000, 800000, 900000, 1000000] };
 const EGY_ERA_2023 = { exemption: 15000, brackets: [[21000, 0], [30000, 0.025], [45000, 0.10], [60000, 0.15], [200000, 0.20], [400000, 0.225], [Infinity, 0.25]], phase: [600000, 700000, 800000, 900000, 1000000] };
 const EGY_ERA_2024 = { exemption: 20000, brackets: [[40000, 0], [55000, 0.10], [70000, 0.15], [200000, 0.20], [400000, 0.225], [1200000, 0.25], [Infinity, 0.275]], phase: [600000, 700000, 800000, 900000, 1200000] };
 export function egyptPayrollEra(year) { return year >= 2024 ? EGY_ERA_2024 : year === 2023 ? EGY_ERA_2023 : EGY_ERA_LAW26; }
 export function computeEgyptPayroll(gross, year, isCitizenOrPR) {
   const era = egyptPayrollEra(year);
-  const [minCap, maxCap] = EGY_CAPS[Math.min(2027, Math.max(2021, year))];
+  const [minCap, maxCap] = EGY_CAPS[Math.min(2027, Math.max(2020, year))];
   const socialPct = isCitizenOrPR ? 0.11 : 0;
   const monthlySocial = Math.round(Math.min(Math.max(gross, minCap), maxCap) * socialPct * 100) / 100;
   const annualNet = Math.max(0, gross * 12 - monthlySocial * 12 - era.exemption);
@@ -1282,7 +1295,7 @@ export function computeEgyptWageTax1994(gross, year, isCitizenOrPR, household) {
 export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_YEAR, isCitizenOrPR = true, household = null, options = null) {
   const gross = Math.max(0, Number(monthlyGross) || 0);
   if (gross <= 0) return { gross: 0, incomeTax: 0, socialSecurity: 0, net: 0, effectiveRate: 0, taxBands: [], socialPct: 0, taxFree: isNoPersonalIncomeTaxCountry(countryId), taxBase: 0, exemptMonthly: 0 };
-  if (countryId === 'egy' && year >= 2021) return computeEgyptPayroll(gross, year, isCitizenOrPR);
+  if (countryId === 'egy' && year >= 2020) return computeEgyptPayroll(gross, year, isCitizenOrPR);
   /* v651: the 1994-2004 schedule is a WAGE schedule (family relief, duty on pay). Business profit tax is deliberately outside it:
      computeBusinessTax (businessEngine.js) passes { profitTax: true } and keeps the path it had before v650. */
   if (countryId === 'egy' && egyptWageSchedule1994Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax1994(gross, year, isCitizenOrPR, household || {});

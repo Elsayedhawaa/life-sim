@@ -24,6 +24,6 @@ const S = createNewLifeState({ seed: 3, country: 'usa', birthYear: 1990, gender:
 S.year = 2024; S.player.age = 34;
 S.ledger = [{ label: 'Salary', category: 'income', delta: 4200, balanceAfter: 5000, year: 2024, month: 6, age: 34, currency: 'usd' }, { label: 'Rent', category: 'housing', delta: -1500, balanceAfter: 3500, year: 2024, month: 6, age: 34, currency: 'usd' }];
 const html = renderFinanceTabHtml(S, {});
-assert.ok(/class="mono tx-in" style="font-weight:600">\+4,200/.test(html), 'income amount has tx-in');
-assert.ok(/class="mono tx-out" style="font-weight:600">−1,500/.test(html), 'spend amount has tx-out');
+assert.ok(/class="figs tx-in" style="font-weight:600">\+4,200/.test(html), 'income amount has tx-in');
+assert.ok(/class="figs tx-out" style="font-weight:600">−1,500/.test(html), 'spend amount has tx-out');
 console.log('w465 ok - dark in', cr(gIn, DARK_CARD).toFixed(2), 'out', cr(gOut, DARK_CARD).toFixed(2));

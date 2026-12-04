@@ -11,8 +11,8 @@ const b=createBusiness(s,'enterprise_farming','F',{mode:'full_time'}).biz;
    production staff against a premises two sizes above operating size, so the roster is cleared to leave exactly those
    three. A home office, which started empty, no longer exists. */
 b.staff=[];
-b.premises={kind:'rented',unitId:'comm_shop',label:'Small shop',monthlyRentLocal:5000,conditionPct:90,leaseMonthsLeft:12};assert.ok(companyAction(s,b,'niche',0).ok);if(!scaled)delete b.enterprise.crewScaled;b.enterprise.progress=100;b.enterprise.stage='ready';
-for(const r of p.production)assert.ok(hireBusinessEmployee(s,b,r).ok);assert.ok(companyAction(s,b,'premises').ok);s.month=2;assert.ok(companyAction(s,b,'premises').ok);assert.ok(companyAction(s,b,'open').ok);
+b.premises={kind:'rented',unitId:'comm_shop',label:'Small shop',monthlyRentLocal:5000,conditionPct:90,leaseMonthsLeft:12};{const _r=companyAction(s,b,'niche',0);assert.ok(_r.ok,"companyAction(s,b,'niche',0) refused: "+_r.msg);}if(!scaled)delete b.enterprise.crewScaled;b.enterprise.progress=100;b.enterprise.stage='ready';
+for(const r of p.production)assert.ok(hireBusinessEmployee(s,b,r).ok);{const _r=companyAction(s,b,'premises');assert.ok(_r.ok,"companyAction(s,b,'premises') refused: "+_r.msg);}s.month=2;{const _r=companyAction(s,b,'premises');assert.ok(_r.ok,"companyAction(s,b,'premises') refused: "+_r.msg);}{const _r=companyAction(s,b,'open');assert.ok(_r.ok,"companyAction(s,b,'open') refused: "+_r.msg);}
 for(let m=0;m<3;m++){s.month=m+3;settleHouseholdMonth(s);}return b.enterprise.lastTeam;}
 const fresh=run(true),old=run(false);
 assert.ok(fresh<100,'a new company two premises sizes above operating size with three staff is short of crew: '+fresh);

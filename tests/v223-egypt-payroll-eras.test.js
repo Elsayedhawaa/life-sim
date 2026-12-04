@@ -12,8 +12,15 @@ assert.equal(c(60000, 2021).socialSecurity, 891); assert.equal(c(60000, 2026).so
 assert.equal(c(900, 2021).socialSecurity, 132);
 // 2023 zero band 21,000 + 15,000 exemption: 3,000/month pays no tax
 assert.equal(c(3000, 2023).incomeTax, 0);
-// before 2021 the old table is untouched
-const old = c(8019, 2019); assert.ok(old.incomeTax > 900, 'pre-2021 keeps legacy scaled table');
+// v654: UPDATED TO AN INTENDED BEHAVIOUR CHANGE. This line used to assert that 2019 stays on the legacy scaled table
+// (incomeTax > 900; the legacy path gave 1,398.19 for gross 8,019). That legacy line is superseded: 2005 to 2019 now run on Law 91/2005
+// art. 8 as amended (docs/egypt-tax-schedule-sources.md). Hand calc, 2019 (Law 97/2018, band-by-band discounts), gross 8,019:
+// ins 11% = 882.09 (flat, no cap before 2020, named gap); annual 96,228 - 10,585.08 = 85,642.92; less the 7,000 exemption = 78,642.92,
+// rounded down to 78,640. 8,000 free; 22,000 at 1.5% = 330; 15,000 at 8.25% = 1,237.50; 33,640 at 18.5% = 6,223.40; total 7,790.90 a year
+// = 649.24 a month.
+const old = c(8019, 2019); assert.ok(Math.abs(old.incomeTax - 649.24) < 0.005, 'Law 97/2018 figure for 2019: ' + old.incomeTax);
+assert.equal(old.socialSecurity, 882.09);
+// 2020 moved in v655 (Law 26/2020 for the whole year); see tests/v655-egypt-wage-tax-2020.test.js.
 // expat pays no Egyptian social insurance
 assert.equal(computeMonthlyNetPay(8019, 'egy', 2022, false).socialSecurity, 0);
 console.log('egypt-payroll-eras OK');
