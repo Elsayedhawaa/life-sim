@@ -640,6 +640,7 @@ export function renderHudHtml(S, flashKeys) {
 
   return `
     <header class="hud-card">
+      <div class="hud-tools">${renderThemeToggleHtml()}<button type="button" class="hud-tool-link" data-save="open">Save &amp; export</button></div>
       <div class="hud-top">
         <div class="hud-identity">
           ${renderPortraitSvg(p, 64, { isMilitaryActive: S.legal.military.status === 'active_duty' })}
@@ -650,12 +651,7 @@ export function renderHudHtml(S, flashKeys) {
               <span class="mono">Age ${p.age} · ${esc(dateStr)}</span>
               <span>${esc(statusPill)}</span>
             </div>
-            <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-              ${macro.generic ? '' : `<span class="hud-pill" style="font-size:0.71rem;background:#FAF4EA;color:#141413">Macro: ${esc(macro.label)}</span>`}
-              <button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:0.71rem" data-action="open-appearance-studio">✎ Face &amp; Tailor</button>
-              ${/* v2.16 W1, light/dark toggle, in the header so it is on the main page on every tab. */ renderThemeToggleHtml()}
-              <button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:0.71rem" data-save="open">Save &amp; export</button>
-            </div>
+            ${macro.generic ? '' : `<div style="margin-top:5px"><span class="hud-pill" style="font-size:0.71rem;background:#FAF4EA;color:#141413">Macro: ${esc(macro.label)}</span></div>`}
           </div>
         </div>
 

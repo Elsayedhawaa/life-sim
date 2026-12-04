@@ -3874,3 +3874,8 @@ div.bd-alert{cursor:default}
 .traj-zero{stroke:var(--ink-muted);stroke-width:1}
 .traj-tick{font:10px 'DM Mono',ui-monospace,monospace;fill:var(--ink-muted)}
 .traj-note{font-size:0.72rem;margin-top:4px}
+
+/* The header's two settings controls sit in one quiet row at the top-right of the card, off the character block. */
+.hud-tools { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin:0 0 6px; }
+.hud-tool-link { background:none; border:0; padding:2px 0; font:inherit; font-size:0.74rem; color:inherit; opacity:0.85; text-decoration:underline; text-underline-offset:2px; cursor:pointer; min-height:28px; }
+.hud-tool-link:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
