@@ -1,4 +1,4 @@
-import { EGY_LICENCE_RENEWAL, egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
+import { EGY_LICENCE_RENEWAL, egyLicenceScheduleFor, egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 /* v493: the driving licence and the vehicle registration, drawn in the same document language as the passport.
    The plate is stored on the car when it is first registered and travels with the car: it is not regenerated on
    every render, and a car sold on keeps the plate it was issued. */
@@ -262,32 +262,41 @@ export function renderVehicleRegistrationHtml(S, car) {
   `;
 }
 
-/* v494: the Egyptian renewal block on the licence card. Parts split, each with its own date, and the counter total that
-   carries only the service fee and the taxes. The medical exam is its own line with its last published price dated, and the
-   card says in words that it is not inside the total. No late fee line carries a number because no late fee exists. */
+/* v494/v670: the Egyptian renewal block on the licence card. Every figure comes from the schedule in force in the SAVE'S
+   year, in that year's own pounds: a 1997 licence shows the 20 EGP fee of the law then in force, never a 2026 fee converted
+   into old money. A line with no published figure for that year is not printed at all. */
 export function renderLicenceRenewalHtml(S) {
   if (S.country !== 'egy') return '';
   const R = EGY_LICENCE_RENEWAL;
-  /* v496: every fee on this block is published in today's pounds. A 1987 life sees the 1987 equivalent of the same fee. */
-  const money = (v) => { const x = eraFee(v, S.country, S.year); return `${x < 10 ? x.toFixed(2) : x.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`; };
+  const sch = egyLicenceScheduleFor(S.year);
   const FIELD = 'font-size:0.7rem;color:#524C43;line-height:1.5';
   const LINE = 'display:flex;justify-content:space-between;gap:10px;padding:2px 0';
+  const money = (v) => `${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`;
+  if (!sch) {
+    return `
+    <div style="border:1px solid #E3DACA;border-radius:10px;background:#F7F1E4;padding:9px 11px;margin:0 14px 12px;color:#141413">
+      <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:5px">LICENCE RENEWAL - EGYPT</div>
+      <div style="${FIELD}">Ten years. Renew within ${esc(String(R.renewWithinDays))} days of expiry.</div>
+      <div style="${FIELD};margin-top:6px">No fee schedule is sourced for ${esc(String(S.year))}. The card shows no figure rather than a modern one in an old life.</div>
+    </div>`;
+  }
+  const total = egyLicenceCounterTotal(S.year);
   return `
     <div style="border:1px solid #E3DACA;border-radius:10px;background:#F7F1E4;padding:9px 11px;margin:0 14px 12px;color:#141413">
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:5px">LICENCE RENEWAL - EGYPT</div>
       <div style="${FIELD}">Ten years. Renew within ${esc(String(R.renewWithinDays))} days of expiry.</div>
       <div style="${FIELD};margin-top:6px">
-        <div style="${LINE}"><span>Service fee</span><strong class="mono" style="white-space:nowrap">${esc(money(R.serviceFee))}</strong></div>
-        <div style="${LINE}"><span>Taxes</span><strong class="mono" style="white-space:nowrap">${esc(money(R.taxes))}</strong></div>
-        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Counter total</strong></span><strong class="mono" style="white-space:nowrap">${esc(money(egyLicenceCounterTotal()))}</strong></div>
+        <div style="${LINE}"><span>Service fee</span><strong class="mono" style="white-space:nowrap">${esc(money(sch.serviceFee))}</strong></div>
+        ${sch.taxes != null ? `<div style="${LINE}"><span>Taxes</span><strong class="mono" style="white-space:nowrap">${esc(money(sch.taxes))}</strong></div>` : ''}
+        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Counter total</strong></span><strong class="mono" style="white-space:nowrap">${esc(money(total))}</strong></div>
       </div>
-      <div style="${FIELD};margin-top:6px">Medical exam ${esc(money(R.medicalLastPublished))}, last published price. Not in the total.</div>
+      ${sch.medicalLastPublished != null ? `<div style="${FIELD};margin-top:6px">Medical exam ${esc(money(sch.medicalLastPublished))}, last published price. Not in the total.</div>` : `<div style="${FIELD};margin-top:6px">The medical exam is charged as its own line and no price is published for this year, so none is shown. It is not inside the total.</div>`}
       ${whyPanel([
         esc(R.validityBasis),
         'The renewal is exempt from the technical test, but not from the medical exam.',
-        `Service fee in force since ${esc(R.serviceFeeFrom)}, per ${esc(R.serviceFeeBasis)}.`,
-        `Taxes ${esc(money(R.taxes))} come from ${esc(R.taxesBasis)}.`,
-        `The medical exam is charged as its own line and is not inside the counter total above. ${esc(R.medicalLastPublishedBasis)}.`,
+        `Service fee in force since ${esc(sch.fromDate)}, per ${esc(sch.serviceFeeBasis)}.`,
+        ...(sch.taxes != null ? [`Taxes ${esc(money(sch.taxes))} come from ${esc(sch.taxesBasis)}.`] : ['No separate taxes line is published for this schedule, so none is shown.']),
+        ...(sch.medicalLastPublished != null ? [`The medical exam is charged as its own line and is not inside the counter total above. ${esc(sch.medicalBasis)}.`] : []),
         `There is no late fee. The 40 EGP a day figure that circulates was denied officially. What is real is that ${esc(R.lapseConsequence)}.`,
         'Fees are central and posted at the unit, with no governorate difference.',
       ])}
