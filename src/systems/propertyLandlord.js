@@ -711,6 +711,11 @@ export function landlordRentForMonth(S, prop) {
     /* An evicted tenant pays nothing while the case runs. */
     return result;
   }
+  /* SAY THE CEILING ON THE FIRST SETTLED MONTH A TENANCY STANDS OVER IT, whether or not the tenant misses that month.
+     The line used to come only with a missed or partial month, inside addArrears, so an over-ceiling tenant who paid on
+     time could sit over the figure for months with nothing said. The settle says it; a load still writes nothing, and
+     noteArrearsCeiling keeps it to once per tenancy. */
+  if ((Number(t.arrearsLocal) || 0) >= arrearsCeilingLocal(S, prop)) noteArrearsCeiling(S, prop, t);
   if (t.jobLost) {
     const paid = t.reliability >= 60 ? Math.round(rentLocal * 0.4) : 0;
     addArrears(S, prop, t, rentOwed - paid);
