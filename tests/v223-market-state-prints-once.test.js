@@ -1,4 +1,4 @@
-// v223: the World & Your Money panel prints the property-market state once. The header pill repeated
+// v223: the World & Your Money panel prints the house-price state once. The header pill repeated
 // the state the row below already prints with its sentence and figures; the pill is cut.
 // Fixture only - a fresh life, no external save file.
 import assert from 'node:assert/strict';
@@ -9,6 +9,6 @@ ensureExtendedState(S);
 S.year = 1998; S.month = 5; S.player.age = 27;
 const html = renderFinanceTabHtml(S, { finSub: 'cashflow' });
 const panel = html.slice(html.indexOf('data-world-market-panel'));
-const n = (panel.slice(0, panel.indexOf('World events you have lived through')).match(/Property market:/g) || []).length;
+const n = (panel.slice(0, panel.indexOf('World events you have lived through')).match(/House prices:/g) || []).length;
 assert.equal(n, 1, 'the state prints once in the panel, got ' + n);
 console.log('v223 market state prints once - OK');
