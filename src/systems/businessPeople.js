@@ -18,11 +18,13 @@ export function tickEmployeeChoice(S,biz,emp){
  const threshold=18+Math.floor(m.independence/10)-(emp.familyHire?Math.max(0,Math.round(((p.rel?.trust||50)-50)/10)):0);emp.unhappyMonths=emp.morale<threshold?(emp.unhappyMonths||0)+1:0;
  if(emp.unhappyMonths>=3){rememberChoice(S,p,'employment','resigned');p.career.employed=false;p.career.employer=null;p.career.monthlyIncomeLocal=0;p.career.businessEmployeeId=null;return true;}
  if(emp.request&&now>emp.request.expires){emp.morale=Math.max(0,emp.morale-8);rememberChoice(S,p,emp.request.kind,'ignored');emp.request=null;}
- if(!emp.request&&(!emp.lastRequest||now-emp.lastRequest>=6)&&emp.morale<65){const pref=staffPreference(S,biz,emp);const kind=pref==='Career growth'?'training':pref==='Work-life balance'?'rest':'raise';emp.request={kind,created:now,expires:now+3};emp.lastRequest=now;recordJournal(S,`${emp.name} at ${biz.name} asked for ${kind==='raise'?'a pay review':kind==='rest'?'time off':'training'}.`,'career');}
+ if(!emp.request&&(!emp.lastRequest||now-emp.lastRequest>=6)&&emp.morale<65){const pref=staffPreference(S,biz,emp);const kind=pref==='Career growth'?'training':pref==='Work-life balance'?'rest':'raise';const what=kind==='raise'?'pay review':kind==='rest'?'time off':'training';emp.request={kind,created:now,expires:now+3};emp.lastRequest=now;/* The ask repeats every six months while morale stays low, and an ignored request costs morale, so the loop feeds itself. One full record for the first ask; after that at most one line a year, because the request panel already shows the pending ask. */if(!emp.askRecorded){emp.askRecorded=now;recordJournal(S,`${emp.name} at ${biz.name} asked for ${kind==='raise'?'a pay review':kind==='rest'?'time off':'training'}.`,'career');}else if(emp.waitingLoggedYear!==S.year){emp.waitingLoggedYear=S.year;recordJournal(S,`${emp.name} at ${biz.name} is still waiting on the answer about the ${what}.`,'career');}}
  return false;
 }
 export function answerEmployeeRequest(S,biz,emp,accept){
  const req=emp?.request;if(!req)return{ok:false,msg:'No request pending.'};
+ /* Answered or refused, the next ask is a new ask and gets a full record again. */
+ emp.askRecorded=0;emp.waitingLoggedYear=undefined;
  const p=employeePerson(S,biz,emp);if(accept){if(req.kind==='raise')emp.wageLocal=Math.round(emp.wageLocal*1.1);else if(req.kind==='training')return{ok:false,msg:'Use Train to fund the course.'};else return{ok:false,msg:'Use Day off to set the rota.'};emp.morale=Math.min(100,emp.morale+12);}else emp.morale=Math.max(0,emp.morale-8);
  p.career.monthlyIncomeLocal=convertCurrency(emp.wageLocal,biz.figuresCurrency||biz.country||S.country,p.residenceCountry||S.country,S.year);rememberChoice(S,p,req.kind,accept?'agreed':'declined');emp.request=null;return{ok:true,msg:accept?'Salary increased 10%.':'Request declined.'};
 }
