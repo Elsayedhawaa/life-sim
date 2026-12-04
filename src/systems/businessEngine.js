@@ -1944,6 +1944,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain; }
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
   biz.lastPL = pl;
+  /* ONE ROW PER MONTH. The month can be settled twice on the player path (a preview run, then the real one), and each
+     settle pushed a row, so the Months list printed April twice: +1,725 over -1,984. The row for this month is replaced. */
+  biz.history = biz.history.filter(h => !(h && Number(h.year) === Number(pl.year) && Number(h.month) === Number(pl.month)));
   biz.history.push(pl);
   if (biz.history.length > 24) biz.history = biz.history.slice(-24);
   return pl;
