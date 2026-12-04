@@ -773,8 +773,14 @@ export function formatMoney(amount, countryIdOrCurrency = 'egy', compact = false
   if (compact && abs >= 1_000_000) {
     return `${sign}${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M ${code}`;
   }
+  /* v223 - A FRACTIONAL AMOUNT PRINTS TWO DECIMALS, A WHOLE ONE PRINTS NONE. The same screen showed
+     "9.7 EGP" beside "9.67 EGP" because toLocaleString drops a trailing zero; the stored value is
+     untouched, and a whole amount renders exactly as it did before. */
   const rounded = abs >= 100 ? Math.round(abs) : Math.round(abs * 100) / 100;
-  return `${sign}${rounded.toLocaleString('en-US')} ${code}`;
+  const shown = Number.isInteger(rounded)
+    ? rounded.toLocaleString('en-US')
+    : rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${sign}${shown} ${code}`;
 }
 
 /* v646 - THE WORD "ABOUT" PROMISES A ROUNDED FIGURE, SO THE FIGURE IS ROUNDED.
