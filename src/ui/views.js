@@ -5121,7 +5121,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
 
       <div class="card">
         <div class="section-head">
-          <h3>${/* v2.29 copy: avoid 'Savings Circle: Rotating Savings Circle' duplication abroad */ isArabMarket(S.country) ? `10-Month ${savingsCircleWord(S.country)}: Rotating Savings Circle (ROSCA${S.country === 'egy' ? ' / MoneyFellows' : ''})` : `10-Month ${savingsCircleWord(S.country)} (ROSCA)`}</h3>
+          <h3>${/* v2.29 copy: avoid 'Savings Circle: Rotating Savings Circle' duplication abroad */ isArabMarket(S.country) ? `10-month ${savingsCircleWord(S.country)}` : `10-month ${savingsCircleWord(S.country)}`}</h3>
           <span class="hud-pill">${S.gamiya?.active ? `Month ${S.gamiya.currentMonth}/10` : 'Interest-Free Lump Sum'}</span>
         </div>
         ${/* v401 DESIGN CALL (mine): the circle's state sits in one cream card, same words and buttons. */ ''}

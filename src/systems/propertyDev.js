@@ -7,7 +7,7 @@ import { getMarket, cityForDistrict, typicalLandForCity, inGreaterCairo, UNIT_TY
 import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, pairableLandRow } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor, priceFactor, convertCurrency } from '../data/economy.js';
 import { formatMoney } from '../data/countries.js';
-import { nextId, walletMove, recordJournal } from '../core/schema.js';
+import { nextId, walletMove, recordJournal, recordJournalCapped } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract, accountBalance, companyBookCurrency } from './companyConstruction.js';
 import { settleSupermarketMonth } from './supermarketBusiness.js';
@@ -1097,7 +1097,7 @@ export function advancePropertyDevelopment(S) {
         p.companyPaid = Math.round((Number(p.companyPaid) || 0) + drawCash);
         p.materialsPaid = Math.round((Number(p.materialsPaid) || 0) + (run.materials || 0));
         if (finDue > 0) { if (!p.ownerPays) walletMove(S, -finCash, `${p.name || 'The build'}: finance interest`, 'housing'); p.cashOut = (p.cashOut || 0) + finCash; p.financeCash = (p.financeCash || 0) + finCash; p.financePaid = (p.financePaid || 0) + finDue; }
-        if (p.ownerPays) recordJournal(S, `${company ? company.name : 'Your company'}: this month's build instalment, ${formatMoney(Math.round(drawCash + finCash), companyBookCurrency(S, company))}, paid from the company account, not your cash.`, 'career');
+        if (p.ownerPays) recordJournalCapped(S, 'build_instalment_' + (p.id || p.name), [`${company ? company.name : 'Your company'} pays the build instalment each month from its own account, ${formatMoney(Math.round(drawCash + finCash), companyBookCurrency(S, company))} the first time.`], 'career', 1);
       } else if (p.ownerPays && run.reason === 'account') {
         /* the account is short for this instalment: the build is suspended, by name, and this instalment is the first missed */
         p.suspended = { since: { year: S.year, month: S.month }, missed: [], accrued: 0, months: 0 };

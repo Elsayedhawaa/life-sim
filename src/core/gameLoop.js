@@ -259,7 +259,7 @@ export function loadGameFromStorage() {
       if (parsed.activeScene && !playable(parsed.activeScene)) parsed.activeScene = null;
       parsed.sceneQueue = (parsed.sceneQueue || []).map(restore).filter(sc => sc && playable(sc));
       if (pending && !parsed.activeScene) {
-        recordJournal(parsed, 'A saved decision no longer matched your current life and was set aside. No choice was made for you.', 'life');
+        recordJournal(parsed, 'A choice you had put off no longer fitted your life, and it was dropped.', 'life');
       }
       return parsed;
     }
