@@ -1,4 +1,5 @@
 import{keepCapitalCurrent}from'../data/businessValuation.js';
+import{varianceFor}from'../data/seasonCalendar.js';
 import{settleCustomers}from'./companyCustomers.js';
 import{settleCompliance}from'./companyCompliance.js';
 import{settleCompetitionMonth}from'./companyCompetition.js';
@@ -202,7 +203,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const chainLevers = catalogueBiz
     ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) }
     : leversPre;
-  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true } : {});
+  /* v614 - the cause the screen line is priced against has to reach the engine, or the replay is the month it is meant to
+     be compared with and every line comes back zero. */
+  const varianceOff = opts.varianceOff || null;
+  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true, varianceOff } : { varianceOff });
   /* v594 - THE SUPPLIER LINES GO ON THE MONTH AFTER THE MONTH EXISTS. They were written two lines above the const that
      creates it, so `pl` was in its temporal dead zone: on any save where a supplier had missed a delivery the note array
      was not empty, the line ran, and the whole month fold threw "Cannot access 'pl' before initialization". That took out
@@ -689,7 +693,61 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   return pl;
 }
 
-export function computeBusinessMonthFull(S,biz,opts={}){const capitalRestated=keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
+/* v614 - ONE CAUSE, ONE NUMBER, MEASURED. A month's season and its weather are each priced by replaying the same month on a
+   copy of the business, from the same draw position, with that one cause switched off, and taking the difference in takings.
+   The draw position is rewound and put back, so the replay sees the same swing the month saw and the cause is the only thing
+   that differs. The month's own caches are cleared on the copy, or the replay would hand back the month it already has.
+   If a replay fails, no line is printed: a number nobody measured is worse than a blank. */
+function priceVarianceLines(S, bizBefore, pl, rngAtEntry, opts) {
+  const lines = [];
+  const causes = (pl && pl.variance && pl.variance.causes) || [];
+  if (!causes.length || !S || !bizBefore) return lines;
+  /* PRICED ONE AFTER THE OTHER, NOT SIDE BY SIDE. Two causes can take the same units twice: in a month the door decides,
+     switching the season off and switching the weather off each give back the same trade, and the two lines would add to
+     more than the month lost. Each cause is therefore priced with the ones before it already removed, so the lines add up
+     to the whole difference to the pound and no cause is paid for twice. */
+  let running = Math.round(Number(pl.revenue) || 0);
+  const offIds = [];
+  for (const c of causes) {
+    offIds.push(c.id);
+    let off = null;
+    const rngAfter = S.rngState;
+    /* the replay is a copy of the month, not a second month: whatever it writes to the life's own records is put back */
+    const journalBefore = Array.isArray(S.journal) ? S.journal.slice() : null;
+    const seqBefore = S.seq;
+    try {
+      let copy = null;
+      try { copy = structuredClone(bizBefore); } catch (e) { try { copy = JSON.parse(JSON.stringify(bizBefore)); } catch (e2) { copy = null; } }
+      if (!copy) break;
+      copy.lastPL = null; copy.lastMonth = null; copy._monthlyFoldMonth = null; copy._chainLevers = null;
+      if (copy.receivables) copy.receivables = { ...copy.receivables, lastMonth: null };
+      if (typeof rngAtEntry === 'number') S.rngState = rngAtEntry;
+      const p2 = computeBusinessMonthFull(S, copy, { ...opts, varianceOff: [...offIds] });
+      off = p2 ? Number(p2.revenue) : null;
+    } catch (e) { off = null; }
+    finally {
+      if (typeof rngAfter === 'number') S.rngState = rngAfter;
+      /* the journal is newest first, so the replay's entries sit at the front and truncating the tail would eat real history */
+      if (journalBefore && Array.isArray(S.journal)) { S.journal.length = 0; for (const e of journalBefore) S.journal.push(e); }
+      if (seqBefore !== undefined) S.seq = seqBefore;
+    }
+    if (!Number.isFinite(off)) continue;
+    const amount = Math.round(running) - Math.round(off);
+    running = off;
+    /* a number too small to read is noise on a screen, so it is marked rather than printed as if it mattered: half a per
+       cent of the month's takings is the line between a cause the player can see and rounding */
+    const material = Math.abs(amount) >= Math.max(1, Math.round((Number(pl.revenue) || 0) * 0.005));
+    if (amount) lines.push({ id: c.id, label: c.label, amountLocal: amount, material });
+  }
+  return lines;
+}
+
+export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&typeof S.rngState==='number'?S.rngState:null;
+  /* v614 - THE COPY THE CAUSES ARE PRICED ON HAS TO BE THE SHOP AS IT STOOD BEFORE THE MONTH RAN. Taken after the settle
+     it would be a shop whose shelf the month has already sold, so the replay would be stock-bound and the cause would be
+     charged for the whole month's trade. Taken here, before anything moves, the replay differs from the month by the
+     cause and by nothing else. */
+  let bizBefore=null;try{if(!opts.varianceOff&&(varianceFor(S,biz).causes||[]).length){try{bizBefore=structuredClone(biz);}catch(_e){bizBefore=JSON.parse(JSON.stringify(biz));}}}catch(_e2){bizBefore=null;}const capitalRestated=keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
   /* v613 - the year's capital restatement rides on the month it happened in, and on no other: the money block prints it,
      the statement does not, because it is not a profit and loss item. */
   if(out&&capitalRestated)out.capitalRestated=capitalRestated;
@@ -697,6 +755,8 @@ export function computeBusinessMonthFull(S,biz,opts={}){const capitalRestated=ke
      not know the month effects, the growth reinvestment, the country's tax or the receivables, and stock bought with any of
      those still wrong leaves the shop holding units the month never paid for. */
   if(out&&settlesFromCatalog(biz.typeId)){try{const got=buyShelfFromMonth(S,biz,out.net)||{spent:0,units:0};const cap=Math.min(Math.max(0,Math.round(Number(got.spent)||0)),Math.max(0,Math.round(Number(out.net)||0)));out.shelfPaidFromMonth=cap;out.householdPaid=Math.round(Number(out.net)||0)-cap;if(got.units>0){out.stockOrder=out.stockOrder?{...out.stockOrder,units:Number(out.stockOrder.units||0)+got.units,cost:Math.round(Number(out.stockOrder.cost)||0)+Math.round(Number(got.spent)||0),paidFromMonth:cap}:{units:got.units,cost:Math.round(Number(got.spent)||0),paidFromMonth:cap,partial:true};}}catch(_){out.shelfPaidFromMonth=0;out.householdPaid=Math.round(Number(out.net)||0);}}
+  /* v614 - THE SEASON AND THE WEATHER GET A NUMBER ONLY WHERE ONE CAN BE MEASURED, here, after the month has settled. */
+  if(out&&out.variance&&out.variance.causes&&out.variance.causes.length&&!opts.varianceOff)out.varianceLines=priceVarianceLines(S,bizBefore,out,rngAtEntry,opts);
   return out;}
 
 
