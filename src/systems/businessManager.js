@@ -64,7 +64,7 @@ function managerWalletMove(S,biz,amount,note){walletMove(S,managerWalletAmount(S
 
 export const MANAGER_POLICIES = ['growth', 'safe', 'harvest'];
 export const MANAGER_POLICY_TEXT = {
-  growth: 'Growth, reinvest, more people through the door, bigger swings',
+  growth: 'Growth, reinvest, more people walking past, bigger swings',
   safe: 'Safe, steady, lower return, lower risk',
   harvest: 'Harvest, take cash out, the business slowly declines'
 };
@@ -439,7 +439,7 @@ export function applyManagerEffects(S, biz) {
     rev += 0.08;
     revenueVariance = 0.15;
     reinvestAmount = Math.round((Number(biz.monthlyRev) || 0) * 0.08);
-    notes.push('Policy: growth. Reinvests 8% of monthly revenue to bring more people through the door. Results swing more month to month.');
+    notes.push('Policy: growth. Reinvests 8% of monthly revenue to get more people walking past. Results swing more month to month.');
   } else if (policy === 'safe') {
     rev -= 0.03;
     revenueVariance = 0.05;
@@ -475,7 +475,7 @@ export function applyManagerEffects(S, biz) {
      fixed figure that only holds while the business's revenue figure does not move. */
   const rosterRow = rosterManagerRow(biz);
   const salaryNow = rosterRow && Number(rosterRow.wageLocal) > 0 ? Number(rosterRow.wageLocal) : (Number(mgr.wage) || 0);
-  notes.push(`Manager salary ${formatMoney(salaryNow, biz.figuresCurrency || biz.country || S.country)}/month is charged in the monthly P&L${reinvestAmount > 0 ? `, and 8% of the business's monthly revenue is reinvested in bringing people through the door` : ''}.`);
+  notes.push(`Manager salary ${formatMoney(salaryNow, biz.figuresCurrency || biz.country || S.country)}/month is charged in the monthly P&L${reinvestAmount > 0 ? `, and 8% of the business's monthly revenue is reinvested in getting more people walking past` : ''}.`);
   return {
     revenueMult: Math.max(0.5, Number(rev.toFixed(3))),
     moraleDelta,

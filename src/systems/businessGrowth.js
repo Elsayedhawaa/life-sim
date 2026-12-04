@@ -658,7 +658,7 @@ export function applyMarketShock(S, biz, pl) {
     biz.marketSlumpMonths = SHOCK_SLUMP_MONTHS - 1; /* this month counts as the first of three */
     pl.revenue = Math.max(0, Math.round(pl.revenue * SHOCK_SLUMP_REV_MULT));
     pl.marketSlump = true;
-    recordJournal(S, `Trade has turned down for ${biz.name}, fewer customers through the door, and it looks like it will last a few months. A short slump is survivable; a long one eats the capital.`, 'money');
+    recordJournal(S, `Trade has turned down for ${biz.name}, fewer customers coming in, and it looks like it will last a few months. A short slump is survivable; a long one eats the capital.`, 'money');
     return { shock: 'slump', monthsLeft: Number(biz.marketSlumpMonths) };
   }
   return { shock: 'none' };
