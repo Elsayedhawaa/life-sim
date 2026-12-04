@@ -1,6 +1,6 @@
 import{exitWaterfall}from'./companyLiability.js';
 import{equipmentLeaseClose}from'./companyEquipment.js';
-import{companyVentures,initCompany,COMPANY_SECTORS}from './companyLifecycle.js';
+import{companyVentures,initCompany,COMPANY_SECTORS,isCompanyLaunch}from './companyLifecycle.js';
 import{initTech}from './techStartup.js';
 import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
@@ -516,7 +516,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   /* v2.35: the estimate uses the same starter-team size the launch
      seeds (micro businesses seed two floor staff, not three). */
   const starterCountEst = businessSizeTier(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country }) === 'micro' ? 2 : 3;
-  const wageEstimateLocal = bp.id==='tech_founder'||bp.id.startsWith('enterprise_')?0:starterRoles.length > 0
+  const wageEstimateLocal = isCompanyLaunch(bp.id) ? 0 : starterRoles.length > 0
     ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0)
     : Math.round(midMonthly * 0.6) * starterCountEst;
   const rentEstimateLocal = Math.round(eraSalary(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year) * 0.8);
@@ -587,7 +587,9 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
       result.expectedRevFullTimeHome = qSelf.revenue;
       result.monthlyCostPartTimeHomeSelf = qSelf.costs;
       result.monthlyCostFullTimeHomeSelf = qSelf.costs;
-      result.wageEstimateLocal = qSelf.wages;
+      /* v624 - a company launch keeps the zero the card was priced with; the quote hires the shopfront's opening roster
+         and would otherwise put a wage bill on a card that shows none. */
+      if (!isCompanyLaunch(bp.id)) result.wageEstimateLocal = qSelf.wages;
       /* v555 — THE STORED COST STAYS THE BASE COST. This line puts the settled month's other costs into result.costLocal for
          the card, and createBusiness also stores costLocal as biz.monthlyCost. For a non-catalogue business the settlement
          then applies the part-time factor (x0.75) to that stored figure a second time, so the card quoted 383,654 a month
@@ -1390,7 +1392,10 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   if (!preview && !opts.unitId && !defaultUnit) {
     return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${getCountry(S.country).name} can hold it.` };
   }
-  const launchRoles = !preview && (opts.unitId || defaultUnit) ? openingRoster(bp.id) : [];
+  /* v624 - a company launch hires nobody at the opening: the card prices it with no staff and the Team tab is where it
+     hires. Before this, the launch-in-a-unit path hired openingRoster(bp.id) whatever the type, so an enterprise opened
+     with six people on the payroll the card never quoted. */
+  const launchRoles = !preview && !isCompanyLaunch(bp.id) && (opts.unitId || defaultUnit) ? openingRoster(bp.id) : [];
   /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
      with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
      The shelf it opens with is six weeks of what this rota can actually hand over. */

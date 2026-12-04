@@ -70,9 +70,10 @@ assert.equal(gearCoverage(b).crews, 1, 'one crew is covered by gear');
 /* Staff: engineers, workers and a supervisor on the company payroll. */
 const beforeHire = accountBalance(b);
 for (const role of ['architect', 'technician', 'worker', 'worker', 'worker']) assert.ok(hireSiteStaff(S, b, role).ok, role);
-/* v581: the rented unit comes with its own roster of six, so the five hires sit on top of it. A home office, which
-   started empty, no longer exists. */
-assert.equal(b.staff.length, 11, 'the workshop roster and the five hires');
+/* v624: a company launches with the owner and nobody else - the launch card prices it with no wage bill and the Team
+   tab is where it hires - so the five hires are the whole roster. Until v624 the launch path seeded a six-person
+   opening roster the card never quoted (and charged no wages for on the card), which is why this read 11. */
+assert.equal(b.staff.length, 5, 'the five hires, and nobody the launch never quoted');
 assert.ok(accountBalance(b) < beforeHire, 'onboarding came out of the company account');
 assert.equal(crewFormBlocker(S, b), null, 'a base, people and gear make a crew possible');
 const crew = formCrew(S, b).crew;
@@ -111,10 +112,18 @@ assert.match(second.msg, /on site at a time|no free crew/, 'the refusal says the
    same month: the supplier's delivery roll answered "late" in that month every time and the build never took an
    instalment. A build is 6 + floors months (11 here, and 11 on his own El Rehab Court), so the loop moves the month the
    way the game does and the guard is the horizon, not the duration. */
-let guard = 0;
-while (!project.done && guard < 40) { S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } advancePropertyDevelopment(S); guard++; }
+let guard = 0, lateDeliveries = 0;
+while (!project.done && guard < 40) {
+  S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; }
+  advancePropertyDevelopment(S); guard++;
+  if (project.stalled && project.stalled.code === 'delivery') lateDeliveries += 1;
+}
 assert.equal(project.totalMonths, 11, 'a five-floor build is 6 + 5 months');
-assert.ok(guard <= 11, `the build takes its stated months, not the horizon (took ${guard})`);
+/* v624 - THE BUILD TAKES ITS STATED WORKING MONTHS. A late delivery is a month the site waits: no instalment is taken
+   and no materials are charged, so the calendar runs past eleven without the build being slower. This line used to
+   demand guard <= 11, which held only while the world's supplier roll happened to bring no late delivery at all - the
+   launch fix changed how many numbers the world draws at a launch, and three late deliveries landed in this seed. */
+assert.equal(guard - lateDeliveries, project.totalMonths, `the build takes its ${project.totalMonths} working months, not the horizon (took ${guard}, ${lateDeliveries} waiting on a late delivery)`);
 assert.ok(project.done, 'the company finishes the build');
 assert.equal(S.propertyDev.units.length, project.unitsPlanned, 'the units hand over');
 assert.ok(accountBalance(b) > 0, 'the company account kept its margin');
