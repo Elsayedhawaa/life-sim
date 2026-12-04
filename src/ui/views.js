@@ -5743,9 +5743,11 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
               ['CASHBACK', spec.cashbackRate != null ? (spec.cashbackRate > 0 ? `${(spec.cashbackRate * 100).toFixed(1)}%` : 'None') : 'not set'],
               ['APR', spec.apr != null ? `${Math.round(spec.apr * 100)}%` : 'not set']
             ],
+            /* v223: the REQ SCORE figure and the chip already say the score outcome, so a score row that repeats them goes;
+               the age row stays only when age is what stops the player, and a card with no score recorded says so. */
             reqs: [
-              { text: spec.reqScore != null ? `Credit score ${spec.reqScore} (yours ${creditScore(S)})` : `No credit score recorded for this card (yours ${creditScore(S)})`, met: spec.reqScore == null ? true : creditScore(S) >= spec.reqScore },
-              { text: `Age 21+ to apply (you are ${S.player.age})`, met: S.player.age >= 21 }
+              ...(spec.reqScore == null ? [{ text: `No credit score recorded for this card (yours ${creditScore(S)})`, met: true }] : []),
+              ...(tooYoung ? [{ text: `Age 21+ to apply (you are ${S.player.age})`, met: false }] : [])
             ],
             held, heldText: 'IN WALLET',
             chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#8A5A00', 'UNDER 21'] : (spec.reqScore != null && creditScore(S) < spec.reqScore) ? ['#B03A2E', 'SCORE SHORT'] : ['#2F6B4F', 'CAN APPLY'],
