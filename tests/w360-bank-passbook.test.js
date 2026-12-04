@@ -35,11 +35,11 @@ const mk = () => {
 {
   const html = renderBankPassbookHeaderHtml(mk());
   assert.match(html, /Cash in hand/);
-  assert.match(html, /Savings account/);
+  assert.doesNotMatch(html, /Savings account/, 'the savings balance prints on the savings card, not the passbook');
   assert.match(html, /Bank certificates \(1\)/);
-  assert.match(html, /Loans outstanding \(1\)/);
+  assert.doesNotMatch(html, /Loans outstanding/, 'the loan figure prints under Loans, not the passbook');
   const numbers = (html.match(/132,500|48,000|40,000|18,600/g) || []);
-  assert.ok(numbers.length >= 4, 'ledger should print the real amounts, got: ' + numbers.join(','));
+  assert.ok(numbers.length >= 2, 'ledger should print the cash and certificate amounts, got: ' + numbers.join(','));
 }
 
 {

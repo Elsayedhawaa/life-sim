@@ -5510,12 +5510,11 @@ export function renderFinanceTabHtml(S, uiState = {}) {
    a rewrite. */
 export function renderBankPassbookHeaderHtml(S) {
   const certTotal = (S?.money?.certificates || []).reduce((a, c) => a + (Number(c.principal) || 0), 0);
-  const loanTotal = (S?.money?.loans || []).reduce((a, l) => a + (Number(l.balance) || 0), 0);
   const rows = [
     { label: 'Cash in hand', value: S?.money?.cash || 0 },
-    { label: 'Savings account', value: S?.money?.savings || 0 },
-    { label: `Bank certificates (${(S?.money?.certificates || []).length})`, value: certTotal },
-    { label: `Loans outstanding (${(S?.money?.loans || []).length})`, value: loanTotal, owed: true }
+    /* v223 the savings balance prints on the savings card and the loan figure under Loans; the passbook keeps what neither
+       shows: cash, certificates and the movements. A figure printed twice on one screen is the repeat we cut. */
+    { label: `Bank certificates (${(S?.money?.certificates || []).length})`, value: certTotal }
   ];
   const dep = Number(S?.money?.savingsDepositsTotal) || 0;
   const wd = Number(S?.money?.savingsWithdrawalsTotal) || 0;
