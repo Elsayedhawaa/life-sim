@@ -102,38 +102,72 @@ function revOf(biz) {
 }
 function costOf(biz) { return Math.max(1, Number(biz.monthlyCost || 0)); }
 
+/* v643 - THE BIG CLIENT. Every number below is a design estimate, not a sourced figure: the gate (the repeat rate a firm needs
+   before a large customer notices it), the two standing multipliers, the term, the odds and the pay-out multiple on the gain Negotiate
+   gives up. The size of what the client adds is not an estimate: it is measured on the business's own next month (businessMonthly.js
+   bigClientQuote), so the card prints the settled takings difference and nothing else. */
+export const BIG_CLIENT = { minRepeatRate: 0.55, signMult: 1.15, negotiateMult: 1.08, termMonths: 12, negotiateOdds: 0.6, forgoneGainPayout: 1.25 };
+function bigClientQuoteFn() { return typeof globalThis.__wlBigClientQuote === 'function' ? globalThis.__wlBigClientQuote : null; }
+/* The one business a big client comes to: it passed the repeat gate and the month shows it can take the volume (a shop already
+   at its counter limit adds nothing, so it is not offered one). The most it would add wins; ties go to the first in the list. */
+export function bigClientOffer(S) {
+  const quote = bigClientQuoteFn(); if (!quote) return null;
+  let best = null;
+  for (const b of businessesOf(S)) {
+    if (Number(b.repeatRate ?? 0) < BIG_CLIENT.minRepeatRate) continue;
+    const base = quote(S, b.id, 1), sign = quote(S, b.id, BIG_CLIENT.signMult), neg = quote(S, b.id, BIG_CLIENT.negotiateMult);
+    if (!base || !sign || !neg) continue;
+    const signTakings = sign.takings - base.takings, negotiateTakings = neg.takings - base.takings;
+    if (signTakings <= 0) continue;
+    /* Negotiate gives up the standing gain it did not take; the fee pays back that gain, plus a quarter, over the term. If it
+       lands it beats Sign over the year, and if it does not it loses to it, so neither choice is the right answer every time. */
+    const fee = Math.max(0, Math.round(BIG_CLIENT.forgoneGainPayout * BIG_CLIENT.termMonths * (signTakings - Math.max(0, negotiateTakings))));
+    if (!best || signTakings > best.signTakings) best = { biz: b, signTakings, negotiateTakings: Math.max(0, negotiateTakings), fee };
+  }
+  return best;
+}
+
 export const BUSINESS_EVENTS = [
   {
     id: 'ev_biz_big_client',
     category: 'business',
     repeatable: true,
     cooldownYears: 2,
-    gates: { minAge: 19, hasBusiness: true, minRepeatRate: 0.55 },
+    gates: { minAge: 19, hasBusiness: true, minRepeatRate: BIG_CLIENT.minRepeatRate },
     build: (S, ctx) => {
-      const biz = firstBiz(S);
-      const fee = Math.round(revOf(biz) * 1.0);
+      /* v643 - ONE PICKER, USED BY THE GATE'S OWN NUMBER AND THE CARD: a business that passed the repeat gate AND can take the
+         volume. None, and the card does not fire (the engine then draws another event). */
+      const offer = bigClientOffer(S);
+      if (!offer) return null;
+      const bizId = offer.biz.id, name = offer.biz.name;
+      const money = (n) => formatMoney(n, S.country);
+      const standing = (st, b, mult) => {
+        const idx = st.year * 12 + st.month + 1;
+        b.standingClient = { mult, fromIdx: idx, untilIdx: idx + BIG_CLIENT.termMonths - 1 };
+      };
+      const pick = (st) => (st.career.businesses || []).find(x => x && x.id === bizId) || null;
       return {
         key: 'ev_biz_big_client', category: 'business',
-        title: `A Big Client Comes to ${biz.name}`,
-        text: `A large customer has been watching ${biz.name} for months. Now they want a standing order. Worth about ${formatMoney(fee, S.country)} a month, every month, if you can handle the volume. They are also talking to two other firms.`,
+        title: `A Big Client Comes to ${name}`,
+        text: `A large customer has been watching ${name} for months. Now they want a standing order. It would add about ${money(offer.signTakings)} a month to what ${name} takes in, for ${BIG_CLIENT.termMonths} months. They are also talking to two other firms.`,
         choices: [
           {
-            label: 'Sign them, take the volume',
+            label: `Sign them, take the volume (about ${money(offer.signTakings)} a month for ${BIG_CLIENT.termMonths} months)`,
             effect: (st) => {
-              const b = firstBiz(st); if (!b) return;
-              shiftRevenue(b, 1.15); shiftRepeatRate(b, 0.05);
+              const b = pick(st); if (!b) return;
+              standing(st, b, BIG_CLIENT.signMult); shiftRepeatRate(b, 0.05);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
-              recordJournal(st, `${b.name} signed a big standing client, monthly revenue up 15%, and more customers come back. The extra work is relentless.`, 'business');
+              recordJournal(st, `${b.name} signed a big standing client for ${BIG_CLIENT.termMonths} months, about ${money(offer.signTakings)} a month more in takings, and more customers come back. The extra work is relentless.`, 'business');
             },
           },
           {
-            label: `Negotiate hard, ask for ${formatMoney(fee, S.country)} up front as well`,
+            label: `Negotiate hard: ${money(offer.fee)} up front, about ${money(offer.negotiateTakings)} a month for ${BIG_CLIENT.termMonths} months, if they agree`,
             effect: (st) => {
-              const b = firstBiz(st); if (!b) return;
-              if (chance(st, 0.6)) {
-                walletMove(st, fee, `Signing fee from a big client: ${b.name}`, 'business');
-                shiftRevenue(b, 1.25); shiftRepeatRate(b, 0.04);
-                recordJournal(st, `You held out and the big client paid a ${formatMoney(fee, st.country)} signing fee to ${b.name}, and revenue up 25%.`, 'business');
+              const b = pick(st); if (!b) return;
+              if (chance(st, BIG_CLIENT.negotiateOdds)) {
+                walletMove(st, offer.fee, `Signing fee from a big client: ${b.name}`, 'business');
+                standing(st, b, BIG_CLIENT.negotiateMult); shiftRepeatRate(b, 0.04);
+                recordJournal(st, `You held out and the big client paid a ${money(offer.fee)} signing fee to ${b.name}, and takings are up about ${money(offer.negotiateTakings)} a month for ${BIG_CLIENT.termMonths} months.`, 'business');
               } else {
                 shiftRepeatRate(b, -0.03);
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
@@ -144,7 +178,7 @@ export const BUSINESS_EVENTS = [
           {
             label: 'Turn them down, you are not ready for that volume',
             effect: (st) => {
-              const b = firstBiz(st); if (!b) return;
+              const b = pick(st); if (!b) return;
               shiftRepeatRate(b, 0.02);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You turned down the big client. ${b.name} is not ready for that volume yet, and saying so honestly earned respect.`, 'business');

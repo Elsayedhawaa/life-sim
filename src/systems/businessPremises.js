@@ -1042,6 +1042,10 @@ export function districtsForCity(city, country = 'egy') {
 export const HOME_ALLOWED_TYPES = [
   'software_startup', 'saas_ai_agency', 'consulting', 'accounting_firm', 'audit_tax_firm', 'architecture_studio',
   'interior_arch', 'prop_brokerage', 'wedding_planner', 'ecommerce', 'law_firm', 'travel_agency', 'enterprise_software',
+  /* v222 - A TECH FOUNDER LAUNCHES IN THE HOME STUDIO AT RENT 0 (design call). The startup's own office ladder opens there
+     (techStartup.js TECH_OFFICES, rent 0), so the trade has to be one a home can hold, or the repair pass below re-houses it
+     in a rented room on the first settlement and the ruling is undone. */
+  'tech_founder',
 ];
 export const HOME_STAFF_CAP = 2;
 export function homeAllowedForType(typeId) { return HOME_ALLOWED_TYPES.includes(String(typeId || '')); }

@@ -170,6 +170,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   applyOperationsEffects(S, biz, opts.ops || {});
   /* v2.17 W2 — the monthEffects for this month, read once up front. */
   const me = readMonthEffects(biz);
+  /* v643 - A SIGNED BIG CLIENT IS A STANDING LEVER THE MONTH READS, NOT A WRITTEN FIELD. The card used to write monthlyRev, which a catalogue shop's settled month never reads, so the promise paid nothing (measured: promise 154,297, settled change -953). The lever is a multiplier on the takings the month already builds, for the signed term only, read from the state alone so a month replayed gives the same answer. */
+  { const sc = biz.standingClient, idxNow = S.year * 12 + S.month;
+    if (sc && Number(sc.mult) > 0 && idxNow >= Number(sc.fromIdx) && idxNow <= Number(sc.untilIdx)) me.revenueMult *= Number(sc.mult); }
 
   /* 1. Manager morale moves the team before the base P&L. */
   const mfx = applyManagerEffects(S, biz);
@@ -838,3 +841,19 @@ export function launchMonthPreview(S, bp, opts = {}) {
 
 /* v554 — the launch screen's figures come from here: the same settlement the month runs. */
 registerLaunchQuote((S, bp, opts = {}) => launchMonthPreview(S, bp, opts));
+
+/* v643 - WHAT A BIG CLIENT WOULD ADD, MEASURED ON THE MONTH. The next month of one business, settled on two copies of the life,
+   with and without the client's standing lever. The card prints this takings difference and the effect writes the same lever, so the
+   promise and the settled month are one figure. Nothing is written to the real state. */
+export function bigClientQuote(S, bizId, mult) {
+  try {
+    const T = cloneForPreview(S); if (!T) return null;
+    const b = (T.career.businesses || []).find(x => x && x.id === bizId); if (!b) return null;
+    T.month++; if (T.month > 12) { T.month = 1; T.year++; }
+    const idx = T.year * 12 + T.month;
+    if (Number(mult) !== 1) b.standingClient = { mult: Number(mult), fromIdx: idx, untilIdx: idx + 11 };
+    const pl = computeBusinessMonthFull(T, b);
+    return pl ? { takings: Math.round(Number(pl.revenue) || 0), net: Math.round(Number(pl.net) || 0) } : null;
+  } catch (e) { return null; }
+}
+globalThis.__wlBigClientQuote = bigClientQuote;

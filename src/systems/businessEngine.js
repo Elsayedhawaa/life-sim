@@ -1,7 +1,7 @@
 import{exitWaterfall}from'./companyLiability.js';
 import{equipmentLeaseClose}from'./companyEquipment.js';
 import{companyVentures,initCompany,COMPANY_SECTORS,isCompanyLaunch}from './companyLifecycle.js';
-import{initTech,techOfficePremises}from './techStartup.js';
+import{initTech,techOfficePremises,TECH_OFFICES}from './techStartup.js';
 import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
@@ -1103,6 +1103,10 @@ export function moveOutOfRetiredFamily(S, biz) {
 export function houseFromHome(S, biz) {
   if (!S || !biz || biz.dead) return null;
   if (biz.pendingPremises) return null;
+  /* v222 - A TRADE THAT MAY TRADE FROM HOME IS LEFT WHERE IT IS. This pass houses every business it finds with no address,
+     and it did not ask the home list, so a founder who launched in the Home studio was moved into a rented room at the first
+     settlement and paid rent from then on. The home list is the rule; it is read here. */
+  if (homeAllowedForType(biz.typeId)) return null;
   const p = biz.premises;
   /* only a business with no address of its own is housed: a rented or owned unit is already its own, whatever the unit id */
   if (p && String(p.kind || '') !== 'home' && p.unitId !== null && p.unitId !== undefined) return null;
@@ -1599,6 +1603,17 @@ export function averageStaffSkill(biz) {
    so the Overview prints the engine's own sentence. When the engine's wording changes this follows it with no second change. */
 export function expandCapBlocker(biz) {
   if (!biz || biz.isBranch) return null;
+  /* v641 - A TECH FOUNDER AT HOME IS TOLD WHICH ROOM COMES NEXT. The Home studio is the rent-free rung and holds level 2, and the
+     startup's own office ladder (techStartup.js TECH_OFFICES) names the rung above it, so the refusal reads that ladder instead of
+     writing a second copy of it here: move the ladder and the sentence follows. */
+  if (String(biz.typeId) === 'tech_founder' && biz.premises && biz.premises.kind === 'home') {
+    const at = Math.max(0, TECH_OFFICES.findIndex(o => o.id === String((biz.tech && biz.tech.office) || 'home')));
+    const here = TECH_OFFICES[at], next = TECH_OFFICES[at + 1] || null;
+    const homeCap = businessLevelCap(biz);
+    if (next && Number.isFinite(homeCap) && biz.level >= homeCap) {
+      return { msg: `${biz.name} works from the ${here.label} and cannot grow past level ${homeCap}. The ${next.label} is the next room up.` };
+    }
+  }
   if (biz.premises && biz.premises.kind === 'home' && !homeAllowedForType(biz.typeId)) {
     return { shopfront: true, msg: `${biz.name} runs from home, and a home has no shopfront. Sign a lease to grow.` };
   }

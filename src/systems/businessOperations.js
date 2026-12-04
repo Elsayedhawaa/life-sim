@@ -680,7 +680,10 @@ export function moveBusiness(S, biz, newCity, opts = {}) {
   /* v561 - A MOVE IS A MOVE TO A UNIT. The old lease does not travel: the business takes the smallest real unit in the
      city it moves to, at that city's rent, and a city where nothing can be rented refuses the move before the cost is
      taken. Home is not an address, so it is never the destination. */
-  if (!houseBusiness(S, biz)) {
+  /* v642 - a tech founder at its Home studio takes the studio with it: the room is the bottom rung of its own ladder, not an
+     address to be found, so the move does not rent the lease desk's consulting room (rent 240 in the USA, 36,000 in Egypt). */
+  const homeStudio = biz.typeId === 'tech_founder' && biz.tech && biz.tech.office === 'home';
+  if (!homeStudio && !houseBusiness(S, biz)) {
     biz.city = oldCity;
     return { ok: false, msg: `There is no unit to rent in ${newCity}. ${biz.name} stays in ${oldCity} and nothing was charged.` };
   }
