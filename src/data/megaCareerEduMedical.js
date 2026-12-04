@@ -21208,6 +21208,14 @@ export const EXTRA_MODERN_TRACKS = [
 ];
 export const EXTRA_REAL_COMPANIES = [
   {
+    "id": "co_faisal_islamic_egy",
+    "name": "Faisal Islamic Bank of Egypt",
+    "country": "egy",
+    "industry": "islamic_finance",
+    "salaryMult": 1.0,
+    "founded": 1977
+  },
+  {
     "id": "co_mincom",
     "name": "Mincom",
     "country": "aus",

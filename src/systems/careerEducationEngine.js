@@ -1690,6 +1690,7 @@ const GOV_NAME_FIELD = [
 const PRINT_EMPLOYER_RE = /ahram|youm7|shorouk|newspaper|press|gazette|herald|journal|publisher|cnbc|bloomberg|bbc|cnn|sky news|al arabiya|al jazeera|news channel|news network|\btimes\b|\bpost\b|tribune|chronicle|observer|\bdaily\b|economist|forbes|reuters|financial times/i;
 const SCREEN_EMPLOYER_RE = /tv|television|radio|broadcast|ertu|cinema|film|studio|pictures|production/i;
 const HOTEL_EMPLOYER_RE = /hotel|resort|hilton|marriott|m[o\u00f6]venpick|sheraton|four seasons|ritz|hyatt|rotana|intercontinental/i;
+const CONVENTIONAL_EGY_BANK_RE = /^cib\b|commercial international|national bank of egypt|^nbe\b|banque misr|alexandria|alexbank|egyptian british|aaib|arab african|qnb|hsbc|emirates nbd|credit agricole|mashreq|ahli united/i;
 export function employerCanHold(name, trackId) {
   const n = String(name || ''), t = String(trackId || '');
   if (!n) return false;
@@ -1705,6 +1706,11 @@ export function employerCanHold(name, trackId) {
     if (/bank|ministry|authority|stock exchange|sovereign fund/i.test(n)) return false;
     return true;
   }
+  /* era-c1: a bank holds the desks it has. Islamic banking work is not done at a conventional bank or at a brokerage (EFG Hermes was
+     listed for it). CONVENTIONAL_EGY_BANK_RE names the conventional Egyptian banks in the employer data; islamic_finance takes any other
+     bank (Faisal Islamic Bank of Egypt is in the data for it). Where no employer can hold the work the track is not offered, as v705
+     already does for the ministries. */
+  if (t === 'islamic_finance') return !CONVENTIONAL_EGY_BANK_RE.test(n) && !/hermes/i.test(n);
   /* Bank of Alexandria is a commercial bank (alexbank.com), not a central bank or a state body: it holds banking tracks as well as the finance ones. Every other "bank of" name keeps the old rule. */
   if (/^bank of alexandria\b/i.test(n)) return t === 'banking' || (GOV_FIELD_TRACKS.finance || []).includes(t);
   if (/central bank|bank of |stock exchange|investment authority|sovereign fund/i.test(n)) {
