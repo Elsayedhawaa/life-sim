@@ -735,7 +735,13 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
   }
   /* v572 - the district he picked on the confirm panel is part of the move, not a second decision afterwards */
   const keepDistrict = unit.district || opts.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
-  biz.premises = {
+  /* v624 - A UNIT THE PLAYER TAKES IS A PLACEMENT ON RECORD, AND IT SUPERSEDES A HELD MOVE. v621 taught the repair path to
+     drop a held move the moment a unit was placed, but the player's own confirm wrote this record by hand and left the held
+     one in place: the lease repair had held a small shop for next month, the player then signed the medium one, and the
+     month rolled in the OLD unit at its old rent while the screen read the new one, with the first month's rent on the new
+     unit already paid and gone. placeBusinessInUnit drops the held move and marks the unit as placed, so a later heal can
+     tell the player's placement from a move a repair made on its own. */
+  placeBusinessInUnit(biz, {
     district: keepDistrict,
     districtFromUnit: !!unit.district,
     kind: unit.kind,
@@ -764,7 +770,7 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     moveMonthIdx: nextMoveIdx,
     moveYear: Math.floor((nextMoveIdx - 1) / 12),
     moveMonth: ((nextMoveIdx - 1) % 12) + 1,
-  };
+  });
   recordJournal(S, oldLabel
     ? `${biz.name} moved out of ${oldLabel} and into ${unit.label}${unit.kind === 'rented' ? ` at ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month` : ' (a property you own, so no rent)'}.`
     : `${biz.name} set up in ${unit.label}${unit.kind === 'rented' ? ` at ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month` : ' (a property you own, so no rent)'}.`, 'business');
@@ -797,6 +803,20 @@ export function businessHomePreview(S, biz) {
   };
 }
 
+/* v624 - ONE FUNCTION SETS A UNIT. Three writers used to write biz.premises by hand and each remembered a different part of
+   the record: the repair paths dropped a held move and marked the unit as placed (v621), the player's own confirm did
+   neither. So a unit he signed was overwritten at the next turn by a move the repair had held for it, and the heal, seeing a
+   unit with no placement on it, treated the player's shop as its own repair and put it back. Every writer goes through this
+   function now, so a unit is either set here, with the held move dropped and the placement on record, or it is not set. */
+export function placeBusinessInUnit(biz, prem) {
+  if (!biz || !prem) return null;
+  delete biz.pendingPremises;
+  biz.premises = { ...prem, placedVia: 'move' };
+  try { ensurePremisesSize(biz); } catch (e) {}
+  biz.maxLevel = businessLevelCap(biz);
+  return biz.premises;
+}
+
 /* v561 - A BUSINESS TRADES FROM A UNIT WITH A RENT. Home is not a premises: a house has no shopfront, brings less passing
    trade and caps the business. Every path that used to hand a business a home now hands it the smallest real unit its own
    trade can use, in its own city, at that unit's own rent, or gets null and refuses. */
@@ -810,11 +830,11 @@ export function houseBusiness(S, biz) {
       .filter(u => u && u.kind === 'rented' && familyOfUnitId(u.unitId) !== 'storage')[0] || null;
   } catch (e) { unit = null; }
   if (!unit) return null;
-  biz.premises = { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
+  /* v624 - a business housed without being asked which unit (a move to another city) is still a placement on record: a move
+     held for a unit in the city it is leaving does not follow it. */
+  placeBusinessInUnit(biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
     monthlyRentLocal: Number(unit.monthlyRentLocal) || 0, conditionPct: 90, rentedYear: S.year, rentedMonth: S.month,
-    lastDecayYear: S.year, leaseMonthsLeft: 12, lastReviewYear: null, lastReviewMonth: null, pendingReview: null };
-  try { ensurePremisesSize(biz); } catch (e) {}
-  biz.maxLevel = businessLevelCap(biz);
+    lastDecayYear: S.year, leaseMonthsLeft: 12, lastReviewYear: null, lastReviewMonth: null, pendingReview: null });
   return unit;
 }
 
