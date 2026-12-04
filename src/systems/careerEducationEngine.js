@@ -2325,7 +2325,7 @@ export function describeJobOffer(S, job) {
   /* W1's payslip (landed after this round started): the market reads the
      same function as the job card — one source of truth, not two. */
   const slip = computePayslip(job.monthlyGross, S.country, S.year, isCit);
-  const pay = { gross: slip.gross, incomeTax: slip.incomeTax, socialSecurity: slip.socialSecurity, net: slip.net };
+  const pay = { gross: slip.gross, incomeTax: slip.incomeTax, socialSecurity: slip.socialSecurity, net: slip.net, year: S.year };
   const contract = contractRuleFor(S.country);
   const vacDays = vacationEntitlementDays(S.country, trackExp);
   const baseDays = vacationEntitlementDays(S.country, 0);

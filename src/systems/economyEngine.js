@@ -1062,7 +1062,7 @@ export function settleHouseholdMonth(S) {
           ? `, pay at ${Math.round(salaryMult * 100)}% while ${wEff.activeNames.join(', ')} lasts${crisisExposureNote(wEff.salary, job.track)}`
           : `, pay at ${Math.round(salaryMult * 100)}% while these world events last: ${wEff.activeNames.join(', ')}${crisisExposureNote(wEff.salary, job.track)}`)
         : '';
-      netDelta += addIncome(pay.net, `Salary: ${job.employer} (${job.title})${duty.grounded?' [ground duty, 50% base pay]':''}${salaryNote}`);
+      netDelta += addIncome(pay.net, `Salary: ${job.employer} (${job.title}, ${job.payIndexYear || S.year} pay)${duty.grounded?' [ground duty, 50% base pay]':''}${salaryNote}`);
       summary.tax += (pay.incomeTax + pay.socialSecurity);
       summary.payrollDeductions += (pay.incomeTax + pay.socialSecurity);
       /* v2.15 W2 — pension: this month's contribution is taken from the
