@@ -71,3 +71,23 @@ for (const pick of [0, 1]) { /* both answers move affection, so both orders must
   assert.equal(S.activeScene && S.activeScene.title, 'Fine');
 }
 console.log('A queued fate card is rebuilt when the card before it moves affection, and no open card is ever fully locked.');
+
+/* the real trainers card, cash below both prices: the free deferral is enabled, costs nothing, banks nothing */
+{
+  const { EVENTS } = await import('../src/data/eventsEverydayFamily.js').then(m => ({ EVENTS: m.EVENT_DEFS || m.EVENTS || m.default || Object.values(m).find(Array.isArray) }));
+  const def = EVENTS.find(e => e.id === 'ev_child_wants_trainers');
+  assert.ok(def, 'found the trainers event');
+  const S = life();
+  S.people.p_900 = { id: 'p_900', firstName: 'Yara', familyName: 'Fahmy', fullName: 'Yara Fahmy', gender: 'f', age: 6, birthYear: S.year - 6, alive: true, role: 'child', relationLabel: 'Daughter', rel: { affection: 70 }, vitals: { happiness: 50 } };
+  S.relations.childIds = ['p_900'];
+  S.money.cash = -500;
+  const sc = def.build(S, { child: S.people.p_900, people: { child: S.people.p_900 } });
+  assert.ok(sc.choices.length >= 3, 'a third, free choice exists');
+  const en = sc.choices.filter(c => typeof c.available !== 'function' || c.available(S));
+  assert.equal(en.length, 1, 'at negative cash only the deferral is enabled');
+  assert.match(en[0].label, /Not this month/);
+  const cash = S.money.cash, aff = S.people.p_900.rel.affection, n = S.journal.length;
+  en[0].effect(S);
+  assert.equal(S.money.cash, cash, 'nothing spent'); assert.equal(S.people.p_900.rel.affection, aff, 'no affection moved');
+  assert.ok(S.journal.length > n, 'the moment is journalled');
+}

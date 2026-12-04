@@ -5402,6 +5402,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
                 recordJournal(st, `You wanted plain shoes for ${chName} but could not pay for them (${res.msg}).`, 'children');
               }
           } },
+          /* v658: the free answer. Both purchases need cash, and cash can be below both prices, which left the card with no enabled choice. Nothing is spent, no affection moves and nothing is banked: the want is heard and put off. */
+          { label: 'Not this month, tell them it will have to wait', effect: (st) => {
+              recordJournal(st, `${chName} asked for the expensive trainers; you said it would have to wait, there was no money for them this month.`, 'children');
+          } },
         ],
       };
     },
