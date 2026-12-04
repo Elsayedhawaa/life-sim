@@ -48,7 +48,7 @@ import { recordJournal, walletMove } from '../core/schema.js';
 import {convertCurrency} from '../data/economy.js';
 import { formatMoney } from '../data/countries.js';
 import {
-  ensureStaffArray, staffRolesForType, roleWageLocal
+  ensureStaffArray, staffRolesForType, roleWageLocal, hireWageFor
 } from './businessStaff.js';
 
 /* ------------------------------------------------------------------ */
@@ -554,7 +554,8 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
      onboarding cost is stated once, in the rules line below — not
      repeated in every button's tooltip. */
   const hireBtns = roles.filter(role => String(role).toLowerCase() !== 'manager').map(role => {
-    const wage = Math.round(convertCurrency(roleWageLocal(S,role,biz.country||S.country),biz.country||S.country,countryId,S.year));
+    /* v223 B - the quote is the wage the press charges: hireWageFor, not the band wage roleWageLocal gives without the business. */
+    const wage = hireWageFor(S, biz, role);
     return `<button class="btn btn-sm" data-action="biz-hire" data-biz="${escHtml(biz.id)}" data-role="${escHtml(role)}" title="${escHtml(roleHireBlurb(role))}">Hire ${escHtml(roleLabel(role))}</button><span class="biz-hire-quote">${formatMoney(wage,countryId)}/mo · ${escHtml(roleEffectSpec(role).verb)}</span>`;
   }).map(h=>`<div class="biz-hire-row">${h}</div>`).join('');
   return `
