@@ -1,5 +1,6 @@
 import { cardsOnOffer, cardTierHeader } from '../data/cardEra.js';
 import { lenderCreditScore, familyNameCreditPoints, familyNameInterviewPoints } from '../systems/familyName.js';
+import { holdsDegree } from '../systems/qualifications.js';
 import { discretionaryLock } from '../core/discretionary.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal } from '../systems/familyFortune.js';
@@ -2653,7 +2654,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     const majorsHtml = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).map(m => {
       const bar = tansikCutoffFor(S.country, u, m.id, S.year).cutoff;
       const supported = !m.graduateEntry || edu.degrees.length > 0;
-      const already = edu.degrees.includes(m.id);
+      const already = holdsDegree(S, m.id);
       const courseAff=universityAffordability(S,u,m.id);
       const eligible = supported && !already && score >= bar && courseAff.status!=='cannot';
       const fee=annualUniversityBudget(S,u,m.id);
@@ -3441,12 +3442,12 @@ function renderEduAndLicensingHtml(S) {
           /* v2.7 — a board that needs a degree or a language says so instead
              of offering a live button that refuses after the click. */
           const lock = held ? null
-            : lic.reqDegree && !S.education.degrees.includes(lic.reqDegree) ? `Needs ${withArticle(degreeLabel(lic.reqDegree))} degree`
+            : lic.reqDegree && !holdsDegree(S, lic.reqDegree) ? `Needs ${withArticle(degreeLabel(lic.reqDegree))} degree`
             : lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))) ? `Needs current ${lic.reqLang}`
             : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month?'Already sat this board this month'
             : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}`
             : null;
-          const degOk = !lic.reqDegree || S.education.degrees.includes(lic.reqDegree);
+          const degOk = !lic.reqDegree || holdsDegree(S, lic.reqDegree);
           const langOk = !lic.reqLang || hasCurrentLanguage(S, new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
           const reqs = held ? [] : [
             ...(lic.reqDegree ? [{ met: degOk, text: `${degreeLabel(lic.reqDegree).replace(/^./, c => c.toUpperCase())} degree` }] : []),
