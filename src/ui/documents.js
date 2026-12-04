@@ -111,9 +111,25 @@ function buildMrzLines(passCountryCode, player, docNo, issuedYear, expiresYear, 
   const hasExpiry = Number(expiresYear) > 0;
   const yyExp = hasExpiry ? String(expiresYear).slice(-2) : '<<';
   const expDate = hasExpiry ? `${yyExp}${mmBirth}${ddBirth}` : '<<<<<<';
-  const cleanDoc = String(docNo).replace(/[^A-Z0-9]/g, '').padEnd(9, '0').slice(0, 9);
-  const line2Body = `${cleanDoc}7${cc}${yyBirth}${mmBirth}${ddBirth}4${sex}${expDate}8`;
-  const line2 = (line2Body.padEnd(42, '<') + '06').slice(0, 44);
+  /* THE CHECK DIGITS ARE COMPUTED, NOT TYPED. The 7, the 4, the 8 and the trailing 06 were literals sitting in
+     the positions ICAO 9303 reserves for checksums, so the strip looked authoritative and verified nothing.
+     Weights run 7,3,1 over the field; digits count as themselves, letters as 10 to 35, and '<' as 0. */
+  const icaoCheck = (field) => {
+    const w = [7, 3, 1];
+    let sum = 0;
+    for (let i = 0; i < field.length; i++) {
+      const ch = field[i];
+      const v = ch === '<' ? 0 : /[0-9]/.test(ch) ? Number(ch) : (ch.charCodeAt(0) - 55);
+      sum += v * w[i % 3];
+    }
+    return String(sum % 10);
+  };
+  /* A record with no number prints no number, here or on the page: the strip carries the ICAO filler instead. */
+  const cleanDoc = String(docNo || '').replace(/[^A-Z0-9]/g, '').slice(0, 9).padEnd(9, '<');
+  const birthField = `${yyBirth}${mmBirth}${ddBirth}`;
+  const personalField = '<<<<<<<<<<<<<<';
+  const line2Body = `${cleanDoc}${icaoCheck(cleanDoc)}${cc}${birthField}${icaoCheck(birthField)}${sex}${expDate}${icaoCheck(expDate)}${personalField}${icaoCheck(personalField)}`;
+  const line2 = `${line2Body}${icaoCheck(line2Body)}`.slice(0, 44);
   return [line1, line2];
 }
 
@@ -304,7 +320,10 @@ export function renderPassportDocumentHtml(S) {
     }
     const icaoCode = pp.country === 'uae' ? 'ARE' : String(pp.country || 'egy').toUpperCase().slice(0, 3);
     const isBiometric = pp.issuedYear >= 2007;
-    const docNo = `${icaoCode.slice(0, 2)}${String(((S.seed + pIdx * 9137) % 8999999) + 1000000)}`;
+    /* THE RECORD'S NUMBER OR NOTHING. This used to build a number out of the save's seed and print it as
+       PASSPORT NO. while the comment above said no number is invented. A number the save does not hold is not
+       printed; the engine writes the real one at creation. */
+    const docNo = String(pp.number || pp.docNo || '').replace(/[^A-Z0-9]/g, '');
     const [mrz1, mrz2] = buildMrzLines(icaoCode, S.player, docNo, pp.issuedYear, pp.expiresYear, S.seed + pIdx);
 
     const milStatus = S.legal.military?.applicable && pp.country === S.homeCountry
@@ -342,7 +361,7 @@ export function renderPassportDocumentHtml(S) {
           <div style="padding:12px 15px">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(20,20,19,0.14);padding-bottom:6px;margin-bottom:10px;flex-wrap:wrap;gap:6px">
               <div class="mono" style="font-size:0.68rem;font-weight:800;letter-spacing:0.08em;color:#524C43">
-                TYPE <strong>P</strong> · CODE <strong>${esc(passCountry.flagCode)}</strong> · PASSPORT NO. <strong style="color:#141413">${esc(docNo)}</strong>
+                TYPE <strong>P</strong> · CODE <strong>${esc(passCountry.flagCode)}</strong>${docNo ? ` · PASSPORT NO. <strong style="color:#141413">${esc(docNo)}</strong>` : ''}
               </div>
               <span class="doc-stamp doc-stamp-${expired || res.kind === 'undocumented' ? 'bad' : res.kind === 'grace_period' ? 'warn' : 'good'}"${expired || res.kind === 'undocumented' ? ' style="color:#B42318;background:#FDECEB"' : ''}>
                 ${expired ? 'PASSPORT EXPIRED' : esc((res.permitName || 'CITIZEN').toUpperCase().slice(0, 26))}
