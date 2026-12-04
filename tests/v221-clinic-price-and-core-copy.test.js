@@ -7,7 +7,7 @@ import{hireBusinessEmployee}from'../src/systems/businessStaff.js';
 const s=createNewLifeState({country:'usa',seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e8;s.education.degrees=['medicine'];
 const b=createBusiness(s,'enterprise_clinic','C',{mode:'full_time'}).biz;companyAction(s,b,'niche',0);
 assert.ok(b.enterprise.price>=60&&b.enterprise.price<=90,"US GP visit price in the 60-90 USD band, got "+b.enterprise.price);
-assert.ok(/is required/.test(renderCompany(s,b,'operations')),'no doctor yet');
+/* v624 - createBusiness seeds the clinic's starting team, so the doctor was already on the payroll and Operations had nothing to require. The line pins the copy the screen shows when the core role is missing, so the role is cleared first. */b.staff=b.staff.filter(w=>w.role!=='doctor');assert.ok(/is required/.test(renderCompany(s,b,'operations')),'no doctor yet');
 hireBusinessEmployee(s,b,'doctor');
 const h=renderCompany(s,b,'operations');
 assert.ok(/A doctor is on the team/.test(h)&&!/A doctor is required/.test(h),'staffed clinic must not say required');
