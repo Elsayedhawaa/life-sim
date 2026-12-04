@@ -1844,11 +1844,11 @@ export function renderPortraitWallHtml(S, livingPeople) {
           </figcaption>
         </figure>`;
     }).join('');
+  /* v223 - THE WALL CARRIES NO HEADING OF ITS OWN. The People tab list below it already reads
+     "People in Your Life (N)" with the count; a second heading on the wall printed the same fact twice.
+     The wall is the frames, nothing more. */
   return `
     <div class="card pw-wall">
-      <div class="section-head">
-        <h3>${icon('people', 18)} People in your life</h3>
-      </div>
       <div class="pw-grid">${frames}</div>
     </div>`;
 }

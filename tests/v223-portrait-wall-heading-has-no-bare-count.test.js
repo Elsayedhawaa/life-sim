@@ -8,9 +8,10 @@ const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
 const { renderPeopleTabHtml } = await import('../src/ui/views.js');
 const S = loadGameFromStorage();
 const html = renderPeopleTabHtml(S, { peopleSub: 'circle' });
-const wall = html.slice(html.indexOf('pw-wall'), html.indexOf('pw-grid'));
-assert.ok(/People in your life/.test(wall), 'the wall has its heading');
-const lines = wall.replace(/<[^>]+>/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
-assert.ok(!lines.some(l => /^\d+$/.test(l)), 'no bare number under the wall heading: ' + JSON.stringify(lines));
+/* v223 re-derivation: the wall heading is gone entirely (ruling: the tab list heading owns the name and
+   the count), so there is nothing under which a bare number could print. The list heading keeps the count. */
+const wallCard = html.slice(html.indexOf('pw-wall'), html.indexOf('pw-grid'));
+assert.ok(!/<h3>/.test(wallCard), 'the wall prints no heading of its own');
+assert.ok(!/People in your life/.test(wallCard), 'the old wall heading is gone');
 assert.match(html, /People in Your Life \(\d+\)/, 'the list heading still carries the count');
-console.log('v223 S9: the wall heading has no bare count - OK');
+console.log('v223 S9: the wall has no heading of its own - OK');

@@ -12,8 +12,11 @@ const living = Object.values(S.people).filter(p => p && p.alive);
 assert.ok(living.length > 0, 'a new life has living people');
 
 const wall = renderPortraitWallHtml(S, living);
-/* the wall's heading is what the player reads: "People in your life". "Portrait Wall" is the code's name for it, not a title on screen. */
-assert.ok(/<h3>[^<]*<\/svg>\s*People in your life<\/h3>|People in your life<\/h3>/.test(wall), 'section title the player sees');
+/* v223 re-derivation: the wall carries no heading of its own. The People tab list below it owns the
+   "People in Your Life (N)" heading with the count; a second heading printed the same fact twice.
+   "Portrait Wall" stays the code's name, never a title on screen. */
+assert.ok(!/<h3>/.test(wall), 'the wall prints no heading of its own');
+assert.ok(!wall.includes('People in your life'), 'the old wall heading is gone');
 assert.ok(!wall.includes('The Portrait Wall'), 'the code name is not printed');
 assert.ok(wall.includes('pw-frame'), 'frames render');
 for (const p of living) {
