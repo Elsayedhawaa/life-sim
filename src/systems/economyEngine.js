@@ -1225,11 +1225,15 @@ export function settleHouseholdMonth(S) {
         pl.coOwnerDistribution=Math.round(familyPool*formerShares/100)+(biz.familyCoOwners||[]).reduce((n,c)=>n+Math.round(familyPool*c.equityPercent/100),0);pl.ownerCash=familyPool-pl.coOwnerDistribution-(pl.investorDistribution||0);
         if(pl.investorDistribution>0){netDelta-=pl.investorDistribution;summary.living+=pl.investorDistribution;summary.bizLiving+=pl.investorDistribution;recordLedgerEntry(S,-pl.investorDistribution,`Startup investor profit share. ${biz.name}`,'business','business',0);}
         addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
-        summary.living += pl.costs;
-        summary.bizLiving += pl.costs;
+        /* v225 - THE HOUSEHOLD'S BOOK IS HOME MONEY. This branch added the month's costs in the business's own money while the
+           line above it added its revenue converted, so a profitable business abroad charged pounds to an Egyptian household
+           and the statement had to invent a balancing line to reach the cash. The losing branch (:1268) always converted;
+           this one now does too. */
+        summary.living += toHome(pl.costs);
+        summary.bizLiving += toHome(pl.costs);
         summary.tax += pl.tax;
         summary.businessTax += pl.tax;
-        bizSettleCosts += pl.costs;
+        bizSettleCosts += toHome(pl.costs);
         bizSettlePLs.push(pl);
         /* v2.20 I3 — a profitable month pays its old debt from its own
            profit first. Misses reset only when the debt is gone (the
@@ -1856,6 +1860,10 @@ export function settleHouseholdMonth(S) {
      summary.living also carries every business's running costs, retained profit, family dividends and investor shares. The
      two are now reported apart. REPORTING ONLY: summary.living is untouched, because the cash movement at the end of this
      function subtracts the business side from it and would double-count if the total moved. */
+  /* v225 - THE STATEMENT KNOWS WHICH MONEY THIS SUMMARY IS IN. Every business figure below is home money (the profitable
+     branch above converts its costs now, like the losing one), so the slip can print the row as the sum of its lines. A
+     summary stored before this flag has none, and its statement keeps the older block. */
+  summary.bizHomeMoney = true;
   summary.livingBusiness = Math.round(Number(summary.bizLiving) || 0);
   summary.livingHousehold = Math.round((Number(summary.living) || 0) - summary.livingBusiness);
   S.money.lastMonthSummary = summary;

@@ -474,7 +474,26 @@ export function renderMonthlyCashflowSlipHtml(S) {
   // otherwise be invisible here even though it is in their ledger. Show it
   // as its monthly rate, labelled as yearly-paid, so the statement always
   // names where a schoolboy's money comes from.
-  let incomeTotal = sum.income;
+  /* v225 - THE BUSINESS BLOCK PRINTS COSTS ONLY, AND ITS ROW IS THE SUM OF ITS OWN LINES.
+     Until now the row printed the recorded business living figure, which for a business abroad was in the business's own money,
+     so the row could be smaller than the lines printed under it and a balancing line had to credit the difference inside the
+     cost block. Months settled from here on carry bizHomeMoney, and for those the lines carry the converted running costs, the
+     row is their sum to the unit, and money that came back to him is income (printed above), never a credit among the bills.
+     A statement stored before this change has no flag and prints exactly what it printed before, figure for figure. */
+  const bizHome = sum.bizHomeMoney === true;
+  const bizTruth = !bizHome ? null : (() => {
+    const biz = Math.round(Number(sum.livingBusiness) || 0);
+    const lines = [];
+    for (const r of businessesLastMonthNet(S).perBusiness) {
+      if (!r || !r.hasPL) continue;
+      const amount = Math.round(bookToHousehold(S, Number(r.costs) || 0, r.book));
+      if (amount <= 0) continue;
+      lines.push({ name: r.name || 'A business', amount });
+    }
+    const costs = lines.reduce((n, l) => n + l.amount, 0);
+    return { biz, lines, costs, credit: Math.max(0, Math.round(costs - biz)), extra: Math.max(0, Math.round(biz - costs)) };
+  })();
+  let incomeTotal = sum.income + (bizTruth ? bizTruth.credit : 0);
   if (isMinor) {
     const pm = childPocketMoneyMonthly(S);
     if (pm > 0) {
@@ -489,7 +508,9 @@ export function renderMonthlyCashflowSlipHtml(S) {
      charge has its row now, and the net is computed from the rows, so a settled item without a row can never hide inside a
      total again. Anything the settlement carries that still has no row prints as its own line rather than moving the total. */
   const serviceCharge = Math.round(Number(sum.service) || 0);
-  const printedOut = (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0)
+  /* v225 - the cost side carries the full running costs, and the credit above carries what came back: the two cancel, so
+     the net below does not move by a unit. A statement without the flag adds nothing here. */
+  const printedOut = (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0) + (bizTruth ? bizTruth.credit : 0)
     + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge;
   const printedNet = Math.round(incomeTotal - printedOut);
   const remainder = isMinor ? 0 : Math.round((Number(sum.net) || 0) - printedNet);
@@ -504,6 +525,8 @@ export function renderMonthlyCashflowSlipHtml(S) {
     : (sum.income > 0
       ? `<div class="doc-slip-row"><span>Total income, see your ledger for the breakdown</span><strong class="figs text-good">+${formatMoney(sum.income, S.country)}</strong></div>`
       : '');
+  /* v225 - MONEY THAT CAME BACK IS INCOME, NOT A COST. */
+  const incomeRowsAll = incomeRows + (bizTruth && bizTruth.credit > 0 ? `<div class="doc-slip-row"><span>Company money that came back to you this month</span><strong class="figs text-good">+${formatMoney(bizTruth.credit, S.country)}</strong></div>` : '');
   /* v422: nothing came in and nothing was charged (a young adult still at home with no pay): say so once instead of three zero lines beside a living-basket figure. Design call mine. */
   const nothingSettled = !isMinor && !(incomeTotal > 0) && !(sum.housing > 0) && !(sum.living > 0) && !(sum.debt > 0) && !(sum.support > 0) && !(sum.businessTax > 0) && !(sum.payrollDeductions > 0) && sum.net === 0 && !(sum.tax > 0);
   if (nothingSettled) {
@@ -525,7 +548,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
         <span class="figs">${S.month}/${S.year}</span>
       </div>
       ${isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: your parents cover housing, food and school. The money below is your own. Pocket money from your parents, gifts and anything you earned.</div>` : ''}
-      ${incomeRows}
+      ${incomeRowsAll}
       ${incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${sum.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="figs text-good">+${formatMoney(incomeTotal, S.country)}</strong></div>` : (isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(S.country).currency}</span></div>` : '')}
       ${sum.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="figs">${formatMoney(sum.payrollDeductions, S.country)}</span></div>` : ''}
       ${sum.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">−${formatMoney(sum.businessTax, S.country)}</strong></div>` : ''}
@@ -537,7 +560,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
           if (Number.isFinite(recordedBiz)) return Math.round(recordedBiz);
           return Math.round(businessesLastMonthNet(S).totalCosts + businessesLastMonthNet(S).totalTax);
         })();
-        const biz = rebuiltBiz;
+        const biz = bizTruth ? bizTruth.biz : rebuiltBiz;
         const hh = Math.round((Number(sum.living) || 0) - biz);
         /* v670 - the statement called 260,976 "Living Basket, Tuition, Insurance & Vehicles" when his household's own living
            was 740: the rest was six businesses' running costs, retained profit and profit shares. They are named apart here
@@ -567,26 +590,35 @@ export function renderMonthlyCashflowSlipHtml(S) {
            company's own last month when the summary does not carry it, and
            printed company by company, so the number under "Your businesses"
            is the sum of the companies named above it. */
-        const companyLines = (() => {
-          const list = [];
-          for (const r of businessesLastMonthNet(S).perBusiness) {
-            if (!r || !r.hasPL) continue;
-            const amount = bookToHousehold(S, (Number(r.costs) || 0) + (Number(r.tax) || 0), r.book);
-            if (amount <= 0) continue;
-            list.push({ name: r.name || 'A business', amount });
-          }
-          return list;
-        })();
-        const companySum = companyLines.reduce((n, l) => n + l.amount, 0);
-        /* Anything in the business side that no company line names (retained
-           profit, family dividends, investor shares) prints as its own line,
-           never as a quiet difference inside the total. */
-        const bizOther = Math.round(biz - companySum);
-        const bizRows = biz > 0
-          ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">−${formatMoney(biz, S.country)}</strong></div>`
-            + companyLines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs &amp; tax</span><span class="figs">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
-            + (bizOther !== 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month'}</span><span class="figs">${bizOther > 0 ? '−' : '+'}${formatMoney(Math.abs(bizOther), S.country)}</span></div>` : '')
-          : '';
+        /* v225 - THE ROW IS THE SUM OF THE LINES UNDER IT, TO THE UNIT. Costs only: business tax already has its own row
+           above, and anything the business side carries that no company line names (retained profit, family dividends,
+           investor shares) prints as its own named cost line rather than hiding inside the total. */
+        const bizRows = bizTruth
+          ? ((bizTruth.costs > 0 || bizTruth.extra > 0)
+            ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">−${formatMoney(bizTruth.costs + bizTruth.extra, S.country)}</strong></div>`
+              + bizTruth.lines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs</span><span class="figs">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
+              + (bizTruth.extra > 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Retained profit, family dividends and investor shares</span><span class="figs">−${formatMoney(bizTruth.extra, S.country)}</span></div>` : '')
+            : '')
+          : (() => {
+            /* A statement stored before v225: printed exactly as it was. */
+            const companyLines = (() => {
+              const list = [];
+              for (const r of businessesLastMonthNet(S).perBusiness) {
+                if (!r || !r.hasPL) continue;
+                const amount = bookToHousehold(S, (Number(r.costs) || 0) + (Number(r.tax) || 0), r.book);
+                if (amount <= 0) continue;
+                list.push({ name: r.name || 'A business', amount });
+              }
+              return list;
+            })();
+            const companySum = companyLines.reduce((n, l) => n + l.amount, 0);
+            const bizOther = Math.round(biz - companySum);
+            return biz > 0
+              ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">−${formatMoney(biz, S.country)}</strong></div>`
+                + companyLines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs &amp; tax</span><span class="figs">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
+                + (bizOther !== 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month'}</span><span class="figs">${bizOther > 0 ? '−' : '+'}${formatMoney(Math.abs(bizOther), S.country)}</span></div>` : '')
+              : '';
+          })();
         return `<div class="doc-slip-row"><span>Your household: living basket, tuition, insurance &amp; vehicles</span><strong class="figs">${hh > 0 ? '−' : ''}${formatMoney(hh, S.country)}</strong></div>`
           + shapeRows
           + bizRows;
