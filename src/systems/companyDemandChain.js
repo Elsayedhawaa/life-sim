@@ -14,7 +14,7 @@ export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 1 in 100 distri
    door; this takes the bottom of that range, 15 in 100, before price and quality move it. The earlier 10 in 100 was
    abandoned because it left wages at 8 percent of takings, and that was true of the prices of the time, not of the
    conversion: with the menu priced in the played year's money the ratio is nothing like it was. */
-export const CONVERSION = { base: 0.15, pricePower: 2, max: 0.30, basis: 'ASSUMPTION: 15 in 100 of the people who pass a street-facing shop come in, the bottom of the 15-30% range for a cafe frontage, before price and quality move it. The ceiling is 30 in 100, the top of that range: a door that takes more than three in ten of the people walking past it is not a shop, it is a queue.' };
+export const CONVERSION = { base: 0.05, pricePower: 2, max: 0.15, basis: 'ASSUMPTION: five in 100 of the people who walk past a street-facing shop come in, and the best-run shop on the street takes fifteen in 100. A frontage that converts more than about one walker in seven is a queue on the pavement, not a shop, so the ceiling sits at fifteen. Before v611 this read 15 in 100 with a ceiling of 30 in 100, which credited a 45 square metre counter with a third of everyone who walked past it.' };
 export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
@@ -126,7 +126,7 @@ export function openingRampShare(S, biz) {
 export const CATCHMENT = {
   shareUseCentre: { value: 0.14, basis: 'ASSUMPTION: about one in seven residents of a district centre\'s catchment uses that centre for this kind of purchase.' },
   tripsPerPersonDay: { value: 0.55, basis: 'ASSUMPTION: a person makes about half a purchase of this kind a day across the whole centre, counting everyone who lives there.' },
-  unitsPerCentre: { value: 22, basis: 'ASSUMPTION: a district centre holds about twenty-two units of the same trade, so one shop\'s share of the centre is a twenty-second of it.' },
+  unitsPerCentre: { value: 118, basis: 'ASSUMPTION: a district centre holds about one hundred and eighteen units of the same trade, so one shop takes a hundred-and-eighteenth of what the centre sells. At twenty-two, a 45 square metre shop was credited with 2,236 visits a day and turned 1,100 of them away, on a pavement it could not have seen.' },
   mainStreetLift: { value: 1.35, basis: 'ASSUMPTION: a main-street pitch takes about a third more of its centre than a side street does.' }
 };
 export function catchmentVisitsDay(pop, { mainStreet = true } = {}) {
@@ -155,14 +155,20 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   /* v558 - WHAT THE MONEY DOES TO THE DOOR. A flyer, a better menu, a good rota and a busy street all put more people
      through the same door; they do not print takings. The demand multiplier moves the conversion, and it stops at the
      top of the range a shopfront really converts at, so no pile of promises can sell more people than walk past. */
-  const want = Math.max(0, CONVERSION.base * priceFit * qualityFit * stockFit * Math.max(0, Number(demandMult) || 1) * (1 + Math.max(0, Number(conversionShare) || 0)));
+  /* v611 - THE PAVEMENT IS THE PAVEMENT, AND THE SHARE IS THE SHOP'S. The people who walk past a frontage a day come
+     from the catchment alone: price, quality, stock, the month's swing and the month's decisions move the share of them
+     who come in, and that share has a ceiling. Before this every one of those fits multiplied the visits directly, so a
+     good shop with a flyer and a marketing month was credited with four times the pavement of a plain one, and the door
+     line on the card read 2,236 people a day through a 45 square metre counter. */
+  const want = Math.max(0, CONVERSION.base * priceFit * qualityFit * stockFit * (1 + Math.max(0, Number(conversionShare) || 0)));
   const convMax = CONVERSION.max;
   const conversion = Math.max(0, Math.min(convMax, want));
-  /* what the centre gives this shop a day, moved by price, quality, stock, the month's decisions and the opening ramp */
-  const catchBase = catchmentVisitsDay(who.pop) * (1 + (Number(footfallShare) || 0));
-  const visitsDay = Math.max(0, catchBase * priceFit * qualityFit * stockFit * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)) * (1 + Math.max(0, Number(conversionShare) || 0)));
-  /* the street it takes to serve them: the same visits divided by the share of passers-by who come in */
-  const footfallDay = visitsDay / Math.max(0.02, conversion);
+  /* what the centre gives this shop a day: the same catchment arithmetic, read as the people who walk past the frontage
+     rather than as the customers. A busier month and a month that spends money on getting people past are both a busier
+     pavement; the share who come in is the shop's own, and it has a ceiling. */
+  const catchBase = catchmentVisitsDay(who.pop) / CONVERSION.base;
+  const footfallDay = Math.max(0, catchBase * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
+  const visitsDay = footfallDay * conversion;
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   /* v560 - NOBODY SELLS WHAT NOBODY CAN HAND OVER. The month used to be the door's own arithmetic with the service cap
      carried alongside as a display: a shop with two on the payroll sold as if it had fourteen. The month is now the lesser
