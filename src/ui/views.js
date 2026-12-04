@@ -657,7 +657,8 @@ export function careerStatusWord(S) {
   if (liveBiz) return `Founder · ${liveBiz.name}`;
   if (S?.education?.university) return `Student · ${S.education.university.name}`;
   if (Number(S?.player?.age) < 18) return Number(S?.player?.age) < 6 ? 'Before school' : `${S.education.schoolName || 'School Student'}`;
-  return 'Seeking Next Step';
+  /* v223 S14 - one wording for an adult with no work: the Today card says "No work right now", so the chip says the same. */
+  return 'No work right now';
 }
 
 export function renderHudHtml(S, flashKeys) {

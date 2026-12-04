@@ -932,7 +932,8 @@ function chapterBeats(S, id) {
     if (employed) done(`Still working${S.career.job?.title ? ` as ${S.career.job.title}` : ''}`);
     else if (hasBusiness) done('Still running your business');
     if (homes > 0) done(`${homes} ${homes === 1 ? 'home' : 'homes'} owned`);
-    open('Decide what the next stretch of life is for');
+    /* v223 S14 - a man with no work already has "No work right now" on his card and chip; the beat adds a third phrasing, so it only prints with work to decide about. */
+    if (employed || hasBusiness) open('Decide what comes next');
     if (S.willPlan?.draftedYear) done('A will is written');
     else open('Write a will while there is time to do it well');
     return beats;
