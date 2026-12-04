@@ -3345,7 +3345,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         <h3>Local Job Market, ${esc(cObj.name)} (${filteredJobs.length}/${allJobs.length})</h3>
         <span class="muted">Job listings</span>
       </div>
-      ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)}, ${S.career.lastApplication.hired ? '✓ Hired. ' : ''}${esc(S.career.lastApplication.reason)}</p>` : ''}
+      ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)}, ${S.career.lastApplication.hired ? '✓ Hired.' : esc(S.career.lastApplication.reason)}</p>` : ''}
       <div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
         <button type="button" class="btn btn-sm ${onlyQual ? 'btn-navy' : ''}" data-action="toggle-job-qual">${onlyQual ? '✓ Qualified Only' : 'Show Qualified Only'}</button>

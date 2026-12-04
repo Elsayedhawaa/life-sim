@@ -816,6 +816,8 @@ function teamHtml(S, biz, pl) {
     ${limitNow ? row('Last month the limit was', limitNow.name, '', limitNow.of) : ''}
     ${perHeadItems > 0 ? row('Each person serves', `${num(perHeadItems)} items a month`, '', `about ${num(Math.round(perHeadItems / monthBasket))} visits`) : ''}` : '';
   const takesTier = !!(biz.catalog && Array.isArray(biz.catalog.items));
+  /* A WHY LINE THAT SAYS THE SAME THING ON EVERY ROW IS A SHOP FACT, NOT A POST FACT. It printed under every hire card. */
+  const seenWhy = new Set();
   const hireRows = roles.map(role => {
     const base = roleWageLocal(S, role, country, biz);
     const tierBtns = takesTier
@@ -836,7 +838,8 @@ function teamHtml(S, biz, pl) {
        the auto columns beside the Hire buttons: four rows of one word per line down the screen. It is a plain line under
        the row now, the way the district's unserved line sits under its own row, so the wage, the figure and the Hire
        buttons keep the width of the row above it. */
-    const why = hf && hf.why ? `<div class="bd-row-note">${esc(hf.why)}</div>` : '';
+    const whyText = hf && hf.why ? String(hf.why).trim() : '';
+    const why = whyText && !seenWhy.has(whyText) ? (seenWhy.add(whyText), `<div class="bd-row-note">${esc(whyText)}</div>`) : '';
     return `<div class="bd-hire${takesTier ? '' : ' is-plain'}"><span>${esc(role)}</span><span class="bd-hire-wage">${money(S, base, country)}</span>${figs}<span class="bd-hire-btns">${tierBtns}</span></div>${why}`;
   }).join('');
   /* THE MANAGER TILE IS THE MAN ON THE ROSTER. biz.manager.wage is a figure stored when he was hired and no month re-writes
