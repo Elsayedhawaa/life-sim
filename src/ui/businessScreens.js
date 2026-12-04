@@ -161,8 +161,14 @@ export function renderBusinessesScreen(S, listed, totals) {
   /* The portfolio is the household's money: every row's figure is converted from that business's own book at the year's
      rate before it is summed, and the rate is printed under the total so the conversion is not invisible. */
   const bookOf = b => b.figuresCurrency || b.country || S.country;
-  const inHome = (b, v) => { const book = bookOf(b); return book === S.country ? (Number(v) || 0) : convertCurrency(Number(v) || 0, book, S.country, S.year); };
-  const foreignRates = [...new Set(figures.map(f => bookOf(f.biz)).filter(b => b !== S.country))];
+  /* THE FIGURE PRINTS IN THE MONEY OF THE COUNTRY THE BUSINESS IS IN. A branch books its money in the group's currency, so
+     the Alexandria branch printed its month labelled with the book and the row read -438 GBP for an Egyptian shop. The row
+     now converts the book figure into the business's own country's money and labels it with that; the home figure under it
+     is the same money in his own currency. */
+  const ownOf = b => b.country || b.figuresCurrency || S.country;
+  const inOwn = (b, v) => { const book = bookOf(b), own = ownOf(b); return book === own ? (Number(v) || 0) : convertCurrency(Number(v) || 0, book, own, S.year); };
+  const inHome = (b, v) => { const own = ownOf(b); return own === S.country ? (Number(v) || 0) : convertCurrency(Number(v) || 0, own, S.country, S.year); };
+  const foreignRates = [...new Set(figures.map(f => ownOf(f.biz)).filter(b => b !== S.country))];
   const sum = settled.reduce((t, f) => ({
     rev: t.rev + inHome(f.biz, f.m.revenue),
     cost: t.cost + inHome(f.biz, f.m.costs),
@@ -184,7 +190,7 @@ export function renderBusinessesScreen(S, listed, totals) {
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
     return `<button class="bd-biz${biz.isBranch ? ' is-branch' : ''}" ${open}>
       <span class="bd-biz-name">${esc(biz.name)}<small>${esc(meta)}</small></span>
-      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? money(S, m.net, bookOf(biz)) : '—'}</strong>${hasPL && bookOf(biz) !== S.country ? `<small class="bd-biz-home">${money(S, inHome(biz, m.net))} at home</small>` : ''}${left ? `<small>${esc(left)}</small>` : ''}</span>
+      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? money(S, inOwn(biz, m.net), ownOf(biz)) : '—'}</strong>${hasPL && ownOf(biz) !== S.country ? `<small class="bd-biz-home">${money(S, inHome(biz, m.net))} at home</small>` : ''}${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
 
