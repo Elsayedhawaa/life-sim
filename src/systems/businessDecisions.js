@@ -1850,6 +1850,13 @@ export function foldDecisionEffectsIntoPL(S, pl, eff, taxOf = null) {
   return pl;
 }
 
+/* v223 T7 - A VERDICT KEEPS ITS WORDS BUT NOT ITS CLOCK. "6 fewer customers a day this month" was written in May 1997 and
+   still said "this month" in May 1998. Past its own month the stored text reads "that month" (render only, the stored
+   text is not rewritten). */
+function verdictText(S, v) {
+  const t = String((v && v.text) || '');
+  return v && (v.year !== S.year || v.month !== S.month) ? t.replace(/\bthis month\b/g, 'that month') : t;
+}
 export function renderDecisionsHtml(S, biz) {
   setBook(S, biz);
   if (!biz) return '';
@@ -1872,9 +1879,9 @@ export function renderDecisionsHtml(S, biz) {
     </div>`;
   }).join('');
   const verdicts = [];
-  if (biz.lastCriticVerdict) verdicts.push(`<div style="margin-top:6px;"><strong>Last critic's verdict (${biz.lastCriticVerdict.month}/${biz.lastCriticVerdict.year}):</strong> ${escHtml(biz.lastCriticVerdict.text)}</div>`);
-  if (biz.lastCompetitionResult) verdicts.push(`<div style="margin-top:6px;"><strong>Last competition (${biz.lastCompetitionResult.month}/${biz.lastCompetitionResult.year}):</strong> ${escHtml(biz.lastCompetitionResult.text)}</div>`);
-  if (biz.lastSupplierOutcome) verdicts.push(`<div style="margin-top:6px;"><strong>Last supplier batch (${biz.lastSupplierOutcome.month}/${biz.lastSupplierOutcome.year}):</strong> ${escHtml(biz.lastSupplierOutcome.text)}</div>`);
+  if (biz.lastCriticVerdict) verdicts.push(`<div style="margin-top:6px;"><strong>Last critic's verdict (${biz.lastCriticVerdict.month}/${biz.lastCriticVerdict.year}):</strong> ${escHtml(verdictText(S, biz.lastCriticVerdict))}</div>`);
+  if (biz.lastCompetitionResult) verdicts.push(`<div style="margin-top:6px;"><strong>Last competition (${biz.lastCompetitionResult.month}/${biz.lastCompetitionResult.year}):</strong> ${escHtml(verdictText(S, biz.lastCompetitionResult))}</div>`);
+  if (biz.lastSupplierOutcome) verdicts.push(`<div style="margin-top:6px;"><strong>Last supplier batch (${biz.lastSupplierOutcome.month}/${biz.lastSupplierOutcome.year}):</strong> ${escHtml(verdictText(S, biz.lastSupplierOutcome))}</div>`);
   {
     /* v2.20 I2 — the stage line is only for the two pre-revenue startup
        types (a trading business is simply launched, nothing to show);
