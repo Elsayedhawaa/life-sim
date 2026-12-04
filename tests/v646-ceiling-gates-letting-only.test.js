@@ -37,7 +37,8 @@ const tick = (S, p) => { S.month++; if (S.month > 12) { S.month = 1; S.year++; }
 }
 { // a tenancy let at a different rent than the formula prices says so, once
   const { S, p, L } = scene(); L.deposit.rentAtSigningLocal = Math.round(L.deposit.rentAtSigningLocal * 2.4); tick(S, p);
-  assert.ok(/was let .* at .* a month\. The rent this home prices at now is/.test(text(S)));
-  tick(S, p); assert.equal((text(S).match(/prices at now/g) || []).length, 1);
+  /* the notice quotes the stored rent being replaced (v650 changed the sentence on purpose; this used to pin the old wording) */
+  assert.ok(/The rent on .* changes from .* a month, what .* was being charged, to /.test(text(S)));
+  tick(S, p); assert.equal((text(S).match(/changes from/g) || []).length, 1);
 }
 console.log('v646 ok');
