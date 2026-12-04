@@ -165,7 +165,7 @@ function evaluateImmediateFactRipples(S, fact) {
   }
 
   if (fact.type === 'MIGRATED') {
-    const destName = getCountry(fact.to).name;
+    const destName = countryInSentence(fact.to);
     if (mother && mother.alive && mother.residenceCountry !== fact.to) {
       rememberDeed(S, mother, 'moved_away', `You moved abroad to ${destName}.`, { affection: 4, respect: 8 });
     }
@@ -618,8 +618,7 @@ function npcDivorce(S, person) {
     const half = Math.round(total / 2);
     person.career.savingsLocal = half;
     spouse.career.savingsLocal = total - half;
-    const cName = getCountry(person.residenceCountry || S.country).name;
-    const place = ['United Arab Emirates', 'United States', 'United Kingdom', 'Netherlands'].includes(cName) ? `the ${cName}` : cName;
+    const place = countryInSentence(person.residenceCountry || S.country);
     splitLine = `Under the civil law in ${place}, their savings were split evenly.`;
   }
   const kids = npcChildrenOf(S, person).filter(k => k.age < 18);
@@ -699,7 +698,7 @@ function npcMove(S, person) {
     const toCity = npcPick(S, cities);
     const reason = npcPick(S, ['to find a bigger place', 'to be closer to family', 'to shorten the commute', 'for a fresh start']);
     person.city = toCity;
-    recordJournal(S, `Your ${kin} ${person.firstName} moved to another city in ${getCountry(fromCountry).name}, ${reason}.`, 'relationship'); /* the journal keeps places at country level, so naming the two cities read "from Egypt to Egypt" */
+    recordJournal(S, `Your ${kin} ${person.firstName} moved to another city in ${countryInSentence(fromCountry)}, ${reason}.`, 'relationship'); /* the journal keeps places at country level, so naming the two cities read "from Egypt to Egypt" */
     return true;
   }
   return false;
@@ -1190,7 +1189,7 @@ export function maybePickDominoSoulScene(S) {
       if (askAmt > 0) {
         S.cooldowns[`ask_loan_${asker.id}`] = S.turn + (S.pacing === 'monthly' ? 48 : 4);
         const abroadContext = asker.residenceCountry !== S.country
-          ? `calling from ${getCountry(asker.residenceCountry).name}`
+          ? `calling from ${countryInSentence(asker.residenceCountry)}`
           : `over tea`;
         const purpose = asker.role === 'sibling'
           ? (asker.age < 29 ? 'covering marriage apartment deposits' : 'bridging a supplier gap in a small venture')
@@ -1271,9 +1270,9 @@ export function generateContextualLine(S, person) {
   if (person.residenceCountry !== S.country) {
     /* Name the place they actually live in now: a city only if it belongs to their residence country, never a stale one. */
     const home = getCountry(person.residenceCountry);
-    const here = home.cities.includes(person.city) ? `${person.city}, ${home.name}` : home.name;
+    const here = home.cities.includes(person.city) ? `${person.city}, ${home.name}` : countryInSentence(person.residenceCountry);
     if (person.role === 'mother' || person.role === 'father') {
-      return `"The house in ${here} feels quieter with you in ${getCountry(S.country).name}. Take care of your health."`;
+      return `"The house in ${here} feels quieter with you in ${countryInSentence(S.country)}. Take care of your health."`;
     }
     /* A line per person, built from that person's own record. The old
        fallback was one sentence printed identically on every friend living
@@ -1368,7 +1367,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
       rememberDeed(S, p, 'visited', `Had a long international call.`, { affection: 5, trust: 2, resentment: -2 });
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 2);
       const quote = generateContextualLine(S, p);
-      recordJournal(S, `You called ${p.fullName} in ${getCountry(p.residenceCountry).name}.${quote ? ' ' + quote : ''}`, 'relationship');
+      recordJournal(S, `You called ${p.fullName} in ${countryInSentence(p.residenceCountry)}.${quote ? ' ' + quote : ''}`, 'relationship');
       return { ok: true, msg: quote || `You called ${p.firstName}.` };
     }
   }
@@ -1524,6 +1523,14 @@ function oncePerTurn(S, key) {
 /* Travel cost of going to see someone in person. Same city is free; another
    city in the same country is a bus/train fare; abroad is a short flight
    (modelled fare — the game has no per-route airfare table to read). */
+/* v223 S5 - A COUNTRY IN A SENTENCE TAKES ITS ARTICLE. The journal printed "moved to another city in United Kingdom" and
+   "You moved abroad to United States". One function says which names carry "the"; every person line in this file reads it. */
+const COUNTRY_NAMES_WITH_THE = ['United Arab Emirates', 'United States', 'United Kingdom', 'Netherlands'];
+export function countryInSentence(countryId) {
+  const name = getCountry(countryId).name;
+  return COUNTRY_NAMES_WITH_THE.includes(name) ? `the ${name}` : name;
+}
+
 export function visitTripCostLocal(S, p) {
   const cObj = getCountry(S.country);
   if (!p || p.residenceCountry !== S.country) {
@@ -1563,7 +1570,7 @@ export function callPerson(S, personId) {
   }
   rememberDeed(S, p, 'called', `A long phone call, just to catch up.`, { affection: 4, trust: 2, resentment: -2 });
   const quote = generateContextualLine(S, p);
-  recordJournal(S, `You called ${p.fullName}${p.residenceCountry !== S.country ? ` in ${getCountry(p.residenceCountry).name}` : ''}.${quote ? ' ' + quote : ''}`, 'relationship');
+  recordJournal(S, `You called ${p.fullName}${p.residenceCountry !== S.country ? ` in ${countryInSentence(p.residenceCountry)}` : ''}.${quote ? ' ' + quote : ''}`, 'relationship');
   return { ok: true, msg: quote || `You called ${p.firstName}.` };
 }
 
