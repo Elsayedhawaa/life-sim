@@ -25,10 +25,11 @@ for (let y = 0; y < 5 && !S.gameOver; y++) {
 }
 assert.ok(rose >= 1 && fell >= 1, 'both a rising and a falling year were checked');
 assert.ok(checked >= 3, 'years checked: ' + checked);
+const nowLine = (ey) => { const t = v.renderYearReviewHtml(S, ey).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); const m = /Net worth now (.+?) (?:Continue|$)/.exec(t); return { now: m ? m[1].trim() : null, delta: /Net worth (grew|fell)/.test(t) }; };
 /* A start snapshot a render wrote in the middle of a year, or in another currency, is not the header of that month: the card prints no figure rather than a contradicting one. */
 { const ey = S.year - 1, snap = S.financeHistory.find(h => h.year === ey); assert.ok(snap && cardLine(ey) !== null, 'a turn snapshot gives a figure');
   const keep = { ...snap };
-  snap.month = (S.month % 12) + 1; snap.netWorth -= 1538188; assert.equal(cardLine(ey), null, 'a mid-year snapshot prints nothing');
-  Object.assign(snap, keep, { currency: 'USD' }); assert.equal(cardLine(ey), null, 'another currency prints nothing');
+  snap.month = (S.month % 12) + 1; snap.netWorth -= 1538188; assert.equal(cardLine(ey), null, 'a mid-year snapshot prints no change'); { const n = nowLine(ey); assert.equal(n.delta, false); assert.ok(n.now && n.now.startsWith(formatMoney(live(), 'egy', true)), 'it prints the header\'s own figure, no change: ' + n.now + ' vs ' + live()); }
+  Object.assign(snap, keep, { currency: 'USD' }); assert.equal(cardLine(ey), null, 'another currency prints no change');
   Object.assign(snap, keep); assert.notEqual(cardLine(ey), null); }
 console.log('PASS v222-year-card-equals-header', { checked, rose, fell });

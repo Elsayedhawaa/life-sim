@@ -20,6 +20,7 @@ assert.ok(!html.includes(`data-action="buy-land" data-id="${plot.id}"`), 'no Buy
 assert.ok(html.includes('data-action="buy-land"'), 'other plots are still for sale');
 const holds = [...text.matchAll(/you hold ([\d,]+) EGP/gi)].map(m => Number(m[1].replace(/,/g, '')));
 assert.ok(holds.length >= 1 && holds.every(n => n === Math.round(cash)), `every You hold is the header cash ${Math.round(cash)}: ${holds}`);
+{ const c = renderRealEstateTabHtml(S, { reSub: 'compounds' }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); const h = [...c.matchAll(/you hold ([\d,]+) EGP/gi)].map(m => Number(m[1].replace(/,/g, ''))); assert.ok(h.length >= 1 && h.every(n => n === Math.round(cash)), 'Compounds: You hold is the header cash: ' + h + ' vs ' + Math.round(cash)); }
 assert.equal(purchaseLandPlot(S, plot.id).ok, false, 'the engine also refuses a second deed for the same plot');
 assert.equal(S.money.cash, cash, 'and charges nothing');
 console.log('Passed v222 owned plot not for sale checks.');

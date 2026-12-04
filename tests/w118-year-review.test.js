@@ -38,6 +38,6 @@ ensureExtendedState(S2);
 S2.journal = [];
 const quiet = renderYearReviewHtml(S2, S2.year - 1);
 assert.ok(quiet.includes('A quiet year'), 'honest empty year');
-assert.ok(!quiet.includes('Net worth'), 'no money line without snapshots');
+assert.ok(quiet.includes('Net worth now') && !/Net worth (grew|fell)/.test(quiet), 'no snapshots: the card prints Net worth now with one figure and no grew or fell');
 
 console.log('Passed W118 year-in-review checks.');

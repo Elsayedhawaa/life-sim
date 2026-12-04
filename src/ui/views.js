@@ -4675,7 +4675,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px">
         <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ Deposit within funding range' : 'Filter by deposit funding'}</button>
-        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(liquidFundsLocal(S), S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${affordableDevs.length} of ${filteredDevs.length} deposits within funding range. This does not check monthly affordability.</span>
+        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${affordableDevs.length} of ${filteredDevs.length} deposits within funding range. This does not check monthly affordability.</span>
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted" style="font-size:0.85rem">${esc(cheapestNote)}</p>` : ''}
@@ -7661,7 +7661,7 @@ export function renderYearReviewHtml(S, endedYear, reviewPos = 1, reviewTotal = 
         ${highlights.length
           ? `<div class="year-review-highlights">${highlights.map(t => `<div class="year-review-line">${esc(t)}</div>`).join('')}</div>`
           : `<p class="muted" style="margin:0 0 14px">A quiet year, the record holds nothing remarkable, and that is the honest record.</p>`}
-        ${delta ? `<div class="year-review-money ${delta >= 0 ? 'text-good' : 'text-bad'}">Net worth ${delta >= 0 ? 'grew' : 'fell'} ${esc(formatMoney(Math.abs(delta), S.country, true))} over the year</div>` : ''}
+        ${delta ? `<div class="year-review-money ${delta >= 0 ? 'text-good' : 'text-bad'}">Net worth ${delta >= 0 ? 'grew' : 'fell'} ${esc(formatMoney(Math.abs(delta), S.country, true))} over the year</div>` : (endNow !== null && Number.isFinite(endNow) ? `<div class="year-review-money">Net worth now ${esc(formatMoney(Math.round(endNow), S.country, true))}</div>` : '')}
         <button type="button" class="btn btn-primary chapter-one-begin" data-action="close-year-review">Continue into ${ey + 1}</button>
         ${/* v357 reviewer fix: a Skip-ahead run can leave a queue of ended years, and
              stepping through them one card at a time is a chore on a phone. This

@@ -1102,6 +1102,61 @@ export const UNEMPLOYMENT_BENEFIT = {
   tur: { shareOfNet: 0.40, cap2026: 20000, months: 8, note: 'ISKUR: 40% of average gross, capped near 80% of the gross minimum wage; paid here: 8 months' }
 };
 
+/* ---- Egypt wage tax, 2005 to 2019: Law 91/2005 art. 8 and art. 13 item 1 (v652 onward) ---------------------------------
+   Before this, 2005 to 2020 went through the generic path, which charges modern bands scaled back by a wage index on the
+   whole gross. Law 91/2005 taxes the ANNUAL NET income: pay less social insurance (art. 13 item 2, exempt), less the personal
+   exemption (art. 13 item 1), rounded down to LE 10, then the art. 8 bands. Sources, one line per period, and the periods that
+   still need a second source: docs/egypt-tax-schedule-sources.md.
+   WHICH TABLE A YEAR USES is a modelling choice, not law: the game works in whole years, so a year takes the table in force on
+   1 July of that year. A law that took force before 1 July applies to the whole year; one that took force after waits for next year.
+   NOT MODELLED, named: the 15%-or-LE-3,000 (from 2014 15%-or-LE-10,000) cap on life and private insurance (art. 13 items 3-4);
+   the insurable-wage cap and the real employee share of social insurance. The game charges a flat 11% of gross; before Law
+   148/2019 took force on 1 Jan 2020 the employee paid 14% of the basic wage and 11% of the variable wage inside a cap, so take-home
+   in these years is overstated by up to 3 points of gross for a wage that is all basic, and more for high earners (no cap). Law 148/2019
+   is the point from which a flat 11% is right. Queued as its own patch: the NOSI caps by year and the basic and variable split. */
+const EGY_LAW91_TABLES = {
+  t2005: { exemption: 4000, bands: [[5000, 0], [20000, 0.10], [40000, 0.15], [Infinity, 0.20]] },
+  /* v653: Law 11/2013 (in force 19 May 2013; Law 53/2014 lists the same table) and Law 96/2015 (in force 21 Aug 2015). The personal exemption
+     is LE 7,000 from 19 May 2013. Single derived source for the bands (fahmqanon art. 8); the doc lists what is cross-checked. */
+  t2013: { exemption: 7000, bands: [[5000, 0], [30000, 0.10], [45000, 0.15], [250000, 0.20], [Infinity, 0.25]] },
+  t2015: { exemption: 7000, bands: [[6500, 0], [30000, 0.10], [45000, 0.15], [200000, 0.20], [Infinity, 0.225]] }
+};
+const EGY_LAW91_YEARS = [[2005, 2012, 't2005'], [2013, 2015, 't2013'], [2016, 2016, 't2015']];
+export function egyptLaw91TableFor(year) {
+  const hit = EGY_LAW91_YEARS.find(([a, b]) => year >= a && year <= b);
+  return hit ? EGY_LAW91_TABLES[hit[2]] : null;
+}
+export function egyptWageSchedule91Applies(year) { return !!egyptLaw91TableFor(year); }
+/* The annual art. 8 arithmetic on a net income that is already after the exemption and rounded. Exported so a test can pin it. */
+export function egyptLaw91TaxOnNet(annualNet, table) {
+  let prev = 0, tax = 0; const bands = [];
+  table.bands.forEach(([top, rate], i) => {
+    if (annualNet > prev) {
+      const inBand = Math.min(annualNet, top) - prev;
+      const discount = table.discounts && table.discounts[i] ? table.discounts[i] : 0;
+      const t = inBand * rate * (1 - discount);
+      tax += t;
+      bands.push({ rate: Math.round(rate * (1 - discount) * 1e6) / 1e6, inBand, tax: t });
+    }
+    prev = top;
+  });
+  return { tax, bands };
+}
+export function computeEgyptWageTax91(gross, year, isCitizenOrPR) {
+  const table = egyptLaw91TableFor(year);
+  const socialPct = isCitizenOrPR ? 0.11 : 0;
+  const monthlySocial = Math.round(gross * socialPct * 100) / 100;
+  const afterInsurance = Math.max(0, gross * 12 - monthlySocial * 12);
+  const annualNet = Math.floor(Math.max(0, afterInsurance - table.exemption) / 10) * 10;
+  const a = egyptLaw91TaxOnNet(annualNet, table);
+  const taxBands = a.bands.map(b => ({ rate: b.rate, taxableMonthly: Math.round(b.inBand / 12 * 100) / 100, taxMonthly: Math.round(b.tax / 12 * 100) / 100 }));
+  const monthlyTax = Math.round(a.tax / 12 * 100) / 100;
+  const net = Math.max(0, Math.round((gross - monthlyTax - monthlySocial) * 100) / 100);
+  const taxBase = Math.round(annualNet / 12 * 100) / 100;
+  const exemptMonthly = Math.round((afterInsurance / 12 - annualNet / 12) * 100) / 100;
+  return { gross: Math.round(gross * 100) / 100, incomeTax: monthlyTax, socialSecurity: monthlySocial, net, effectiveRate: Number(((monthlyTax + monthlySocial) / gross).toFixed(4)), taxBands, socialPct, taxFree: false, taxBase, exemptMonthly };
+}
+
 export function unemploymentBenefitFor(countryId) {
   return UNEMPLOYMENT_BENEFIT[countryId] || null;
 }
@@ -1231,6 +1286,7 @@ export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_Y
   /* v651: the 1994-2004 schedule is a WAGE schedule (family relief, duty on pay). Business profit tax is deliberately outside it:
      computeBusinessTax (businessEngine.js) passes { profitTax: true } and keeps the path it had before v650. */
   if (countryId === 'egy' && egyptWageSchedule1994Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax1994(gross, year, isCitizenOrPR, household || {});
+  if (countryId === 'egy' && egyptWageSchedule91Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax91(gross, year, isCitizenOrPR);
 
   const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
   const annualGross = gross * 12;

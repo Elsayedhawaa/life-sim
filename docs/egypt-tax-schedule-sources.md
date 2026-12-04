@@ -3,6 +3,29 @@
 Compiled 4 Dec 2026 for the World Life engine change. Every figure below is from the source named at the row.
 Annual thresholds, EGP, on "net profit" (صافي الربح). Brackets read "0% up to X; R% up to Y; ...".
 
+## Periods that still need a second source (one glance; kept current by each patch)
+- 7 Dec 2012 to 19 May 2013 (Law 101/2012): second source exists (aliateck row), but no game year takes it (see the 1 July rule below). Held in the doc only.
+- Law 51/2011 (aliateck row, 30 Jun 2011): reads a 25% top rate above LE 10,000,000 a year. Not on the fahmqanon page. Single source, not modelled (it is above any game wage).
+- 19 May 2013 to 21 Aug 2015 (Laws 11/2013 and 53/2014): bands 0 to 5,000 free, 10% to 30,000, 15% to 45,000, 20% to 250,000, 25% above. SINGLE DERIVED SOURCE (fahmqanon) for the 20% to 250,000 and 25% above rows. aliateck confirms the first four rows but its 2013 row is garbled at the top and its 2014 row (Law 44/2014) reads 25% to 1,000,000 and 30% above, which conflicts: the 30% looks like the temporary levy on income above LE 1,000,000 and is not modelled. NEEDS A SECOND SOURCE for the top two rows.
+- 21 Aug 2015 to 22 Jun 2017 (Law 96/2015): 0 to 6,500 free, 10% to 30,000, 15% to 45,000, 20% to 200,000, 22.5% above. aliateck confirms 6,500 and 20% to 200,000; the 22.5% above 200,000 is SINGLE DERIVED SOURCE (fahmqanon).
+- Personal exemption LE 7,000 from 19 May 2013 to 2020 (art. 13 item 1, fahmqanon versions); Andersen and the 2018 Al Mal press piece both say 7,000 before the July 2020 rise to 9,000.
+
+## Egypt 2005 to 2012: how a year takes a table (v652)
+Source for every Law 91/2005 art. 8 and art. 13 row: https://fahmqanon.com/laws/91-2005/8 and /13, a DERIVED text site (it says "not reviewed by a lawyer"; it keeps dated versions and links the official gazette or ETA). Second sources are named per row.
+- 10 Jun 2005 to 7 Dec 2012 (Law 91/2005 as issued): personal exemption LE 4,000 a year (art. 13 item 1); bands on annual net income: 0 to 5,000 free; 10% to 20,000; 15% to 40,000; 20% above. Rounded down to LE 10. Second sources: aliateck 2005 row (Source A above); the English consolidated text at https://right-acc.com/references/Income_Tax_Law_No._91_of_2005.pdf reads 10 / 15 / 20 at 5,000 / 20,000 / 40,000; ETA memo dawry-1-2005 (primary) reads the LE 4,000 exemption and "exemption up to LE 9,000 a year".
+- 7 Dec 2012 to 19 May 2013 (Law 101/2012): 0 to 5,000 free; 10% to 30,000; 15% to 45,000; 20% to 1,000,000; 25% above. Second source: aliateck 2012-12-06 row. NOT USED by any year: a year takes the table in force on 1 July, and this one held no 1 July.
+- THE 1 JULY RULE is a modelling choice, not law. The game works in whole years; a law that took force before 1 July applies to the year it arrived in (Law 91/2005 took force 10 June 2005, so 2005 is on it); one that took force after waits for the next year.
+- Law 187/1993 stays on 1994 to 2004 (v650). 2005 itself ran its first five months on 187/1993; the year-level choice puts all of 2005 on Law 91/2005.
+- Social insurance is the game's flat 11% of gross (see the gap below). The family relief of 187/1993 does not exist in Law 91/2005 (the personal exemption replaces it), so household is not read for these years.
+- NOT MODELLED, 2005 to 2020: the cap on life and private insurance premiums (art. 13 items 3 and 4): 15% of net income or LE 3,000, whichever is greater, to 2013; 15% or LE 10,000, whichever is lower, from 2014 (fahmqanon art. 13 versions). Same line as the 1994 to 2004 gap.
+- Business profit tax stays outside every wage schedule here (v651): computeBusinessTax owns it and passes { profitTax: true }.
+
+## GAP: social insurance is a flat 11% before 2020 (named in v652)
+Code: the game charges 11% of gross in every Egyptian year, uncapped. The real employee share before Law 148/2019 (in force 1 Jan 2020) was 14% of the BASIC wage and 11% of the VARIABLE wage, inside an insurable-wage cap (https://www.idos-research.de/uploads/media/2024.pdf; Law 148/2019: https://sharkawylaw.com/egypts-new-social-insurance-law/, OECD https://www.oecd.org/en/publications/oecd-economic-surveys-egypt-2024_af900de2-en/full-report/component-9.html). Direction and size: take-home in 1994 to 2019 is OVERSTATED, by up to 3 points of gross for a wage that is all basic, by less for a mixed wage, and by more for high earners because the cap is missing. The game's gross is not split into basic and variable. Law 148/2019 is the point from which a flat 11% is right. Queued as its own patch: NOSI insurable-wage caps by year, the basic and variable split, one before/after table. The 1994 to 2004 schedule (v650) carries the same gap.
+
+## GAP: Constitutional Court ruling, post-2020 only
+Supreme Constitutional Court case 190 of judicial year 27, session of 28 Aug 2021, on arts. 7, 8, 13, 25, 35, 36 of Law 91/2005 (listed on https://fahmqanon.com/laws/91-2005/8). The ruling was not read. It falls after 2020 and no patched year depends on it; what it changed for the post-2020 schedule is an open gap.
+
 ## Source A: aliateck.com bracket table, 1994-2024
 https://aliateck.com/taxeg/pdf/tax-brackets-from-1994-to-2024.pdf
 Secondary source (an Egyptian tax-software trainer's table). It carries the law number and issue date above each block.
@@ -112,3 +135,12 @@ Code: economy.js, `computeEgyptWageTax1994`, `egyptWageTaxAnnual1994`, `egyptFam
 
 ### Business profit tax is outside this schedule (v651)
 The 1994 to 2004 schedule is a wage schedule: family relief, the 10% plus LE 2,000 cost relief, duty on pay. Business profit tax is deliberately not on it. `computeBusinessTax` (src/systems/businessEngine.js) owns profit tax and calls `computeMonthlyNetPay(..., null, { profitTax: true })`, which keeps the path it had before v650. No household is passed. Profit tax in 1994 to 2004 is unchanged by v650 (tests/v651-business-tax-outside-wage-schedule.test.js).
+
+## As implemented (v652): Egypt 2005 to 2012 wage tax
+Code: economy.js `egyptLaw91TableFor`, `egyptLaw91TaxOnNet`, `computeEgyptWageTax91`. Test: tests/v652-egypt-wage-tax-2005-2012.test.js.
+- Order: gross, less 11% social insurance, less the LE 4,000 personal exemption, rounded down to LE 10, then 0 to 5,000 free / 10% to 20,000 / 15% to 40,000 / 20% above (annual). The payslip card names each band the engine charged.
+- Years 2005 to 2012 only. 2013 onward keeps the old path until the next patch.
+
+## As implemented (v653): Egypt 2013 to 2016
+- By the 1 July rule: 2013, 2014 and 2015 take the Law 11/2013 table (the 21 Aug 2015 law waits for 2016), 2016 takes the Law 96/2015 table. Exemption LE 7,000 for all four. Test: tests/v653-egypt-wage-tax-2013-2016.test.js.
+- 2017 onward keeps the old path until the discount patch.
