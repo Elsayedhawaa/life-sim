@@ -88,6 +88,11 @@ export function tenantPayText(S, prop, person, t) {
   return `${formatMoney(native, cid)} (${formatMoney(Math.round(convertCurrency(native, cid, S.country, S.year)), S.country)})`;
 }
 
+/* v223 T-void - THE EMPTY LINE NAMES THE PROPERTY IT IS ABOUT. It said "the empty flat" under a villa. */
+function emptyWord(prop) {
+  const w = { villa: 'villa', mansion: 'house', chalet: 'chalet', townhouse: 'house', twin_house: 'house', family_duplex: 'house', bungalow: 'house', duplex: 'duplex', studio: 'flat', apartment: 'flat', penthouse: 'flat' }[String(prop && prop.shape || '')];
+  return w || 'property';
+}
 function renderTenantCardHtml(S, prop) {
   const sum = landlordSummary(S, prop);
   const t = sum.tenant;
@@ -113,7 +118,7 @@ function renderTenantCardHtml(S, prop) {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>No tenant right now.</strong>
-        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty flat still costs <strong class="figs">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.${afford.affordable
+        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty ${emptyWord(prop)} still costs <strong class="figs">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.${afford.affordable
           ? ' A new tenant is found automatically most months.'
           : ` No tenant in ${esc(afford.countryName)} can pay this rent: it is priced above the local market, where the best pay on the board is ${esc(formatMoney(afford.topPayLocal, S.country))}/mo.`}</span>
       </div>`;
