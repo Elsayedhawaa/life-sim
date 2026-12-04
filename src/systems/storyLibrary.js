@@ -1,3 +1,4 @@
+import { closeBondCount } from './closeBond.js';
 import { getMergedCareerTracks } from './careerEducationEngine.js';
 import { queueReflectionScene } from './lifeReflection.js';
 import{buildWaterDamageScene}from'./homeWaterDamage.js';
@@ -863,7 +864,7 @@ function chapterBeats(S, id) {
   const kids = (S.relations?.childIds || []).length;
   const livingKids = (S.relations?.childIds || []).map(k => S.people?.[k]).filter(c => c && c.alive).length;
   const homes = (S.housing?.properties || []).length;
-  const closeCircle = Object.values(S.people || {}).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
+  const closeCircle = closeBondCount(S);
   /* A GOAL'S DONE STATE IS COMPUTED, NOT REMEMBERED. These beats read `g.done`, a flag stamped once and never
      reconsidered, so a life that sold every home it owned still reads "5 of 5 life goals finished" on the chapter card.
      The rule lives in goalFacts and this asks it, the same answer the goals screen gives. */

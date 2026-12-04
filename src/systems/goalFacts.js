@@ -9,6 +9,7 @@
    cannot read as reached. A save-for goal is a milestone about money that was
    put by, so it keeps the record it made.
    ============================================================================ */
+import { closeBondCount } from './closeBond.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
 import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad, recordJournal } from '../core/schema.js';
@@ -32,7 +33,7 @@ export function goalProgressDetail(S, g) {
 function goalProgressRaw(S, g) {
   const cObj = getCountry(S.country);
   const netWorth = computeNetWorthLocal(S);
-  const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
+  const closeCircle = closeBondCount(S);
   /* The screen reads the save, not the tick: a goal whose stages are not done is not done,
      and the school goal keeps its earned line rather than a bare word. */
   if (goalIsComplete(S, g) && g.id !== 'g_grad') return { pct: 100, text: 'Done' };
@@ -84,7 +85,7 @@ function goalProgressRaw(S, g) {
 export function goalStageProgress(S, g) {
   const cObj = getCountry(S.country);
   const netWorth = computeNetWorthLocal(S);
-  const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
+  const closeCircle = closeBondCount(S);
   const annualBenchmark = eraSalary(cObj.annualSalaryTiers2026.mid, S.country, S.year);
   const furnished = (S.housing.properties || []).some(p => p.furnishedRooms && Object.keys(p.furnishedRooms).length > 0);
   /* v2.12 item 1 — save-goal stages read the same live liquid funds. */
@@ -160,7 +161,7 @@ export function refreshGoalsProgress(S) {
     if (g.id === 'g_home' && S.housing.properties.length > 0) {
       g.done = true;
     }
-    const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
+    const closeCircle = closeBondCount(S);
     if (g.id === 'g_family' && (S.relations.spouseIds.length > 0 || (closeCircle >= 3 && (S.player?.age ?? 0) >= 18))) { /* opening pass: a child's close circle is the household they were born into, not a goal they finished; it completed at age 1 in about four lives in nine */
       g.done = true;
     }

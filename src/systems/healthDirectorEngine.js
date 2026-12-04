@@ -6,6 +6,7 @@ import{estateChargePlan,remapInheritedCompany}from './companyEstate.js';
    medical history (D7), Continue-as-Child dynasty, and crisp human writing.
    ========================================================================== */
 
+import { closeBondCount } from './closeBond.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { estateSettlement } from './estateShares.js';
@@ -300,7 +301,7 @@ export function triggerPlayerDeath(S, causeText = 'peacefully of natural causes'
    summary path itself is unchanged. */
 export function computeLiveLegacyScore(S) {
   const completedGoals = S.goals.filter(g => g.done).length;
-  const closeBonds = Object.values(S.people).filter(p => p && p.id !== 'player' && p.rel?.affection >= 75).length;
+  const closeBonds = closeBondCount(S);
   return Math.min(
     100,
     Math.round(
@@ -319,7 +320,7 @@ export function computeLiveLegacyScore(S) {
    so the player can see what would move the score. */
 export function legacyScoreReasons(S) {
   const completedGoals = (S.goals || []).filter(g => g.done).length;
-  const closeBonds = Object.values(S.people || {}).filter(p => p && p.id !== 'player' && p.rel?.affection >= 75).length;
+  const closeBonds = closeBondCount(S);
   const agePts = Math.min(20, Math.floor((S.player?.age || 0) / 4));
   const degreePts = (S.education?.degrees || []).length ? 10 : 4;
   const charityPts = ((S.willPlan?.charityPct || 0) >= 10) ? 8 : 0;
