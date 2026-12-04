@@ -87,16 +87,16 @@ for (const year of [2024, 1998]) {
      line and her total. */
   const num = (re, group = 1) => Number((page.match(re) || [])[group]?.replace(/,/g, ''));
   const mahrPrinted = num(/Deferred mahr to Nour[^-]*-([\d,]+)/);
-  const wifeLine = num(/Nour [^,]+, wife \([\d.]+%\)<\/span><span class="mono">([\d,]+)/);
-  const totalPrinted = num(/total \(mahr and her share\)<\/strong><\/span><span class="mono"><strong>([\d,]+)/);
+  const wifeLine = num(/Nour [^,]+, wife \([\d.]+%\)<\/span><span class="figs">([\d,]+)/);
+  const totalPrinted = num(/total \(mahr and her share\)<\/strong><\/span><span class="figs"><strong>([\d,]+)/);
   assert.ok(mahrPrinted > 0 && wifeLine > 0 && totalPrinted > 0, `all three figures print (${mahrPrinted}, ${wifeLine}, ${totalPrinted})`);
   assert.equal(totalPrinted, mahrPrinted + wifeLine, 'her total is the mahr plus her share, on the page');
   assert.equal(totalPrinted, st.widowTotal, 'and it is the total the settlement holds');
   /* The column: every heir line, the charity and the mahr are the estate, so
      no line is printed uncounted and none is counted unprinted. */
-  const heirLines = [...page.matchAll(/<span>[^<]+, (?:wife|husband|father|mother|son|daughter) \([\d.]+%\)<\/span><span class="mono">([\d,]+)/g)]
+  const heirLines = [...page.matchAll(/<span>[^<]+, (?:wife|husband|father|mother|son|daughter) \([\d.]+%\)<\/span><span class="figs">([\d,]+)/g)]
     .map(m => Number(m[1].replace(/,/g, '')));
-  const charityPrinted = num(/Charitable bequest \(([\d.]+)% of what is left after the mahr, taken first\)<\/span><span class="mono">-([\d,]+)/, 2);
+  const charityPrinted = num(/Charitable bequest \(([\d.]+)% of what is left after the mahr, taken first\)<\/span><span class="figs">-([\d,]+)/, 2);
   /* The bequest names the base it used, and the base is the estate after the
      mahr, which is a debt paid before the bequest. */
   assert.equal(charityPrinted, Math.round((st.estate.total - mahrPrinted) * st.charityPct / 100), 'the bequest is struck on what is left after the mahr');
