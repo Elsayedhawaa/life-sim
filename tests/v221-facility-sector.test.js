@@ -14,6 +14,8 @@ assert.equal(SECTOR_STAFF.facility.primary,'cleaner');
 for(const c of['gbr','usa','deu','ind']){
 const s=createNewLifeState({country:c,seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e9;
 const b=createBusiness(s,'enterprise_facility','F',{mode:'full_time'}).biz;{const _r=companyAction(s,b,'niche',2);assert.ok(_r.ok,"companyAction(s,b,'niche',2) refused: "+_r.msg);}b.enterprise.progress=100;b.enterprise.stage='ready';
+/* The niche choice now leases a small shop for every country, so the home cap is tested on a company that trades from home (the state a move back home writes in businessEngine.js: premises kind 'home'). Signing a lease lifts the cap, asserted below. */
+assert.equal(b.premises.kind,'rented',c+' the niche leases a shop');b.premises={kind:'home',label:'Run from home',monthlyRentLocal:0,conditionPct:90};
 /* v557 - A COMPANY WITH NO PREMISES OPERATES FROM THE HOME, AND A HOME HOLDS TWO PEOPLE. The cap applies to companies
    too: two hires stand, the third is refused in plain words, and signing a lease lifts it. */
 assert.ok(hireBusinessEmployee(s,b,'cleaner').ok,c+' cleaner');
