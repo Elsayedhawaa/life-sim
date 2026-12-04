@@ -6,7 +6,7 @@
 // the reviewer supplied; "safe later year" = the real year was not verified, so a later year is
 // used and the firm shows up a little late rather than early. Unlisted names are not filtered.
 export const EMPLOYER_FOUNDED = [
-  // New Cairo British International (the list's spelling) needs no row: founded 1978 as Heliopolis British International School (ISI inspection report on NCBIS, Nov 2012; the school's 2025 BSO report), so it is offered in every era the lists reach.
+  // New Cairo British International: founded 1978 as Heliopolis British International School (ISI inspection report on NCBIS, Nov 2012; the school's 2025 BSO report). era-c1 0043 gives it its 1978 row, on the pool name, so the school is not offered before it existed.
   ['Deloitte Egypt', 1953], // real: "Deloitte in Egypt was established in 1953"; deloitte.com/middle-east/en/about/governance/network-brand-alliances/deloitte-egypt.html, read 4 Dec 2026
   ['Teleperformance Egypt', 2007], // real: "Since its establishment in 2007" in TP's own article on its Egyptian hub, 24 Apr 2024; tp.com/en-us/insights-list/insightful-articles/global/leveraging-advanced-ai-capabilities-meet-tp-s-multilingual-hub-in-egypt/, read 4 Dec 2026
   ['Google', 1998], // real: Google incorporated 1998
@@ -362,6 +362,14 @@ export const EMPLOYER_FOUNDED = [
   ['King Fahd Medical City', 2004], // era-c1 0042: "It started in 1425 H corresponding to 2004 G", kfmc.med.sa publications
   ['Policlinico Gemelli', 1964], // era-c1 0042: "Inaugurated on July 10, 1964", policlinicogemelli.it/en/information/history-future/
   ['Asklepios Klinik', 1985], // era-c1 0042: "1985: Company founded", asklepios.com/en/group/about-us/milestones
+  ['KFUPM', 1963], // era-c1 0043: "officially established by Royal Decree on 5 Jumada 1, 1383 (23 September, 1963)", pure.kfupm.edu.sa/en/
+  ['Boğaziçi University', 1971], // era-c1 0043: "Boğaziçi University was formally established on September 12, 1971", bogazici.edu.tr/en/pages/the-university/567 (Robert College on the same campus from 1863 is a different institution, not this university)
+  ['Unicamp', 1966], // era-c1 0043: "A Unicamp foi oficialmente fundada em 5 de outubro de 1966", unicamp.br/historia
+  ['IIT Delhi', 1961], // era-c1 0043: "Established as College of Engineering in 1961", IIT Delhi prospectus 2025-26, home.iitd.ac.in/uploads/prospectus/IITD Prospecus 2025-26.pdf (the IIT name follows in 1963; the institute itself starts in 1961)
+  ['Dubai College', 1978], // era-c1 0043: "In 1978, a small school with a big ambition opened its doors", dubaicollege.org/50th-anniversary
+  ['Berlin International School', 1998], // era-c1 0043: "Berlin International School (B.I.S.) was established in 1998", the school's own parent handbook, berlin-international-school.de
+  ['British International School Cairo', 1976], // era-c1 0043: "Founded in 1976, The British International School, Cairo is a not-for-profit school", bisc.edu.eg
+  ['New Cairo British International', 1978], // era-c1 0043: the pool name is New Cairo British International and employerDisplayName shows it as Heliopolis British International School before 1998, so the row sits on the pool name. "NCBIS was established in 1978", and "Originally founded in 1978 as the Heliopolis British International School", ncbis.co.uk/about-us/history-of-the-school/
   ['BCG', 1963], // era-c1 0041: "Bruce Henderson founded BCG in 1963", bcg.com/about/overview/our-history and the BCG Introduction PDF, media-publications.bcg.com/pdf/BCG_Introduction_EN.pdf
   ['Bain', 1973], // era-c1 0041: "Founded in 1973 by Bill Bain", bain.com/offices/boston/
   ['Wachtell', 1965], // era-c1 0041: "Wachtell Lipton was founded on a handshake in 1965", wlrk.com/Firm/
