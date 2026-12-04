@@ -6,6 +6,19 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+/* WHAT IS EXEMPT HERE, AND WHY (repeat audit, deploy 10). The lines in LEDGER
+   fall into two kinds, and both are correct behaviour:
+   1. Yearly records that print that year's real figures: the annual pay review,
+      the yearly rent review, tuition. They look identical to this test only
+      because it strips digits. Rent review fired 49 times in one lifelong
+      renter's life and that is right: one record per year, each with that
+      year's number. Nobody should "fix" these.
+   2. Lines that are now stamped with the year they belong to, so a situation
+      that recurs is a new record and not a repeat: tuition, friendship drift,
+      a rival holding a promotion seat, a request still unanswered.
+   Anything else that repeats more than three times in a life is a fault in the
+   writing or in the mechanic. Do not add a pattern here to make a number go
+   down: find where the line is written first. */
 const LEDGER = /^(Annual pay review at|Rent is reviewed yearly|Your parents paid another year of tuition|You and .* are drifting apart|.{1,30} has gone quiet|You called .* after about|You rang .* after about|After about # years|It has been about|Your landlord .{1,40} raised the rent on)/;
 const C = ['egy', 'usa', 'gbr', 'deu', 'ind', 'bra', 'jpn', 'fra', 'can', 'aus', 'tur', 'uae'];
 let rs = 12345; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };

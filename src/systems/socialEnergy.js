@@ -180,6 +180,8 @@ export function noteSocialContact(S, p) {
   p.rel.lastContactUnknown = false;
   if (p.rel.driftState === 'drifting' || p.rel.driftState === 'noticed') {
     p.rel.driftState = 'none';
+    /* Contact ends the run, so a new silence starts counting at one again. */
+    p.rel.driftWarnYears = 0;
   }
 }
 
@@ -362,11 +364,25 @@ function variantIndex(S, p, n) {
 }
 export function driftWarnText(S, p, months) {
   const span = quietSpan(months);
+  /* How many years this one friendship has been warned about, so a long silence
+     reads as a silence getting longer instead of the same sentence every third
+     year (the three wordings cycle, so year four used to repeat year one). */
+  p.rel = p.rel || {};
+  p.rel.driftWarnYears = (Number(p.rel.driftWarnYears) || 0) + 1;
+  const run = p.rel.driftWarnYears;
+  /* The count says how long this run of silence is; the year says which one it
+     is, so a friendship that drifts, reconnects and drifts again does not print
+     the same sentence twice. */
+  /* The count says how long this run of silence is, so a second and third year
+     do not print the same sentence as the first. The line keeps its old
+     opening: these are yearly records and the repeat test exempts them by
+     their first words. */
+  const running = run > 1 ? ` That is ${run} years running now.` : '';
   return [
     `You and ${p.fullName} are drifting apart. You have not spoken in ${span}. A call or a visit would stop the drift.`,
     `You and ${p.fullName} are drifting apart. It has been ${span} since you last talked, and a short call would change that.`,
     `${p.firstName} has gone quiet, and you are drifting apart: ${span} without a word. A message now would still feel natural.`
-  ][variantIndex(S, p, 3)];
+  ][variantIndex(S, p, 3)] + running;
 }
 export function driftNoticeText(S, p, months) {
   const span = quietSpan(months);

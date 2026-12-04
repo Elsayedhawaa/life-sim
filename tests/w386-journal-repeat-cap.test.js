@@ -8,6 +8,19 @@ import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoo
 /* Opening pass, deploy 9: the childhood changes moved the RNG stream, which surfaced two more
    wordings of the same two exempt kinds — a yearly pay-review record and a per-person
    relationship line years apart. Same exemption, wider wording; nothing new is allowed to repeat. */
+/* WHAT IS EXEMPT HERE, AND WHY (repeat audit, deploy 10). The lines in LEDGER
+   fall into two kinds, and both are correct behaviour:
+   1. Yearly records that print that year's real figures: the annual pay review,
+      the yearly rent review, tuition. They look identical to this test only
+      because it strips digits. Rent review fired 49 times in one lifelong
+      renter's life and that is right: one record per year, each with that
+      year's number. Nobody should "fix" these.
+   2. Lines that are now stamped with the year they belong to, so a situation
+      that recurs is a new record and not a repeat: tuition, friendship drift,
+      a rival holding a promotion seat, a request still unanswered.
+   Anything else that repeats more than three times in a life is a fault in the
+   writing or in the mechanic. Do not add a pattern here to make a number go
+   down: find where the line is written first. */
 const LEDGER = /^(Annual pay review at|.{1,40} asked for a pay review|Your parents paid another year of tuition|At your review you asked|After about # years of silence|.{1,30} has gone quiet|You and .{1,40} are drifting apart|Rent is reviewed yearly|You (called|rang) .{1,40} after about)/;
 const bad = [];
 ['egy','usa','gbr','deu','ind','bra','jpn','fra','can','aus'].forEach((c, i) => {

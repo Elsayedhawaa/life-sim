@@ -2512,6 +2512,8 @@ export function tickCareerMonthly(S) {
       }
     }
     if (wouldPromote && !rivalBlocks && !needsApplication) {
+      /* The seat is yours, so a later rival run starts counting again. */
+      S.career.rivalNoteRun = 0;
       const ratio = payRatio(S.country, job.track, track.payMult, track.rungs[job.level]?.mult || 1, nextRung.mult);
       const promotionFrom={title:job.title,monthlyGross:job.monthlyGross};
       job.level = nextRung.level;
@@ -2569,9 +2571,15 @@ export function tickCareerMonthly(S) {
         const rivalPerson = S.people[rivalRec.personId];
         /* v385 REPEAT CAP (design call, mine): the rival-promotion line is written at most once every 3 years. */
         if ((S.career.rivalNoteTurn ?? -99) + 36 <= S.turn) { S.career.rivalNoteTurn = S.turn;
+        /* How many times this seat has gone to a rival, so the third and fourth
+           time read as a run and not as the same sentence again. */
+        S.career.rivalNoteRun = (Number(S.career.rivalNoteRun) || 0) + 1;
+        /* The count sits in the first sentence, so a fourth blocked year is not
+           read as the first one all over again. */
+        const runBit = S.career.rivalNoteRun > 1 ? `, the ${S.career.rivalNoteRun}${S.career.rivalNoteRun === 2 ? 'nd' : S.career.rivalNoteRun === 3 ? 'rd' : 'th'} year running` : '';
         recordJournal(
           S,
-          `The ${nextRung.title} promotion went to ${rivalPerson ? rivalPerson.firstName : 'your rival'} this year. Their performance is higher than yours. Outperform them and the next seat is yours.`,
+          `The ${nextRung.title} promotion went to ${rivalPerson ? rivalPerson.firstName : 'your rival'} this year${runBit}. Their performance is higher than yours. Outperform them and the next seat is yours.`,
           'career'
         ); }
       }
