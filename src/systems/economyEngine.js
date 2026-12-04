@@ -1936,7 +1936,7 @@ export function settleHouseholdMonth(S) {
     }
   }
   /* P4 item 4 - the deposit lands in cash here, on its own line, and never as income. The buckets still sum to summary.net. */
-  if (summary.depositHeld) for (const d of (summary.depositLines || [])) walletMove(S, Math.round(Number(d.amount) || 0), `${d.label} (${S.month}/${S.year})`, 'monthly_settlement');
+  if (summary.depositHeld) for (const d of (summary.depositLines || [])) walletMove(S, Math.round(Number(d.amount) || 0), `${d.label} (${S.month}/${S.year})`, 'tenant_deposit'); /* P4 - its own category: a held deposit is the tenant's money, not housing spending */
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.service) walletMove(S, -summary.service, `Home service charges (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.autoIns) { const _t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]; walletMove(S, -summary.autoIns, S.autoInsFined ? `Car insurance + uninsured-driving fine (${S.month}/${S.year})` : `Car insurance, ${_t ? _t.label : 'No insurance'} on ${S.cars.length} car${S.cars.length > 1 ? 's' : ''} (${S.month}/${S.year})`, 'monthly_settlement'); S.autoInsFined = false; }

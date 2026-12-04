@@ -4919,6 +4919,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
    line that moved it. */
 function ledgerGroupOf(e) {
   const c = String(e.category || 'general');
+  if (c === 'tenant_deposit') return 'deposit'; /* P4 - a held tenant deposit is its own group, not spending on the home */
   if (c === 'career' || c === 'business' || c.startsWith('career_')) return 'work';
   if (c === 'housing' || c === 'family_home' || c === 'family_villa' || c === 'family_owned' || c === 'family_owned_upscale') return 'home';
   if (c === 'living' || c === 'lifestyle') return 'living';
@@ -4946,6 +4947,7 @@ const LEDGER_FILTERS = [
   { id: 'education', label: 'Education' },
   { id: 'investments', label: 'Gold & Investments' },
   { id: 'cars', label: 'Cars' },
+  { id: 'deposit', label: 'Tenant Deposits' },
   { id: 'other', label: 'Other' }
 ];
 
