@@ -31,6 +31,9 @@ import { sendToPrison } from './jail.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
+import { ONLINE_BIKE } from '../data/supermarketOnline.js';
+import { findVentureRow, ventureRepriced } from './businessEngine.js';
+import { usedListings } from './usedCars.js';
 import { eraLoanRates, monthlyMortgagePayment } from './worldEvents.js';
 import {
   PROPERTY_UNITS,
@@ -1935,6 +1938,68 @@ export function crimeSentenceFor(S, crimeId) {
 }
 
 export const CRIME_NOUN = { shoplift: 'shoplifting', pickpocket: 'pickpocketing', bike: 'bike theft', burgle: 'burglary', car: 'car theft', deal: 'dealing', fraud: 'fraud', hack: 'hacking', assault: 'assault', smuggle: 'smuggling', robbery: 'armed robbery' };
+
+/* ============================================================================
+   THE HAUL (deploy 19). A crime used to pay a share of the country's mid annual
+   salary, floored at five percent, so shoplifting, pickpocketing and bike theft all
+   paid the identical number and a shoplift was worth more than a month of rent.
+   A crime now pays what it takes off the victim, read from the table the game
+   already uses for that thing: a shop's day from the same venture revenue the shop
+   itself runs on, a car from the catalogue the player buys it at, a bike from the
+   motorbike price list the delivery work already carries. So a haul and the price of
+   what it took cannot drift apart. Multipliers that are a game design call and not a
+   price are marked DESIGN CALL. Nothing here touches the fine ladder.
+   ========================================================================== */
+const ventureMonthLocal = (S, typeId) => {
+  const row = findVentureRow(S, typeId);
+  if (!row) return 0;
+  const priced = ventureRepriced(S, {
+    id: row.id,
+    capitalUsd2026: row.capitalUsd2026 || 20000,
+    monthlyRevUsd2026: row.monthlyRevUsd2026 || 3000,
+    monthlyCostUsd2026: row.monthlyCostUsd2026 || 1500
+  });
+  return Number(priced && priced.revLocal) || 0;
+};
+
+/* A day's takings of a small shop, from the same retail_shop row the shop screen prices a shop from. */
+export function shopDayTakingsLocal(S) {
+  return Math.round(ventureMonthLocal(S, 'retail_shop') / 30);
+}
+
+/* The cheapest car on this month's used lot, the same number the used-car screen shows. A thief
+   does not steal a new car off a forecourt; he takes one that is already on the street. */
+function cheapestUsedCarLocal(S) {
+  const prices = usedListings(S).map(li => Number(li.priceLocal) || 0).filter(p => p > 0);
+  return prices.length ? Math.min(...prices) : 0;
+}
+
+/* A cheap motorbike: the delivery game's own price list (2026 Egyptian pounds), carried to this country and year. */
+function cheapBikeLocal(S) {
+  return Math.round(eraLocalCost(convertCurrency(ONLINE_BIKE.value, 'egy', S.country, 2026), S.country, S.year));
+}
+
+/* What one crime pays if nobody sees it. Zero is a real answer: assault takes nothing. */
+export function crimeHaulLocal(S, crimeId) {
+  const country = getCountry(S.country);
+  const entryDay = Math.round(eraSalary(country.annualSalaryTiers2026.entry, S.country, S.year) / 365);
+  const midMonth = Math.round(eraSalary(country.annualSalaryTiers2026.mid, S.country, S.year) / 12);
+  const shopDay = shopDayTakingsLocal(S);
+  switch (crimeId) {
+    case 'shoplift': return shopDay;                        /* a shop's day */
+    case 'pickpocket': return entryDay;                     /* a day of the victim's pay, the smallest crime in the set */
+    case 'bike': return Math.round(cheapBikeLocal(S) / 2);  /* DESIGN CALL: sold on at half, which is what the crime says it does */
+    case 'burgle': return midMonth;                         /* a household's valuables, a month of the victim's income */
+    case 'deal': return Math.round(ventureMonthLocal(S, 'fruit_stall') / 30 * 7); /* DESIGN CALL: a week of a stall's takings */
+    case 'car': return Math.round(cheapestUsedCarLocal(S) / 2); /* half its value, as the crime's own line says */
+    case 'fraud': return midMonth * 2;                      /* DESIGN CALL: the victim's savings, two months of pay */
+    case 'hack': return midMonth * 3;                       /* DESIGN CALL: a drained account, three months of pay */
+    case 'assault': return 0;                               /* taking nothing is the point of it */
+    case 'smuggle': return shopDay * 7;                     /* DESIGN CALL: a week of a shop's stock, through customs */
+    case 'robbery': return shopDay * 9 + entryDay;          /* DESIGN CALL: the till (a week), the counter (two days) and the pocket */
+    default: return 0;
+  }
+}
 export function commitRiskyCrime(S, crimeId) {
   const cr = V1_CRIMES.find(c => c.id === crimeId);
   if(!cr)return {ok:false,msg:'Unknown action. Nothing happened.'};
@@ -1993,10 +2058,9 @@ export function commitRiskyCrime(S, crimeId) {
     }, true);
     return { ok: false, msg: `Arrested and charged with ${CRIME_NOUN[cr.id] || 'a crime'}. Decide how to face it.` };
   } else {
-    /* `cr.payShare || 0.08` turned assault's zero share into an eight percent cut
-       of salary, so beating someone up paid. A crime with no share pays nothing. */
-    const share = Number(cr.payShare) || 0;
-    const haul = share > 0 ? Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year) * Math.max(0.05, share)) : 0;
+    /* The haul is what the crime takes off the victim, never a share of a salary. A crime that
+       takes nothing, like assault, pays nothing. */
+    const haul = crimeHaulLocal(S, cr.id);
     walletMove(S, haul, `Illicit proceeds (${cr.label})`, 'money');
     S.player.vitals.stress = clamp(S.player.vitals.stress + 9);
     recordJournal(S, `Slipped away undetected with ${formatMoney(haul, S.country)} from ${CRIME_NOUN[cr.id] || 'a crime'}.`, 'money');
