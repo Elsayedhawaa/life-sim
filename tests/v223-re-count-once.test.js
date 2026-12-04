@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-const raw = JSON.parse(fs.readFileSync('/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json', 'utf8'));
-const store = new Map(Object.entries(raw));
-globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
-const V = await import('../src/ui/views.js');
-const S = loadGameFromStorage();
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import * as V from '../src/ui/views.js';
+
+/* v223 - Real Estate said the property count more than once: the Deed Box line, the portfolio heading
+   and the landlord heading. One count: the portfolio's.
+   Fixture only - three owned properties, no external save file, so the suite runs on any checkout. */
+const S = createNewLifeState({ seed: 223, country: 'usa', birthYear: 1990, gender: 'm' });
+ensureExtendedState(S);
+S.year = 2035; S.player.age = 45;
+const prop = (id, name, city, shape) => ({ id, name, country: 'usa', city, shape, tier: 'mid', rooms: 3, areaM2: 140, boughtYear: 2030, valueLocal: 250000, monthsLeft: 0, furnishedRooms: {}, upgrades: [] });
+S.housing.properties = [prop('p1', 'Katy Family Home', 'Houston', 'house'), prop('p2', 'Lake Cabin', 'Denver', 'cabin'), prop('p3', 'Rental Duplex', 'Austin', 'house')];
+S.housing.mode = 'owned';
+S.housing.currentHomeId = 'p1';
 const T = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
-/* v223 - Real Estate said "3 properties" four times: Deed Box line, "3 properties owned", the portfolio heading, the landlord heading. One count: the portfolio's. */
 const t = T(V.renderRealEstateTabHtml(S, {}));
 assert.ok(!/properties held|properties owned/.test(t), 'no prose count');
 assert.ok(!/Being a Landlord \(\d+\)/.test(t), 'no count on the landlord heading');
