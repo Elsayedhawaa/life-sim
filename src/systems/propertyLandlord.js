@@ -576,7 +576,17 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
         person.career.monthlyIncomeLocal = incomeNative;
       }
       t.relationship = clamp(t.relationship + 8);
-      recordJournal(S, `${t.name} found a new job at ${newEmployer} and is paying the rent on ${prop.name} in full again.${givenTime ? ' Giving them time paid off.' : ''}`, 'money');
+      /* P4 item 3 - THE LINE CLAIMED THE RENT WAS BEING PAID AGAIN AND THE MONTHS AFTER IT CONTRADICTED IT. On his save it was written
+         in August 1996; she missed the rent three times over the following months with nothing said, while the card's late payments
+         climbed from 6 to 9. The line now states what the job does to the rent (their pay covers it, or it does not) and names the back
+         rent a new job does not clear. A miss is said on its own line, when it happens (landlordRentForMonth). */
+      const rentNowLocal = effectiveMonthlyRentLocal(S, prop);
+      const payLocal = Math.round(Number(t.monthlyIncomeLocal) || 0);
+      const owedNowLocal = Math.round(Number(t.arrearsLocal) || 0);
+      const backRent = owedNowLocal > 0 ? ` The ${formatMoney(owedNowLocal, S.country)} of back rent is still owed.` : '';
+      recordJournal(S, payLocal >= rentNowLocal
+        ? `${t.name} found a new job at ${newEmployer}. Their pay covers the ${formatMoney(rentNowLocal, S.country)} rent on ${prop.name} again from this month.${backRent}${givenTime ? ' Giving them time paid off.' : ''}`
+        : `${t.name} found a new job at ${newEmployer}, but ${formatMoney(payLocal, S.country)} a month does not cover the ${formatMoney(rentNowLocal, S.country)} rent on ${prop.name}, so expect the rent to fall short.${backRent}`, 'money');
     } else if (givenTime) {
       t.graceMonthsLeft -= 1;
       if (t.graceMonthsLeft === 0) {
@@ -748,6 +758,7 @@ export function landlordRentForMonth(S, prop) {
      noteArrearsCeiling keeps it to once per tenancy. */
   if ((Number(t.arrearsLocal) || 0) >= arrearsCeilingLocal(S, prop)) noteArrearsCeiling(S, prop, t);
   if (t.jobLost) {
+    t.paidOnTimeLastMonth = false; /* out of work is not a late payment on the card, but the rent is not coming in either */
     const paid = t.reliability >= 60 ? Math.round(rentLocal * 0.4) : 0;
     addArrears(S, prop, t, rentOwed - paid);
     t.relationship = clamp(t.relationship - 2 - arrearsPull(t, rentOwed));
@@ -772,11 +783,21 @@ export function landlordRentForMonth(S, prop) {
     if (stretch > 1 / 3) lateChance = Math.max(lateChance, Math.min(0.95, 0.1 + (stretch - 1 / 3) * 1.2));
     if (t.paymentPlan) lateChance *= 0.5; }
   if (rand(S) < lateChance) {
+    /* P4 item 3 - A MISS AFTER A CLEAN MONTH IS SAID. The old rule spoke on the first miss and every sixth, so a tenancy already six
+       misses in could miss three more with nothing in the diary, and a line saying the rent was being paid again stood alone. */
+    const resumed = t.lateMonths > 0 && t.paidOnTimeLastMonth === true;
     t.lateMonths += 1;
-    addArrears(S, prop, t, rentOwed);
+    const added = addArrears(S, prop, t, rentOwed);
+    t.paidOnTimeLastMonth = false;
     t.relationship = clamp(t.relationship - 4 - arrearsPull(t, rentOwed));
-    /* One line when the lateness starts and one when it hardens; the decision scene carries the rest. */
-    if (t.lateMonths === 1 || t.lateMonths % 6 === 0) recordJournal(S, `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`, 'money');
+    /* One line when the lateness starts, one when it comes back after a clean month, one when it hardens; the decision scene
+       carries the rest. At the cap the balance cannot grow, so the line says the rent did not come in instead of repeating a figure
+       that did not move. */
+    if (t.lateMonths === 1 || t.lateMonths % 6 === 0 || resumed) {
+      recordJournal(S, added > 0
+        ? `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`
+        : `${t.name} missed the ${formatMoney(rentOwed, S.country)} rent on ${prop.name}. The ${formatMoney(Math.round(Number(t.arrearsLocal) || 0), S.country)} they owe is already at the six-month cap, so it does not grow; the rent did not come in this month.`, 'money');
+    }
     offerArrearsDecision(S, prop, t, rentOwed);
     return result;
   }
@@ -792,6 +813,7 @@ export function landlordRentForMonth(S, prop) {
     recordJournal(S, `${t.name} paid the rent on ${prop.name} and caught up ${formatMoney(catchUp, S.country)} of the arrears.`, 'money');
   }
   { const pull = arrearsPull(t, rentLocal); t.relationship = clamp(t.relationship + (pull ? -pull : 1)); }
+  t.paidOnTimeLastMonth = true;
   result.amount = paid;
   result.label = `Rent from ${prop.name}, paid by ${t.name}`;
   return result;
