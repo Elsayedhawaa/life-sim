@@ -1755,7 +1755,11 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .trc-lines li > span:last-child { flex-shrink: 0; white-space: nowrap; }
 .doc-slip-row { gap: 10px; }
 .doc-slip-row > span:first-child { min-width: 0; }
-.doc-slip-row > .mono { flex-shrink: 0; white-space: nowrap; }
+/* THE MONEY CELL IS THE ELEMENT THE ROW ACTUALLY RENDERS. This rule named .mono, and the statement's amount cell
+   moved to .figs when the money cells went to the tabular face, so the rule sat there matching nothing and the figure
+   wrapped away from its currency under a long label at 390px. It now covers .figs and a bare strong as well, so the
+   next rename cannot silently unhook it. */
+.doc-slip-row > .mono, .doc-slip-row > .figs, .doc-slip-row > strong { flex: 0 0 auto; white-space: nowrap; }
 
 /* Decision-first layout: one immediate question, optional context. */
 .decision-focus { max-width: 850px; margin-inline: auto; }
