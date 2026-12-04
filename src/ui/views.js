@@ -6613,7 +6613,7 @@ export function renderMedicineCabinetHtml(S) {
     </div>`;
 }
 
-function renderMedicalAndSurgeriesSubtabHtml(S) {
+export function renderMedicalAndSurgeriesSubtabHtml(S) {
   const hospitals = getHospitalsFor(S.country, S.year);
   return `
     <div class="card card-elevated">
@@ -6660,7 +6660,7 @@ function renderMedicalAndSurgeriesSubtabHtml(S) {
           <div class="item-row" style="flex-wrap:wrap">
             <div class="item-row-main" style="min-width:180px;flex:1">
               <strong>${esc(sg.label)}</strong>
-              <span>Est. Fee: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong>${sg.looksBoost ? ` · +${sg.looksBoost} Looks` : ''} · ${sg.recoveryMonths||0} months recovery${sg.partial?" · Ongoing care, not a guaranteed cure":""}</span>
+              <span>Est. Fee: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong>${sg.looksBoost ? ` · +${sg.looksBoost} Looks` : ''} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}${sg.partial?" · Ongoing care, not a guaranteed cure":""}</span>
             </div>
             <button class="btn btn-sm" data-action="surgery-ivf" data-kind="surgery" data-id="${sg.id}" ${S.money.cash >= cost && eligibility.ok ? '' : 'disabled'}>Book</button>
             ${!eligibility.ok?lockReason(eligibility.reason):''}
