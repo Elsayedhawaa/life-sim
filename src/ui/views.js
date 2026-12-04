@@ -980,7 +980,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
 
       ${S.player.age >= 16 ? `
         <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-soft)">
-          <div class="muted" style="font-size:0.76rem;margin-bottom:5px"><strong>Weekly 112-Hour Waking Rhythm:</strong> Shapes burnout, career velocity, longevity &amp; family warmth each year</div>
+          <div class="muted" style="font-size:0.76rem;margin-bottom:5px"><strong>How you spend your week</strong></div>
           <div style="display:flex;flex-wrap:wrap;gap:5px">
             ${WEEKLY_FOCUS_MODES.map(fm => `
               <button type="button" class="btn btn-sm ${(S.timeBudget?.focus || 'balanced') === fm.id ? 'btn-navy' : ''}" data-action="set-time-focus" data-id="${fm.id}" title="${esc(fm.desc)}">
@@ -1735,7 +1735,7 @@ export function renderPortraitWallHtml(S, livingPeople) {
   return `
     <div class="card pw-wall">
       <div class="section-head">
-        <h3>${icon('people', 18)} The Portrait Wall</h3>
+        <h3>${icon('people', 18)} People in your life</h3>
         <span class="muted">${livingPeople.length} ${livingPeople.length === 1 ? 'person' : 'people'} in your life</span>
       </div>
       <div class="pw-grid">${frames}</div>
@@ -1797,7 +1797,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
   const ageP = S.player?.age ?? 0;
   /* Marriage and nurseries are not offered to a young child; they appear from 16, or earlier if a child already exists. */
   const peopleSubs = [
-    { id: 'circle', label: 'Circle & Soul' },
+    { id: 'circle', label: 'Family & friends' },
     ...(ageP >= 16 || S.relations.spouseIds.length ? [{ id: 'marriage', label: 'Relationships & Marriage' }] : []),
     ...(ageP >= 16 || S.relations.childIds.length ? [{ id: 'children', label: `Children & Nurseries (${S.relations.childIds.length})` }] : [])
   ];
@@ -2479,7 +2479,7 @@ export function renderCredentialsWallHtml(S) {
   return `
     <div class="card cw-wall">
       <div class="section-head">
-        <h3>${icon('graduation', 18)} The Credentials Wall</h3>
+        <h3>${icon('graduation', 18)} Qualifications</h3>
         <span class="muted">${n} earned</span>
       </div>
       <div class="cw-grid">${frames}${hs}</div>
@@ -2530,8 +2530,7 @@ export function renderSchoolFileHtml(S) {
         <table class="sch-rows"><tbody>
           ${rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
         </tbody></table>
-        <p class="sch-note">Figures come from this life's own record. Your record tracks a single academic skill, not per-subject grades.</p>
-      </div>
+              </div>
     </div>
   `;
 }
@@ -2761,7 +2760,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     </div>
 
     ${S.postgrad?.active?`<div class="card"><h3>Current postgraduate study</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">Tuition paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))}`:''}. No stipend.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research credential, +9 smarts and a 42% pay bonus':'master’s credential, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
-    ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money, your living parents' savings, or a tuition award. Simplified; not real admissions or scholarship rules.</p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
+    ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money, your living parents' savings, or a tuition award. </p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
     ${edu.university?`<div class="card"><h3>Current degree</h3><p>${esc(edu.university.majorLabel)} at ${esc(edu.university.name)}</p><p>Year ${edu.university.yearInProgram} of ${edu.university.totalYears} · ${edu.university.elapsedMonths??((edu.university.yearInProgram-1)*12)} / ${edu.university.totalYears*12} months</p><details><summary>Leave this degree</summary><p>All progress is lost. Paid tuition is not refunded. Applying again starts from year one.</p><button class="btn" data-action="education-withdraw-confirm">Confirm withdrawal</button></details></div>`:''}
     ${edu.university||edu.degrees.length>0?`<details class="card edu-section"><summary>Education history</summary><p>${esc(edu.schoolName||'Secondary school')} · Secondary complete${edu.highSchoolScore!=null?` · Score ${edu.highSchoolScore}/100`:``}</p>${edu.degrees.map(id=>`<p>${esc(degreeProgramFor(S.country,id)?.label||id)} · Completed</p>`).join('')}${(edu.history||[]).map(h=>`<p>${esc(h.majorLabel)} at ${esc(h.name)} · Left in ${h.year}</p>`).join('')}${(S.postgrad?.completed||[]).map(p=>`<p>${esc(p.label)} · ${p.year}</p>`).join('')}</details>`:hasResult ? `
     <div class="card">
@@ -5655,7 +5654,7 @@ export function renderGettingAroundHtml(S) {
   if (busMin != null && carMin != null && busMin > carMin) { const hrs = Math.round((busMin - carMin) * 2 * 21 / 60); gives.push(`Where you live, a car saves about ${busMin - carMin} minutes each way against the bus, around ${hrs} hours a month on a working month of 21 days.`); }
   if (where === 'village') gives.push('A village has little city work. A car, with a valid licence, opens desk jobs in cities: finance, accounting, law, consulting, media, software and other tech and online work. Without one they are out of reach.');
   const givesHtml = `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WHAT A CAR GIVES YOU</div>${gives.length ? gives.map(g => `<div style="font-size:0.82rem;${ink};padding-top:4px">${esc(g)}</div>`).join('') : `<div style="font-size:0.82rem;${sub};padding-top:4px">Where you live, a car does not save you time or open more jobs. What it gives you is the freedom to go where you like.</div>`}</div>`;
-  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden"><div style="font-weight:800;margin-bottom:2px;${ink}">Getting around</div><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(({ city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' })[S.housing?.settlement] || 'a suburb')}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${givesHtml}<div style="font-size:0.72rem;${sub};margin-top:8px">Travel times and the taxi price here are rough estimates, not a timetable or a fare.</div></div>`;
+  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden"><div style="font-weight:800;margin-bottom:2px;${ink}">Getting around</div><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(({ city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' })[S.housing?.settlement] || 'a suburb')}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${givesHtml}</div>`;
 }
 
 /* v399 CAR INSURANCE CARD. Every figure is the engine's own: the tier table
@@ -6133,9 +6132,6 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         </button>
       </div>
 
-      <p class="muted" style="margin:2px 0 8px">${S.country === 'egy'
-        ? 'These are the models Egyptian distributors list, checked against their lineups on 2 December 2026. A model with no Egyptian lineup is not offered here; where a lineup could not be found the model is kept and not claimed.'
-        : 'Availability in this country has not been checked against distributor lineups. Only the Egyptian showroom has been.'}</p>
       ${renderLicenceCardHtml(S)}
       ${renderGettingAroundHtml(S)}
       ${renderCarInsuranceHtml(S)}
