@@ -1032,6 +1032,12 @@ function moveTextHeld(biz, unit, rent, book, fromIdx) {
   return `${biz.name} moves into a ${now} in ${monthLabelOf(fromIdx)}. Rent is ${formatMoney(Number(rent) || 0, book)} a month, charged from that month.`;
 }
 
+/* THE TITLE IS THE SAME MOMENT AS THE BODY. A held move has not happened yet: its body says "moves into a small shop in
+   July", so a title that says "moved" reads as a lie on the first card a new business ever shows (play-test). */
+function moveTitle(biz, heldFrom) {
+  return heldFrom ? `${biz.name} moves in ${monthLabelOf(heldFrom)}` : `${biz.name} moved`;
+}
+
 export function tradeOutOfStore(S, biz) {
   if (!S || !biz || biz.dead) return null;
   if (biz.pendingPremises) return null;
@@ -1057,7 +1063,7 @@ export function tradeOutOfStore(S, biz) {
   queueScene(S, {
     key: `biz_store_moved_${biz.id}`,
     category: 'business',
-    title: `${biz.name} moved`,
+    title: moveTitle(biz, heldFrom),
     text: storeText,
     choices: [{ label: 'Right', dismiss: true }]
   });
@@ -1093,7 +1099,7 @@ export function moveOutOfRetiredFamily(S, biz) {
   queueScene(S, {
     key: `biz_family_moved_${biz.id}`,
     category: 'business',
-    title: `${biz.name} moved`,
+    title: moveTitle(biz, heldFrom),
     text,
     choices: [{ label: 'Right', dismiss: true }]
   });
@@ -1131,7 +1137,7 @@ export function houseFromHome(S, biz) {
   queueScene(S, {
     key: `biz_moved_${biz.id}`,
     category: 'business',
-    title: `${biz.name} moved`,
+    title: moveTitle(biz, heldFrom),
     text,
     choices: [{ label: 'Right', dismiss: true }]
   });
@@ -1147,12 +1153,24 @@ export function restoreBusinessMoveScene(S, saved) {
   const p = biz?.premises;
   if (!p) return null;
   const book = biz.figuresCurrency || biz.country || S.country;
+  /* A HELD MOVE REBUILDS AS A FUTURE MOVE, NOT AS THE PREMISES RECORD: the business still trades from where the month
+     traded, so reading the record back produced "Hawaa Specialty moved / trades from a run from home. Rent is 0 EGP" -
+     title, body and journal each telling a different moment on the first card of the game (play-test). */
+  if (biz.pendingPremises) {
+    const held = biz.pendingPremises;
+    const fromIdx = Number(held.fromIdx) || 0;
+    const text = moveTextHeld(biz, held, Number(held.monthlyRentLocal) || 0, book, fromIdx);
+    return { ...saved, title: moveTitle(biz, fromIdx), text, choices: saved.choices?.length ? saved.choices : [{ label: 'Right', dismiss: true }] };
+  }
   const rent = Number(p.monthlyRentLocal) || 0;
   const unit = { label: p.label, district: p.district };
+  const atHome = String(p.kind || '') === 'home';
   const text = p.movedFrom
     ? moveText(biz, /home/.test(String(p.movedFrom.label || '')) ? 'home' : p.movedFrom.family === 'storage' ? 'a storage unit' : p.movedFrom.family === 'roasting' ? 'a roasting unit' : 'a unit', p.movedFrom.rent, unit, rent, book)
-    : `${biz.name} trades from a ${String(p.label || 'unit').toLowerCase()}${p.district ? ` in ${p.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`;
-  return { ...saved, title: `${biz.name} moved`, text, choices: saved.choices?.length ? saved.choices : [{ label: 'Right', dismiss: true }] };
+    : atHome
+      ? `${biz.name} trades from home and pays no rent.`
+      : `${biz.name} trades from a ${String(p.label || 'unit').toLowerCase()}${p.district ? ` in ${p.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`;
+  return { ...saved, title: p.movedFrom ? `${biz.name} moved` : atHome ? `${biz.name} trades from home` : `${biz.name} moved`, text, choices: saved.choices?.length ? saved.choices : [{ label: 'Right', dismiss: true }] };
 }
 
 export function syncBusinessMirror(S) {
