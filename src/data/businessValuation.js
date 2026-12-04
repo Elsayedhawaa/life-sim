@@ -9,19 +9,27 @@ export function serverAssetValue(biz){const s=biz?.tech?.servers;if(!s)return 0;
    still valued on 2026 money in 2035 and sold for it. Once a year the figure is moved to the year being played, at the
    same wage index the game uses for every other stored price, so the card, the exit valuation and the salvage all read
    one year. A business with no recorded year starts its clock at the year it is first seen: its figure does not move. */
+/* v613 - THE RESTATEMENT IS SAID OUT LOUD. This moves the shop's capital once a year and, until now, nothing on any screen
+   said so: money appeared in the shop's cash in one month with no row to name it. It is not a profit and loss item, so it
+   does not belong in the statement, but the month carries the movement as its own record for the money block to print:
+   { fromYear, toYear, fromLocal, toLocal, deltaLocal }. It is null in every month that did not restate. */
 export function keepCapitalCurrent(S, biz) {
-  if (!biz || biz.dead) return biz;
+  if (!biz || biz.dead) return null;
   const y = Number(S && S.year) || 0;
   const from = Number(biz.capitalYear);
-  if (!from) { biz.capitalYear = y; return biz; }
-  if (!y || from === y) return biz;
+  if (!from) { biz.capitalYear = y; return null; }
+  if (!y || from === y) return null;
   const c = biz.country || (S && S.country) || 'egy';
   const f = wageFactor(c, y) / (wageFactor(c, from) || 1);
+  let restated = null;
   if (Number.isFinite(f) && f > 0) {
-    biz.capitalInvested = Math.round((Number(biz.capitalInvested) || 0) * f);
+    const was = Math.round(Number(biz.capitalInvested) || 0);
+    biz.capitalInvested = Math.round(was * f);
+    const deltaLocal = biz.capitalInvested - was;
+    if (deltaLocal) restated = { fromYear: from, toYear: y, fromLocal: was, toLocal: biz.capitalInvested, deltaLocal };
   }
   biz.capitalYear = y;
-  return biz;
+  return restated;
 }
 export function businessValuation(biz) {
   if (!biz || biz.dead) return 0;
