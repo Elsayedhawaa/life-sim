@@ -66,7 +66,16 @@ assert.equal(old.cars[0].plate, issued, 'the filed plate does not change on the 
 
 // 7) the licence prints the number, class B and a status stamp, and no penalty figures
 const lic = renderLicenceCardHtml(S);
-assert.ok(lic.includes(licenceNumberFor(S)), 'licence number printed');
+// The card prints the record's number, or nothing. Both halves are pinned: a card that went silent for good
+// would pass an empty-case check alone, and a card that filled the gap would pass a present-case check alone.
+const numbered = mk();
+numbered.drivingLicence = { valid: true, issuedYear: 1989, expiresYear: 1999, number: licenceNumberFor(S) };
+assert.ok(renderLicenceCardHtml(numbered).includes(licenceNumberFor(S)), 'a number in the record is printed');
+const unnumbered = mk();
+unnumbered.drivingLicence = { valid: true, issuedYear: 1989, expiresYear: 1999 };
+const bare = renderLicenceCardHtml(unnumbered);
+assert.ok(!bare.includes(licenceNumberFor(S)) && !bare.includes(licenceNumberFor(unnumbered)), 'no number in the record: none is printed');
+assert.ok(!/LICENCE NO/i.test(bare), 'no number in the record: no placeholder label either');
 assert.ok(/CLASSES/.test(lic) && />B</.test(lic), 'class B printed');
 assert.ok(/doc-stamp-good/.test(lic) && /VALID/.test(lic), 'valid stamp');
 assert.ok(!/penalty points|endorsement|demerit/i.test(lic), 'no invented penalty figures');
