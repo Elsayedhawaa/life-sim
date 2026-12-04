@@ -67,7 +67,8 @@ for (let y = 2005; y <= 2012; y++) {
 
 /* 4. BUSINESS PROFIT TAX IS OUTSIDE THE WAGE SCHEDULE (v651): unchanged by this patch. Measured on the head before it. */
 {
-  const BEFORE = { 2005: [19, 244, 1345], 2008: [8, 219, 1301], 2012: [0, 168, 1175] };
+/* v658 UPDATED PINS: these were the old generic wage-bracket path (the 'before' figures), which was never a company tax. Now hand oracle, corporate profits tax on annual profit = 12 x monthly: 20% flat; 6,000 a month = 72,000 x 20% / 12 = 1,200. */
+  const BEFORE = { 2005: [80, 300, 1200], 2008: [80, 300, 1200], 2012: [80, 300, 1200] };
   for (const y of Object.keys(BEFORE)) [400, 1500, 6000].forEach((p, i) => {
     const S = ensureExtendedState(createNewLifeState({ seed: 7, country: 'egy', birthYear: 1970 }));
     S.year = Number(y); S.month = 6;

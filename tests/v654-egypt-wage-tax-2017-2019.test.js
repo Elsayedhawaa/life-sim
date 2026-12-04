@@ -79,7 +79,8 @@ for (const y of [2017, 2018, 2019]) {
 }
 /* 7. BUSINESS PROFIT TAX unchanged (v651), measured before this patch. */
 {
-  const BEFORE = { 2017: [0, 109, 1066], 2018: [0, 75, 1012] };
+/* v658 UPDATED PINS: these were the old generic wage-bracket path (the 'before' figures), which was never a company tax. Now hand oracle, corporate profits tax on annual profit = 12 x monthly: 22.5% flat, as 2016. */
+  const BEFORE = { 2017: [90, 338, 1350], 2018: [90, 338, 1350] };
   for (const y of Object.keys(BEFORE)) [400, 1500, 6000].forEach((p, i) => {
     const S = ensureExtendedState(createNewLifeState({ seed: 7, country: 'egy', birthYear: 1970 })); S.year = Number(y); S.month = 6;
     assert.equal(computeBusinessTax(S, p).tax, BEFORE[y][i], `profit ${p} in ${y}`);

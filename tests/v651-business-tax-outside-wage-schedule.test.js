@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { computeBusinessTax } from '../src/systems/businessEngine.js';
-const BEFORE = { 1996: [43, 284, 1451], 2000: [34, 269, 1400], 2004: [24, 255, 1363] };
+/* v658 UPDATED PINS: these were the old generic wage-bracket path (the 'before' figures), which was never a company tax. Now hand oracle, corporate profits tax on annual profit = 12 x monthly: 40% of the profit plus 2% of the part above 18,000 a year; 6,000 a month = 72,000: 28,800 + 1,080 = 29,880 / 12 = 2,490; 400: 1,920/12 = 160; 1,500 = 18,000: 7,200 / 12 = 600 (the 18,000 line is not exceeded). */
+const BEFORE = { 1996: [160, 600, 2490], 2000: [160, 600, 2490], 2004: [160, 600, 2490] };
 for (const y of [1996, 2000, 2004]) {
   [400, 1500, 6000].forEach((p, i) => {
     const S = ensureExtendedState(createNewLifeState({ seed: 7, country: 'egy', birthYear: 1970 }));

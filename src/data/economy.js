@@ -1241,6 +1241,37 @@ const EGY_ERA_LAW26 = { exemption: 9000, brackets: [[15000, 0], [30000, 0.025], 
 const EGY_ERA_2023 = { exemption: 15000, brackets: [[21000, 0], [30000, 0.025], [45000, 0.10], [60000, 0.15], [200000, 0.20], [400000, 0.225], [Infinity, 0.25]], phase: [600000, 700000, 800000, 900000, 1000000] };
 const EGY_ERA_2024 = { exemption: 20000, brackets: [[40000, 0], [55000, 0.10], [70000, 0.15], [200000, 0.20], [400000, 0.225], [1200000, 0.25], [Infinity, 0.275]], phase: [600000, 700000, 800000, 900000, 1200000] };
 export function egyptPayrollEra(year) { return year >= 2024 ? EGY_ERA_2024 : year === 2023 ? EGY_ERA_2023 : EGY_ERA_LAW26; }
+/* v658: EGYPT CORPORATE PROFITS TAX, per year. The player's shop is a company in the game's model, so its profit is taxed on its own, not on the
+   owner's wage payroll. The rule below is the general resident-company rate; sources and conflicts are in docs/egypt-corporate-tax-sources.md.
+   A year takes the rate in force on 1 July (same modelling choice as the wage tax). Annual base is rounded down to 10 (Law 91/2005 art. 49).
+   up to 2004  40% (32% for industrial or export profits, NOT modelled: the shop has no sector here) + 2% development duty above 18,000 a year
+               (World Bank 1993 report para 64; Kitamura A115 section 3.2)
+   2005-2012   20% flat (Law 91/2005 art. 49; World Bank Doing Business 2007 case study)
+   2013        20% up to 10m a year, 25% above (ECES 2012 footnote; Mada Masr 11 Mar 2015). Oxford Business Group 2013 reads Law 11/2013 as a 25% rate; unresolved.
+   2014        25% up to 1m, 30% above (KPMG MENASA 2014-15; Oxford 2014). Mada Masr puts the 30% at 10m; unresolved. One-year surtax per Decree 96/2015.
+   2015        25% (Law 96/2015 cut it to 22.5% only from 21 Aug 2015, after 1 July)
+   2016 on     22.5% (Law 96/2015; PwC Egypt tax summaries, reviewed Aug 2026)
+   NOT modelled: the 40.55% oil rate and 40% Suez/Petroleum/Central Bank rate, and the small-enterprise turnover regime of Law 152/2020. */
+export function egyptCorporateProfitTaxAnnual(annualProfit, year) {
+  const P = Math.floor(Math.max(0, Number(annualProfit) || 0) / 10) * 10;
+  const y = Math.floor(Number(year) || 0);
+  if (y <= 2004) return 0.40 * P + 0.02 * Math.max(0, P - 18000);
+  if (y <= 2012) return 0.20 * P;
+  if (y === 2013) return 0.20 * Math.min(P, 10e6) + 0.25 * Math.max(0, P - 10e6);
+  if (y === 2014) return 0.25 * Math.min(P, 1e6) + 0.30 * Math.max(0, P - 1e6);
+  if (y === 2015) return 0.25 * P;
+  return 0.225 * P;
+}
+/* v658: the line the business view prints for an Egyptian company's tax, naming the rate and its basis for that year. */
+export function egyptCorporateProfitTaxLabel(year) {
+  const y = Math.floor(Number(year) || 0);
+  if (y <= 2004) return 'Company profit tax (Egypt), 40 percent plus 2 percent development duty on profit above 18,000 a year';
+  if (y <= 2012) return 'Company profit tax (Egypt), 20 percent of profit (Law 91/2005)';
+  if (y === 2013) return 'Company profit tax (Egypt), 20 percent of profit, 25 percent above 10 million a year';
+  if (y === 2014) return 'Company profit tax (Egypt), 25 percent of profit, 30 percent above 1 million a year';
+  if (y === 2015) return 'Company profit tax (Egypt), 25 percent of profit';
+  return 'Company profit tax (Egypt), 22.5 percent of profit (Law 96/2015)';
+}
 export function computeEgyptPayroll(gross, year, isCitizenOrPR) {
   const era = egyptPayrollEra(year);
   const [minCap, maxCap] = EGY_CAPS[Math.min(2027, Math.max(2020, year))];
@@ -1339,9 +1370,9 @@ export function computeEgyptWageTax1994(gross, year, isCitizenOrPR, household) {
 export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_YEAR, isCitizenOrPR = true, household = null, options = null) {
   const gross = Math.max(0, Number(monthlyGross) || 0);
   if (gross <= 0) return { gross: 0, incomeTax: 0, socialSecurity: 0, net: 0, effectiveRate: 0, taxBands: [], socialPct: 0, taxFree: isNoPersonalIncomeTaxCountry(countryId), taxBase: 0, exemptMonthly: 0 };
-  /* v657: 2020 is a WAGE year on Law 26/2020 (v655), but a business profit tax for 2020 stays on the path it had before v655, as 2019
-     does (v651). 2021 onward is unchanged: it has always read computeEgyptPayroll, profit tax included. */
-  if (countryId === 'egy' && (year >= 2021 || (year === 2020 && !(options && options.profitTax)))) return computeEgyptPayroll(gross, year, isCitizenOrPR);
+  /* v658: computeEgyptPayroll is a WAGE function (insurance, personal exemption, wage bands). A business profit tax never reads it, in any
+     year: computeBusinessTax passes { profitTax: true } and takes the generic bracket path (v651 for 1994-2004, v657 for 2020, v658 for 2021 on). */
+  if (countryId === 'egy' && year >= 2020 && !(options && options.profitTax)) return computeEgyptPayroll(gross, year, isCitizenOrPR);
   /* v651: the 1994-2004 schedule is a WAGE schedule (family relief, duty on pay). Business profit tax is deliberately outside it:
      computeBusinessTax (businessEngine.js) passes { profitTax: true } and keeps the path it had before v650. */
   if (countryId === 'egy' && egyptWageSchedule1994Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax1994(gross, year, isCitizenOrPR, household || {});

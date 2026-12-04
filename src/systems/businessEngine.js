@@ -37,7 +37,7 @@ import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
+import { convertCurrency, computeMonthlyNetPay, egyptCorporateProfitTaxAnnual, egyptCorporateProfitTaxLabel, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
 import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedical.js';
 /* v2.11 W2 owns businessStaff.js. It is imported here so a closure
@@ -1850,12 +1850,13 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
      country's money before its brackets are applied, and the tax is converted back to the book the month is kept in. */
   const inLocal = book === cId ? p : convertCurrency(p, book, cId, S.year);
   const pay = computeMonthlyNetPay(inLocal, cId, S.year, isCit, null, { profitTax: true }); /* v651: profit tax is not a wage; it stays outside the Egypt 1994-2004 wage schedule */
-  const taxLocal = Math.round(pay.incomeTax || 0);
+  /* v658: an Egyptian company pays corporate profits tax on its own profit, never the owner's wage bands. */
+  const taxLocal = cId === 'egy' ? Math.round(egyptCorporateProfitTaxAnnual(inLocal * 12, S.year) / 12) : Math.round(pay.incomeTax || 0);
   const tax = book === cId ? taxLocal : Math.round(convertCurrency(taxLocal, cId, book, S.year));
   if (tax <= 0) {
     return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit), no income tax was due on this month's profit` };
   }
-  return { tax, label: `Business tax (${cObj.name} income-tax brackets on profit)` };
+  return { tax, label: cId === 'egy' ? egyptCorporateProfitTaxLabel(S.year) : `Business tax (${cObj.name} income-tax brackets on profit)` };
 }
 
 /* ------------------------------------------------------------------ *

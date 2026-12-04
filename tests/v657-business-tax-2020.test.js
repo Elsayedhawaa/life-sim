@@ -1,12 +1,16 @@
-/* v657 - 2020 BUSINESS PROFIT TAX STAYS OFF THE LAW 26/2020 WAGE PAYROLL. v655 moved 2020 wages onto computeEgyptPayroll and
+/* v657/v658 - 2020 AND 2021-ON BUSINESS PROFIT TAX STAYS OFF THE LAW 26/2020 WAGE PAYROLL. v655 moved 2020 wages onto computeEgyptPayroll and
    the routing line took the profit tax with it (same fault class as v651). Figures measured on 83bedcf5 (before v655), birth year 1970
    fixtures, monthly profit 400 / 1500 / 6000, month 6. 2021 has always read computeEgyptPayroll for profit tax and is pinned as it was. */
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { computeBusinessTax } from '../src/systems/businessEngine.js';
 import { computeMonthlyNetPay } from '../src/data/economy.js';
-const BEFORE = { 2019: [0, 45, 944], 2020: [0, 28, 888], 2021: [0, 0, 282] };
-for (const y of [2019, 2020, 2021]) {
+/* v658 UPDATED THE 2021 PIN: it was [0, 0, 282], the wage payroll's answer, which was the fault (profit tax read computeEgyptPayroll). 2021 on now
+   takes the generic bracket path like 2019 and 2020: 2021 [0,17,858], 2022 [0,13,848], 2026 [0,0,346]. Measured, not hand-derived: the generic path
+   scales the 2026 Law 7/2024 bands by the year's wage factor. */
+/* v658 final: company tax, 22.5% of profit from 2016: 400 a month = 4,800 x 22.5% / 12 = 90; 1,500 -> 337.5 -> 338; 6,000 -> 1,350. */
+const BEFORE = { 2019: [90, 338, 1350], 2020: [90, 338, 1350], 2021: [90, 338, 1350], 2022: [90, 338, 1350], 2026: [90, 338, 1350] };
+for (const y of [2019, 2020, 2021, 2022, 2026]) {
   [400, 1500, 6000].forEach((p, i) => {
     const S = ensureExtendedState(createNewLifeState({ seed: 7, country: 'egy', birthYear: 1970 }));
     S.year = y; S.month = 6;
