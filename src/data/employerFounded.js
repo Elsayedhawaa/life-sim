@@ -352,6 +352,13 @@ export const EMPLOYER_FOUNDED = [
   ['Lawson', 1975], // real: the Japanese chain: first store Sakurazuka, Toyonaka, Osaka, opened 14 June 1975 as a Daiei subsidiary (sankei.com/article/20150612-IJVPIN2VKZNJXOD5K6YBG5EH64/); the American Lawson Milk of 1939 is a different firm, lawson.jp/en/about/history/
   ['Migros Turkey', 1954], // real: established in Istanbul in 1954, Migros Ticaret 2011 Annual Report, migroskurumsal.com/userfiles/file/yatirimci_iliskileri/migros_annual_en.pdf
   ['EgyptAir', 1932],
+  ['BCG', 1963], // era-c1 0041: "Bruce Henderson founded BCG in 1963", bcg.com/about/overview/our-history and the BCG Introduction PDF, media-publications.bcg.com/pdf/BCG_Introduction_EN.pdf
+  ['Bain', 1973], // era-c1 0041: "Founded in 1973 by Bill Bain", bain.com/offices/boston/
+  ['Wachtell', 1965], // era-c1 0041: "Wachtell Lipton was founded on a handshake in 1965", wlrk.com/Firm/
+  ['Machado Meyer', 1972], // era-c1 0041: "Nascemos em 1972, em Sao Paulo", machadomeyer.com.br/pt/50-anos
+  ['Matouk Bassiouny & Hennawy', 2005],
+  ['Matouk Bassiouny', 2005], // era-c1 0041: the pool carries this firm under two spellings (EMPLOYER_ONE_NAME maps the short form to the full name); the gate is applied before that mapping, so both spellings need the year. Same source: matoukbassiouny.com/locations/egypt/ // era-c1 0041: "Matouk Bassiouny established its regional headquarters in 2005 in Cairo", matoukbassiouny.com/locations/egypt/
+  ['Clyde & Co UAE', 1989], // era-c1 0041: "We established our first office in the region by opening in Dubai in 1989", clydeco.com/en/locations/middle-east/dubai
   ['Ibnsina Pharma', 2001], // era-c1 0039: established 2001, ibnsina-pharma.com/about/ ("established in 2001")
   ['EIPICO', 1980], // era-c1 0039: established 1980, eipico.com.eg Who We Are ("established in Tenth of Ramadan City in 1980")
   ['SPIMACO', 1986], // era-c1 0039: established 1986, careers.spimaco.com.sa About Us ("Established in 1986")
