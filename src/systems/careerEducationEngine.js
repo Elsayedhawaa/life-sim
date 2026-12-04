@@ -144,16 +144,30 @@ export function schoolGrowthCauseRows(S) {
    school" while the stage said "Ready for university". The stage change is now the one
    place that records the school for that stage, keeping his tier and city, and keeping
    his current school when it already fits the stage he is entering. */
+/* A stage is read off the school's own name. "School" alone does not make a school a
+   primary one: Tawfikia Secondary School is a school and is not for a six-year-old, so the
+   primary test excludes anything that names a later stage. */
+const LATER_STAGE_RE = /secondary|high|preparatory|prep\b|institute|college|academy|lyc[e\u00e9]e|gymnasium|universit/i;
 const STAGE_SCHOOL_RE = {
-  primary: /primary|elementary|preparatory|school|institute/i,
-  middle: /preparatory|middle|prep|secondary|institute|school/i,
-  high: /secondary|high|preparatory|institute|college|academy|lyc[e\u00e9]e|gymnasium/i,
+  primary: /primary|elementary/i,
+  middle: /preparatory|middle|prep\b/i,
+  high: /secondary|high|institute|college|academy|lyc[e\u00e9]e|gymnasium/i,
 };
+function stageSchoolFits(name, stage) {
+  const n = String(name || '');
+  if (!n) return false;
+  /* A primary-only school cannot hold a middle or high pupil; any school that is not
+     primary-only can, so a pupil who is already enrolled stays where he is. */
+  const primaryOnly = /primary|elementary/i.test(n) && !LATER_STAGE_RE.test(n);
+  if (stage === 'primary') return !LATER_STAGE_RE.test(n) || /primary|elementary/i.test(n);
+  if (stage === 'middle' || stage === 'high') return !primaryOnly;
+  return true;
+}
 function schoolForStage(S, stage) {
   const edu = S.education;
   const pool = getSchoolsFor(S.country, S.year) || [];
   if (!pool.length) return null;
-  const fits = (sc) => (STAGE_SCHOOL_RE[stage] || /school/i).test(String(sc.name || ''));
+  const fits = (sc) => stageSchoolFits(sc.name, stage);
   const city = String(S.city || '').toLowerCase();
   const current = pool.find(sc => sc.id === edu.schoolId) || null;
   if (current && fits(current)) return current;
@@ -189,7 +203,7 @@ export function tickEducationYearly(S) {
        started primary at the neighbourhood state school while the Education tab still
        named the one he picked. A stored school is kept; the default is used only when
        there is no school at all. */
-    const chosen = schools.find(s => s.id === edu.schoolId) || (edu.schoolId ? null : schools[0]);
+    const chosen = schools.find(s => s.id === edu.schoolId) || (edu.schoolId ? null : schoolForStage(S, 'primary'));
     if (chosen) {
       edu.schoolId = chosen.id;
       edu.schoolName = chosen.name;

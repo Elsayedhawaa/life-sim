@@ -14,9 +14,15 @@ for (let age = 0; age <= 18; age++) {
   seen.push(`${age}:${S.education.stage}:${S.education.schoolName || 'none'}`);
 }
 assert.equal(S.education.stage, 'graduated_high');
-/* At the end of school the record names a secondary school, not the primary one he left. */
-assert.ok(/secondary|high|institute|college|academy/i.test(S.education.schoolName || ''),
-  `the school on file should be a secondary school, got ${S.education.schoolName}`);
+/* ONE SCHOOL PER LIFE: the school he enrolled in at six is the school he leaves at
+   eighteen, because a school that is not primary-only can carry him through. */
+const enrolled = (seen.find(x => x.startsWith('6:')) || '').split(':')[2];
+assert.ok(enrolled && enrolled !== 'none', 'a pupil of six must be enrolled somewhere');
+assert.ok(!/primary|elementary/i.test(enrolled) || /secondary|high|preparatory/i.test(enrolled),
+  `a six-year-old must not be sent to a primary-only school, got ${enrolled}`);
+for (const row of seen.filter(x => /^(6|12|15|18):/.test(x))) {
+  assert.equal(row.split(':')[2], enrolled, 'the school changed during one school career: ' + row);
+}
 /* The record and the stage never disagree: while he is in high school the file is a
    secondary school, and the id always belongs to the name on file. */
 S.player.age = 16; S.year = 1996;
