@@ -324,7 +324,13 @@ export function tickWorldEvents(S) {
       salary: effect.salary !== undefined ? effect.salary : 1,
       rateShift: effect.rate !== undefined ? effect.rate : 0,
     });
-    recordJournal(S, `${S.year}, ${ev.name}: ${eventHeadline(ev, S.country)}`, 'world');
+    /* A child reads the line, not the news scene (that starts at fourteen), so
+       the meaning travels with the line. The month is the month the event
+       happened, not null: an October earthquake is not a bare "1992". */
+    const childLine = S.pacing === 'yearly';
+    recordJournal(S, childLine
+      ? `${S.year}, ${ev.name}: ${eventHeadline(ev, S.country)} ${eventMeaning(ev, S.country)}`
+      : `${S.year}, ${ev.name}: ${eventHeadline(ev, S.country)}`, 'world', { month: Number(ev.startMonth) || null });
     if (S.player && S.player.age >= 14) {
       const scene = buildWorldEventScene(S, ev, effect);
       if (queueScene(S, scene)) firedNow.push(ev.id);
