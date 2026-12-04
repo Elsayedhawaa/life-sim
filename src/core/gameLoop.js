@@ -4,6 +4,7 @@ import {restoreCourtshipScene,courtshipSceneCurrent} from '../systems/courtshipL
 import{restoreAgingSignScene}from'../systems/mortalityModel.js';
 import{restoreScholarshipEndedScene}from'../systems/educationFunding.js';
 import{restoreBusinessFateScene}from'../systems/businessFate.js';
+import { migrateBusinesses } from '../systems/businessEngine.js';
 import{restoreLandlordScene}from'../systems/propertyLandlord.js';
 import{restoreInformationScene}from'../systems/completeLifeSystems.js';
 import{restoreRelocationBusinessScene,restoreMonthlyResidencyScene,restoreDeportationScene}from'../systems/visaMigrationEngine.js';
@@ -215,6 +216,16 @@ export function loadGameFromStorage() {
   return readSave(localStorage, parsed => {
     {
       ensureExtendedState(parsed);
+      /* v561 - A REPAIRED SAVE IS WRITTEN BACK. Loading repairs a business in memory: a home or a store becomes a real
+         unit with a rent, a branch whose parent is gone goes back to the business it belongs to, and the stored manager
+         record takes the roster row's name and wage. Without writing it back, the file on the device kept the home
+         business and the ghost manager, and any build without the repair would open it that way again. The repair is
+         written the moment the save is read. */
+      try {
+        delete parsed.businessRepairPending;
+        migrateBusinesses(parsed);
+        if (parsed.businessRepairPending) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+      } catch (_) {}
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
         if(!scene.eventId&&scene.key==='formal_bankruptcy_filing')return parsed.money.cash<0&&parsed.year>parsed.money.bankruptUntilYear?buildInsolvencyScene(parsed):null;

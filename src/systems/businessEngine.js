@@ -872,7 +872,7 @@ export function migrateBusinesses(S) {
       const live = (S.career.businesses || []).filter(x => x && x.id !== b.id && !x.dead && !x.isBranch && x.typeId === b.typeId
         && namedUnder(x.name));
       const heir = live.sort((a, c) => (Number(c.capitalInvested) || 0) - (Number(a.capitalInvested) || 0))[0];
-      if (heir) { b.parentBusinessId = heir.id; delete b.orphanedParentId; }
+      if (heir) { b.parentBusinessId = heir.id; delete b.orphanedParentId; S.businessRepairPending = true; }
       else { b.orphanedParentId = b.parentBusinessId; b.parentBusinessId = null; }
       b.isBranch = true;
     }
@@ -889,14 +889,15 @@ export function migrateBusinesses(S) {
     if (!b || b.dead || !b.manager) continue;
     const row = (b.staff || []).find(e => e && String(e.role || '') === 'manager');
     if (!row) continue;
+    if (b.manager.name !== row.name || Number(b.manager.wage) !== (Number(row.wageLocal) || 0)) S.businessRepairPending = true;
     b.manager = { ...b.manager, id: row.id, name: row.name, wage: Number(row.wageLocal) || 0, skill: Number(row.skill) || b.manager.skill };
   }
-  for (const b of S.career.businesses) { try { houseFromHome(S, b); } catch (e) {} }
+  for (const b of S.career.businesses) { try { if (houseFromHome(S, b)) S.businessRepairPending = true; } catch (e) {} }
   /* v561 - A STORE IS NOT AN ADDRESS. Storage was offered to every trade, so a business could rent a shutter with no
      shopfront and a level cap of 0 and stand in it for good. Every business found trading from a store is moved once onto
      the smallest real unit its own trade can use, in its own city, at that unit's own rent, and the move is said out loud
      with the rent beside it, exactly as a business found at home is. */
-  for (const b of S.career.businesses) { try { tradeOutOfStore(S, b); } catch (e) {} }
+  for (const b of S.career.businesses) { try { if (tradeOutOfStore(S, b)) S.businessRepairPending = true; } catch (e) {} }
   syncBusinessMirror(S);
   return S;
 }
