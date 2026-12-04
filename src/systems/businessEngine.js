@@ -1641,7 +1641,7 @@ export function expandBlocker(S, biz) {
   const needSkill = 40 + 5 * nextLevel;
   const missing = [];
   if (monthsOpen < needMonths) missing.push(`${biz.name} has only traded ${monthsOpen} month${monthsOpen === 1 ? '' : 's'}, growing to level ${nextLevel} needs ${needMonths}`);
-  if (profitableRun < needProfitable) missing.push(`only ${profitableRun} profitable month${profitableRun === 1 ? '' : 's'} in a row, growing to level ${nextLevel} needs ${needProfitable}`);
+  if (profitableRun < needProfitable) missing.push(profitableRun === 0 ? `no profitable months yet, growing to level ${nextLevel} needs ${needProfitable} in a row` : `only ${profitableRun} profitable month${profitableRun === 1 ? '' : 's'} in a row, growing to level ${nextLevel} needs ${needProfitable}`);
   if (staffSkill < needSkill) missing.push(`the team's average skill is ${Math.round(staffSkill)}, growing to level ${nextLevel} needs ${needSkill}`);
   if (missing.length) {
     return { msg: `${biz.name} is not ready to grow to level ${nextLevel}: ${missing.join('; ')}.` };
