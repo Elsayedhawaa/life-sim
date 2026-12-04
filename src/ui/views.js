@@ -12,7 +12,7 @@ import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistration
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import{isTrimRow,variantsForBase}from'../data/carVariants.js';
-import{egyPriceFor,egyPriceEgp,egyPriceLabel}from'../data/egyCarListPrices.js';
+import{egyPriceFor,egyPriceForYear,egyPriceEgp,egyPriceLabel}from'../data/egyCarListPrices.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import{renderHiring}from'../systems/companyHiring.js';
@@ -6166,7 +6166,7 @@ ${renderPetCornerHtml(S)}
 }
 
 /* c34: the Egyptian price rows were read in late 2026. A year before that has no Egyptian price, and a converted one is not shown. */
-function egyPriceCurrent(S, id) { const r = egyPriceFor(id); return !!r && egyPriceEgp(r) != null && S.year >= 2026; }
+function egyPriceCurrent(S, id) { const r = egyPriceForYear(id, S.year); return !!r && egyPriceEgp(r) != null; }
 
 /* c32: land zoning and finish ids read as plain words, never as raw ids */
 const ZONING_WORDS = { residential_villas: 'villas', resort_chalet: 'holiday chalets', mixed_use: 'homes and shops', residential: 'homes', commercial: 'shops and offices', agricultural: 'farmland', industrial: 'workshops and factories' };
@@ -6246,7 +6246,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       ${filtered.slice(0, 26).map(car => {
         /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
            so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
-        const egyRow = S.country === 'egy' ? egyPriceFor(car.id) : null;
+        const egyRow = S.country === 'egy' ? egyPriceForYear(car.id, S.year) : null;
         const egyEgp = egyPriceEgp(egyRow);
         const pLocal = egyEgp != null ? egyEgp : Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult, 'usa', S.country, S.year));
         const down25 = Math.round(pLocal * 0.25);
@@ -6261,7 +6261,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
                 const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || (!((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold') && egyPriceCurrent(S, v.id)));
                 if (!vs.length) return '';
                 return `<span class="muted">Also sold as: ${vs.map(v => {
-                  const vRow = S.country === 'egy' ? egyPriceFor(v.id) : null;
+                  const vRow = S.country === 'egy' ? egyPriceForYear(v.id, S.year) : null;
                   const vEgp = egyPriceEgp(vRow);
                   const vLocal = vEgp != null ? vEgp : Math.round(convertCurrency(v.priceUsd2026, 'usa', S.country, S.year));
                   const vKind = S.country === 'egy' ? (vEgp != null ? 'Egyptian list price' : 'converted price') : '';

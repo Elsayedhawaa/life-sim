@@ -1,5 +1,6 @@
 import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
+import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { lenderCreditScore } from './familyName.js';
 import {closePlayerLease} from './playerTenancy.js';
 import{careerHours}from'./careerSchedule.js';
@@ -870,11 +871,12 @@ export function obtainOrRenewDrivingLicence(S) {
 }
 
 export function showroomCarQuote(S,carId,trimId='base'){
- const car=CARS_MEGA_CATALOG.find(c=>c.id===carId),trim=CAR_TRIMS.find(t=>t.id===trimId);
+ const car=CARS_MEGA_CATALOG.find(c=>c.id===carId),trim=S.country==='egy'?CAR_TRIMS[0]:CAR_TRIMS.find(t=>t.id===trimId); /* c34: Egypt has no percent trims */
  if(!car||!trim||S.year<car.yearFrom||S.year>car.yearTo)return{ok:false,msg:'Vehicle/trim unavailable in this year.'};
  if(!carSoldInCountry(car,S.country))return{ok:false,msg:'This model is not sold in your country.'};
  const dutyMult=S.country==='egy'&&!car.ev&&['lux','exec','sport','hyper'].includes(car.class)?1.75:1;
- const fullPrice=Math.round(convertCurrency(car.priceUsd2026*trim.mult*dutyMult,'usa',S.country,S.year)),down=Math.round(fullPrice*.25),principal=fullPrice-down,balance=Math.round(principal*1.24);
+ const egyRow=S.country==='egy'?egyPriceForYear(car.id,S.year):null,egyEgp=egyPriceEgp(egyRow); /* c34: in Egypt the price on the card is the price charged, with no percent trim */
+ const fullPrice=egyEgp!=null?egyEgp:Math.round(convertCurrency(car.priceUsd2026*trim.mult*dutyMult,'usa',S.country,S.year)),down=Math.round(fullPrice*.25),principal=fullPrice-down,balance=Math.round(principal*1.24);
  const monthlyUpkeep=Math.max(15,Math.round(convertCurrency(75+car.priceUsd2026*.003,'usa',S.country,S.year)));
  return{ok:true,car,trim,fullPrice,down,balance,monthlyPayment:Math.round(principal*1.24/48),monthlyUpkeep};
 }

@@ -230,6 +230,34 @@ export const EGY_PRICE_ROWS = {
   "car_184": { kind: 'estimate', low: 2031000, high: 2200000, asOf: "November 4, 2026", trimMatched: false, baseTrimPriced: false, source: "https://hatgebk.com/en/catalog/volkswagen/id4" },
 };
 
+/* c34: THE 1997 SHOWROOM. Egyptian new-car prices for the late 1990s come from the price guide of the magazine "Akhbar El Sayarat"
+   (a new-car price list, quoted in full by Al Alam El Sayarat, 12 Oct 2018, and El Balad, 18 Nov 2020):
+     https://www.alamelsyarat.net/Section-13/ (article 501983, "Prices of zero-km cars 20 years ago")
+     https://www.elbalad.news/4578341
+   Prices are in Egyptian pounds, fully equipped unless noted, and are for MODEL YEAR 1998 except the BMW 316i (model year 1997).
+   That is the nearest published list; it is used for 1997 to 1999 and for no other year. No price here is derived or converted.
+   "assembled" is only set where Les Echos, 21 Apr 1997 (https://www.lesechos.fr/1997/04/la-voiture-egyptienne-peine-a-se-frayer-un-chemin-812443)
+   says so: Nasco builds the Fiats (the 128 and Shahin), and Peugeot built the 405 at AAV. */
+export const EGY_LATE_90S_FIRST_YEAR = 1997;
+export const EGY_LATE_90S_LAST_YEAR = 1999;
+const AKH = 'Akhbar El Sayarat price guide, via https://www.alamelsyarat.net/ (article 501983) and https://www.elbalad.news/4578341';
+export const EGY_LATE_90S_PRICE_ROWS = {
+  car_200: { kind: 'official', egp: 27000, trim: 'Fiat 128', assembled: true, modelYear: 1998, source: AKH },
+  car_732: { kind: 'official', egp: 37500, trim: 'Shahin', assembled: true, modelYear: 1998, source: AKH },
+  car_703: { kind: 'official', egp: 39000, trim: 'Felicia, fully equipped', assembled: false, modelYear: 1998, source: AKH },
+  car_649: { kind: 'official', egp: 74900, trim: '405 GLX, fully equipped', assembled: true, modelYear: 1998, source: AKH },
+  car_700: { kind: 'official', egp: 85000, trim: 'Vectra 1600, fully equipped', assembled: false, modelYear: 1998, source: AKH },
+  car_282: { kind: 'official', egp: 160000, trim: '316i, fully equipped', assembled: false, modelYear: 1997, source: AKH }
+};
+
+/* The Egyptian figure for a catalogue row in a given year, or null when there is none. Without a year it is today's list. */
+export function egyPriceForYear(catalogueId, year) {
+  const y = Number(year);
+  if (!Number.isFinite(y) || y >= 2026) return EGY_PRICE_ROWS[catalogueId] || null;
+  if (y >= EGY_LATE_90S_FIRST_YEAR && y <= EGY_LATE_90S_LAST_YEAR) return EGY_LATE_90S_PRICE_ROWS[catalogueId] || null;
+  return null;
+}
+
 /* The Egyptian figure for a catalogue row, or null when there is none. */
 export function egyPriceFor(catalogueId) { return EGY_PRICE_ROWS[catalogueId] || null; }
 
@@ -244,6 +272,7 @@ export function egyPriceEgp(row) {
 /* The one short line the row carries, so a number is never shown without what it is. */
 export function egyPriceLabel(row) {
   if (!row) return 'converted price, not an Egyptian list price';
+  if (row.modelYear) return 'Egyptian list price, ' + row.trim + (row.assembled ? ', assembled in Egypt' : '');
   if (row.kind === 'official') return row.trimMatched ? 'Egyptian list price, priced as ' + row.trim : 'Egyptian list price';
   if (row.kind === 'estimate') return 'Egyptian market estimate, not a list price';
   return 'converted price, not an Egyptian list price';
