@@ -341,6 +341,11 @@ export const UNIT_FAMILIES = [
   {
     id: 'office', use: 'office', label: 'Office', for: ['enterprise_clinic', 'tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe'],
     sizes: [
+      /* v624 - A FIRST PRACTICE IS ONE ROOM, NOT A FLOOR. Every office started at 60 m2, so a one-doctor clinic opening in New
+         Cairo paid 72,000 a month (60 m2 at the city's sourced 1,200 a m2) against the takings one doctor brings, and the
+         rent alone was more than the month took. A single consulting room is what a first practice actually rents: 30 m2 at
+         the same sourced per-square-metre rent, which is the first rung of the ladder and not a discount on it. */
+      { key: 'room', label: 'Consulting room', areaM2: 30, levelCap: 3, desc: 'One consulting room, a chair to wait on and a door with your name on it. What a first practice rents.' },
       { key: 'small', label: 'Small office', areaM2: 60, levelCap: 4, desc: 'A plain office floor, desks, a door and a sign.' },
       { key: 'medium', label: 'Medium office', areaM2: 150, levelCap: 6, desc: 'A whole floor: meeting rooms and a place for a team.' },
       { key: 'large', label: 'Large office', areaM2: 400, levelCap: 9, desc: 'A floor of your own with the frontage to match.' }
