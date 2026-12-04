@@ -1489,7 +1489,7 @@ function renderGoalsCardHtml(S) {
       <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-soft)">
         <div style="font-size:0.85rem;margin-bottom:4px"><strong>Why your Legacy Score is ${score}/100:</strong></div>
         ${reasons.map(r => `
-          <div style="font-size:0.82rem;padding:1px 0">${r.points > 0 ? `+${r.points}` : '0'}, ${esc(r.text)}${r.open ? ' (still open)' : ''}</div>
+          <div style="font-size:0.82rem;padding:1px 0">${r.points > 0 ? `+${r.points}` : '0'}, ${esc(r.text)}${r.open && !(r.points > 0) ? ' (still open)' : ''}</div>
         `).join('')}
       </div>
     </div>
