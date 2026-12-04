@@ -1556,6 +1556,14 @@ function renderActiveSceneHtml(S) {
   `;
 }
 
+/* The cause field is a noun phrase ("natural causes", "old age", "a heart attack"), so the sentence supplies its own
+   preposition and never glues one on twice when the field already carries it ("peacefully of natural causes"). */
+function causePhrase(cause) {
+  const t = String(cause == null ? '' : cause).trim();
+  if (!t) return 'peacefully';
+  return /^(of|from|in|after|during|with|without)\b/i.test(t) ? t : `of ${t}`;
+}
+
 export function renderLegacyScreenHtml(S) {
   const sum = buildLegacySummary(S);
 
@@ -1598,7 +1606,7 @@ export function renderLegacyScreenHtml(S) {
       <div class="scene-kicker lp-kicker">THE LAST PAGE · GENERATION ${sum.generation}</div>
       <h2 class="sp-title">${esc(sum.fullName)}</h2>
       <div class="muted lp-lifespan mono">${esc(sum.lifespan)}</div>
-      <p class="scene-body lp-passed">Passed away ${esc(sum.cause)} in ${esc(sum.finalCountry)}.</p>
+      <p class="scene-body lp-passed">Passed away ${esc(causePhrase(sum.cause))} in ${esc(sum.finalCountry)}.</p>
       ${closingLines.length ? `
         <div class="lp-lines">
           <div class="lp-lines-label">The closing lines</div>
@@ -1685,10 +1693,19 @@ export function renderLegacyScreenHtml(S) {
             return `<p class="lp-fineprint">${esc(text)}.</p>`;
           }
           if (st.law === 'england_wales') {
+            /* v636 - THE NOTE NAMES THE HEIRS THE ESTATE ACTUALLY HAS. It used to say "the children share the estate
+               equally" whenever no spouse legacy was recorded, which printed that line on a childless life whose heirs
+               were his two parents at 50% each. The relations come from the division itself, not from a guess. */
             const fixed = st.lines.find(l => l.legacy);
+            const rels = new Set(st.lines.map(l => String(l.relation || '')));
+            const heirs = rels.has('son') || rels.has('daughter') ? 'your children share the rest equally'
+              : rels.has('father') || rels.has('mother') || rels.has('parent') ? 'your parents share the estate equally'
+              : rels.has('wife') || rels.has('husband') ? 'your spouse takes it'
+              : rels.has('brother') || rels.has('sister') ? 'your brothers and sisters share it equally'
+              : 'your family share it equally';
             return `<p class="lp-fineprint">${fixed
               ? `The shares are England and Wales: ${esc(formatMoney(fixed.legacy, S.country))} and half of the rest to your ${esc(fixed.relation)}, the other half shared equally by the children.`
-              : 'The shares are England and Wales: the children share the estate equally.'}</p>`;
+              : `The shares are England and Wales, the law of the country of the death: ${heirs}.`}</p>`;
           }
           if (st.law !== 'faraid') return '';
           return `<p class="lp-fineprint">${esc(faraidSentence(st))}</p>`;

@@ -9,6 +9,12 @@ assert.match(fs.readFileSync(new URL('../src/systems/companyEstate.js', import.m
 /* The last page states the law that divided the estate instead of carrying the
    old note, which claimed the shares were simplified. */
 const views = fs.readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
-assert.ok(/The shares are Sharia Al-Fara/.test(views) && /divided by your will/.test(views), 'the last page names the law it divided by');
+/* v637 - the Fara'id sentence moved out of views.js into estateShares.js (faraidSentence), so the law is still named on
+   the last page but no longer as a literal in that file. Assert where each half lives now, and that the page routes
+   through the function that names it. */
+const shares = fs.readFileSync(new URL('../src/systems/estateShares.js', import.meta.url), 'utf8');
+assert.ok(/The shares are Sharia Al-Fara/.test(shares), 'the Fara id sentence still names its law, in estateShares.js');
+assert.ok(/faraidSentence\(st\)/.test(views), 'the last page still prints it');
+assert.ok(/divided by your will/.test(views), 'the last page names the will as the law it divided by');
 assert.ok(!/Who inherits and in what shares is simplified/.test(views), 'and does not claim the shares are simplified');
 console.log('PASS v221-estate-scope-note');
