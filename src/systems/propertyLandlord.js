@@ -214,6 +214,16 @@ export function rentAffordability(S, prop) {
 }
 
 export function effectiveMonthlyRentNative(S, prop) {
+  /* THE RENT IN FORCE. A sitting long-term tenant pays the rent signed on the lease, in the home's own money, until the lease ends;
+     nothing about the home (condition, a renovation, the cycle, the value) moves it. The market rent below is what the home
+     would let for today and is what a renewal or a new tenancy is priced from. */
+  const Lf = normalizeLandlordState(S, prop);
+  if (Lf.tenant && prop.tenantMode !== 'short_term' && Lf.lease && Number(Lf.lease.rentNative) > 0) return Math.round(Number(Lf.lease.rentNative));
+  return marketMonthlyRentNative(S, prop);
+}
+
+/* The rent the home would let for today: value x yield x condition x the rent cycle x short-let x any premium. */
+export function marketMonthlyRentNative(S, prop) {
   const L = normalizeLandlordState(S, prop);
   const market = marketStateFor(S, prop.country || S.country);
   const base = residentialMarketRentNative(S, prop);
@@ -221,6 +231,21 @@ export function effectiveMonthlyRentNative(S, prop) {
   /* A rise the tenant agreed to at renewal is a premium on the market rent, held on the tenancy, not a new stored rent. */
   const premium = 1 + (Number(L.rentPremiumPct) || 0) / 100;
   return Math.max(1, Math.round(base * conditionRentFactor(prop.conditionPct) * market.rentIndex * modeMult * premium));
+}
+
+/* A let home whose lease carries no signed rent (a save from before leases held one) takes the rent it is paying today, exactly,
+   and says nothing: it moves no figure. Returns how many leases were frozen. */
+export function freezeLeaseRents(S) {
+  let n = 0;
+  for (const prop of (S.housing?.properties || [])) {
+    if (!prop || !prop.rentedOut || prop.tenantMode === 'short_term') continue;
+    const L = normalizeLandlordState(S, prop);
+    if (!L.tenant || !L.lease || Number(L.lease.rentNative) > 0) continue;
+    L.lease.rentNative = marketMonthlyRentNative(S, prop);
+    L.lease.signedYear = L.lease.signedYear || S.year;
+    n++;
+  }
+  return n;
 }
 
 export function effectiveMonthlyRentLocal(S, prop) {
@@ -356,7 +381,7 @@ export function findTenant(S, prop, opts = {}) {
      record keeps the rent it was priced on: a screen can then say "1 month's rent" and name the rent it means instead of
      reading today's rent against an old deposit and printing two figures that do not agree. */
   L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
-  L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false };
+  L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false, rentNative: Math.round(rentNative), signedYear: S.year };
   L.voidMonths = 0;
   const depositLabel = `Deposit from ${person.fullName}, ${prop.name} (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent, held)`;
   if (opts.postNow) {
@@ -411,7 +436,10 @@ export function tickLandlordMonth(S, prop) {
   /* v645 - the stored figure is the rent the tenant is charged: written from effectiveMonthlyRentNative, the one owner, so no screen or
      income line can read a pre-condition, pre-cycle number as "the rent". */
   const storedRentBefore = Number(prop.nativeMonthlyRent) || 0; /* the rent the tenant was being charged before this tick rewrote it */
+  if (L.tenant && L.lease && !(Number(L.lease.rentNative) > 0) && prop.tenantMode !== 'short_term') { L.lease.rentNative = marketMonthlyRentNative(S, prop); L.lease.signedYear = L.lease.signedYear || S.year; }
   prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
+  /* what the home would let for now, kept apart from the rent in force so a renewal can state both */
+  prop.marketRentNative = marketMonthlyRentNative(S, prop);
 
   /* v646 - A CHANGE IN THE RENT THAT PAYS THE PLAYER IS ALWAYS TOLD. A let property's rent moved by a third in one tick on a save that
      met a newer formula, and nothing said so. Two lines, both with the old and the new figure:
@@ -941,8 +969,11 @@ export function renewLease(S, propId, choice, raisePct = 5) {
   if (choice === 'same') {
     L.lease.monthsLeft = 12;
     L.lease.renewalOffered = false;
+    L.lease.signedYear = S.year;
     t.relationship = clamp(t.relationship + 5);
-    recordJournal(S, `${t.name} renewed the lease on ${prop.name} for another 12 months at the same ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
+    const mkt = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
+    const now = effectiveMonthlyRentLocal(S, prop);
+    recordJournal(S, `${t.name} renewed the lease on ${prop.name} for another 12 months at the same ${formatMoney(now, S.country)}/month.${Math.abs(mkt - now) / Math.max(1, now) >= 0.02 ? ` The home would let for ${formatMoney(mkt, S.country)} a month today (${mkt > now ? '+' : ''}${Math.round((mkt / Math.max(1, now) - 1) * 100)}%).` : ''}`, 'money');
     return { ok: true, outcome: 'renewed', msg: `Lease renewed at the same rent for 12 months.` };
   }
   if (choice === 'raise') {
@@ -951,7 +982,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     const acceptProb = clamp(0.55 + t.relationship / 200 - pct / 20 + marketAdj, 0.05, 0.95);
     const roll = rand(S);
     if (roll < acceptProb) {
-      L.rentPremiumPct = clamp((Number(L.rentPremiumPct) || 0) + pct, -50, 200);
+      L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + pct / 100)); L.lease.signedYear = S.year;
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
       t.relationship = clamp(t.relationship - 5);
@@ -960,7 +991,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     }
     if (rand(S) < 0.5) {
       const halfPct = Math.max(1, Math.round(pct / 2));
-      L.rentPremiumPct = clamp((Number(L.rentPremiumPct) || 0) + halfPct, -50, 200);
+      L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + halfPct / 100)); L.lease.signedYear = S.year;
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
       t.relationship = clamp(t.relationship - 3);
@@ -1068,8 +1099,9 @@ export function maintainProperty(S, propId) {
   walletMove(S, -cost, `Maintenance, ${prop.name} (wear and tear, condition +10)`, 'housing');
   prop.conditionPct = clamp(conditionPct + 10, 0, 100);
   L.monthsSinceMaintenance = 0;
-  recordJournal(S, `Paid ${formatMoney(cost, S.country)} for maintenance on ${prop.name}, fresh paint, small fixes, condition back to ${Math.round(prop.conditionPct)}%.`, 'housing');
-  return { ok: true, msg: `Maintenance done for ${formatMoney(cost, S.country)}, condition ${Math.round(prop.conditionPct)}%.` };
+  const askRent = L.tenant && prop.tenantMode !== 'short_term' ? ' It raises the rent you can ask at renewal; the rent your tenant pays now does not change.' : '';
+  recordJournal(S, `Paid ${formatMoney(cost, S.country)} for maintenance on ${prop.name}, fresh paint, small fixes, condition back to ${Math.round(prop.conditionPct)}%.${askRent}`, 'housing');
+  return { ok: true, msg: `Maintenance done for ${formatMoney(cost, S.country)}, condition ${Math.round(prop.conditionPct)}%.${askRent}` };
 }
 
 /* One property's landlord summary for the UI (pure read). */

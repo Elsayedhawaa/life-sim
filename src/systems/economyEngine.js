@@ -572,7 +572,6 @@ export function tickAssetsAnnually(S) {
     const fxBefore = convertCurrency(1, pCountry, S.country, S.year - 1), fxNow = convertCurrency(1, pCountry, S.country, S.year);
     const fxMove = pCountry === S.country || !fxBefore ? 0 : fxNow / fxBefore - 1;
     if(prop.ruralCabin){const ratio=eraLocalCost(10000,pCountry,S.year)/eraLocalCost(10000,pCountry,S.year-1);prop.annualTaxNative=Math.round((prop.annualTaxNative||0)*ratio);prop.annualInsuranceNative=Math.round((prop.annualInsuranceNative||0)*ratio);}
-    prop.nativeMonthlyRent = Math.round(prop.nativeMonthlyRent * (1 + Math.max(0, inf)));
     setPropertyValueLocal(S, prop);
     /* Every move of a home's value is said, in the shape the rent lines use: old figure, new figure, percentage, reason. */
     const newValue = Math.round(Number(prop.valueLocal) || 0);

@@ -2770,6 +2770,10 @@ export function getMacroEconomicRegime(country, year) {
   return { label: 'Balanced Secular Growth Cycle', propDelta: 0.04, note: 'Steady rental yields & wage progression', tone: 'neutral', generic: true };
 }
 
+/* A sitting long-term tenant keeps the rent signed on the lease; the work only raises what the home would let for at renewal. */
+function sittingTenantRentNote(prop) {
+  return prop && prop.landlord && prop.landlord.tenant && prop.tenantMode !== 'short_term' ? ' It raises the rent you can ask at renewal; your tenant keeps the rent signed.' : '';
+}
 export function renovateProperty(S, propId) {
   ensureExtendedState(S);
   const found = ownedPropertyOrRefusal(S, propId, 'No owned property found.');
@@ -2787,7 +2791,7 @@ export function renovateProperty(S, propId) {
   prop.conditionPct = 100;
   const reno = scalePropertyValue(S, prop, 1.055);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
-  recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100%. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).`, 'housing');
+  recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100%. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).${sittingTenantRentNote(prop)}`, 'housing');
   return { ok: true, msg: `Restored ${prop.name} to 100% (+5.5% equity)!` };
 }
 
@@ -2934,7 +2938,7 @@ export function remodelPropertyRoomPurpose(S, propId, specialtyId) {
   prop.remodeledRooms.push(spec.id);
   const wing = scalePropertyValue(S, prop, 1.045);
   S.housing.gehazInvestedLocal = (S.housing.gehazInvestedLocal || 0) + cost;
-  recordJournal(S, `Converted an interior wing of ${prop.name} into a ${spec.label} (${spec.benefit}). ${prop.name} is now worth ${formatMoney(wing.after, S.country)}, up from ${formatMoney(wing.before, S.country)} (+4.5%).`, 'housing');
+  recordJournal(S, `Converted an interior wing of ${prop.name} into a ${spec.label} (${spec.benefit}). ${prop.name} is now worth ${formatMoney(wing.after, S.country)}, up from ${formatMoney(wing.before, S.country)} (+4.5%).${sittingTenantRentNote(prop)}`, 'housing');
   return { ok: true, msg: `Built ${spec.label} (+4.5% equity)!` };
 }
 
@@ -2963,7 +2967,7 @@ export function expandPropertyFootprint(S, propId) {
   prop.indoorM2=prop.areaM2;
   prop.rooms = (prop.rooms || 3) + 1;
   const ext = scalePropertyValue(S, prop, 1.19);
-  recordJournal(S, `Approved municipal permit and built a +45 m² architectural wing onto ${prop.name} (now ${prop.areaM2} m²). It is now worth ${formatMoney(ext.after, S.country)}, up from ${formatMoney(ext.before, S.country)} (+19%).`, 'milestone');
+  recordJournal(S, `Approved municipal permit and built a +45 m² architectural wing onto ${prop.name} (now ${prop.areaM2} m²). It is now worth ${formatMoney(ext.after, S.country)}, up from ${formatMoney(ext.before, S.country)} (+19%).${sittingTenantRentNote(prop)}`, 'milestone');
   return { ok: true, msg: `Expanded ${prop.name} to ${prop.areaM2} m² (+19% value)!` };
 }
 

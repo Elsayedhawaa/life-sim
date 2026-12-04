@@ -1,6 +1,7 @@
 import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
 import { refreshGoalsProgress, migrateGoalDoneFromStages } from '../systems/goalFacts.js';
 import { setPropertyValueLocal } from '../systems/propertyValue.js';
+import { freezeLeaseRents } from '../systems/propertyLandlord.js';
 export { refreshGoalsProgress };
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
 import { discretionaryLock } from './discretionary.js';
@@ -287,9 +288,11 @@ export function loadGameFromStorage() {
         const identityFilled = backfillIdentityRecords(parsed);
         /* The repairs are done: say the revaluation now, from the finished state, and write it with the save. */
         const announced = announcePropertyReprice(parsed);
+        /* A let home whose lease carries no signed rent takes the rent it pays today, silently: it moves no figure. */
+        const leasesFrozen = freezeLeaseRents(parsed);
         /* A done flag no stage backs is cleared once, and said once, with the Legacy Score before and after. */
         const goalsFixed = migrateGoalDoneFromStages(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) { try { announcePropertyReprice(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
