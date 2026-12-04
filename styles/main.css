@@ -1186,6 +1186,18 @@ html.nl-open, html.nl-open body { overflow: hidden; }
   flex: 1;
   min-width: 160px;
 }
+/* The journal search is the same kind of field as the filter fields and takes their shape. */
+.text-input {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: var(--ink-main);
+}
 
 /* ---------- 3D ARCHITECTURAL STAGE & PROPERTY ARCHETYPES ---------- */
 .vis3d-home-wrap {
@@ -1624,7 +1636,9 @@ html[data-theme="dark"],
 #app[data-theme="dark"] input::placeholder,
 #app[data-theme="dark"] textarea::placeholder { color: var(--ink-secondary); opacity: 1; }
 #app[data-theme="dark"] .filter-input,
-#app[data-theme="dark"] .filter-select { background: var(--bg-canvas); }
+#app[data-theme="dark"] .filter-select,
+#app[data-theme="dark"] .text-input,
+#app[data-theme="dark"] #save-paste { background: var(--bg-canvas); color: var(--ink-main); border: 1px solid var(--line-strong); } /* the journal search and the paste box were the browser's own grey; they now match the filter fields */
 #app[data-theme="dark"] .shape-card { background: var(--bg-subtle); }
 #app[data-theme="dark"] .shape-card:hover { background: var(--bg-card); }
 #app[data-theme="dark"] .shape-card.active { background: var(--bg-accent-warm); }

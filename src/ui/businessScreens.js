@@ -23,7 +23,7 @@ import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
-import { evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
+import { evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, BUSINESS_PART_TIME_REV_MULT } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview } from '../systems/businessMonthly.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
 import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js';
@@ -547,6 +547,10 @@ function moneyHtml(S, biz, net, pl, hasPL) {
         <button class="btn btn-primary" data-action="tech-action" data-biz="${esc(biz.id)}" data-kind="fund-runway" data-value="${ask}">Fund it: ${money(S, ask)} (${owed > 0 ? `${money(S, owed)} of unpaid bills, then ` : ''}three months at ${money(S, burn)} a month)</button>
         <p class="muted">That comes out of your cash (${money(S, Math.round(Number(S.money.cash) || 0))}) and into the reserve, and any unpaid bills are paid from it first.</p>
       </div>`;
+    } else if (Math.max(0, Math.round(Number(t.arrears) || 0)) > 0) {
+      /* THE DEBT IS DRAWN WHENEVER IT EXISTS. The sentence lived only inside the warning above, so one good month (burn 0)
+         or a reserve that covers a month took it off the screen while the arrears were still owed. */
+      fundHtml = `<p class="muted" style="margin:10px 0">${money(S, Math.round(Number(t.arrears)))} of its bills are unpaid so far.</p>`;
     }
   }
   if (!hasPL) return `${fundHtml}<div class="bd-empty">No month settled yet</div>
@@ -1973,7 +1977,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   const headMonth = head ? head.m : null;
   const ways = [
     ['full_time', 'self', `Myself, full-time · ${BUSINESS_FULL_TIME_HOURS} h/week`],
-    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week`],
+    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week · ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)}% of the sales`],
     ['full_time', 'manager', 'A manager runs it']
   ];
   const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };

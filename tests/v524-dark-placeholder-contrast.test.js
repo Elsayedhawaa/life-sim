@@ -17,4 +17,13 @@ for (const [name, bg] of [['journal and paste field (browser dark default)', [59
   assert.ok(r >= 4.5, `${name}: ${r.toFixed(2)}:1`);
 }
 assert.ok(ratio([117, 117, 117], [59, 59, 59]) < 4.5, 'the old default failed, at 2.43:1');
+/* and the journal search and the paste box are themed fields like the filter fields, not the browser's grey */
+assert.match(css, /#app\[data-theme="dark"\] \.text-input,\s*#app\[data-theme="dark"\] #save-paste \{ background: var\(--bg-canvas\); color: var\(--ink-main\);/);
+const shape = css.match(/\n\.text-input \{[^}]*\}/);
+const fshape = css.match(/\.filter-input, \.filter-select \{[^}]*\}/);
+assert.ok(shape && fshape, 'both field rules exist');
+for (const prop of ['padding', 'border', 'border-radius', 'font-size']) {
+  const g = (b) => (b[0].match(new RegExp('\\n\\s*' + prop + ': ([^;]+);')) || [])[1];
+  assert.ok(g(shape) && g(shape) === g(fshape), `the journal field and the filter fields share ${prop}: ${g(shape)} vs ${g(fshape)}`);
+}
 console.log('v524 ok');
