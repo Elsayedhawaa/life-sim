@@ -2932,7 +2932,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
       ${o.map(c=>{let s=c.relationshipProgress,d=js(e,c);return`<div class="card"><strong>${k(c.firstName)} \xB7 ${s?.stage==="separated"?"Separated":"Together"}</strong><div class="muted">${d.ambition>65?"Ambitious \xB7 ":""}${d.thrift>65?"Careful with money \xB7 ":""}${d.independence>55?"Independent \xB7 ":""}${d.wantsChildren?"Wants children":"Does not want children"}</div>${d.pending?`<p>${k(G9[d.pending.kind])}${d.pending.kind==="spending"?` \xB7 ${k(y(by(e,"spending"),e.country))}`:""}</p><button class="btn btn-sm" data-action="spouse-decision" data-spouse="${c.id}" data-accept="yes">Agree</button> <button class="btn btn-sm" data-action="spouse-decision" data-spouse="${c.id}" data-accept="no">Not now</button>`:""}${s?.affair&&s.affair.status!=="hidden"?"<p>Affair confirmed</p>":""}${s?.courtCase?`<p>${k(s.courtCase.stage)} \xB7 ${Math.max(0,s.courtCase.dueAt-e.year*12-e.month)} mo</p>`:""}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm" data-action="relationship-step" data-spouse="${c.id}" data-step="counsel">Counseling</button>${s?.stage==="separated"?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${c.id}" data-step="reconcile" ${s?.courtCase?"disabled":""}>Reconcile</button>`:`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${c.id}" data-step="separate">Separate</button>`}${s?.affair?.status==="discovered"?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${c.id}" data-step="discuss">Discuss affair</button>`:""}</div></div>`}).join("")}
       ${o.length>0?`
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft)">
-          ${e.marriage.pregnancy?`<span class="hud-pill" style="background:#EAF6F0;color:#1B734E">Expecting Baby in ${e.marriage.pregnancy.dueMonths} month(s)!</span>`:`<button class="btn btn-primary btn-sm" data-action="toggle-baby" ${o.every(c=>c.relationshipProgress?.stage==="separated")?"disabled":""}>${e.marriage.tryingForBaby?"\u2713 Trying for Baby (Pause)":"Try for a Baby"}</button>`}
+          ${e.marriage.pregnancy?`<span class="hud-pill" style="background:#EAF6F0;color:#1B734E">Expecting baby in ${e.marriage.pregnancy.dueMonths} month${e.marriage.pregnancy.dueMonths===1?"":"s"}!</span>`:`<button class="btn btn-primary btn-sm" data-action="toggle-baby" ${o.every(c=>c.relationshipProgress?.stage==="separated")?"disabled":""}>${e.marriage.tryingForBaby?"\u2713 Trying for Baby (Pause)":"Try for a Baby"}</button>`}
           <button class="btn btn-sm" data-action="cycle-split">Finances: ${e.marriage.householdSplit==="traditional_provider"?"Provider":e.marriage.householdSplit==="shared_50_50"?"Shared 50/50":"Proportional"}</button>
           ${o.some(c=>c.residenceCountry!==e.country)?`<button class="btn btn-navy btn-sm" data-action="reunify-family">Sponsor Family Reunification to ${k(Y(e.country).name)}</button>`:""}
           <button class="btn btn-sm" data-action="divorce" data-mode="standard">Divorce, sell shared titles</button><button class="btn btn-sm" data-action="divorce" data-mode="standard" data-assets="buyout">Negotiate keeping home/car titles (cash buyout)</button>
@@ -3235,7 +3235,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     </div>
     <div class="muted" style="margin-top:4px">${t.workModes.map(s=>`\u2022 <strong>${k(s.label)}:</strong> ${k(s.preview)}`).join("<br>")}</div>
 
-    <div style="margin-top:12px"><strong>Step up</strong> <span class="muted">Your manager remembers who volunteered (${t.steppedUpCount} time(s) on your record)</span></div>
+    <div style="margin-top:12px"><strong>Step up</strong> <span class="muted">Your manager remembers who volunteered (${t.steppedUpCount} time${t.steppedUpCount===1?"":"s"} on your record)</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
       ${t.takeOn.map(s=>`<button class="btn btn-sm" data-action="job-takeon" data-kind="${s.kind}">${k(s.label)}</button>`).join("")}
     </div>
@@ -3278,7 +3278,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
       </div>`).join("")}
     ${t.reference?`<div class="muted" style="margin-top:4px">Reference on file: <strong>${k(t.reference.fromName)}</strong> (strength ${t.reference.strength}%), it helps your next promotion interview and job application.</div>`:'<div class="muted" style="margin-top:4px">No reference on file yet. Ask someone who respects and trusts you (65% respect, 60% trust).</div>'}
 
-    <div style="margin-top:12px"><strong>Your standing</strong> <span class="muted">Warnings: ${r.warnings} of 3${r.performancePlan?" \xB7 you are on a performance plan":""}${r.noticeServing?` \xB7 notice being served (${Math.max(0,r.noticeServing.untilTurn-e.turn)} month(s) left)`:""}. Dismissal only follows warnings, never out of nowhere. If you were dismissed today, severance would be ${k(y(r.severanceAmount,e.country))} (${r.severanceMonths} months\u2019 pay, ${r.severanceSource==="law"?"by law":"usual practice"}).</span></div>
+    <div style="margin-top:12px"><strong>Your standing</strong> <span class="muted">Warnings: ${r.warnings} of 3${r.performancePlan?" \xB7 you are on a performance plan":""}${r.noticeServing?` \xB7 notice being served (${Math.max(0,r.noticeServing.untilTurn-e.turn)} month${Math.max(0,r.noticeServing.untilTurn-e.turn)===1?"":"s"} left)`:""}. Dismissal only follows warnings, never out of nowhere. If you were dismissed today, severance would be ${k(y(r.severanceAmount,e.country))} (${r.severanceMonths} months\u2019 pay, ${r.severanceSource==="law"?"by law":"usual practice"}).</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
       <button class="btn btn-sm" data-action="job-resign-notice">Resign (Serve ${r.noticeMonths}-Month Notice)</button>
       <button class="btn btn-sm" data-action="job-walkout">Walk Out Now (No Notice, Poor Reference)</button>
@@ -3414,7 +3414,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
     <div class="card">
       <div class="section-head">
         <h3>Unemployment Insurance</h3>
-        <span class="hud-pill">${d.monthsLeft} month(s) left</span>
+        <span class="hud-pill">${d.monthsLeft} month${d.monthsLeft===1?"":"s"} left</span>
       </div>
       <div class="muted">
         Paying <strong>${k(y(d.monthlyBenefit,e.country))}</strong> a month while you are out of work${d.lastEmployer?`, after the redundancy from ${k(d.lastEmployer)}`:""} (since ${d.startedYear}).
@@ -4220,7 +4220,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
       <div class="card">
         <div class="section-head">
           <h3>Personal Loan Facilities (3 sizes)</h3>
-          <span class="muted">${e.money.loans.length} active loan(s)</span>
+          <span class="muted">${e.money.loans.length} active loan${e.money.loans.length===1?"":"s"}</span>
         </div>
         ${xd(e)&&e.money.loans.map(l=>`
           <div class="muted" style="margin-bottom:6px">\u2022 <strong>${k(l.label)}</strong>: ${k(y(l.balance,e.country))} remaining (${k(y(l.monthlyPayment,e.country))}/mo \xB7 ${l.deferredEducation&&e.education.university?"deferred while enrolled, no interest":l.inCollections?"collections, no new interest":`${l.remainingMonths}m left`})</div>
@@ -4913,7 +4913,7 @@ ${Jee(e)}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${aa("hospital",18)} Hospitals, Diagnostics & Prescriptions</h2>
-        <span class="hud-pill">${e.medical.conditions.length?`${e.medical.conditions.length} Active Condition(s)`:"Clear Bill of Health"}</span>
+        <span class="hud-pill">${e.medical.conditions.length?`${e.medical.conditions.length} active condition${e.medical.conditions.length===1?"":"s"}`:"Clear Bill of Health"}</span>
       </div>
       ${tae(e)}
       <div class="muted" style="font-size:0.78rem;margin-bottom:6px">Fitness: <strong>${Math.round(e.skills?.fitness||50)}/100</strong>, staying fit slows how fast your health falls after 50. Last full checkup: <strong>${e.medical.lastCheckupYear?k(String(e.medical.lastCheckupYear)):"never"}</strong>, regular checkups catch serious illness earlier, when it is easier to treat.</div>
@@ -5004,7 +5004,7 @@ ${Jee(e)}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${aa("passport",18)} ICAO Doc 9303 Biometric Passports &amp; Border Stamps</h2>
-        ${e.legal.travelBanInCountry?`<span class="hud-pill text-bad">TRAVEL BAN (${k(Y(e.legal.travelBanInCountry).name)})</span>`:`<span class="hud-pill">${c} Valid Booklet${c===1?"":"s"}</span>`}
+        ${e.legal.travelBanInCountry?`<span class="hud-pill text-bad">TRAVEL BAN (${k(Y(e.legal.travelBanInCountry).name)})</span>`:`<span class="hud-pill">${c} valid booklet${c===1?"":"s"}</span>`}
       </div>
       <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${k(Y(e.country).name)}</strong><br>Citizenship: ${k(e.legal.citizenships.map(s=>Y(s).name).join(", "))}<br>Status: ${k(e.legal.residency.kind.replace(/_/g," "))}<br>${k(e.legal.residency.permitName||"")}${e.legal.residency.expiresYear?` \xB7 expires ${e.legal.residency.expiresMonth||12}/${e.legal.residency.expiresYear}`:""}<br>Moving does not grant a new nationality or passport.${e.education.university?.international||e.postgrad?.active?.international?"<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>":""}</div>
       ${TB(e)}
@@ -5089,7 +5089,7 @@ ${Jee(e)}
         Points breakdown: Recognized Degree (+4), Shortage STEM/Med (+1), 2\u20135+ Yrs Exp (+2/+3), Goethe German B2 (+3), IELTS C1 (+1), Age &lt;35 (+2). Grants 12 months in Germany to interview without a prior sponsor!
       </p>
       <button class="btn btn-primary btn-sm" data-action="apply-chancenkarte" ${e.year>=2024&&t>=6&&e.country!=="deu"?"":"disabled"}>
-        ${e.year<2024?"Launches in 2024":t<6?`Need ${6-t} More Point(s)`:"Apply for German Chancenkarte \u2192"}
+        ${e.year<2024?"Launches in 2024":t<6?`Need ${6-t} more point${6-t===1?"":"s"}`:"Apply for German Chancenkarte \u2192"}
       </button>
       ${e.country==="deu"?Le("You already live in Germany","No Opportunity Card needed"):""}
     </div>
