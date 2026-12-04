@@ -153,10 +153,13 @@ export function siteBase(b) {
   const namedLevel = named >= 0 ? named : legacy;
   if (namedLevel > level) level = namedLevel;
   if (b && b.enterprise && Number(b.enterprise.office) !== level) b.enterprise.office = level;
-  if (b && b.premises && (namedLevel !== level || !b.premises.label)) b.premises.label = BASE_LABELS[level];
+  /* v624 - THE UNIT KEEPS ITS OWN NAME. A unit rented as "Small yard" is not renamed into the rung's words: only a
+     label written by an older build (a legacy word) or an empty one is brought up to the current words. The rung
+     decides the crew allowance; it does not rename the place the player rented. */
+  if (b && b.premises && (legacy >= 0 || !b.premises.label)) b.premises.label = BASE_LABELS[level];
   return {
     level,
-    label: BASE_LABELS[level],
+    label: String(b?.premises?.label || BASE_LABELS[level]),
     rent: Math.max(0, Number(b?.premises?.monthlyRentLocal) || 0),
     crews: BASE_CREWS[level]
   };
