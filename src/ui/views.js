@@ -1122,7 +1122,10 @@ export function renderLifeTabHtml(S, uiState = {}) {
     else if (ls.required && !ls.held) items.push({ label: `Your job needs ${ls.required.label}, you do not hold it yet`, tab: 'work', cta: 'Train & Licences' });
     try { const prq = permitRenewalQuote(S); if (prq.ok) items.push({ label: `${prq.permitName} is due for renewal`, tab: 'world', cta: 'Passport' }); } catch (_) {}
     if (zakat.eligible && S.credentials.zakatLastYearPaid !== S.year) items.push({ label: `Zakat for ${S.year} is due (${formatMoney(zakat.due, S.country, true)})`, action: 'pay-zakat', cta: 'Pay now' });
-    const noWork = S.player.age >= 18 && !S.career?.employed && !S.career?.job && !S.education?.university && !S.postgrad?.active && !S.career?.retired;
+    /* A FOUNDER IS NOT OUT OF WORK. The card said "No work right now" on a screen whose header said Founder and
+       whose next block said "Running Hawaa Tech with 7 employees": two answers to one question, three lines apart. */
+    const runsABusiness = ((S.career && S.career.businesses) || []).some(b => b && !b.dead);
+    const noWork = S.player.age >= 18 && !S.career?.employed && !S.career?.job && !S.education?.university && !S.postgrad?.active && !S.career?.retired && !runsABusiness;
     if (noWork) items.push({ label: 'No work right now', tab: 'work', cta: 'Job market' });
     return items;
   })();
