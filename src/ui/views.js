@@ -3044,13 +3044,6 @@ function renderPayslipHtml(S, job, cObj, isCit) {
      computePayslip on the contract gross used to disagree in a crisis
      year; it no longer runs here. */
   const slip = salaryNetFor(S);
-  const midMonthly = eraSalary(cObj.annualSalaryTiers2026.mid / 12, S.country, S.year);
-  const ratio = midMonthly > 0 ? slip.gross / midMonthly : 0;
-  const verdict = ratio >= 1.5 ? 'well above the typical mid-career pay here'
-    : ratio >= 1.1 ? 'above the typical mid-career pay here'
-    : ratio >= 0.8 ? 'about the typical mid-career pay here'
-    : ratio >= 0.5 ? 'below the typical mid-career pay here'
-    : 'far below the typical mid-career pay here';
   const freeBand = slip.taxBands.find(b => b.rate === 0);
   const taxedBands = slip.taxBands.filter(b => b.rate > 0 && b.taxMonthly > 0);
   const homeNote = S.country !== S.homeCountry
@@ -3075,13 +3068,12 @@ function renderPayslipHtml(S, job, cObj, isCit) {
           return r('Base pay', esc(formatMoney(slip.baseGross, S.country)), '')
             + (slip.overtimePay > 0 ? r('Overtime pay', '+' + esc(formatMoney(slip.overtimePay, S.country)), '20 extra hours at the overtime rate') : '')
             + r('Gross paid', esc(formatMoney(slip.gross, S.country)), '', true)
-            + r('Income tax', '-' + esc(formatMoney(slip.incomeTax, S.country)), taxNote)
-            + r('Social insurance', '-' + esc(formatMoney(slip.socialSecurity, S.country)), `${(slip.gross > 0 ? slip.socialSecurity / slip.gross * 100 : 0).toFixed(1)}% of gross${S.country === 'usa' ? ', Social Security and Medicare, separate from 401(k)' : ', of which pension ' + esc(formatMoney(slip.pensionContribution, S.country)) + ' a month'}`)
-            + `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0 5px"><div style="min-width:0"><div style="${ink};font-weight:800">Net take-home</div><div style="${sub};font-size:0.76rem;padding-top:1px">${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance${job.workMode === 'overtime' ? ', overtime is on, so this net includes the overtime pay' : ''}. Allowances are included in gross.</div></div><strong class="mono text-good" style="white-space:nowrap;font-size:1.02rem">${esc(formatMoney(slip.net, S.country))}</strong></div>`;
+            + r('Income tax', (slip.incomeTax > 0 ? '-' : '') + esc(formatMoney(slip.incomeTax, S.country)), taxNote)
+            + r('Social insurance', (slip.socialSecurity > 0 ? '-' : '') + esc(formatMoney(slip.socialSecurity, S.country)), `${(slip.gross > 0 ? slip.socialSecurity / slip.gross * 100 : 0).toFixed(1)}% of gross${S.country === 'usa' ? ', Social Security and Medicare, separate from 401(k)' : ', of which pension ' + esc(formatMoney(slip.pensionContribution, S.country)) + ' a month'}`)
+            + `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0 5px"><div style="min-width:0"><div style="${ink};font-weight:800">Net take-home</div><div style="${sub};font-size:0.76rem;padding-top:1px">${[slip.incomeTax > 0 ? `${Math.round(slip.effectiveRate * 100)}% of gross goes on tax and social insurance` : '', job.workMode === 'overtime' ? 'overtime is on, so this net includes the overtime pay' : '', 'allowances are included in gross'].filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())}.</div></div><strong class="mono text-good" style="white-space:nowrap;font-size:1.02rem">${esc(formatMoney(slip.net, S.country))}</strong></div>`;
         })()}
         </div>
-        ${/* v3 S5a, why the gross itself is what it is: hiring, re-indexes, performance, raises. */ `<details class="cause-block"><summary>Why this pay</summary>${salaryCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Pay is an estimate anchored to each year's price level; the rung benchmark above is an approximate scale, not an official statistic.</p></details>`}
-        <div class="muted" style="margin-top:4px">Benchmark for a mid-career salary in ${esc(cObj.name)} that year: about ${esc(formatMoney(Math.round(midMonthly), S.country))}/mo (scaled back from 2026 pay tiers, not an official statistic). Your gross is ${ratio.toFixed(2)}× that, ${esc(verdict)}.</div>
+        ${/* v3 S5a, why the gross itself is what it is: hiring, re-indexes, performance, raises. */ `<details class="cause-block"><summary>Why this pay</summary>${salaryCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}</details>`}
         ${homeNote}
         ${slip.employerPension > 0 ? `<div class="muted">Your employer also pays ${esc(formatMoney(slip.employerPension, S.country))}/mo into your pension on top of your gross. Never deducted from you.</div>` : ''}
       </div>
