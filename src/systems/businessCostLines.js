@@ -20,6 +20,9 @@ export function businessCostLines(pl) {
   push('goods', 'Goods', pl?.goods || 0, 'what the items sold cost');
   /* v559 - A SOFTWARE COMPANY'S BILLS HAVE NAMES TOO. Hosting and the platform fee sat inside one lump called other costs,
      so a studio with a 3,015 cloud bill read as 3,158 of nothing in particular. */
+  /* v604 - THE COURIER IS ITS OWN LINE. A shop running delivery without a driver pays it out of the month; a driver on the
+     payroll removes it. */
+  push('courier', 'Courier', pl?.courier || 0, 'the deliveries, with no driver on the payroll');
   push('cloud', 'Hosting and servers', pl?.cloud || 0, 'what the servers cost a month');
   push('platform', 'Platform and tools', pl?.fixed || 0, 'the software the product runs on');
   const oh = Array.isArray(pl?.overheads) ? pl.overheads : [];

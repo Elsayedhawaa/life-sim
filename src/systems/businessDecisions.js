@@ -458,7 +458,8 @@ export function leverPhrase(S, biz, id, pctOverride = null) {
     const base = Number(biz?.lastPL?.chain?.visitsDay) > 0 ? Number(biz.lastPL.chain.visitsDay) : (Number(ch.visitsDay) || 0);
     const n = Math.round(pct * base);
     if (n === 0) return 'nothing this month';
-    return n < 0 ? `${-n} fewer people a day through the door` : `${n} more people a day through the door`;
+    /* v604 - CUSTOMERS, NOT THE DOOR. The player reads what the street brings, not the fittings. */
+    return n < 0 ? `${-n} fewer customers a day` : `${n} more customers a day`;
   }
   if (spec.lever === 'ticket') {
     const extra = pct * ch.ticketBase;
