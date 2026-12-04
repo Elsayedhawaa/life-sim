@@ -128,8 +128,9 @@ function renderTenantCardHtml(S, prop) {
     : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
+  /* P4(c) - "0 months left" was printed for months while a renewal sat unanswered. A lease waiting on the player says so. */
   const leaseLine = t ? `
-    <div style="margin:6px 0"><strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and the ${esc(sum.market.label.toLowerCase())} market are already in that rent).</span></div>` : '';
+    <div style="margin:6px 0"><strong>${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'Renewal waiting for your answer' : `Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left`}</strong> <span class="muted">${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty. ' : 'of a 12-month lease '}at <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and the ${esc(sum.market.label.toLowerCase())} market are already in that rent).</span></div>` : '';
 
   const damageHtml = openDamage.length ? `
     <div style="margin:6px 0">

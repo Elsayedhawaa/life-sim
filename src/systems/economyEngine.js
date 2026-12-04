@@ -1025,6 +1025,15 @@ export function settleHouseholdMonth(S) {
   if (S) refillSocialEnergy(S); /* v2.15 W3 */
   if (!S || S.player.age < 18) return;
 
+  /* P4(a) - THE RENT EACH LET HOME IS CHARGING AS THE MONTH OPENS, taken before this settlement rewrites valueLocal from nativeValue
+     and the market rent moves with it. A lease from an older save that carries no signed rent is frozen at this figure, so the rent
+     the player was being charged last month is the rent the lease holds - not the market figure this month's turn happens to price. */
+  const rentInForceOpen = new Map();
+  for (const p of (S.housing?.properties || [])) {
+    if (!p || !p.rentedOut || p.tenantMode === 'short_term') continue;
+    rentInForceOpen.set(p.id, Math.round(effectiveMonthlyRentNative(S, p)));
+  }
+
   const cObj = getCountry(S.country);
   const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0, bizLiving: 0 };
   let netDelta = 0;
@@ -1489,7 +1498,7 @@ export function settleHouseholdMonth(S) {
        market value, lease / eviction / damage / tenant search); it
        never moves cash — money it discovers arrives as pendingMoves
        and is posted below through the settlement's own buckets. */
-    tickLandlordMonth(S, prop);
+    tickLandlordMonth(S, prop, rentInForceOpen.get(prop.id));
     if (prop.rentedOut && prop.id !== S.housing.currentHomeId) {
       const ll = landlordRentForMonth(S, prop);
       if (ll) {

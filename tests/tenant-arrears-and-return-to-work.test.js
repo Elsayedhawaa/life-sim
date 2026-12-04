@@ -42,7 +42,8 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
   const { S, p, t } = scene();
   for (let i = 0; i < 24; i++) L.landlordRentForMonth(S, p);
   assert.equal(t.arrearsLocal, ceilingOf(S, p), '24 months out of work stops at the six-month ceiling');
-  const atCeiling = S.journal.filter(e => /and stop there/.test(e.text));
+  /* P4(b): the sentence was reworded by ruling - it no longer says the balance "stops there", it says what the cap does. */
+  const atCeiling = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
   assert.equal(atCeiling.length, 1, `one line says where it stops: ${S.journal.map(e => e.text).join(' | ')}`);
   assert.ok(atCeiling[0].text.includes(money(S, ceilingOf(S, p))), 'the line names the ceiling');
   const shown = [S.activeScene, ...(S.sceneQueue || [])].filter(Boolean).map(q => q.title).join(' | ');
@@ -57,14 +58,14 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
   const { S, p, t } = scene({ arrears: 536702 });
   L.landlordRentForMonth(S, p);
   assert.equal(t.arrearsLocal, 536702, 'the stored figure is not restated');
-  const line = S.journal.filter(e => /and stop there/.test(e.text));
+  const line = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
   assert.equal(line.length, 1, 'one line says so');
   assert.ok(line[0].text.includes('536,702'), `the line names the stored figure: ${line[0].text}`);
   assert.ok(line[0].text.includes(money(S, ceilingOf(S, p))), `and the ceiling: ${line[0].text}`);
   const shownAtCeiling = [S.activeScene, ...(S.sceneQueue || [])].filter(Boolean).map(q => q.title).join(' | ');
   assert.ok(/months behind/.test(shownAtCeiling), `the decision scene is put in front of him when the ceiling is where it stops: ${shownAtCeiling}`);
   L.landlordRentForMonth(S, p);
-  assert.equal(S.journal.filter(e => /and stop there/.test(e.text)).length, 1, 'it is said once, not every month');
+  assert.equal(S.journal.filter(e => /at or above the six-month cap/.test(e.text)).length, 1, 'it is said once, not every month');
 }
 
 /* 4. An out-of-work tenant finds work again, and the label goes with it. */

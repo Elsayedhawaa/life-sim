@@ -32,13 +32,13 @@ function scene() {
   assert.ok(t.arrearsLocal > ceiling, `the fixture stands over the ceiling (${t.arrearsLocal} > ${ceiling})`);
   L.landlordRentForMonth(S, p);
   assert.equal(t.lateMonths, 0, 'he paid the month, no miss is what this case is about');
-  const line = S.journal.filter(e => /and stop there/.test(e.text));
+  const line = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
   assert.equal(line.length, 1, `the ceiling line is written on the first settled month even though he paid: ${S.journal.map(e => e.text).join(' | ')}`);
   assert.ok(line[0].text.includes('536,702'), `it names the figure that stops: ${line[0].text}`);
   assert.ok(line[0].text.includes(money(ceiling)), `and the ceiling: ${line[0].text}`);
   L.landlordRentForMonth(S, p);
   L.landlordRentForMonth(S, p);
-  assert.equal(S.journal.filter(e => /and stop there/.test(e.text)).length, 1, 'once per tenancy, not every month');
+  assert.equal(S.journal.filter(e => /at or above the six-month cap/.test(e.text)).length, 1, 'once per tenancy, not every month');
 }
 
 /* 2. Opening the save writes nothing: the line belongs to the first settled month, not to load. */
@@ -49,6 +49,6 @@ function scene() {
   writeSave(localStorage, S);
   const loaded = loadGameFromStorage();
   assert.ok(loaded, 'the save opens');
-  assert.equal((loaded.journal || []).filter(e => /and stop there/.test(e.text)).length, 0, 'opening the save writes no ceiling line');
+  assert.equal((loaded.journal || []).filter(e => /at or above the six-month cap/.test(e.text)).length, 0, 'opening the save writes no ceiling line');
 }
 console.log('tenant arrears ceiling, first settle: ok');

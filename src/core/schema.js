@@ -1014,6 +1014,17 @@ export function businessLineLabel(biz) {
 export function companyStakeWorth(S, biz) {
   return convertCurrency(ownedCompanyNetValue(biz, businessValuation({ ...biz, equityOwned: 100 }, S)), biz.figuresCurrency || biz.country || S.country, S.country, S.year);
 }
+/* What a receivable is COUNTED at in net worth, in household money. A personal loan counts at face value; a former tenant's rent
+   debt counts up to the debtor's own savings, which is all that can ever be collected from them. */
+export function receivableCountedLocal(S, r) {
+  const face = Math.max(0, Math.round(Number(r && r.balance) || 0));
+  if (!String((r && r.id) || '').startsWith('receivable_prop_')) return face;
+  const p = S.people && S.people[r.personId];
+  if (!p) return face;
+  const native = Math.max(0, Number(p.career && p.career.savingsLocal) || 0);
+  const available = Math.max(0, Math.floor(convertCurrency(native, p.residenceCountry || S.country, r.country || S.country, S.year)));
+  return Math.min(face, available);
+}
 export function netWorthLines(S) {
   const lines = [];
   if (!S) return lines;
@@ -1022,7 +1033,11 @@ export function netWorthLines(S) {
   put('savings', 'Savings', Number(S.money.savings) || 0);
   put('deposit', 'Tenancy deposit held', playerDepositValue(S));
   put('rentArrears', 'Rent you owe', -Math.max(0,Number(S.housing?.playerLease?.rentArrears)||0));
-  { let owed = 0; for(const r of S.money.personalReceivables||[])if(r.status==='open'&&S.people[r.personId]?.alive)owed+=convertCurrency(r.balance,r.country,S.country,S.year); put('receivables','Money people owe you',owed); }
+  /* P4 - A FORMER TENANT'S RENT DEBT IS COUNTED UP TO WHAT THEY ACTUALLY HOLD. Collection is already capped by the borrower's own
+     savings (settlePersonalReceivable pays no more than they have), so counting the full face value put money in net worth that
+     could never arrive: a jobless tenant owing 532,394 added 532,394 to his net worth. A rent debt (a receivable_prop_* record)
+     counts min(balance, the debtor's savings); a personal loan still counts at face value, and the deceased write-off is unchanged. */
+  { let owed = 0; for(const r of S.money.personalReceivables||[])if(r.status==='open'&&S.people[r.personId]?.alive)owed+=receivableCountedLocal(S,r); put('receivables','Money people owe you',owed); }
   const circle=S.gamiya;if(circle?.active&&Number.isFinite(circle.paidTotal))put('gamiya',circle.receivedPot?'Gam\'iya still to pay':'Gam\'iya paid in',circle.receivedPot?-(Math.max(0,circle.totalMonths-circle.currentMonth)*circle.monthlyContribution+(circle.arrears||0)):circle.paidTotal);
   const pen=S.career?.market?.pension;if(pen)put('pension','Pension',Math.max(0,Number(pen.pot)||0)+Math.max(0,Number(pen.paidOut?.remaining)||0));
   put('certificates', 'Certificates', (S.money.certificates || []).reduce((n, cd) => n + (Number(cd.principal) || 0), 0));

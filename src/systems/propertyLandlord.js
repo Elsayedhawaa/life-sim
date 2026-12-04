@@ -233,18 +233,31 @@ export function marketMonthlyRentNative(S, prop) {
   return Math.max(1, Math.round(base * conditionRentFactor(prop.conditionPct) * market.rentIndex * modeMult * premium));
 }
 
-/* A let home whose lease carries no signed rent (a save from before leases held one) takes the rent it is paying today, exactly,
-   and says nothing: it moves no figure. Returns how many leases were frozen. */
+/* A let home whose lease carries no signed rent (a save from before leases held one) is FROZEN at the rent it is charging at this
+   moment - not the older figure the diary remembers, not a fresh market read each month. It is written once into the lease and
+   said once in the journal, because a rent that quietly changes itself is the fault the player reported. A renewal re-prices it,
+   with its own line. Returns how many leases were frozen. */
+export function freezeLegacyLeaseRent(S, prop, rentInForceNative) {
+  if (!prop || typeof prop !== 'object' || !prop.rentedOut || prop.tenantMode === 'short_term') return 0;
+  const L = normalizeLandlordState(S, prop);
+  if (!L.tenant || !L.lease || Number(L.lease.rentNative) > 0) return 0;
+  /* THE RENT THIS HOME WAS BEING CHARGED, in this order: the figure the settlement took as the month opened (the rent last month's
+     charge was built from), the rent the lease itself charged last month, then the rent in force right now. Never a fresh market
+     read of the current month, which is what made the rent move under the tenant. */
+  const chargedLastMonth = Number(rentInForceNative) > 0 ? Math.round(Number(rentInForceNative))
+    : (Number(L.lastRentNative) > 0 ? Math.round(Number(L.lastRentNative)) : Math.round(effectiveMonthlyRentNative(S, prop)));
+  const frozenNative = chargedLastMonth;
+  L.lease.rentNative = frozenNative;
+  L.lease.signedYear = L.lease.signedYear || S.year;
+  L.lease.legacyRentFrozen = { year: S.year, month: S.month };
+  const localRent = Math.round(convertCurrency(frozenNative, prop.country || S.country, S.country, S.year));
+  recordJournal(S, `The rent on ${prop.name} is fixed at ${formatMoney(localRent, S.country)} a month for the rest of this lease: it is what ${L.tenant.name} is being charged now, and it changes only when the lease is renewed.`, 'money');
+  return 1;
+}
+
 export function freezeLeaseRents(S) {
   let n = 0;
-  for (const prop of (S.housing?.properties || [])) {
-    if (!prop || !prop.rentedOut || prop.tenantMode === 'short_term') continue;
-    const L = normalizeLandlordState(S, prop);
-    if (!L.tenant || !L.lease || Number(L.lease.rentNative) > 0) continue;
-    L.lease.rentNative = marketMonthlyRentNative(S, prop);
-    L.lease.signedYear = L.lease.signedYear || S.year;
-    n++;
-  }
+  for (const prop of (S.housing?.properties || [])) n += freezeLegacyLeaseRent(S, prop);
   return n;
 }
 
@@ -404,9 +417,14 @@ export function findTenant(S, prop, opts = {}) {
    long-term homes. NEVER moves cash: money goes through
    pendingMoves, which the settlement posts.
    ------------------------------------------------------------------ */
-export function tickLandlordMonth(S, prop) {
+export function tickLandlordMonth(S, prop, rentInForceNative) {
   if (!prop || typeof prop !== 'object') return;
   const L = normalizeLandlordState(S, prop);
+  /* P4(a) - A LEASE FROM AN OLDER SAVE HAS NO SIGNED RENT ON IT, and the rent in force re-priced itself as the market moved: on his
+     save the villa's rent fell from the 63,624 the diary says he renewed at to 32,657 without a word. It is frozen here, at the top
+     of the tick, at the rent the month has just charged - before condition decay and the market cycle move the number the formula
+     would return later in this same tick. One line, once per lease. */
+  freezeLegacyLeaseRent(S, prop, rentInForceNative);
   tickPropertyMarketMonth(S);
 
   /* Condition falls when nobody maintains the place: faster while
@@ -436,7 +454,6 @@ export function tickLandlordMonth(S, prop) {
   /* v645 - the stored figure is the rent the tenant is charged: written from effectiveMonthlyRentNative, the one owner, so no screen or
      income line can read a pre-condition, pre-cycle number as "the rent". */
   const storedRentBefore = Number(prop.nativeMonthlyRent) || 0; /* the rent the tenant was being charged before this tick rewrote it */
-  if (L.tenant && L.lease && !(Number(L.lease.rentNative) > 0) && prop.tenantMode !== 'short_term') { L.lease.rentNative = marketMonthlyRentNative(S, prop); L.lease.signedYear = L.lease.signedYear || S.year; }
   prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
   /* what the home would let for now, kept apart from the rent in force so a renewal can state both */
   prop.marketRentNative = marketMonthlyRentNative(S, prop);
@@ -567,16 +584,23 @@ export function tickLandlordMonth(S, prop) {
   }
 
   /* --- Lease end: the player chooses, the tenant answers. --- */
+  /* P4(c) - A RENEWAL LEFT UNANSWERED USED TO FREEZE THE LEASE AT 0 MONTHS FOR EVER: his save has two of them, four months on, with
+     the card still reading "0 months left". The answer is now awaited for one further month, said on the card, and if it does not
+     come the tenant leaves and the home goes void, with a line. */
+  if (L.lease.renewalOffered && L.lease.monthsLeft <= 0) {
+    const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+    if (!L.lease.renewalWaitFrom) {
+      L.lease.renewalWaitFrom = nowIdx;
+    } else if (nowIdx > L.lease.renewalWaitFrom) {
+      endTenancy(S, prop, 'the renewal went unanswered');
+      return;
+    }
+  }
   if (L.lease.monthsLeft <= 0 && !L.lease.renewalOffered) {
     if (!rentAffordability(S, prop).affordable) {
       /* v646 - the lease ran out and the rent is above what a new tenant could pay: the tenancy ends here, for a reason the player has been told. */
-      const t = L.tenant; const q = rentAffordability(S, prop);
+      const q = rentAffordability(S, prop);
       endTenancy(S, prop, `the lease ended and the rent of ${formatMoney(q.rentLocal, S.country)} a month is more than any new tenant in ${q.countryName} could pay`);
-      const owed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
-      if (owed > 0) {
-        S.money.personalReceivables ??= [];
-        S.money.personalReceivables.push({ id: `receivable_${prop.id}_${S.year}_${S.month}`, personId: t.personId, principal: owed, balance: owed, country: S.country, dueAt: S.year * 12 + S.month + 1, status: 'open', repaid: 0 });
-      }
       return;
     }
     L.lease.renewalOffered = true;
@@ -673,7 +697,12 @@ function noteArrearsCeiling(S, prop, t) {
   if (t.arrearsCeilingNoted) return;
   t.arrearsCeilingNoted = true;
   const rentOwed = rentNetOfManagement(S, prop).gross;
-  recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(Math.round(Number(t.arrearsLocal) || 0), S.country)} and stop there: arrears are held at six months of the ${formatMoney(rentOwed, S.country)} rent, ${formatMoney(arrearsCeilingLocal(S, prop), S.country)}. They will not grow until you act on the tenancy.`, 'money');
+  /* P4(b) - WHAT THE CAP ACTUALLY DOES. The old sentence said the arrears "stand at X and stop there: held at six months of the rent, Y",
+     which reads as if the balance were Y. The cap only limits what can be ADDED; a balance booked at a higher rent stays where it is,
+     and his save has balances 2.3x and 7.7x above the cap. The line now says the balance, then what the cap does to it. */
+  const balance = Math.round(Number(t.arrearsLocal) || 0);
+  const ceiling = arrearsCeilingLocal(S, prop);
+  recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(balance, S.country)}. No more rent will be added while they are at or above the six-month cap of ${formatMoney(ceiling, S.country)} (six months of the ${formatMoney(rentOwed, S.country)} rent); the balance itself does not shrink on its own. Pay it, write it off, or end the tenancy.`, 'money');
 }
 /* Adds what the tenant owes this month, never past the ceiling. Returns what was actually added. */
 function addArrears(S, prop, t, owed) {
@@ -879,7 +908,11 @@ export function endTenancy(S, prop, reason = 'left') {
   const arrearsOwed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
   const arrearsCovered = Math.min(arrearsOwed, heldLocal);
   if (arrearsCovered > 0) { t.arrearsLocal = arrearsOwed - arrearsCovered; L.deposit.amountLocal = heldLocal - arrearsCovered; L.deposit.arrearsKeptLocal = arrearsCovered; }
-  const arrearsNote = arrearsOwed > 0 ? ` The deposit covered ${formatMoney(arrearsCovered, S.country)} of the ${formatMoney(arrearsOwed, S.country)} rent owed${arrearsOwed > arrearsCovered ? `, and ${formatMoney(arrearsOwed - arrearsCovered, S.country)} is still owed` : ''}.` : '';
+  /* P4 - ARREARS THAT OUTLIVE THE DEPOSIT DO NOT VANISH WITH THE TENANT. The line said "and Z is still owed" and then the tenant,
+     and the debt with them, was dropped: the balance left the book with no receivable behind it. What the deposit did not cover is
+     now carried as money the tenant owes the player, the same receivable the lease-end path used, and the line says so. */
+  const arrearsLeft = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
+  const arrearsNote = arrearsOwed > 0 ? ` The deposit covered ${formatMoney(arrearsCovered, S.country)} of the ${formatMoney(arrearsOwed, S.country)} rent owed${arrearsLeft > 0 ? `, and ${formatMoney(arrearsLeft, S.country)} is still owed: it is on your books as money ${name} owes you, counted in your net worth up to what they actually have to pay it with` : ''}.` : '';
   const noun = homeNoun(prop);
   const depositLocal = L.deposit.held ? L.deposit.amountLocal : 0;
   const deductible = Math.min(total,depositLocal);
@@ -888,6 +921,10 @@ export function endTenancy(S, prop, reason = 'left') {
   L.tenant = null;
   L.voidMonths = 0;
   L.lease = { termMonths: 12, monthsLeft: 12, count: L.lease.count, renewalOffered: false };
+  if (arrearsLeft > 0) {
+    S.money.personalReceivables ??= [];
+    S.money.personalReceivables.push({ id: `receivable_${prop.id}_${S.year}_${S.month}`, personId: t.personId, principal: arrearsLeft, balance: arrearsLeft, country: S.country, dueAt: S.year * 12 + S.month + 1, status: 'open', repaid: 0 });
+  }
 
   if (total <= 0) {
     if (depositLocal > 0) {
