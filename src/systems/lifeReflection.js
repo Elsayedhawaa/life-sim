@@ -65,7 +65,7 @@ export function computeLifeReflection(S){
   const threads=[];
   if(famVal>=70&&familyShown>=3)threads.push({id:'values_family_true',title:'Family is your stated first value, and the record backs it.',detail:`${familyShown} recorded times you showed up for family.`});
   else if(famVal>=70&&familyLet>=2)threads.push({id:'values_family_gap',title:'Family is your stated first value, with hard moments on the record.',detail:`${familyLet} recorded times family was refused, neglected, or let down.`});
-  else if(famVal<=50&&familyShown>=3)threads.push({id:'values_family_quiet',title:'You never named family your center, but the record shows you showed up anyway.',detail:`${familyShown} recorded times you showed up for family.`});
+  else if(famVal<=50&&familyShown>=3)threads.push({id:'values_family_quiet',title:'You never named family your centre, but the record shows you showed up anyway.',detail:`${familyShown} recorded times you showed up for family.`});
   if(integ>=70&&brokePromises>=2)threads.push({id:'values_integrity_gap',title:'Integrity is a stated cornerstone, and broken promises are on the record.',detail:`${brokePromises} recorded broken promises.`});
   const monthsInRole=S.career?.job?.monthsInRole||0;
   if(ambVal>=70&&monthsInRole>=96)threads.push({id:'values_work_gap',title:'Ambition is a stated driver, and the record shows the same seat for years.',detail:`${Math.floor(monthsInRole/12)} years in the current role without a recorded promotion.`});

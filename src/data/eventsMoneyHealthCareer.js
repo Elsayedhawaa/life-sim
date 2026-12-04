@@ -10362,16 +10362,16 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_uni_mental_health',
         category: 'school',
-        title: "University Counseling",
-        text: `The pressure has built for months. Deadlines, money, being far from home. And the university offers free counseling. The first session is just talking, but the waiting list is long.`,
+        title: "University Counselling",
+        text: `The pressure has built for months. Deadlines, money, being far from home. And the university offers free counselling. The first session is just talking, but the waiting list is long.`,
         choices: [
           {
-            label: "Book the counseling",
+            label: "Book the counselling",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-6));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
-              recordJournal(st, `You booked university counseling, and the talking helped more than you expected.`, 'school');
+              recordJournal(st, `You booked university counselling, and the talking helped more than you expected.`, 'school');
             },
           },
           {
@@ -10379,7 +10379,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               if (ctx.friend) rememberDeed(st, ctx.friend, 'event', 'Talk to a friend instead', { affection: (+4) });
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
-              recordJournal(st, `You talked to a friend instead of the counselor, and it helped.`, 'school');
+              recordJournal(st, `You talked to a friend instead of the counsellor, and it helped.`, 'school');
             },
           },
           {

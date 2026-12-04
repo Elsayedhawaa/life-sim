@@ -39,7 +39,7 @@ export const GULF_SPONSOR_ARCHETYPES = {
     grantsTransferNocChance: 0.60,
     grantsExitReentryChance: 0.86,
     withholdsPassport: false,
-    desc: 'Follows labor law reasonably, though paperwork moves slowly.'
+    desc: 'Follows labour law reasonably, though paperwork moves slowly.'
   },
   strict: {
     id: 'strict',

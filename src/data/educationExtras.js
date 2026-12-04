@@ -244,7 +244,7 @@ export const CLUBS = [
   { id: 'enactus', label: 'Enactus (Entrepreneurship)', level: 'university', desc: 'Student social-enterprise projects.', effects: { smarts: 3, happiness: 2 } },
   { id: 'sports_team', label: 'University Sports Team', level: 'university', desc: 'Competitive university sport.', effects: { health: 4, happiness: 3 } },
   { id: 'music_band', label: 'University Music Band', level: 'university', desc: 'Campus band, gigs and rehearsals.', effects: { happiness: 4 } },
-  { id: 'theater', label: 'Theater Club', level: 'university', desc: 'University theatre productions.', effects: { happiness: 4 } },
+  { id: 'theater', label: 'Theatre Club', level: 'university', desc: 'University theatre productions.', effects: { happiness: 4 } },
   { id: 'student_paper', label: 'Student Newspaper', level: 'university', desc: 'Write and edit the campus paper.', effects: { smarts: 3, happiness: 1 } },
   { id: 'uni_coding', label: 'Coding / GDSC Club', level: 'university', desc: 'Google Developer Student Club: apps, hackathons, talks.', effects: { smarts: 4, happiness: 1 } },
   { id: 'robotics', label: 'Robotics Team', level: 'university', desc: 'Build robots and compete nationally.', effects: { smarts: 4, happiness: 2 } },

@@ -110,7 +110,7 @@ export function fulfillPromise(S, person, promiseId) {
     weight: 3
   });
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
-  recordJournal(S, `You honored your promise to ${person.fullName} (${pr.description}). Their trust in you deepened visibly.`, 'relationship');
+  recordJournal(S, `You honoured your promise to ${person.fullName} (${pr.description}). Their trust in you deepened visibly.`, 'relationship');
   return { ok: true };
 }
 
@@ -1688,7 +1688,7 @@ export function openAskHelpScene(S, personId, rebuild = false) {
     : p.traits.materialism >= 70
     ? `"Spend less than you earn, keep something aside, and never borrow for show."`
     : p.traits.traditionalism >= 72
-    ? `"Honor your duties, keep your word, and the rest will follow."`
+    ? `"Honour your duties, keep your word, and the rest will follow."`
     : `"Sleep on it. The answer looks different in the morning."`;
   const scene = {
     key: `askhelp_${p.id}_${S.turn}`,

@@ -2026,7 +2026,7 @@ export function commitRiskyCrime(S, crimeId) {
          cash, which is why armed robbery came out cheaper than shoplifting.) */
       const fine = Math.round(baseFine * factor);
       kase.fine = fine;
-      walletMove(st, -fine, `Criminal fine & defense: ${cr.label}`, 'legal');
+      walletMove(st, -fine, `Criminal fine & defence: ${cr.label}`, 'legal');
       kase.months = Math.max(0, Math.round((crimeSentenceFor(st, crimeId)?.months || 0)));
       if (kase.months > 0) sendToPrison(st, kase.months, kase.charge);
       const hadJob = !!st.career.employed;

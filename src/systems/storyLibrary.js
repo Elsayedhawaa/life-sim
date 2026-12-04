@@ -78,7 +78,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           effect: (st) => {
             st.skills.fitness = clamp(st.skills.fitness + 10);
             st.player.vitals.health = clamp(st.player.vitals.health + 5);
-            recordJournal(st, `Endless neighborhood matches built your stamina, reflexes, and competitive grit early.`, 'health');
+            recordJournal(st, `Endless neighbourhood matches built your stamina, reflexes, and competitive grit early.`, 'health');
           }
         },
         {
@@ -98,14 +98,14 @@ export function collectExtendedLifeScenes(S, addOnce) {
         key: 'st_lost_wallet_bakery',
         category: 'life',
         title: 'A Thick Wallet Beside the Bakery Step',
-        text: `Sent to buy fresh bread, you spot a worn leather wallet stuffed with banknotes (${formatMoney(cashFound, S.country)}) and an ID card belonging to an elderly retired neighbor.`,
+        text: `Sent to buy fresh bread, you spot a worn leather wallet stuffed with banknotes (${formatMoney(cashFound, S.country)}) and an ID card belonging to an elderly retired neighbour.`,
         choices: [
           {
-            label: 'Walk straight to the neighbor’s building and return every note (+Integrity, +Reputation)',
+            label: 'Walk straight to the neighbour’s building and return every note (+Integrity, +Reputation)',
             effect: (st) => {
               st.values.integrity = clamp(st.values.integrity + 14);
               st.reputation = clamp(st.reputation + 8);
-              if (dad && dad.alive) rememberDeed(st, dad, 'proud_moment', 'Returned a neighbor’s lost wallet untouched.', { respect: 12, trust: 10 });
+              if (dad && dad.alive) rememberDeed(st, dad, 'proud_moment', 'Returned a neighbour’s lost wallet untouched.', { respect: 12, trust: 10 });
               recordJournal(st, `You returned the lost wallet intact; word of your honesty made your parents beam with pride all week.`, 'life');
             }
           },
@@ -216,7 +216,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       key: 'st_exam_blackout',
       category: 'career',
       title: 'Blackout Two Nights Before Finals',
-      text: `At 10 p.m. on a stifling evening right before final exams, the neighborhood transformer trips. Plunging the entire block into pitch darkness and heat.`,
+      text: `At 10 p.m. on a stifling evening right before final exams, the neighbourhood transformer trips. Plunging the entire block into pitch darkness and heat.`,
       choices: [
         {
           label: 'Prop a flashlight on the balcony rail and drill past-papers until 2 a.m. (+Academic Skill)',
@@ -314,7 +314,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
               st.values.familyDevotion = clamp(st.values.familyDevotion + 8);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 9);
               for (const p of [dad, mom].filter(x => x && x.alive)) {
-                rememberDeed(st, p, 'gift', 'Honored parents with your very first paycheck.', { affection: 12, respect: 10 });
+                rememberDeed(st, p, 'gift', 'Honoured parents with your very first paycheck.', { affection: 12, respect: 10 });
               }
               recordJournal(st, `You celebrated your first real salary by treating your parents. A moment neither you nor they forgot.`, 'milestone');
             }
@@ -478,7 +478,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
         key: 'st_gulf_nationalization_wave',
         category: 'visa',
         title: S.country === 'sau' ? 'Nitaqat Localization Quota Review' : 'Emiratisation Workforce Target Review',
-        text: `Ministry labor localization quotas tighten across ${getCountry(S.country).name}. HR reviews every expat role to verify specialized skills that justify visa renewal.`,
+        text: `Ministry labour localization quotas tighten across ${getCountry(S.country).name}. HR reviews every expat role to verify specialized skills that justify visa renewal.`,
         choices: [
           {
             label: 'Lead internal training for young national hires & position yourself as indispensable (+Performance, +Wasta)',
@@ -681,7 +681,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
               walletMove(st, -careSetup, `Home care & comfort upgrades for ${agingParent.fullName}`, 'family');
               agingParent.vitals.health = clamp(agingParent.vitals.health + 10);
               st.values.familyDevotion = clamp(st.values.familyDevotion + 12);
-              rememberDeed(st, agingParent, 'helped_money', 'Cared for them in old age while honoring their pride.', { affection: 18, respect: 16, trust: 14 });
+              rememberDeed(st, agingParent, 'helped_money', 'Cared for them in old age while honouring their pride.', { affection: 18, respect: 16, trust: 14 });
               recordJournal(st, `You upgraded ${agingParent.firstName}’s home and medical care tactfully without ever wounding their pride.`, 'family');
             }
           },

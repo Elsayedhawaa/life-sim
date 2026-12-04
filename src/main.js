@@ -1730,7 +1730,7 @@ if (typeof document !== 'undefined') {
     if (action === 'fulfill-promise') {
       const person = S.people[btn.dataset.id];
       const r = fulfillPromise(S, person, btn.dataset.pid);
-      showToast(r.ok ? 'Promise honored!' : r.reason);
+      showToast(r.ok ? 'Promise honoured!' : r.reason);
       saveGameToStorage(S);
       renderApp();
       return;

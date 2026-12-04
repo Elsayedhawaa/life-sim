@@ -483,7 +483,7 @@ export const COUNTRIES = {
     defaultReligion: 'hindu',
     passportValidityYears: 10,
     cities: ['Bengaluru', 'Mumbai', 'Delhi NCR', 'Hyderabad', 'Pune'],
-    examSystem: { name: 'CBSE Class XII + JEE/NEET', code: 'cbse', tutoringLabel: 'Coaching Institute', tutoringMonthly2026: 8500, placementName: 'JoSAA / University Counseling' },
+    examSystem: { name: 'CBSE Class XII + JEE/NEET', code: 'cbse', tutoringLabel: 'Coaching Institute', tutoringMonthly2026: 8500, placementName: 'JoSAA / University Counselling' },
     conscription: { enabled: false },
     healthcare: { publicCoveragePct: 0.40, publicQuality: 54, privateQuality: 89, checkup2026: 3500 },
     monthlyBasket2026: { foodAdult: 9500, foodChild: 5500, utilities: 4200, transport: 3800, phoneInternet: 900, rentModest: 15000, rentStandard: 32000, rentUpscale: 75000 },
@@ -754,7 +754,7 @@ export function savingsCircleTierName(countryId, tier) {
   const word = savingsCircleWord(countryId);
   if (tier === 'property') return arab ? `Big Property Down-Payment ${word}` : 'Big Property Down-Payment Circle';
   if (tier === 'wedding') return egy ? `Marriage & Gehaz ${word}` : arab ? `Marriage ${word}` : 'Marriage Circle';
-  return arab ? `Neighborhood Trusted ${word}` : 'Neighborhood Trusted Circle';
+  return arab ? `Neighbourhood Trusted ${word}` : 'Neighbourhood Trusted Circle';
 }
 
 /* v2.42 — flavor word for the local currency unit, so ledger copy does not say "pound" to a Germany or Japan life. Singular, lowercase. */

@@ -324,7 +324,7 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     if (!integrityStanding.ok && wali.traits.traditionalism >= 60) {
       return {
         ok: false,
-        msg: `${wali.firstName} hesitated after asking around the neighborhood about your reputation. Build community Integrity & Reputation first.`
+        msg: `${wali.firstName} hesitated after asking around the neighbourhood about your reputation. Build community Integrity & Reputation first.`
       };
     }
     const steadyStanding = marriageSteadyStanding(S);
@@ -767,7 +767,7 @@ export function tickMarriageAndFamilyMonthly(S) {
           text: `Years of accumulated resentment come to a head. ${sp.fullName} sits across from you: "We cannot keep pretending everything is fine in this marriage."`,
           choices: [
             {
-              label: 'Commit to counseling, clear grievances & prioritize the household',
+              label: 'Commit to counselling, clear grievances & prioritize the household',
               effect: (st) => {
                 sp.rel.resentment = clamp(sp.rel.resentment - 28);
                 sp.rel.affection = clamp(sp.rel.affection + 14);

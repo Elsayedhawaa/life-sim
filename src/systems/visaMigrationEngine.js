@@ -538,7 +538,7 @@ export function runRelocationContinuation(S, after) {
     } else {
       recordJournal(
         S,
-        `Arrived in ${S.city}, ${getCountry(after.destCountry).name} on a "Free Visa" under ${after.sponsorEmployer}. No guaranteed salary, find a real legal employer quickly before labor inspections catch up!`,
+        `Arrived in ${S.city}, ${getCountry(after.destCountry).name} on a "Free Visa" under ${after.sponsorEmployer}. No guaranteed salary, find a real legal employer quickly before labour inspections catch up!`,
         'visa'
       );
     }
@@ -776,7 +776,7 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   } else {
     recordJournal(
       S,
-      `Arrived in ${S.city}, ${destObj.name} on a "Free Visa" under ${sponsorEmployer}. No guaranteed salary, find a real legal employer quickly before labor inspections catch up!`,
+      `Arrived in ${S.city}, ${destObj.name} on a "Free Visa" under ${sponsorEmployer}. No guaranteed salary, find a real legal employer quickly before labour inspections catch up!`,
       'visa'
     );
   }

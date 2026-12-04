@@ -180,7 +180,7 @@ export const LIFE_AMBITIONS = {
   global_passport: { id: 'global_passport', label: 'Cross Borders & Rise Abroad', desc: 'Master exams, navigate visas or Gulf offers, and build an international life.' },
   career_wealth:   { id: 'career_wealth',   label: 'Reach the Top of Your Field', desc: 'Climb to executive or specialist ranks and build serious real-estate & gold wealth.' },
   entrepreneur:    { id: 'entrepreneur',    label: 'Build Your Own Enterprise',   desc: 'Save capital, take calculated risks, and grow a thriving independent company.' },
-  family_dynasty:  { id: 'family_dynasty',  label: 'Anchor a Multi-Gen Dynasty',  desc: 'Honor parents, build a lasting marriage, and pass real assets to your children.' }
+  family_dynasty:  { id: 'family_dynasty',  label: 'Anchor a Multi-Gen Dynasty',  desc: 'Honour parents, build a lasting marriage, and pass real assets to your children.' }
 };
 
 export function createNewLifeState(opts = {}) {
@@ -592,7 +592,7 @@ export function ambitionProgress(S,rankPct=null){
  if(S.ambition==='family_dynasty'){
   const married=(S.relations?.spouseIds||[]).length>0||(S.relations?.widowedSpouseIds||[]).length>0;
   const honored=hasHonoredParents(S);
-  const q=[['a lasting marriage',married],['children',kids>0],['honoring your parents (recorded)',honored],['an estate asset (a home owned)',homes>0]];
+  const q=[['a lasting marriage',married],['children',kids>0],['honouring your parents (recorded)',honored],['an estate asset (a home owned)',homes>0]];
   const met=q.filter(([,ok])=>ok).length;
   return{pct:met*25,complete:met===4,reason:`${met}/4: ${q.map(([l,ok])=>`${ok?'✓':'○'} ${l}`).join(' · ')}. A chosen ambition's checklist, not a measure of a life.`};
  }
@@ -627,7 +627,7 @@ export function buildStarterGoals(S) {
     : S.ambition === 'family_dynasty'
     ? [
       { id: 's1', label: 'Marry (a lasting marriage)', check: 'married_or_widowed' },
-      { id: 's2', label: 'Honor your parents, a recorded act', check: 'honored_parents' },
+      { id: 's2', label: 'Honour your parents, a recorded act', check: 'honored_parents' },
       { id: 's3', label: 'Have a child', check: 'has_child' },
       { id: 's4', label: 'Own a family home', check: 'owns_home' }
     ]

@@ -704,10 +704,10 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
       key: 'ch_window',
       category: 'life',
       title: 'Shattered Glass Downstairs',
-      text: `Your afternoon street kickabout goes silent as the ball hooks hard and shatters the ground-floor neighbor’s balcony pane. Everyone scatters except you.`,
+      text: `Your afternoon street kickabout goes silent as the ball hooks hard and shatters the ground-floor neighbour’s balcony pane. Everyone scatters except you.`,
       choices: [
         {
-          label: 'Ring the neighbor’s bell and own up to it honestly',
+          label: 'Ring the neighbour’s bell and own up to it honestly',
           effect: (st) => {
             if (dad && dad.alive) rememberDeed(st, dad, 'proud_moment', 'Owned up honestly to a broken window.', { trust: 10, respect: 8 });
             recordJournal(st, `You rang the bell and admitted breaking the window. You lost weekend privileges, but earned real respect at home.`, 'life');
@@ -717,7 +717,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
           label: 'Bolt around the corner with the other kids',
           effect: (st) => {
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-            recordJournal(st, `You sprinted two blocks with pounding lungs and avoided the neighbor’s wrath.`, 'life');
+            recordJournal(st, `You sprinted two blocks with pounding lungs and avoided the neighbour’s wrath.`, 'life');
           }
         }
       ]
@@ -768,11 +768,11 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
       addOnce('uni_capstone', () => ({
         key: 'uni_capstone',
         category: 'career',
-        title: 'Final-Year Graduation Project Defense',
-        text: `Two teammates on your final-year ${u.majorLabel} graduation project at ${u.name} vanish the week before defense, leaving half the deliverables unfinished.`,
+        title: 'Final-Year Graduation Project Defence',
+        text: `Two teammates on your final-year ${u.majorLabel} graduation project at ${u.name} vanish the week before defence, leaving half the deliverables unfinished.`,
         choices: [
           {
-            label: 'Pull three all-nighters, finish their modules & ace the jury defense (+smarts, +stress)',
+            label: 'Pull three all-nighters, finish their modules & ace the jury defence (+smarts, +stress)',
             effect: (st) => {
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 12);
@@ -974,7 +974,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                  only lands it 72% of the time — 28% of the time the
                  landlord holds at +25%. The label now says it is an ask,
                  not a price. */
-              label: `Push back with neighborhood comps, ask for +8% (${formatMoney(midRent, S.country)}/mo), but the landlord may still hold at +25%`,
+              label: `Push back with neighbourhood comps, ask for +8% (${formatMoney(midRent, S.country)}/mo), but the landlord may still hold at +25%`,
               effect: (st) => {
                 st.housing.monthlyRent = chance(st, 0.72) ? midRent : hiked;
                 recordJournal(st, `Negotiated firmly over your lease renewal, settled at ${formatMoney(st.housing.monthlyRent, st.country)}/month.`, 'money');
@@ -1073,7 +1073,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               }
             },
             {
-              label: 'Practice with them in the neighborhood park after work for free',
+              label: 'Practice with them in the neighbourhood park after work for free',
               effect: (st) => {
                 child.vitals.smarts = clamp(child.vitals.smarts + 4);
                 rememberDeed(st, child, 'visited', 'Practiced together in the park after work.', { affection: 11 });
@@ -1247,7 +1247,7 @@ export function restoreCuratedLifeScene(S,saved){
 export function buildBurnoutScene(S,{stageId,stageTitle,fee:originalFee,country:originalCountry}={}){
  if(!stageId||!stageTitle)return null;
  const fee=originalFee??Math.round(eraLocalCost(getCountry(S.country).healthcare.checkup2026*2,S.country,S.year)),country=originalCountry||S.country;
- return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counseling session. Mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));recordJournalCapped(st,'work_pace_reset',['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.','You cut back your hours for a while and said yes to some help.','You stepped back from the pace you were keeping and took the support.'],'health',3);}},{label:'Counseling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counseling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournalCapped(st,'counseling_session',['You paid for a counseling session. It helps, but it is not a cure.','You booked a counseling session. It eased things without fixing them.','A counseling session took some of the weight off. It is support, not a cure.','You sat through a counseling session and came out a little lighter.'],'health',3);}}]};
+ return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counselling session. Mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));recordJournalCapped(st,'work_pace_reset',['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.','You cut back your hours for a while and said yes to some help.','You stepped back from the pace you were keeping and took the support.'],'health',3);}},{label:'Counselling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counselling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournalCapped(st,'counseling_session',['You paid for a counselling session. It helps, but it is not a cure.','You booked a counselling session. It eased things without fixing them.','A counselling session took some of the weight off. It is support, not a cure.','You sat through a counselling session and came out a little lighter.'],'health',3);}}]};
 }
 export function restoreBurnoutScene(S,saved){return saved?.burnoutSnapshot?buildBurnoutScene(S,saved.burnoutSnapshot):null;}
 

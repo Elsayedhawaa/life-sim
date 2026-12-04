@@ -823,7 +823,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "pools"
       ],
-      "tag": "French-designed master-planned neighborhood with active green parks."
+      "tag": "French-designed master-planned neighbourhood with active green parks."
     },
     {
       "id": "egy_allegria",
@@ -1128,7 +1128,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "smart_home",
         "clubhouse"
       ],
-      "tag": "American-style double-decked multi-level neighborhood."
+      "tag": "American-style double-decked multi-level neighbourhood."
     },
     {
       "id": "egy_mv_ras_elhekma",
@@ -2461,7 +2461,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "parks",
         "clubhouse"
       ],
-      "tag": "Pedestrian-friendly Salmani architecture neighborhood.",
+      "tag": "Pedestrian-friendly Salmani architecture neighbourhood.",
       "program": "offplan"
     },
     {
@@ -8808,7 +8808,7 @@ export const ROOM_FURNITURE_CATALOG = {
           "sau": 3500
         },
         "moodBonus": 0,
-        "desc": "Basic flat paint, standard colors."
+        "desc": "Basic flat paint, standard colours."
       },
       {
         "id": "f_wll_2",
@@ -8825,7 +8825,7 @@ export const ROOM_FURNITURE_CATALOG = {
         },
         "moodBonus": 2,
         "valueAdd": 1.01,
-        "desc": "Premium colors, curated palette, washable finish."
+        "desc": "Premium colours, curated palette, washable finish."
       },
       {
         "id": "f_wll_3",
@@ -10119,7 +10119,7 @@ export const PROPERTY_DEV_SPECS = {
       "parkingPerUnit": 1,
       "elevatorFromYear": 1980,
       "earthquakeCodeFrom": 1990,
-      "note": "Baladiya permit. Large projects may need civil defense approval."
+      "note": "Baladiya permit. Large projects may need civil defence approval."
     },
     "uae": {
       "maxFloorsDefault": 15,
