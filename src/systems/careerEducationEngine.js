@@ -1623,6 +1623,7 @@ export function findRealJobForPerson(S, person, countryId) {
   }
   const employer = pickRealCompanyForTrack(countryId, S.year, trackId === 'nursing' ? 'medicine' : trackId, industry, S);
   if(!employer)return null;
+  title = titleAtEmployer(title, employer);
   const baseEntry = eraSalary(getCountry(countryId).annualSalaryTiers2026.entry / 12, countryId, S.year);
   const monthlyGross = Math.round(baseEntry * payShape(countryId, trackId, payMult, mult));
   // NPCs keep the flat career shape (title/employer/track/monthlyIncomeLocal)
@@ -1697,6 +1698,11 @@ const GOV_NAME_FIELD = [
 const PRINT_EMPLOYER_RE = /ahram|youm7|shorouk|newspaper|press|gazette|herald|journal|publisher|cnbc|bloomberg|bbc|cnn|sky news|al arabiya|al jazeera|news channel|news network|\btimes\b|\bpost\b|tribune|chronicle|observer|\bdaily\b|economist|forbes|reuters|financial times/i;
 const SCREEN_EMPLOYER_RE = /tv|television|radio|broadcast|ertu|cinema|film|studio|pictures|production/i;
 const HOTEL_EMPLOYER_RE = /hotel|resort|hilton|marriott|m[o\u00f6]venpick|sheraton|four seasons|ritz|hyatt|rotana|intercontinental/i;
+/* era-c1: a teller works at a counter. A brokerage, an investment bank, an asset manager, an insurer, an audit firm, a sovereign fund or a bank with no branches has no counter, so the entry rung "Junior Analyst / Teller" reads "Junior Financial Analyst" there (not "Junior Analyst", which the business track already uses on the same board), at the same pay. */
+export const NO_COUNTER_EMPLOYER_RE = /^efg hermes|^goldman sachs|^morgan stanley|^fidelity|^pwc|^deloitte|^allianz|^public investment fund|^difc partners|^mubadala|^manulife|^sun life|^brascan|^brookfield|^julius baer|^swiss re|^zurich insurance|^mnt-halan|^n26|^revolut|^nubank|canary wharf/i;
+export function titleAtEmployer(title, employer) {
+  return /\s*\/\s*Teller$/i.test(title || '') && NO_COUNTER_EMPLOYER_RE.test(employer || '') ? 'Junior Financial Analyst' : title;
+}
 const CONVENTIONAL_EGY_BANK_RE = /^cib\b|commercial international|national bank of egypt|^nbe\b|banque misr|alexandria|alexbank|egyptian british|aaib|arab african|qnb|hsbc|emirates nbd|credit agricole|mashreq|ahli united/i;
 export function employerCanHold(name, trackId) {
   const n = String(name || ''), t = String(trackId || '');
@@ -1852,7 +1858,7 @@ export function listAvailableJobs(S) {
       trackLabel: track.label,
       industry: track.industry || 'general',
       level: bestRung.level,
-      title: bestRung.title,
+      title: titleAtEmployer(bestRung.title, employer),
       employer,
       monthlyGross,
       qualifiedByDegree,
