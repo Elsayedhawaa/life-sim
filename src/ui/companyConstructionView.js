@@ -11,7 +11,7 @@ import { companyBase } from '../systems/companyLifecycle.js';
 import {
   ensureConstruction, siteBase, BASE_LABELS, BASE_CREWS, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
   SITE_ROLES, SITE_ROLE_LABELS, CREW_SPEC, CREWS_PER_SUPERVISOR, supervisorNeed, staffCap,
-  SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement, reputationBand,
+  SUPPLIERS, siteGearQuote, materialsForProject, crewFormBlocker, companyStatement,
   staffingBrief, hireApplicant,
   bidOdds, rollTenders, TENDER_SCOPES, tenderRequirement, ASSET_TYPE_LABELS,
   companyHealth, jobHealth, yearAhead, nextActions, rollApplicants, SITE_ROLE_DUTIES,
@@ -353,6 +353,7 @@ function tenderCard(S, biz) {
   const smallest = TENDER_SCOPES.slice().sort((a, b) => a.crews - b.crews)[0];
   return `<div class="card" id="cc-tenders">
     <h3>Tenders</h3>
+    ${tenders.length ? `<p class="muted">Reputation ${Math.round(Number(c.reputation) || 0)} of 100 only tilts the chance of winning a bid. It never stops you bidding.</p>` : ''}
     ${noCrew && tenders.length ? `<p class="muted">${(c.crews || []).length ? 'Every crew is on a site' : 'No crew formed yet · form one under Crews'} · smallest job takes ${smallest.crews} crew</p>` : ''}
     ${rows || `<p class="muted">No tender this month: this market has no construction cost on file.</p>`}
   </div>`;
