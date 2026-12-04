@@ -18,7 +18,7 @@ import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches } from '../systems/businessBranches.js';
 import { businessCostLines } from '../systems/businessCostLines.js';
 import { benefitsCost } from '../systems/businessBenefits.js';
-import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFrontageM } from '../systems/businessPremises.js';
+import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFactsFor, premisesFrontageM } from '../systems/businessPremises.js';
 import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
@@ -1089,7 +1089,10 @@ function placesHtml(S, biz, pl) {
   const areaM2 = premisesAreaM2(biz);
   const frontM = premisesFrontageM(biz);
   /* NO HOME ON A SCREEN: a business run from a house has no unit to name, so the Where row is not printed. */
-  const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
+  /* v607 (company builder) - a signed lease held for next month is still the unit he is in: the tiles read the same record the
+     premises card does, so Rent a month and Where are not blank over a save that holds the lease. */
+  const pf = premisesFactsFor(biz);
+  const place = pf.place;
   /* THE DOOR, THIS MONTH, NOT LAST MONTH'S. The demand model was only ever printed off a settled month's chain, and his
      settled months predate that block, so the whole door was invisible to him: the screen showed a shop with no trade
      model at all. It is computed here from the premises and the district the shop stands in, with the same function the
@@ -1103,7 +1106,7 @@ function placesHtml(S, biz, pl) {
   return `
     <div class="bd-tiles">
       ${place ? tile('Where', esc(place)) : ''}
-      ${tile('Rent a month', money(S, pl?.rent || biz.premises?.monthlyRentLocal || 0, country))}
+      ${tile('Rent a month', pf.held && !(Number(pl?.rent) > 0) ? `${money(S, pf.rentHeld, country)} from next month` : money(S, pl?.rent || biz.premises?.monthlyRentLocal || 0, country))}
       ${tile('City', esc(biz.city || S.city || '—'))}
       ${tile('Branches', num(branches.length))}
     </div>
