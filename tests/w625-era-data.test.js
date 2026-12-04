@@ -107,7 +107,7 @@ assert.equal(archJobs.find(j => j.track === 'product_design').qualifiedByDegree,
 const hours = (track) => E.describeJobOffer(S, at(track)).hoursPerWeek;
 assert.equal(hours('surgery'), 64, 'a resident works 64 hours a week in a 48-hour country');
 assert.equal(hours('medicine'), 64, 'the house officer too');
-assert.equal(hours('software'), 48, 'an office job keeps the statutory week');
+assert.equal(hours('software'), 40, 'an office job reads the 40-hour office week: a deliberate cap below Egypt\'s 48-hour statutory week (careerEducationEngine TRACK_WEEKLY_HOURS, an estimate by its own comment), era-c1 0045');
 assert.equal(hours('teaching'), 32, 'a school timetable is not the office week');
 assert.equal(hours('aviation'), 40, 'a rostered flight-duty week');
 assert.ok(new Set(jobs.map(j => E.describeJobOffer(S, j).hoursPerWeek)).size >= 5, 'the board shows more than one working week');

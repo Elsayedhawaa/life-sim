@@ -27,7 +27,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
+import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
 import {
   MAJORS,
   CAREER_TRACKS,
@@ -2033,7 +2033,7 @@ export function getJobContract(S) {
   const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on probation' : 'Permanent contract';
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
-  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, rules.weeklyHours));
+  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, statutoryWeekFor(S.country)));
   /* v395: the team line shows ONLY people on file. The old team size was a hash of employer and title and the direct-report count was a
      guess from the job level; neither is data, so both are gone. */
   const colleagues = (S.relations?.colleagueIds || []).filter(id => S.people?.[id]?.alive && S.people[id].role === 'colleague').length;
@@ -2289,7 +2289,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
     monthlyGross: gross,
     /* v625: the week this role keeps, stored on the job so the work model, the warnings and the contract card all read the
        same figure the listing showed. Part-time keeps the 20-hour student-visa week. */
-    weeklyHours: workAuth.partTimeOnly ? 20 : weeklyHoursForTrack(jobOffer.track, contractRuleFor(S.country).weeklyHours),
+    weeklyHours: workAuth.partTimeOnly ? 20 : weeklyHoursForTrack(jobOffer.track, statutoryWeekFor(S.country)),
     startYear: S.year, payIndexYear: S.year,
     monthsInRole: 0,
     performance: 68,
@@ -2635,9 +2635,12 @@ const TRACK_WEEKLY_HOURS = {
   ...Object.fromEntries(['finance', 'business', 'investment', 'islamic_finance', 'sovereign_pe', 'quant_risk', 'analytics', 'hr', 'marketing', 'product', 'diplomacy_policy', 'software', 'tech', 'qa_engineering', 'web_development', 'product_design', 'legacy_mainframe'].map(id => [id, s => Math.min(s, 40)])),
   academia: s => Math.min(s, 34)
 };
-/* The week a listing shows. Everything not named above keeps the country's own statutory week. */
+/* The week a listing shows. Everything not named above keeps the country's own statutory week.
+   era-c1 0045: the week is no longer defaulted to 40 here. 40 is the office cap, so a missing statutory week used to look
+   right on every desk row and wrong on every other one, silently; a missing week is a loud failure now. */
 export function weeklyHoursForTrack(trackId, statutoryWeek) {
-  const base = Number(statutoryWeek) || 40;
+  const base = Number(statutoryWeek);
+  if (!Number.isFinite(base) || base <= 0) throw new Error('weeklyHoursForTrack: no statutory week for track ' + trackId + ' (got ' + statutoryWeek + ')');
   const rule = TRACK_WEEKLY_HOURS[trackId];
   return rule ? rule(base) : base;
 }
@@ -2862,7 +2865,7 @@ export function tickCareerMonthly(S) {
      more than a 40-hour office week and a 32-hour teaching week costs less. The
      numbers are mine, disclosed: +1 stress for every 8 hours over the standard week,
      capped at +4, and -1 for every 16 hours under it, capped at -2. */
-  const stdWeek = Number(contractRuleFor(S.country).weeklyHours) || 40;
+  const stdWeek = statutoryWeekFor(S.country);
   /* The contract's own hours, written on the job when he was hired; the listing prints
      the same function's answer, so the board and the month cannot drift apart. */
   const weekHours = Number(job.weeklyHours) || weeklyHoursForTrack(job.track, stdWeek);

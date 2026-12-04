@@ -1498,6 +1498,18 @@ export const CONTRACT_RULES = {
 export function contractRuleFor(countryId) {
   return CONTRACT_RULES[countryId] || CONTRACT_RULES.usa;
 }
+/* era-c1 0045: THE STATUTORY WEEK IS NOT OPTIONAL. contractRuleFor falls back to the USA for a country it does not know, so a
+   country added without a row here would have printed a 40-hour week, which is exactly the office cap, and would have priced
+   the stress maths off the USA's standard week, both silently. This accessor is the loud one: the week is read through it
+   wherever the hours on a listing or the month's stress depend on it. contractRuleFor keeps its fallback for the other
+   callers, so the payslip and the probation lines behave as before. */
+export function statutoryWeekFor(countryId) {
+  const rule = CONTRACT_RULES[countryId];
+  if (!rule) throw new Error('statutoryWeekFor: no contract rules for country ' + countryId);
+  const week = Number(rule.weeklyHours);
+  if (!Number.isFinite(week) || week <= 0) throw new Error('statutoryWeekFor: no weeklyHours for country ' + countryId);
+  return week;
+}
 
 /* Share of the employee social-insurance deduction that funds the pension
    (the rest funds health, unemployment and other cover). Modelled estimates
