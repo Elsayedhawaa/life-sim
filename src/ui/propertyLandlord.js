@@ -56,7 +56,7 @@ function renderMarketCardHtml(S) {
         ${hist.length >= 2 ? `
           <div data-chart="property-market" data-country="${esc(cid)}" data-state="${esc(market.state)}" data-points="${hist.length}" style="margin-top:8px">
             ${marketHistorySvg(S, hist)}
-            <div class="muted" style="font-size:0.82rem;margin-top:6px">${hist.length} months of market history, recorded as the years passed, not made up.</div>
+            <div class="muted" style="font-size:0.82rem;margin-top:6px">${hist.length} months of prices recorded in this market.</div>
           </div>` : `<p class="muted" style="margin:6px 0 0">The market history starts recording now. Come back after a few months and the chart will draw itself from the real record.</p>`}
       </div>`;
   }).join('');

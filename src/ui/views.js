@@ -2030,7 +2030,7 @@ function renderMarriageSubtabHtml(S) {
           <strong>Engaged to ${esc(S.people[S.marriage.engagement.partnerId]?.fullName || '')}</strong>
           <div class="muted" style="margin:4px 0 10px">
             ${weddingNeedsHome
-              ? '⚠ Rent or buy an independent home on the Real Estate tab before celebrating your wedding!'
+              ? 'Rent or buy an independent home on the Real Estate tab before the wedding.'
               : `Choose your wedding ceremony venue (guests will also gift ${S.country === 'egy' ? 'Noqta / wedding cash envelopes' : 'wedding cash gifts'}!):`}
           </div>
           ${/* v376: THE VENUE IS A DRAWN CHOICE WITH ITS REAL TOTAL ON IT (GAME
@@ -2078,7 +2078,7 @@ function renderMarriageSubtabHtml(S) {
       ${spouses.length > 0 ? `
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft)">
           ${S.marriage.pregnancy
-            ? `<span class="hud-pill" style="background:#EAF6F0;color:#1B734E">Expecting baby in ${S.marriage.pregnancy.dueMonths} month${S.marriage.pregnancy.dueMonths === 1 ? '' : 's'}!</span>`
+            ? `<span class="hud-pill" style="background:#EAF6F0;color:#1B734E">Expecting baby in ${S.marriage.pregnancy.dueMonths} month${S.marriage.pregnancy.dueMonths === 1 ? '' : 's'}</span>`
             : `<button class="btn btn-primary btn-sm" data-action="toggle-baby" ${spouses.every(sp=>sp.relationshipProgress?.stage==='separated')?'disabled':''}>${S.marriage.tryingForBaby ? '✓ Trying for Baby (Pause)' : 'Try for a Baby'}</button>`
           }
           <button class="btn btn-sm" data-action="cycle-split">Finances: ${S.marriage.householdSplit === 'traditional_provider' ? 'Provider' : S.marriage.householdSplit === 'shared_50_50' ? 'Shared 50/50' : 'Proportional'}</button>
@@ -2186,7 +2186,7 @@ function renderChildrenReadinessHtml(S) {
   rows.push(fert != null ? {
     state: 'info',
     label: 'Fertility ' + fert + ' of 100',
-    detail: 'Scales the monthly chance against a baseline of 85. It is not a percent per try'
+    detail: 'A score out of 100. Higher gives a better chance each month'
   } : {
     state: 'info',
     label: 'Fertility not measured',
@@ -3741,7 +3741,7 @@ function renderSideGigsSubtabHtml(S) {
           <h3>Creator channel</h3>
           <span class="hud-pill mono">${(S.creatorChannel?.followers || 0).toLocaleString()} Followers${S.creatorChannel?.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country, true)}/mo` : ''}</span>
         </div>
-        <p class="muted" style="margin-bottom:8px">Publish monthly educational/lifestyle content, crosses into passive monthly sponsorship revenue as your audience scales!</p>
+        <p class="muted" style="margin-bottom:8px">Publish monthly educational or lifestyle posts, and sponsorship money comes in as the audience grows.</p>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
           <button class="btn btn-sm btn-primary" data-action="grow-creator" data-niche="tech_finance">Tech &amp; Finance Breakdowns</button>
           <button class="btn btn-sm" data-action="grow-creator" data-niche="medical_edu">Medical &amp; Health Insights</button>
@@ -4171,7 +4171,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
       <div class="card">
         <div class="section-head">
           <h3>Household Staff (${S.housing.staff.length} Active) & Rental Leases</h3>
-          <span class="muted">Chauffeur unlocks driving without a licence!</span>
+          <span class="muted">A chauffeur drives you without a licence.</span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
           ${staffRoles.map(([rk, rv]) => {
@@ -4433,8 +4433,8 @@ function renderCompoundsSubtabHtml(S, uiState) {
           ${renderHomeTypeArt(selUnit.shape, propMarket, 110, selUnit.styleId || selUnit.id)}
           <div class="muted" style="font-size:0.8rem">
             Selected unit: <strong>${esc(selUnit.name)} (${selUnit.area} m² indoor)</strong><br>${esc(outdoorAreaSummary(selUnit))}${propertyAreas(selUnit).plotM2?` · Plot ${propertyAreas(selUnit).plotM2} m²`:``}<br> · <strong>${esc(finishTierLabel(selFinish, propMarket))}</strong> · Plan: <strong>${esc(selPlan.label)}</strong>
-            ${propMarket === 'sau' && S.year >= 2019 ? ' · <em>4M+ SAR cash deed unlocks Saudi Property Premium Residency!</em>' : ''}
-            ${propMarket === 'uae' && S.year >= 2019 ? ' · <em>2M+ AED deed unlocks 10-Yr UAE Golden Visa!</em>' : ''}
+            ${propMarket === 'sau' && S.year >= 2019 ? ' · <em>4M+ SAR cash deed qualifies for Saudi Premium Residency.</em>' : ''}
+            ${propMarket === 'uae' && S.year >= 2019 ? ' · <em>2M+ AED deed qualifies for the 10-year UAE Golden Visa.</em>' : ''}
           </div>
         </div>
         ${/* v498: the user rejected the 3D block and wants the game's illustration. The selected unit shows the same
@@ -4924,7 +4924,7 @@ function renderLedgerHistoryHtml(S, uiState = {}) {
   return `
     <div class="card">
       <div class="section-head">
-        <h3>Transaction History, every ${currencyUnitWord(S.country)} traced</h3>
+        <h3>Transaction History</h3>
         <span class="hud-pill mono">Cash: ${esc(formatMoney(S.money.cash, S.country))} · Savings: ${esc(formatMoney(S.money.savings, S.country))}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
@@ -5097,10 +5097,10 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         ${S.gamiya?.active ? `
           <div class="muted">
             Active: <strong>${esc(S.gamiya.name)}</strong> · Share: <strong class="mono">${esc(formatMoney(S.gamiya.monthlyContribution, S.country))}/mo</strong> ·
-            Total Pot: <strong class="mono text-good">${esc(formatMoney(S.gamiya.potTotal, S.country))}</strong> (${S.gamiya.receivedPot ? '✓ Pot Collected!' : `Collects in Month ${S.gamiya.slotMonth}`}) · Recorded paid ${esc(formatMoney(S.gamiya.paidTotal||0,S.country))} · Unpaid shares ${esc(formatMoney(S.gamiya.arrears||0,S.country))}. Unpaid shares remain a debt at cycle end.
+            Total Pot: <strong class="mono text-good">${esc(formatMoney(S.gamiya.potTotal, S.country))}</strong> (${S.gamiya.receivedPot ? '✓ Pot collected' : `Collects in Month ${S.gamiya.slotMonth}`}) · Recorded paid ${esc(formatMoney(S.gamiya.paidTotal||0,S.country))} · Unpaid shares ${esc(formatMoney(S.gamiya.arrears||0,S.country))}. Unpaid shares remain a debt at cycle end.
           </div>
         ` : `
-          <p class="muted" style="margin-bottom:8px">Pool monthly shares with 10 trusted members. Pick <strong>Early Slot (Month 2)</strong> for an immediate interest-free lump sum for ${S.country === 'egy' ? 'Shabka/down-payments' : 'down-payments and big purchases'}, or <strong>Late Slot (Month 10)</strong> for disciplined savings!</p>
+          <p class="muted" style="margin-bottom:8px">Ten people you know pay in every month, and each takes the pot once, in turn. Take an <strong>early month</strong> if you need the money soon${S.country === 'egy' ? ', for a shabka or a deposit' : ', for a deposit or a big purchase'}. Take a <strong>late month</strong> if you can wait.</p>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button class="btn btn-sm btn-primary" data-action="join-gamiya" data-tier="standard" data-slot="early">${savingsCircleTierName(S.country, 'standard')} (Early Mo. 2 Pot)</button>
             <button class="btn btn-sm" data-action="join-gamiya" data-tier="wedding" data-slot="early">${savingsCircleTierName(S.country, 'wedding')} (Early Mo. 2)</button>
@@ -5117,7 +5117,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           <h3>Insurance Policies &amp; Estate Will${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? ' / Wasiyyah' : ''}</h3>
           <span class="hud-pill">${S.willPlan?.draftedYear ? `Will Notarized (${S.willPlan.charityPct}% ${['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? 'Sadaqah' : 'Charity'})` : 'Statutory Default'}</span>
         </div>
-        <div class="muted" style="margin-bottom:8px">Protect against sudden ER hospitalization, traffic collisions, and burst-pipe home water damage:</div>
+        <div class="muted" style="margin-bottom:8px">Covers a hospital stay or a road accident, and damage when a pipe bursts.</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
           <button class="btn btn-sm ${S.insurance?.health ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
             ${S.insurance?.health ? '✓ Private Health Insurance' : '+ Private Health Insurance'} (${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.foodAdult * 0.22, S.country, S.year), S.country))}/mo)
@@ -5359,7 +5359,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
             </div>
           `;}).join('')}
         </div>
-      ` : `<p class="muted" style="margin-bottom:10px">No active credit cards in your wallet yet.${(Number(S.player?.age) || 0) >= 21 ? '' : ' Apply below once age 21+!'}</p>`}
+      ` : `<p class="muted" style="margin-bottom:10px">No active credit cards in your wallet yet.${(Number(S.player?.age) || 0) >= 21 ? '' : ' Apply below once you are 21.'}</p>`}
 
       ${S.bnplPlans.length > 0 ? `
         <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)">
@@ -5482,7 +5482,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(ch.label)}</strong>
-              <span>Fee: ${(ch.feePct * 100).toFixed(1)}% ${ch.fxBonusPct > 0 ? `· Parallel FX Bonus: +${Math.round(ch.fxBonusPct * 100)}%` : ''} ${ch.scamRisk > 0 ? `· ⚠ ${Math.round(ch.scamRisk * 100)}% Broker Scam Risk!` : '· Regulated'}</span>
+              <span>Fee: ${(ch.feePct * 100).toFixed(1)}% ${ch.fxBonusPct > 0 ? `· Parallel FX Bonus: +${Math.round(ch.fxBonusPct * 100)}%` : ''} ${ch.scamRisk > 0 ? `· ⚠ ${Math.round(ch.scamRisk * 100)}% broker scam risk` : '· Regulated'}</span>
             </div>
             <button class="btn btn-sm" data-action="send-remittance" data-ch="${ch.id}" data-amt="${remitTicket}" ${S.money.cash >= remitTicket ? '' : 'disabled'}>Send</button>
             ${S.money.cash < remitTicket ? lockReason('Not enough cash to send this', `Need ${esc(formatMoney(Math.round(remitTicket - S.money.cash), S.country))} more`) : ''}
@@ -6060,7 +6060,7 @@ function renderAppearanceStudioSubtabHtml(S) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Barber &amp; Salon: Haircuts That People Notice</h3>
+        <h3>Barber &amp; Salon</h3>
         <span class="muted">${app.haircut ? `Current: ${esc(app.haircut.label)} (${app.haircut.year})` : 'No haircut yet this life'}</span>
       </div>
       <p class="muted" style="margin-bottom:8px">A haircut costs real money, changes your looks on your record, and someone close to you reacts to it. The portrait toggles above are free. These are not.</p>
@@ -6084,7 +6084,7 @@ function renderAppearanceStudioSubtabHtml(S) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Style &amp; Outfits: Dressing That Moves Numbers</h3>
+        <h3>Style &amp; Outfits</h3>
         <span class="muted">${app.outfit ? `Wearing: ${esc(app.outfit.label)} (${app.outfit.year})` : 'No outfit bought yet'}</span>
       </div>
       <p class="muted" style="margin-bottom:8px"></p>
@@ -6116,7 +6116,7 @@ function renderPetsSubtabHtml(S) {
         <span class="muted">Boosts daily joy &amp; lowers household stress</span>
       </div>
 ${renderPetCornerHtml(S)}
-      ${(S.pets && S.pets.length > 0) ? '' : `<p class="muted" style="margin-bottom:10px">No companion animals in your household yet. Adopt a cat, loyal dog, talking parrot, Arabian horse, or falcon below!</p>`}
+      ${(S.pets && S.pets.length > 0) ? '' : `<p class="muted" style="margin-bottom:10px">No animals in the household yet.</p>`}
 
       ${PET_CATALOG.map(spec => {
         const fee = Math.round(convertCurrency(spec.usd, 'usa', S.country, S.year));
@@ -6466,7 +6466,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
             ${destImgHtml(v)}
             <div class="item-row-main" style="flex:1;min-width:180px">
               <strong>${esc(v.name)}</strong>
-              <span>Package: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong> · Deep spiritual renewal & family honor</span>
+              <span>Package: <strong class="mono">${esc(formatMoney(cost, S.country))}</strong></span>
               <span style="display:block">${execution.days} travel days · ${execution.daysLeft} left this month · Total cash ${esc(formatMoney(execution.total,S.country))}</span>
               ${tripLeaveImpact(S,v).unpaidDays?`<span style="display:block;margin-top:6px">${tripLeaveImpact(S,v).unpaidDays} unpaid leave days: ${esc(formatMoney(tripLeaveImpact(S,v).lostPay,S.country))} lost pay in addition to package cost.</span>`:""}
             </div>
@@ -6927,7 +6927,7 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
         <span class="hud-pill mono ${ckPts >= 6 ? 'text-good' : ''}">Your Score: ${ckPts} / 6 pts</span>
       </div>
       <p class="muted" style="margin-bottom:10px">
-        Points breakdown: Recognized Degree (+4), Shortage STEM/Med (+1), 2–5+ Yrs Exp (+2/+3), Goethe German B2 (+3), IELTS C1 (+1), Age &lt;35 (+2). Grants 12 months in Germany to interview without a prior sponsor!
+        Points breakdown: Recognized Degree (+4), Shortage STEM/Med (+1), 2–5+ Yrs Exp (+2/+3), Goethe German B2 (+3), IELTS C1 (+1), Age &lt;35 (+2). It allows 12 months in Germany to look for work, with no sponsor needed.
       </p>
       <button class="btn btn-primary btn-sm" data-action="apply-chancenkarte" ${(S.year >= 2024 && ckPts >= 6 && S.country !== 'deu') ? '' : 'disabled'}>
         ${S.year < 2024 ? 'Launches in 2024' : ckPts < 6 ? `Need ${6 - ckPts} more point${6 - ckPts === 1 ? '' : 's'}` : 'Apply for German Chancenkarte →'}

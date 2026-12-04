@@ -454,7 +454,7 @@ export function renderDevelopSubtabHtml(S) {
           const planYear = Number(p.startYear) || Number(p.era) || S.year;
           const now = Math.round(Number(p.softTotal) * projectIndex(S, p));
           const differs = Math.abs(now - Number(p.softTotal)) >= 1;
-          return `<p class="muted">Soft costs at handover: ${money(S, p.softTotal)} in ${planYear} money${differs ? `, about ${money(S, now)} at today's prices` : ''}. An estimate: they move with the price index, like every other line on this plan.</p>`;
+          return `<p class="muted">Soft costs at handover: ${money(S, p.softTotal)} in ${planYear} money${differs ? `, about ${money(S, now)} at today's prices` : ''}.</p>`;
         })() : ''}
         ${p.companyId ? `<p class="muted">Built by ${esc(p.companyName || 'your company')}${p.crewName ? ` · ${esc(p.crewName)} on site` : ' · no crew on site'}${p.supplierId ? ` · materials from ${esc(p.supplierId === 'bulk' ? 'the bulk yard' : p.supplierId === 'specialist' ? 'the specialist supplier' : "the builders' merchant")}` : ''}</p>` : ''}
         ${stall}
