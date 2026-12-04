@@ -447,6 +447,13 @@ export function paymentPlanOnMarket(plan, country, year) {
   if (plan && plan.aprModel && country === 'egy' && year < EGY_MORTGAGE_LAW_YEAR) return false;
   return true;
 }
+/* The one down-payment share a plan is charged and shown at. A plan that discloses its own figure (FHA: 3.5%) is charged
+   that figure; only a plan that discloses none falls back to 10%, never below 5%. A cash plan (no years) pays it all. */
+export function planDownPct(plan) {
+  if (!(plan && plan.years > 0)) return 1.0;
+  const own = Number(plan.downPct);
+  return own > 0 ? own : Math.max(0.05, 0.10);
+}
 export function paymentPlansOnMarket(country, year) { return PAYMENT_PLANS.filter(p => paymentPlanOnMarket(p, country, year)); }
 export function compoundOnMarket(c, country, year) {
   if (c.launchYear && c.launchYear > year) return false;

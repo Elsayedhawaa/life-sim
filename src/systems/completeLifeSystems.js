@@ -48,6 +48,7 @@ import {
   PROPERTY_DEV_SPECS,
   landNativeValueNow,
   paymentPlanOnMarket,
+  planDownPct,
   compoundOnMarket
 } from '../data/megaRealEstate.js';
 import {
@@ -165,7 +166,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     stateGrantNote = ` (Sheikh Zayed Housing grant applied!)`;
   }
 
-  const downPct = plan.years > 0 ? Math.max(0.05, Number(plan.downPct ?? 0.10)) : 1.0;
+  const downPct = planDownPct(plan);
   const nativeDown = Math.round(rawNativePrice * downPct);
   const downInPlayer = Math.round(convertCurrency(nativeDown, targetCountry, S.country, S.year));
 

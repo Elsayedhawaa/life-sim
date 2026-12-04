@@ -116,6 +116,7 @@ import {
   LAND_PLOTS,
   PAYMENT_PLANS,
   paymentPlanOnMarket,
+  planDownPct,
   compoundOnMarket,
   homeUnitOnMarket,
   HOUSEHOLD_STAFF_CATALOG,
@@ -4422,7 +4423,7 @@ function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
      (a 1989 UK home was ~20% of its 2026 price, not ~35%). */
   const basePpm = eraLocalHouseCost(dev.ppm2026 || 35000, propMarket, S.year);
   const rawNative = Math.round(basePpm * pricedPropertyArea(selUnit) * selUnit.priceMult * selFinish.costMult * (selPlan.totalMarkup || 1.0));
-  const downPct = selPlan.years > 0 ? Math.max(0.05, Number(selPlan.downPct ?? 0.10)) : 1.0;
+  const downPct = planDownPct(selPlan);
   const downPlayer = Math.round(convertCurrency(rawNative * downPct, propMarket, S.country, S.year));
   const fullPlayer = Math.round(convertCurrency(rawNative, propMarket, S.country, S.year));
   /* v2.45: bank-mortgage plans (aprModel) amortise at the era's real
