@@ -8,7 +8,7 @@ import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow}from'../systems/economyEngine.js';
-import{licenceNumberFor,renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
+import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import{isTrimRow,variantsForBase}from'../data/carVariants.js';
@@ -5598,10 +5598,15 @@ export function renderLicenceCardHtml(S) {
   const status = valid ? 'VALID' : expired ? 'EXPIRED' : 'NOT ISSUED';
   const stamp = valid ? 'good' : expired ? 'bad' : 'warn';
   const tests = L.testsTaken ? `${L.testsTaken}` : (L.valid ? 'not recorded' : 'none');
-  /* v493: the licence number and the class list are printed from the record when it holds them, and otherwise
-     derived from the holder the way a traffic department files it (name, birth year, country). Class B is the only
-     class the life tracks; no class the record does not hold is ever printed. */
-  const number = L.number || licenceNumberFor(S);
+  /* THE RECORD'S NUMBER OR NOTHING. This fell back to a number hashed from the
+     holder's name, birth year and country whenever the record held none, so the
+     card printed LICENCE NO. 91025566 for a licence that had no number: the same
+     fault as a passport number drawn on the fly. The number is written once into
+     the record by backfillIdentityRecords (systems/identityRecords.js) and the
+     card prints it from there; until that record holds one, the field is not
+     printed at all. Class B is the only class the life tracks; no class the
+     record does not hold is ever printed. */
+  const number = String(L.number || '').trim();
   const classes = (Array.isArray(L.classes) && L.classes.length ? L.classes : ['B']).join(', ');
   return `<div class="licence-card" style="border:1.5px solid rgba(20,20,19,0.34);border-radius:14px;overflow:hidden;margin-bottom:12px;background:#FCF9F2;${ink};box-shadow:0 8px 22px -10px rgba(20,20,19,0.2)">
     <div style="background:#1D3557;color:#F4EFE3;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -5619,7 +5624,7 @@ export function renderLicenceCardHtml(S) {
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:8px 12px;margin-top:10px">
         <div><span style="${lab}">DATE OF BIRTH</span><strong class="mono" style="${val};${ink}">${esc(birthDateText(S))}</strong></div>
-        <div><span style="${lab}">LICENCE NO.</span><strong class="mono" style="${val};${ink}">${esc(number)}</strong></div>
+        ${number ? `<div><span style="${lab}">LICENCE NO.</span><strong class="mono" style="${val};${ink}">${esc(number)}</strong></div>` : ''}
         <div><span style="${lab}">CLASSES</span><strong style="${val};${ink}">${esc(classes)}</strong></div>
         <div><span style="${lab}">TESTS TAKEN</span><strong class="mono" style="${val};${ink}">${esc(tests)}</strong></div>
         <div><span style="${lab}">ISSUED</span><strong class="mono" style="${val};${ink}">${L.issuedYear || 'n/a'}</strong></div>
