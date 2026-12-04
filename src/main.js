@@ -373,6 +373,7 @@ import {
 /* Turn result card: after every advance / decision, say what changed. */
 import { resetLifeScopedUi } from './ui/lifeScopedUi.js';
 import { chapterCardLifeId, shouldShowChapterCard } from './ui/chapterCard.js';
+import { escapeActionFor } from './ui/keyboard.js';
 import { snapshotTurn, buildTurnResult, renderTurnResultCardHtml } from './ui/turnResult.js';
 import {
   resolveFurnishTarget,
@@ -2967,6 +2968,17 @@ if (typeof document !== 'undefined') {
       saveGameToStorage(S);
       renderApp();
     }
+  });
+
+  /* Escape closes the New Life wizard and nothing else (see ui/keyboard.js):
+     the wizard fills the screen, so a keyboard player needs a way out of it. */
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (escapeActionFor(uiState) !== 'close-new-life') return;
+    e.preventDefault();
+    uiState.showNewLifeModal = false;
+    saveGameToStorage(S);
+    renderApp();
   });
 
   // v2.16 W1 — apply the saved theme to <html> at boot, before the first
