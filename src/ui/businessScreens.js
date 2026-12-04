@@ -23,8 +23,8 @@ import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
-import { expandBlocker, evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, BUSINESS_PART_TIME_REV_MULT } from '../systems/businessEngine.js';
-import { computeBusinessMonthFull, cloneForPreview } from '../systems/businessMonthly.js';
+import { expandBlocker, evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
+import { computeBusinessMonthFull, cloneForPreview, launchRowWords } from '../systems/businessMonthly.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
 import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
@@ -2012,7 +2012,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   const headMonth = head ? head.m : null;
   const ways = [
     ['full_time', 'self', `Myself, full-time · ${BUSINESS_FULL_TIME_HOURS} h/week`],
-    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week · takings ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)}% of full-time · wages ${Math.round(BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS * 100)}% of the full-time bill`],
+    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week · ${launchRowWords('part_time').partTime}`],
     ['full_time', 'manager', 'A manager runs it']
   ];
   const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };
@@ -2134,7 +2134,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       return `<div class="bd-way">
         <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo` : label)}</span>
         ${company ? '' : (canRun
-          ? `<strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>`
+          ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
           : `<em class="bd-why">${runBy === 'manager' ? 'No manager picked' : `${num(ev.ownerHoursFree)} h free, not enough for it`}</em>`)}
         ${act}
       </div>`;

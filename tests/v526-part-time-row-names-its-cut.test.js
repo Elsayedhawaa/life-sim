@@ -15,9 +15,12 @@ const mk = (job) => {
   return [...card.matchAll(/<div class="bd-way">[\s\S]*?<\/div>/g)].map(m => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
 };
 const pct = Math.round(be.BUSINESS_PART_TIME_REV_MULT * 100);
-const wagePct = Math.round(be.BUSINESS_PART_TIME_HOURS / be.BUSINESS_FULL_TIME_HOURS * 100);
+const bm = await import('../src/systems/businessMonthly.js');
 /* v222: the row states three things from the engine's constants and no more: the owner's hours, the takings share, the wage share. Nothing about a lighter roster or fewer staff: the roster is the same. */
-const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h/week · takings ${pct}% of full-time · wages ${wagePct}% of the full-time bill`;
+const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h/week · ${bm.launchRowWords('part_time').partTime}`;
+/* test updated for v669/v672, not a fault fixed: the wage-share clause is false after the one-cut ruling, so the row now prints launchRowWords' own words, and this pins that they still carry the engine's takings share */
+assert.ok(bm.launchRowWords('part_time').partTime.includes(`${pct}%`), 'the words carry the takings share the engine uses');
+assert.ok(!/wages \d+%/.test(bm.launchRowWords('part_time').partTime), 'no wage-bill ratio');
 const free = mk();
 assert.ok(free[1].startsWith(phrase), free[1]);
 assert.ok(!/fewer staff|lighter roster/.test(free[1]), 'the row says nothing false about the roster');
