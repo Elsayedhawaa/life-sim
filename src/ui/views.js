@@ -3165,7 +3165,8 @@ function renderMarketListingHtml(S,j){
  const detail=describeJobOffer(S,j),elig=jobEligibility(S,j),pay=detail.pay;
  const ink='color:#141413', sub='color:#524C43';
  const lab=`font-size:0.68rem;font-weight:800;letter-spacing:0.06em;${sub}`;
- const rows=elig.rows.map(r=>({ ...r, state: r.met ? 'met' : (JOB_BLOCKED_LABELS.includes(r.label) ? 'blocked' : 'missing') }));
+ /* v223 S13 - the age gate is two rows in the record ("Age 18+" from the track and "Age" from the gate), and both said "You are 27". One age row: the gate's, when it agrees with the track's. */
+ const rows=elig.rows.filter(r=>!(r.label==='Age 18+'&&elig.rows.some(x=>x.label==='Age'&&!!x.met===!!r.met))).map(r=>({ ...r, state: r.met ? 'met' : (JOB_BLOCKED_LABELS.includes(r.label) ? 'blocked' : 'missing') }));
  const blocked=rows.filter(r=>r.state==='blocked').length, missing=rows.filter(r=>r.state==='missing').length;
  const chip = elig.eligible ? ['Open to you','#2F6B4F'] : blocked ? ['Blocked','#B03A2E'] : ['Not yet','#8A5A00'];
  /* v708: the biggest numbers on the card take the same .figs face as every other figure

@@ -19,6 +19,8 @@ for (const c of cards) {
   t.forEach((l, i) => { if (heads.includes(l)) assert.ok(i + 1 < t.length && !heads.includes(t[i + 1]), `a heading with nothing under it: ${l} then ${t[i + 1]}`); });
 }
 /* a card that is not open still says so */
+/* one age row, not two that both say "You are 27" */
+for (const c of cards) { const ages = (c.match(/>You are \d+\.?</g) || []); assert.ok(ages.length <= 1, 'the age is said once in the requirements: ' + ages.join(' ')); }
 /* "Show all" lists the roles he cannot take yet: those keep their chip, because that is the only state worth saying */
 const all = renderWorkTabHtml(S, { workSub: 'jobs', jobShowAll: true }).split('class="job-card"').slice(1);
 const chipped = all.filter(c => />(Not yet|Blocked)</.test(c));
