@@ -42,7 +42,9 @@ import {
   ROOM_FURNITURE_CATALOG,
   HOUSEHOLD_STAFF_CATALOG,
   PROPERTY_DEV_SPECS,
-  landNativeValueNow
+  landNativeValueNow,
+  paymentPlanOnMarket,
+  compoundOnMarket
 } from '../data/megaRealEstate.js';
 import {
   CAR_TRIMS,
@@ -122,6 +124,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   const districts = NEIGHBORHOODS_BY_COUNTRY[targetCountry] || [];
   const dev = compounds.find(c => c.id === opts.devId) || districts.find(d => d.id === opts.devId) || compounds[0];
   if (!dev) return { ok: false, msg: 'Development not found.' };
+  if (compounds.includes(dev) && !compoundOnMarket(dev, targetCountry, S.year)) return { ok: false, msg: 'That place is not on the market yet. Nothing was signed and nothing was charged.' };
 
   /* Enforce Special National Program Eligibility Rules! */
   if (dev.program === 'expat_only' && !(S.homeCountry === 'egy' && S.country !== 'egy')) {
@@ -140,6 +143,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   if(unit.countries&&!unit.countries.includes(targetCountry))return {ok:false,msg:'That property style is not offered in this country.'};
   const finish = FINISHING_TIERS.find(f => f.id === opts.finishId) || FINISHING_TIERS[2];
   const plan = PAYMENT_PLANS.find(p => p.id === opts.planId) || PAYMENT_PLANS[0];
+  if (!paymentPlanOnMarket(plan, targetCountry, S.year)) return { ok: false, msg: 'There is no bank mortgage here yet. Nothing was signed and nothing was charged.' };
 
   /* v2.45: BIS house-price factor, not CPI (see economy.js HOUSE_PRICE_FACTOR_SERIES). */
   const basePpmLocal = eraLocalHouseCost(dev.ppm2026, targetCountry, S.year);
