@@ -103,7 +103,7 @@ import{settlesFromCatalog,catalogItemIds}from './businessCatalog.js';
 
 import { rand, clamp } from '../core/rng.js';
 import { applySupplierMonth, chosenSupplier, inputForItem, catalogSupplierLine } from './businessSuppliers.js';
-import { computeBusinessMonth, computeBusinessTax, businessMonthIndex } from './businessEngine.js';
+import { computeBusinessMonth, computeBusinessTax, businessMonthIndex, buyShelfFromMonth } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
 import { applyManagerEffects, managerShortlist } from './businessManager.js';
 import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecisions.js';
@@ -521,6 +521,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   pl.tax = ti.tax;
   pl.taxLabel = ti.label;
   pl.net = pl.profit - pl.tax;
+  /* v578 - WHAT THE SHOP KEPT FOR STOCK IS NOT HIS TO SPEND. The engine bought the shelf it needed out of the month's kept
+     when the shop's own money could not cover it. This is the one place that figure is read and clamped to the month that
+     actually settled (the tax line above is the country's, and the engine's own tax call can differ by a bracket), and both
+     figures the screen and the settlement use are written here, so no site recomputes them. */
+  pl.shelfPaidFromMonth = 0;
+  pl.householdPaid = Math.round(Number(pl.net) || 0);
   /* v2.17 — THE one place biz.repeatRate moves (0..1, 0.5 neutral):
      the share of customers who come back. Good staff pull it up and
      bad staff pull it down ((avgSkill/100 − 0.5) × 0.04); premium
@@ -584,7 +590,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
        Without this the shop paid for the same beans twice and every shop with stock in it bled for owning it. */
     const drawn = pl.shelfDraw ? (Number(pl.shelfDraw.goods) || 0) + (Number(pl.shelfDraw.spoilage) || 0)
       : (Number(pl.goods) || 0) + (Number(pl.spoilage) || 0);
-    biz.retainedEarnings = Math.round((Number(biz.retainedEarnings) || 0) + pl.net + drawn);
+    /* v578 - A SHOP'S CASH IS ITS STOCK FLOAT, NOT A SECOND COPY OF THE HOUSEHOLD'S MONEY. This line credited the month's
+       kept to the shop's own account as well as paying it to the household, so the same profit sat in two pockets and the
+       shop's money grew while it traded and never came back out of it. A shop that settles from a catalogue now takes the
+       stock that left its shelf (which is what it re-buys with) and the month's kept goes to the household, less whatever the
+       shop had to keep to fill the shelf. Every other kind of business keeps the line it had. */
+    biz.retainedEarnings = Math.round((Number(biz.retainedEarnings) || 0) + (settlesFromCatalog(biz.typeId) ? drawn : pl.net + drawn));
     const brandDelta = applyBrandMonth(S, biz, pl);
     pl.brandDelta = brandDelta;
     pl.brandValue = Number(biz.brandValue ?? 1000);
@@ -657,7 +668,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   return pl;
 }
 
-export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(pl){settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);}return pl?applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country)):pl;}
+export function computeBusinessMonthFull(S,biz,opts={}){keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
+  /* v578 - THE SHELF IS PAID FOR OUT OF THE MONTH THAT HAS FINALLY SETTLED, which is this point and no earlier: the fold does
+     not know the month effects, the growth reinvestment, the country's tax or the receivables, and stock bought with any of
+     those still wrong leaves the shop holding units the month never paid for. */
+  if(out&&settlesFromCatalog(biz.typeId)){try{const got=buyShelfFromMonth(S,biz,out.net)||{spent:0,units:0};const cap=Math.min(Math.max(0,Math.round(Number(got.spent)||0)),Math.max(0,Math.round(Number(out.net)||0)));out.shelfPaidFromMonth=cap;out.householdPaid=Math.round(Number(out.net)||0)-cap;if(got.units>0){out.stockOrder=out.stockOrder?{...out.stockOrder,units:Number(out.stockOrder.units||0)+got.units,cost:Math.round(Number(out.stockOrder.cost)||0)+Math.round(Number(got.spent)||0),paidFromMonth:cap}:{units:got.units,cost:Math.round(Number(got.spent)||0),paidFromMonth:cap,partial:true};}}catch(_){out.shelfPaidFromMonth=0;out.householdPaid=Math.round(Number(out.net)||0);}}
+  return out;}
 
 
 /* v554 — THE LAUNCH CARD QUOTES THE MONTH IT WOULD SETTLE, not a multiplier of the venture's stored baseline. It builds the

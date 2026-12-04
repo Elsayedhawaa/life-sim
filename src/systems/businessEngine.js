@@ -1762,6 +1762,23 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
    the counter). The result is stored on the business (lastPL + history)
    so the card can show it without re-rolling the month.
    ------------------------------------------------------------------ */
+/* v578 - THE RATE THE NEXT ORDER IS PRICED AT IS THE TRADE THE SHOP CAN SERVE, NOT THE MONTH THE SHELF ALLOWED. The item
+   record holds what sold, and what sold is capped by what was on the shelf. Priced off that, a shop that ran short orders a
+   smaller shelf, sells less again, and the shortage compounds every month however well it is run. The trade it could serve
+   is the lower of the people the door brought and the items the staff can hand over; the order keeps the mix the month sold,
+   scaled to that trade. */
+function restockRateItems(cat) {
+  const items = Array.isArray(cat && cat.items) ? cat.items : [];
+  const ch = (cat && cat.chain) || {};
+  const sold = Math.max(0, Math.round(Number(ch.unitsMonth) || 0));
+  const wanted = Math.max(0, Number(ch.wantedUnits) || 0);
+  const service = Number.isFinite(Number(ch.serviceUnits)) ? Math.max(0, Number(ch.serviceUnits)) : wanted;
+  const serve = Math.max(0, Math.round(Math.min(wanted > 0 ? wanted : service, service > 0 ? service : wanted)));
+  if (!(sold > 0) || !(serve > sold)) return items;
+  const k = serve / sold;
+  return items.map(it => ({ ...it, units: Math.round((Number(it.units) || 0) * k) }));
+}
+
 export function computeBusinessMonth(S, biz, opts = {}) {
   ensureExtendedState(S);
   normalizeBusiness(S, biz);
@@ -1893,6 +1910,12 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const shelfMonthKey = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
   if (biz.shelfMonthKey === shelfMonthKey && biz.shelfMonthStart) biz.shelf = Object.assign({}, biz.shelfMonthStart);
   else biz.shelfMonthStart = biz.shelf ? Object.assign({}, biz.shelf) : null;
+  /* v578 - THE SHOP'S MONEY AT THE START OF THE MONTH, kept with the month like the shelf above it. The month is settled more
+     than once on the player path, and the first settle credits the shop with the stock that left its shelf, so the second one
+     read a shop richer than the first and bought a bigger order with a smaller household payment. The order is sized off the
+     money the shop had when the month began, so every settle of the same month buys the same stock. */
+  if (biz.stockCashMonthKey === shelfMonthKey && Number.isFinite(Number(biz.stockCashMonthStart))) { /* already taken this month */ }
+  else { biz.stockCashMonthKey = shelfMonthKey; biz.stockCashMonthStart = shopOwnMoney(biz); }
   const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
   /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
      sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
@@ -1936,9 +1959,11 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const isMoveMonth = Number(biz.premises?.moveMonthIdx ?? biz.moveMonthIdx) === shelfMonthKey;
   if (cat && settlesFromCatalog(biz.typeId) && !isMoveMonth) {
     try {
-      const q = shopRestockQuote(S, biz, undefined, cat.items);
+      /* v578 - the rate the order is priced at is the trade the shop could serve, not the month the shelf allowed it to sell */
+      const rateItems = restockRateItems(cat);
+      const q = shopRestockQuote(S, biz, undefined, rateItems);
       if (q.ok) {
-        const own = shopOwnMoney(biz);
+        const own = Math.max(0, Math.round(Number(biz.stockCashMonthStart))) || 0;
         let lines = q.lines.map(l => ({ ...l }));
         let cost = q.cost;
         let partial = false;
@@ -1957,25 +1982,21 @@ export function computeBusinessMonth(S, biz, opts = {}) {
             biz.retainedEarnings = Math.round((Number(biz.retainedEarnings) || 0) - cost);
             biz.stockOrderMonthKey = shelfMonthKey;
           }
-          stockOrder = { units, cost, partial };
         }
+        /* the order is kept even when the shop's own money bought none of it: what it still needs is what this month's kept
+           is asked to pay for below */
+        stockOrder = { units, cost, partial, need: q.cost, needUnits: q.units };
       }
     } catch (_) { stockOrder = null; }
   }
-  /* v575 - WHAT THE SHELF IS WORTH, AT WHAT IT COST, so the shop's money (cash plus stock) is one figure the closure rule and
-     the screen both read. It is a running balance, not a re-priced pile: what it paid for the stock it bought goes in, and
-     the goods it sold and the stock that spoiled come out at the same figures the month charges, so the shop's money moves
-     by exactly what the month kept and never by a piastre of rounding. Buying stock moves money from cash into stock and
-     changes this total by nothing. */
+  /* v575/v578 - WHAT THE SHELF IS WORTH, AT WHAT IT COST. This was a running balance, and a balance that was never written
+     when the shop opened started at zero and then had the month's goods taken out of it: his retail shop's opening stock cost
+     16,574 and the figure carried -1,301 after one month, so stock he had paid for counted as less than nothing on his net
+     worth. The shelf is the fact and the figure is read off it, after the month's sales, its spoilage and this month's order.
+     It is written below, once the order and anything the month's kept paid for are on the shelf. */
   /* what left the shelf this month, at cost: the goods it sold and the stock that spoiled. The cash side of the month adds
      exactly these two back, so the shop's money moves by the month's kept and by nothing else. */
   const shelfDraw = cat ? { goods: Math.round(Number(cat.cogs) || 0), spoilage: Math.round(Number(cat.spoilage) || 0) } : null;
-  if (settlesFromCatalog(biz.typeId)) {
-    const before = Number.isFinite(Number(biz.shelfValueLocal)) && biz.shelfValueLocal !== null
-      ? Number(biz.shelfValueLocal)
-      : shelfValueLocal(S, biz);
-    biz.shelfValueLocal = Math.round(before + (stockOrder ? stockOrder.cost : 0) - (shelfDraw ? shelfDraw.goods + shelfDraw.spoilage : 0));
-  }
   /* v574 - WHEN THE SHELF STILL WILL NOT LAST THE WEEK, THE SHOP SAYS SO. The order above keeps thirty days on the shelf
      when the shop can pay for it; when its own money cannot, this is the line that tells him what is left and what it
      would cost to fix, before the month with nothing in it. A shop with money of its own never starves: it is the shop
@@ -2013,9 +2034,22 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const courier = courierFeeFor(biz);
   const costs = rent + wages + other + remoteCost + managerWage + courier;
   const profit = revenue - costs;
-  const taxInfo = computeBusinessTax(S, profit);
+  const taxInfo = computeBusinessTax(S, profit, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
   const tax = taxInfo.tax;
   const net = profit - tax;
+
+  /* v578 - THE SHELF IS PAID FOR BEFORE THE HOUSEHOLD IS. When the shop's own money cannot cover the order its shelf needs,
+     the rest comes out of this month's kept: the shop buys the stock first and only what is left of the month reaches the
+     household. The two figures are on the month (shelfPaidFromMonth and householdPaid) so the screen can show both and the
+     settlement pays the second one. The money never passes through the shop's cash account, because it was never the shop's
+     cash: it was kept out of the household's share and went straight into stock. So the shop's cash and its shelf together
+     move by exactly what it kept, and the shop never pays for the same stock twice. */
+  /* v578 - THE SHELF IS PAID FOR BEFORE THE HOUSEHOLD IS, and that happens in businessMonthly.js, where the month's kept is
+     final: this fold does not know the month effects, the growth reinvestment or the country's tax, so a figure it bought
+     stock with here could be 398 out of step with the month the player reads. buyShelfFromMonth does it once, on the real
+     net, and writes shelfPaidFromMonth and householdPaid on the month. */
+  /* and the shelf's value is read off the shelf it now has, the order and all */
+  if (settlesFromCatalog(biz.typeId)) biz.shelfValueLocal = shelfValueLocal(S, biz);
 
   const pl = {
     /* which path priced this month: a ledger month and a legacy month are not comparable, and a screen that puts them side
@@ -2025,7 +2059,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     revenue, rent, wages, other, courier, goods: cat && cat.cogs != null ? cat.cogs : null, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
   };
-  if (stockOrder) pl.stockOrder = stockOrder;
+  if (stockOrder && stockOrder.units > 0) pl.stockOrder = stockOrder;
   if (shelfDraw) pl.shelfDraw = shelfDraw;
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain; }
@@ -2037,6 +2071,39 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   biz.history.push(pl);
   if (biz.history.length > 24) biz.history = biz.history.slice(-24);
   return pl;
+}
+
+/* v578 - WHAT THE SHELF STILL NEEDS IS PAID OUT OF THE MONTH'S KEPT. The shop buys its stock out of its own cash at the end of
+   the month (the order in computeBusinessMonth); when that cash cannot cover the order the shelf needs, the rest comes out of
+   the month the shop has just had, before any of it reaches the household. This runs once per settle, from businessMonthly,
+   because that is where the month's kept is final: the fold does not know the month effects, the growth reinvestment or the
+   country's tax, and a figure bought with the wrong net leaves the shop holding stock the month never paid for. It buys the
+   units, puts them on the shelf, and returns what the month paid, which is exactly what the household is not paid. It never
+   touches the shop's cash: the money was never the shop's cash, it was the household's share, and it went straight into stock. */
+export function buyShelfFromMonth(S, biz, monthNet) {
+  const net = Math.round(Number(monthNet) || 0);
+  if (!biz || !settlesFromCatalog(biz.typeId) || !(net > 0)) return { spent: 0, units: 0 };
+  const last = biz.lastPL;
+  if (!last || !Array.isArray(last.items)) return { spent: 0, units: 0 };
+  const rateItems = restockRateItems({ items: last.items, chain: last.chain });
+  const q = shopRestockQuote(S, biz, undefined, rateItems);
+  if (!q.ok || !(q.cost > 0)) return { spent: 0, units: 0 };
+  const pay = Math.min(q.cost, net);
+  const share = pay / q.cost;
+  let spent = 0, bought = 0;
+  biz.shelf = biz.shelf || {};
+  for (const l of q.lines) {
+    /* the month can never buy more stock than it kept: each line is trimmed until what it adds still fits inside pay */
+    let units = Math.floor(l.units * share);
+    while (units > 0 && spent + Math.round(units * l.unitCost) > pay) units -= 1;
+    if (!(units > 0)) continue;
+    biz.shelf[l.id] = Math.round((Number(biz.shelf[l.id]) || 0) + units);
+    spent += Math.round(units * l.unitCost);
+    bought += units;
+  }
+  if (!(bought > 0) || !(spent > 0)) return { spent: 0, units: 0 };
+  biz.shelfValueLocal = shelfValueLocal(S, biz);
+  return { spent, units: bought };
 }
 
 /* ------------------------------------------------------------------ *

@@ -1114,10 +1114,21 @@ export function settleHouseholdMonth(S) {
         checkFundingAfterMonth(S, biz, pl);
       } else if (pl.net >= 0) {
         biz.monthsLosing = 0;
-        netDelta += toHome(pl.net);
-        noteRepatriation(pl.net);
-        const debtFirst=repayBusinessDebtFromMonth(S,biz,summary,netDelta,pl.net);netDelta=debtFirst.netDelta;pl.debtRepaid=debtFirst.repaid;
-        const distributable=Math.max(0,pl.net-debtFirst.repaid);pl.distributable=distributable;const retained=Math.round(distributable*(biz.familyRetention||0));if(retained>0){biz.retainedCash=(biz.retainedCash||0)+retained;netDelta-=retained;summary.living+=retained;pl.familyRetained=retained;}
+        /* v578 - THE SHELF IS PAID FOR BEFORE THE HOUSEHOLD IS. A shop that is trading keeps what it needs to restock out of
+           the month it has just had, and only the rest reaches this household. pl.shelfPaidFromMonth is what the engine
+           bought stock with; it is read here, once, and the line says so on the money screen, so the month and the shelf
+           cannot disagree about where the money went. */
+        const keptForStock = Math.max(0, Math.min(Math.round(Number(pl.net) || 0), Math.round(Number(pl.shelfPaidFromMonth) || 0)));
+        const toHousehold = Math.round(Number(pl.net) || 0) - keptForStock;
+        pl.householdPaid = toHousehold;
+        netDelta += toHome(toHousehold);
+        noteRepatriation(toHousehold);
+        if (keptForStock > 0) {
+          recordLedgerEntry(S, -toHome(keptForStock), `Kept in the shop for stock, ${biz.name}`, 'business', 'business', 0);
+          recordJournal(S, `${biz.name} kept ${formatMoney(keptForStock, bookCur)} of the month to fill its shelf, and ${formatMoney(toHousehold, bookCur)} came home.`, 'money');
+        }
+        const debtFirst=repayBusinessDebtFromMonth(S,biz,summary,netDelta,toHousehold);netDelta=debtFirst.netDelta;pl.debtRepaid=debtFirst.repaid;
+        const distributable=Math.max(0,toHousehold-debtFirst.repaid);pl.distributable=distributable;const retained=Math.round(distributable*(biz.familyRetention||0));if(retained>0){biz.retainedCash=(biz.retainedCash||0)+retained;netDelta-=retained;summary.living+=retained;pl.familyRetained=retained;}
         const investorPct=biz.tech?.investorShare??biz.enterprise?.investorShare??null;pl.investorDistribution=investorPct==null?Math.round((pl.investorDistribution||0)*(distributable-retained)/Math.max(1,pl.net)):Math.round((distributable-retained)*investorPct/100);
         const familyPool=distributable-retained;for(const co of biz.familyCoOwners||[]){const distribution=Math.round(familyPool*co.equityPercent/100),person=S.people[co.personId];netDelta-=distribution;summary.living+=distribution;if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution,S.country,person.residenceCountry||S.country,S.year);}recordLedgerEntry(S,-distribution,'Family company dividend','family','business',0);}
         const formerShares=(biz.divorceCoOwners||[]).reduce((n,c)=>n+(c.equityPercent||0),0);

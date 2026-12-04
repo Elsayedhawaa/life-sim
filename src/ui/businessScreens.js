@@ -561,7 +561,10 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
     : '') + businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
   const profit = Number(pl.profit != null ? pl.profit : net.net) || 0;
-  const keep = Number(net.net) || 0;
+  /* v578 - THE MONTH HE ACTUALLY KEPT. A shop fills its shelf out of the month before the household is paid, so the tile reads
+     what reached him and the row below names the part the shop kept. */
+  const shopKeptForStock = Math.max(0, Math.round(Number(pl.shelfPaidFromMonth) || 0));
+  const keep = (Number(net.net) || 0) - shopKeptForStock;
   const history = (Array.isArray(biz.history) ? biz.history : []).slice(-6).reverse();
   return `${fundHtml}
     <div class="bd-tiles">
@@ -603,6 +606,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
         `on ${onSite}. First claim at the end of ${when(nowKey)}, paid 60 days later`);
     })()}
     ${pl.stockOrder ? row('Stock ordered', cost(S, pl.stockOrder.cost, country), '', `${num(pl.stockOrder.units)} units, moved out of the shop's cash into stock`) : ''}
+    ${shopKeptForStock > 0 ? row('Kept in the shop for stock', cost(S, shopKeptForStock, country), '', 'paid for the shelf out of this month, before it reached you') : ''}
     ${(() => {
       /* v589 — ONE TRUTH FOR THE MONEY, AND THE ROW SAYS WHICH POT IT IS. The row read capitalInvested + retainedEarnings and
          called it "the shop's money in cash", so a software company with a 0 reserve printed -343,247 in cash: a figure the
@@ -625,15 +629,14 @@ function moneyHtml(S, biz, net, pl, hasPL) {
         return row('The company account', money(S, acct, country), acct >= 0 ? 'total' : 'neg',
           `the company's own account${owed > 0 ? `, and ${money(S, owed, country)} of wages and bills it could not cover` : ''}`);
       }
-      /* v575 - THE SHOP'S MONEY IS ITS CASH PLUS ITS STOCK, and the two rows above it agree: buying stock moves money from
-         one into the other, so what it bought does not change the total, and the month's kept is the whole change. */
+      /* v575 - THE SHOP'S MONEY IS ITS CASH PLUS ITS STOCK, and the two parts are named. v578 - THE CLAIM THAT IT MOVED BY
+         THE MONTH'S KEPT IS GONE: with the shelf bought out of the shop's own cash and the month's kept going to the
+         household, the figure does not move by the month's kept, and a row that said it did was a number the month never
+         paid. The parts are printed, and the one movement that does belong to the shop is named when it happens. */
       const shelf = Number(biz.shelfValueLocal) || 0;
       const cash = Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0));
       const total = cash + shelf;
-      /* THE FIGURE PRINTS ONCE. The value cell already holds the total, and with nothing on the shelf the cash is the total,
-         so the line read "The shop's money 139,315 ... 139,315 in cash, 0 on the shelf". The parts are named only when
-         there is money on the shelf to separate from the cash. */
-      return row("The shop's money", money(S, total, country), total < 0 ? 'neg' : 'total', `${shelf > 0 ? `${money(S, cash, country)} in cash and ${money(S, shelf, country)} on the shelf, ` : ''}moved by ${signed(S, keep, country)} this month`);
+      return row("The shop's money", money(S, total, country), total < 0 ? 'neg' : 'total', `${shelf > 0 ? `${money(S, cash, country)} in cash and ${money(S, shelf, country)} on the shelf` : 'all of it in cash'}${shopKeptForStock > 0 ? `, ${money(S, shopKeptForStock, country)} of this month kept for stock` : ''}`);
     })()}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
     ${history.length ? sectionHead('Months') + history.map(h => row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '')).join('') : ''}
@@ -1767,6 +1770,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${pmOther ? row('Power, repairs, insurance, card, waste and the rest', money(S, pmOther, country)) : ''}
       ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
+      ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
       <div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
