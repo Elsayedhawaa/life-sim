@@ -1880,6 +1880,19 @@ export function launchCivilLawsuit(S, suitId) {
   return fileCivilClaim(S,suit);
 }
 
+/* The price of a conviction, computed for the card so it is on screen before the
+   button (play-test, deploy 16). The same numbers the conviction charges: the
+   lawyer's half and the plea's quarter come off this fine, so the card says "up to". */
+export function crimeConvictionPreview(S, crimeId) {
+  const cr = V1_CRIMES.find(c => c.id === crimeId);
+  if (!cr) return null;
+  const rent = getCountry(S.country).monthlyBasket2026.rentStandard;
+  return {
+    baseFine: Math.round(eraLocalCost(rent * 3, S.country, S.year)),
+    lawyerFee: Math.round(eraLocalCost(rent * 1.5, S.country, S.year)),
+  };
+}
+
 export const CRIME_NOUN = { shoplift: 'shoplifting', pickpocket: 'pickpocketing', bike: 'bike theft', burgle: 'burglary', car: 'car theft', deal: 'dealing', fraud: 'fraud', hack: 'hacking', assault: 'assault', smuggle: 'smuggling', robbery: 'armed robbery' };
 export function commitRiskyCrime(S, crimeId) {
   const cr = V1_CRIMES.find(c => c.id === crimeId);
@@ -1894,20 +1907,26 @@ export function commitRiskyCrime(S, crimeId) {
     S.legal.cases ??= [];
     const kase = { id: nextId(S, 'case'), charge: CRIME_NOUN[cr.id] || 'a crime', year: S.year, month: S.month, country: S.country, status: 'charged', lawyer: false, outcome: null };
     S.legal.cases.push(kase);
-    const baseFine = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 3, S.country, S.year);
-    const lawyerFee = Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 1.5, S.country, S.year));
+    const price = crimeConvictionPreview(S, crimeId);
+    const baseFine = price.baseFine;
+    const lawyerFee = price.lawyerFee;
     const convict = (st, factor, how) => {
       st.legal.criminalRecord = true; kase.status = 'closed'; kase.outcome = 'convicted';
       const fine = Math.round(baseFine * factor); kase.fine = Math.min(Math.max(0, st.money.cash), fine);
       walletMove(st, -kase.fine, `Criminal fine & defense: ${cr.label}`, 'legal');
-      if (st.career.employed) { st.career.employed = false; st.career.job = null; }
+      const hadJob = !!st.career.employed;
+      if (hadJob) { st.career.employed = false; st.career.job = null; }
       st.player.vitals.happiness = clamp(st.player.vitals.happiness - 24);
       st.player.vitals.stress = clamp(st.player.vitals.stress + 25);
+      let shookFamily = false;
       for (const pid of [st.relations.fatherId, st.relations.motherId, ...st.relations.spouseIds]) {
         const p = pid && st.people[pid];
-        if (p && p.alive) rememberDeed(st, p, 'insulted', `Convicted of ${kase.charge}.`, { respect: -22, trust: -18, resentment: 20 });
+        if (p && p.alive) { rememberDeed(st, p, 'insulted', `Convicted of ${kase.charge}.`, { respect: -22, trust: -18, resentment: 20 }); shookFamily = true; }
       }
-      recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file, your job is gone and your family is shaken.`, 'life');
+      /* Say only what happened. A retired or jobless character loses no job, and a
+         character with no family left has nobody to shake. (Play-test, deploy 16.) */
+      const jobLine = hadJob ? ' Your job is gone.' : (st.career.retired ? ' You were already retired, so no job went with it.' : '');
+      recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file.${jobLine}${shookFamily ? ' Your family is shaken.' : ''}`, 'life');
     };
     const kinAlive = [['mother', S.relations.motherId], ['father', S.relations.fatherId]].map(([w, id]) => [w, id && S.people[id]]).find(([, x]) => x && x.alive);
     const parentLine = kinAlive ? `Your ${kinAlive[0]} is in the hallway and nobody is saying anything.` : 'The flat is very quiet afterwards.';

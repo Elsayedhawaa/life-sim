@@ -2701,7 +2701,7 @@ export function retireFromCareer(S) {
   recordJournal(
     S,
     S.career.monthlyPension > 0
-      ? `Retired after ${S.career.yearsExperience} years of work with a monthly pension of ${formatMoney(S.career.monthlyPension, S.country)}.`
+      ? `Retired after ${S.career.yearsExperience} years of work, with a state pension of ${formatMoney(S.career.monthlyPension, S.country)} a month.`
       : `Stepped back into retirement after ${S.career.yearsExperience} working years.`,
     'milestone'
   );

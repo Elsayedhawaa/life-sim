@@ -347,7 +347,11 @@ export function payOutPensionPot(S) {
   pen.paidOut = { pot:pot+(pen.paidOut?.pot||0), monthlyTopUp:monthlyTopUp+(pen.paidOut?.monthlyTopUp||0), year: S.year, month: S.month };
   pen.paidOut.remaining=previousRemaining+pot;
   pen.pot = 0;
-  recordJournal(S, `Your pension pot of ${formatMoney(pot, S.country)} now pays you ${formatMoney(monthlyTopUp, S.country)} a month on top of your state pension, as a finite drawdown over approximately 20 years, not guaranteed income for life.`, 'money');
+  /* One pension, one number, one place (play-test, deploy 16): the same total the
+     Work tab shows, with its two parts named, instead of a second figure that
+     reads as the pension changing minutes after retirement. */
+  const stateNow = Math.max(0, Number(S.career.monthlyPension) || 0);
+  recordJournal(S, `Your pension is now ${formatMoney(stateNow + monthlyTopUp, S.country)} a month: ${formatMoney(stateNow, S.country)} from the state and ${formatMoney(monthlyTopUp, S.country)} drawn from your pot of ${formatMoney(pot, S.country)} over about 20 years. The drawdown is not guaranteed income for life.`, 'money');
   return { monthlyTopUp, pot };
 }
 

@@ -194,7 +194,7 @@ import { homeSaleQuote } from '../systems/propertyLandlord.js';
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview } from '../systems/completeLifeSystems.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
@@ -3364,7 +3364,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
     ${renderSecondLossNoteHtml(S)}
     ${currentJobHtml}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Ground duty</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
-    ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?'Next pension: '+esc(formatMoney(retirementIncomePreview(S).monthly,S.country))+'/mo':(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`:''}
+    ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { const pv = retirementIncomePreview(S); return 'Next pension: '+esc(formatMoney(pv.monthly,S.country))+'/mo'+(pv.private>0?`<br><span class="muted">${esc(formatMoney(pv.state,S.country))} from the state and ${esc(formatMoney(pv.private,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`:''}
     <div class="card">
       <div class="section-head">
         <h3>Local Job Market, ${esc(cObj.name)} (${filteredJobs.length}/${allJobs.length})</h3>
@@ -6669,7 +6669,7 @@ function renderCourtsAndCrimeSubtabHtml(S) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('gavel', 18)} Civil & Labor Courts</h2>
-        <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal Record on File' : 'Clean Record'}</span>
+        <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal Record on File' : (S.legal.cases || []).some(c => c.status === 'charged') ? 'Charged · no record yet' : 'Clean Record'}</span>
       </div>
       ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Charged, waiting on your decision'}</p>`).join('')}
       ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Hearing pending · '+Math.max(0,x.dueAt-S.year*12-S.month)+' mo':x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'Waived':'Reviewed · Collection unavailable'}</p>`).join('')}
@@ -6710,13 +6710,21 @@ function renderCourtsAndCrimeSubtabHtml(S) {
     <div class="card">
       <div class="section-head">
         <h3>Crimes you could commit</h3>
-        <span class="muted">A conviction costs you your job, makes visas harder and shakes your family.</span>
+        <span class="muted">${(() => {
+          /* The intro has to match the character too: a retired or jobless player
+             loses no job, and a player with no family left has nobody to shake. */
+          const hasJob = !!S.career.employed;
+          const fam = [S.relations?.fatherId, S.relations?.motherId, ...(S.relations?.spouseIds || [])].some(id => id && S.people?.[id]?.alive);
+          const head = hasJob ? 'A conviction costs you your job' : 'A conviction goes on your record';
+          return `${head}${fam ? ', makes visas harder and shakes your family' : ' and makes visas harder'}.`;
+        })()}</span>
       </div>
       ${(V1_CRIMES || []).map(cr => `
         <div class="item-row">
           <div class="item-row-main">
             <strong>${esc(cr.label)}</strong>
             <span>You would be caught about 1 time in ${Math.max(1, Math.round(1 / (cr.risk || 0.35)))}.</span>
+            ${(() => { const price = crimeConvictionPreview(S, cr.id); return price ? `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))} and a criminal record on file.${S.career.employed ? ' Your job goes too.' : ''}</span>` : ''; })()}
           </div>
           <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) ? '' : 'disabled'}>Do it</button>
           ${S.player.age < (cr.minAge || 16) ? lockReason(`This opens at ${cr.minAge || 16}`, `You are ${S.player.age}`) : ''}
