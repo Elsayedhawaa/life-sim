@@ -847,10 +847,10 @@ export function obtainOrRenewDrivingLicence(S) {
   /* A LICENCE THAT IS STILL VALID IS NOT RENEWED, AND NOT CHARGED FOR. The Cars screen used to offer a button on it that
      took the fee again and moved the expiry ten years out from today. */
   if (S.drivingLicence.valid && S.drivingLicence.expiresYear > S.year) return { ok: false, msg: `Your licence is valid until ${S.drivingLicence.expiresYear}.` };
-  const fee = drivingLicenceFee(S).fee;
+  const { fee, renewal } = drivingLicenceFee(S);
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for traffic department test & licence.` };
 
-  walletMove(S, -fee, 'Driving licence exam & issuance', 'lifestyle');
+  walletMove(S, -fee, renewal ? 'Driving licence renewal' : 'Driving licence exam & issuance', 'lifestyle');
   S.drivingLicence.testsTaken = (S.drivingLicence.testsTaken || 0) + 1; /* v392: the licence card shows tests taken, counted from here on */
   if (!S.drivingLicence.valid && !chance(S, rule.passBase ?? 0.6)) {
     recordJournal(S, `Clipped a cone during parallel parking at the traffic test, retake next month.`, 'life');
