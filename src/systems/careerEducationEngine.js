@@ -2621,6 +2621,24 @@ export function tickCareerMonthly(S) {
   getJobContract(S);
   syncEmployerBenefits(S);
 
+  /* v706 THE HOURS ON THE CARD ARE THE HOURS HE WORKS. The listing printed a weekly
+     figure that nothing read: Egypt showed 48 on every row because 48 is the country's
+     statutory week, and the month cost him nothing for it. The same function that
+     prints the number (weeklyHoursForTrack) now prices it: each month the week costs
+     stress against the country's own standard week, so a 64-hour hospital week costs
+     more than a 40-hour office week and a 32-hour teaching week costs less. The
+     numbers are mine, disclosed: +1 stress for every 8 hours over the standard week,
+     capped at +4, and -1 for every 16 hours under it, capped at -2. */
+  const stdWeek = Number(contractRuleFor(S.country).weeklyHours) || 40;
+  /* The contract's own hours, written on the job when he was hired; the listing prints
+     the same function's answer, so the board and the month cannot drift apart. */
+  const weekHours = Number(job.weeklyHours) || weeklyHoursForTrack(job.track, stdWeek);
+  const weekDelta = weekHours - stdWeek;
+  if (weekDelta > 0) S.player.vitals.stress = clamp(S.player.vitals.stress + Math.min(4, weekDelta / 8));
+  else if (weekDelta < 0) S.player.vitals.stress = clamp(S.player.vitals.stress - Math.min(2, -weekDelta / 16));
+  job.weekHours = weekHours;
+  job.standardWeek = stdWeek;
+
   if (job.workMode === 'overtime') {
     job.performance = clamp(job.performance + 1.5, 0, 100);
     S.player.vitals.stress = clamp(S.player.vitals.stress + 3);

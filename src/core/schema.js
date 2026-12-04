@@ -939,7 +939,10 @@ export function netWorthLines(S) {
   for (const land of (S.housing.lands || [])) {
     put('land:' + land.id, land.name || 'A plot', Math.max(0, landValueNow(S, land)));
   }
-  put('cars', 'Cars', S.cars.reduce((n, car) => n + Math.max(0, Number(car.valueLocal) || 0), 0));
+  /* ONE LINE PER CAR, keyed 'car:<id>' like 'home:<id>' and 'land:<id>', each rounded once. A single 'cars' line rounded the
+     sum of every car, so a reader that selects a car by id (the death page estate) could not, and would have had to value the
+     cars itself. A car's id is its own; a duplicate id (two gifts in one year share 'car_gift_<year>') takes its position. */
+  { const seenCar = new Set(); (S.cars || []).forEach((car, i) => { let id = 'car:' + (car.id != null ? car.id : i); if (seenCar.has(id)) id += '#' + i; seenCar.add(id); put(id, car.name || 'A car', Math.max(0, Number(car.valueLocal) || 0)); }); }
   put('collectibles', 'Collectibles', (S.inventory || []).reduce((n, item) => n + (item.appreciates ? Math.max(0, Number(item.valueLocal) || 0) : 0), 0));
   put('loans', 'Loans owed', -S.money.loans.reduce((n, loan) => n + Math.max(0, Number(loan.balance) || 0), 0));
   /* The stake you own in the family company (service shares or inheritance) is yours; siblings' and parents' stakes are not, so nothing is counted twice. */

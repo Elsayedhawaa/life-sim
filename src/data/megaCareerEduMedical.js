@@ -21208,6 +21208,303 @@ export const EXTRA_MODERN_TRACKS = [
 ];
 export const EXTRA_REAL_COMPANIES = [
   {
+    "id": "co_mincom",
+    "name": "Mincom",
+    "country": "aus",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1979
+  },
+  {
+    "id": "co_solution6",
+    "name": "Solution 6",
+    "country": "aus",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1987
+  },
+  {
+    "id": "co_creative",
+    "name": "Creative Technology",
+    "country": "sgp",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1981
+  },
+  {
+    "id": "co_itautec",
+    "name": "Itautec",
+    "country": "bra",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1979
+  },
+  {
+    "id": "co_aec",
+    "name": "Advanced Electronics Company",
+    "country": "sau",
+    "industry": "tech",
+    "salaryMult": 1.05,
+    "founded": 1988
+  },
+  {
+    "id": "co_alriyadh",
+    "name": "Al Riyadh",
+    "country": "sau",
+    "industry": "legacy_linotype",
+    "salaryMult": 1.0,
+    "founded": 1965
+  },
+  {
+    "id": "co_okaz",
+    "name": "Okaz",
+    "country": "sau",
+    "industry": "legacy_linotype",
+    "salaryMult": 1.0,
+    "founded": 1960
+  },
+  {
+    "id": "co_icl",
+    "name": "ICL",
+    "country": "gbr",
+    "industry": "tech",
+    "salaryMult": 1.05,
+    "founded": 1968
+  },
+  {
+    "id": "co_acorn",
+    "name": "Acorn Computers",
+    "country": "gbr",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1978
+  },
+  {
+    "id": "co_psion",
+    "name": "Psion",
+    "country": "gbr",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1980
+  },
+  {
+    "id": "co_sage",
+    "name": "Sage Group",
+    "country": "gbr",
+    "industry": "tech",
+    "salaryMult": 1.05,
+    "founded": 1981
+  },
+  {
+    "id": "co_cognos",
+    "name": "Cognos",
+    "country": "can",
+    "industry": "tech",
+    "salaryMult": 1.05,
+    "founded": 1969
+  },
+  {
+    "id": "co_mitel",
+    "name": "Mitel",
+    "country": "can",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1972
+  },
+  {
+    "id": "co_corel",
+    "name": "Corel",
+    "country": "can",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1985
+  },
+  {
+    "id": "co_philips",
+    "name": "Philips",
+    "country": "nld",
+    "industry": "tech",
+    "salaryMult": 1.1,
+    "founded": 1891
+  },
+  {
+    "id": "co_baan",
+    "name": "Baan",
+    "country": "nld",
+    "industry": "tech",
+    "salaryMult": 1.0,
+    "founded": 1978
+  },
+  {
+    "id": "co_bull",
+    "name": "Bull",
+    "country": "fra",
+    "industry": "tech",
+    "salaryMult": 1.05,
+    "founded": 1931
+  },
+  {
+    "id": "co_capgemini",
+    "name": "Capgemini",
+    "country": "fra",
+    "industry": "tech",
+    "salaryMult": 1.05,
+    "founded": 1967
+  },
+  {
+    "id": "co_mitsubishibank",
+    "name": "Mitsubishi Bank",
+    "country": "jpn",
+    "industry": "banking",
+    "salaryMult": 1.15,
+    "founded": 1919
+  },
+  {
+    "id": "co_sumitomobank",
+    "name": "Sumitomo Bank",
+    "country": "jpn",
+    "industry": "banking",
+    "salaryMult": 1.15,
+    "founded": 1895
+  },
+  {
+    "id": "co_sanwabank",
+    "name": "Sanwa Bank",
+    "country": "jpn",
+    "industry": "banking",
+    "salaryMult": 1.1,
+    "founded": 1933
+  },
+  {
+    "id": "co_comit",
+    "name": "Banca Commerciale Italiana",
+    "country": "ita",
+    "industry": "banking",
+    "salaryMult": 1.1,
+    "founded": 1894
+  },
+  {
+    "id": "co_credito",
+    "name": "Credito Italiano",
+    "country": "ita",
+    "industry": "banking",
+    "salaryMult": 1.1,
+    "founded": 1895
+  },
+  {
+    "id": "co_bnl",
+    "name": "Banca Nazionale del Lavoro",
+    "country": "ita",
+    "industry": "banking",
+    "salaryMult": 1.1,
+    "founded": 1913
+  },
+  {
+    "id": "co_chiomenti",
+    "name": "Chiomenti",
+    "country": "ita",
+    "industry": "law",
+    "salaryMult": 1.1,
+    "founded": 1948
+  },
+  {
+    "id": "co_khaitan",
+    "name": "Khaitan & Co",
+    "country": "ind",
+    "industry": "law",
+    "salaryMult": 1.05,
+    "founded": 1911
+  },
+  {
+    "id": "co_crawfordbayley",
+    "name": "Crawford Bayley & Co",
+    "country": "ind",
+    "industry": "law",
+    "salaryMult": 1.0,
+    "founded": 1857
+  },
+  {
+    "id": "co_nilgiris",
+    "name": "Nilgiris",
+    "country": "ind",
+    "industry": "retail",
+    "salaryMult": 1.0,
+    "founded": 1905
+  },
+  {
+    "id": "co_spencers",
+    "name": "Spencers",
+    "country": "ind",
+    "industry": "retail",
+    "salaryMult": 1.0,
+    "founded": 1863
+  },
+  {
+    "id": "co_ahram",
+    "name": "Al-Ahram",
+    "country": "egy",
+    "industry": "legacy_linotype",
+    "salaryMult": 1.0,
+    "founded": 1875
+  },
+  {
+    "id": "co_lehnert",
+    "name": "Lehnert & Landrock",
+    "country": "egy",
+    "industry": "legacy_darkroom",
+    "salaryMult": 1.0,
+    "founded": 1904
+  },
+  {
+    "id": "co_yorkshirepost",
+    "name": "Yorkshire Post",
+    "country": "gbr",
+    "industry": "legacy_linotype",
+    "salaryMult": 1.0,
+    "founded": 1754
+  },
+  {
+    "id": "co_sz",
+    "name": "Süddeutsche Zeitung",
+    "country": "deu",
+    "industry": "legacy_linotype",
+    "salaryMult": 1.05,
+    "founded": 1945
+  },
+  {
+    "id": "co_albayan",
+    "name": "Al Bayan",
+    "country": "uae",
+    "industry": "legacy_linotype",
+    "salaryMult": 1.0,
+    "founded": 1980
+  },
+  {
+    "id": "co_alkhaleej",
+    "name": "Al Khaleej",
+    "country": "uae",
+    "industry": "legacy_linotype",
+    "salaryMult": 1.0,
+    "founded": 1970
+  },
+  {
+    "id": "co_andersen",
+    "name": "Arthur Andersen",
+    "country": "usa",
+    "industry": "accounting",
+    "salaryMult": 1.1,
+    "founded": 1913
+  },
+  {
+    "id": "co_pricewaterhouse",
+    "name": "Price Waterhouse",
+    "country": "usa",
+    "industry": "accounting",
+    "salaryMult": 1.1,
+    "founded": 1890
+  },
+
+  {
     "id": "co_neom",
     "name": "NEOM",
     "country": "sau",

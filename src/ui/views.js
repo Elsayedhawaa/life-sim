@@ -1627,7 +1627,7 @@ export function renderLegacyScreenHtml(S) {
         }
         const parts = st.estate.parts.map(x => `<div class="lp-line"><span>${esc(x.label)}</span><span class="mono">${esc(money(x.amount))}</span></div>`).join('');
         const charity = st.charity > 0
-          ? `<div class="lp-line"><span>Charitable bequest (${esc(String(st.charityPct))}% of the estate, taken first)</span><span class="mono">−${esc(money(st.charity))}</span></div>`
+          ? `<div class="lp-line"><span>Charitable bequest (${esc(String(st.charityPct))}% of ${st.mahr && st.mahr.owed > 0 ? 'what is left after the mahr' : 'the estate'}, taken first)</span><span class="mono">−${esc(money(st.charity))}</span></div>`
           : '';
         const heirs = st.lines.map(l => `<div class="lp-line"><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)${l.legacy ? ' including the fixed sum' : ''}${l.lifeInterest ? ', plus the income of the half held for the children for life' : ''}</span><span class="mono">${esc(money(l.amount))}</span></div>`).join('');
         /* The wife's deferred mahr is a debt on the estate and leaves it before
@@ -3037,6 +3037,11 @@ function jobReqIcon(state) {
 /* v398 EXAM CARD. DESIGN CALL (mine): language exams and licensing boards share one cream paper card. The left icon is the status
    (green check once held, red cross when blocked, none-needed shows an amber arrow when the exam can be sat now), then title, a line of facts,
    figures for fee and validity, a Requirements list with green or red rows, and the button. Facts, fees and lock reasons are the engine's own. */
+/* v707: FIGURES READ OFF A PHONE. Money and hour cells were set in JetBrains Mono, whose
+   zero carries a dot; on a 390 px screen 1,016 GBP read as 1,616 to two readers. The body
+   face has a plain zero, and tabular digits keep the columns aligned. One definition, so
+   no card can drift back to the dotted zero. */
+const FIGURES = "font-family:'DM Sans',sans-serif;font-variant-numeric:tabular-nums";
 /* v398: "a" or "an" by first letter of the degree name (an engineering degree, a law degree). */
 function withArticle(w) { const t = String(w || ''); return (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t; }
 function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn, icon, chip: chipOver, note, actions }) {
@@ -3044,7 +3049,7 @@ function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn, ico
   const state = held ? 'met' : lock ? 'blocked' : 'missing';
   const chip = chipOver || (held ? ['#2F6B4F', heldText] : lock ? ['#B03A2E', 'LOCKED'] : ['#2F6B4F', 'OPEN']);
   const reqRows = reqs.map(r => `<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12)">${jobReqIcon(r.met ? 'met' : 'blocked')}<div style="${ink};font-size:0.8rem;font-weight:600">${esc(r.text)}</div></div>`).join('');
-  const fig = ([l, v]) => `<div><div style="${lab}">${l}</div><div class="mono" style="${ink};font-weight:800;font-size:0.88rem">${v}</div></div>`;
+  const fig = ([l, v]) => `<div><div style="${lab}">${l}</div><div style="${FIGURES};${ink};font-weight:800;font-size:1.0rem">${v}</div></div>`;
   return `<div class="item-row exam-card" style="display:block;margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%">
     <div class="item-row-main" style="display:block">
       <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between">
@@ -3079,7 +3084,9 @@ function renderMarketListingHtml(S,j){
  const rows=elig.rows.map(r=>({ ...r, state: r.met ? 'met' : (JOB_BLOCKED_LABELS.includes(r.label) ? 'blocked' : 'missing') }));
  const blocked=rows.filter(r=>r.state==='blocked').length, missing=rows.filter(r=>r.state==='missing').length;
  const chip = elig.eligible ? ['Open to you','#2F6B4F'] : blocked ? ['Blocked','#B03A2E'] : ['Not yet','#8A5A00'];
- const stat=(l,v)=>`<div style="flex:1 1 0;min-width:0"><div style="${lab}">${l}</div><div class="mono" style="${ink};font-weight:700;font-size:0.92rem">${v}</div></div>`;
+ /* v707: the biggest numbers on the card get the same plain-zero face as every other
+    figure cell (see FIGURES), at a step larger than the old 0.92rem mono. */
+ const stat=(l,v)=>`<div style="flex:1 1 0;min-width:0"><div style="${lab}">${l}</div><div style="${FIGURES};${ink};font-weight:700;font-size:1.04rem">${v}</div></div>`;
  const reqRow=r=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dotted rgba(20,20,19,0.18)">${jobReqIcon(r.state)}<div style="min-width:0"><div style="${ink};font-weight:700;font-size:0.84rem">${esc(r.label)}</div><div style="${sub};font-size:0.8rem">${esc(r.reason)}</div></div></div>`;
  return `<div class="job-card" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin:10px 0;box-sizing:border-box;max-width:100%;overflow:hidden">
   <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="display:flex;gap:10px;align-items:center;min-width:0">${sectorIconHtml(j.track)}<div style="min-width:0"><div style="font-weight:800;${ink}">${esc(j.title)}</div><div style="${sub};font-size:0.82rem">${esc(j.employer)}</div></div></div><span style="flex:none;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;color:${chip[1]};border:1.3px solid ${chip[1]};border-radius:999px;padding:2px 9px;text-transform:uppercase">${chip[0]}</span></div>
@@ -3800,7 +3807,7 @@ function renderSideGigsSubtabHtml(S) {
     const chipOf = (t, c) => `<span style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;border:1.4px solid ${c};color:${c};white-space:nowrap">${esc(t)}</span>`;
     const status = ev.available ? (workedThisMonth ? chipOf('WORKED', '#524C43') : chipOf('OPEN', '#2F6B4F')) : ageMatch ? chipOf(`AT ${ageMatch[1]}`, '#8A5E12') : chipOf('LOCKED', '#B03A2E');
     const reqs = ev.requirements.map(r => `<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12)">${jobReqIcon(r.met ? 'met' : 'blocked')}<div style="min-width:0"><div style="${ink};font-weight:700;font-size:0.82rem">${esc(r.label)}</div><div style="${sub};font-size:0.76rem">${esc(r.reason)}</div></div></div>`).join('');
-    const fig = (l, v) => `<div><div style="${lab}">${l}</div><div class="mono" style="${ink};font-weight:800;font-size:0.9rem">${v}</div></div>`;
+    const fig = (l, v) => `<div><div style="${lab}">${l}</div><div style="${FIGURES};${ink};font-weight:800;font-size:1.02rem">${v}</div></div>`;
     return `
       <div class="item-row gig-card${ageLock ? ' gig-age-locked' : ''}" style="display:block;margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%">
         <div class="item-row-main" style="display:block">

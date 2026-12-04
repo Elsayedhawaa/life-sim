@@ -8,7 +8,10 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { listAvailableJobs, jobEligibility, ageGateFor } from '../src/systems/careerEducationEngine.js';
 import { payShape } from '../src/systems/payShape.js';
 
-function board(age, degrees = ['bsc_engineering', 'mba']) {
+/* v706: the game's degree ids are bare fields (the major id pushed onto a degree is
+   'business', 'engineering', 'cs'), so a test that holds 'bsc_engineering' or 'mba'
+   is holding a degree the game cannot issue and its counts prove nothing. */
+function board(age, degrees = ['engineering', 'business']) {
   const S = createNewLifeState({ seed: 3, country: 'egy', birthYear: 1980 });
   ensureExtendedState(S);
   S.player.age = age; S.year = 2020; S.month = 4;

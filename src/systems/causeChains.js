@@ -18,6 +18,7 @@
      numbers are game numbers.
    ========================================================================== */
 import { formatMoney } from '../data/countries.js';
+import { contractRuleFor } from '../data/economy.js';
 import { listPhrase } from '../core/listPhrase.js';
 import { worldEventEffects, crisisSalaryMultForTrack, crisisExposureNote } from './worldEvents.js';
 import { inflationRate } from '../data/economy.js';
@@ -113,6 +114,11 @@ export function salaryCauseRows(S) {
   const job = S.career?.job;
   if (!S.career?.employed || !job) return rows;
   rows.push({ label: 'The job', detail: `${job.title} at ${job.employer}, since ${job.startYear}. Your gross pay is ${formatMoney(job.monthlyGross, S.country)} a month.` });
+  if (job.weeklyHours) {
+    const stdWeek = Number(job.standardWeek) || Number(contractRuleFor(S.country).weeklyHours) || 40;
+    const d = Number(job.weeklyHours) - stdWeek;
+    rows.push({ label: 'Your hours', detail: `Your week is ${job.weeklyHours} hours against the ${stdWeek}-hour standard here. ${d > 0 ? `The ${d} extra hours add stress every month.` : d < 0 ? `The ${-d} hours under the standard ease stress every month.` : 'That is the standard week, so it adds nothing either way.'}` });
+  }
   if (job.payIndexYear && job.payIndexYear !== job.startYear) {
     rows.push({ label: 'Prices move pay', detail: `Pay follows the year's price level, yours was last re-indexed in ${job.payIndexYear}, so an old salary is never left behind by inflation.` });
   }

@@ -85,7 +85,7 @@ for (const year of [2024, 1998]) {
   assert.ok(/total \(mahr and her share\)/.test(page), 'and the widow total says what it is');
   /* Read the figures off the page and add them: the mahr row, the widow's own
      line and her total. */
-  const num = (re) => Number((page.match(re) || [])[1]?.replace(/,/g, ''));
+  const num = (re, group = 1) => Number((page.match(re) || [])[group]?.replace(/,/g, ''));
   const mahrPrinted = num(/Deferred mahr to Nour[^-]*-([\d,]+)/);
   const wifeLine = num(/Nour [^,]+, wife \([\d.]+%\)<\/span><span class="mono">([\d,]+)/);
   const totalPrinted = num(/total \(mahr and her share\)<\/strong><\/span><span class="mono"><strong>([\d,]+)/);
@@ -96,7 +96,11 @@ for (const year of [2024, 1998]) {
      no line is printed uncounted and none is counted unprinted. */
   const heirLines = [...page.matchAll(/<span>[^<]+, (?:wife|husband|father|mother|son|daughter) \([\d.]+%\)<\/span><span class="mono">([\d,]+)/g)]
     .map(m => Number(m[1].replace(/,/g, '')));
-  const charityPrinted = num(/Charitable bequest \([\d.]+% of the estate, taken first\)<\/span><span class="mono">-([\d,]+)/);
+  const charityPrinted = num(/Charitable bequest \(([\d.]+)% of what is left after the mahr, taken first\)<\/span><span class="mono">-([\d,]+)/, 2);
+  /* The bequest names the base it used, and the base is the estate after the
+     mahr, which is a debt paid before the bequest. */
+  assert.equal(charityPrinted, Math.round((st.estate.total - mahrPrinted) * st.charityPct / 100), 'the bequest is struck on what is left after the mahr');
+  assert.notEqual(charityPrinted, Math.round(st.estate.total * st.charityPct / 100), 'and not on the whole estate');
   assert.equal(heirLines.length, st.lines.length, 'every heir line prints once');
   assert.equal(heirLines.reduce((n, v) => n + v, 0) + charityPrinted + mahrPrinted, st.estate.total, 'the printed column adds to the printed estate');
   assert.ok(!/Rounding/.test(page), 'and nothing is left over to call rounding');

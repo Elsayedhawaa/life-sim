@@ -206,6 +206,10 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     const primary = willPlan?.primaryHeirId ? (S.people?.[willPlan.primaryHeirId] || null) : null;
     return {
       ok: true, estate, pool, charityPct, charity, distributable, lines, law: law.law,
+      /* The base the bequest was struck on: the estate after the deferred
+         mahr, which is a debt paid before the bequest. The page prints the
+         label from this, so it names the base it actually used. */
+      charityBase: afterDebt,
       primaryHeirName: primary && primary.alive ? (primary.fullName || primary.firstName) : null,
       total: estate.total, mahr,
       widowTotal: (mahr.owed || 0) + (wifeLine ? wifeLine.amount : 0),
