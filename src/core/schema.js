@@ -594,7 +594,7 @@ export function hasSecondStatusAbroad(S){return (S.legal?.citizenships||[]).leng
 export function ambitionProgress(S,rankPct=null){
  const kids=(S.relations?.childIds||[]).length,homes=(S.housing?.properties||[]).length;
  if(S.ambition==='family_dynasty'){
-  const married=(S.relations?.spouseIds||[]).length>0||(S.relations?.widowedSpouseIds||[]).length>0;
+  const married=isMarried(S)||(S.relations?.widowedSpouseIds||[]).length>0;
   const honored=hasHonoredParents(S);
   const q=[['a lasting marriage',married],['children',kids>0],['honouring your parents (recorded)',honored],['an estate asset (a home owned)',homes>0]];
   const met=q.filter(([,ok])=>ok).length;
@@ -769,6 +769,14 @@ function pronounizeJournal(S, text) {
 }
 /* v387 REPEAT CAP (design call, mine): a note that can recur is written from a list of wordings, in turn, at most `max` times in one life.
    After that the event still happens, but the journal does not say it again. */
+/* v223 ONE QUESTION, ONE ANSWER: IS HE MARRIED. Three places answered it three ways: the Married achievement read only the couple
+   records (S.marriage.couples), the goals, the event engine and the courtship status read only S.relations.spouseIds, so a life
+   whose spouse sat in the relations list with no couple record earned no Married while its goals counted it as married. A married
+   couple record OR a spouse on the relations list is married, read here and nowhere else. Nothing is written. */
+export function isMarried(S) {
+  return (S?.marriage?.couples || []).some(c => c && c.stage === 'married') || (S?.relations?.spouseIds || []).length > 0;
+}
+
 /* A student deferment lasts only while he is a student. Military and National Service Act 127/1980, art. 8: the
    postponement runs until the qualification it was granted for is obtained, and the age during the deferment may not
    pass 28 (War Resisters' International's Egypt report, last revision 21 July 1998, puts the same rule for this era).

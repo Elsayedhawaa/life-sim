@@ -59,7 +59,7 @@ import {EVENTS_HARD_LIFE,standardRentLocal,exposureFor,EXPOSURE_MIN} from '../da
 import { chance, rand } from '../core/rng.js';
 import { getCountry } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
-import { computeNetWorthLocal, ensureExtendedState } from '../core/schema.js';
+import { computeNetWorthLocal, ensureExtendedState, isMarried } from '../core/schema.js';
 import { EVENTS_EVERYDAY_FAMILY } from '../data/eventsEverydayFamily.js';
 import { EVENTS_MONEY_HEALTH_CAREER } from '../data/eventsMoneyHealthCareer.js';
 import { BUSINESS_EVENTS } from '../data/eventsBusiness.js';
@@ -123,7 +123,7 @@ export function relationshipStatus(S) {
   if (S.marriage && typeof S.marriage.status === 'string' && S.marriage.status) {
     return S.marriage.status;
   }
-  if ((S.relations.spouseIds || []).length > 0) return 'married';
+  if (isMarried(S)) return 'married';
   if (S.relations.partnerId) return 'dating';
   return 'single';
 }

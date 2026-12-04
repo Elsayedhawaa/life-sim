@@ -12,7 +12,7 @@
 import { closeBondCount } from './closeBond.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
-import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad, recordJournal, buildStarterGoals } from '../core/schema.js';
+import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad, recordJournal, buildStarterGoals, isMarried } from '../core/schema.js';
 import { careerRankPct, ambitionStatus } from './storyLibrary.js';
 import { legacyScoreFor } from './healthDirectorEngine.js';
 
@@ -140,7 +140,7 @@ function goalProgressRaw(S, g) {
     return { pct: 0, text: ((S.player?.age ?? 0) < 18 ? 'No home of your own yet. You live with your family until you are 18' : 'No home of your own yet. Rent or buy on the Real Estate tab') };
   }
   if (g.id === 'g_family') {
-    const spouse = S.relations.spouseIds.length > 0;
+    const spouse = isMarried(S);
     return { pct: Math.min(100, Math.round((closeCircle / 3) * 100)), text: spouse ? `Married · ${Math.min(3, closeCircle)}/3 close bonds` : `${Math.min(3, closeCircle)}/3 close bonds, marry or build deep friendships` };
   }
   if (g.id === 'g_ambition') {
@@ -181,7 +181,7 @@ function goalStageEval(S, g, live) {
       case 'has_degree': return S.education.degrees.length > 0 || (S.education.highSchoolScore != null && S.education.stage !== 'high');
       case 'has_work': return !!(S.career.employed || S.career.job || S.career.business || (S.career.yearsExperience || 0) > 0 || S.career.retired);
       case 'earning_income': return (S.career.job?.monthlyGross || 0) > 0 || !!S.career.business;
-      case 'family_circle': return S.relations.spouseIds.length > 0 || (closeCircle >= 3 && (S.player?.age ?? 0) >= 18);
+      case 'family_circle': return isMarried(S) || (closeCircle >= 3 && (S.player?.age ?? 0) >= 18);
       case 'has_pay': return (S.career.job?.monthlyGross || 0) > 0 || !!S.career.business || (S.career.yearsExperience || 0) > 0;
       case 'year_in_work': return (S.career.yearsExperience || 0) >= 1 || (S.career.job?.monthsInRole || 0) >= 12;
       case 'has_savings': return (S.money.savings || 0) > 0;
@@ -189,15 +189,15 @@ function goalStageEval(S, g, live) {
       case 'owns_home': return S.housing.properties.length > 0;
       case 'home_furnished': return furnished;
       case 'one_close_bond': return closeCircle >= 1;
-      case 'married_or_three_bonds': return S.relations.spouseIds.length > 0 || closeCircle >= 3;
-      case 'married_and_three_bonds': return S.relations.spouseIds.length > 0 && closeCircle >= 3;
+      case 'married_or_three_bonds': return isMarried(S) || closeCircle >= 3;
+      case 'married_and_three_bonds': return isMarried(S) && closeCircle >= 3;
       case 'has_passport': return (S.legal.passports || []).length > 0;
       case 'living_abroad': return S.country !== S.homeCountry;
       case 'second_passport': return hasSecondStatusAbroad(S);
       case 'has_business': return !!S.career.business;
       case 'team_of_six': return (S.career.business?.employees || 0) >= 6;
-      case 'is_married': return S.relations.spouseIds.length > 0;
-      case 'married_or_widowed': return S.relations.spouseIds.length > 0 || (S.relations.widowedSpouseIds || []).length > 0;
+      case 'is_married': return isMarried(S);
+      case 'married_or_widowed': return isMarried(S) || (S.relations.widowedSpouseIds || []).length > 0;
       case 'honored_parents': return hasHonoredParents(S);
       case 'has_child': return S.relations.childIds.length > 0;
       case 'top_of_career_track': return (careerRankPct(S) ?? 0) >= 100;

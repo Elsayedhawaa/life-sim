@@ -1,5 +1,5 @@
 import {clamp} from '../core/rng.js';
-import {recordJournal,queueScene,setCoupleStage,getCoupleForPartner,newCoupleRecord,syncCoupleToLegacy} from '../core/schema.js';
+import {recordJournal,queueScene,setCoupleStage,getCoupleForPartner,newCoupleRecord,syncCoupleToLegacy,isMarried} from '../core/schema.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from './socialEnergy.js';
 import {recordMemory} from './npcMemory.js';
 
@@ -16,7 +16,7 @@ function note(S,p,kind){const r=courtshipState(S,p);r.history.push({kind,at:now(
 function endCourtship(S,p,reason){
   const r=courtshipState(S,p);if(!active(S,p))return;
   const couple=getCoupleForPartner(S,p.id);if(couple){setCoupleStage(S,couple,'ended');couple.endedReason=reason;}
-  S.relations.partnerId=null;S.marriage.status=S.relations.spouseIds.length?'married':'single';
+  S.relations.partnerId=null;S.marriage.status=isMarried(S)?'married':'single';
   p.role='ex_partner';p.relationLabel='Former Partner';p.householdWith=p.id;
   clearDecision(S,p.id);
   r.endedAt=now(S);r.endedReason=reason;r.pending=null;note(S,p,reason);

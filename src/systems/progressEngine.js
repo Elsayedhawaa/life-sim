@@ -69,7 +69,7 @@
    ========================================================================== */
 
 import { V1_ACHIEVEMENTS, ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
-import { computeNetWorthLocal, recordJournal } from '../core/schema.js';
+import { computeNetWorthLocal, recordJournal, isMarried } from '../core/schema.js';
 import { formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency, costLevelVsUsa } from '../data/economy.js';
 import { getMergedCareerTracks } from '../systems/careerEducationEngine.js';
@@ -338,7 +338,7 @@ const CONDITIONS = {
   first_promotion: S => (Number(S?.career?.job?.level) || 1) >= 2,
   first_car: S => (S?.cars || []).length > 0,
   first_home: S => (S?.housing?.properties || []).length > 0,
-  married: S => marriedCouples(S).length > 0,
+  married: S => isMarried(S),
   first_child: S => (S?.relations?.childIds || []).length > 0,
   three_children: S => (S?.relations?.childIds || []).length >= 3,
   first_million: S => computeNetWorthLocal(S) >= wealthMilestoneThresholdLocal(S, 1000000),
