@@ -1441,7 +1441,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     manager: managerOpt,
     ownerManaged: !managerOpt,
     ownerHoursPerWeek: managerOpt ? 0 : modeHours,
-    unmanagedMonths: 0, atRisk: false
+    unmanagedMonths: 0, atRisk: false,
+    /* a launch is priced on today's postings, so the one-time wage correction (v557) has nothing to correct; left unset it overwrote the manager the card named, 19,611, with 16,480 on the first turn */
+    wageRepriceV557: true
   });
   /* v561 - A LAUNCH TRADES FROM A UNIT. If the card named a unit, the block below opens it there and charges the first
      month. If it named none, the trade takes the smallest real unit in its own city at that unit's own rent, and a city
@@ -1471,7 +1473,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const fromHome = !(biz.premises?.district) && String(biz.premises?.kind || 'home') === 'home';
   const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
   const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
-  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, starterCount);
+  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, starterCount, { noManager: true });
   if (frontedBy) {
     /* Fronted registration: the family member is the legal owner on
        paper (51%), the player keeps 49% and runs it. */
@@ -1922,7 +1924,8 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      swings (the wave) and because a flyer or a good rota brings more of that street inside (the month's money, as a
      share of the takings it was priced against). Both are a demand multiplier on the chain's conversion, which stops
      at the top of the range a shopfront converts at; the item lines then make the takings. */
-  const demandMult = wave * variance.mult * (boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1);
+  /* The owner's 18 hours is a cut to the door as well: a catalogue shop's takings come from the chain, which reads demandMult and not revMult, so the cut was recomputed away and a part-time shop settled what a full-time one did. */
+  const demandMult = wave * variance.mult * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1);
   let revenue = Math.max(0, Math.round(demandBase));
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);

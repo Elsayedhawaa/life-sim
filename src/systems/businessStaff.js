@@ -342,10 +342,13 @@ export function splitWagesFromCostLump(lump, wageBill, monthlyRev) {
    no morale, nothing to quit, and a P&L flattered by the missing wage
    bill. The startup capital covers the initial team (no onboarding
    charge). Roles come from the venture's own staff roles. */
-export function seedStartingStaff(S, biz, count = 3) {
+export function seedStartingStaff(S, biz, count = 3, opts = {}) {
   if (!biz || !Array.isArray(biz.staff)) return [];
   if (biz.staff.length > 0) return biz.staff;
-  const roles = staffRolesForType(biz);
+  const all = staffRolesForType(biz);
+  /* A launch seeds no manager: the manager is the card's choice and lives on biz.manager. */
+  const kept = opts.noManager ? all.filter(r => r !== 'manager') : all;
+  const roles = kept.length ? kept : all;
   const seeded = [];
   for (let i = 0; i < count; i++) seeded.push(makeEmployee(S, biz, roles[i % roles.length]));
   biz.staff = seeded;

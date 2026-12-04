@@ -10,7 +10,7 @@ import { ILLNESS, BAD_BATCH, mishapRoll, mishapsFor } from '../src/data/shopMish
    replayed with that cause switched off. The numbers in ILLNESS and BAD_BATCH are proposals, not research, and the test
    asserts the mechanism rather than the size. */
 
-function setup(staff) {
+function setup(staff, managed = false) {
   const s = createNewLifeState({ country: 'egy', seed: 771 }); ensureExtendedState(s);
   s.year = 2026; s.month = 3; s.player.age = 35; s.money.cash = 5e7; s.city = 'Alexandria';
   createBusiness(s, 'cafe', 'Test cafe', { unitId: 'comm_shop', unitLabel: 'Small shop' });
@@ -20,6 +20,7 @@ function setup(staff) {
   for (const [role, n] of Object.entries(staff)) for (let i = 0; i < n; i++) biz.staff.push({ id: role + i, name: role + i, role, skill: 70, wageLocal: 3000, morale: 80 });
   /* the shop is busy enough that the counter is what stops the month, which is the case a sick rota has to hurt */
   biz.monthlyRev = 4e6;
+  if (managed) { biz.manager = { name: 'Test manager', skill: 70, wage: 5000, loyalty: 60, policy: 'safe' }; biz.ownerManaged = false; biz.ownerHoursPerWeek = 0; }
   for (const id of catalogItemIds(biz.typeId)) shelfOrder(s, biz, id, 45);
   return { s, biz };
 }
@@ -83,10 +84,13 @@ const round = x => Math.round(Number(x) || 0);
   assert.ok((off.variance.causes || []).some(c => c.id === 'illness'), 'the month still records who was off');
 
   /* the shop whose rota is the limit: one person on the counter, so a week off is a fifth of everything it sells */
-  const thin = setup({ barista: 1 });
+  /* manager-run: the part-time cut is the owner's 18 hours, and it shrinks this shop's door under its one-man rota,
+     so a self-run thin shop is stopped by the street, not the counter. With a manager the door is whole and the rota
+     is the limit, which is the case this assertion is about. */
+  const thin = setup({ barista: 1 }, true);
   const thinBase = withRates(() => month(thin.s, thin.biz), 0, 1, 0);
   assert.ok(round(thinBase.chain.rushUnits) <= round(thinBase.chain.unitsMonth), 'the shop under test is at its rota limit');
-  const thinSick = setup({ barista: 1 });
+  const thinSick = setup({ barista: 1 }, true);
   const thinOff = withRates(() => month(thinSick.s, thinSick.biz), 1, 1, 0);
   assert.ok(thinOff.revenue < thinBase.revenue, 'a shop at its rota limit loses trade: ' + round(thinOff.revenue) + ' vs ' + round(thinBase.revenue));
   const line = lineOf(thinOff, 'illness');

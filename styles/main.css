@@ -1620,6 +1620,9 @@ html[data-theme="dark"],
 #app[data-theme="dark"] .form-field input,
 #app[data-theme="dark"] .form-field select { background: var(--bg-canvas); }
 #app[data-theme="dark"] .catalog-filter-bar { background: var(--bg-subtle); }
+/* A placeholder is text. The browser default (117,117,117) is 2.43:1 on the dark journal field and 3.84:1 on the filter fields; the secondary ink is 5.9:1 on the lightest field in the game. */
+#app[data-theme="dark"] input::placeholder,
+#app[data-theme="dark"] textarea::placeholder { color: var(--ink-secondary); opacity: 1; }
 #app[data-theme="dark"] .filter-input,
 #app[data-theme="dark"] .filter-select { background: var(--bg-canvas); }
 #app[data-theme="dark"] .shape-card { background: var(--bg-subtle); }

@@ -25,6 +25,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
 import { evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview } from '../systems/businessMonthly.js';
+import { worldEventEffects } from '../systems/worldEvents.js';
 import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
@@ -2073,16 +2074,19 @@ export function renderLaunchScreen(S, bp, uiState) {
       const mgrForRow = runBy === 'manager' ? (mgrPicked || mgrFirst) : null;
       const canRun = runBy === 'manager' ? !!mgrForRow : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
       const sameAsHeadline = headlineWay.mode === mode && headlineWay.runBy === runBy;
-      const wp = !canRun ? null
-        : sameAsHeadline && preview && preview.pl ? Math.round(preview.pl.net)
-          : launchPreviewMonth(S, bp.id, launchDistrict, { mode, runBy, manager: mgrForRow ? { name: mgrForRow.name, skill: mgrForRow.skill, wage: mgrForRow.wage, loyalty: mgrForRow.loyalty, personId: mgrForRow.personId } : null, stockMonthUnits: preview && preview.monthUnits })?.pl?.net;
+      /* the row's own settled month: its figure AND the stock its own counter needs, so the button buys the stock this row measured */
+      const rowPrev = !canRun ? null
+        : sameAsHeadline && preview && preview.pl ? preview
+          : launchPreviewMonth(S, bp.id, launchDistrict, { mode, runBy, manager: mgrForRow ? { name: mgrForRow.name, skill: mgrForRow.skill, wage: mgrForRow.wage, loyalty: mgrForRow.loyalty, personId: mgrForRow.personId } : null, stockMonthUnits: preview && preview.monthUnits });
+      const wp = rowPrev && rowPrev.pl ? Math.round(rowPrev.pl.net) : null;
+      const rowStockUnits = rowPrev && rowPrev.monthUnits ? Math.round(rowPrev.monthUnits) : 0;
       const m = wp !== null && wp !== undefined ? { net: Math.round(wp), hasPL: true } : monthOfWay(mode, runBy);
       /* A PRESS THAT CANNOT SUCCEED IS NOT RENDERED. The engine refuses a self-run launch without the free hours, and a
          manager launch with no manager picked, with a toast at the top of the page: on a phone the player pressed Open and
          saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
          and the manager way opens the shortlist instead of a button the engine will refuse. */
       const act = canRun
-        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${preview && preview.monthUnits ? Math.round(preview.monthUnits) : 0}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
+        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${rowStockUnits}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
         : runBy === 'manager'
           ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
           /* The reason prints once. For a shop the price column already says "16 h free, not enough for it"; for a company
@@ -2152,7 +2156,8 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
     if (plan.ok) { biz.shelf = Object.assign({}, plan.lines); biz.shelfSeeded = true; }
     biz.shelfMonthKey = null; biz.shelfMonthStart = null;
     step(copy);
-    const pl = computeBusinessMonthFull(copy, biz);
+    /* the settlement hands the month the world's revenue multiplier; the preview hands it the same one, or the staff-savings line (scaled by the month's takings) came out different */
+    const pl = computeBusinessMonthFull(copy, biz, { worldRevenueMult: worldEventEffects(copy, copy.country).businessRevenue });
     return { pl, quote, biz, plan, monthUnits };
   } catch (e) { return null; }
 }
