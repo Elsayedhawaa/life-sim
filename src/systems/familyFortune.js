@@ -1025,7 +1025,7 @@ export function buildSuccessionScene(S) {
   const n = talkSibs(S, f).length;
   return {
     key: 'family_succession', category: 'family', title: `The future of ${f.company.name}`,
-    text: `With your parents gone, ${f.company.name} belongs to you and ${n === 1 ? 'your sibling' : 'your ' + n + ' siblings'}${equalParts(S, f) ? ' in equal parts' : `: you hold ${f.own.player}% and your siblings hold ${r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0))}% between them${deadHolderPct(S, f) > 0 ? `, and ${deadHolderPct(S, f)}% stays with the family of a sibling who has died` : ''}`}. You sit down together to decide what comes next. Keeping it as it is changes nothing. Leading it alone means buying them out, about ${formatMoney(buyoutCost(S), S.country)} in cash if everyone agrees. Selling it and splitting the money costs ${Math.round(SALE_COST * 100)}% in fees and needs every one of you to agree.`,
+    text: `With your parents gone, ${f.company.name} belongs to you and ${n === 1 ? 'your sibling' : 'your ' + n + ' siblings'}${equalParts(S, f) ? ' in equal parts' : `: you hold ${f.own.player}%, worth ${formatMoney(Math.round(companyValue(f) * f.own.player / 100), S.country)}, and your siblings hold ${r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0))}%, worth ${formatMoney(Math.round(companyValue(f) * r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0)) / 100), S.country)}, between them${deadHolderPct(S, f) > 0 ? `, and ${deadHolderPct(S, f)}% stays with the family of a sibling who has died` : ''}`}. You sit down together to decide what comes next. Keeping it as it is changes nothing. Leading it alone means buying them out, about ${formatMoney(buyoutCost(S), S.country)} in cash if everyone agrees. Selling it and splitting the money costs ${Math.round(SALE_COST * 100)}% in fees and needs every one of you to agree.`,
     choices: [
       { label: 'Keep it together as it is', effect: st => resolveSuccessionTalk(st, 'keep') },
       { label: `Offer to buy your siblings out (${formatMoney(buyoutCost(S), S.country)})`, effect: st => resolveSuccessionTalk(st, 'lead') },
@@ -1041,7 +1041,7 @@ export function resolveSuccessionTalk(S, how) {
   const name = f.company?.name || 'the company';
   const sibIds = talkSibs(S, f);
   const press = (ids) => { for (const id of ids) { const q = S.people[id]; q.rel = q.rel || {}; q.rel.affection = Math.max(0, (q.rel.affection || 0) - 4); } };
-  if (how === 'keep' || !sibIds.length) { recordJournal(S, equalParts(S, f) ? `You agreed with your siblings to keep ${name} together, in equal parts.` : `You agreed with your siblings to keep ${name} together as it is: you hold ${f.own.player}%.`, 'family'); return { ok: true, how: 'keep' }; }
+  if (how === 'keep' || !sibIds.length) { recordJournal(S, equalParts(S, f) ? `You agreed with your siblings to keep ${name} together, in equal parts.` : `You agreed with your siblings to keep ${name} together as it is: you hold ${f.own.player}%, worth ${formatMoney(Math.round(companyValue(f) * f.own.player / 100), S.country)}.`, 'family'); return { ok: true, how: 'keep' }; }
   const no = sibIds.filter(id => !sibWilling(S.people[id]));
   if (how === 'lead') {
     const yes = sibIds.filter(id => !no.includes(id));
