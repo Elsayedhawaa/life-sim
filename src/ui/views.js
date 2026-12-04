@@ -2127,7 +2127,9 @@ function renderChildrenReadinessHtml(S) {
   const spouses = S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive);
   const atHome = spouses.find(sp => sp.residenceCountry === S.country && sp.gender !== S.player.gender);
   const mind = atHome ? spouseMind(S, atHome) : null;
-  const fert = Math.round(S.medical?.fertilityScore ?? 82);
+  /* NO MEASUREMENT, NO NUMBER. The card printed 82 as a measurement when the save held no score at all. */
+  const fertRaw = S.medical?.fertilityScore;
+  const fert = fertRaw != null ? Math.round(Number(fertRaw)) : null;
   const ivf = (V1_FERTILITY_TREATMENTS || []).find(f => f.id === 'ivf_cycle');
   const ivfCost = ivf ? fertilityCostLocal(S, ivf) : 0;
   const rows = [];
@@ -2156,10 +2158,14 @@ function renderChildrenReadinessHtml(S) {
       : atHome ? 'Off, switch it on below' : 'Opens after the wedding'
   });
 
-  rows.push({
+  rows.push(fert != null ? {
     state: 'info',
     label: 'Fertility ' + fert + ' of 100',
     detail: 'Scales the monthly chance against a baseline of 85. It is not a percent per try'
+  } : {
+    state: 'info',
+    label: 'Fertility not measured',
+    detail: 'No fertility score is recorded in this life, so no number is shown'
   });
 
   rows.push({
@@ -2195,7 +2201,7 @@ function renderChildrenSubtabHtml(S) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('people', 18)} Children</h2>
-        <span class="hud-pill">Fertility ${Math.round(S.medical.fertilityScore)} of 100</span>
+        ${S.medical?.fertilityScore != null ? `<span class="hud-pill">Fertility ${Math.round(S.medical.fertilityScore)} of 100</span>` : `<span class="hud-pill">Fertility not measured</span>`}
       </div>
       ${kids.length === 0 ? renderChildrenReadinessHtml(S) : ''}
       ${kids.map(ch => `
@@ -2544,7 +2550,8 @@ export function renderEducationTabHtml(S, uiState = {}) {
   /* v2.7 — before the secondary exam there is NO result and NO university
      list, only a labelled projection that moves with skill and effort. */
   const hasResult = hasExamResult(S);
-  const score = edu.highSchoolScore ?? Math.round(edu.academicSkill || 65);
+  /* NO EXAM, NO SCORE. A flat 65 or a skill-derived number stood in for a result the player had never been given. */
+  const score = hasResult && edu.highSchoolScore != null ? Number(edu.highSchoolScore) : null;
   const projection = examProjection(S);
   const schools = getSchoolsFor(S.country, S.year);
   const tracks = SCHOOL_TRACKS[S.country] || [];
@@ -2678,9 +2685,10 @@ export function renderEducationTabHtml(S, uiState = {}) {
       const supported = !m.graduateEntry || edu.degrees.length > 0;
       const already = holdsDegree(S, m.id);
       const courseAff=universityAffordability(S,u,m.id);
-      const eligible = supported && !already && score >= bar && courseAff.status!=='cannot';
+      const scoreOk = score != null && score >= bar;
+      const eligible = supported && !already && scoreOk && courseAff.status!=='cannot';
       const fee=annualUniversityBudget(S,u,m.id);
-      const gate=canApply&&supported&&!already&&score>=bar;
+      const gate=canApply&&supported&&!already&&scoreOk;
       const familyOk=familyCoversUniversity(S,fee,u.country);
       const scholarshipOk=courseAff.short==='scholarship pays it in full';
       const fundsButton=(kind,label,ok,why)=>`<button class="btn btn-sm ${ok&&gate?'btn-primary':''}" data-action="apply-university" data-uid="${u.id}" data-major="${m.id}" data-funding="${kind}" ${ok&&gate?'':'disabled'}>${esc(label)}</button>${!ok?`<small class="edu-funding-reason">${esc(why)}</small>`:''}`;
