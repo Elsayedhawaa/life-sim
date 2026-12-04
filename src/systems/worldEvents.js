@@ -292,9 +292,20 @@ export function tickWorldEvents(S) {
   ensureWorldState(S);
   const now = monthIndex(S.year, S.month || 1);
   const firedNow = [];
+  /* A childhood year is one card for the whole year, so the year's news is the
+     news of the year: on a yearly (child) turn an event counts if its range
+     overlaps the calendar year, whatever month the turn lands in. Without this,
+     a child only ever heard about events that happened to be running in their
+     birth month, which is why an October earthquake or a November flood never
+     reached a Cairo childhood at all. (Opening pass, audit item 100.) */
+  const childTurn = S.pacing === 'yearly';
   for (const ev of WORLD_EVENTS) {
-    if (now < monthIndex(ev.startYear, ev.startMonth)) continue;
-    if (now > monthIndex(ev.endYear, ev.endMonth)) continue;
+    if (childTurn) {
+      if (Number(ev.startYear) > S.year || Number(ev.endYear) < S.year) continue;
+    } else {
+      if (now < monthIndex(ev.startYear, ev.startMonth)) continue;
+      if (now > monthIndex(ev.endYear, ev.endMonth)) continue;
+    }
     if (S.worldEvents.fired[ev.id]) continue;
     const effect = eventAffectsCountry(ev, S.country);
     if (!effect) continue;

@@ -62,7 +62,7 @@ function schoolOptions(S) {
   const names = primaryish.filter(s => s.tier === 'state').length ? primaryish : pool;
   const rows = names.map(s => {
     const fee = schoolAnnualFee(S, s);
-    return { s, fee, ok: fee <= 0 || s.tier === 'state' || (fee <= income * 0.25 && familyCanAffordSchool(S, fee)), tier: TIER_ORDER[s.tier] ?? 0, boost: Number(s.academicBoost) || 1 };
+    return { s, name: displayNameFor(S, s), fee, ok: fee <= 0 || s.tier === 'state' || (fee <= income * 0.25 && familyCanAffordSchool(S, fee)), tier: TIER_ORDER[s.tier] ?? 0, boost: Number(s.academicBoost) || 1 };
   }).filter(r => r.ok);
   /* The cards: the plainest state school (the one the street goes to), the best-teaching state school if it is a different one, the best paid school
      the family can carry on each rung above, and always the school the family would have picked anyway. Up to five cards. */
@@ -79,8 +79,22 @@ function schoolOptions(S) {
   return picked.sort((a, b) => a.tier - b.tier || a.fee - b.fee).slice(0, 5);
 }
 
+/* The country school lists were built for teenagers, so outside Egypt most of
+   what they hold is a secondary school under its own name. A five year old is
+   not offered a secondary school, and a wrong name is worse than a plain one:
+   where the name does not read as a primary school, the card names the tier
+   instead of the school. (Game copy call, mine, disclosed.) */
+const PRIMARY_NAME = /primary|elementar|grundschul|primaire|primaria|elementare|elementary|ibtidai|preparatory primary|prep primary/i;
+function displayNameFor(S, school) {
+  const n = String(school?.name || '');
+  if (PRIMARY_NAME.test(n)) return n;
+  if (school?.tier === 'international') return 'An international primary school';
+  if (school?.tier === 'private') return 'A private primary school';
+  return 'The local primary school';
+}
+
 function schoolLine(S, r) {
-  const n = r.s.name;
+  const n = r.name || r.s.name;
   const fee = r.fee > 0 ? `${formatMoney(r.fee, S.country)} a year` : 'No fees';
   if (/azhar/i.test(n)) return `${n}. ${fee}. The religious lessons run beside the ordinary ones, and the day starts early.`;
   if (/experimental language/i.test(n)) return `${n}. ${fee}. A state school with English from the first year, and the places go quickly.`;
@@ -118,9 +132,10 @@ export function buildFirstSchoolScene(S) {
         edu.schoolTier = r.s.tier;
         edu.firstSchoolChosen = true;
         const m = nameOf(st, st.relations?.motherId, 'Your mother');
+        const shown = r.name || r.s.name;
         recordJournal(st, r.s.tier === 'state'
-          ? `You will start at ${r.s.name} in September. ${m} has already bought the notebooks.`
-          : `You will start at ${r.s.name} in September. The fees are settled and ${m} has already bought the uniform.`, 'milestone');
+          ? `You will start at ${shown} in September. ${m} has already bought the notebooks.`
+          : `You will start at ${shown} in September. The fees are settled and ${m} has already bought the uniform.`, 'milestone');
       }
     }))
   };
@@ -136,9 +151,11 @@ function buildNurseryScene(S) {
     key: 'childhood_nursery',
     category: 'life',
     title: 'Nursery, or Teta\u2019s flat?',
+    /* The card sets its first letter as a drop cap, so a body never opens on a
+       name: "Aliia" would print a huge A and "liia goes back to work" beside it. */
     text: working
-      ? `${mother} goes back to work and somebody has to have you. There is a nursery two streets away with a yard and a teacher who sings, and there is Teta\u2019s flat, where the television is always on and nobody ever says no.`
-      : `${mother} could keep you at home, but the neighbours\u2019 children have started at the nursery two streets away, and Teta says you will be spoiled if you stay in her flat all day.`,
+      ? `Somebody has to have you now that ${mother} is back at work. There is a nursery two streets away with a yard and a teacher who sings, and there is Teta\u2019s flat, where the television is always on and nobody ever says no.`
+      : `You could stay at home with ${mother}, but the neighbours\u2019 children have started at the nursery two streets away, and Teta says you will be spoiled if you stay in her flat all day.`,
     choices: [
       { label: 'The nursery. A yard, songs, and children your own age.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'smarts', 2); recordJournal(st, 'You started at the nursery. The first week you cried at the gate, and by the second you did not want to leave.', 'life'); } },
       { label: 'Teta\u2019s flat. Her cooking, her stories, and all the sweets you can carry.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days at Teta\u2019s flat. She taught you the names of everyone in the family and fed you twice as much as you needed.', 'life'); } },

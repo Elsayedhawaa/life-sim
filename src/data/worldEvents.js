@@ -334,6 +334,61 @@ export const WORLD_EVENTS = [
       },
     },
   },
+  /* ---- Cairo childhood (opening pass, audit item 100) --------------------
+     A child in Cairo used to grow up on the world feed alone: the Dot-Com
+     Crash, 11 September, and one Egyptian line. These four are the city's own
+     news, dated for real, and they hit Egypt only. The effects are small on
+     purpose: an earthquake or a bad autumn does not halve a country, it makes
+     a family's week harder. No statistic is invented; the numbers are game
+     scale, the dates are the real ones. */
+  {
+    id: 'cairo_earthquake_1992',
+    name: 'The Cairo Earthquake (1992)',
+    startYear: 1992, startMonth: 10, endYear: 1993, endMonth: 2,
+    headline: 'The ground shook for half a minute at three in the afternoon and old buildings came down across the city. Families have been sleeping in the street since.',
+    whatItMeans: 'Cracked walls, stairwells gone, and a week of everyone asking the same two questions: whether the building is safe, and who pays for the repairs.',
+    effects: {
+      countries: {
+        egy: { house: 0.98, business: 0.99, salary: 1.0 },
+      },
+    },
+  },
+  {
+    id: 'upper_egypt_flood_1994',
+    name: 'The Flood in Upper Egypt (1994)',
+    startYear: 1994, startMonth: 11, endYear: 1995, endMonth: 2,
+    headline: 'Two days of rain took the mud-brick houses in Upper Egypt with the water. The news is full of villages that no longer have a road.',
+    whatItMeans: 'Food from the south costs more for a while, and every family with relatives up there is sending what it can spare.',
+    effects: {
+      countries: {
+        egy: { house: 0.995, business: 0.995, salary: 1.0 },
+      },
+    },
+  },
+  {
+    id: 'luxor_attack_1997',
+    name: 'The Attack at Luxor (1997)',
+    startYear: 1997, startMonth: 11, endYear: 1998, endMonth: 6,
+    headline: 'Gunmen stopped a group at the temple at Luxor and killed most of them. The season is over before it began, and the guides are sitting in the cafes.',
+    whatItMeans: 'Tourists stay away from the whole country, so anyone who lives off them has a bad year: the guides, the drivers, the shop by the museum, the hotels.',
+    effects: {
+      countries: {
+        egy: { house: 0.99, business: 0.97, salary: 0.99 },
+      },
+    },
+  },
+  {
+    id: 'cairo_black_cloud_1999',
+    name: 'The Black Cloud (1999)',
+    startYear: 1999, startMonth: 10, endYear: 2000, endMonth: 2,
+    headline: 'Every October the sky over Cairo turns brown and stays that way for weeks. Your chest hurts in the morning and the shop sells masks by the door.',
+    whatItMeans: 'Nobody stays outside if they can help it, the school keeps the children in at break, and the winter cough arrives early in every flat.',
+    effects: {
+      countries: {
+        egy: { house: 1.0, business: 0.999, salary: 1.0 },
+      },
+    },
+  },
 ];
 
 /* Central-bank policy rates by country: [year, annual rate as a decimal].
