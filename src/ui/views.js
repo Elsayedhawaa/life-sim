@@ -2517,7 +2517,7 @@ export function renderSchoolFileHtml(S) {
     ['Academic skill', `${skill}/100`],
     ['Secondary exam', exam],
     ['Study effort', effort],
-    ['Private tutoring', edu.privateTutoring ? 'Paid for' : 'None']
+    ['Private tutoring', edu.privateTutoring ? 'Paid for' : 'Not paid for']
   ];
   return `
     <div class="sch-file">
@@ -3869,8 +3869,8 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   const propertyCompanyCount = ((S.career && S.career.businesses) || []).filter(b => b && !b.dead && isPropertyCompany(b)).length;
   const nav = isMinor ? '' : renderSubtabs('realestate', [
     { id: 'myhome', label: 'My Home 3D, Rooms & Staff' },
-    { id: 'companies', label: `My Companies${propertyCompanyCount ? ` (${propertyCompanyCount})` : ''}` },
-    { id: 'compounds', label: `Compounds & Districts (${compoundsHere}+)` },
+    { id: 'companies', label: `Property companies${propertyCompanyCount ? ` (${propertyCompanyCount})` : ''}` },
+    { id: 'compounds', label: `Compounds & Districts (${compoundsHere})` },
     { id: 'lands', label: `Land & Custom Build (${LAND_PLOTS.length})` },
     { id: 'develop', label: 'Develop (Build & Rent)' }
   ], sub);
