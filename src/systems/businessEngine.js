@@ -908,12 +908,13 @@ export function migrateBusinesses(S) {
 
 /* WHAT THE MOVE SAYS. One line, three facts: where the business traded, where it trades now, and the rent it pays
    there. The same sentence goes on the scene and in the journal, so a player who reloads before answering still has it. */
-function moveText(biz, oldLabel, oldRent, unit, rent, book) {
-  const old = Number(oldRent) > 0
-    ? `a ${String(oldLabel || 'unit').toLowerCase()} at ${formatMoney(Number(oldRent), book)} a month`
-    : String(oldLabel || 'home').toLowerCase();
+function moveText(biz, oldPlace, oldRent, unit, rent, book) {
+  /* the old place is said in plain words, never read off a stored label: a label can carry an instruction or a phrase
+     nobody wants to read back ("run from home") */
+  const was = String(oldPlace || 'home');
+  const at = Number(oldRent) > 0 ? ` at ${formatMoney(Number(oldRent), book)} a month` : '';
   const now = `${String(unit?.label || 'unit').toLowerCase()}${unit?.district ? ` in ${unit.district}` : ''}`;
-  return `${biz.name} used to trade from ${old}. It now trades from a ${now}. Rent is ${formatMoney(Number(rent) || 0, book)} a month.`;
+  return `${biz.name} used to trade from ${was}${at}. It now trades from a ${now}. Rent is ${formatMoney(Number(rent) || 0, book)} a month.`;
 }
 
 export function tradeOutOfStore(S, biz) {
@@ -938,7 +939,7 @@ export function tradeOutOfStore(S, biz) {
     movedFrom: { label: wasLabel, rent: wasRentStore } };
   ensurePremisesSize(biz);
   biz.maxLevel = businessLevelCap(biz);
-  const storeText = moveText(biz, wasLabel, wasRentStore, unit, rent, book);
+  const storeText = moveText(biz, 'a storage unit', wasRentStore, unit, rent, book);
   queueScene(S, {
     key: `biz_store_moved_${biz.id}`,
     category: 'business',
@@ -963,7 +964,8 @@ export function moveOutOfRetiredFamily(S, biz) {
   const book = biz.figuresCurrency || biz.country || S.country;
   const rent = Number(biz.premises?.monthlyRentLocal) || 0;
   biz.premises.movedFrom = { label: wasLabel, rent: wasRent };
-  const text = moveText(biz, wasLabel, wasRent, unit, rent, book);
+  const oldPlace = family === 'storage' ? 'a storage unit' : family === 'roasting' ? 'a roasting unit' : 'a unit';
+  const text = moveText(biz, oldPlace, wasRent, unit, rent, book);
   recordJournal(S, text, 'money');
   queueScene(S, {
     key: `biz_family_moved_${biz.id}`,
@@ -998,7 +1000,7 @@ export function houseFromHome(S, biz) {
     movedFrom: { label: wasLabel, rent: wasRent } };
   ensurePremisesSize(biz);
   biz.maxLevel = businessLevelCap(biz);
-  const text = moveText(biz, wasLabel, wasRent, unit, rent, book);
+  const text = moveText(biz, 'home', wasRent, unit, rent, book);
   recordJournal(S, text, 'money');
   queueScene(S, {
     key: `biz_moved_${biz.id}`,
@@ -1022,7 +1024,7 @@ export function restoreBusinessMoveScene(S, saved) {
   const rent = Number(p.monthlyRentLocal) || 0;
   const unit = { label: p.label, district: p.district };
   const text = p.movedFrom
-    ? moveText(biz, p.movedFrom.label, p.movedFrom.rent, unit, rent, book)
+    ? moveText(biz, /home/.test(String(p.movedFrom.label || '')) ? 'home' : p.movedFrom.family === 'storage' ? 'a storage unit' : p.movedFrom.family === 'roasting' ? 'a roasting unit' : 'a unit', p.movedFrom.rent, unit, rent, book)
     : `${biz.name} trades from a ${String(p.label || 'unit').toLowerCase()}${p.district ? ` in ${p.district}` : ''}. Rent is ${formatMoney(rent, book)} a month.`;
   return { ...saved, title: `${biz.name} moved`, text, choices: saved.choices?.length ? saved.choices : [{ label: 'Right', effect: () => {} }] };
 }

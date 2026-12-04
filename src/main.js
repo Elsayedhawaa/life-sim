@@ -1,4 +1,5 @@
 import{deadLifeBlocks,DEAD_LIFE_MESSAGE}from'./core/deadLifeGuard.js';
+import{setSupplier as setInputSupplier}from './systems/businessSuppliers.js';
 import {courtshipAction,reconnectCourtship} from './systems/courtshipLife.js';
 import{toggleHardLifeEvents}from'./systems/hardLifePrefs.js';
 import{settleWaterDamage}from'./systems/homeWaterDamage.js';
@@ -1355,6 +1356,12 @@ if (typeof document !== 'undefined') {
       handleActionResult(setPrice(S, findBusiness(S, btn.dataset.biz), btn.dataset.item, btn.dataset.dir));
       return;
     }
+    if (action === 'biz-input-supplier') {
+      const biz = findBusiness(S, btn.dataset.biz);
+      handleActionResult(setInputSupplier(S, biz, btn.dataset.input, btn.dataset.supplier));
+      return;
+    }
+
     if (action === 'biz-ops-supplier') {
       handleActionResult(chooseSupplier(S, findBusiness(S, btn.dataset.biz), btn.dataset.supplier));
       return;
