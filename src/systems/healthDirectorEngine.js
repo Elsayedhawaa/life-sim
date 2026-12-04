@@ -11,6 +11,7 @@ import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
+import { consultationFeeLocal } from '../data/consultationFees.js';
 import { MEDICAL_CONDITIONS, getHospitalsFor } from '../data/institutions.js';
 import { V1_MED_TESTS, V1_MED_MEDICATIONS } from '../data/megaCareerEduMedical.js';
 import { buyGold21k, buyBankCertificate } from './economyEngine.js';
@@ -41,12 +42,18 @@ export function visitHospitalCheckup(S, sector = 'public') {
   const hosp = hospitals.find(h => h.sector === sector) || hospitals[0];
 
   const isMinor = S.player.age < 18;
-  const baseFee = eraLocalCost(cObj.healthcare.checkup2026, S.country, S.year);
+  /* v670 - THE CONSULTATION IS PRICED AS A CONSULTATION. This used to charge the price of a full check-up with tests
+     (healthcare.checkup2026, 1,800 EGP in Egypt) through the CPI deflator, which made a 1997 private consultation 163
+     against a real 10-15, and a 2026 one 2,970 against a real 500-1,000. The tests are their own line items in the
+     panel, so the visit that decides whether you need them is now priced from the sourced consultation anchors in
+     src/data/consultationFees.js. A country with no anchors keeps the old path exactly. */
+  const consultFee = consultationFeeLocal(S.country, S.year);
+  const baseFee = consultFee != null ? consultFee : eraLocalCost(cObj.healthcare.checkup2026, S.country, S.year);
   const cost = isMinor
     ? 0
     : (sector === 'public'
       ? Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct))
-      : Math.round(baseFee * 1.65));
+      : (consultFee != null ? Math.round(baseFee) : Math.round(baseFee * 1.65)));
 
   if (!isMinor && S.money.cash < cost) {
     return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${hosp.name}.` };
