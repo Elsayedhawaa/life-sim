@@ -50,6 +50,9 @@ export function ensurePassportBeforeVisas(S) {
   let changed = false;
   for (const pp of pps) {
     if (!pp || !(Number(pp.issuedYear) > earliest)) continue;
+    /* a book that was renewed is dated by the renewal, not by the oldest foil in the drawer: an old foil belongs to the book
+       that carried it, and it does not drag a newer book backwards */
+    if (pp.renewedYear) continue;
     const valid = Number(getCountry(pp.country).passportValidityYears) || 7;
     pp.issuedYear = earliest - 1;
     pp.expiresYear = pp.issuedYear + valid;
@@ -76,8 +79,9 @@ export function renewPassport(S, countryId = null) {
   if (existing) {
     existing.issuedYear = S.year;
     existing.expiresYear = S.year + validYrs;
+    existing.renewedYear = S.year;
   } else {
-    S.legal.passports.push({ country: target, issuedYear: S.year, expiresYear: S.year + validYrs });
+    S.legal.passports.push({ country: target, issuedYear: S.year, expiresYear: S.year + validYrs, renewedYear: S.year });
   }
 
   recordJournal(
@@ -1112,15 +1116,13 @@ export function tickVisaAndLegalMonthly(S) {
     return;
   }
 
-  /* Tourist visas expire (D7): prune silently-expired foils, say so once. */
-  if (Array.isArray(S.legal.touristVisas) && S.legal.touristVisas.length > 0) {
-    const before = S.legal.touristVisas.length;
-    S.legal.touristVisas = S.legal.touristVisas.filter(tv => tv.expiresYear > S.year);
-    if (S.legal.touristVisas.length < before) {
-      recordJournal(S, 'One of your tourist visas expired. Re-apply at the Consular Visa Desk before travelling there again.', 'visa');
-    }
-  }
-
+  /* v624 - A FOIL IS HISTORY AND IS NEVER SWEPT. This block deleted every tourist visa whose expiresYear had passed, and
+     it only ran for a life living abroad: the citizen branch above returns first, so a player at home kept every foil and a
+     player abroad lost them all. Two lives, one rule, opposite outcomes. The sweep is gone: an expired foil stays in the
+     record with its own expiresYear, the booklet prints it with the date it carries, and every reader that asks "is there a
+     visa for this country" tests expiresYear > S.year instead of asking whether the array is non-empty. That is why his 1994
+     UK foil (expired 1996) is still inside a booklet issued 1993: the foil is kept on purpose, and anything keyed on the
+     booklet rather than on the foil's own expiresYear will keep it forever. That is the intent, not a bug. */
   /* Grace Period Countdown */
   if (res.kind === 'grace_period') {
     res.graceMonthsLeft -= 1;
@@ -1279,7 +1281,9 @@ export function applyConsularTouristVisa(S, visaId) {
     return { ok: false, msg: `Visa Refused (${spec.ruleCode}): ${why}!` };
   }
 
-  S.legal.touristVisas = S.legal.touristVisas.filter(tv => tv.id !== spec.id);
+  /* v624 - A NEW FOIL DOES NOT ERASE THE OLD ONE. This filtered the array by id first, so a second UK visa silently deleted
+     the first one's stamp: a passport that forgets every visa it ever held is the same loss as a record that never held it.
+     The new foil is pushed alongside; every reader picks the live one by its own expiresYear. */
   S.legal.touristVisas.push({
     id: spec.id,
     regionLabel: spec.regionLabel,
