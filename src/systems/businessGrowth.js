@@ -550,10 +550,19 @@ export function businessRunway(S, biz) {
     const hist = Array.isArray(biz.construction?.treasury?.history) && biz.construction.treasury.history.length
       ? biz.construction.treasury.history
       : (Array.isArray(biz.history) ? biz.history : []);
-    for (let i = hist.length - 1; i >= 0; i--) {
-      const n = Number(hist[i] && hist[i].net);
-      if (Number.isFinite(n)) return n;
+    /* v624 - THE NEWEST ROW BY ITS DATE, NOT THE LAST ONE IN THE ARRAY. A construction company's ledger is written newest
+       first and every other reader in the engine takes [0], but this loop walked from the end, so the loss line and the
+       countdown were the oldest row in the ledger: an onboarding row from January 1996, -682 on one save and -752 on
+       another, against a month that actually settled at -15,068. Picking by date reads the settled month whichever end the
+       writer appends to. */
+    let newest = null; let newestKey = -Infinity;
+    for (const row of hist) {
+      const n = Number(row && row.net);
+      if (!Number.isFinite(n)) continue;
+      const key = (Number(row.year) || 0) * 12 + (Number(row.month) || 0);
+      if (key >= newestKey) { newestKey = key; newest = n; }
     }
+    if (newest !== null) return newest;
     const n = Number(biz.lastPL && biz.lastPL.net);
     return Number.isFinite(n) ? n : 0;
   })();
