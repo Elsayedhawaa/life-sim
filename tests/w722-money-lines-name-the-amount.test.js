@@ -224,6 +224,20 @@ for (const [kind, expect] of [['payday', /You borrowed 5,000 EGP from the corner
   fired['gear money'] = 1;
 }
 
+/* Cash-shortfall relief: the sentence a player keeps must name what was forgiven. */
+{
+  const { applyCashShortfallRelief } = await import('../src/systems/economyEngine.js');
+  const s = createNewLifeState({ country: 'egy', seed: 15 }); ensureExtendedState(s);
+  s.player.age = 40; s.money.cash = -7200; s.money.bankruptUntilYear = 0; s.year = 2026;
+  const before = s.journal.length;
+  const r = applyCashShortfallRelief(s);
+  assert.ok(r.ok, 'relief is applied');
+  assert.equal(s.journal.length, before + 1, 'relief writes one line');
+  assert.match(String(s.journal[0].text), /7,200 EGP/, 'the relief line names the amount forgiven');
+  assert.equal(s.money.cash, 0, 'the negative balance is cleared');
+  fired['cash relief'] = 1;
+}
+
 const missing = Object.entries(fired).filter(([, n]) => n === 0).map(([k]) => k);
 assert.deepEqual(missing, [], 'money flows that never wrote a line naming the amount: ' + missing.join(', '));
 assert.deepEqual(noFigure, [], 'money lines without their figure:\n' + noFigure.slice(0, 10).join('\n'));
