@@ -844,7 +844,7 @@ export const LIFE_CHAPTERS = [
   {
     id: 'long_middle',
     name: 'The Long Middle',
-    meaning: 'The children are grown or nearly grown, and the big building years are behind you. Now it is about what the life you built is for.'
+    meaning: 'The children are grown or nearly grown, and the big building years are behind you. This stretch is for the family and health you built, and for deciding what comes next.'
   },
   {
     id: 'twilight',
@@ -981,7 +981,7 @@ export function getCurrentChapter(S) {
   const where = knownCities.includes(S.city) ? S.city : (cObj?.name || '');
   const place = [where, S.year].filter(v => v !== undefined && v !== null && v !== '').join(', ')
     + (Number.isFinite(Number(S.player?.age)) ? `. You are ${Number(S.player.age)}.` : '.');
-  return { id, name: def.name, place, meaning: id==='building'&&!employed?'You have work behind you and are between jobs now. Your experience remains while you choose what comes next.':id==='long_middle'&&kids===0?'The big building years are behind you. Now it is about what the life you built is for.':def.meaning, beats: chapterBeats(S, id) };
+  return { id, name: def.name, place, meaning: id==='building'&&!employed?'You have work behind you and are between jobs now. Your experience remains while you choose what comes next.':id==='long_middle'&&kids===0?'The big building years are behind you. This stretch is for the life and health you built, and for deciding what comes next.':def.meaning, beats: chapterBeats(S, id) };
 }
 
 /* Mark a chapter change as an event. The first time a chapter is seen it is
