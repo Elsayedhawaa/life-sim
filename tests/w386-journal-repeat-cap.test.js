@@ -22,16 +22,36 @@ import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoo
    writing or in the mechanic. Do not add a pattern here to make a number go
    down: find where the line is written first. */
 const LEDGER = /^(Annual pay review at|.{1,40} asked for a pay review|Your parents paid another year of tuition|At your review you asked|After about # years of silence|.{1,30} has gone quiet|You and .{1,40} are drifting apart|Rent is reviewed yearly|You (called|rang) .{1,40} after about)/;
+/* A YEARLY RECORD THAT PRINTS ITS OWN YEAR IS NOT A REPEAT. settleSchoolFee writes one
+   school-fee line per school year (v719: one charge, one record), and the line carries the
+   school year and that year's fee, so one childhood fills thirteen of them and every one is
+   a different record. Stripping the digits made all thirteen a single key, which is why this
+   file read them as spam. The writer is right and the counting was wrong: the fee line is
+   the same kind of record as the tuition line already exempt above. It is counted by its
+   school year rather than exempted outright, so two fee lines for the SAME school year are
+   still a fault and still reported. */
+const SCHOOL_FEE_YEAR = /^School fees: .*\(school year (\d+)\)/;
+function repeatsOf(journal) {
+  const per = new Map();
+  for (const e of journal || []) {
+    const raw = String(e.text || e.msg || e.line || '');
+    const feeYear = (raw.match(SCHOOL_FEE_YEAR) || [])[1];
+    /* the school year goes at the FRONT of the key, where slicing cannot drop it */
+    const key = (feeYear ? `[school year ${feeYear}] ` : '') + raw.replace(/[\d,.]+/g, '#').slice(0, 90);
+    per.set(key, (per.get(key) || 0) + 1);
+  }
+  return [...per].filter(([k, n]) => n > 3 && !LEDGER.test(k));
+}
+/* The cap still bites, checked on a journal built to trip it: four fee lines for one school
+   year are a repeat, four for four school years are four records. */
+const feeLine = y => ({ text: `School fees: 100 EGP for A School (school year ${y}), paid from your family's savings.` });
+assert.equal(repeatsOf([2001, 2001, 2001, 2001].map(feeLine)).length, 1, 'the cap still catches one school year charged four times');
+assert.equal(repeatsOf([2001, 2002, 2003, 2004].map(feeLine)).length, 0, 'and four school years are four records, not a repeat');
 const bad = [];
 ['egy','usa','gbr','deu','ind','bra','jpn','fra','can','aus'].forEach((c, i) => {
   const S = createNewLifeState({ seed: 7000 + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' }); ensureExtendedState(S); S.pacing = 'monthly';
   for (let g = 0; g < 900 && S.player.age < 70 && !S.gameOver; g++) { if (S.activeScene) resolveActiveSceneChoice(S, i % 3 ? 0 : (g % 2)); else advanceSingleTurn(S); }
-  const per = new Map(); const years = new Map();
-  for (const e of S.journal || []) {
-    const t = String(e.text || e.msg || e.line || '').replace(/[\d,.]+/g, '#').slice(0, 90);
-    per.set(t, (per.get(t) || 0) + 1);
-  }
-  for (const [k, n] of per) { if (LEDGER.test(k)) continue; if (n > 3) bad.push(`${c}: x${n} ${k}`); }
+  for (const [k, n] of repeatsOf(S.journal)) bad.push(`${c}: x${n} ${k}`);
 });
 assert.equal(bad.length, 0, 'repeated journal lines:\n' + bad.join('\n'));
 console.log('w386 ok');
