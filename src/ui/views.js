@@ -5882,12 +5882,12 @@ export function renderLifestyleTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const ageNow = S.player?.age ?? 0;
   const allSubs = [
-    { id: 'cars', label: `Cars (${CARS_MEGA_CATALOG.length})` },
+    { id: 'cars', label: 'Cars' },
     { id: 'appearance', label: 'Face & Tailor Studio' },
-    { id: 'shop', label: `Shopping (${SHOP_MEGA_CATALOG.length})` },
+    { id: 'shop', label: 'Shopping' },
     { id: 'pets', label: `Pets & Companions (${(S.pets || []).length})` },
     /* v2.42 — subtab label names Hajj only for Muslim players (card inside is gated the same way); others see a neutral trips label. */
-    { id: 'travel', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? `Trips, Hajj & Umrah (${ALL_VACATIONS.length})` : `Trips & Vacations (${ALL_VACATIONS.length})` },
+    { id: 'travel', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Trips, Hajj & Umrah' : 'Trips & Vacations' },
     { id: 'medical', label: 'Hospitals, LASIK & IVF' },
     { id: 'legal', label: 'Courts & Crime' }
   ].filter(s => ageNow >= (LIFESTYLE_SUB_MIN_AGE[s.id] || 0));
