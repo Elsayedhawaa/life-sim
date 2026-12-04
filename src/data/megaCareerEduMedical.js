@@ -21208,6 +21208,22 @@ export const EXTRA_MODERN_TRACKS = [
 ];
 export const EXTRA_REAL_COMPANIES = [
   {
+    "id": "co_ncb_sau",
+    "name": "National Commercial Bank",
+    "country": "sau",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1953
+  },
+  {
+    "id": "co_sabb_sau",
+    "name": "Saudi British Bank",
+    "country": "sau",
+    "industry": "banking",
+    "salaryMult": 1.0,
+    "founded": 1978
+  },
+  {
     "id": "co_faisal_islamic_egy",
     "name": "Faisal Islamic Bank of Egypt",
     "country": "egy",

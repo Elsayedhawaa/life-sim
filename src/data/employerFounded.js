@@ -333,6 +333,8 @@ export const EMPLOYER_FOUNDED = [
   ['AAIB (Arab African)', 1964], // real: "established in 1964" by special law, aaib.com/about/history
   ['Mashreq Bank', 1967], // real: "Since our inception in 1967", mashreq.com/en/uae/about-us/our-company/history/ (founded as Bank of Oman; the old name is not renamed here, no dated source for the rename)
   ['Mashreq', 1967], // real: same source; the Islamic window (2009) is a separate rule in islamicBankingBasis.js
+  ['National Commercial Bank', 1953], // real: created by Royal Decree 26 Dec 1953, 200listedsecurities.saudiexchange.sa/Resources/200ListedSecurities/financials/saudi_national_bank.html and alahli.com/en/pages/about-us/who-we-are; the surviving bank of the April 2021 merger with Samba, renamed Saudi National Bank (ciratings.com/cra/saudi-national-banks-ratings-affirmed/, spa.gov.sa/w1513630); shown as Saudi National Bank (SNB) from 2021 by employerDisplayName
+  ['Saudi British Bank', 1978], // real: established 1978 taking over the Saudi operations of the British Bank of the Middle East, disclosures.ifc.org/project-detail/SPI/23211/saudi-british-bank and sab.com 2022 annual report; renamed Saudi Awwal Bank (SAB) in April 2023, sab.com/en/about-us/newsroom/news-year-2023/following-the-successful-merger-and-integration-of-sabb-and-alawwal-bank/
   ['Al Rajhi Bank', 1987], // real: formed and licensed as a bank June 1987, alrajhibank.com.sa/ir24/overview/this_is_alrajhi_bank.html (the 1957/1978 entities were exchange and trading houses); same source as islamicBankingBasis.js
   ['NatWest', 1968], // real: National Westminster Bank formed 1968 by the National Provincial / Westminster merger, natwestgroup.com/heritage/companies/national-westminster-bank-plc.html (two predecessors, so gated, not renamed)
   ['Standard Chartered', 1969], // real: formed 1969 by the Standard Bank of British South Africa / Chartered Bank merger, theguardian.com/business/2012/aug/07/standard-chartered-short-history (two predecessors, gated)
@@ -415,6 +417,10 @@ export function employerDisplayName(name, year) {
   /* Click GSM was rebranded Vodafone Egypt in 2002 (web.vodafone.com.eg/en/about-this-report). */
   if (name === 'Vodafone Egypt' && year < 2002) return 'Click GSM';
   /* HSBC Bank Egypt: Hongkong Egyptian Bank 1982-1993 (one word, as in the 1982 decree and the bank's own annual report, hsbc.com .../hbeg2008ar-en.pdf), Egyptian British Bank from Jan 1994, HSBC from April 2001 (about.hsbc.com.eg). */
+  /* National Commercial Bank was the surviving entity of the 1 April 2021 merger with Samba and took the name Saudi National Bank (ciratings.com/cra/saudi-national-banks-ratings-affirmed/); the pool already carries it as Saudi National Bank (SNB), so the two read as one from 2021. */
+  if ((name === 'National Commercial Bank') && year >= 2021) return 'Saudi National Bank (SNB)';
+  /* Saudi British Bank (SABB) took the name Saudi Awwal Bank (SAB) in April 2023 (sab.com newsroom, April 2023). */
+  if (name === 'Saudi British Bank' && year >= 2023) return 'Saudi Awwal Bank';
   if (name === 'HSBC Egypt' && year < 1994) return 'Hongkong Egyptian Bank';
   if (name === 'HSBC Egypt' && year < 2001) return 'Egyptian British Bank';
   /* Islamic Bank of Britain opened in 2004 and was renamed Al Rayan Bank in December 2014 (alrayanbank.co.uk/values-and-heritage). */
