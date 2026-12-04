@@ -183,6 +183,7 @@ import {
    rent review) — see businessPremises.js. */
 import {
   rentBusinessPremises,
+  businessMovePreview,
   setBusinessDistrict,
   setBusinessHomePremises,
   repairBusinessPremises,
@@ -1158,6 +1159,10 @@ if (typeof document !== 'undefined') {
     if (action === 'biz-premises-move-confirm') {
       const mvBiz = findBusiness(S, btn.dataset.biz);
       const mvDistrict = S.career._movePreview && S.career._movePreview.district ? S.career._movePreview.district : null;
+      /* A move into a city with districts is not confirmed without one: the panel disables the button, and this refuses the same
+         way for any other way of reaching the action, so no premises is written with no district. */
+      const mvCheck = mvBiz ? businessMovePreview(S, mvBiz, btn.dataset.unit, mvDistrict) : null;
+      if (mvCheck && mvCheck.ok && !mvCheck.district && mvCheck.districtRows.length) { showToast('Pick the district first, then move.'); return; }
       S.career._movePreview = null;
       handleActionResult(rentBusinessPremises(S, mvBiz, btn.dataset.unit, { confirmedMove: true, district: mvDistrict }));
       return;

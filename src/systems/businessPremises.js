@@ -1270,10 +1270,13 @@ export function renderBusinessPremisesSection(S, biz) {
   /* with no district picked the door there is not priced: a number here would be a guess dressed as an estimate */
   const takeLine = pv ? (pv.district
     ? 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here, ' + money(pv.takingsThere) + ' a month there' + (pv.visitsThere ? ' (' + pv.visitsThere + ' visits a day against ' + pv.visitsNow + ' now).' : '.')
-    : 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here. The door there is not priced until you pick the district below.') : '';
+    : 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here.' + (pv.districtRows.length ? ' The door there is not priced until you pick the district below.' : '')) : '';
   const afterLine = pv ? 'Payroll he already pays: ' + money(pv.payroll) + ' a month.' + (pv.district
     ? ' A month after the rent and the payroll: ' + money(pv.curAfter) + ' here, ' + money(pv.newAfter) + ' there.'
     : ' Here, after the rent and the payroll: ' + money(pv.curAfter) + '.') : '';
+  /* A MOVE INTO A CITY THAT HAS DISTRICTS NEEDS ONE: the panel asks him to pick, so the button that moves is off until he has. */
+  const noDistrict = !!(pv && pv.ok && !pv.district);
+  const needsPick = noDistrict && pv.districtRows.length > 0;
   const movePanel = pv && pv.ok ? `
       <div class="card bd-keep" style="margin:6px 0;border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.06)">
         <strong>Move ${esc(biz.name)} from ${esc(pv.curLabel)} to ${esc(pv.unit.label)}?</strong>
@@ -1281,16 +1284,16 @@ export function renderBusinessPremisesSection(S, biz) {
         <div class="muted" style="margin:4px 0">${takeLine}</div>
         <div class="muted" style="margin:4px 0" class="${(pv.newAfter ?? 0) < 0 ? 'text-bad' : ''}">${afterLine}</div>
         ${pv.turnsLoss ? `<div class="muted" style="margin:4px 0"><strong class="text-bad">This turns a month that covers its rent and payroll into one that does not: short ${money(Math.abs(pv.newAfter || 0))} a month.</strong></div>` : ''}
-        ${pv.needsDistrict ? `<div class="muted" style="margin:4px 0">This unit carries no district. Place the shop on the Places tab and that door is priced by the district.</div>` : ''}
+        ${noDistrict && !pv.districtRows.length ? `<div class="muted" style="margin:4px 0">This unit carries no district. Place the shop on the Places tab and that door is priced by the district.</div>` : ''}
         ${!pv.ceilingKnown ? `<div class="muted" style="margin:4px 0">This venture has no district ceiling: the model declines to price one, so no ceiling is shown rather than a zero.</div>` : ''}
         ${pv.districtRows.length ? `<div class="muted" style="margin:6px 0 2px">Where it trades sets the door. Rent is the unit's: ${money(pv.newRent)} a month wherever in ${esc(biz.city || S.city)} it stands.</div>
         ${pv.districtRows.map(r => `<button class="btn btn-sm ${pv.district === r.district ? 'btn-navy' : ''}" data-action="biz-premises-move-district" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" data-district="${esc(r.district)}" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal">${esc(r.district)}: would take ${money(r.takings)}, and a month after the rent and the payroll ${r.after < 0 ? '−' : '+'}${money(Math.abs(r.after))}</button>`).join('')}` : ''}
-        ${pv.district ? '' : `<div class="muted" style="margin:4px 0">Pick the district above and the door is priced by it.</div>`}
+        ${needsPick ? `<div class="muted" style="margin:4px 0">Pick the district above to move.</div>` : ''}
         ${pv.fittedOut && pv.district ? `<div class="muted" style="margin:4px 0">The month it is fitted out trades nothing: about ${money(pv.fittedOutCost)} of takings, with the rent and the wages still running.</div>` : ''}
         ${pv.stockShort ? `<div class="muted" style="margin:4px 0">That door needs a shelf of about ${stockUnits(pv.stockNeeded)} units a month. You carry ${stockUnits(pv.shelfHeld)}, about ${pv.stockWeeks} weeks of your old trade, so the first month there sells out.</div>` : ''}
         <div class="muted" style="margin:4px 0">Your stock, your staff and your manager move with the shop.</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
-          <button class="btn btn-sm" data-action="biz-premises-move-confirm" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" style="white-space:nowrap">Move it anyway</button>
+          <button class="btn btn-sm" data-action="biz-premises-move-confirm" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" style="white-space:nowrap"${needsPick ? ' disabled aria-disabled="true"' : ''}>Move it anyway</button>
           <button class="btn btn-sm btn-primary" data-action="biz-premises-move-cancel" style="white-space:nowrap">Keep it where it is</button>
         </div>
       </div>` : '';
