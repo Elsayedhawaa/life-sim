@@ -7,7 +7,11 @@ import fs from 'node:fs';
    journal lines above it are unchanged. The pixels are the proof (death-after-390.png); this pins the rules that produce them. */
 const css = fs.readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
 const label = css.match(/\.lp-estate \.lp-line > span:first-child \{[^}]*\}/);
-const amount = css.match(/\.lp-estate \.lp-line > \.mono \{[^}]*\}/);
+/* v638 - the estate money cell renders .figs (the tabular face), and the rule was recut to name it. Pin the selector the
+   row actually renders; pinning .mono here is what let the rule and the markup drift apart in the first place. */
+const amount = css.match(/\.lp-estate \.lp-line > \.figs[^{]*\{[^}]*\}/);
+const rows = fs.readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
+assert.ok(/<div class="lp-estate">/.test(rows) && /<span class="figs">/.test(rows), 'the estate rows still render their amount as .figs');
 assert.ok(label && amount, 'both estate row rules exist');
 assert.match(label[0], /flex: 1 1 auto;/, 'the label takes the width');
 assert.match(label[0], /min-width: 0;/, 'and may shrink and wrap');
