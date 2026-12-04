@@ -283,10 +283,20 @@ export function renderPassportDocumentHtml(S) {
       rot: 3
     });
   }
-  for (const tv of touristVisas.slice(0, 4)) {
+  /* THE FOIL'S OWN DATE DECIDES WHAT IT SAYS. A visitor visa printed VISA VALID → <year> for as long as the
+     record held it, so a 1994 UK foil that expired in 1996 still read as a live visa in 1997. A foil whose
+     expiry has passed now reads VISA EXPIRED and stays in the bar as history; the four slots go to live foils
+     first, then to the expired ones. A foil the record gives no expiry for is not called expired. */
+  const w129FoilLive = (tv) => !(Number(tv.expiresYear) > 0) || Number(tv.expiresYear) > S.year;
+  const w129Foils = touristVisas.slice().sort((a, b) => {
+    const la = w129FoilLive(a) ? 1 : 0, lb = w129FoilLive(b) ? 1 : 0;
+    if (la !== lb) return lb - la;
+    return (Number(b.expiresYear) || 0) - (Number(a.expiresYear) || 0);
+  });
+  for (const tv of w129Foils.slice(0, 4)) {
     stamps.push({
       port: `${tv.regionLabel.toUpperCase()} CONSULATE`,
-      kind: `VISA VALID → ${tv.expiresYear}`,
+      kind: w129FoilLive(tv) ? `VISA VALID → ${tv.expiresYear}` : `VISA EXPIRED → ${tv.expiresYear}`,
       year: tv.issuedYear,
       color: '#9A3412',
       rot: -2
