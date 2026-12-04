@@ -51,9 +51,13 @@ assert.ok(instalment.need > 0, 'the build will ask the account for its instalmen
 const rw = companyRunway(S, b);
 assert.equal(rw.build, instalment.need, 'the runway divides by the same instalment the payment will take');
 assert.equal(rw.burn, rw.bills + rw.build, 'the burn is the bills and the build together');
-assert.equal(rw.months, accountBalance(b) / rw.burn, 'the months are the account over that burn');
-assert.match(rw.line, /instalment of your own build/, 'the line names the build as part of the burn, not just a month count');
-assert.match(rw.line, /wages and bills/, 'the line names the trading bills too');
+/* v624 - ONE RUNWAY, ONE NUMBER: the months are the account over the last settled month's loss, here and on the home
+   block. The bills-and-build coverage stays, named as bills (billMonths), for the top-up ladder's own question. */
+assert.equal(rw.months, accountBalance(b) / Math.abs(rw.lastNet), 'the months are the account over the last settled month, not over the burn');
+assert.equal(rw.billMonths, accountBalance(b) / rw.burn, 'the bills-and-build coverage is kept, named as bills, for the top-up ladder');
+assert.match(rw.line, /last settled month/, 'the line says what the runway is');
+assert.match(rw.line, /asks the account for .* next month/, 'the line names the build instalment on its own line');
+assert.match(rw.line, /not a loss/, 'and says the instalment is not a loss');
 
 /* v624 - WHAT THIS PINS CHANGED. Until 0f9d2a62 the row, the desk and the sentence all read companyRunway's burn, which
    counts the next instalment of the company's own build as a loss. That is money into its own asset, and the company's own

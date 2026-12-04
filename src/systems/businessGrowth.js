@@ -1,6 +1,7 @@
 import{equipmentLeaseClose}from'./companyEquipment.js';
 import { businessSalvage } from '../data/businessValuation.js';
-import { companyRunway } from './companyConstruction.js'; /* v586 - one runway for a company, read by its card and its portfolio row */
+import { companyRunway } from './companyConstruction.js';
+import { lastSettledNet } from './settledMonths.js'; /* v624 - the last settled month, whichever record holds it */ /* v586 - one runway for a company, read by its card and its portfolio row */
 /* ============================================================================
    World Life 2.0 — Business Growth (v2.17 W2: §3 outcome distribution +
    §6 expansion — a store becomes a chain/group).
@@ -545,27 +546,11 @@ export function businessRunway(S, biz) {
      is the last settled month's net, and the months left follow from that same number by definition.
      A construction company keeps its own account as its capital (v553) and its bills and build instalment are still named
      for the card, but its loss line is the month it actually settled like every other business. */
-  const lastSettled = (() => {
-    /* a construction company's settled months live in its own treasury history, not in biz.history */
-    const hist = Array.isArray(biz.construction?.treasury?.history) && biz.construction.treasury.history.length
-      ? biz.construction.treasury.history
-      : (Array.isArray(biz.history) ? biz.history : []);
-    /* v624 - THE NEWEST ROW BY ITS DATE, NOT THE LAST ONE IN THE ARRAY. A construction company's ledger is written newest
-       first and every other reader in the engine takes [0], but this loop walked from the end, so the loss line and the
-       countdown were the oldest row in the ledger: an onboarding row from January 1996, -682 on one save and -752 on
-       another, against a month that actually settled at -15,068. Picking by date reads the settled month whichever end the
-       writer appends to. */
-    let newest = null; let newestKey = -Infinity;
-    for (const row of hist) {
-      const n = Number(row && row.net);
-      if (!Number.isFinite(n)) continue;
-      const key = (Number(row.year) || 0) * 12 + (Number(row.month) || 0);
-      if (key >= newestKey) { newestKey = key; newest = n; }
-    }
-    if (newest !== null) return newest;
-    const n = Number(biz.lastPL && biz.lastPL.net);
-    return Number.isFinite(n) ? n : 0;
-  })();
+  /* v624 - THE LAST SETTLED MONTH, WHICHEVER RECORD HOLDS IT. The treasury ledger can stop a month short of the month
+     statement, and on his save it did: the ledger ended at April (-11,109) while May settled at -15,068, so the home
+     block read the month before last. settledMonths.js reads the newest dated row across the ledger, the generic
+     history and the month statement, so a missing row cannot move the figure. */
+  const lastSettled = lastSettledNet(biz);
   /* v624 - A CONSTRUCTION COMPANY LOSES WHAT ITS MONTH SETTLED, LIKE EVERY OTHER BUSINESS. v586 divided the account by the
      company's own burn, which is the trading bills plus the next instalment of its own build. The build instalment is money
      going into the company's own asset, not a loss, and the company's own line already says the build waits rather than the

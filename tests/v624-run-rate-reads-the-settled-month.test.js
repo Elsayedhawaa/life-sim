@@ -37,10 +37,12 @@ const newestFirst = [
   assert.equal(rw.lastNet, -15068, 'the order the ledger is stored in does not change the answer');
   assert.equal(rw.months, 6);
 }
-/* an onboarding row alone, with no settled month, is still the newest date the ledger has */
+/* the settled month is the newest DATED row across the ledger and the month statement: a January 1996 onboarding row
+   does not beat the May 1997 statement just because the ledger is the array checked first (his save read -752 and -682
+   against a month that settled at -15,068). */
 {
   const { S, b } = company([{ year: 1996, month: 1, net: -752, note: 'onboarding' }], -4000);
   const rw = businessRunway(S, b);
-  assert.equal(rw.lastNet, -752, 'the ledger row is read before the month statement');
+  assert.equal(rw.lastNet, -4000, 'the newer month statement is the settled month, not the older ledger row');
 }
 console.log('ok v624 run rate reads the settled month');
