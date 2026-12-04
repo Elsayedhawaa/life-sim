@@ -219,7 +219,6 @@ import {
   petFeedCostLocal,
   petVetCostLocal,
   petAdoptionBoost,
-  getMacroEconomicRegime,
   WEEKLY_FOCUS_MODES,
   CONSULAR_TOURIST_VISAS,
   FACADE_PALETTE_OPTIONS,
@@ -662,7 +661,6 @@ export function renderHudHtml(S, flashKeys) {
   const statusPill = careerStatusWord(S);
 
   const calmScore = Math.max(0, 100 - (p.vitals.stress || 0));
-  const macro = getMacroEconomicRegime(S.country, S.year);
 
   return `
     <header class="hud-card">
@@ -677,7 +675,6 @@ export function renderHudHtml(S, flashKeys) {
               <span class="mono">Age ${p.age} · ${esc(dateStr)}</span>
               <span>${esc(statusPill)}</span>
             </div>
-            ${macro.generic ? '' : `<div style="margin-top:5px"><span class="hud-pill" style="font-size:0.71rem;background:#FAF4EA;color:#141413">Macro: ${esc(macro.label)}</span></div>`}
           </div>
         </div>
 
@@ -2132,10 +2129,18 @@ function renderMarriageSubtabHtml(S) {
                Qa'ima inventory, which is her protection, not a payment. Both
                were invisible on every screen before the wedding. */
             const eng = S.marriage.engagement || {};
+            /* v714 THE WEDDING PAGE COULD NOT RENDER. `money` was defined inside the venue
+               list's own closure, so this block threw ReferenceError for any engagement with
+               a deferred Mahr or a Qa'ima: the page he opens the moment a wedding is on. The
+               helper is defined here, in the block that uses it. The two amounts are the
+               engine's own: the deferred Mahr is the figure the contract recorded, and the
+               Qa'ima is priced by qaimaQuote at the tier the engagement was agreed on, the
+               same call the wedding charges from, so the page cannot print a second number. */
+            const money = (x) => esc(formatMoney(x, S.country)).replace(/ /g, '&nbsp;');
             const bits = [];
             if (eng.mahrDeferred > 0) bits.push(`deferred Mahr ${money(eng.mahrDeferred)} is agreed in the contract and comes due only on divorce or death, not today`);
             if (S.country === 'egy') {
-              const q = qaimaQuote(S, 'standard', true);
+              const q = qaimaQuote(S, eng.tier || 'standard', true);
               if (q.signed) bits.push(`the Qa'ima inventory is signed at ${money(q.value)}, a list of her household goods, not a payment`);
             }
             return bits.length ? `<p class="muted" style="margin:6px 0 0;font-size:0.82rem">Also agreed: ${bits.join('; ')}.</p>` : '';

@@ -15,3 +15,10 @@ s.education.university={name:'Alexandria University',majorLabel:'Business and Fi
 const html=v.renderEducationTabHtml(s,{});
 assert.match(html,/Funding: family · 200 EGP a year, paid by your parents · 11 prepaid months/);
 console.log('ui-wording-fixes ok');
+/* 3. the macro label is not printed on a player's own header: an 18-year-old in 2016 saw "Hard-Asset Hedge Supercycle" */
+{
+  const h=createNewLifeState({country:'egy',seed:5});ensureExtendedState(h);h.player.age=18;h.year=2016;
+  const html=v.renderHudHtml(h);
+  assert.ok(!/Macro:/.test(html)&&!/Hedge Supercycle/.test(html),'the header carries no macro pill');
+  assert.notEqual(getMacroEconomicRegime('egy',2016).generic,true,'the regime that sets property growth is unchanged');
+}
