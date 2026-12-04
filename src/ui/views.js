@@ -2953,7 +2953,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     ${renderSchoolFileHtml(S)}
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>${icon('graduation', 18)} ${esc(S.postgrad?.active ? 'Postgraduate student' : (edu.stage === 'completed' && edu.degrees.length ? 'Your degree' : ({graduated_high:'Ready for university',high:'Secondary school',middle:'Middle school',primary:'Primary school',infancy:'Early years',completed:'Studies finished',university:'At university'})[edu.stage]||edu.stage))}</h2>
+        <h2>${icon('graduation', 18)} ${esc(S.postgrad?.active ? 'Postgraduate student' : (edu.stage === 'completed' && edu.degrees.length ? 'Studies finished' : ({graduated_high:'Ready for university',high:'Secondary school',middle:'Middle school',primary:'Primary school',infancy:'Early years',completed:'Studies finished',university:'At university'})[edu.stage]||edu.stage))}</h2>
       </div>
       <div class="item-row">
         <div class="item-row-main">
