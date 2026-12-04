@@ -17,6 +17,7 @@
    different model and is brought back to the board. A title the board does not hold (Homemaker, Seeking Work) is untouched. */
 
 import { getMergedCareerTracks, marketMonthlyGross } from './careerEducationEngine.js';
+import { convertCurrency } from '../data/economy.js';
 import { registerPersonIncomeHook } from '../core/schema.js';
 import { repairPeopleFacts } from './peopleRecordRepair.js';
 
@@ -173,7 +174,19 @@ export function reconcilePersonIncomes(S) {
     for (const prop of (S.housing && S.housing.properties) || []) {
       const t = prop && prop.landlord && prop.landlord.tenant;
       const person = t && S.people[t.personId];
-      if (t && person && person.career) { t.monthlyIncomeNative = Number(person.career.monthlyIncomeLocal) || 0; }
+      if (!(t && person && person.career)) continue;
+      /* ONE PAY, TWO COPIES OF IT. The person's pay is the number the board sets and the late-rent rule reads; the
+         tenant record's native and player-currency copies are derived from it here and written nowhere else.
+         Before this only the native copy was brought back: findTenant and the rehire path each wrote the
+         player-currency copy once, at the wage and exchange rate of that month, and nothing ever moved it again, so a
+         sitting tenant kept the pay of the year he moved in. Karim Soliman's record read 112,069 a month (the old
+         "1.6 times the rent he was found for" figure) against the board's 406 for the same nurse, 276 times out.
+         Nothing that moves money reads either copy; the card is the only reader. */
+      const native = Number(person.career.monthlyIncomeLocal) || 0;
+      const from = prop.country || person.residenceCountry || S.country;
+      const local = Math.round(convertCurrency(native, from, S.country, S.year));
+      if (Number(t.monthlyIncomeNative) !== native) t.monthlyIncomeNative = native;
+      if (Number(t.monthlyIncomeLocal) !== local) t.monthlyIncomeLocal = local;
     }
   } catch (_) {}
   return n;

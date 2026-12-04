@@ -76,10 +76,14 @@ export function renderMarketCardHtml(S) {
 }
 
 /* The tenant's pay, read from the person: the board's pay for the job, in his own currency, with the player's currency beside it when they differ. */
+/* ONE FIELD. The person's pay is the number; a tenant with no person record falls back to the native copy the income
+   hook keeps from that same number. The player-currency copy is never printed: a stored tenant can still carry one
+   from the year he moved in (Karim Soliman read 112,069 against the board's 406 for the same nurse). */
 export function tenantPayText(S, prop, person, t) {
-  const native = Number(person?.career?.monthlyIncomeLocal);
+  const fromPerson = Number(person?.career?.monthlyIncomeLocal);
+  const native = Number.isFinite(fromPerson) ? fromPerson : Number(t?.monthlyIncomeNative);
   const cid = prop.country || person?.residenceCountry || S.country;
-  if (!(native >= 0) || !person) return formatMoney(t.monthlyIncomeLocal, S.country);
+  if (!Number.isFinite(native)) return formatMoney(t.monthlyIncomeLocal, S.country);
   if (cid === S.country) return formatMoney(native, cid);
   return `${formatMoney(native, cid)} (${formatMoney(Math.round(convertCurrency(native, cid, S.country, S.year)), S.country)})`;
 }
