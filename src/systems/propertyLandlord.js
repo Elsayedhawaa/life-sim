@@ -183,9 +183,11 @@ export function lateChanceFor(reliability) {
 /* The market rent of the home before condition and the cycle: value times the country's yield for the year. */
 export function residentialMarketRentNative(S, prop) {
   const countryId = prop.country || S.country;
-  const valueNative = Number(prop.nativeValue) > 0
-    ? Number(prop.nativeValue)
-    : convertCurrency(Number(prop.valueLocal) || 0, S.country, countryId, S.year);
+  /* Today's value in the home's own money. nativeValue is the price in valueYear's money and no longer moves each year, so the
+     rent is read from the value the owner computed for this year, not from the stored price. */
+  const valueNative = Number(prop.valueLocal) > 0
+    ? convertCurrency(Number(prop.valueLocal), S.country, countryId, S.year)
+    : Number(prop.nativeValue) || 0;
   const monthly = (valueNative * residentialGrossYield(countryId, S.year)) / 12;
   return Math.max(1, Math.round(monthly));
 }

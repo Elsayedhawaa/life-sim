@@ -1629,10 +1629,18 @@ export function repairPersonRecords(S) {
    The pending figure lives in a WeakMap, never on the save, so a save written between the two steps cannot carry it. */
 const pendingPropertyReprice = new WeakMap();
 function propertyValueSum(S) { return ((S.housing && S.housing.properties) || []).reduce((n, p) => n + (Number(p && p.valueLocal) || 0), 0); }
+/* Each home follows its own country's history, so the line names the countries the homes are in, not the household's. */
+function propertyCountriesPhrase(S) {
+  const ids = [...new Set(((S.housing && S.housing.properties) || []).map(p => (p && p.country) || S.country))];
+  const names = ids.map(id => getCountry(id).name);
+  if (names.length === 1) return `${names[0]}'s`;
+  if (names.length === 2) return `${names[0]}'s and ${names[1]}'s`;
+  return 'each home\'s own country\'s';
+}
 function saysPropertyReprice(S, before, after) {
   const moved = Math.abs(after - before) > Math.max(1, Math.abs(before) * 0.01);
   if (!moved || (S.migrations && S.migrations.propertyValueOwnerAnnounced)) return false;
-  recordJournal(S, `Property values now follow ${getCountry(S.country).name}'s house-price history. Your net worth is ${formatMoney(after, S.country)}, ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)}.`, 'money');
+  recordJournal(S, `Property values now follow ${propertyCountriesPhrase(S)} house-price history. Your net worth is ${formatMoney(after, S.country)}, ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)}.`, 'money');
   S.migrations = { ...(S.migrations || {}), propertyValueOwnerAnnounced: true };
   return true;
 }

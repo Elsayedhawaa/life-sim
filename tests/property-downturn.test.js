@@ -1,1 +1,20 @@
-import assert from'node:assert/strict';import{propertyMarketYear}from'../src/systems/propertyMarketRisk.js';import{tickAssetsAnnually}from'../src/systems/economyEngine.js';import{createNewLifeState,ensureExtendedState}from'../src/core/schema.js';const s=createNewLifeState({country:'usa',seed:7});ensureExtendedState(s);let found=false;for(let year=2026;year<2126;year++){s.year=year;const m=propertyMarketYear(s,'usa');assert.deepEqual(m,propertyMarketYear(s,'usa'));if(m.realChange<-.1){s.housing.properties=[{id:'house',country:'usa',nativeValue:100000,valueLocal:100000,nativeMonthlyRent:0}];tickAssetsAnnually(s);assert.ok(s.housing.properties[0].nativeValue<100000);found=true;break;}}assert.ok(found);console.log('Seeded country-year downturn produces actual property loss, stable across reload/rerolls.');
+// A home loses value in a year its own country's house-price index fell (Tokyo, early 1990s), and not from a random draw on top of the index.
+import assert from 'node:assert/strict';
+const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const { tickAssetsAnnually } = await import('../src/systems/economyEngine.js');
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+const { housePriceFactor } = await import('../src/data/economy.js');
+const { setPropertyValueLocal } = await import('../src/systems/propertyValue.js');
+let year = 0;
+for (let y = 1991; y < 2012 && !year; y++) if (housePriceFactor('jpn', y) < housePriceFactor('jpn', y - 1) * 0.98) year = y;
+assert.ok(year, 'a Japanese year with a falling index exists');
+const s = createNewLifeState({ country: 'jpn', seed: 7 }); ensureExtendedState(s);
+s.year = year - 1;
+s.housing.properties = [{ id: 'house', name: 'House', country: 'jpn', nativeValue: 100000000, valueYear: year - 1, valueLocal: 0, nativeMonthlyRent: 0 }];
+setPropertyValueLocal(s, s.housing.properties[0]);
+const was = s.housing.properties[0].valueLocal; s.year = year;
+tickAssetsAnnually(s);
+const now = s.housing.properties[0].valueLocal;
+assert.ok(now < was, 'the value fell in a year the index fell');
+assert.ok(Math.abs(now / was - housePriceFactor('jpn', year) / housePriceFactor('jpn', year - 1)) < 0.001, 'by the index, no more, no less');
+console.log('Index-driven downturn produces actual property loss.');

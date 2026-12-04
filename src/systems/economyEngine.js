@@ -14,7 +14,7 @@ import { listPhrase } from '../core/listPhrase.js';
 import{settleCompanyTrusts}from'./companyTrust.js';
 import{settleNpcCompanyHoldings}from './companyEstate.js';
 import{childFoodEquivalent,residentAdultChildren}from './custodyCosts.js';
-import{propertyMarketYear}from './propertyMarketRisk.js';
+import { setPropertyValueLocal } from './propertyValue.js';
 import{flyingDutyStatus}from './dutyEligibility.js';
 import{settleUSRetirement}from './usRetirement.js';
 import { returnToWorkPartTime } from './parentRetirement.js';
@@ -563,13 +563,25 @@ export function tickAssetsAnnually(S) {
        flat really did LOSE nominal value through the 1990s, and a 1989 UK
        home 4.9x'ed by 2026. Rents (below) stay CPI-indexed. */
     const hInf = housePriceFactor(pCountry, S.year) / Math.max(1e-9, housePriceFactor(pCountry, S.year - 1)) - 1;
-    const market=propertyMarketYear(S,pCountry);
-    const realGain=market.realChange;
-    prop.lastMarketChange={year:S.year,realChange:realGain,label:market.label};
-    prop.nativeValue = Math.round(prop.nativeValue * (1 + Math.max(-.30, hInf + realGain)));
+    /* The card's "market" line states what the value really did: the index against inflation. The old hash-drawn cycle (-14%..+7%)
+       moved the price in the tick and in nothing else, so it is no longer drawn here. */
+    const realGain = (1 + hInf) / (1 + inf) - 1;
+    const label = realGain <= -0.08 ? 'falling housing market' : realGain < -0.01 ? 'soft housing market' : realGain < 0.03 ? 'steady housing market' : realGain < 0.10 ? 'rising housing market' : 'booming housing market';
+    prop.lastMarketChange={year:S.year,realChange:Math.round(realGain*1000)/1000,label};
+    const oldValue = Math.round(Number(prop.valueLocal) || 0);
+    const fxBefore = convertCurrency(1, pCountry, S.country, S.year - 1), fxNow = convertCurrency(1, pCountry, S.country, S.year);
+    const fxMove = pCountry === S.country || !fxBefore ? 0 : fxNow / fxBefore - 1;
     if(prop.ruralCabin){const ratio=eraLocalCost(10000,pCountry,S.year)/eraLocalCost(10000,pCountry,S.year-1);prop.annualTaxNative=Math.round((prop.annualTaxNative||0)*ratio);prop.annualInsuranceNative=Math.round((prop.annualInsuranceNative||0)*ratio);}
     prop.nativeMonthlyRent = Math.round(prop.nativeMonthlyRent * (1 + Math.max(0, inf)));
-    prop.valueLocal = Math.round(convertCurrency(prop.nativeValue, pCountry, S.country, S.year));
+    setPropertyValueLocal(S, prop);
+    /* Every move of a home's value is said, in the shape the rent lines use: old figure, new figure, percentage, reason. */
+    const newValue = Math.round(Number(prop.valueLocal) || 0);
+    if (oldValue > 0 && newValue !== oldValue) {
+      const pct = x => `${x >= 0 ? '+' : '-'}${Math.abs(x * 100).toFixed(1)}%`;
+      const reasons = [`${getCountry(pCountry).name} house prices ${hInf >= 0 ? 'rose' : 'fell'} ${Math.abs(hInf * 100).toFixed(1)}% in ${S.year}`];
+      if (Math.abs(fxMove) >= 0.0005) reasons.push(`the exchange rate moved ${pct(fxMove)}`);
+      recordJournal(S, `${prop.name} is now worth ${formatMoney(newValue, S.country)}, ${newValue > oldValue ? 'up' : 'down'} from ${formatMoney(oldValue, S.country)} (${pct(newValue / oldValue - 1)}): ${reasons.join(', ')}.`, 'money');
+    }
   }
 
   /* Residential rent is indexed once in January by household settlement. */
@@ -1617,7 +1629,7 @@ export function settleHouseholdMonth(S) {
   } else if(S.housing.mode==='parents'&&S.player.age>=24)S.housing.familyBoardMonthly=0;
 
   for(const p of S.housing.properties||[])if(p.ruralCabin){
-    const costs=(Number(p.annualTaxNative)||0)+(Number(p.annualInsuranceNative)||0)+(Number(p.nativeValue)||0)*(p.maintenanceRate||.03);
+    const costs=(Number(p.annualTaxNative)||0)+(Number(p.annualInsuranceNative)||0)+(Number(p.valueLocal)>0?convertCurrency(Number(p.valueLocal),S.country,p.country||S.country,S.year):(Number(p.nativeValue)||0))*(p.maintenanceRate||.03);
     const monthly=Math.round(convertCurrency(costs/12,p.country,S.country,S.year));netDelta-=monthly;summary.housing+=monthly;
   }
 
