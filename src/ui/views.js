@@ -1949,6 +1949,11 @@ export function renderPeopleTabHtml(S, uiState = {}) {
     .filter(p => p && !p.alive && !seen.has(p.id));
   for (const p of widowedDeparted) seen.add(p.id);
   const departedAll = [...widowedDeparted, ...departedPeople];
+  /* The heading counts the person cards this tab draws, so the number a player reads is the
+     number of people below it. It read "People in Your Life (N)" until bcf5a159 replaced the
+     heading with "Catch up with them" and the count went with it; w452 pins the count to the
+     cards actually drawn, so the cards are built once, here, and the heading reads their length. */
+  const personCards = livingPeople.map(p => renderNpcCardHtml(S, p)).filter(Boolean);
 
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'circle'), `${getCountry(S.country).name} · People`)}
@@ -1961,7 +1966,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
          insurance cards do. No row's content, order, buttons or numbers changed, only what surrounds them. */ ''}
     <section class="people-life">
       <div class="section-head">
-        <h3>${icon('people', 18)} Catch up with them</h3>
+        <h3>${icon('people', 18)} People in Your Life (${personCards.length})</h3>
       </div>
       ${/* v2.15 W3, the social-energy budget, stated on the screen. */ renderSocialEnergyHtml(S)}
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
@@ -1969,7 +1974,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
       ${renderTenantsCardHtml(S)}
       ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
       <div class="npc-grid">
-        ${livingPeople.map(p => renderNpcCardHtml(S, p)).join('')}
+        ${personCards.join('')}
       </div>
     </section>
     ${renderMemorialGardenHtml(S, departedAll)}
