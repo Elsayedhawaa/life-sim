@@ -6722,13 +6722,18 @@ export function renderWorldTabHtml(S, uiState = {}) {
   if (sub === 'global') return passBanner + nav + renderGlobalMigrationSubtabHtml(S,uiState);
 
   const rulesHere = SKILLED_MIGRATION_RULES[S.country];
+  /* ONE BOOKLET IS NOT "1 BOOKLET(s)". The pill counted passports the record
+     holds and valid in this year, then printed the count with a bracketed
+     plural for every number, so a player with one passport read "1 Valid
+     Booklet(s)". The word now follows the count. */
+  const validBooklets = S.legal.passports.filter(p => p.expiresYear > S.year && S.legal.citizenships.includes(p.country)).length;
   return `
     ${passBanner}
     ${nav}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('passport', 18)} ICAO Doc 9303 Biometric Passports &amp; Border Stamps</h2>
-        ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${S.legal.passports.filter(p=>p.expiresYear>S.year&&S.legal.citizenships.includes(p.country)).length} Valid Booklet(s)</span>`}
+        ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} Valid Booklet${validBooklets === 1 ? '' : 's'}</span>`}
       </div>
       <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(getCountry(S.country).name)}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>getCountry(c).name).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${S.legal.residency.expiresMonth||12}/${S.legal.residency.expiresYear}`:''}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
       ${renderPassportDocumentHtml(S)}
