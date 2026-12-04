@@ -23,11 +23,13 @@ for (const c of (only ? [only] : COUNTRY_IDS)) {
   for (const r of be.listAllBusinessVentures(mk(c))) {
     const S = mk(c);
     const h = renderLaunchScreen(S, be.findVentureRow(S, r.id), {});
-    const hm = (h.match(/A month<\/span><strong>([^<]*)/) || [])[1];
-    if (hm === undefined) { companies++; continue; }
+    /* test updated for the hero now saying what it costs to open (v672b), not a fault fixed: the month figure prints once in the table's bottom line, so it is read there and "to open" is read from the hero */
+    const hm0 = (h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/A month ([+\u2212-][\d,]+)/) || [])[1];
+    const hm = hm0 === undefined ? '\u2014' : hm0; /* a card that prices no month (a degree-locked trade) prints none */
+    if (/Sells nothing until it is fitted out/.test(h)) { companies++; continue; }
     const btn = (h.match(/<button class="bd-mini" data-action="launch-business"[^>]*data-mode="full_time" data-runby="self"[^>]*>/) || [''])[0];
     const at = n => (btn.match(new RegExp(' data-' + n + '="([^"]*)"')) || [])[1];
-    const toOpen = num((h.match(/>([\d,]+) [A-Z]{3} to open/) || [])[1]);
+    const toOpen = num((h.match(/To open<\/span><strong>([^<]*)/) || [])[1]);
     const cash0 = S.money.cash;
     const res = launchSmallBusiness(S, r.id, '', { mode: 'full_time', runBy: 'self', district: at('district') || null,
       ...(at('unit') ? { unitId: at('unit'), unitLabel: at('unit-label'), unitRent: Number(at('unit-rent')), rentUpfrontLocal: Number(at('unit-rent')), unitCondition: Number(at('unit-cond')), stockMonthUnits: Number(at('stock-month')) } : {}) });

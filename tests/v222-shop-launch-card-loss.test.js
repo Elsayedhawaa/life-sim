@@ -19,7 +19,10 @@ for (const [cc, id] of [['egy', 'salon'], ['egy', 'retail_shop']]) {
   const { html, text } = card(cc, id);
   /* the month section's bottom line is the "A month" row (v223: every shop card prints the settle's layout, the old "Profit" row belonged to the estimate fallback) */
   const aMonth = [...text.matchAll(/A month\s+([−-][\d,]+) /g)];
-  const head = aMonth[0], profit = aMonth.length > 1 ? aMonth[aMonth.length - 1] : null;
+  /* test updated for the hero now saying what it costs to open (v672b), not a fault fixed: the month figure prints once in the table's bottom line, so it is read there and "to open" is read from the hero */
+  const profit = aMonth[aMonth.length - 1] || null, head = profit;
+  assert.equal(aMonth.length, 1, `${cc} ${id}: the month prints once in the table`);
+  /* the hero's tone and word follow the picked district and are pinned in v672-hero-says-cost-to-open-not-the-month */
   assert.ok(head && profit, `${cc} ${id}: a loss month prints a signed headline and a signed bottom-line row: ${text.slice(0, 200)}`);
   assert.equal(num(head[1]), num(profit[1]), `${cc} ${id}: the headline is the Profit row`);
   const ways = [...html.matchAll(/<div class="bd-way">[\s\S]*?<\/div>/g)].map(m => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());

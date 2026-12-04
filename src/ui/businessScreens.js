@@ -2087,11 +2087,17 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${licenceNote}
     ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
     : (() => {
-      /* the figure at the top is the figure for the place he has picked, not a districtless projection */
-      const shown = pm ? Math.round(pm.net) : (headMonth ? headMonth.net : null);
+      /* v672b: the month's figure prints once on this screen, in the table's bottom line and in the way rows that compare it. The
+         hero says what opening costs, which nothing else on the screen totals. Its tone stays the quick signal of whether the month
+         makes or loses money, so a short word says which beside the cost, never the figure again. */
+      /* No district picked: there is no month for the hero to speak for (the district cards below each carry their own), so it
+         stays neutral, no tone and no money word. Once one is picked, the tone and the word follow that district's month. */
+      const where = districtQuote.ok && districtQuote.district ? districtQuote.district : '';
+      const shown = where ? (pm ? Math.round(pm.net) : (headMonth ? headMonth.net : null)) : null;
+      const verdict = shown === null ? '' : (shown < 0 ? 'Loses money' : 'Makes money');
       return `<div class="bd-hero ${shown === null ? '' : (shown < 0 ? 'is-bad' : 'is-good')}">
-      <div><span>A month</span><strong>${shown === null ? '—' : signed(S, shown, country)}</strong></div>
-      <em>${esc(shown === null ? '' : `${money(S, openTotal, country)} to open${districtQuote.ok && districtQuote.district ? ` · ${esc(districtQuote.district)}` : ''}`)}</em>
+      <div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div>
+      <em>${esc([verdict, where].filter(Boolean).join(' · '))}</em>
     </div>`;
     })()}
     ${stockNote}

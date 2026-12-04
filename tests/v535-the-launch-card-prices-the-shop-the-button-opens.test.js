@@ -12,7 +12,8 @@ const { launchSmallBusiness } = await import('../src/systems/careerEducationEngi
 const mk = () => { const S = createNewLifeState({ seed: 7, country: 'egy', birthYear: 1990, familyTier: 'wealthy', gender: 'm' }); ensureExtendedState(S); S.year = 2025; S.month = 3; S.player.age = 35; S.money.cash = 90000000; return S; };
 const num = t => Number(String(t).replace(/[^\d−-]/g, '').replace('−', '-'));
 const text = h => h.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
-const heroOf = h => num((h.match(/A month<\/span><strong>([^<]*)/) || [])[1]);
+/* test updated for the hero now saying what it costs to open (v672b), not a fault fixed: the month figure prints once in the table's bottom line, so it is read there and "to open" is read from the hero */
+const heroOf = h => num((h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/A month ([+\u2212-][\d,]+)/) || [])[1]);
 const press = (S, h) => {
   const btn = (h.match(/<button class="bd-mini" data-action="launch-business"[^>]*data-mode="full_time" data-runby="self"[^>]*>/) || [''])[0];
   const at = n => (btn.match(new RegExp(' data-' + n + '="([^"]*)"')) || [])[1];
@@ -27,7 +28,7 @@ const press = (S, h) => {
 for (const d of [null, 'Heliopolis', 'Nasr City']) {
   const S = mk(), bp = findVentureRow(S, 'cafe');
   const h = renderLaunchScreen(S, bp, d ? { bizLaunchDistrict_cafe: d } : {});
-  const toOpen = num((h.match(/>([\d,]+) EGP to open/) || [])[1]);
+  const toOpen = num((h.match(/To open<\/span><strong>([^<]*)/) || [])[1]);
   const o = press(S, h);
   assert.equal(heroOf(h), o.net, `${d || 'no district'}: the headline is the month the opened shop settles`);
   assert.equal(toOpen, o.paid, `${d || 'no district'}: "to open" is what the press charged`);
