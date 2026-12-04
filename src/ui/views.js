@@ -230,7 +230,8 @@ import {
   remittanceChannelsFor,
   vacationFor,
   shopItemPriceLocal,
-  renovationCost
+  renovationCost,
+  householdStaffQuote
 } from '../systems/completeLifeSystems.js';
 import { icon } from './icons.js';
 /* v2.15 W4 — the world & markets panel on the Finance tab. */
@@ -4434,13 +4435,19 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
     ${S.player.age >= 18 ? `
       <div class="card">
         <div class="section-head">
-          <h3>Household Staff (${S.housing.staff.length} Active) & Rental Leases</h3>
+          <h3>Household Staff (${S.housing.staff.length} Active${S.housing.staff.length ? ` · ${esc(formatMoney(S.housing.staff.reduce((t, x) => t + (Number(x.monthlyCostLocal) || 0), 0), S.country))}/mo` : ''}) & Rental Leases</h3>
           ${(S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year) ? '' : '<span class="muted">A chauffeur drives you without a licence.</span>'}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
           ${staffRoles.map(([rk, rv]) => {
-            const hired = S.housing.staff.some(s => s.roleKey === rk);
-            return `<button class="btn btn-sm ${hired ? 'btn-navy' : ''}" data-action="toggle-staff" data-role="${rk}">${hired ? '✓ ' : '+ '}${esc(rv.label || rk)}</button>`;
+            /* v223 C - the catalogue keys the driver "chauffeur" but a hire is stored under "driver", so the old test never ticked that row
+               and the header count and the rows read two lists. One key, one price: the hired row prints what it is paid, an open one the quote. */
+            const hk = rk === 'chauffeur' ? 'driver' : rk;
+            const onRow = S.housing.staff.find(s => s.roleKey === hk);
+            const hired = !!onRow;
+            const q = householdStaffQuote(S, hk);
+            const price = hired ? Number(onRow.monthlyCostLocal) || 0 : (q.ok ? q.monthlyLocal : 0);
+            return `<button class="btn btn-sm ${hired ? 'btn-navy' : ''}" data-action="toggle-staff" data-role="${rk}">${hired ? '✓ ' : '+ '}${esc(rv.label || rk)}${price > 0 ? ` · ${esc(formatMoney(price, S.country))}/mo` : ''}</button>`;
           }).join('')}
         </div>
         <div style="border-top:1px solid var(--line-soft);padding-top:8px">
