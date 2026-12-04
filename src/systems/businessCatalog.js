@@ -1,4 +1,4 @@
-import { supplierPriceMult, businessQualityMult } from './businessSuppliers.js';
+import { supplierPriceMult, businessQualityMult, supplierOptions, chosenSupplier, inputForItem } from './businessSuppliers.js';
 /* v473 step 2: settlement from the product catalogue (cafe and software_studio only).
    The monthly revenue of those two ventures is the sum of items sold x price.
    Nothing else about the month changes: the old chain (volatility wave, repeat rate, staff quality, morale,
@@ -453,6 +453,31 @@ export function setItemPrice(S, biz, itemId, priceLocal) {
   return { ok: true, msg: clamped ? `${item.label} price limited to ${formatMoney(charged, S.country)} (half to double the usual price).` : `${item.label} now ${formatMoney(charged, S.country)}. Customers react from next month.` };
 }
 
+
+/* THE SUPPLIERS LINE, ON THE PRODUCTS TAB, ABOVE THE LIST. It shows for any business that buys an input, whether or not it
+   has ever picked one: the usual house is marked as bought from until the player chooses otherwise. One row per supplier,
+   three plain facts: what it does to the cost, what it does to the cup, how often a delivery is missed. */
+function supplierLineHtml(biz) {
+  const inputs = [...new Set((catalogItemIds(biz?.typeId) || []).map(inputForItem).filter(Boolean))];
+  if (!inputs.length) return '';
+  return inputs.map(inputId => {
+    const now = chosenSupplier(biz, inputId);
+    if (!now) return '';
+    const rows = supplierOptions(inputId).map(sup => {
+      const cur = now.id === sup.id;
+      const price = sup.priceMult < 1 ? `${Math.round((1 - sup.priceMult) * 100)}% cheaper` : sup.priceMult > 1 ? `${Math.round((sup.priceMult - 1) * 100)}% dearer` : 'the usual price';
+      const misses = Math.max(1, Math.round(100 / Math.max(1, 100 - (Number(sup.reliabilityPct) || 100))));
+      const late = misses >= 50 ? 'almost never late' : `misses about 1 delivery in ${misses}`;
+      return `<div class="prod-supplier" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;">
+        <span><strong>${esc(sup.name)}</strong> · ${esc(price)} · quality ${Math.round(sup.quality)} of 100 · ${esc(late)}</span>
+        <span>${cur ? '<span class="muted">Buys here now</span>' : `<button class="btn btn-sm" data-action="biz-input-supplier" data-biz="${esc(biz.id)}" data-input="${esc(inputId)}" data-supplier="${esc(sup.id)}">Choose</button>`}</span>
+      </div>`;
+    }).join('');
+    const label = inputId === 'beans' ? 'Beans' : inputId;
+    return `<div class="prod-suppliers" style="margin:4px 0 8px;"><div><strong>Suppliers</strong>, <span class="muted">${esc(label)} from ${esc(now.name)}</span></div>${rows}</div>`;
+  }).join('');
+}
+
 export function catalogCardHtml(S, biz, opts = {}) {
   const c = getVentureCatalog(biz?.typeId) || (opts.display ? displayCatalogFor(biz?.typeId) : null);
   if (!c) return '';
@@ -549,7 +574,7 @@ export function catalogCardHtml(S, biz, opts = {}) {
   const emptyFigure = !readOnly && emptyShelf.empty
     ? `<div class="biz-alert"><strong>0 units</strong> · about ${money(emptyShelf.worth)} of takings lost this month while the shelf is empty</div>`
     : '';
-  return `<section class="prod-card"><h4>Products &amp; services</h4>${emptyFigure}${chainLines}${decisionLines}${monthLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;}
+  return `<section class="prod-card">${supplierLineHtml(biz)}<h4>Products &amp; services</h4>${emptyFigure}${chainLines}${decisionLines}${monthLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;}
 
 /* ---------------------------------------------------------------- *
    One price system. Cafe and software studio used to carry the older three-item price list (biz.prices, Coffee / Tea /
