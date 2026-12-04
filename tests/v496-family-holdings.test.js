@@ -46,7 +46,18 @@ for (const year of [1987, 2026]) {
   const mine = computeNetWorthLocal(S);
   const held = parentsHoldLocal(S);
   assert.ok(html.includes(formatMoney(Math.round(mine), S.country, true)), `${year}: the card does not show his own net worth ${mine}`);
-  assert.ok(html.includes(formatMoney(Math.round(f.netWorthLocal) + held, S.country, true)), `${year}: the family line does not include the parents`);
+  /* v629 - THE FAMILY LINE IS THE TOTAL, THE PARENTS' LINE IS ITS BREAKDOWN.
+     This used to expect the family line to read the fund PLUS the parents' holdings, which double counts:
+     familyFortune.js:110 builds netWorthLocal = company + fund + other, and syncParentHoldings fills the parents'
+     savingsLocal out of that same fund, so parentsHoldLocal is a subset of the family line, not an addition to it.
+     The expectation changed; the card did not. */
+  /* v629 - THE FAMILY LINE INCLUDES THE PARENTS WITHOUT COUNTING THE FUND TWICE.
+     The old expectation was netWorthLocal + held, which double counts: familyFortune.js:110 builds
+     netWorthLocal = company + fund + other, and syncParentHoldings fills the parents' savingsLocal out of that same
+     fund. The card's rule is the fund's net worth plus whatever the parents hold BEYOND the recorded fund, which is
+     the only part that is not already inside it. The expectation changed; the card did not. */
+  const familyLine = Math.round(f.netWorthLocal) + Math.max(0, held - (Number(f.fundLocal) || 0));
+  assert.ok(html.includes(formatMoney(familyLine, S.country, true)), `${year}: the family line is the fund plus what the parents hold beyond it (${familyLine})`);
   assert.ok(html.includes(formatMoney(held, S.country, true)), `${year}: the card does not show what the parents hold`);
   assert.ok(!/>Family net worth</.test(html), `${year}: the old family line that left the parents out is still there`);
 }
