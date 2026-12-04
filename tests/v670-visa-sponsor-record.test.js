@@ -37,14 +37,18 @@ assert.equal(S.legal.visaSponsor.visaId, 'uk_visitor');
 assert.ok(S.legal.visaSponsor.statement.includes('cover your costs'));
 assert.equal(S.legal.touristVisas[0].sponsor.name, 'Tarek Ragab', 'the foil carries the letter that was read');
 
-/* a sponsor whose letter is too weak: refused, both numbers named, fee forfeited */
+/* a sponsor whose letter is too weak for a trip the applicant cannot pay for: refused, both figures named, fee forfeited.
+   v626: the letter is now money for this trip, set against what the trip costs beyond the applicant's own funds, so the
+   weak-letter case has to be an applicant who is short - before, the desk compared the sponsor's monthly wage with the whole
+   trip and refused a man who already held the money. */
 S = base();
+S.money.cash = Math.round(consularTripFunds(S, uk).total / 2); S.money.savings = 0;
 S.people.sp2 = { id: 'sp2', firstName: 'Samir', familyName: 'Ragab', fullName: 'Samir Ragab', age: 50, alive: true, relationship: 'cousin', career: { monthlyIncomeLocal: 100 } };
 const cashBefore = S.money.cash;
 const r2 = applyConsularTouristVisa(S, 'uk_visitor');
 assert.equal(r2.ok, false);
 assert.ok(/Samir Ragab/.test(r2.msg), 'the refusal names whose letter it read');
-assert.ok(/a month/.test(r2.msg) && /wants/.test(r2.msg), 'the refusal names both numbers');
+assert.ok(/letter covers/.test(r2.msg) && /is missing/.test(r2.msg), 'the refusal names what the letter is worth and what is still missing');
 assert.ok(S.money.cash < cashBefore, 'the fee is forfeited');
 assert.equal(S.legal.touristVisas.length, 0);
 assert.equal(S.legal.visaSponsor.name, 'Samir Ragab', 'the letter he submitted stays visible after a refusal');

@@ -80,8 +80,11 @@ export const EMPLOYER_FOUNDED = [
   ['Thndr', 2020], // real (reviewer list)
   ['B.TECH', 2009], // reviewer list
   ['Etisalat Misr', 2007], // reviewer list
-  ['Vodafone Egypt', 1998], // reviewer list
-  ['Orange Egypt', 1998], // reviewer list
+  ['Vodafone Egypt', 1998], // real: launched Nov 1998 as Click GSM and rebranded Vodafone Egypt in 2002 (web.vodafone.com.eg/en/about-this-report), so it shows as Click GSM before 2002 (employerDisplayName)
+  ['Orange Egypt', 1998], // real: the company launched 4 Mar 1998 as Mobinil and took the Orange name on 8 Mar 2016 (english.ahram.org.eg/News/190478.aspx; en.wikipedia.org/wiki/Orange_Egypt), so it shows as Mobinil before 2016 (employerDisplayName)
+  ['Four Seasons Cairo at Nile Plaza', 2004], // real: opened Dec 2004 (press.fourseasons.com/caironp/hotel-facts)
+  ['Mövenpick Resort El Sokhna', 2008], // real: opened 1 Jun 2008 (journaldespalaces.com press release)
+  ['Hilton Cairo Heliopolis', 2018], // safe later year: Sheraton Heliopolis from the 1980s, Hilton from 2018 (everybodywiki.com/Hilton_Cairo_Heliopolis, a weak source, hence offered no earlier than 2018); the names in between are not sourced
   ['Raya Holding', 1999], // reviewer list
   ['Cisco Egypt', 2000], // safe later year
   ['Dell Egypt', 2000], // safe later year
@@ -97,7 +100,7 @@ export const EMPLOYER_FOUNDED = [
   ['Emaar Misr', 2005], // safe later year
   ['Dentons Egypt', 2013], // reviewer list
   ['Carrefour Egypt', 2002], // reviewer list
-  ['HSBC Egypt', 2007], // real: renamed 2007
+  ['HSBC Egypt', 1982], // real: the bank is the 1982 Hong Kong Egyptian Bank, the Egyptian British Bank from Jan 1994 and HSBC Bank Egypt from April 2001 (about.hsbc.com.eg); it was offered from 2007 as if it were new, and is now offered from 1982 under the name it had (employerDisplayName)
   ['Emirates NBD Egypt', 2013], // safe later year
   ['Mashreq Egypt', 2005], // safe later year
   ['Ahli United Bank Egypt', 2007], // safe later year
@@ -116,7 +119,7 @@ export const EMPLOYER_FOUNDED = [
   ['GUC (German University in Cairo)', 2003], // real
   ['BUE (British University in Egypt)', 2005], // real
   ['57357 Cancer Center', 2007], // real
-  ['The Ritz-Carlton Cairo', 2000], // safe later year
+  ['The Ritz-Carlton Cairo', 2015], // real: the Nile Ritz-Carlton opened Oct 2015 on the 1959 Nile Hilton site (prnewswire.com, 22 Oct 2015, and misrhotels.com.eg/hotels/nile-ritz); no Ritz-Carlton in Cairo before
   ['Baker McKenzie Cairo', 2000], // safe later year
   ['Accenture Egypt', 2001], // real: Accenture named 2001
   ['Strategy& (PwC)', 2014], // real
@@ -342,5 +345,16 @@ export function employerDisplayName(name, year) {
   if (name === 'New Cairo British International' && year < 1998) return 'Heliopolis British International School';
   /* Intesa Sanpaolo took part in Bank of Alexandria from 2007 (alexbank.com/en/retail/our-group/who-we-are). */
   if (name === 'Bank of Alexandria (Intesa)' && year < 2007) return 'Bank of Alexandria';
+  /* Mobinil became Orange on 8 Mar 2016 (english.ahram.org.eg/News/190478.aspx). */
+  if (name === 'Orange Egypt' && year < 2016) return 'Mobinil';
+  /* Click GSM was rebranded Vodafone Egypt in 2002 (web.vodafone.com.eg/en/about-this-report). */
+  if (name === 'Vodafone Egypt' && year < 2002) return 'Click GSM';
+  /* HSBC Bank Egypt: Hong Kong Egyptian Bank 1982-1993, Egyptian British Bank from Jan 1994, HSBC from April 2001 (about.hsbc.com.eg). */
+  if (name === 'HSBC Egypt' && year < 1994) return 'Hong Kong Egyptian Bank';
+  if (name === 'HSBC Egypt' && year < 2001) return 'Egyptian British Bank';
+  /* Bank of Alexandria took the ALEXBANK identity in 2010 (alexbank.com/en/retail/our-group/who-we-are). */
+  if (name === 'AlexBank' && year < 2010) return 'Bank of Alexandria';
+  /* The Mena House was run by Oberoi from 1971 until the contract ended on 31 Dec 2012 (cosmopolis.ch/mena-house-hotel). */
+  if (name === 'Marriott Mena House Cairo' && year < 2013) return 'Mena House Oberoi';
   return name === 'Meta' && year < 2021 ? 'Facebook (Meta)' : name;
 }

@@ -1306,6 +1306,17 @@ export function sponsorLetterAsk(spec) {
 function sponsorIncomeLocal(p) {
   return Math.max(0, Number(p?.career?.monthlyIncomeLocal || p?.monthlyIncomeLocal || 0));
 }
+/* v626 - WHAT A LETTER IS WORTH FOR THIS TRIP. The desk used to set the sponsor's MONTHLY income against the trip's whole
+   cost, two quantities of different kinds: a man holding a hundred million was refused because his father earned 1,337 a
+   month against a 43,242 trip, and in Egypt and India - the two countries these routes exist for - no relative in the game
+   earns a month's wage that large, so the gate was shut to exactly the players it was written for. A letter is money for
+   this trip: what the sponsor has saved plus what he earns while the trip runs. */
+export function sponsorCoverLocal(candidate, trip) {
+  const months = Math.max(1, Math.ceil((Number(trip?.days) || 30) / 30));
+  const income = Math.max(0, Number(candidate?.incomeLocal ?? sponsorIncomeLocal(candidate) ?? 0));
+  const saved = Math.max(0, Number(candidate?.savingsLocal ?? candidate?.career?.savingsLocal ?? 0));
+  return Math.round(income * months + saved);
+}
 function sponsorRelation(p) {
   return String(p?.relationship || p?.role || p?.kinship || 'relative');
 }
@@ -1326,6 +1337,7 @@ export function sponsorCandidates(S, spec) {
       name: (p.fullName || `${p.firstName || ''} ${p.familyName || ''}`.trim()) || 'Unnamed',
       relationship: sponsorRelation(p),
       incomeLocal: income,
+      savingsLocal: Math.max(0, Number(p?.career?.savingsLocal || 0)),
       livesInDestination: dest ? p.residenceCountry === dest : false
     });
   }
@@ -1381,7 +1393,10 @@ export function applyConsularTouristVisa(S, visaId) {
 
   /* The sponsor's letter is part of the record: who signed it, what they earn, and what they promised. A refusal names the
      letter and the two numbers rather than saying the sponsor was weak. */
-  let sponsorRecord = null;
+  /* v626 - ONE FUNDS TEST, TWO SOURCES. The trip's cost is met by the applicant's own money and by what a sponsor's letter
+     is worth for this trip; the letter is not a separate wall in front of a man who already has the money. Home ties are
+     the other test, and a refusal names which of the two failed and by how much. */
+  let sponsorRecord = null, sponsorCover = 0;
   if (SPONSOR_ROUTES.has(spec.id)) {
     const cands = sponsorCandidates(S, spec);
     if (!cands.length) {
@@ -1390,25 +1405,22 @@ export function applyConsularTouristVisa(S, visaId) {
       return { ok: false, msg: `Visa Refused (${era.ruleCode}): no sponsor letter. Nobody on your record is an adult with an income who could sign one.` };
     }
     const sp = cands[0];
+    sponsorCover = sponsorCoverLocal(sp, trip);
     sponsorRecord = {
       name: sp.name, relationship: sp.relationship, incomeLocal: sp.incomeLocal,
+      savingsLocal: sp.savingsLocal, coversLocal: sponsorCover,
       year: S.year, visaId: spec.id,
       statement: 'will put you up and cover your costs during the stay'
     };
     S.legal.visaSponsor = sponsorRecord;
-    if (sp.incomeLocal < reqBankLocal) {
-      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
-      const why = `the letter says ${formatMoney(sp.incomeLocal, S.country)} a month, the desk wants ${formatMoney(reqBankLocal, S.country)} for the trip`;
-      recordJournal(S, `Consular refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
-      return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${sp.name} (${sp.relationship}) signed the letter, but ${why}.` };
-    }
   }
 
-  if (liquidTotal < reqBankLocal || (!hasHomeTies && S.player.age >= 22)) {
+  const fundsSeen = liquidTotal + sponsorCover;
+  if (fundsSeen < reqBankLocal || (!hasHomeTies && S.player.age >= 22)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
-    const why = liquidTotal < reqBankLocal
-      ? `no return ticket and stay money: the desk wants ${formatMoney(reqBankLocal, S.country)} for a return fare and ${trip.days} days at the destination's daily rate`
-      : `lack of documented employment, university enrollment, or property ties`;
+    const why = fundsSeen < reqBankLocal
+      ? `the trip needs ${formatMoney(reqBankLocal, S.country)} the desk can see - a return fare and ${trip.days} days at the destination's daily rate. You hold ${formatMoney(liquidTotal, S.country)}${sponsorCover ? ` and ${sponsorRecord.name}'s letter covers ${formatMoney(sponsorCover, S.country)}` : ''}, so ${formatMoney(Math.max(0, reqBankLocal - fundsSeen), S.country)} is missing`
+      : `nothing in ${getCountry(S.country).name} to come back to. The desk looks for a job, a university place, property, a business or a spouse there`;
     recordJournal(
       S,
       `Consular refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`,

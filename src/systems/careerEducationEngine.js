@@ -1584,7 +1584,7 @@ export function employerCanHold(name, trackId) {
     if (/bank|ministry|authority|stock exchange|sovereign fund/i.test(n)) return false;
     return true;
   }
-  if (/central bank|bank of |stock exchange|investment authority|sovereign fund/i.test(n)) {
+  if (/central bank|bank of (?!alexandria)|stock exchange|investment authority|sovereign fund/i.test(n)) {
     return (GOV_FIELD_TRACKS.finance || []).includes(t);
   }
   if (/ministry|authority|government|municipal|council|directorate/i.test(n)) {

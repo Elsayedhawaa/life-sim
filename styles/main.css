@@ -2736,6 +2736,12 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .lp-line { display: flex; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line-soft); font-family: var(--font-editorial); font-size: 0.94rem; line-height: 1.55; }
 .lp-line:first-of-type { border-top: none; }
 .lp-line-date { flex-shrink: 0; font-size: 0.72rem; padding-top: 2px; min-width: 64px; }
+/* THE ESTATE COLUMN: a label and its amount are one row. The label takes the width and may wrap onto a second line; the amount
+   never wraps, stays on the label's first line and sits at the right edge, so at phone width "the rest of what you own (cars,
+   the home, ...)" wraps while "3,011,876 EGP" stays beside it instead of breaking into "3,011,876" over "EGP". Scoped to the
+   estate block: the journal lines above it use .lp-line with a date column and are unchanged. */
+.lp-estate .lp-line > span:first-child { flex: 1 1 auto; min-width: 0; }
+.lp-estate .lp-line > .mono { flex: 0 0 auto; margin-left: auto; text-align: right; white-space: nowrap; align-self: flex-start; }
 .lp-colophon { max-width: 62ch; margin: 0 auto 14px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 10px 14px; background: var(--bg-subtle); }
 .lp-colophon-row { font-size: 0.9rem; }
 .lp-fineprint { font-size: 0.74rem; color: var(--ink-secondary); margin: 8px 0 0; line-height: 1.5; }

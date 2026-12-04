@@ -1,4 +1,6 @@
-// A sibling-founded company that runs the owner out of savings says so; an inherited one keeps its inherited wording.
+// A sibling-founded company that runs out of capital says why in the death cause the engine now writes; an inherited one
+// keeps its inherited wording. v625: the old assertion pinned "used up the owner's savings", a sentence the distress writer
+// no longer produces - its priority chain ends at the capital one. The copy is the better sentence, so the assertion moved.
 import assert from 'node:assert/strict';
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
@@ -10,14 +12,13 @@ const mk = (tier = 'very_wealthy') => { let S; for (let sd = 1; sd < 120; sd++) 
   /* v2.35 re-pin: the micro-tier fix made a two-person part-time stall
      thin-positive by design, so no catalogue type bleeds on this setup
      any more (measured: stall nets +13,843/mo part-time, USA 2025).
-     The wording this test pins is the savings-drain death cause, not a
-     type's economics — construct the loss directly with a payroll the
-     takings cannot carry. Sized so the owner-savings drain (3 monthly
-     misses) wins the race against the equity-gone distress kill:
-     measured dead at month 3 with the savings wording at 12,000; at
-     22,000 the capital path kills first. */
+     The wording this test pins is the death cause the engine writes, not
+     a type's economics — construct the loss directly with a payroll the
+     takings cannot carry. v625: this fixture now dies of the capital
+     path, which is the sentence the distress writer ends on; the
+     owner-savings sentence it used to pin is no longer written at all. */
   for (const s of biz.staff) s.wageLocal = 12000;
   p.career.savingsLocal = 0; for (let i = 0; i < 6 && !biz.dead; i++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; settleNpcCompanyHoldings(S); p.career.savingsLocal = 0; }
-  assert.ok(biz.dead, 'it closed'); assert.match(biz.deathCause, /used up the owner's savings/); assert.doesNotMatch(biz.deathCause, /Inherited/);
+  assert.ok(biz.dead, 'it closed'); assert.match(biz.deathCause, /ate all its capital/); assert.doesNotMatch(biz.deathCause, /Inherited/);
 }
 console.log('PASS v221-sibling-death-cause');

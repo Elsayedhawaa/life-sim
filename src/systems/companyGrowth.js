@@ -1,6 +1,7 @@
 import{applyActivity,activityEffect,activityValue}from'./companyActivities.js';
 import{formatMoney}from'../data/countries.js';
 import{walletMove,recordJournal}from'../core/schema.js';
+import{businessOverheads}from'./businessOverheads.js';
 /* Original game operations. No real-world vendor, licensing or investment claims. */
 export const GROWTH_PLANS={
 food:{equipment:'Second preparation station',branch:'Neighbourhood service counter',work:[['Run a tasting session','Sample the menu and collect repeat-order leads','leads',.025],['Train the service team','Practise handoff, queues and allergen checks','quality',.025],['Measure ingredient waste','Weigh trim and rejected drinks; tighten preparation','efficiency',.015]]},
@@ -18,7 +19,18 @@ software:{equipment:'Build pipeline & support tooling',branch:'Regional product 
 };
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function ensureGrowth(b){return b.growth||(b.growth={version:1,month:null,used:[],history:[],equipment:0,locations:[],project:null,leadsUntil:0,efficiencyUntil:0});}
-export function growthQuote(S,b,base){const g=ensureGrowth(b),now=S.year*12+S.month,staff=b.staff||[],core={pharmacy:'pharmacist',clinic:'doctor',logistics:'driver',education:'teacher'}[b.enterprise?.sector];const staffed=Math.min(g.locations.filter(x=>!x.site).length,Math.floor(Math.max(0,staff.length-3)/3),core?Math.max(0,staff.filter(x=>x.role===core).length-1):99);return{g,base,now,staffed,capacity:(1+g.equipment*.2+staffed*.5)*(1+activityValue(b,'capacity',now)),demand:(g.leadsUntil>=now?1.2:1)*(1+activityValue(b,'demand',now)),input:g.efficiencyUntil>=now?.92:1,fixed:g.equipment*base*.025+g.locations.filter(x=>!x.site).reduce((a,x)=>a+x.monthly,0)};}
+/* v625 - A LOCATION PAYS ITS OWN STANDING BILLS WHETHER OR NOT ITS BOOKS ARE SEPARATE. Splitting a site into its own books
+   used to be the only thing that charged a second shop's bills: the same month cost 4,839 shared and 5,381 split, because the
+   site carried its own utilities, upkeep and insurance and the shared model carried none for it. A bookkeeping choice must not
+   change what he pays, so every open location now carries the bill its own books would carry, folded into other costs the way
+   its rent already is. The lines that move with trade - card fees, waste, the quotes for customers and compliance - stay in the
+   parent's own bill, which already sees the branch's takings and its stock, so they are charged once either way. */
+export function branchOverheadLocal(S,b,location){
+  /* the unit the site's own books would carry: the same record splitLocation writes, so the two bills cannot differ */
+  const unit={country:b.country,figuresCurrency:b.figuresCurrency,premises:{kind:'rented',label:location.name,monthlyRentLocal:location.monthly}};
+  try{return businessOverheads(S,unit,{takings:0,goods:0}).total;}catch(e){return 0;}
+}
+export function growthQuote(S,b,base){const g=ensureGrowth(b),now=S.year*12+S.month,staff=b.staff||[],core={pharmacy:'pharmacist',clinic:'doctor',logistics:'driver',education:'teacher'}[b.enterprise?.sector];const open=g.locations.filter(x=>!x.site);const staffed=Math.min(open.length,Math.floor(Math.max(0,staff.length-3)/3),core?Math.max(0,staff.filter(x=>x.role===core).length-1):99);return{g,base,now,staffed,capacity:(1+g.equipment*.2+staffed*.5)*(1+activityValue(b,'capacity',now)),demand:(g.leadsUntil>=now?1.2:1)*(1+activityValue(b,'demand',now)),input:g.efficiencyUntil>=now?.92:1,fixed:g.equipment*base*.025+open.reduce((a,x)=>a+x.monthly,0),branchCount:open.length,branchOverheads:open.reduce((n,x)=>n+branchOverheadLocal(S,b,x),0)};}
 export function tickGrowth(S,b,base){const q=growthQuote(S,b,base),g=q.g;if(g.project&&q.now>=g.project.due){const p=g.project;if(p.kind==='equipment')g.equipment++;else g.locations.push({name:p.name,opened:q.now,monthly:p.monthly});g.history.unshift({label:p.name+' opened',cost:0,month:S.month,year:S.year});g.project=null;}return growthQuote(S,b,base);}
 export function growthAction(S,b,kind,value,base){if(!b||b.dead||(!b.enterprise&&!b.tech))return{ok:false,msg:'Choose an operating company.'};const q=growthQuote(S,b,base),{g,now}=q,sector=b.enterprise?.sector||'software',d=GROWTH_PLANS[sector],t=b.enterprise||b.tech;if(!['trading','live'].includes(t.stage))return{ok:false,msg:'Open or release the business first.'};if(g.month!==now){g.month=now;g.used=[];}let label,cost;
  if(kind==='activity'){const i=Number(value),a=d.work[i];if(!a)return{ok:false,msg:'Choose a listed activity.'};const allowance=b.manager?1:b.mode==='full_time'?2:1;if(g.used.length>=allowance)return{ok:false,msg:'Founder time used. The next month restores your activity budget.'};if(g.used.includes(i))return{ok:false,msg:'This activity is already done this month.'};cost=Math.round(base*a[3]);if(S.money.cash<cost)return{ok:false,msg:'Not enough cash for this activity.'};label=a[0];walletMove(S,-cost,b.name+': '+label,'business');g.used.push(i);g.lastActivityNotes=applyActivity(S,b,i);
