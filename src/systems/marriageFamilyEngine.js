@@ -235,6 +235,44 @@ export function marriageReadinessChecks(S, prof) {
   return checks;
 }
 
+/* v624 - WHAT AN ENGAGEMENT COSTS THE PLAYER, IN THE ONE PLACE THAT CHARGES IT. Everything here is money in the player's own
+   currency: the Shabka is a QUANTITY of 21K gold (grams) whose cash value is fixed by the local gold price for that year, and
+   the player pays that value out of cash. There is no gold inventory to spend and nothing is deducted in grams, so a control
+   that prints grams is printing a unit it does not charge. The view reads this function, the button prints `upfrontPlayerCost`
+   in money, and may name the grams as what that money buys ("40 g of 21K gold Shabka").
+   `mahrPrompt` and `mahrDeferred` are the marriage contract's own figures, agreed now and not paid at the engagement, so they
+   are returned for the screen to show and are NOT part of upfrontPlayerCost. */
+export function engagementQuote(S, tierChoice = 'standard') {
+  const prof = getMarriageProfile(S.country, S.year);
+  const tierKey = ['modest', 'standard', 'generous'].includes(tierChoice) ? tierChoice : 'standard';
+  const groomPaysCustom = S.player.gender === 'm';
+  const shabkaGrams = prof.hasShabkaGold ? (prof.shabkaGramsTiers[tierKey] || 40) : 0;
+  const shabkaCost = prof.hasShabkaGold ? Math.round(shabkaGrams * goldPricePerGram(S.country, S.year, 21)) : 0;
+  /* Western engagement ring if no Shabka */
+  const ringCost = (!prof.hasShabkaGold && groomPaysCustom)
+    ? eraLocalCost((getCountry(S.country).monthlyBasket2026.rentStandard || 1500) * (tierKey === 'generous' ? 2.5 : tierKey === 'standard' ? 1.2 : 0.45), S.country, S.year)
+    : 0;
+  const medicalFee = prof.medicalRequiredNow
+    ? eraLocalCost(getCountry(S.country).healthcare.checkup2026, S.country, S.year)
+    : 0;
+  const mahrPrompt = prof.hasMahr ? eraLocalCost(prof.mahrPrompt2026[tierKey] || 50000, S.country, S.year) : 0;
+  const mahrDeferred = prof.hasMahr ? eraLocalCost(prof.mahrDeferred2026[tierKey] || 80000, S.country, S.year) : 0;
+  const goldCash = groomPaysCustom ? (shabkaCost + ringCost) : 0;
+  return {
+    tier: tierKey,
+    country: S.country,
+    paysGoldInCash: true,
+    shabkaGrams,
+    shabkaCost,
+    ringCost,
+    medicalFee,
+    goldCash,
+    upfrontPlayerCost: goldCash + medicalFee,
+    mahrPrompt,
+    mahrDeferred
+  };
+}
+
 /* Propose Formal Engagement — Enforces Country Customs, Wali Vetting, Medical Screening & Mixed-Marriage Permits! */
 export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) {
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
@@ -299,30 +337,17 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   const tierKey = ['modest', 'standard', 'generous'].includes(tierChoice) ? tierChoice : 'standard';
   const groomPaysCustom = S.player.gender === 'm';
 
-  let shabkaGrams = 0;
-  let shabkaCost = 0;
-  if (prof.hasShabkaGold) {
-    shabkaGrams = prof.shabkaGramsTiers[tierKey] || 40;
-    shabkaCost = Math.round(shabkaGrams * goldPricePerGram(S.country, S.year, 21));
-  }
-
-  let mahrPrompt = 0;
-  let mahrDeferred = 0;
-  if (prof.hasMahr) {
-    mahrPrompt = eraLocalCost(prof.mahrPrompt2026[tierKey] || 50000, S.country, S.year);
-    mahrDeferred = eraLocalCost(prof.mahrDeferred2026[tierKey] || 80000, S.country, S.year);
-  }
-
-  /* Western engagement ring if no Shabka */
-  const ringCost = (!prof.hasShabkaGold && groomPaysCustom)
-    ? eraLocalCost((getCountry(S.country).monthlyBasket2026.rentStandard || 1500) * (tierKey === 'generous' ? 2.5 : tierKey === 'standard' ? 1.2 : 0.45), S.country, S.year)
-    : 0;
-
-  const medicalFee = prof.medicalRequiredNow
-    ? eraLocalCost(getCountry(S.country).healthcare.checkup2026, S.country, S.year)
-    : 0;
-
-  const upfrontPlayerCost = (groomPaysCustom ? (shabkaCost + ringCost) : 0) + medicalFee;
+  /* v624 - ONE OWNER FOR WHAT AN ENGAGEMENT COSTS. The button used to print the Shabka in grams while pressing it spent
+     money, and the view could not print the money without recomputing it. The quote below is the one function; the charge
+     and the label both read it. */
+  const quote = engagementQuote(S, tierKey);
+  const shabkaGrams = quote.shabkaGrams;
+  const shabkaCost = quote.shabkaCost;
+  const ringCost = quote.ringCost;
+  const medicalFee = quote.medicalFee;
+  const mahrPrompt = quote.mahrPrompt;
+  const mahrDeferred = quote.mahrDeferred;
+  const upfrontPlayerCost = quote.upfrontPlayerCost;
   if (S.money.cash < upfrontPlayerCost) {
     return {
       ok: false,
