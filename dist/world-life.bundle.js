@@ -1088,7 +1088,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
       <span><strong>${le(B.name)}</strong><small>${le(B.role||"staff")} \xB7 skill ${Te(B.skill)} \xB7 ${Te(B.hoursPerWeek||40)} h</small></span>
       <span class="bd-person-pay">${ye(e,B.wageLocal,r)}</span>
       <button class="bd-mini" data-action="biz-employee" data-staff="${le(B.id)}" data-open="1">Open</button>
-    </div>`).join(""),b=t&&t.chain?t.chain:null,v=b?Math.round(Number(b.serviceUnits)||0):0,w=b?Math.round(Number(b.wantedUnits)||Number(b.unitsMonth)||0):0,$=b?String(b.limit||""):"",C=b&&o.length?Math.round(v/o.length):0,A=hs(a),T=Array.from(new Set((f||[]).map(B=>String(B)).filter(B=>B&&B!=="manager"))),N=T.length?`${$a("Posts")}
+    </div>`).join(""),b=t&&t.chain?t.chain:null,v=b?Math.round(Number(b.serviceUnits)||0):0,w=b?Math.round(Number(b.wantedUnits)||Number(b.unitsMonth)||0):0,$=b?String(b.limit||""):"",C=b?Math.round(Number(b.itemsPerPersonMonth)||0):0,A=hs(a),T=Array.from(new Set((f||[]).map(B=>String(B)).filter(B=>B&&B!=="manager"))),N=T.length?`${$a("Posts")}
     ${T.map(B=>{let U=o.filter(q=>String(q.role||"")===B).length,O=A===B;return ue(ns(B),U?`${Te(U)} on the payroll`:"None on the payroll",O?"warn":"",O?"the trade needs one":"")}).join("")}`:"",R=v>0?`${$a("What the rota can serve")}
     ${ue("The team can serve",`${Te(v)} items a month`,"",`about ${Te(Math.round(v/_l.unitsPerVisit))} visits`)}
     ${w>0?ue("The door brought buyers for",`${Te(w)} items a month`,"",`about ${Te(Math.round(w/_l.unitsPerVisit))} visits`):""}
