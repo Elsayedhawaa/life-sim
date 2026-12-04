@@ -4457,7 +4457,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
             const hired = !!onRow;
             const q = householdStaffQuote(S, hk);
             const price = hired ? Number(onRow.monthlyCostLocal) || 0 : (q.ok ? q.monthlyLocal : 0);
-            return `<button class="btn btn-sm ${hired ? 'btn-navy' : ''}" data-action="toggle-staff" data-role="${rk}">${hired ? '✓ ' : '+ '}${esc(rv.label || rk)}${price > 0 ? ` · ${esc(formatMoney(price, S.country))}/mo` : ''}</button>`;
+            return `<button class="btn btn-sm ${hired ? 'btn-navy' : ''}" data-action="toggle-staff" data-role="${rk}">${hired ? '✓ End role: ' : '+ Hire '}${esc(rv.label || rk)}${price > 0 ? ` · ${esc(formatMoney(price, S.country))}/mo` : ''}</button>`;
           }).join('')}
         </div>
         <div style="border-top:1px solid var(--line-soft);padding-top:8px">

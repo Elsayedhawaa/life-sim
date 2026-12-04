@@ -1,0 +1,20 @@
+// v223: a staff row names its action in words: "Hire X" when the role is empty, "End role: X" when it is filled; the toggle stays.
+import assert from 'node:assert/strict';
+const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+const { toggleHouseholdStaff } = await import('../src/systems/completeLifeSystems.js');
+const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
+const S = createNewLifeState({ seed: 9, country: 'egy', birthYear: 1986, familyTier: 'middle', gender: 'm' });
+ensureExtendedState(S); S.year = 2026; S.month = 6; S.player.age = 40; S.money.cash = 5000000;
+const rows = () => [...renderRealEstateTabHtml(S, { reSub: 'myhome' }).matchAll(/<button[^>]*data-action="toggle-staff" data-role="([a-z_]+)"[^>]*>([^<]*)<\/button>/g)].map(m => ({ role: m[1], text: m[2].trim() }));
+let r = rows();
+assert.ok(r.length >= 4, 'staff rows render');
+for (const x of r) assert.match(x.text, /^\+ Hire /, `${x.role} says Hire while empty: ${x.text}`);
+assert.ok(toggleHouseholdStaff(S, 'maid').ok);
+r = rows();
+const maid = r.find(x => x.role === 'maid');
+assert.match(maid.text, /^✓ End role: /, `a filled role says End role: ${maid.text}`);
+for (const x of r.filter(x => x.role !== 'maid')) assert.match(x.text, /^\+ Hire /, `${x.role} still says Hire`);
+assert.ok(toggleHouseholdStaff(S, 'maid').ok);
+assert.match(rows().find(x => x.role === 'maid').text, /^\+ Hire /, 'ended role offers Hire again');
+console.log('v223 household staff rows say hire or end - OK');
