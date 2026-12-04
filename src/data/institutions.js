@@ -442,8 +442,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Spinneys Egypt",
-      "B.TECH",
-      "Aramex Cairo"
+      "B.TECH"
     ]
   },
   "sau": {
@@ -488,8 +487,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Panda Retail",
-      "Jarir Bookstore",
-      "SAPTCO"
+      "Jarir Bookstore"
     ]
   },
   "uae": {
@@ -533,8 +531,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Majid Al Futtaim Retail",
-      "Lulu Hypermarket",
-      "Aramex Dubai"
+      "Lulu Hypermarket"
     ]
   },
   "gbr": {
@@ -577,8 +574,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Tesco plc",
-      "John Lewis",
-      "Royal Mail"
+      "John Lewis"
     ]
   },
   "usa": {
@@ -622,7 +618,6 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Costco Wholesale",
-      "UPS Logistics",
       "Home Depot"
     ]
   },
@@ -663,8 +658,7 @@ export const EMPLOYERS = {
       "Majorel Berlin"
     ],
     "trades": [
-      "REWE Group",
-      "DHL Deutsche Post"
+      "REWE Group"
     ]
   },
   "can": {
@@ -705,8 +699,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Loblaw Companies",
-      "Canadian Tire",
-      "CN Rail"
+      "Canadian Tire"
     ]
   },
   "aus": {
@@ -943,8 +936,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Coop Italia",
-      "Esselunga",
-      "Poste Italiane"
+      "Esselunga"
     ]
   },
   "sgp": {
@@ -990,8 +982,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "FairPrice",
-      "Sheng Siong",
-      "Singtel"
+      "Sheng Siong"
     ]
   },
   "bra": {
@@ -1085,8 +1076,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Reliance Retail",
-      "DMart",
-      "Tata Motors"
+      "DMart"
     ]
   },
   "che": {
@@ -1132,8 +1122,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Migros",
-      "Coop Switzerland",
-      "Swiss Post"
+      "Coop Switzerland"
     ]
   },
   "swe": {
@@ -1226,8 +1215,7 @@ export const EMPLOYERS = {
     ],
     "trades": [
       "Migros Turkey",
-      "BİM",
-      "Arçelik"
+      "BİM"
     ]
   }
 };
