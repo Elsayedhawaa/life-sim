@@ -3743,9 +3743,11 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .bd-person strong{font:700 13px/1.2 'DM Sans',sans-serif;color:var(--ink-main)}
 .bd-person small{font:500 10px/1.3 'JetBrains Mono',monospace;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.03em}
 .bd-person-pay{font:600 13px/1.2 'JetBrains Mono',monospace;color:var(--ink-main);white-space:nowrap}
-.bd-hire{display:grid;grid-template-columns:1fr auto auto auto auto;align-items:center;gap:6px;padding:9px 2px;border-bottom:1px solid var(--line-soft)}
-.bd-hire>span:first-child{font:600 12px/1.2 'DM Sans',sans-serif;color:var(--ink-secondary);text-transform:capitalize}
-.bd-hire-wage{font:600 11px/1.2 'JetBrains Mono',monospace;color:var(--ink-muted);white-space:nowrap}
+.bd-hire{display:grid;grid-template-columns:1fr auto;grid-template-areas:"role wage" "fig btns";align-items:center;gap:3px 8px;padding:9px 2px;border-bottom:1px solid var(--line-soft)}
+.bd-hire>span:first-child{grid-area:role;font:600 12px/1.2 'DM Sans',sans-serif;color:var(--ink-secondary);text-transform:capitalize}
+.bd-hire-wage{grid-area:wage;justify-self:end;font:600 11px/1.2 'JetBrains Mono',monospace;color:var(--ink-muted);white-space:nowrap}
+.bd-hire-fig{grid-area:fig;min-width:0;font:600 11px/1.35 'JetBrains Mono',monospace;color:var(--ink-muted)}
+.bd-hire-btns{grid-area:btns;display:flex;gap:4px;justify-self:end}
 .bd-item{display:flex;flex-direction:column;gap:7px;padding:12px 2px;border-bottom:1px solid var(--line-soft)}
 .bd-item-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .bd-item-top strong{font:700 14px/1.2 'DM Sans',sans-serif;color:var(--ink-main)}
@@ -3791,7 +3793,7 @@ div.bd-alert{cursor:default}
 #app[data-theme="dark"] .bd-hero{background:#243a5e}
 #app[data-theme="dark"] .bd-tile strong.neg,#app[data-theme="dark"] .bd-row.warn .bd-row-value,#app[data-theme="dark"] .bd-biz-fig strong.neg,#app[data-theme="dark"] .bd-summary-top strong.neg{color:#F08A7C}
 #app[data-theme="dark"] .bd-tile strong.pos,#app[data-theme="dark"] .bd-biz-fig strong.pos,#app[data-theme="dark"] .bd-summary-top strong.pos{color:#7FD1A4}
-.bd-hire.is-plain{grid-template-columns:1fr auto auto}
+.bd-hire.is-plain{grid-template-columns:1fr auto}
 .bd-confirm{display:flex;flex-direction:column;gap:2px;border:2px solid var(--brand-crimson);border-radius:12px;padding:14px;background:rgba(180,35,24,.05)}
 .bd-confirm-head{font:700 14px/1.3 'DM Sans',sans-serif;color:var(--brand-crimson);margin-bottom:6px}
 .bd-confirm-acts{display:flex;flex-direction:column;gap:8px;margin-top:10px}

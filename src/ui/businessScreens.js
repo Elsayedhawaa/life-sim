@@ -714,7 +714,7 @@ function teamHtml(S, biz, pl) {
     ${row('The team can serve', `${num(serveItems)} items a month`, '', `about ${num(Math.round(serveItems / TICKET.unitsPerVisit))} visits`)}
     ${wantItems > 0 ? row('The door brought buyers for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / TICKET.unitsPerVisit))} visits`) : ''}
     ${limitWord ? row('Last month the limit was', limitWord === 'service' ? 'The team' : limitWord === 'stock' ? 'The shelf' : 'The door', '', limitWord === 'service' ? 'one more person serves more' : limitWord === 'stock' ? 'order stock before hiring' : 'hiring adds nothing until more come') : ''}
-    ${perHeadItems > 0 && limitWord === 'service' ? row('Each person serves', `${num(perHeadItems)} items a month`, '', `about ${num(Math.round(perHeadItems / TICKET.unitsPerVisit))} visits`) : ''}` : '';
+    ${perHeadItems > 0 ? row('Each person serves', `${num(perHeadItems)} items a month`, '', `about ${num(Math.round(perHeadItems / TICKET.unitsPerVisit))} visits`) : ''}` : '';
   const takesTier = !!(biz.catalog && Array.isArray(biz.catalog.items));
   const hireRows = roles.map(role => {
     const base = roleWageLocal(S, role, country, biz);
@@ -728,8 +728,13 @@ function teamHtml(S, biz, pl) {
     const hf = hireFigures(biz, role, base);
     /* v600 - a hire that adds nothing because the shelf is full says so, in the month's own figures; the row is a cost
        otherwise and the player cannot see why. */
-    const figs = hf ? `<span class="bd-hire-fig">Adds a month <strong>${hf.adds > 0 ? '+' : ''}${num(hf.adds)}</strong> items · Month <strong>${signed(S, hf.month, country)}</strong></span>${hf.why ? `<span class="bd-hire-why">${esc(hf.why)}</span>` : ''}` : '';
-    return `<div class="bd-hire${takesTier ? '' : ' is-plain'}"><span>${esc(role)}</span><span class="bd-hire-wage">${money(S, base, country)}</span>${figs}${tierBtns}</div>`;
+    const figs = hf ? `<span class="bd-hire-fig">Adds a month <strong>${hf.adds > 0 ? '+' : ''}${num(hf.adds)}</strong> items · Month <strong>${signed(S, hf.month, country)}</strong></span>` : '';
+    /* v601 - THE WHY LINE SITS UNDER THE ROW, NOT IN IT. It was a third span inside the row's grid, which put it in one of
+       the auto columns beside the Hire buttons: four rows of one word per line down the screen. It is a plain line under
+       the row now, the way the district's unserved line sits under its own row, so the wage, the figure and the Hire
+       buttons keep the width of the row above it. */
+    const why = hf && hf.why ? `<div class="bd-row-note">${esc(hf.why)}</div>` : '';
+    return `<div class="bd-hire${takesTier ? '' : ' is-plain'}"><span>${esc(role)}</span><span class="bd-hire-wage">${money(S, base, country)}</span>${figs}<span class="bd-hire-btns">${tierBtns}</span></div>${why}`;
   }).join('');
   /* THE MANAGER TILE IS THE MAN ON THE ROSTER. biz.manager.wage is a figure stored when he was hired and no month re-writes
      it, so it drifts from what he is paid today: 1,737 on the record against 940 on the roster row. Same rule as the payroll
