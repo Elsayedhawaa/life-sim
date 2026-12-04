@@ -364,3 +364,35 @@ export function estateSettlement(S, deceasedId, opts = {}) {
   }
   return finish();
 }
+
+/* THE SENTENCE UNDER THE FARA'ID SPLIT, FROM THE SPLIT. It reads the lines the
+   settlement produced, so it names only the shares this estate used: a spouse's
+   fraction as the settlement set it, parents only where they took a share, the
+   rest only among the heirs who took it. */
+export function faraidSentence(st) {
+  if (!st || !st.ok || st.law !== 'faraid') return '';
+  const lines = st.lines || [];
+  const by = r => lines.filter(l => l.relation === r);
+  const frac = l => `1/${Math.round(1 / l.fraction)}`;
+  const parts = [];
+  const spouse = lines.find(l => l.relation === 'wife' || l.relation === 'husband');
+  if (spouse) parts.push(`${frac(spouse)} to the surviving ${spouse.relation}`);
+  const sons = by('son'), daughters = by('daughter'), mothers = by('mother'), fathers = by('father');
+  const kids = sons.length + daughters.length;
+  if (kids) {
+    if (mothers.length && fathers.length) parts.push('1/6 to each surviving parent');
+    else if (mothers.length) parts.push('1/6 to the surviving mother');
+    else if (fathers.length) parts.push('1/6 to the surviving father');
+    parts.push(sons.length && daughters.length ? 'the rest to the children at 2:1, a son taking twice a daughter'
+      : kids === 1 ? `the rest to the ${sons.length ? 'son' : 'daughter'}`
+      : `the rest to the ${sons.length ? 'sons' : 'daughters'} equally`);
+  } else {
+    const rest = spouse ? 'the rest' : 'all';
+    if (mothers.length && fathers.length) parts.push(`${rest} to the parents, a third to the mother and two thirds to the father`);
+    else if (mothers.length) parts.push(`${rest} to the mother`);
+    else if (fathers.length) parts.push(`${rest} to the father`);
+  }
+  let text = `The shares are Sharia Al-Fara'id: ${parts.join(', ')}`;
+  if (st.charityPct > 0) text += `, after ${st.charityPct}% to charity taken first`;
+  return text + '.';
+}

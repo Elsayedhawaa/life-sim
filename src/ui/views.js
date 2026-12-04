@@ -3,6 +3,7 @@ import { lenderCreditScore, familyNameCreditPoints, familyNameInterviewPoints } 
 import { holdsDegree } from '../systems/qualifications.js';
 import { discretionaryLock } from '../core/discretionary.js';
 import { listPhrase } from '../core/listPhrase.js';
+import { faraidSentence } from '../systems/estateShares.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { hasFortune, syncParentHoldings, isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
@@ -1689,7 +1690,7 @@ export function renderLegacyScreenHtml(S) {
               : 'The shares are England and Wales: the children share the estate equally.'}</p>`;
           }
           if (st.law !== 'faraid') return '';
-          return `<p class="lp-fineprint">The shares are Sharia Al-Fara\'id: 1/8 to a surviving wife (1/4 to a surviving husband), 1/6 to each surviving parent, the rest to the children at 2:1, with up to a third to charity taken first.</p>`;
+          return `<p class="lp-fineprint">${esc(faraidSentence(st))}</p>`;
         })()}
       </div>
       ${sum.estate && sum.estate.ok === false ? `
@@ -3186,11 +3187,15 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
             + (slip.gross - slip.incomeTax - slip.socialSecurity - slip.net !== 0
               ? r('Other deductions', '-' + esc(formatMoney(Math.abs(slip.gross - slip.incomeTax - slip.socialSecurity - slip.net), S.country)), 'Settled against your pay before it reaches your account')
               : '')
+            /* v603 — THE CLAUSE PRINTS ONLY WHEN IT IS TRUE. "the gap between gross and net" is exact only when these
+               two rows are the whole gap; a settled record whose net carries a deduction the tax rows do not name gets
+               an "Other deductions" row instead, and there the gap is larger than the total. Same guard as that row,
+               so the two can never disagree. */
             /* v602 — ONE RATE, ONE ROW. The card printed the same ratio twice at two precisions: 16.5% on this row
                (toFixed(1)) and 17% on the net take-home row (Math.round of the same slip.effectiveRate). Two readings of
                one number, so they could disagree and did. The rate prints here, to one decimal, and the net row carries
                the figure and the notes that are not a rate. */
-            + r('Total deducted', '-' + esc(formatMoney(slip.incomeTax + slip.socialSecurity, S.country)), `${(((slip.incomeTax + slip.socialSecurity) / Math.max(1, slip.gross)) * 100).toFixed(1)}% of the gross paid, the gap between gross and net`)
+            + r('Total deducted', '-' + esc(formatMoney(slip.incomeTax + slip.socialSecurity, S.country)), `${(((slip.incomeTax + slip.socialSecurity) / Math.max(1, slip.gross)) * 100).toFixed(1)}% of the gross paid${slip.gross - slip.incomeTax - slip.socialSecurity - slip.net === 0 ? ', the gap between gross and net' : ''}`)
             + `<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0 5px"><div style="min-width:0"><div style="${ink};font-weight:800">Net take-home</div><div style="${sub};font-size:0.76rem;padding-top:1px">${[job.workMode === 'overtime' ? 'overtime is on, so this net includes the overtime pay' : '', 'allowances are included in gross'].filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())}.</div></div><strong class="mono text-good" style="white-space:nowrap;font-size:1.02rem">${esc(formatMoney(slip.net, S.country))}</strong></div>`;
         })()}
         </div>

@@ -17,6 +17,10 @@ const high = text(renderWorkTabHtml(mk(20000), {}));
 assert.ok(!/goes on tax and social insurance/.test(high), 'the rate is not printed a second time on the net row');
 assert.equal((high.match(/% of the gross paid/g) || []).length, 1, 'one rate on the card, on the total-deducted row');
 assert.ok(/\d+(\.\d)?% of the gross paid/.test(high), 'and it is the computed rate, to one decimal');
+/* v603 — the gap clause is exact only when these two rows are the whole gap, which is the same guard the Other
+   deductions row uses. A card that prints that row must not also call the total the gap between gross and net. */
+assert.ok(!(/Other deductions/.test(high) && /the gap between gross and net/.test(high)), 'the gap clause and the Other deductions row never print together');
+assert.ok(/the gap between gross and net/.test(high), 'with no other deductions the total is the gap, and it says so');
 assert.ok(!/Benchmark for a mid-career/.test(high));
 console.log('ok');
 {
