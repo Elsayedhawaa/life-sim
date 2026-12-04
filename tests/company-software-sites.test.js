@@ -6,8 +6,13 @@ const a=structuredClone(s),c=structuredClone(s);c.career.businesses=[];c.career.
    household business cost. Now a month the reserve paid anything from never reaches the household, and
    the uncovered part is recorded against the startup. Measured at month 4: net -46,744, the reserve paid
    6,288, the household moved nothing, and the startup carries 40,456 of arrears. */
-assert.equal((a.money.cash-ac)-(c.money.cash-cc),0);
-assert.equal(a.career.businesses[0].tech.arrears,Math.max(0,Math.round(-pl.net-(pl.fundingUsed||0))));
+/* v651 - SUPERSEDED BY THE RULING "ONE LOSS, RECORDED ONCE: THE RESERVE FIRST, THE OWNER'S CASH SECOND, ARREARS ONLY FOR WHAT HE COULD NOT PAY".
+   The v627 text above asserted the household moved nothing and the uncovered 40,456 became arrears. That made one loss vanish from the
+   household and be recorded as owed instead. Now the reserve paid 6,288, the owner pays the other 40,456 (net + reserve draw), and
+   nothing is owed because he could pay. pl.unfunded still names the part the reserve did not cover. */
+assert.equal((a.money.cash-ac)-(c.money.cash-cc),pl.net+pl.fundingUsed);
+assert.equal((a.money.cash-ac)-(c.money.cash-cc),-pl.unfunded);
+assert.ok(!(a.career.businesses[0].tech.arrears>0),'he paid it, so nothing is owed');
 assert.equal(pl.unfunded,Math.max(0,Math.round(-pl.net-(pl.fundingUsed||0))));
 const users=b.tech.users+site.tech.users;{const _r=branchAction(s,b,'merge',0);assert.ok(_r.ok,"branchAction(s,b,'merge',0) refused: "+_r.msg);}assert.equal(b.tech.users,users);assert.equal(b.growth.locations[0].site,undefined);assert.deepEqual(structuredClone(b),b);console.log('Software regional sites conserve transferred users/reserve, keep separate staff/cloud/payroll/sales, pause sales without manager but retain hosting cost, consolidate actual cash and merge audience once.');
 {const a=structuredClone(s),parent=a.career.businesses[0];parent.growth.locations=[{name:'Request Office',monthly:100}];branchAction(a,parent,'split',0);branchAction(a,parent,'hire',0,'developer');const site=parent.growth.locations[0].site,e=site.staff[0];e.request={kind:'training'};let cash=a.money.cash,skill=e.skill;{const _r=branchAction(a,parent,'request',0,e.id);assert.ok(_r.ok,"branchAction(a,parent,'request',0,e.id) refused: "+_r.msg);}assert.ok(a.money.cash<cash);assert.equal(e.skill,Math.min(100,skill+5));e.request={kind:'rest'};{const _r=branchAction(a,parent,'request',0,e.id);assert.ok(_r.ok,"branchAction(a,parent,'request',0,e.id) refused: "+_r.msg);}a.month++;computeTechMonth(a,parent,()=>({tax:0,label:'test'}));assert.equal(e.siteRestFactor,.75);branchAction(a,parent,'manager',0,e.id);e.request={kind:'raise'};const wage=site.manager.wage;{const _r=branchAction(a,parent,'manager-request',0,'');assert.ok(_r.ok,"branchAction(a,parent,'manager-request',0,'') refused: "+_r.msg);}assert.equal(site.manager.wage,Math.round(wage*1.1));}

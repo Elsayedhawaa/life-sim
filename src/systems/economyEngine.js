@@ -1194,10 +1194,30 @@ export function settleHouseholdMonth(S) {
            fundingUsed: a funded startup paid its month twice. A month the reserve paid anything from is the reserve's
            month and does not reach the household; whatever the reserve could not cover is arrears on the startup
            (v576), never a second household bill. An unfunded month is still the owner's bill, paid once. */
-        if (!(Number(pl.fundingUsed) > 0)) bizSettlePLs.push(pl);
+        /* v651 - ONE LOSS, RECORDED ONCE: THE RESERVE FIRST, THE OWNER'S CASH SECOND, ARREARS ONLY FOR WHAT HE COULD NOT PAY.
+           v624 above skipped the costs of any month the reserve paid from, but the reserve only ever pays the NET loss
+           (computeTechMonth: fundingUsed = min(reserve, -net)). So a startup with revenue 32,197, costs 36,980 and a 4,783
+           reserve draw gave the household the whole 32,197 of revenue as income, charged nobody the 36,980 and took 4,783 from
+           the reserve: 32,197 a month from nowhere. That was the fault. Now every month books its own lines through the normal
+           settlement: revenue in, costs and tax out, and the reserve draw in as its own line. They add to net + the draw, so a month
+           the reserve covers leaves the household at zero, a month it covers in part charges him the uncovered remainder, and a
+           month with no reserve charges him the whole loss. Arrears are written only when his cash and savings genuinely cannot
+           pay it, and are then the shortfall below that floor and nothing else.
+           CORRECTION (named, not quietly edited): the v576 note above says an unfunded month is not taken out of his own cash.
+           The code never did that: with no reserve the P&L went to bizSettlePLs and the owner paid it, while the same amount was
+           ALSO written as arrears, so one loss was recorded twice. The arrears write is now only the part he could not pay.
+           It was reachable on main for any startup with revenue, a loss and a reserve; no saved month is changed or clawed back. */
+        bizSettlePLs.push(pl);
+        if (Number(pl.fundingUsed) > 0) netDelta += addIncome(Math.round(pl.fundingUsed), `Startup reserve used, ${biz.name}`);
         if (unfunded > 0) {
-          biz.tech.arrears = Math.round((Number(biz.tech.arrears) || 0) + unfunded);
-          pl.unfunded = unfunded;
+          pl.unfunded = unfunded; /* the part the reserve did not cover: it drives the warning ladder and is the owner's to pay */
+          const availNow = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta;
+          const carried = Math.max(0, Math.min(unfunded, Math.round(pl.costs + pl.tax - availNow)));
+          if (carried > 0) {
+            netDelta += addIncome(carried, `Left unpaid and carried as arrears, ${biz.name}`);
+            biz.tech.arrears = Math.round((Number(biz.tech.arrears) || 0) + carried);
+            pl.carried = carried;
+          }
         }
         checkFundingAfterMonth(S, biz, pl);
       } else {
