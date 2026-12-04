@@ -170,7 +170,6 @@ export const EMPLOYER_FOUNDED = [
   ['Majorel Berlin', 2019], // real
   ['Majorel France', 2019], // real
   ['Telekom Service', 1995], // safe later year
-  ['DHL Deutsche Post', 2002], // safe later year
   ['Webhelp', 2000], // real
   ['Webhelp Dubai', 2000], // real
   ['STC', 1998], // real
@@ -221,8 +220,6 @@ export const EMPLOYER_FOUNDED = [
   ['Jumeirah College', 2002], // real
   ['GEMS World Academy', 2013], // safe later year
   ['Majid Al Futtaim Retail', 1992], // real
-  ['Aramex Dubai', 1982], // real
-  ['Aramex Cairo', 1982], // real
   ['ENOC', 1993], // real
   ['Constellation Software', 1995], // real
   ['Hootsuite', 2008], // real
@@ -270,7 +267,6 @@ export const EMPLOYER_FOUNDED = [
   ['SMU', 2000], // real
   ['NTU', 1981], // real
   ['TDCX', 1995], // safe later year
-  ['Singtel', 1992], // real
   ['Itaú Unibanco', 2008], // real
   ['Atento Brasil', 1999], // real
   ['Infosys', 1981], // reviewer list
@@ -287,7 +283,6 @@ export const EMPLOYER_FOUNDED = [
   ['WNS Global Services', 1996], // real
   ['Reliance Retail', 2006], // reviewer list
   ['DMart', 2002], // reviewer list
-  ['Tata Motors', 2003], // real: renamed 2003
   ['Avaloq', 1985], // real
   ['Swisscom', 1997], // real
   ['UBS', 1998], // real
