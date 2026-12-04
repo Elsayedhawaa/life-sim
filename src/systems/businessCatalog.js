@@ -439,7 +439,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? shelfSpoilageRate(biz.typeId) : 0 });
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
-    return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
+    return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), expiredCost: Math.round((Number(r.expiredCost) || 0) * 100) / 100, shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
       /* THE SUPPLIER'S PRICE LANDS ON THE GOODS LINE, HERE. The shelf is priced at what it was bought for, so a cheaper
          supplier never reached the goods cost; the month charges the goods it sold at the price of the house it buys from. */
       /* v613 - THE HOUSE HE BUYS FROM IS IN THE COST OF THE STOCK, NOT A TAX ON THE SALE. The supplier's multiplier used to
@@ -452,7 +452,11 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const revenueExact = outItems.reduce((a, x) => a + x.revenue, 0);
   /* v567 - WHAT THE SHELF LOST, IN MONEY. The settle counts the units that expired; this is those units at their own unit
      cost, so the month carries the loss as its own line. */
-  const spoilageExact = outItems.reduce((a, x) => a + (Number(x.expired) || 0) * (Number(x.unitCost) || 0), 0);
+  /* v613 - WHAT THE SHELF PAID FOR WHAT IT LOST. The write-off used to be the expired units times the catalogue's input price,
+     so a house that charges 20 percent more wrote the loss off 20 percent light, and the goods line and the write-off valued the
+     same shelf at two prices. The ledger expires the units at the shelf's own average cost and reports that money on the row;
+     the month reads it. One figure, one owner. */
+  const spoilageExact = settled.rows.reduce((a, r) => a + (Number(r.expiredCost) || 0), 0);
   const cogsExact = outItems.reduce((a, x) => a + x.cogs, 0);
   const cogsDefault = c.items.reduce((a, i2) => a + i2.baselineUnitsPerMonth * demandIndex * lp(i2.unitCostUsd2026), 0);
   const best = outItems.reduce((b2, it) => (!b2 || it.revenue > b2.revenue ? it : b2), null);
