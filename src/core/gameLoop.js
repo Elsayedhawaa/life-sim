@@ -98,6 +98,36 @@ function reconcileFateScenes(S){
   S.sceneQueue=(S.sceneQueue||[]).map(one).filter(Boolean);
   if(S.activeScene&&S.activeScene.businessFateSnapshot){const had=S.activeScene;S.activeScene=one(had);if(!S.activeScene)S.activeScene=null;}
 }
+/* v658 - THE ONE PLACE THAT DECIDES WHETHER A CARD CAN BE SHOWN. A card drawn with every choice disabled is a hard stop: the
+   dock stays locked behind "Answer the decision first" and nothing in the app can clear it. Two cards for the same person
+   queued in one month did exactly that (answering the first moved affection, so the second's snapshot no longer matched).
+   Every path that opens a card, and the renderer itself, calls this before the card is drawn:
+   1. a business fate card whose snapshot went stale is rebuilt from the life as it is now (reconcileFateCard), or dropped
+      with a line that names the situation that is gone;
+   2. any other open card with no enabled choice (a residency card whose permit already changed, the trainers card with
+      the cash below both prices) is closed with a journal line that names the card, and the next waiting card opens.
+   Dropping is the last resort and is never silent. promoteAny: also open the next queued card when it is not urgent. */
+export function settleActiveScene(S, promoteAny = false) {
+  if (!S) return false;
+  let changed = false;
+  for (let guard = 0; guard < 25; guard++) {
+    reconcileFateScenes(S);
+    const sc = S.activeScene;
+    if (!sc) {
+      const next = (S.sceneQueue || [])[0];
+      if (changed && next && (promoteAny || next.urgent)) { S.activeScene = S.sceneQueue.shift(); continue; }
+      break;
+    }
+    if (!Array.isArray(sc.choices) || !sc.choices.length || sceneHasAnswerableChoice(S, sc)) break;
+    S.activeScene = null;
+    S.sceneQueue = (S.sceneQueue || []).filter(x => x !== sc && !(sc.baseId && x && x.baseId === sc.baseId));
+    recordJournalCapped(S, 'unanswerable_' + String(sc.baseId || sc.title).replace(/[\d(),]+/g, '#') + '_' + S.year + '_' + S.month,
+      [`"${sc.title}" was set aside: nothing on that card could be chosen any more. No choice was made.`], 'life', 1);
+    changed = true;
+  }
+  if (changed) { try { saveGameToStorage(S); } catch (_) {} }
+  return changed;
+}
 function discardOutdatedRandomScenes(S) {
   reconcileFateScenes(S);
   S.sceneQueue = (S.sceneQueue || []).filter(scene => !careerSnapshotSceneStale(S,scene)&&!fateCardHasNoWayForward(S,scene)&&!scene.familyBufferId&&isRandomLifeSceneCurrent(scene, S)&&courtshipSceneCurrent(S,scene)&&spouseConversationCurrent(S,scene));
@@ -451,6 +481,7 @@ export function advanceSingleTurn(S) {
     /* Deal queued scene or occasional childhood story scene */
     if (!S.activeScene && S.sceneQueue.length > 0) {
       S.activeScene = S.sceneQueue.shift();
+      settleActiveScene(S, true);
     } else if (!S.activeScene && S.player.age >= 7 && chance(S, 0.42)) {
       const sc = pickCuratedLifeScene(S);
       if (sc && queueScene(S, sc)) noteRandomLifeEventFired(S, sc);
@@ -524,6 +555,7 @@ export function advanceSingleTurn(S) {
     if (!S.activeScene && !S.gameOver) {
       if (S.sceneQueue.length > 0) {
         S.activeScene = S.sceneQueue.shift();
+        settleActiveScene(S, true);
       } else if (chance(S, 0.24)) {
         const domino = maybePickDominoSoulScene(S);
         if (domino) {
@@ -691,6 +723,7 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
   /* Drain next urgent scene if one is waiting */
   if (!S.activeScene && S.sceneQueue.length > 0 && S.sceneQueue[0].urgent) {
     S.activeScene = S.sceneQueue.shift();
+    settleActiveScene(S, false);
   }
 
   refreshGoalsProgress(S);

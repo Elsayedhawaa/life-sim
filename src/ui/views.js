@@ -967,6 +967,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
   const chapter = getCurrentChapter(S);
   noteChapterChange(S, chapter);
   let topHtml = '';
+  if (!S.gameOver && S.activeScene) settleActiveScene(S, true); /* v658: nothing is drawn with every choice locked */
   if (S.gameOver) {
     topHtml = renderLegacyScreenHtml(S);
   } else if (S.activeScene) {
@@ -4912,7 +4913,7 @@ export function eraNameForYear(year) { return eraForYear(year).name; }
    (v2.18 W3: recorded from the yearly advance, not from the render).
    Imported here for the two render call sites below (now idempotent
    safety nets) and re-exported so main.js's import keeps working. */
-import { recordFinanceHistorySnapshot } from '../core/gameLoop.js';
+import { recordFinanceHistorySnapshot, settleActiveScene } from '../core/gameLoop.js';
 export { recordFinanceHistorySnapshot };
 
 /* --- Finance charts: every number comes from S.ledger / S.financeHistory.

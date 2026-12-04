@@ -690,5 +690,6 @@ export function reconcileFateCard(S,scene){
   if(!stale)return{scene};
   const fresh=durableFateScene(S,biz,person,q.kind);
   if(!fresh)return drop('nothing is left to decide');
+  if(scene.urgent!==undefined)fresh.urgent=scene.urgent; /* v658: a rebuilt card keeps the urgent crossroads banner it was queued with */
   return{scene:fresh,rebuilt:true};
 }
