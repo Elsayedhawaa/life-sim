@@ -14,6 +14,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed } from './soulEngine.js';
 import { getAutoInsuranceTier } from './economyEngine.js';
+import { goalIsComplete } from './goalFacts.js';
 
 export function collectExtendedLifeScenes(S, addOnce) {
   ensureExtendedState(S);
@@ -863,8 +864,11 @@ function chapterBeats(S, id) {
   const livingKids = (S.relations?.childIds || []).map(k => S.people?.[k]).filter(c => c && c.alive).length;
   const homes = (S.housing?.properties || []).length;
   const closeCircle = Object.values(S.people || {}).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
-  const doneGoals = (S.goals || []).filter(g => g.done).map(g => g.label);
-  const openGoals = (S.goals || []).filter(g => !g.done).map(g => g.label);
+  /* A GOAL'S DONE STATE IS COMPUTED, NOT REMEMBERED. These beats read `g.done`, a flag stamped once and never
+     reconsidered, so a life that sold every home it owned still reads "5 of 5 life goals finished" on the chapter card.
+     The rule lives in goalFacts and this asks it, the same answer the goals screen gives. */
+  const doneGoals = (S.goals || []).filter(g => goalIsComplete(S, g)).map(g => g.label);
+  const openGoals = (S.goals || []).filter(g => !goalIsComplete(S, g)).map(g => g.label);
   const beats = [];
   const done = (t) => beats.push({ text: t, state: 'done' });
   const open = (t) => beats.push({ text: t, state: 'open' });
@@ -1019,8 +1023,13 @@ export function careerRankPct(S) {
 /* Chosen goals stay open at any age. Completed milestones remain recorded. */
 export function ambitionStatus(S) {
  const progress=ambitionProgress(S,careerRankPct(S)),goal=(S.goals||[]).find(g=>g.id==='g_ambition');
- const achieved=!!goal?.done||progress.complete;
- return{label:goal?.label||LIFE_AMBITIONS[S.ambition]?.label||'Chosen goal',pct:achieved?100:progress.pct,state:achieved?'achieved':'in_progress',reason:goal?.done&&!progress.complete?'Reached earlier in this life. Current circumstances may have changed.':progress.reason,canFail:false,failNote:'No age deadline.'};
+ /* A REACHED AMBITION NEEDS A RECORD, NOT A TICK. `goal.done` is stamped once and never reconsidered, so a save that
+    lost the home, the work or the circle it counted still read as reached — 0% from the goals screen beside "Reached
+    earlier in this life" from here. The record is `doneYear`, which refreshGoalsProgress writes only when it closes a
+    goal itself. No migration: a goal closed before that field existed loses its badge and reads as not reached. */
+ const reached=progress.complete||goal?.doneYear!=null;
+ const achieved=reached;
+ return{label:goal?.label||LIFE_AMBITIONS[S.ambition]?.label||'Chosen goal',pct:achieved?100:progress.pct,state:achieved?'achieved':'in_progress',reason:reached&&!progress.complete?'Reached earlier in this life. Current circumstances may have changed.':progress.reason,canFail:false,failNote:'No age deadline.'};
 }
 
 /* Write the ambition's ending to the journal once, naming why. */

@@ -172,7 +172,7 @@ export function renderPassportVisualHtml(S) {
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 12px;margin-top:6px;font-size:0.8rem">
               <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">BORN</span><strong>${S.player.birthYear || 'n/a'} · ${esc(S.homeCity || '')}</strong></div>
               <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong>${esc(passCountry.adjective)}</strong></div>
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUED → EXPIRES</span><strong class="mono">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
+              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUED → EXPIRES</span><strong class="figs">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
               <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
             </div>
             <div style="margin-top:6px;font-size:0.8rem"><span style="font-size:0.6rem;font-weight:800;color:#6B6257">CITIZENSHIPS HELD: </span><strong>${esc(citizenshipNames)}</strong></div>
@@ -395,8 +395,8 @@ export function renderPassportDocumentHtml(S) {
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">SURNAME / اللقب</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">GIVEN NAMES / الاسم</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE &amp; PLACE OF BIRTH</span><strong class="mono" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE OF ISSUE / EXPIRY</span><strong class="mono" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE &amp; PLACE OF BIRTH</span><strong class="figs" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE OF ISSUE / EXPIRY</span><strong class="figs" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
               </div>
             </div>
@@ -411,7 +411,7 @@ export function renderPassportDocumentHtml(S) {
                 </span>
               `).join('')}
               ${w129TripOverflow > 0 ? `
-                <span class="mono" style="font-size:0.61rem;font-weight:800;color:#6B6257;padding:2px 4px">+${w129TripOverflow} MORE STAMPED JOURNEYS</span>
+                <span class="figs" style="font-size:0.61rem;font-weight:800;color:#6B6257;padding:2px 4px">+${w129TripOverflow} MORE STAMPED JOURNEYS</span>
               ` : ''}
               ${milHold ? `
                 <span style="padding:2px 7px;border:1.4px dashed #B42318;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;color:${S.legal.military.travelPermitted ? '#186A47' : '#B42318'}">
@@ -454,9 +454,9 @@ export function renderMarriageContractHtml(S, contract) {
       </div>
       <div class="doc-contract-terms">
         <div><span>Ceremony</span><strong>${esc(contract.venueLabel)}</strong></div>
-        ${contract.shabkaGrams > 0 ? `<div><span>Gold Shabka</span><strong class="mono">${contract.shabkaGrams}g 21K</strong></div>` : ''}
-        ${contract.mahrPrompt > 0 ? `<div><span>Prompt Mahr (مقدم)</span><strong class="mono">${esc(formatMoney(contract.mahrPrompt, contract.country))}</strong></div>` : ''}
-        ${contract.mahrDeferred > 0 ? `<div><span>Deferred Mahr (مؤخر)</span><strong class="mono">${esc(formatMoney(contract.mahrDeferred, contract.country))}</strong></div>` : ''}
+        ${contract.shabkaGrams > 0 ? `<div><span>Gold Shabka</span><strong class="figs">${contract.shabkaGrams}g 21K</strong></div>` : ''}
+        ${contract.mahrPrompt > 0 ? `<div><span>Prompt Mahr (مقدم)</span><strong class="figs">${esc(formatMoney(contract.mahrPrompt, contract.country))}</strong></div>` : ''}
+        ${contract.mahrDeferred > 0 ? `<div><span>Deferred Mahr (مؤخر)</span><strong class="figs">${esc(formatMoney(contract.mahrDeferred, contract.country))}</strong></div>` : ''}
         ${isArab ? `<div><span>Qa'ima Inventory (قائمة المنقولات)</span><strong>${contract.qaimaSigned ? `Signed (${esc(formatMoney(contract.qaimaValueLocal, contract.country))})` : 'Waived'}</strong></div>` : ''}
         ${!isArab ? `<div><span>Settlement</span><strong>${contract.prenupSigned ? 'Prenup recorded' : 'Shared-asset agreement'}</strong></div>` : ''}
       </div>
@@ -511,7 +511,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
     <div class="doc-slip">
       <div class="doc-slip-head">
         <span>MONTHLY HOUSEHOLD STATEMENT</span>
-        <span class="mono">${S.month}/${S.year}</span>
+        <span class="figs">${S.month}/${S.year}</span>
       </div>
       <div style="font-weight:700">No income yet</div>
       <div class="muted" style="margin-top:4px">Nothing has been settled yet. Money in and money out will show here once you have pay, rent or bills of your own.</div>
@@ -522,15 +522,15 @@ export function renderMonthlyCashflowSlipHtml(S) {
     <div class="doc-slip">
       <div class="doc-slip-head">
         <span>MONTHLY HOUSEHOLD STATEMENT</span>
-        <span class="mono">${S.month}/${S.year}</span>
+        <span class="figs">${S.month}/${S.year}</span>
       </div>
       ${isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: your parents cover housing, food and school. The money below is your own. Pocket money from your parents, gifts and anything you earned.</div>` : ''}
       ${incomeRows}
-      ${incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${sum.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="mono text-good">+${formatMoney(incomeTotal, S.country)}</strong></div>` : (isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="mono">0 ${getCountry(S.country).currency}</span></div>` : '')}
-      ${sum.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="mono">${formatMoney(sum.payrollDeductions, S.country)}</span></div>` : ''}
-      ${sum.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="mono">−${formatMoney(sum.businessTax, S.country)}</strong></div>` : ''}
+      ${incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${sum.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="mono text-good">+${formatMoney(incomeTotal, S.country)}</strong></div>` : (isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(S.country).currency}</span></div>` : '')}
+      ${sum.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="figs">${formatMoney(sum.payrollDeductions, S.country)}</span></div>` : ''}
+      ${sum.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">−${formatMoney(sum.businessTax, S.country)}</strong></div>` : ''}
       ${sum.tax > 0 && sum.payrollDeductions == null ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate payroll and business breakdown.</div>` : ''}
-      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(S.country)} / Mortgage / Staff)</span><strong class="mono">${sum.housing > 0 ? '−' : ''}${formatMoney(sum.housing, S.country)}</strong></div>
+      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(S.country)} / Mortgage / Staff)</span><strong class="figs">${sum.housing > 0 ? '−' : ''}${formatMoney(sum.housing, S.country)}</strong></div>
       ${(() => {
         const recordedBiz = Number(sum.livingBusiness);
         const rebuiltBiz = (() => {
@@ -554,9 +554,9 @@ export function renderMonthlyCashflowSlipHtml(S) {
            what is printed under it, whether or not the month has a shape. */
         const signedRow = (amount) => `${amount > 0 ? '−' : amount < 0 ? '+' : ''}${formatMoney(Math.abs(amount), S.country)}`;
         const shapeRows = hh !== 0
-          ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, tuition, insurance &amp; vehicles</span><span class="mono">${signedRow(shape.length && baseHousehold >= 0 ? baseHousehold : hh)}</span></div>`
+          ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, tuition, insurance &amp; vehicles</span><span class="figs">${signedRow(shape.length && baseHousehold >= 0 ? baseHousehold : hh)}</span></div>`
             + (shape.length && baseHousehold >= 0
-              ? shape.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${l.label}</span><span class="mono">${signedRow(l.amount)}</span></div>`).join('')
+              ? shape.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${l.label}</span><span class="figs">${signedRow(l.amount)}</span></div>`).join('')
               : '')
           : '';
         /* v702 - TWO BLOCKS, EACH ONE ADDING UP. The businesses were folded
@@ -583,18 +583,18 @@ export function renderMonthlyCashflowSlipHtml(S) {
            never as a quiet difference inside the total. */
         const bizOther = Math.round(biz - companySum);
         const bizRows = biz > 0
-          ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="mono">−${formatMoney(biz, S.country)}</strong></div>`
-            + companyLines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs &amp; tax</span><span class="mono">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
-            + (bizOther !== 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month'}</span><span class="mono">${bizOther > 0 ? '−' : '+'}${formatMoney(Math.abs(bizOther), S.country)}</span></div>` : '')
+          ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">−${formatMoney(biz, S.country)}</strong></div>`
+            + companyLines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs &amp; tax</span><span class="figs">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
+            + (bizOther !== 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month'}</span><span class="figs">${bizOther > 0 ? '−' : '+'}${formatMoney(Math.abs(bizOther), S.country)}</span></div>` : '')
           : '';
-        return `<div class="doc-slip-row"><span>Your household: living basket, tuition, insurance &amp; vehicles</span><strong class="mono">${hh > 0 ? '−' : ''}${formatMoney(hh, S.country)}</strong></div>`
+        return `<div class="doc-slip-row"><span>Your household: living basket, tuition, insurance &amp; vehicles</span><strong class="figs">${hh > 0 ? '−' : ''}${formatMoney(hh, S.country)}</strong></div>`
           + shapeRows
           + bizRows;
       })()}
-      ${sum.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="mono">−${formatMoney(sum.support, S.country)}</strong></div>` : ''}
-      ${sum.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split Installments</span><strong class="mono">−${formatMoney(sum.debt, S.country)}</strong></div>` : ''}
-      ${serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home service charges</span><strong class="mono">−${formatMoney(serviceCharge, S.country)}</strong></div>` : ''}
-      ${remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="mono">${remainder > 0 ? '+' : '−'}${formatMoney(Math.abs(remainder), S.country)}</strong></div>` : ''}
+      ${sum.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="figs">−${formatMoney(sum.support, S.country)}</strong></div>` : ''}
+      ${sum.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split Installments</span><strong class="figs">−${formatMoney(sum.debt, S.country)}</strong></div>` : ''}
+      ${serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home service charges</span><strong class="figs">−${formatMoney(serviceCharge, S.country)}</strong></div>` : ''}
+      ${remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="figs">${remainder > 0 ? '+' : '−'}${formatMoney(Math.abs(remainder), S.country)}</strong></div>` : ''}
       <div class="doc-slip-total">
         <span>Monthly Net Cashflow</span>
         <strong class="mono ${netTotal >= 0 ? 'text-good' : 'text-bad'}">${netTotal >= 0 ? '+' : ''}${formatMoney(netTotal, S.country)}</strong>

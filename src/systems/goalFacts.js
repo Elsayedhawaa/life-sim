@@ -26,14 +26,16 @@ export function goalProgressDetail(S, g) {
   const r = goalProgressRaw(S, g);
   /* v399 FIX. A goal that is not done never shows 100%: when the raw figure says 100 but a step is still open (three close bonds but no
      marriage on the family goal), show the share of steps done instead. */
-  if (!g.done && r.pct >= 100) { const st = goalStageProgress(S, g); const open = st.filter(x => x.state !== 'done').length; if (open && st.length) return { ...r, pct: Math.round(((st.length - open) / st.length) * 100) }; }
+  if (!goalIsComplete(S, g) && r.pct >= 100) { const st = goalStageProgress(S, g); const open = st.filter(x => x.state !== 'done').length; if (open && st.length) return { ...r, pct: Math.round(((st.length - open) / st.length) * 100) }; }
   return r;
 }
 function goalProgressRaw(S, g) {
   const cObj = getCountry(S.country);
   const netWorth = computeNetWorthLocal(S);
   const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
-  if (g.done) return { pct: 100, text: 'Done' };
+  /* The screen reads the save, not the tick: a goal whose stages are not done is not done,
+     and the school goal keeps its earned line rather than a bare word. */
+  if (goalIsComplete(S, g) && g.id !== 'g_grad') return { pct: 100, text: 'Done' };
   /* v2.12 item 1 — a save-for-this goal is measured against live liquid
      funds (cash + savings) versus the listing price it was set for. */
   if (g.kind === 'save_property') {
@@ -49,7 +51,7 @@ function goalProgressRaw(S, g) {
   }
   if (g.id === 'g_grad') {
     if (S.education.degrees.length > 0) return { pct: 100, text: 'Degree earned' };
-    if (S.education.highSchoolScore != null) return { pct: Math.round(S.education.highSchoolScore), text: S.education.university ? `Exam score ${S.education.highSchoolScore}%, passed, and you are studying at ${S.education.university.name}` : `Exam score ${S.education.highSchoolScore}%, secondary school is complete` };
+    if (S.education.highSchoolScore != null) return { pct: goalIsComplete(S, g) ? 100 : Math.round(S.education.highSchoolScore), text: S.education.university ? `Exam score ${S.education.highSchoolScore}%, passed, and you are studying at ${S.education.university.name}` : `Exam score ${S.education.highSchoolScore}%, secondary school is complete` };
     /* Progress is the share of the school years (6 to 18) actually lived: nothing before school starts, never an invented flat figure. */
     if (S.player.age < 6) return { pct: 0, text: 'Not in school yet. It starts at six' };
     /* v399 FIX: an adult with no exam score no longer reads "Still in school (infancy), age 29 of 18". */
@@ -90,9 +92,9 @@ export function goalStageProgress(S, g) {
   const saveTarget = Math.max(1, g.target || 1);
   const check = (key) => {
     switch (key) {
-      case 'balanced_work': return ['g_grad','g_income'].every(id=>S.goals.some(g=>g.id===id&&g.done));
-      case 'balanced_home': return S.goals.some(g=>g.id==='g_home'&&g.done);
-      case 'balanced_circle': return S.goals.some(g=>g.id==='g_family'&&g.done);
+      case 'balanced_work': return ['g_grad','g_income'].every(id=>goalIsComplete(S, S.goals.find(g=>g.id===id)));
+      case 'balanced_home': return goalIsComplete(S, S.goals.find(g=>g.id==='g_home'));
+      case 'balanced_circle': return goalIsComplete(S, S.goals.find(g=>g.id==='g_family'));
       case 'save_quarter': return liquid >= saveTarget * 0.25;
       case 'save_half': return liquid >= saveTarget * 0.5;
       case 'save_full': return liquid >= saveTarget;

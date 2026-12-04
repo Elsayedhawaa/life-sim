@@ -1,4 +1,5 @@
 import {playerDepositValue} from '../systems/playerTenancy.js';
+import { goalIsComplete } from '../systems/goalFacts.js';
 import { ensureWorld } from '../systems/worldRoster.js';
 import{ownedCompanyNetValue}from'../systems/companyLiability.js';
 import { businessValuation } from '../data/businessValuation.js';
@@ -598,7 +599,9 @@ export function ambitionProgress(S,rankPct=null){
  if(S.ambition==='entrepreneur'){const n=S.career?.business?.employees||0;return{pct:Math.min(100,Math.round(n/6*100)),complete:n>=6,reason:`Team: ${n}/6 employees.`};}
  if(S.ambition==='global_passport'){const done=S.country!==S.homeCountry||(S.legal?.citizenships||[]).length>1||S.legal?.residency?.kind==='permanent_resident'&&S.country!==S.homeCountry;return{pct:done?100:0,complete:done,reason:done?'International-life goal reached.':'Live abroad or gain another citizenship.'};}
  if(S.ambition==='balanced'){
- const ids=['g_grad','g_income','g_home','g_family'],done=ids.filter(id=>(S.goals||[]).some(g=>g.id===id&&g.done)).length;
+ /* A REACHED GOAL IS ONE THE SAVE STILL HOLDS, not a tick stamped once. The rule lives in goalFacts; this asks it, so
+    the balanced ambition cannot read 4/4 on a life that no longer holds the home or the work it counted. */
+ const ids=['g_grad','g_income','g_home','g_family'],done=ids.filter(id=>{const g=(S.goals||[]).find(x=>x.id===id);return !!g&&goalIsComplete(S,g);}).length;
  return{pct:done*25,complete:done===4,reason:`${done}/4 goals reached: education, work, home and a trusted circle. These milestones do not measure fulfilment.`};
  }
  const target=Math.max(1,eraSalary(getCountry(S.country).annualSalaryTiers2026.mid,S.country,S.year)*6),worth=computeNetWorthLocal(S);
@@ -1468,7 +1471,11 @@ export function syncPlayerCareerMirror(S) {
 }
 
 /* The one-income-model migration lives in systems/personIncome.js; it registers itself here so this file imports nothing from the engines. */
-let personIncomeHook = null;
+/* var, not let: systems/personIncome.js registers its hook while the module graph is still
+   evaluating, and a let here is in its temporal dead zone at that moment (schema -> goalFacts ->
+   storyLibrary -> careerEducationEngine -> educationFunding -> personIncome). var hoists, so the
+   registration lands and this line keeps it instead of resetting it. */
+var personIncomeHook = personIncomeHook || null;
 export function registerPersonIncomeHook(fn) { personIncomeHook = fn; }
 export function ensureExtendedState(S) {
   if (!S) return S;

@@ -650,7 +650,7 @@ function willSharesHtml(S) {
     : '';
   return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(st.estate.total))} (${parts}).</div>
         ${charity}
-        <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)</span><span class="mono">${esc(money(l.amount))}</span></li>`).join('')}</ul>
+        <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)</span><span class="figs">${esc(money(l.amount))}</span></li>`).join('')}</ul>
         <div class="muted">These are the same shares the death card prints.</div>`;
 }
 

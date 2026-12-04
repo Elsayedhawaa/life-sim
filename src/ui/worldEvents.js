@@ -69,7 +69,7 @@ export function renderWorldMarketPanelHtml(S) {
         <div class="item-row-main">
           <strong>Property market: ${esc(stateWord)}</strong>
           <span>House prices ${pct(st.housePriceMult)} vs their era price · Businesses ${pct(st.businessRevenueMult)} · Pay ${pct(st.salaryMult)}</span>
-          <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="mono">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="mono">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn about <strong class="mono">${(st.savingsRate * 100).toFixed(1)}%/yr</strong>${st.rateShift ? ` · World events are moving rates by ${st.rateShift > 0 ? '+' : ''}${(st.rateShift * 100).toFixed(0)} points right now` : ''}</span>
+          <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="figs">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="figs">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn about <strong class="figs">${(st.savingsRate * 100).toFixed(1)}%/yr</strong>${st.rateShift ? ` · World events are moving rates by ${st.rateShift > 0 ? '+' : ''}${(st.rateShift * 100).toFixed(0)} points right now` : ''}</span>
         </div>
       </div>
       ${activeHtml}

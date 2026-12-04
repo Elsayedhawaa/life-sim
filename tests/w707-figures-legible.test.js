@@ -1,11 +1,28 @@
-/* v707 - FIGURES READ OFF A PHONE. The job card set its money and hour figures in
-   JetBrains Mono, whose zero carries a dot; at 0.92rem on a 390 px screen 1,016 GBP
-   read as 1,616 to two readers. The figures now use the body face (plain zero) with
-   tabular digits, and the card still prints the same numbers. */
+/* v708 - FIGURES READ OFF A PHONE. Every money, hour and count figure used to be set in
+   JetBrains Mono, whose zero carries a dot; on a 390 px screen 1,016 GBP read as 1,616 to
+   two readers. Figures now take one shared .figs face: the body face, whose zero is a plain
+   oval, with tabular digits. This test holds the one-owner rule: no screen in views.js sets
+   a figure in the mono face, and every card figure cell uses the shared class. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { renderWorkTabHtml } from '../src/ui/views.js';
+
+const views = readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
+
+assert.ok(/\.figs \{[^}]*tabular-nums/.test(css), 'the shared figure class must set tabular digits');
+assert.ok(/\.figs \{[^}]*DM Sans/.test(css), 'the shared figure class must use the body face');
+assert.ok(!/class="mono"/.test(views), 'a figure cell is back in the dotted-zero mono face');
+/* Recut: the rule is the class, not the exact string. Cells carrying a colour modifier
+   (`class="mono text-good"`) slipped past the test above, and three of them printed money. */
+assert.ok(!/class="mono[ "']/.test(views), 'a figure cell is back in the dotted-zero mono face, with or without a colour modifier');
+
+const helpers = views.split('\n').filter(l => /const (stat|fig)\s*=/.test(l) && /\$\{/.test(l));
+assert.equal(helpers.length, 3, 'expected the job, exam and gig figure helpers');
+for (const h of helpers) {
+  assert.ok(h.includes('class="figs"'), 'a card figure cell does not use the shared figure class');
+}
 
 const S = createNewLifeState({ seed: 5, country: 'gbr', birthYear: 1975 });
 ensureExtendedState(S);
@@ -14,23 +31,17 @@ S.education.stage = 'graduate'; S.education.degrees = ['business'];
 S.career.employed = false; S.career.job = null;
 const html = renderWorkTabHtml(S, {});
 assert.ok(html.includes('GROSS / MO'));
-/* Every figure cell on the board: body face, tabular digits, and no mono class. */
-const cells = html.split('GROSS / MO').slice(1);
-assert.ok(cells.length >= 5, 'the board should carry cards');
-for (const c of cells) {
-  const tail = c.slice(0, 400);
-  assert.ok(!/class="mono"[^>]*>[\d,]/.test(tail), 'a money figure still uses the mono face');
-  assert.ok(tail.includes('tabular-nums'), 'the money figure must use tabular digits');
-}
-/* The printed numbers still add up: gross - tax - insurance = net on every card. */
+assert.ok(html.includes('class="figs"'), 'the board figures must use the shared figure class');
+assert.ok(!/class="mono"/.test(html), 'the board still sets a figure in the mono face');
 assert.ok(!/>1,616/.test(html), 'the misreadable figure must not be produced');
-/* Every card figure cell takes its face from the one shared definition, so a card cannot
-   drift back to the dotted-zero mono face. */
-const src = readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
-const helpers = src.split('\n').filter(l => /const (stat|fig)\s*=/.test(l) && /\$\{/.test(l));
-assert.equal(helpers.length, 3, 'expected the job, exam and gig figure helpers');
-for (const h of helpers) {
-  assert.ok(h.includes('${FIGURES}'), 'a card figure cell does not use the shared plain-zero face');
-  assert.ok(!h.includes('class="mono"'), 'a card figure cell is back in the dotted-zero mono face');
+/* The paper screens carry the same figures: a contract paper quoting shabka grams and mahr
+   amounts is where a misread digit costs most. No figure cell there may use the mono face. */
+const PAPER = ['src/ui/documents.js', 'src/ui/carDocuments.js', 'src/ui/companyConstructionView.js',
+  'src/ui/propertyLandlord.js', 'src/ui/careerMarket.js', 'src/systems/businessPremises.js',
+  'src/ui/worldEvents.js', 'src/ui/visualEngine3d.js', 'src/systems/businessLegacy.js'];
+for (const f of PAPER) {
+  const text = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const bad = text.split('\n').filter(l => /class="mono"/.test(l) && /\$\{/.test(l.slice(l.indexOf('class="mono"'))));
+  assert.equal(bad.length, 0, f + ' sets a figure in the mono face: ' + (bad[0] || '').trim().slice(0, 80));
 }
 console.log('w707 ok');

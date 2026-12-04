@@ -1273,7 +1273,7 @@ export function renderBusinessPremisesSection(S, biz) {
   /* v517: the rent he gives up by using his own floor, on the card, since it is what the choice costs him */
   const devUnit = p && typeof p.unitId === 'string' && p.unitId.startsWith('dev:') ? ((S.propertyDev && S.propertyDev.units) || []).find((x) => 'dev:' + x.id === p.unitId) : null;
   const giveUpRent = devUnit ? unitRentNow(S, devUnit) : 0;
-  const giveUp = giveUpRent > 0 ? `, but it could be let for <strong class="mono">${esc(formatMoney(giveUpRent, devUnit.country || S.country))}/mo</strong>, which you give up` : '';
+  const giveUp = giveUpRent > 0 ? `, but it could be let for <strong class="figs">${esc(formatMoney(giveUpRent, devUnit.country || S.country))}/mo</strong>, which you give up` : '';
   /* v607 - A SIGNED LEASE IS NOT "NO PREMISES". A move that lands in a month the shop has already settled is held for one
      month, so the screen and that month's card agree (v605); this line then read "No premises, this business has no unit on
      its lease yet" over a save that holds the unit and its rent, and it read as a lost lease. The unit is named with the rent
@@ -1282,9 +1282,9 @@ export function renderBusinessPremisesSection(S, biz) {
   const current = !p ? `<span class="muted">No premises yet, the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
     : p.kind === 'home'
       ? (heldLease
-        ? `<span><strong>${esc(heldLease.label)}</strong> · lease signed, rent <strong class="mono">${esc(formatMoney(Number(heldLease.monthlyRentLocal) || 0, biz.figuresCurrency||biz.country||S.country))}/mo</strong>, charged from next month</span>`
+        ? `<span><strong>${esc(heldLease.label)}</strong> · lease signed, rent <strong class="figs">${esc(formatMoney(Number(heldLease.monthlyRentLocal) || 0, biz.figuresCurrency||biz.country||S.country))}/mo</strong>, charged from next month</span>`
         : `<span><strong>No premises</strong> · this business has no unit on its lease yet</span>`)
-      : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
+      : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="figs">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
   /* v532 — one tap must never move a shop that has customers. A traded shop's unit buttons say "Move this branch here", the
      confirm panel shows the rent and the takings before and after, and "Open a second branch" sits beside them because a
@@ -1334,7 +1334,7 @@ export function renderBusinessPremisesSection(S, biz) {
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(u.label)}</strong>
-              <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="mono">${esc(formatMoney(u.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
+              <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="figs">${esc(formatMoney(u.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
             </div>
             <button class="btn btn-sm ${(p && p.unitId === u.unitId) ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${(p && p.unitId === u.unitId) ? 'disabled' : ''}>${(p && p.unitId === u.unitId) ? '✓ In use' : (traded ? (u.kind === 'rented' ? 'Move this branch here' : 'Move this branch here, no rent') : (u.kind === 'rented' ? 'Rent this unit' : 'Use this property'))}</button>
           </div>`).join('');
@@ -1351,7 +1351,7 @@ export function renderBusinessPremisesSection(S, biz) {
 
         </div>
       </div>
-      ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="mono">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept. The old rent is still charged.</p>` : ''}
+      ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="figs">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept. The old rent is still charged.</p>` : ''}
       ${movePanel}
       ${districtDemandHtml(S, biz)}
       <p class="muted" style="font-size:0.85rem;margin:4px 0">A second location is a branch: its own rent, staff, customers and profit, and this shop stays as it is. <button class="btn btn-sm" data-action="biz-branch-open" data-biz="${esc(biz.id)}" data-city="${esc(biz.city || S.city)}" style="white-space:nowrap">Open a second branch</button></p>

@@ -125,9 +125,9 @@ export function renderRunningCostsHtml(S, car) {
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:6px">THE YEARLY BILLS - EGYPT ${esc(String(S.year))}</div>
-      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Comprehensive cover</span><span style="white-space:nowrap">${value > 0 ? `<strong class="mono">${esc(money(prem.premium))}</strong> a year ${insPaid}` : '<span class="muted">no price recorded</span>'}</span></div>
-      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Dealer service</span><span style="white-space:nowrap">${svc ? `<strong class="mono">${esc(money(svc.yearly))}</strong> a year ${svcPaid}` : '<span class="muted">no row for this class</span>'}</span></div>
-      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0"><span>92 octane fuel</span><strong class="mono" style="white-space:nowrap">${fuel ? `${esc(String(fuel.price))} EGP a litre` : 'no price this month'}</strong></div>
+      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Comprehensive cover</span><span style="white-space:nowrap">${value > 0 ? `<strong class="figs">${esc(money(prem.premium))}</strong> a year ${insPaid}` : '<span class="muted">no price recorded</span>'}</span></div>
+      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Dealer service</span><span style="white-space:nowrap">${svc ? `<strong class="figs">${esc(money(svc.yearly))}</strong> a year ${svcPaid}` : '<span class="muted">no row for this class</span>'}</span></div>
+      <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0"><span>92 octane fuel</span><strong class="figs" style="white-space:nowrap">${fuel ? `${esc(String(fuel.price))} EGP a litre` : 'no price this month'}</strong></div>
       ${whyPanel([
         value > 0 ? `Comprehensive cover is ${esc(String((prem.rate * 100).toFixed(1)))}% of what you paid for the car. Compulsory third-party cover is in the renewal above.` : 'No price recorded for this car, so no premium can be worked out.',
         svc ? `Priced on the sheet's ${esc(svc.label)} row (${esc(svc.model)} is the model it prices), taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.',
@@ -155,7 +155,7 @@ export function renderRepairsHtml(S, car) {
   const rows = list.map(({ repair, quote }) => `
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA">
         <span>${esc(repair)}<br><span style="font-size:0.62rem;color:#6B6257">charges for ${esc(quote.item)}, parts ${esc(money(quote.partsLow))} to ${esc(money(quote.partsHigh))}, labour allowance ${esc(money(quote.labour))}, out of use ${esc(String(quote.waitDays))} day${quote.waitDays === 1 ? '' : 's'}</span></span>
-        <span style="white-space:nowrap"><strong class="mono">${esc(money(quote.total))}</strong>${inWorkshop ? '' : ` <button class="btn btn-sm" data-action="repair-car" data-id="${esc(car.id)}" data-repair="${esc(repair)}">Repair</button>`}</span>
+        <span style="white-space:nowrap"><strong class="figs">${esc(money(quote.total))}</strong>${inWorkshop ? '' : ` <button class="btn btn-sm" data-action="repair-car" data-id="${esc(car.id)}" data-repair="${esc(repair)}">Repair</button>`}</span>
       </div>`).join('');
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
@@ -205,10 +205,10 @@ export function renderRegistrationCostsHtml(S, car) {
   const money = (v) => { const x = eraFee(v, S.country, S.year); return `${x < 10 ? x.toFixed(2) : x.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`; };
   const egp = (v) => `${v < 10 ? v.toFixed(2) : v.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`;
   const shown = renewalLinesInEra(renewal, priceFactor(S.country, S.year));
-  const rows = shown.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="mono" style="float:right">${esc(Number.isFinite(l.amount) ? egp(l.amount) : 'not published')}</strong></div>`).join('');
+  const rows = shown.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="figs" style="float:right">${esc(Number.isFinite(l.amount) ? egp(l.amount) : 'not published')}</strong></div>`).join('');
   const total = shown.total == null
     ? `<div style="${FIELD}">No total: no layer of this receipt has a published figure for ${esc(String(S.year))}.</div>`
-    : `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">${shown.complete ? 'Total renewal' : 'Total of the published layers'}<strong class="mono" style="float:right">${esc(egp(shown.total))}</strong></div>`;
+    : `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">${shown.complete ? 'Total renewal' : 'Total of the published layers'}<strong class="figs" style="float:right">${esc(egp(shown.total))}</strong></div>`;
   /* v670: the receipt says in its own words what it does and does not include this year, so no one has to infer it from
      the rows. */
   const charged = shown.lines.filter(l => Number.isFinite(l.amount) && l.amount > 0).map(l => l.label.toLowerCase());
@@ -263,14 +263,14 @@ export function renderVehicleRegistrationHtml(S, car) {
         <div style="border:2px solid #26221B;border-radius:8px;background:#FFF;padding:6px 8px;text-align:center;align-self:start">
           <div style="font-size:0.55rem;font-weight:800;color:#6B6257;letter-spacing:0.08em">PLATE</div>
           ${second ? `<div dir="rtl" style="font-size:0.98rem;font-weight:800;color:#26221B;line-height:1.5">${esc(second.letters)} ${esc(second.digits)}</div>` : ''}
-          <div class="mono" style="font-size:1.15rem;font-weight:800;letter-spacing:0.12em">${esc(plate)}</div>
+          <div class="figs" style="font-size:1.15rem;font-weight:800;letter-spacing:0.12em">${esc(plate)}</div>
           <div style="font-size:0.52rem;color:#6B6257">${esc((PLATE_SPECS[car.country || S.country] || PLATE_SPECS.default).note)}</div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 12px;${FIELD}">
           <div><span style="${LABEL}">MAKE AND MODEL</span><strong>${esc(car.name)}</strong></div>
           <div><span style="${LABEL}">BODY</span><strong>${esc(car.body || '—')}</strong></div>
           <div><span style="${LABEL}">COLOUR</span><strong>${esc(car.colorName || '—')}</strong></div>
-          <div><span style="${LABEL}">FIRST REGISTERED</span><strong class="mono">${car.boughtYear ? esc(String(car.boughtYear)) : '—'}</strong></div>
+          <div><span style="${LABEL}">FIRST REGISTERED</span><strong class="figs">${car.boughtYear ? esc(String(car.boughtYear)) : '—'}</strong></div>
           <div><span style="${LABEL}">REGISTERED OWNER</span><strong>${esc(owner)}</strong></div>
         </div>
       </div>
@@ -302,9 +302,9 @@ export function renderLicenceRenewalHtml(S) {
       <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:5px">LICENCE RENEWAL - EGYPT</div>
       <div style="${FIELD}">Ten years. Renew within ${esc(String(R.renewWithinDays))} days of expiry.</div>
       <div style="${FIELD};margin-top:6px">
-        <div style="${LINE}"><span>Service fee</span><strong class="mono" style="white-space:nowrap">${esc(money(sch.serviceFee))}</strong></div>
-        ${sch.taxes != null ? `<div style="${LINE}"><span>Taxes</span><strong class="mono" style="white-space:nowrap">${esc(money(sch.taxes))}</strong></div>` : ''}
-        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Counter total</strong></span><strong class="mono" style="white-space:nowrap">${esc(money(total))}</strong></div>
+        <div style="${LINE}"><span>Service fee</span><strong class="figs" style="white-space:nowrap">${esc(money(sch.serviceFee))}</strong></div>
+        ${sch.taxes != null ? `<div style="${LINE}"><span>Taxes</span><strong class="figs" style="white-space:nowrap">${esc(money(sch.taxes))}</strong></div>` : ''}
+        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Counter total</strong></span><strong class="figs" style="white-space:nowrap">${esc(money(total))}</strong></div>
       </div>
       ${sch.medicalLastPublished != null ? `<div style="${FIELD};margin-top:6px">Medical exam ${esc(money(sch.medicalLastPublished))}, last published price. Not in the total.</div>` : `<div style="${FIELD};margin-top:6px">The medical exam is charged as its own line and no price is published for this year, so none is shown. It is not inside the total.</div>`}
       ${whyPanel([

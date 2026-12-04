@@ -111,6 +111,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* v708: FIGURES READ OFF A PHONE. Every money, hour and count figure in the game is set
+   here: the body face, whose zero is a plain oval, with tabular digits so columns line up.
+   It used to be JetBrains Mono, whose dotted zero read as a six at phone size. One
+   definition, so no screen can drift back. */
+.figs {
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
 .text-good { color: var(--brand-emerald) !important; }
 .text-bad  { color: var(--brand-crimson) !important; }
 .text-gold { color: var(--brand-gold) !important; }

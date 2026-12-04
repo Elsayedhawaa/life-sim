@@ -35,7 +35,7 @@ const money = (S, b, v) => formatMoney(Math.round(Number(v) || 0), companyBookCu
 const monthName = m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][(Number(m) || 1) - 1] || '';
 
 /* One figure on one line. */
-const row = (label, valueText, strong) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 0"><span>${esc(label)}</span><span class="mono" style="white-space:nowrap${strong ? ';font-weight:700' : ''}">${esc(valueText)}</span></div>`;
+const row = (label, valueText, strong) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 0"><span>${esc(label)}</span><span class="figs" style="white-space:nowrap${strong ? ';font-weight:700' : ''}">${esc(valueText)}</span></div>`;
 
 function projectsOf(S, biz) {
   return ((S.propertyDev && S.propertyDev.projects) || []).filter(p => p.companyId === biz.id);
@@ -559,7 +559,7 @@ function baseCard(S, biz) {
     return `<div style="padding:4px 0;border-bottom:1px solid #EDE7DA${here ? ';font-weight:600' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
         <span>${here ? '✓ ' : ''}${esc(label)}</span>
-        <span class="mono" style="white-space:nowrap">${rent ? `${esc(money(S, biz, rent))}/mo` : 'no rent'}</span>
+        <span class="figs" style="white-space:nowrap">${rent ? `${esc(money(S, biz, rent))}/mo` : 'no rent'}</span>
       </div>
       <div class="muted" style="font-size:12px">${esc(holds)} · ${staff} staff${esc(setupLine)}</div>
     </div>`;
@@ -612,7 +612,7 @@ function landCard(S, biz) {
   const offerRow = o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #EDE7DA">
       <span style="font-size:12px">${esc(o.cityFallback ? o.cityName : (o.short || o.place))}</span>
       <span style="display:flex;align-items:center;gap:8px">
-        <strong class="mono" style="font-size:12px;white-space:nowrap">${esc(money(S, biz, o.price))}</strong>
+        <strong class="figs" style="font-size:12px;white-space:nowrap">${esc(money(S, biz, o.price))}</strong>
         <button class="btn btn-sm" data-action="cc-buy-land" data-biz="${esc(biz.id)}" data-district="${esc(o.district)}" data-size="${esc(String(o.sizeSqm))}" data-floors="${esc(String(o.floors))}" data-per="${esc(String(o.perPlotSqm))}"${plotShort(o) ? ' disabled' : ''}>Buy</button>
       </span>
     </div>`;
@@ -641,13 +641,13 @@ function landCard(S, biz) {
     const shown = fits.length ? fits : priced;
     const cheapest = priced.length ? priced.reduce((a, b) => (a.total <= b.total ? a : b)) : null;
     const rows = shown.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #EDE7DA">
-        <span style="font-size:11px;white-space:nowrap">${esc(x.label)} · <strong class="mono">${esc(rowMoney(x.total))}</strong></span>
+        <span style="font-size:11px;white-space:nowrap">${esc(x.label)} · <strong class="figs">${esc(rowMoney(x.total))}</strong></span>
         <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(x.id)}" ${x.start > payerMoney ? ' disabled' : ''}>Build</button>
       </div>`).join('');
     const nothing = !priced.length
       ? `<p class="muted" style="margin:4px 0">No priced build for this plot.</p>`
       : (fits.length ? rows
-        : `<p class="muted" style="margin:4px 0">Nothing here fits your cash yet.${cheapest ? ` The cheapest build here is <span class="mono">${esc(money(S, biz, cheapest.total))}</span>.` : ''}</p>`);
+        : `<p class="muted" style="margin:4px 0">Nothing here fits your cash yet.${cheapest ? ` The cheapest build here is <span class="figs">${esc(money(S, biz, cheapest.total))}</span>.` : ''}</p>`);
     return `<div style="padding:8px 0;border-bottom:1px solid #EDE7DA">
       <div><strong>${esc(district || cityLabel(p.city || 'plot'))} · ${esc(String(p.sizeSqm))} m² · ${esc(String(p.floors))} ${Number(p.floors) === 1 ? 'floor' : 'floors'}</strong> · paid ${esc(money(S, biz, p.landCost))}</div>
       ${ownPlot ? '' : `<p class="muted" style="margin:2px 0" data-build-payer="player">Paid from your own cash, into the company.</p>`}
@@ -660,9 +660,9 @@ function landCard(S, biz) {
     const c = suspensionCost(S, p);
     if (!c) return '';
     const held = accountBalance(biz);
-    const items = c.missed.map(x => `<p class="muted" style="margin:2px 0">${esc(MON[(x.month || 1) - 1])} ${esc(String(x.year))} instalment · <span class="mono">${esc(money(S, biz, x.cash))}</span></p>`).join('');
+    const items = c.missed.map(x => `<p class="muted" style="margin:2px 0">${esc(MON[(x.month || 1) - 1])} ${esc(String(x.year))} instalment · <span class="figs">${esc(money(S, biz, x.cash))}</span></p>`).join('');
     return `<div data-suspended="${esc(p.id)}" style="margin:2px 0 6px">
-      <p class="muted" style="margin:2px 0"><strong>Suspended.</strong> The company account cannot pay, so the site is stopped: ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} missed, ${esc(String(p.monthsLeft))} month${p.monthsLeft === 1 ? '' : 's'} of build still to run. To resume: <strong class="mono">${esc(money(S, biz, c.total))}</strong>, and the account holds ${esc(money(S, biz, held))}${held < c.total ? `, still short by ${esc(money(S, biz, c.total - held))}` : `. That covers it: it is taken at the next month's turn`}. Moving money in is never refused; the missed instalments are only taken once the account holds all of it.</p>
+      <p class="muted" style="margin:2px 0"><strong>Suspended.</strong> The company account cannot pay, so the site is stopped: ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} missed, ${esc(String(p.monthsLeft))} month${p.monthsLeft === 1 ? '' : 's'} of build still to run. To resume: <strong class="figs">${esc(money(S, biz, c.total))}</strong>, and the account holds ${esc(money(S, biz, held))}${held < c.total ? `, still short by ${esc(money(S, biz, c.total - held))}` : `. That covers it: it is taken at the next month's turn`}. Moving money in is never refused; the missed instalments are only taken once the account holds all of it.</p>
       <p class="muted" style="margin:2px 0">No further months are charged while it is suspended, and nothing is taken from your own cash. The delay costs ${esc(String(c.months))} month${c.months === 1 ? '' : 's'} and the later prices: the build's finance for the missed months is charged in the last months of the build, in that year's money. Nothing extra is added for being late.</p>
       
     </div>`;
@@ -673,7 +673,7 @@ function landCard(S, biz) {
     const st = p.stalled;
     if (!st || st.code !== 'handover') return '';
     const held = accountBalance(biz);
-    return `<div data-handover="${esc(p.id)}" style="margin:2px 0 6px"><p class="muted" style="margin:2px 0"><strong>Built, waiting on the soft costs.</strong> The build is finished and paid, but the soft costs of <strong class="mono">${esc(money(S, biz, st.amountDue))}</strong> are due before the units can be handed over, and the account holds ${esc(money(S, biz, held))}${held < st.amountDue ? `, still short by ${esc(money(S, biz, st.amountDue - held))}. Nothing was taken. The soft costs are paid at the next month's turn once the account holds them, and then the units land` : `. That covers it. Nothing was taken yet: the soft costs are paid at the next month's turn and the units land`}. Nothing else is charged while it waits.</p></div>`;
+    return `<div data-handover="${esc(p.id)}" style="margin:2px 0 6px"><p class="muted" style="margin:2px 0"><strong>Built, waiting on the soft costs.</strong> The build is finished and paid, but the soft costs of <strong class="figs">${esc(money(S, biz, st.amountDue))}</strong> are due before the units can be handed over, and the account holds ${esc(money(S, biz, held))}${held < st.amountDue ? `, still short by ${esc(money(S, biz, st.amountDue - held))}. Nothing was taken. The soft costs are paid at the next month's turn once the account holds them, and then the units land` : `. That covers it. Nothing was taken yet: the soft costs are paid at the next month's turn and the units land`}. Nothing else is charged while it waits.</p></div>`;
   };
   const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled && !p.suspended && p.stalled.code !== 'handover' ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>${suspendedHtml(p)}${handoverHtml(p)}`).join('');
 
@@ -740,7 +740,7 @@ function smallerFit(district, kindId, held, country, era) {
 function statementCard(S, biz) {
   const st = companyStatement(S, biz);
   if (!st) return `<div class="card" id="cc-statement"><h3>Last month, line by line</h3><p class="muted">No month has closed yet. The first statement appears after the next month turns.</p></div>`;
-  const line = (label, value, strong) => `<tr><td>${strong ? `<strong>${esc(label)}</strong>` : esc(label)}</td><td style="text-align:right" class="mono">${strong ? `<strong>${esc(value)}</strong>` : esc(value)}</td></tr>`;
+  const line = (label, value, strong) => `<tr><td>${strong ? `<strong>${esc(label)}</strong>` : esc(label)}</td><td style="text-align:right" class="figs">${strong ? `<strong>${esc(value)}</strong>` : esc(value)}</td></tr>`;
   return `<div class="card" id="cc-statement">
     <h3>Last month, line by line</h3>
     <table class="data-table" style="width:100%;margin:6px 0">

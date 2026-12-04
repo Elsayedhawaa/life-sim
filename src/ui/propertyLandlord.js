@@ -93,8 +93,8 @@ function renderTenantCardHtml(S, prop) {
     const relWord = t.relationship >= 75 ? 'a good relationship' : t.relationship >= 50 ? 'an okay relationship' : t.relationship >= 30 ? 'a strained relationship' : 'a bad relationship';
     tenantLine = `
       <div style="margin:6px 0">
-        <strong>Tenant: ${esc(t.name)}</strong>, ${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="mono">${esc(tenantPayText(S, prop, person, t))}/mo</strong> · Reliability ${t.reliability}/100 · ${esc(relWord)} (${t.relationship}/100)
-        <br><span class="muted">There ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · Owes <strong class="mono">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${t.jobLost ? ' · <strong class="text-bad">Out of work</strong>' : ''}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
+        <strong>Tenant: ${esc(t.name)}</strong>, ${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong> · Reliability ${t.reliability}/100 · ${esc(relWord)} (${t.relationship}/100)
+        <br><span class="muted">There ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · Owes <strong class="figs">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${t.jobLost ? ' · <strong class="text-bad">Out of work</strong>' : ''}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
         ${person ? `<br><span class="muted">Listed under People, Your tenants.</span>` : ''}
       </div>`;
   } else {
@@ -102,7 +102,7 @@ function renderTenantCardHtml(S, prop) {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>No tenant right now.</strong>
-        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty flat still costs <strong class="mono">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.${afford.affordable
+        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty flat still costs <strong class="figs">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.${afford.affordable
           ? ' A new tenant is found automatically most months.'
           : ` No tenant in ${esc(afford.countryName)} can pay this rent: it is priced above the local market, where the best pay on the board is ${esc(formatMoney(afford.topPayLocal, S.country))}/mo.`}</span>
       </div>`;
@@ -114,7 +114,7 @@ function renderTenantCardHtml(S, prop) {
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
   const leaseLine = t ? `
-    <div style="margin:6px 0"><strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at <strong class="mono">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and the ${esc(sum.market.label.toLowerCase())} market are already in that rent).</span></div>` : '';
+    <div style="margin:6px 0"><strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and the ${esc(sum.market.label.toLowerCase())} market are already in that rent).</span></div>` : '';
 
   const damageHtml = openDamage.length ? `
     <div style="margin:6px 0">
@@ -123,7 +123,7 @@ function renderTenantCardHtml(S, prop) {
         <div class="item-row" style="padding:6px 0">
           <div class="item-row-main">
             <strong>${esc(d.label)}</strong>
-            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="mono">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="mono">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end' : ''}</span>
+            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="figs">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="figs">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end' : ''}</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px">
             <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(prop.id)}" data-damage="${esc(d.id)}" data-mode="full">Fix properly (${esc(formatMoney(d.costLocal, S.country))})</button>
@@ -165,7 +165,7 @@ function renderTenantCardHtml(S, prop) {
   return `
     <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
       <strong>${esc(prop.name)} (${esc(getCountry(prop.country).name)})</strong>
-      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="mono">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> · Market ${esc(sum.market.label)} (×${sum.market.rentIndex})</span>
+      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> · Market ${esc(sum.market.label)} (×${sum.market.rentIndex})</span>
       ${tenantLine}
       ${depositLine}
       ${leaseLine}
