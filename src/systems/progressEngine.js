@@ -688,7 +688,9 @@ export function computeStakes(S) {
       consequence: misses > 0
         ? `${misses} missed payment${misses > 1 ? 's' : ''} so far: at 3 missed payments it is closed and sold for half of what is left.`
         : rw.equity <= 0
-          ? 'Nothing is left of its capital, so it closes on its next losing month.'
+          ? (rw.tech || rw.company
+              ? 'Nothing is left of its capital. Covering the next month is your call: the funding card is where you put money in, or you close it.'
+              : 'Nothing is left of its capital, so it closes on its next losing month.')
           : `the losses use up the ${bizMoneyFmt(biz, rw.equity)} of capital it has left, and it closes when that is gone.`
     });
   }

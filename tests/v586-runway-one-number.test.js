@@ -55,11 +55,19 @@ assert.equal(rw.months, accountBalance(b) / rw.burn, 'the months are the account
 assert.match(rw.line, /instalment of your own build/, 'the line names the build as part of the burn, not just a month count');
 assert.match(rw.line, /wages and bills/, 'the line names the trading bills too');
 
+/* v624 - WHAT THIS PINS CHANGED. Until 0f9d2a62 the row, the desk and the sentence all read companyRunway's burn, which
+   counts the next instalment of the company's own build as a loss. That is money into its own asset, and the company's own
+   line says the build waits rather than the company closing, so the burn was never a loss. The loss line is now the last
+   settled month like every other business, the countdown divides the account by it, and the build instalment is named on
+   its own line (buildLine / .build) instead of being folded into the loss. */
 const port = businessRunway(S, b);
-assert.equal(port.months, Math.floor(rw.months), 'the portfolio row prints the same months');
-assert.equal(port.equity, rw.cash, 'and the same money');
-assert.equal(port.lossPerMonth, rw.burn, 'and the same burn');
-assert.equal(businessRunwayText(S, b).long, rw.line, 'and the same sentence');
+assert.equal(port.equity, rw.cash, 'the row and the desk read the same money');
+assert.ok(port.lastNet < 0, 'the company settled a losing month');
+assert.equal(port.lossPerMonth, Math.abs(port.lastNet), 'the loss line is the last settled month, not the build instalment');
+assert.equal(port.months, Math.max(0, Math.floor(port.equity / Math.abs(port.lastNet))), 'the countdown divides that money by that loss');
+assert.match(businessRunwayText(S, b).build, /asks the account for .* next month/, 'the build instalment is named on its own line');
+assert.match(businessRunwayText(S, b).build, /not a loss/, 'and says it is not a loss');
+assert.ok(!/instalment/.test(businessRunwayText(S, b).long), 'the loss sentence does not count the build');
 
 /* the payment and the runway are one number: the instalment the helper quotes is what leaves the account */
 const before = accountBalance(b);
