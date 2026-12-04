@@ -19,7 +19,10 @@ const bm = await import('../src/systems/businessMonthly.js');
 /* v222: the row states three things from the engine's constants and no more: the owner's hours, the takings share, the wage share. Nothing about a lighter roster or fewer staff: the roster is the same. */
 const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h/week · ${bm.launchRowWords('part_time').partTime}`;
 /* test updated for v669/v672, not a fault fixed: the wage-share clause is false after the one-cut ruling, so the row now prints launchRowWords' own words, and this pins that they still carry the engine's takings share */
-assert.ok(bm.launchRowWords('part_time').partTime.includes(`${pct}%`), 'the words carry the takings share the engine uses');
+/* test updated for the v673 wording ruling (parent, 4 Dec 2026), not a fault fixed: the old words said "takings 60% of full-time", which is false for a counter-bound shop. The part-time demand is cut to 0.6, but a gym's sold items fall to 0.816 because the staff on the counter set the month (min of market and service). So the words no longer print a percentage; they say what is true, fewer owner hours, a smaller rota, takings following what the counter can serve. Pinned instead: no takings percentage, and the three claims are present. */
+const words = bm.launchRowWords('part_time').partTime;
+assert.ok(!/\d+%/.test(words), 'no takings percentage the counter can contradict');
+assert.ok(/owner hours/.test(words) && /smaller rota/.test(words) && /counter can serve/.test(words), 'the words name the owner hours, the smaller rota and the counter');
 assert.ok(!/wages \d+%/.test(bm.launchRowWords('part_time').partTime), 'no wage-bill ratio');
 const free = mk();
 assert.ok(free[1].startsWith(phrase), free[1]);
