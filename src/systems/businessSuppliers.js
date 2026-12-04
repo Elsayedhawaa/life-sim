@@ -142,8 +142,19 @@ export function businessQualityMult(biz) {
 }
 
 /* The one line a month prints about who it buys from: the house, and what it does to the price. */
-export function catalogSupplierLine(biz) {
-  const inputs = ['beans'];
+export function catalogSupplierLine(biz, itemIds = null) {
+  /* v605 - THE LINE NAMES THE INPUT THE SHOP ACTUALLY BUYS. It was pinned to beans, so an electronics shop printed "Beans
+     from Nile Roast Supply, the usual price" on its money card. The inputs come from the items the shop sells: the caller
+     passes its catalogue's item ids, and a shop that buys nothing on a named input prints no line at all. */
+  const ids = Array.isArray(itemIds) && itemIds.length
+    ? itemIds
+    : [...new Set([
+      ...(Array.isArray(biz?.catalog?.items) ? biz.catalog.items.map(it => it && it.id) : []),
+      ...(Array.isArray(biz?.lastPL?.items) ? biz.lastPL.items.map(it => it && it.id) : []),
+      ...Object.keys(biz?.shelf || {})
+    ])];
+  const inputs = [...new Set(ids.map(id => inputForItem(id)).filter(Boolean))]
+    .filter(id => Array.isArray(INPUT_SUPPLIERS[id]) && INPUT_SUPPLIERS[id].length > 0);
   const parts = [];
   for (const inputId of inputs) {
     const sup = chosenSupplier(biz, inputId);

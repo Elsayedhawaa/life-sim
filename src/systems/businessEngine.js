@@ -896,6 +896,7 @@ export function migrateBusinesses(S) {
     if (b.manager.name !== row.name || Number(b.manager.wage) !== (Number(row.wageLocal) || 0)) S.businessRepairPending = true;
     b.manager = { ...b.manager, id: row.id, name: row.name, wage: Number(row.wageLocal) || 0, skill: Number(row.skill) || b.manager.skill };
   }
+  for (const b of S.career.businesses) { try { if (healSettledRepairMove(S, b)) S.businessRepairPending = true; } catch (e) {} }
   for (const b of S.career.businesses) { try { if (houseFromHome(S, b)) S.businessRepairPending = true; } catch (e) {} }
   /* v561 - A STORE IS NOT AN ADDRESS. Storage was offered to every trade, so a business could rent a shutter with no
      shopfront and a level cap of 0 and stand in it for good. Every business found trading from a store is moved once onto
@@ -921,8 +922,80 @@ function moveText(biz, oldPlace, oldRent, unit, rent, book) {
   return `${biz.name} used to trade from ${was}${at}. It now trades from a ${now}. Rent is ${formatMoney(Number(rent) || 0, book)} a month.`;
 }
 
+/* v605 - A UNIT'S RENT STARTS IN THE MONTH THE MONTH CAN CHARGE IT.
+   A repair move that landed in a month the shop had already settled (lastPL is this month) put the business in a unit whose
+   rent that settled month never carried: the Places screen read "rent 3,195 a month" beside a month card with no rent line
+   at all, and the shop looked like it was being charged a rent it never paid. The move is held for one month instead. The
+   shop stays where the month it is showing traded from, and it takes the unit at the start of the next month, where the
+   fold charges the rent. From then on the rent on the screen and the rent in the month are the same number. */
+const MOVE_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function monthIndexOf(S) { return (Number(S.year) || 0) * 12 + (Number(S.month) || 0); }
+function monthLabelOf(idx) {
+  const y = Math.floor((idx - 1) / 12);
+  const m = ((idx - 1) % 12) + 1;
+  return `${MOVE_MONTHS[m - 1] || ''} ${y}`.trim();
+}
+function settledThisMonth(S, biz) {
+  const pl = biz && biz.lastPL;
+  return !!(pl && Number(pl.year) === Number(S.year) && Number(pl.month) === Number(S.month));
+}
+function holdMoveUntilNextMonth(S, biz, next) {
+  const fromIdx = monthIndexOf(S) + 1;
+  biz.pendingPremises = { ...next, fromIdx };
+  return fromIdx;
+}
+/* Put the business in the unit now when the current month has not settled yet (its fold will charge the rent), or hold it
+   for the next month when it has, so no month is ever shown beside a rent it did not carry. */
+function placePremises(S, biz, next) {
+  if (settledThisMonth(S, biz)) return holdMoveUntilNextMonth(S, biz, next);
+  biz.premises = next;
+  try { ensurePremisesSize(biz); } catch (e) {}
+  biz.maxLevel = businessLevelCap(biz);
+  return 0;
+}
+/* The held move takes effect on the first month that can charge for it. Called at the head of every month fold, before the
+   rent is read, so the month that pays the rent is the month that shows the unit. */
+export function applyPendingPremises(S, biz) {
+  const p = biz && biz.pendingPremises;
+  if (!p) return false;
+  if (Number(p.fromIdx) > monthIndexOf(S)) return false;
+  const { fromIdx, ...prem } = p;
+  biz.premises = prem;
+  delete biz.pendingPremises;
+  try { ensurePremisesSize(biz); } catch (e) {}
+  biz.maxLevel = businessLevelCap(biz);
+  const book = biz.figuresCurrency || biz.country || S.country;
+  recordJournal(S, `${biz.name} moved into ${String(prem.label || 'its unit').toLowerCase()}${prem.district ? ` in ${prem.district}` : ''}, rent ${formatMoney(Number(prem.monthlyRentLocal) || 0, book)} a month, charged from this month.`, 'money');
+  return true;
+}
+/* A business a repair already put in a unit during a month that had settled rent-free: put it back where that month traded
+   from and let the unit start next month, so the screen and the settled month say the same thing. */
+export function healSettledRepairMove(S, biz) {
+  const p = biz && biz.premises;
+  if (!p || !p.movedFromHome || !p.movedFrom) return false;
+  if (Number(p.movedAt) !== monthIndexOf(S)) return false;
+  if (!settledThisMonth(S, biz)) return false;
+  if (Number(biz.lastPL && biz.lastPL.rent) > 0) return false;
+  const next = { ...p };
+  delete next.movedFrom;
+  delete next.movedAt;
+  delete next.movedFromHome;
+  holdMoveUntilNextMonth(S, biz, next);
+  biz.premises = { kind: 'home', label: 'Run from home', monthlyRentLocal: 0, conditionPct: 90 };
+  biz.maxLevel = businessLevelCap(biz);
+  return true;
+}
+
+/* WHAT A HELD MOVE SAYS. The unit is not paid for this month, so the sentence must not claim the business trades from it
+   now: it names the month the rent starts, and the rent. */
+function moveTextHeld(biz, unit, rent, book, fromIdx) {
+  const now = `${String(unit?.label || 'unit').toLowerCase()}${unit?.district ? ` in ${unit.district}` : ''}`;
+  return `${biz.name} moves into a ${now} in ${monthLabelOf(fromIdx)}. Rent is ${formatMoney(Number(rent) || 0, book)} a month, charged from that month.`;
+}
+
 export function tradeOutOfStore(S, biz) {
   if (!S || !biz || biz.dead) return null;
+  if (biz.pendingPremises) return null;
   const p = biz.premises;
   if (!p || String(p.kind || '') !== 'rented') return null;
   if (familyOfUnitId(p.unitId) !== 'storage') return null;
@@ -938,12 +1011,10 @@ export function tradeOutOfStore(S, biz) {
   const rent = Number(unit.monthlyRentLocal) || 0;
   const wasLabel = String(p.label || 'storage unit').toLowerCase();
   const wasRentStore = Number(p.monthlyRentLocal) || 0;
-  biz.premises = { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
-    monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: (Number(S.year) || 0) * 12 + (Number(S.month) || 0),
-    movedFrom: { label: wasLabel, rent: wasRentStore } };
-  ensurePremisesSize(biz);
-  biz.maxLevel = businessLevelCap(biz);
-  const storeText = moveText(biz, 'a storage unit', wasRentStore, unit, rent, book);
+  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
+    monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: monthIndexOf(S),
+    movedFrom: { label: wasLabel, rent: wasRentStore } });
+  const storeText = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, 'a storage unit', wasRentStore, unit, rent, book);
   queueScene(S, {
     key: `biz_store_moved_${biz.id}`,
     category: 'business',
@@ -956,6 +1027,7 @@ export function tradeOutOfStore(S, biz) {
 
 export function moveOutOfRetiredFamily(S, biz) {
   if (!S || !biz || biz.dead) return null;
+  if (biz.pendingPremises) return null;
   const p = biz.premises;
   if (!p || String(p.kind || '') !== 'rented' || !p.unitId) return null;
   const family = familyOfUnitId(p.unitId);
@@ -963,13 +1035,21 @@ export function moveOutOfRetiredFamily(S, biz) {
   if (unitFamiliesFor(biz.typeId).some(f => f.id === family)) return null;
   const wasLabel = String(p.label || 'unit').toLowerCase();
   const wasRent = Number(p.monthlyRentLocal) || 0;
+  const before = { ...p };
   const unit = houseBusiness(S, biz);
   if (!unit) return null;
   const book = biz.figuresCurrency || biz.country || S.country;
   const rent = Number(biz.premises?.monthlyRentLocal) || 0;
   biz.premises.movedFrom = { label: wasLabel, rent: wasRent };
+  let heldFrom = 0;
+  if (settledThisMonth(S, biz)) {
+    const next = { ...biz.premises };
+    biz.premises = before;
+    biz.maxLevel = businessLevelCap(biz);
+    heldFrom = holdMoveUntilNextMonth(S, biz, next);
+  }
   const oldPlace = family === 'storage' ? 'a storage unit' : family === 'roasting' ? 'a roasting unit' : 'a unit';
-  const text = moveText(biz, oldPlace, wasRent, unit, rent, book);
+  const text = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, oldPlace, wasRent, unit, rent, book);
   recordJournal(S, text, 'money');
   queueScene(S, {
     key: `biz_family_moved_${biz.id}`,
@@ -983,6 +1063,7 @@ export function moveOutOfRetiredFamily(S, biz) {
 
 export function houseFromHome(S, biz) {
   if (!S || !biz || biz.dead) return null;
+  if (biz.pendingPremises) return null;
   const p = biz.premises;
   /* only a business with no address of its own is housed: a rented or owned unit is already its own, whatever the unit id */
   if (p && String(p.kind || '') !== 'home' && p.unitId !== null && p.unitId !== undefined) return null;
@@ -999,12 +1080,10 @@ export function houseFromHome(S, biz) {
   const rent = Number(unit.monthlyRentLocal) || 0;
   const wasLabel = String(p?.label || 'home').toLowerCase();
   const wasRent = Number(p?.monthlyRentLocal) || 0;
-  biz.premises = { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
-    monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: (Number(S.year) || 0) * 12 + (Number(S.month) || 0),
-    movedFrom: { label: wasLabel, rent: wasRent } };
-  ensurePremisesSize(biz);
-  biz.maxLevel = businessLevelCap(biz);
-  const text = moveText(biz, 'home', wasRent, unit, rent, book);
+  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
+    monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: monthIndexOf(S),
+    movedFrom: { label: wasLabel, rent: wasRent } });
+  const text = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, 'home', wasRent, unit, rent, book);
   recordJournal(S, text, 'money');
   queueScene(S, {
     key: `biz_moved_${biz.id}`,
@@ -1686,6 +1765,9 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
 export function computeBusinessMonth(S, biz, opts = {}) {
   ensureExtendedState(S);
   normalizeBusiness(S, biz);
+  /* v605 - a unit held for this month because the month it was signed in had already settled takes effect here, before the
+     rent is read, so the month that pays the rent is the month that shows the unit. */
+  try { applyPendingPremises(S, biz); } catch (e) {}
   const now = businessMonthIndex(S);
   const staff = ensureStaffArray(S,biz);
   /* v568 - THE MANAGER IS PAID ONCE. The roster carries the manager as a staff row, and pl.manager used to add his wage on
