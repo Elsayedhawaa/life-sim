@@ -4090,7 +4090,6 @@ export function renderDeedBoxHtml(S) {
     <div class="card db-box">
       <div class="section-head">
         <h3>${icon('realestate', 18)} The Deed Box</h3>
-        <span class="muted">${props.length} ${props.length === 1 ? 'property' : 'properties'} held</span>
       </div>
       <div class="db-grid">${deeds}</div>
     </div>`;
@@ -4405,7 +4404,6 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
       <p style="font-size:0.92rem;line-height:1.55;margin:6px 0">${whereOwnerLine} ${whereCostLine}</p>
       ${/* v3 S5a, the rent answers what caused it: regime, reviews, landlord. */ (S.housing.mode === 'rent' && S.housing.monthlyRent > 0) ? `<details class="cause-block"><summary>What this rent is made of</summary>${rentCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rent is an estimate inside the country's rent regime; a review is the landlord's choice each year, not automatic.</p></details>` : ''}
       ${S.housing.mode === 'parents' ? `<p class="muted" style="font-size:0.85rem;line-height:1.55">Family-owned · Furnishing unavailable</p>` : ''}
-      ${S.housing.properties.length ? `<p style="font-size:0.85rem;line-height:1.55">${S.housing.properties.length} ${S.housing.properties.length === 1 ? 'property' : 'properties'} owned</p>` : ''}
       `}
     </div>
 

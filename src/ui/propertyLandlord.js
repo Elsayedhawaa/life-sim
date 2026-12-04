@@ -203,7 +203,7 @@ export function renderLandlordSectionHtml(S) {
   return `
     <div class="card">
       <div class="section-head">
-        <h3>Being a Landlord (${props.length})</h3>
+        <h3>Being a Landlord</h3>
         <span class="muted">Rent · Deposits · Damage</span>
       </div>
       ${props.map(p => renderTenantCardHtml(S, p)).join('')}
