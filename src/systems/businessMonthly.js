@@ -9,7 +9,7 @@ import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLau
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD}from './businessOverheads.js';
-import{settlesFromCatalog,catalogItemIds}from './businessCatalog.js';
+import{settlesFromCatalog,catalogItemIds,shelfValueLocal}from './businessCatalog.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -483,6 +483,26 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     if (goodsShare > 0 && pl.goods > 0) {
       const cut = Math.min(pl.goods, Math.round(pl.goods * goodsShare));
       if (cut > 0) { pl.goods -= cut; pl.other = Math.max(0, (Number(pl.other) || 0) - cut); pl.goodsSaving = cut; }
+    }
+    /* v609 - THE UNITS THE MONTH COULD NOT SERVE NEVER LEFT THE SHOP. The catalogue takes its stock off the shelf and prices
+       it, and only afterwards do the item lines get trimmed to what the shop could actually hand over. The trimmed units were
+       already off the shelf, so they left the shop's books without being sold, spoiled or put back: on his roastery the shelf
+       gave up 10,113 of stock while the money card charged 8,596, and 1,517 a month went missing with no row to name it. The
+       difference goes back on the shelf, the shelf's value is read off the shelf again, and the draw the shop's cash is
+       credited with is the same figure the card prints: the Goods row plus the Spoilage row, nothing else. */
+    if (pl.shelfDraw && biz.shelfDrawnUnits && Array.isArray(pl.items) && pl.items.length) {
+      let putBack = 0;
+      for (const it of pl.items) {
+        const drew = Math.max(0, Math.round(Number(biz.shelfDrawnUnits[it.id]) || 0));
+        const sold = Math.max(0, Math.round(Number(it.units) || 0));
+        const extra = drew - sold;
+        if (extra > 0) { biz.shelf[it.id] = Math.round((Number(biz.shelf[it.id]) || 0) + extra); putBack += extra; }
+      }
+      if (putBack > 0) {
+        biz.shelfValueLocal = shelfValueLocal(S, biz);
+        pl.shelfPutBackUnits = putBack;
+      }
+      pl.shelfDraw = { goods: Math.round(Number(pl.goods) || 0), spoilage: Math.round(Number(pl.spoilage) || 0) };
     }
     /* a slice that raises the conversion while the door already takes 30 in 100 changes nothing: say so plainly */
     if (pl.chain && pl.chain.conversionCapped && effPre && effPre.levers && effPre.levers.conversionShare > 0) {

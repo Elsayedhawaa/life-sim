@@ -1947,7 +1947,16 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     biz.blockedOwnerQualified = ownerQualified;
   } else if (biz.blockedRole) { delete biz.blockedRole; delete biz.blockedRoster; delete biz.blockedOwnerQualified; }
   /* v566 - the shelf the month sold from and spoiled is written back, so next month starts with what is really left */
-  if (cat && cat.shelfAfter) { biz.shelf = cat.shelfAfter; biz.shelfMonthKey = shelfMonthKey; }
+  if (cat && cat.shelfAfter) {
+    /* v609 - what the shelf actually gave up, per item, so the month can put back the units it never sold (businessMonthly). */
+    const before = biz.shelfMonthStart || {};
+    const drawn = {};
+    for (const k of new Set([...Object.keys(before), ...Object.keys(cat.shelfAfter)])) {
+      drawn[k] = Math.max(0, Math.round((Number(before[k]) || 0) - (Number(cat.shelfAfter[k]) || 0)));
+    }
+    biz.shelfDrawnUnits = drawn;
+    biz.shelf = cat.shelfAfter; biz.shelfMonthKey = shelfMonthKey;
+  }
   /* v574 - A SHOP BUYS ITS OWN STOCK, OUT OF ITS OWN MONEY, ONCE THE MONTH HAS TRADED. The month sells only what is on the
      shelf, and the only order path was the player buying days of cover by hand, so a shop he paid for emptied its opening
      stock and starved while it had money of its own. At the end of the month the shop now places its own standing order:
