@@ -5756,7 +5756,6 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>Gold Bullion Vault (${goldWord === 'gold' ? 'Spot' : '21K Spot'}: ${esc(formatMoney(goldG, S.country))}/g)</h2>
-        <span class="hud-pill mono text-gold">${S.money.goldGrams21k}g Held</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
         <div><strong class="figs">${S.money.goldGrams21k}g</strong> <span class="muted">of ${goldWord} held</span></div>
@@ -5769,8 +5768,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
             ${S.money.cash < goldG * 20 ? lockReason('Not enough cash for 20g of gold', `Need ${esc(formatMoney(Math.round(goldG * 20 - S.money.cash), S.country))} more`) : ''}
             <button class="btn btn-sm" data-action="buy-gold" data-grams="100" ${S.money.cash >= goldG * 100 ? '' : 'disabled'}>Buy 100g Bar</button>
             ${S.money.cash < goldG * 100 ? lockReason('Not enough cash for a 100g bar', `Need ${esc(formatMoney(Math.round(goldG * 100 - S.money.cash), S.country))} more`) : ''}
-            <button class="btn btn-sm" data-action="sell-gold" data-grams="${Math.min(10,S.money.goldGrams21k)}" ${S.money.goldGrams21k >= 1 ? '' : 'disabled'}>Sell ${Math.min(10, S.money.goldGrams21k)}g</button>
-            ${S.money.goldGrams21k < 1 ? lockReason('You hold no gold to sell', 'Buy gold first') : ''}
+            ${S.money.goldGrams21k >= 1 ? `<button class="btn btn-sm" data-action="sell-gold" data-grams="${Math.min(10,S.money.goldGrams21k)}">Sell ${Math.min(10, S.money.goldGrams21k)}g</button>` : ''}
           </div>
         </div>
       </div>
