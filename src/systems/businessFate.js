@@ -281,7 +281,7 @@ function rawSpouseReactionScene(S, biz, spouse) {
     ? ` It lost ${formatMoney(Math.abs(biz.lastPL.net), S.country)} last month alone.`
     : '';
   const deadNote = biz.dead === true
-    ? `${biz.name} has closed${biz.deathCause ? `, ${biz.deathCause}` : ''}, and the income it brought in is gone.`
+    ? `${biz.name} has closed${biz.deathCause ? (/^closed\b/i.test(biz.deathCause) ? biz.deathCause.replace(/^closed/i, '') : `, ${biz.deathCause}`) : ''}, and the income it brought in is gone.`
     : `${biz.name} has lost money ${Number(biz.monthsLosing) || 0} month${(Number(biz.monthsLosing) || 0) === 1 ? '' : 's'} in a row.${lost}`;
   if (affection >= 55) {
     /* Support: a strong relationship holds — and the spouse helps cut
@@ -292,7 +292,7 @@ function rawSpouseReactionScene(S, biz, spouse) {
       maxPerLife: 1,
       category: 'relationship',
       title: `${first} Worries About ${biz.name}`,
-      text: `${deadNote} ${first} sits down with you after dinner. ${biz.dead === true ? '"I know this hurts. It is over now, and we will get through it. Let us look at what is left and what comes next."' : '"I know this hurts. We will get through it, but we have to stop the bleeding. Let us go through the costs together and cut what we can."'}`,
+      text: `${deadNote} ${first} sits down with you after dinner. ${biz.dead === true ? '"So that is that. The business is gone, and the money went with it. Let us see what is left."' : '"I know this hurts. We will get through it, but we have to stop the bleeding. Let us go through the costs together and cut what we can."'}`,
       choices: biz.dead === true ? [
         {
           label: 'Sit down together and go through what is left',

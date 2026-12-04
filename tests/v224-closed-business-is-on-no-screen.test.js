@@ -12,7 +12,7 @@ const s = createNewLifeState({ country: 'egy', seed: 7 });
 const mk = (id, name, extra) => ({ id, name, typeId: 'roastery_chain', country: 'egy', figuresCurrency: 'egy', staff: [], history: [], level: 1, capitalInvested: 1000,
   lastPL: { year: 1998, month: 5, revenue: 100, costs: 90, tax: 0, net: 10 }, monthsLosing: 0, ...extra });
 const open = mk('b_open', 'Hawaa Specialty');
-const tech = mk('b_tech', 'Hawaa Tech', { dead: true, deathCause: 'closed for want of funding', monthsLosing: 32, lastPL: { year: 1997, month: 7, revenue: 0, costs: 12712, tax: 0, net: -12712 } });
+const tech = mk('b_tech', 'Hawaa Tech', { dead: true, deathCause: 'closed for want of funding. It was 12,712 EGP short a month and its reserve held 0 EGP', monthsLosing: 32, lastPL: { year: 1997, month: 7, revenue: 0, costs: 12712, tax: 0, net: -12712 } });
 const cons = mk('b_cons', 'Hawaa Construction', { dead: true, deathCause: 'closed for want of funding', monthsLosing: 26, lastPL: { year: 1997, month: 12, revenue: 0, costs: 21874, tax: 0, net: -21874 } });
 s.career.businesses = [tech, cons, open];
 s.career.business = tech;
@@ -34,3 +34,14 @@ const costBefore = tech.monthlyCost = 500;
 const scene = buildSpouseReactionScene(s, tech, spouse);
 assert.ok(scene && scene.choices.every(c => !/trim|cut costs/i.test(c.label)), 'no cost-cut choice on a closed business');
 console.log('v224 closed business test: pass');
+
+/* the card body does not stutter: "has closed, closed for want of funding" */
+{
+  const sc = buildSpouseReactionScene(s, tech, spouse);
+  assert.ok(!/closed,? closed/i.test(sc.text), 'no "closed, closed" in the card body: ' + sc.text);
+  assert.match(sc.text, /Hawaa Tech has closed for want of funding\. It was 12,712 EGP short a month and its reserve held 0 EGP, and the income it brought in is gone\./);
+  assert.match(sc.text, /So that is that\. The business is gone, and the money went with it\. Let us see what is left\./);
+  const other = buildSpouseReactionScene(s, { ...tech, deathCause: 'sold off after three missed payments' }, spouse);
+  assert.match(other.text, /has closed, sold off after three missed payments, and the income/);
+  console.log('v224 card wording: pass');
+}
