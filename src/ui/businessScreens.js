@@ -1075,7 +1075,7 @@ function leaseCardHtml(S, biz, pl) {
      business to, its rent, and a button that signs it. */
   const sizes = units.filter(u => u.family === unit.family);
   const sizeRows = sizes.length > 1 ? `${sectionHead('Pick a size')}
-    <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly and the street moves it.</div>
+    <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly: the unit you hold reads the rent you pay, and the other sizes are priced on ${esc(biz.premises?.district ? `${biz.premises.district}'s street` : `an average ${biz.city || S.city} street`)}.</div>
     ${sizes.map(u => `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, rentOf(u), country)} a month</small></span><button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button></div>`).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the going rate, and each row prints the rate that street asks a month. Your own lease is the rent you signed, which is the rent the month charges.</div>
@@ -1113,7 +1113,13 @@ function placesHtml(S, biz, pl) {
     : null;
   const branches = biz.isBranch ? [] : listBranches(S, biz);
   const districts = districtsForCity(biz.city || S.city, country) || [];
-  const options = districts.map(d => `<option value="${esc(typeof d === 'string' ? d : d.name || d.district || '')}">${esc(typeof d === 'string' ? d : d.name || d.district || '')}</option>`).join('');
+  /* v607 - THE DROPDOWN SHOWS THE DISTRICT THE LEASE CARRIES, OR NOTHING. Nothing was ever marked selected, so a shop whose
+     lease carries no district opened with the first street in the list showing as if he had chosen it, and the sentence
+     under it then named a street the shop does not have. */
+  const storedDistrict = String((biz.premises && biz.premises.district) || '');
+  const districtName = d => String(typeof d === 'string' ? d : (d && (d.name || d.district)) || '');
+  const options = districts.map(d => `<option value="${esc(districtName(d))}"${districtName(d) === storedDistrict ? ' selected' : ''}>${esc(districtName(d))}</option>`).join('');
+  const districtPlaceholder = storedDistrict || !districts.length ? '' : '<option value="" selected>Pick a district</option>';
   return `
     <div class="bd-tiles">
       ${place ? tile('Where', esc(place)) : ''}
@@ -1133,7 +1139,7 @@ function placesHtml(S, biz, pl) {
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
     <div class="bd-picker">
-      <select id="biz-district-${esc(biz.id)}" aria-label="District">${options || '<option value="">No districts</option>'}</select>
+      <select id="biz-district-${esc(biz.id)}" aria-label="District">${districtPlaceholder}${options || '<option value="">No districts</option>'}</select>
       <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button>
     </div>
     ${branches.length ? sectionHead('Branches') + branches.map(br => {
