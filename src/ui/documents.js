@@ -527,7 +527,14 @@ export function renderMonthlyCashflowSlipHtml(S) {
       ${sum.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="mono">−${formatMoney(sum.businessTax, S.country)}</strong></div>` : ''}
       ${sum.tax > 0 && sum.payrollDeductions == null ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate payroll and business breakdown.</div>` : ''}
       <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(S.country)} / Mortgage / Staff)</span><strong class="mono">${sum.housing > 0 ? '−' : ''}${formatMoney(sum.housing, S.country)}</strong></div>
-      <div class="doc-slip-row"><span>Living Basket, Tuition, Insurance &amp; Vehicles</span><strong class="mono">${sum.living > 0 ? '−' : ''}${formatMoney(sum.living, S.country)}</strong></div>
+      ${(() => { const biz = Math.round(Number(sum.livingBusiness) || 0); const hh = Math.round((Number(sum.living) || 0) - biz);
+        /* v670 - the statement called 260,976 "Living Basket, Tuition, Insurance & Vehicles" when his household's own living
+           was 740: the rest was six businesses' running costs, retained profit and profit shares. They are named apart here
+           and still add to the same total, so the net below does not move. An older save has no livingBusiness and prints
+           exactly what it printed before. */
+        return `<div class="doc-slip-row"><span>Your household: living basket, tuition, insurance &amp; vehicles</span><strong class="mono">${hh > 0 ? '−' : ''}${formatMoney(hh, S.country)}</strong></div>`
+          + (biz > 0 ? `<div class="doc-slip-row"><span>Your businesses: running costs, retained profit &amp; profit shares</span><strong class="mono">−${formatMoney(biz, S.country)}</strong></div>` : '');
+      })()}
       ${sum.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="mono">−${formatMoney(sum.support, S.country)}</strong></div>` : ''}
       ${sum.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split Installments</span><strong class="mono">−${formatMoney(sum.debt, S.country)}</strong></div>` : ''}
       ${serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home service charges</span><strong class="mono">−${formatMoney(serviceCharge, S.country)}</strong></div>` : ''}
