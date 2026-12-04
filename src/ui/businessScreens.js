@@ -883,7 +883,9 @@ function leaseCardHtml(S, biz, pl) {
     const rowRent = Math.round(q.rent);
     const pay = Math.round(q.payroll);
     const after = Math.round(q.net);
-    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 ? ' · best net' : ''}</strong><small>rent ${money(S, rowRent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, pay, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
+    /* v598 - a street that brings more people than the team can serve carries one plain line under its row, built from the
+       month's own figures in the quote. Nothing is printed where the team already serves the street. */
+    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 ? ' · best net' : ''}</strong><small>rent ${money(S, rowRent, country)} · would take ${money(S, takes, country)} · payroll ${money(S, pay, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>${q.unservedLine ? `<div class="bd-row-note">${esc(q.unservedLine)}</div>` : ''}`;
   }).join('');
   /* v580 - WHY THE STREETS PAY THE SAME: THE TEAM IS THE LIMIT. Two districts with the same takings are not a bug, the rota is
      the cap, and a player reading four rows of takings cannot know that unless the desk says it. */

@@ -7,6 +7,7 @@
    street. Nothing is written to the player's state; the copy is thrown away after one month. */
 import { cloneWorld } from '../core/cloneWorld.js';
 import { computeBusinessMonthFull } from './businessMonthly.js';
+import { TICKET } from './companyDemandChain.js';
 import { listCommercialPremises } from './businessPremises.js';
 
 const CACHE = new Map();
@@ -79,8 +80,30 @@ function quoteUncached(S, biz, unitId, district) {
     net: num(pl.net),
     tax: num(pl.tax),
     notes: Array.isArray(pl.monthEffectNotes) ? pl.monthEffectNotes.slice(0, 6) : [],
+    /* v598 - THE STREET THAT BRINGS MORE PEOPLE THAN THE TEAM CAN SERVE SAYS SO, in the month's own figures. The row still
+       quotes his shop at his size, because that is the decision he is making; this is the one line that tells him a busy
+       street is not useless. No estimate of what a bigger shop would earn, and nothing printed on a street his team can
+       already serve. */
+    unservedLine: unservedStreetLine(pl),
     goodsShortfall: pl.goodsShortfall || null,
     year: Number(pl.year),
     month: Number(pl.month)
   };
+}
+
+/* One plain line, only when the street brings meaningfully more people a day than the team serves. Both numbers come from
+   the month that was just settled on the copy: the door it counted and the units the rota could serve. */
+function unservedStreetLine(pl) {
+  const ch = (pl && pl.chain) || {};
+  const visitsDay = Math.round(Number(ch.visitsDay) || 0);
+  const servedUnits = Math.min(Number(ch.unitsMonth) || 0, Number(ch.serviceUnits) || 0);
+  const perVisit = Number(TICKET && TICKET.unitsPerVisit) || 1.4;
+  const servedDay = Math.round(servedUnits / perVisit / 30.4);
+  if (!(visitsDay > 0) || !(servedDay > 0)) return null;
+  /* The line is for a street that brings MEANINGFULLY more than the team can serve: twice what it serves or more. A street
+     that merely runs a little ahead of the rota is not a growth story worth a sentence. */
+  if (visitsDay < servedDay * 2) return null;
+  const shown = Math.round(servedDay / 10) * 10;
+  const n = v => v.toLocaleString('en-US');
+  return `${n(visitsDay)} people walk past here a day and your team serves about ${n(shown)}. A bigger shop on this street would use the rest.`;
 }
