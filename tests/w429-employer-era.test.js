@@ -76,6 +76,11 @@ const jobsIn = (c, y) => { const S = createNewLifeState({ seed: 3, country: c, b
    a post before 2005. usa and egy each list one or two fewer rows in the older years
    and one fewer in 2026; gbr, deu, jpn and ind are unchanged. These are the counts
    with the rule in (and since d6c75a97 one pilot card per board: the duplicate aviation_pilot First Officer row is gone, one fewer for usa in every year and egy in 2010 and 2026), so any further shrink still trips the assertion. */
-const floors = { usa: [54, 62, 65, 74], egy: [55, 61, 68, 76], gbr: [51, 58, 62, 69], deu: [43, 48, 53, 60], jpn: [26, 28, 32, 39], ind: [36, 39, 43, 50] };
+/* era-c1 0001 lowered five floors by one: gbr 2010 62->61, deu 1995 48->47, jpn 1978 26->25, jpn 1995 28->27. These are minimum-size guards (>=), not pins.
+   The dedupe removed one post per cell, each the business-track "Junior Analyst" at a bank whose finance track still lists "Junior Analyst / Teller"
+   there: NatWest (gbr 2010), Deutsche Bank (deu 1995), Sumitomo Bank (jpn 1978), Mitsubishi Bank (jpn 1995). The same row also left ind 1978 SBI, 1995 and
+   2010 HDFC, 2026 ICICI, whose floors sit below the counts and did not move. usa and egy, and every other cell, are unchanged. A further lowering needs
+   the same evidence: the diff of the two lists and the reason each row left. */
+const floors = { usa: [54, 62, 65, 74], egy: [55, 61, 68, 76], gbr: [51, 58, 61, 69], deu: [43, 47, 53, 60], jpn: [25, 27, 32, 39], ind: [36, 39, 43, 50] };
 for (const [c, f] of Object.entries(floors)) [1978, 1995, 2010, 2026].forEach((y, i) => assert.ok(jobsIn(c, y).length >= f[i], `${c} ${y} list shrank below ${f[i]}`));
 console.log('w429 ok');
