@@ -74,7 +74,7 @@ export function seedShelfIfNeeded(S, biz, sample) {
     if (units > 0) { shelf[line.id] = units; total += units; }
   }
   if (!total) return false;
-  biz.shelf = shelf;
+  shelfSetUnits(S, biz, shelf);
   biz.shelfSeeded = true;
   recordJournal(S, `${biz.name}: opening stock arrived, ${total} units across ${Object.keys(shelf).length} lines, about six weeks of its own trade. Nothing was charged. Stock is bought from the Products tab from now on.`, 'business');
   return true;
@@ -140,8 +140,7 @@ export function shelfOrder(S, biz, itemId, days) {
   if (!q.ok) return q;
   if ((Number(S.money.cash) || 0) < q.cost) return { ok: false, msg: `The order costs ${q.cost} and the household holds ${Math.round(S.money.cash || 0)}.` };
   walletMove(S, -q.cost, `${biz.name}: ${days} days of stock`, 'business');
-  biz.shelf = biz.shelf || {};
-  biz.shelf[itemId] = Math.round((Number(biz.shelf[itemId]) || 0) + q.units);
+  shelfAddStock(S, biz, itemId, q.units, q.unitCost);
   recordJournal(S, `${biz.name}: ordered ${q.units} units of stock for ${q.cost} EGP, ${q.days} days of cover.`, 'money');
   return { ok: true, msg: `Ordered ${q.units} units for ${q.cost} EGP. ${q.days} days of cover.` };
 }
@@ -215,6 +214,65 @@ export function shopShelfCoverDays(biz, monthItems = null) {
    cost: buying stock moves money from one to the other and changes nothing, selling moves stock into goods sold against
    takings, and spoiling writes stock off. Read any other way the shop pays for the same beans twice, once when it buys
    them and again when it sells them. */
+/* v612 - WHAT IS ON THE SHELF COST WHAT IT COST WHEN IT WAS BOUGHT. The shelf kept units and nothing else, so the month
+   valued it at today's invoice: the moment the catalogue price moved, every unit already in the tin was re-priced, and the
+   goods line moved with it. On his roastery that is a real month, not a rounding: the item prices went up a quarter in the
+   same release. The shelf now keeps the cost of a unit beside the units, and a delivery is blended into what is already
+   there, which is how a counter really prices a cup: the average of what is in the tin, not the price on the last invoice.
+   Every path that puts units on the shelf comes through shelfAddStock or shelfSetUnits, so the two figures cannot drift. */
+export function shelfCosts(biz) { return (biz && biz.shelfCost && typeof biz.shelfCost === 'object') ? biz.shelfCost : {}; }
+/* What one unit of this line costs the shop: what the shelf paid for it, or today's invoice when it has never held any. */
+export function shelfUnitCost(S, biz, itemId) {
+  const held = Number(shelfCosts(biz)[itemId]);
+  if (Number.isFinite(held) && held > 0) return held;
+  const cat = getVentureCatalog(biz && biz.typeId);
+  const line = cat && Array.isArray(cat.items) ? cat.items.find(i => i.id === itemId) : null;
+  if (!line) return 0;
+  return Math.max(0, Number(localPrice0(S, line.unitCostUsd2026, biz && biz.typeId)) || 0);
+}
+/* Stock goes on the shelf here and nowhere else: a hand order, the shop's own standing order, the opening stock, the month's
+   put-back and the migration all come through this one call, so a line can never hold units whose cost nobody knows. */
+export function shelfAddStock(S, biz, itemId, units, unitCost) {
+  const add = Math.round(Math.max(0, Number(units) || 0));
+  if (!biz || !itemId || !(add > 0)) return 0;
+  biz.shelf = biz.shelf || {};
+  biz.shelfCost = Object.assign({}, shelfCosts(biz));
+  const have = Math.max(0, Number(biz.shelf[itemId]) || 0);
+  const haveCost = Number(biz.shelfCost[itemId]) || 0;
+  const paid = Math.max(0, Number(unitCost) || 0) || shelfUnitCost(S, biz, itemId);
+  biz.shelf[itemId] = have + add;
+  biz.shelfCost[itemId] = Math.round(((have * haveCost + add * paid) / (have + add)) * 100) / 100;
+  return biz.shelf[itemId];
+}
+/* The shelf's units are replaced wholesale when a month has sold and spoiled what it sold: the average cost of what is left
+   does not change, because a sale takes its own share of the average with it. Lines with no cost on record are valued at
+   today's invoice, which is what the opening stock and the migration are. */
+export function shelfSetUnits(S, biz, unitsById) {
+  const next = {};
+  for (const [id, n] of Object.entries(unitsById || {})) {
+    const u = Math.round(Math.max(0, Number(n) || 0));
+    if (u > 0) next[id] = u;
+  }
+  biz.shelf = next;
+  const costs = {};
+  for (const id of Object.keys(next)) {
+    const held = Number(shelfCosts(biz)[id]) || 0;
+    costs[id] = held > 0 ? held : shelfUnitCost(S, biz, id);
+  }
+  biz.shelfCost = costs;
+  return next;
+}
+/* v612 - ONE MIGRATION, ONCE. A save that predates the stored cost has units and no cost beside them, so the first month
+   it is seen values the whole shelf at today's invoice and marks the record, which is the honest reading: nobody knows what
+   that stock was bought for. Idempotent by the flag, and by the fact that it only fills costs it cannot find. */
+export function migrateShelfCosts(S, biz) {
+  if (!biz || typeof biz !== 'object') return false;
+  if (biz.shelfCostMigrated) return false;
+  biz.shelfCostMigrated = true;
+  if (!biz.shelf || !Object.keys(biz.shelf).length) { biz.shelfCost = Object.assign({}, shelfCosts(biz)); return false; }
+  shelfSetUnits(S, biz, biz.shelf);
+  return true;
+}
 export function shelfValueLocal(S, biz) {
   const cat = getVentureCatalog(biz && biz.typeId);
   if (!cat || !Array.isArray(cat.items)) return 0;
@@ -222,7 +280,7 @@ export function shelfValueLocal(S, biz) {
   for (const line of cat.items) {
     const units = Math.max(0, Number((biz.shelf || {})[line.id]) || 0);
     if (!units) continue;
-    value += units * localPrice0(S, line.unitCostUsd2026, biz.typeId);
+    value += units * shelfUnitCost(S, biz, line.id);
   }
   return Math.round(value);
 }
@@ -304,7 +362,9 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
        of what they cost. The shelf now carries its value at the item's own unit cost, so the month is charged for the
        goods it sold. */
     stock: Math.max(0, Number((biz.shelf || {})[i2.id]) || 0),
-    stockValue: Math.round(Math.max(0, Number((biz.shelf || {})[i2.id]) || 0) * Math.max(0.01, Math.round(lp(i2.unitCostUsd2026) * 100) / 100) * 100) / 100,
+    /* v612 - the shelf is valued at what it paid, not at today's invoice. No S in this function: the fallback is the same
+       local price the item line was just priced with. */
+    stockValue: Math.round(Math.max(0, Number((biz.shelf || {})[i2.id]) || 0) * Math.max(0.01, Number(shelfCosts(biz)[i2.id]) || Math.round(lp(i2.unitCostUsd2026) * 100) / 100) * 100) / 100,
     pending: null, wip: null, history: []
   }));
   const ledger = { version: 1, lastMonth: null, lastResult: null, items };

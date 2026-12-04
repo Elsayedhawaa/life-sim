@@ -53,7 +53,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, SHOP_COVER_WARN_DAYS, courierFeeFor } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, SHOP_COVER_WARN_DAYS, courierFeeFor } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -1485,7 +1485,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v572 - the first stock, bought and paid for, so the shop can trade in its first month instead of opening empty */
   if (!preview && stockCost > 0 && stockPlan.units > 0) {
     walletMove(S, -stockCost, `Opening stock for ${name}`, 'business');
-    biz.shelf = Object.assign({}, stockPlan.lines);
+    shelfSetUnits(S, biz, stockPlan.lines);
     biz.shelfSeeded = true;
     recordJournal(S, `${biz.name}: opening stock bought, ${stockPlan.units} units for ${formatMoney(stockCost, S.country)}, about six weeks of the trade it opens with.`, 'money');
   }
@@ -1887,6 +1887,8 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   let revenue = Math.max(0, Math.round(demandBase));
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);
+  /* v612 - a save that predates the stored shelf cost is valued once, at today's invoice, and marked */
+  if (settlesFromCatalog(biz.typeId)) migrateShelfCosts(S, biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
   seedShelfIfNeeded(S, biz, () => {
@@ -1955,7 +1957,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
       drawn[k] = Math.max(0, Math.round((Number(before[k]) || 0) - (Number(cat.shelfAfter[k]) || 0)));
     }
     biz.shelfDrawnUnits = drawn;
-    biz.shelf = cat.shelfAfter; biz.shelfMonthKey = shelfMonthKey;
+    shelfSetUnits(S, biz, cat.shelfAfter); biz.shelfMonthKey = shelfMonthKey;
   }
   /* v574 - A SHOP BUYS ITS OWN STOCK, OUT OF ITS OWN MONEY, ONCE THE MONTH HAS TRADED. The month sells only what is on the
      shelf, and the only order path was the player buying days of cover by hand, so a shop he paid for emptied its opening
@@ -1984,8 +1986,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
         }
         const units = lines.reduce((n, l) => n + l.units, 0);
         if (units > 0) {
-          biz.shelf = biz.shelf || {};
-          for (const l of lines) biz.shelf[l.id] = Math.round((Number(biz.shelf[l.id]) || 0) + l.units);
+          for (const l of lines) shelfAddStock(S, biz, l.id, l.units, l.unitCost);
           /* the money leaves the shop once for the month, however many times the month is computed */
           if (biz.stockOrderMonthKey !== shelfMonthKey) {
             biz.retainedEarnings = Math.round((Number(biz.retainedEarnings) || 0) - cost);
@@ -2106,7 +2107,7 @@ export function buyShelfFromMonth(S, biz, monthNet) {
     let units = Math.floor(l.units * share);
     while (units > 0 && spent + Math.round(units * l.unitCost) > pay) units -= 1;
     if (!(units > 0)) continue;
-    biz.shelf[l.id] = Math.round((Number(biz.shelf[l.id]) || 0) + units);
+    shelfAddStock(S, biz, l.id, units, l.unitCost);
     spent += Math.round(units * l.unitCost);
     bought += units;
   }

@@ -9,7 +9,7 @@ import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLau
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD}from './businessOverheads.js';
-import{settlesFromCatalog,catalogItemIds,shelfValueLocal}from './businessCatalog.js';
+import{settlesFromCatalog,catalogItemIds,shelfValueLocal,shelfAddStock,shelfUnitCost}from './businessCatalog.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -496,7 +496,8 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
         const drew = Math.max(0, Math.round(Number(biz.shelfDrawnUnits[it.id]) || 0));
         const sold = Math.max(0, Math.round(Number(it.units) || 0));
         const extra = drew - sold;
-        if (extra > 0) { biz.shelf[it.id] = Math.round((Number(biz.shelf[it.id]) || 0) + extra); putBack += extra; }
+        /* v612 - the units go back at the cost they left at, so putting them back cannot move the shelf's average */
+        if (extra > 0) { shelfAddStock(S, biz, it.id, extra, shelfUnitCost(S, biz, it.id)); putBack += extra; }
       }
       if (putBack > 0) {
         biz.shelfValueLocal = shelfValueLocal(S, biz);
