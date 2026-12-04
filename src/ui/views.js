@@ -85,9 +85,7 @@ import {
   incomeTaxNote,
   isNoPersonalIncomeTaxCountry,
   inflationRate,
-  contractRuleFor,
-  vacationEntitlementDays, eraUsdCost,
-  vacationRuleFor,
+  eraUsdCost,
   eraLocalHouseCost, eraBuildCostPerM2, statutoryRetirementAge
 } from '../data/economy.js';
 import { eraLoanRates, monthlyMortgagePayment } from '../systems/worldEvents.js';
@@ -3642,19 +3640,12 @@ export function renderWorkTabHtml(S, uiState = {}) {
         <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
         ${(showAll || allJobs.length > openJobs.length) && !S.career.retired ? `<button type="button" class="btn btn-sm ${showAll ? 'btn-navy' : ''}" data-action="toggle-job-qual">${showAll ? 'Only roles open to me' : `Also show ${allJobs.length - openJobs.length} I cannot do yet`}</button>` : ''}
       </div>`}
-      ${(() => {
-        /* v2.18 purge — what every job in this country comes with, printed
-           once above the market instead of on all 35 listings: medical
-           cover, sick leave and the standard annual-leave days are the
-           same for every job here. A listing only adds its own leave
-           line when its track experience earns more than the standard. */
-        const mc = contractRuleFor(S.country);
-        const mv = vacationRuleFor(S.country);
-        const base = vacationEntitlementDays(S.country, 0);
-        const rise = (mv.steps || []).length ? `, rising to ${mv.steps[mv.steps.length - 1][1]} days after ${mv.steps[mv.steps.length - 1][0]} years` : '';
-        if (jailed) return ''; /* no leave entitlement is worth printing to a man inside */
-        return `<p class="muted">Annual leave: ${base} days · Sick leave: ${mc.sickDaysPaid} paid days · Medical insurance: ${esc(mc.note)}</p>`;
-      })()}
+      ${/* v223 - THE MARKET HEADER WAS A FALSE SUMMARY. The v2.18 purge printed one
+           "Annual leave: 21 days · Sick leave: 90 paid days · Medical insurance: ..." line
+           above the market as if the figures were the same for every job, but the engine
+           gives each job its own: pension follows the salary and annual leave rises with
+           years on the track. Each card's BENEFITS chips print the real figures, so the
+           header line goes. */ ''}
       ${jailed ? '<p class="muted">No listings while you are inside.</p>' : filteredJobs.map(j => renderMarketListingHtml(S, j)).join('')}
     </div>
   `;
