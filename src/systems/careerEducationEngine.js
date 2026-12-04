@@ -2610,7 +2610,15 @@ const TRACK_WEEKLY_HOURS = {
   psychology: s => Math.round(s * 0.85), clinical_psych: s => Math.round(s * 0.85),
   aviation: () => 40, aviation_pilot: () => 40,
   teaching: () => 32, edtech_curriculum: () => 34,
-  bpo: s => Math.round(s * 0.9)
+  bpo: s => Math.round(s * 0.9),
+  /* era-c1 ROLE HOURS BY SECTOR (design estimates, mine, not statistics): 29 of 31 rows on the 1997 Egyptian board printed the 48-hour
+     statutory week, so a bank clerk and a site engineer read the same. Desk and office roles (banking and finance, analysis, HR,
+     marketing, software, design, diplomacy) now print the 40-hour office week, capped at the country's own statutory week so a country
+     with a shorter law keeps its figure (Australia 38). A university post reads 34 on the same cap. Roles that work the full statutory
+     week (retail, hotels, law, accounting, consulting, engineering sites, media) and every rule above are unchanged. No source gives
+     these per-sector figures, so they are estimates and are labelled as such here. */
+  ...Object.fromEntries(['finance', 'business', 'investment', 'islamic_finance', 'sovereign_pe', 'quant_risk', 'analytics', 'hr', 'marketing', 'product', 'diplomacy_policy', 'software', 'tech', 'qa_engineering', 'web_development', 'product_design', 'legacy_mainframe'].map(id => [id, s => Math.min(s, 40)])),
+  academia: s => Math.min(s, 34)
 };
 /* The week a listing shows. Everything not named above keeps the country's own statutory week. */
 export function weeklyHoursForTrack(trackId, statutoryWeek) {
