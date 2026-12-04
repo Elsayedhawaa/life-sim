@@ -95,6 +95,20 @@ function tile(label, value, cls = '') {
 function row(label, value, cls = '', note = '') {
   return `<div class="bd-row${cls ? ` ${cls}` : ''}"><span class="bd-row-label">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span><span class="bd-row-value">${value}</span></div>`;
 }
+/* WHY A LICENSED TRADE'S MONTH EARNS NOTHING. A clinic with no doctor takes no patients, and the engine refuses the month
+   rather than discounting it. It records which of the two ways the role could be filled is missing: nobody on the payroll
+   holds it, and he does not hold it himself. Both are true on a clinic he just opened, so both print, each in the words
+   that are true of it. The card names it once; the month says what it cost. */
+function blockedRoleParts(rec) {
+  const role = rec && rec.blockedRole ? String(rec.blockedRole) : '';
+  if (!role) return [];
+  const parts = [];
+  if (rec.blockedRoster) parts.push(`no ${role} on the payroll`);
+  if (!rec.blockedOwnerQualified) parts.push('you are not qualified to do this yourself');
+  return parts.length ? parts : [`no ${role} on the payroll`];
+}
+const capFirst = t => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
 function sectionHead(title, right = '') {
   return `<div class="bd-section-head"><h4>${esc(title)}</h4>${right}</div>`;
 }
@@ -230,6 +244,9 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   if (!managed) alerts.push(['Nobody runs it', 'team']);
   if (!canLegallyEarn(S)) alerts.push(['No valid work status', '']);
   if (biz.dead) alerts.push(['Closed', '']);
+  /* A MONTH THAT TOOK NOTHING SAYS WHY, ON THE CARD. The engine refuses the month outright, so the hero above reads zero and
+     the reason is one press from the roster that fixes it. */
+  if (!biz.dead && blockedRoleParts(biz).length) alerts.push([capFirst(blockedRoleParts(biz).join(', and ')), 'team']);
   /* v576 - the funding warning sits at the top of the business's own screen, not only inside the Money tab: it is the one
      thing on the business that needs him to decide something. */
   if (!biz.dead && (biz.fundingStage || 0) > 0) {
@@ -489,7 +506,12 @@ function moneyHtml(S, biz, net, pl, hasPL) {
      line with it, so the ledger read Takings 33,751, Profit -1,984 and nothing between, while the tile above named 35,735
      of costs that appeared nowhere on the screen. The note explains the wage bill; it is not a reason to hide the money.
      The cost rows are read from the month's own fields, which a legacy month still carries. */
-  const lines = (legacy
+  /* THE MONTH'S OWN REASON. A refused month prints takings of nothing beside a rent and a wage bill that still ran, so it
+     says why in one line, above the rows that add up to the loss. */
+  const blockedNote = blockedRoleParts(pl).length
+    ? `<div class="bd-note warn">${capFirst(blockedRoleParts(pl).join(', and '))}.</div>`
+    : '';
+  const lines = blockedNote + (legacy
     ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
     : '') + businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
   const profit = Number(pl.profit != null ? pl.profit : net.net) || 0;
@@ -1333,6 +1355,7 @@ export function renderBranchScreen(S, parent, branch, area = 'overview') {
       <p class="bd-meta">${esc([branch.city || '', branch.premises?.label || '', 'Branch'].filter(Boolean).join(' · '))}</p>
     </div>
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `Last month, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
+    ${blockedRoleParts(branch).length ? `<button class="bd-alert" data-action="biz-tab" data-area="team">${esc(capFirst(blockedRoleParts(branch).join(', and ')))}</button>` : ''}
     ${tabsHtml(branch, area)}
     <section class="bd-screen">${renderBranchArea(S, branch, area)}</section>
   </div>`;
