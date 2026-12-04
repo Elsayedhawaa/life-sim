@@ -474,6 +474,19 @@ function onSiteHtml(S, biz) {
 }
 
 /* ---- money */
+/* v612 - THE MONEY THAT CAME FROM THE NEW YEAR. Once a year the shop's capital invested is carried into the year being
+   played at that year's prices, and cash moves by the difference with no row anywhere saying where it came from. The month
+   record carries the movement (capitalRestated); this prints it under the shop's money, in the one month it happens, and
+   nothing at all in the other eleven. The engine does not write the field yet, so a build without it draws nothing. */
+function capitalRestatedHtml(S, biz, pl, country) {
+  const r = pl && pl.capitalRestated;
+  const delta = Number(r && r.deltaLocal);
+  if (!r || !delta) return '';
+  const year = Number(r.toYear) || S.year;
+  return row(`Restated for ${year}`, signed(S, delta, country), delta < 0 ? 'neg' : '',
+    `the shop's money, at ${year}'s prices`);
+}
+
 function moneyHtml(S, biz, net, pl, hasPL) {
   const country = biz.country || S.country;
   /* v606 - A MONTH THAT LOST MONEY KEPT NOTHING. This tab's fourth tile said "Kept -1,984 EGP" on the month the card above it
@@ -653,6 +666,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       const total = cash + shelf;
       return row("The shop's money", money(S, total, country), total < 0 ? 'neg' : 'total', `${shelf > 0 ? `${money(S, cash, country)} in cash and ${money(S, shelf, country)} on the shelf` : 'all of it in cash'}${shopKeptForStock > 0 ? `, ${money(S, shopKeptForStock, country)} of this month kept for stock` : ''}`);
     })()}
+    ${capitalRestatedHtml(S, biz, pl, country)}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
     ${history.length ? sectionHead('Months') + history.map(h => row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '')).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`;
