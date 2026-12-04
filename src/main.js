@@ -567,13 +567,21 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
   else if (uiState.activeTab === 'world') tabContent = renderWorldTabHtml(S, uiState);
   else tabContent = renderLifeTabHtml(S, uiState);
 
+  /* A DECISION BLOCKS THE MONTH AND THE GAZETTE DOES NOT, so on the timeline the
+     card the player has to answer comes first and the newspaper follows it. The
+     pinned advance button says "Answer Open Decision Above First"; with the
+     Gazette on top that sentence pointed at nothing above it. Only the timeline
+     reorders: on another tab the Gazette keeps its place at the top. */
+  const turnCardHtml = renderTurnResultCardHtml(S, uiState);
+  const sceneOpenOnTimeline = !!S.activeScene && uiState.activeTab === 'life';
+
   root.innerHTML = `
     <div class="app-shell${tabJustEntered ? ' sb-enter' : ''}${sceneJustOpened ? ' sb-scene-enter' : ''}" style="--chapter-accent:${chapterAccentCssVar(S)}">
       ${/* v2.46 W119: the storybook chapter-title hero opens the Timeline tab (never the legacy screen). */ ''}
       ${uiState.activeTab === 'life' && !S.gameOver ? renderStorybookHeroHtml(S) : ''}
       ${renderHudHtml(S, uiState.statFlash)}
       ${renderNavTabsHtml(S, uiState.activeTab)}
-      <main id="main-content">${renderTurnResultCardHtml(S, uiState)}${tabContent}</main>
+      <main id="main-content">${sceneOpenOnTimeline ? tabContent + turnCardHtml : turnCardHtml + tabContent}</main>
     </div>
     ${renderBottomDockHtml(S, uiState.activeTab, uiState)}
     ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft, step: uiState.nlStep }) : ''}
