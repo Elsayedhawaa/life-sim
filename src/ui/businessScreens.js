@@ -15,7 +15,7 @@
 import { convertCurrency } from '../data/economy.js';
 import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
-import { listBranches } from '../systems/businessBranches.js';
+import { listBranches, branchTypeLabel } from '../systems/businessBranches.js';
 import { businessCostLines } from '../systems/businessCostLines.js';
 import { benefitsCost } from '../systems/businessBenefits.js';
 import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFactsFor, premisesFrontageM } from '../systems/businessPremises.js';
@@ -1134,7 +1134,19 @@ function placesHtml(S, biz, pl) {
       <select id="biz-district-${esc(biz.id)}" aria-label="District">${options || '<option value="">No districts</option>'}</select>
       <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button>
     </div>
-    ${branches.length ? sectionHead('Branches') + branches.map(br => { const bm = monthOf(S, br).net; return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc(br.city || '')}${br.premises?.label ? ` · ${esc(br.premises.label)}` : ''}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong></span></button>`; }).join('') : ''}
+    ${branches.length ? sectionHead('Branches') + branches.map(br => {
+      const bm = monthOf(S, br).net;
+      /* v607 - A BRANCH ROW IS THE BRANCH'S OWN MONEY, AND ITS SECOND LINE NAMES THE BRANCH. This row printed the parent's
+         currency and the unit's label, so a UK branch read "Manchester · Small Shop -304 EGP" while its own card and the
+         Premises desk read -340 GBP and called it a second shop. The figure is the branch's own book with the home figure
+         under it, exactly as the portfolio row prints it, and the second line is the kind of branch it is. */
+      const book = br.figuresCurrency || br.country || S.country;
+      const own = br.country || br.figuresCurrency || S.country;
+      const inOwn = v => book === own ? (Number(v) || 0) : convertCurrency(Number(v) || 0, book, own, S.year);
+      const inHome = v => own === S.country ? (Number(v) || 0) : convertCurrency(Number(v) || 0, own, S.country, S.year);
+      const kind = branchTypeLabel(br.branchType);
+      return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc([br.city || '', kind].filter(Boolean).join(' · '))}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (inOwn(bm.net) < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? money(S, inOwn(bm.net), own) : '—'}</strong>${bm.hasPL && own !== S.country ? `<small class="bd-biz-home">${money(S, inHome(bm.net))} at home</small>` : ''}</span></button>`;
+    }).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Rent, move, repair</button>`;
 }
 
