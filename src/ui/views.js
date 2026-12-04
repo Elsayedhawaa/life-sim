@@ -126,7 +126,7 @@ import {
   CAR_TRIMS,
   CAR_COLORS,
   CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor,
-  SHOP_MEGA_CATALOG,
+  SHOP_MEGA_CATALOG, shopLaunchedIn,
   BNPL_PROVIDERS,
   CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence, carInsuranceHistoryLine,
   CAR_LICENCE_RULES,
@@ -6552,11 +6552,11 @@ function renderShoppingMallSubtabHtml(S, uiState) {
   const cats = ['all', ...new Set(eraItems.map(i => i.category))];
   const selCat = uiState.shopCat || 'all';
   const eraSel = uiState.shopEra || 'all'; /* v413: lifecycle filter - new this year / ending this year */
-  const launchCount = eraItems.filter(i => i.yearFrom === S.year).length;
+  const launchCount = eraItems.filter(i => shopLaunchedIn(i, S.year)).length;
   const q = String(uiState.shopQuery || '').trim().toLowerCase();
   const filtered = eraItems.filter(i => {
     if (selCat !== 'all' && i.category !== selCat) return false;
-    if (eraSel === 'new' && i.yearFrom !== S.year) return false;
+    if (eraSel === 'new' && !shopLaunchedIn(i, S.year)) return false;
     if (eraSel === 'ending' && i.yearTo !== S.year) return false;
     if (q && !(`${i.brand} ${i.name} ${i.category}`.toLowerCase().includes(q))) return false;
     return true;
@@ -6604,7 +6604,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         </select>
         <select class="filter-select" data-filter="shopEra" aria-label="Era">
           <option value="all" ${eraSel === 'all' ? 'selected' : ''}>ALL YEARS</option>
-          ${eraItems.some(i => i.yearFrom === S.year) ? `<option value="new" ${eraSel === 'new' ? 'selected' : ''}>New this year</option>` : ''}
+          ${eraItems.some(i => shopLaunchedIn(i, S.year)) ? `<option value="new" ${eraSel === 'new' ? 'selected' : ''}>New this year</option>` : ''}
           ${eraItems.some(i => i.yearTo === S.year) ? `<option value="ending" ${eraSel === 'ending' ? 'selected' : ''}>Last year on sale</option>` : ''}
         </select>
       </div>
