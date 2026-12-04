@@ -4,6 +4,7 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const { createBusiness, expandBusiness } = await import('../src/systems/businessEngine.js');
 const { advanceSingleTurn } = await import('../src/core/gameLoop.js');
 const { renderBusinessWorkspace } = await import('../src/ui/businessScreens.js');
+/* v656: STALE FOR THE v656 CHANGE, not adjusted. The Egyptian cafe launched now settles below its costs (anchored door against Egyptian rent, finding 3), so it never reaches the profitable months the level-cap refusal needs. Named red, waiting on the Egypt rent and method rulings. */
 /* v222: a player whose business cannot grow is told why on the Overview, in the engine's own sentence (pass-through, no copy here).
    The cafe is grown through expandBusiness itself until the engine refuses at its premises' level cap. The sentence for a home
    business or a tech founder in a Home studio is expected to change (company builder's v641): this test reads the engine's message. */

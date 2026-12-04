@@ -6,6 +6,8 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, FOOTFALL_TRADES } from '../data/ventureCatalog.js';
+import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
 /* ============================================================================
    World Life 2.0 — Business Engine (v2.11 W1: Core, v2.14 §1: no cap)
@@ -63,7 +65,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -520,10 +522,15 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   const starterRoles = staffRolesForType(bp.id);
   /* v2.35: the estimate uses the same starter-team size the launch
      seeds (micro businesses seed two floor staff, not three). */
-  const starterCountEst = businessSizeTier(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country }) === 'micro' ? 2 : 3;
+  /* v663 - THE CARD QUOTES THE ROTA THE PRESS ACTUALLY HIRES. The estimate used the 2 or 3 starter heads while the launch now
+     hires the trade's reference rota for its floor, so the card under-quoted onboarding wages and the press charged more than
+     the card said (egy retail: card 1,547,713 against a charge of 1,566,665). One owner for the headcount: referenceRotaFor at
+     the neutral 45 m2 unit the quote is priced on, cycled through the trade's roles the same way the launch cycles them. */
+  const launchHeadsEst = isCompanyLaunch(bp.id) ? 0 : referenceRotaFor(bp.id);
+  const estRoles = Array.from({ length: launchHeadsEst }, (_, i) => starterRoles[i % Math.max(1, starterRoles.length)]);
   const wageEstimateLocal = isCompanyLaunch(bp.id) ? 0 : starterRoles.length > 0
-    ? starterRoles.slice(0, starterCountEst).reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0)
-    : Math.round(midMonthly * 0.6) * starterCountEst;
+    ? estRoles.reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0)
+    : Math.round(midMonthly * 0.6) * launchHeadsEst;
   /* v638 - a tech founder's rent is the premises it launches into (techStartup.js techOfficePremises), not a share of a household rent; every other venture keeps this estimate until its own quote replaces it below. */
   const rentEstimateLocal = bp.id === 'tech_founder'
     ? techOfficePremises(S, { country: S.country, figuresCurrency: S.country }, 'home').monthlyRentLocal
@@ -1431,8 +1438,21 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v581 - THERE IS NO HOME OR GARAGE LAUNCH. Every business opens on commercial premises. When the card names no unit, the
      business opens in the smallest unit of its own trade on its city's MEDIAN street, and that rent is part of the bill he
      agrees to, printed on the card like the first stock and the onboarding wages. */
+  const launchLadder = (preview || opts.unitId || bp.id === 'tech_founder') ? [] : (listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented');
+  /* v663 - A LAUNCH WITH NO UNIT NAMED STILL OPENS IN A SMALL SHOP, not in the newest and smallest rung of the ladder: the
+     compact unit is a choice the player makes on the card, and it must not become every trade's default address. */
+  /* v664 - THE DEFAULT UNIT IS THE SMALLEST FLOOR THE TRADE RENTS, not a sizeKey called 'small'. Picking by sizeKey opened a
+     first clinic in a 60 m2 small OFFICE at 72,000 a month instead of its own 30 m2 consulting room at New Cairo's sourced
+     1,200 a m2 (36,000): the clinic's ladder has no 'small' key, so the label decided the room and the rent. The smallest
+     rented floor of the trade's own ladder is the same 45 m2 shop for a cafe and the consulting room for a practice. */
   const defaultUnit = (!preview && !opts.unitId && bp.id !== 'tech_founder')
-    ? ((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented')[0] || null)
+    /* v664 - A FOOTFALL TRADE OPENS IN ITS SMALL SHOP; EVERY OTHER TRADE OPENS ON THE FIRST RUNG OF ITS OWN LADDER. v663
+       chose by a sizeKey called 'small' for every trade, which sent a first clinic into a 60 m2 small OFFICE at 72,000 a
+       month instead of its 30 m2 consulting room at New Cairo's sourced 1,200 a m2. Choosing by smallest area instead sent
+       a law practice into a 6 m2 market stall at 6,750 and lifted its year-one margin to 37.5 percent off a rent no practice
+       pays. The trade's ladder already knows its first rung: a clinic's is the consulting room, a practice's is a 45 m2
+       shop, and only a shop trade has a 'small' rung to name. */
+    ? (FOOTFALL_TRADES.has(String(bp.id)) ? (launchLadder.find(u => u.sizeKey === 'small') || launchLadder[0] || null) : (launchLadder[0] || null))
     : null;
   /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
      A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */
@@ -1442,13 +1462,66 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v624 - a company launch hires nobody at the opening: the card prices it with no staff and the Team tab is where it
      hires. Before this, the launch-in-a-unit path hired openingRoster(bp.id) whatever the type, so an enterprise opened
      with six people on the payroll the card never quoted. */
-  const launchRoles = !preview && !isCompanyLaunch(bp.id) && (opts.unitId || defaultUnit) ? openingRoster(bp.id) : [];
+  /* v663 - THE OPENING ROTA FOLLOWS THE FLOOR. openingRoster gives every role the trade hires, which staffed a 22 m2 unit
+     like a 45 m2 one and left a compact cafe with 8 heads on a 87,159 month (81 percent of takings in wages). The launch
+     hires the trade's reference rota for THIS unit's area (ventureCatalog.referenceRotaFor, 8 at 45 m2, 4 at 22), in the
+     order openingRoster gives it, so the core roles are the ones kept. A saved shop is never rehired: this only runs at
+     launch. */
+  /* v663 - the unit's own floor area, whether the card named it or the default picked it: the launch rota and the anchor
+     level both follow the floor, and a unit passed by id carries no area of its own. */
+  const launchUnit = opts.unitId
+    ? ((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }, opts.district || null) || []).find(u => u.unitId === opts.unitId) || null)
+    : defaultUnit;
+  const launchArea = Number(opts.unitAreaM2 || launchUnit?.areaM2 || 0) || undefined;
+  /* v663 - THE ROTA IS A HEADCOUNT, NOT A LIST OF ROLES. Slicing the trade's role list capped every unit at the number of
+     distinct roles it has, so a 90 m2 cafe opened with the same 5 heads as a 45 m2 one and a 180 m2 restaurant with 7. The
+     launch now hires the reference rota for the unit's area, cycling the trade's roles (a second chef, a second waiter),
+     which is how a bigger floor is actually staffed. */
+  /* v664 - ONLY A FOOTFALL TRADE OPENS ON THE REFERENCE ROTA. A law practice, a clinic and a gym keep the roster they hire
+     (v633): their trade's own roles, plus the starter heads. Their demand is a catchment and their capacity is their own
+     per-head load, so a cafe's reference rota has no business staffing them. */
+  const launchOpen = !preview && !isCompanyLaunch(bp.id) && (opts.unitId || defaultUnit);
+  /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
+     payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
+  const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode }) : { roles: [], heads: 0, rota: 0 };
+  const launchRoles = launchPlan.roles;
+  /* v663 - THE LAUNCH ROTA IS THE LARGER OF THE WORKLOAD AND THE OPENING HOURS, plus a margin. Workload is the door's
+     items over what one head hands over in a month (itemsPerPerson, 3,460, the TPLH-checked figure). Coverage is the
+     counter being staffed while the shop is open: NO OPENING-HOURS FIGURE EXISTS in the catalogue or the engine, so
+     12 hours a day, 6 days a week (312 hours a month) is a JUDGMENT, and at 173 paid hours a head that is 1.8 heads,
+     rounded up to 2, plus one more for the busiest hour (PEAK_SHARE 0.20, the engine's own assumption). The margin is
+     one head, also judgment. A bigger rota is the player's choice; the launch does not staff a shop for a month it does
+     not have. */
+  const ROTA_OPEN_HOURS_MONTH = 12 * 6 * 4.345;
+  const ROTA_PAID_HOURS = SERVICE.minutesPerMonth / 60;
+  /* NO EXTRA MARGIN ON TOP OF COVERAGE. The peak head is already inside the coverage figure, and measured on a 45 m2 cafe
+     in all three districts, 3 heads nets more than 4 or 5 (Nasr 48,601 against 37,754; Maadi 14,001 against 2,285;
+     Smouha 7,432 against -788), because the door is the shop's demand and the extra hands only add wages. */
+  const ROTA_MARGIN = 0;
+  /* v664 - the trimming that used to happen here (workload against opening-hours coverage) lives in launchOpeningRoster, the
+     one function the card's payroll also reads. The press hires what that function returned and nothing else. */
+  const hireRoles = launchRoles;
   /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
      with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
      The shelf it opens with is six weeks of what this rota can actually hand over. */
   /* the month the card measured on its own settle, when it measured one; otherwise the rota's own capacity */
   const rotaUnits = Number(opts.stockMonthUnits) > 0 ? Number(opts.stockMonthUnits) : (launchRoles.length ? (launchRotaCapacity(S, bp.id, launchRoles) || {}).unitsMonth || 0 : 0);
-  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: rotaUnits });
+  /* v656 - A SHOP LAUNCHED NOW OPENS WITH SIX WEEKS OF THE MONTH IT WILL ACTUALLY SETTLE. That month's door is the anchor for
+     the heads it opens with (anchoredMonthlyDemand, the one owner of the level), so the first stock is sized to it and not to
+     one pair of hands per role; the rota's own capacity for the roles it really has still caps it, as before. */
+  let stockUnits = rotaUnits;
+  if (!preview && !(Number(opts.stockMonthUnits) > 0) && launchRoles.length && settlesFromCatalog(bp.id) && FOOTFALL_TRADES.has(String(bp.id))) {
+    const micro = businessSizeTier(S, { monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, country: S.country }) === 'micro';
+    const starters = micro ? 2 : 3;
+    const pool = [...new Set(staffRolesForType(bp.id) || [])].filter(r => r && r !== 'manager');
+    const roles = [...launchRoles]; for (let i = 0; i < starters && pool.length; i++) roles.push(pool[i % pool.length]);
+    const cap = launchRotaCapacity(S, bp.id, roles);
+    if (cap && cap.price > 0) {
+      const door = anchoredMonthlyDemand(S.country, S.year, roles.length) / cap.price;
+      stockUnits = Math.round(Math.min(door, cap.unitsMonth > 0 ? cap.unitsMonth : door));
+    }
+  }
+  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: stockUnits });
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
   const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || (defaultUnit ? defaultUnit.monthlyRentLocal : 0)));
@@ -1495,6 +1568,8 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     itemMinutesV635: true,
     /* v636 - the owner's hours go to one role (businessCatalog.js catalogMonth); shops already open keep them on every role */
     ownerOneRoleV636: true,
+    /* v656 - a shop LAUNCHED NOW is sized to the trade's measured turnover per head (ventureCatalog.js); a shop already open keeps the old door */
+    demandAnchorV656: FOOTFALL_TRADES.has(String(bp.id)),
     /* v657 - a shop LAUNCHED NOW sells less when its recipes are diluted (companyDemandChain.js recipeFactor); shops already open keep selling at full takings */
     recipeDemandV657: true
   });
@@ -1529,7 +1604,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const fromHome = !(biz.premises?.district) && String(biz.premises?.kind || 'home') === 'home';
   const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
   const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
-  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, starterCount, { noManager: true });
+  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (FOOTFALL_TRADES.has(String(bp.id)) && launchRoles.length > 0) ? 0 : starterCount, { noManager: true });
+  /* v663 - NO STARTER SEED ON TOP OF THE LAUNCH ROTA. The seed put 2 or 3 heads on the payroll and the launch rota put its
+     own on top, which is how a 22 m2 cafe opened with 7 heads. A launch that hires its reference rota seeds nobody. */
   if (frontedBy) {
     /* Fronted registration: the family member is the legal owner on
        paper (51%), the player keeps 49% and runs it. */
@@ -1545,25 +1622,29 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     const rent = rentUpfront;
     biz.premises = {
       district: opts.district || null, districtFromUnit: false, kind: 'rented', unitId: opts.unitId,
+      /* v663 - THE UNIT'S FLOOR IS PART OF THE PREMISES. A shop launched into a named unit never recorded its area, so a
+         22 m2 cafe read the 45 m2 anchor and the card, the anchor and the rota all priced the wrong floor. */
+      areaM2: Number(launchUnit?.areaM2 || opts.unitAreaM2) || undefined, sizeKey: launchUnit?.sizeKey || opts.unitSizeKey || undefined,
       label: opts.unitLabel || 'Rented premises', monthlyRentLocal: rent,
       conditionPct: Number(opts.unitCondition) || 90, valueLocal: 0,
       rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
       lastReviewYear: null, lastReviewMonth: null, pendingReview: null
     };
     if (rent > 0) walletMove(S, -rent, `First month's rent, ${biz.premises.label} for ${name}`, 'business');
-    for (const role of launchRoles) hireBusinessEmployee(S, biz, role, null);
+    for (const role of hireRoles) hireBusinessEmployee(S, biz, role, null);
     recordJournal(S, `${biz.name} opened in ${biz.premises.label}${biz.premises.district ? `, ${biz.premises.district}` : ''}${rent > 0 ? `, ${formatMoney(rent, S.country)} a month` : ''}.`, 'business');
   }
   /* v581 - the unit it opens in when the card named none: the median street of its own city, at that street's rent */
   if (!preview && !opts.unitId && defaultUnit) {
     biz.premises = {
       district: defaultUnit.district || null, districtFromUnit: !!defaultUnit.district, kind: 'rented', unitId: defaultUnit.unitId,
+      areaM2: Number(defaultUnit.areaM2) || undefined, sizeKey: defaultUnit.sizeKey || undefined,
       label: defaultUnit.label, monthlyRentLocal: defaultUnit.monthlyRentLocal, conditionPct: defaultUnit.conditionPct,
       valueLocal: defaultUnit.valueLocal, rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
       lastReviewYear: null, lastReviewMonth: null, pendingReview: null
     };
     if (rentUpfront > 0) walletMove(S, -rentUpfront, `First month's rent, ${defaultUnit.label} for ${name}`, 'business');
-    for (const role of launchRoles) hireBusinessEmployee(S, biz, role, null);
+    for (const role of hireRoles) hireBusinessEmployee(S, biz, role, null);
     recordJournal(S, `${name} opened in ${defaultUnit.label}${defaultUnit.district ? `, ${defaultUnit.district}` : ''}, ${formatMoney(defaultUnit.monthlyRentLocal, S.country)} a month.`, 'business');
   }
   /* v572 - the first stock, bought and paid for, so the shop can trade in its first month instead of opening empty */
@@ -2012,7 +2093,11 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      share of the takings it was priced against). Both are a demand multiplier on the chain's conversion, which stops
      at the top of the range a shopfront converts at; the item lines then make the takings. */
   /* The owner's 18 hours is a cut to the door as well: a catalogue shop's takings come from the chain, which reads demandMult and not revMult, so the cut was recomputed away and a part-time shop settled what a full-time one did. */
-  const demandMult = wave * variance.mult * (Number(opts.worldRevenueMult) || 1) * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1);
+  /* v656 RULING (parent, 4 Dec 2026): on a shop launched from v656 the role and decision lift (boost.mult, boost.add) does NOT ride
+     above the anchored door or its ceiling. ONE NAMED EXCEPTION: a signed big client (boost.contract, the standing-client multiplier)
+     is paid-for demand, so it is a shock on top of the ceiling like the weather, bounded by what the shop can physically serve
+     (its rota limit, serviceUnits). "No shop reads above its ceiling" holds for everything else. */
+  const demandMult = wave * variance.mult * (Number(opts.worldRevenueMult) || 1) * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (biz.demandAnchorV656 !== true ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : (Number(boost.contract) || 1)) : 1);
   let revenue = Math.max(0, Math.round(demandBase));
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);
@@ -2020,6 +2105,13 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (settlesFromCatalog(biz.typeId)) migrateShelfCosts(S, biz);
   /* v515: a cafe whose district is known cannot sell more than the district's cafe spend allows */
   const shopCeil = ((biz.figuresCurrency || biz.country || S.country) === 'egy') ? applyShopCeiling(S, biz, biz.monthlyRev * wave * revMult, S.year) : null;
+  /* v656 - THE SHOP'S DOOR IS SIZED TO THE TRADE'S MEASURED TURNOVER PER FULL-TIME HEAD (ventureCatalog.js carries the
+     figure, its source and its date). This is the level the district modulates around; a non-catalogue venture never reads it.
+     v663 - AT THE TRADE'S REFERENCE ROTA, NOT THE PLAYER'S HEADCOUNT: the door is the shop's demand and the rota only caps
+     what it can serve, so hiring a bigger team raises wages and not takings (ventureCatalog.referenceRotaFor). */
+  const anchorMonthlyRevenue = settlesFromCatalog(biz.typeId) && biz.demandAnchorV656 === true
+    ? anchoredShopMonthlyDemand(biz.country || S.country, S.year, biz.typeId, biz.premises?.areaM2)
+    : 0;
   seedShelfIfNeeded(S, biz, () => {
     /* the same month, priced on a copy with nothing on the shelf: the units it would sell tell the seed how big the
        shop's trade is now. The copy is thrown away. */
@@ -2028,7 +2120,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const ids = catalogItemIds(biz.typeId);
     if (!ids.length) return null;
     for (const id of ids) probe.shelf[id] = 1000000;
-    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, rampShare: openingRampShare(S, biz) });
+    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) });
     if (!p || !Array.isArray(p.items)) return null;
     const out = {};
     for (const it of p.items) out[it.id] = Number(it.units) || 0;
@@ -2047,7 +2139,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      money the shop had when the month began, so every settle of the same month buys the same stock. */
   if (biz.stockCashMonthKey === shelfMonthKey && Number.isFinite(Number(biz.stockCashMonthStart))) { /* already taken this month */ }
   else { biz.stockCashMonthKey = shelfMonthKey; biz.stockCashMonthStart = shopOwnMoney(biz); }
-  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, rampShare: openingRampShare(S, biz) });
+  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) });
   /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
      sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
      so the shelf came back empty and the month after the move traded from nothing. The move month now keeps the shelf it
