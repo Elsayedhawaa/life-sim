@@ -1265,8 +1265,12 @@ export function newCoupleRecord(S, playerId, spouseId, opts = {}) {
     partners: [playerId, spouseId],
     unionType: opts.unionType || 'civil',
     stage: opts.stage || 'dating', // dating | engaged | married | divorced | widowed
-    stageSince: { year: now.year, month: now.month },
-    stageHistory: [{ stage: opts.stage || 'dating', year: now.year, month: now.month }],
+    /* v223: a couple rebuilt from an old contract or a bare spouse list has no wedding record. It is stamped with the date the
+       record itself holds (opts.since) or with nothing at all; stamping the month it was rebuilt in made the wedding "today". */
+    stageSince: opts.undated ? (opts.since || null) : { year: now.year, month: now.month },
+    stageHistory: [opts.undated
+      ? (opts.since ? { stage: opts.stage || 'dating', year: opts.since.year, month: opts.since.month } : { stage: opts.stage || 'dating' })
+      : { stage: opts.stage || 'dating', year: now.year, month: now.month }],
     contractId: opts.contractId || null,
     country: opts.country || S.country,
     year: S.year,
@@ -1511,6 +1515,8 @@ export function migrateMarriageToCouples(S) {
       id: nextId(S, 'cpl'),
       contractId: contract.id,
       country: contract.country || S.country,
+      undated: true,
+      since: Number.isFinite(Number(contract.year)) && contract.year ? { year: Number(contract.year), month: Number(contract.month || 1) } : null,
       stage: ended ? (contract.endedReason === 'widowed' ? 'widowed' : 'divorced') : 'married',
       unionType: contract.unionType || deriveFor(contract.country || S.country, contract.year || S.year, contract.spouseId),
       mahrPrompt: contract.mahrPrompt || 0,
@@ -1551,6 +1557,7 @@ export function migrateMarriageToCouples(S) {
   for (const sid of (S.relations.spouseIds || [])) {
     if (!bySpouse.has(sid)) {
       const couple = newCoupleRecord(S, 'player', sid, {
+        undated: true,
         stage: 'married',
         unionType: deriveFor(S.country, S.year, sid)
       });
