@@ -1,3 +1,84 @@
+import { priceFactor } from './economy.js';
+
+/* v656 - TURNOVER PER FULL-TIME HEAD IS A MEASURED FIGURE, NOT A SHARE FED BACK TO ITSELF.
+   The shop's demand was sized off the venture's own monthlyRev, which no source supports: a two-person roastery in
+   Manchester traded 28,016 GBP a month, about 168,000 GBP a year per employee, against a trade whose filed accounts
+   put turnover per employee at a median of 37,333 GBP. This is the figure the month is sized to instead.
+   Source: Companies House filed accounts aggregated by SIC 56102 (unlicensed restaurants and cafes), 689 companies
+   stating turnover and employees, turnover per employee lower quartile 25,924, median 37,333, upper quartile 44,823
+   GBP: https://compdex.ai/sector/56102, read 4 December 2026.
+   The filed figure is a HEADCOUNT measure, part-time staff included, and this game's heads are full-time rota slots.
+   ONS BRES puts the part-time share of employee jobs in accommodation and food services at 58%, so a head is 0.729
+   of a full-time equivalent (0.42 full-time + 0.58 x 20/37.5 hours): the median becomes 51,211 GBP per full-time
+   head. The other countries are that figure converted at the game's own 2026 rate and scaled by its own relative
+   wage level, because what a head turns over follows what a head is paid. Egypt is a SCALED ESTIMATE: no Egyptian
+   turnover-per-head figure could be reached (CAPMAS publishes the 2022/2023 economic census with the restaurant and
+   cafe activity, but only establishments and employees, no turnover), so it is the UK figure scaled, and it is
+   labelled as an estimate rather than a measurement.
+   Cross-check, not the anchor: the game's own UK wage per head (24,564 GBP a year) divided by the sourced 33.7%
+   staff share gives 72,890 GBP, which is not a measurement of turnover at all - it is the share fed back to itself -
+   and it lands above the filed upper quartile even after the part-time adjustment, so it is only asserted as a
+   cross-check in the test. The ONS 33.7% staff share reads high against one shop because it covers every firm in
+   the class, including owner-operators who draw no wage.
+   WHAT THE ANCHOR MEANS: it is what a fully staffed shop of that many heads books at 45 m2 (the neutral unit of the
+   frontage factor) in a median district, with the roles and marketing an average shop already has in its filed turnover.
+   Nothing stacks on it for having those. Quality, condition, marketing and a district above the median lift a shop
+   above it, and the lift stops at the ceiling below. */
+export const TURNOVER_PER_FTE_HEAD_2026 = { gbr: 51211, usa: 91325, egy: 267421, tur: 802265, jpn: 6462646 };
+/* The same figure in the year being played: the anchor is 2026 money, and the game's own price index carries it back. */
+export function turnoverPerHeadYear(country, year = 2026) {
+  const base = TURNOVER_PER_FTE_HEAD_2026[country] ?? TURNOVER_PER_FTE_HEAD_2026.usa;
+  const idx = Number(priceFactor(country, Number(year) || 2026));
+  const f = Number.isFinite(idx) && idx > 0 ? idx : 1;
+  return base * f;
+}
+/* THE CEILING: no shop reads above it however well it is run. The UK has a filed upper quartile (44,823 against the
+   37,333 median, the same compdex.ai page, a ratio of 1.2006), so the UK ceiling is that sourced ratio. Every other
+   country (usa, egy, tur, jpn) has no filed upper quartile, so its ceiling is 1.2 times the anchor, an ASSUMPTION
+   borrowed from the UK ratio and labelled as one. */
+export const ANCHOR_CEILING = { gbr: { ratio: 44823 / 37333, source: 'Companies House filed accounts, SIC 56102, upper quartile over median turnover per employee: https://compdex.ai/sector/56102, read 4 December 2026' } };
+export const ANCHOR_CEILING_DEFAULT = { ratio: 1.2, basis: 'ASSUMPTION: no filed upper quartile for this country, so the ceiling is 1.2 times the anchor, the UK ratio rounded.' };
+export function anchorCeilingRatio(country) { return (ANCHOR_CEILING[country] || ANCHOR_CEILING_DEFAULT).ratio; }
+/* v663 - THE ROTA THE ANCHOR IS MEASURED AT, NOT THE ROTA THE PLAYER HAS HIRED. A door does not get busier because the
+   owner put more people behind the counter: the shop's turnover is its demand (district, size, frontage, product), and the
+   rota only sets what the shop can hand over. The filed figure is turnover per full-time head in a fully staffed shop, so
+   the shop's level is that figure at the trade's normal rota for a 45 m2 unit, read here, and a bigger rota raises wages
+   without raising takings. These headcounts are a JUDGMENT: no source gives a heads-per-square-metre ratio for these
+   trades, and the filed accounts give turnover per head, not a rota. They are the headcounts the catalogue's own item
+   load already asks of a 45 m2 shop. */
+/* v664 - THE ANCHOR IS A FOOTFALL FIGURE, SO IT BELONGS TO THE FOOTFALL TRADES. The filed turnover per head this patch reads
+   (Companies House SIC 56102) is what a shop on a street books per head; a law practice's, a clinic's and a gym's demand is
+   their own catchment of clients, and their service side is their own per-head load (a GP books about 580 consultations, a
+   lawyer his own caseload), which the engine already carries. Applying a cafe's turnover per head and a cafe's 3,460 items
+   to them hired a law firm eight heads instead of nine and a gym four instead of nine, and moved both margins. RULING (parent,
+   4 Dec 2026): one rule for every trade, market side against service side, with each trade's own basis. So the anchor and the
+   reference rota apply to the trades whose demand is people walking past, and no other. */
+export const FOOTFALL_TRADES = new Set(['cafe', 'roastery_chain', 'bakery', 'restaurant', 'salon', 'retail']);
+export const REFERENCE_ROTA = { cafe: 8, roastery_chain: 8, bakery: 6, restaurant: 12, salon: 5, gym: 4, retail: 4, software_studio: 6 };
+export const REFERENCE_ROTA_AREA = 45;
+/* v663 - THE ROTA SCALES WITH THE FLOOR. The reference rota is the trade's normal headcount at 45 m2, the neutral unit of
+   the frontage factor, so a unit of another size reads that headcount in proportion to its area: a 22 m2 cafe is a
+   4-head shop, a 90 m2 one is 16. A JUDGMENT, and the only shape available: no source gives heads per square metre. */
+export function referenceRotaFor(typeId, areaM2 = REFERENCE_ROTA_AREA) {
+  /* v664 - a trade whose demand is not footfall has no reference rota: its opening roster is its own, as before v663. */
+  if (!FOOTFALL_TRADES.has(String(typeId || ''))) return 0;
+  const n = REFERENCE_ROTA[String(typeId || '')] || 8;
+  const a = Number(areaM2);
+  const f = Number.isFinite(a) && a > 0 ? a / REFERENCE_ROTA_AREA : 1;
+  return Math.max(1, Math.round(n * f));
+}
+/* The month a shop's heads are worth at that anchor. One head is the floor: a shop with nobody on the rota still has
+   the owner behind the counter. */
+export function anchoredMonthlyDemand(country, year, heads) {
+  const n = Math.max(1, Math.round(Number(heads) || 0));
+  return Math.round(n * turnoverPerHeadYear(country, year) / 12);
+}
+/* v663 - the shop's own level: the trade's reference rota, never the player's headcount. */
+export function anchoredShopMonthlyDemand(country, year, typeId, areaM2 = REFERENCE_ROTA_AREA) {
+  /* v664 - no footfall, no anchor: a catchment trade's door is its catchment, not a shop's turnover per head. */
+  if (!FOOTFALL_TRADES.has(String(typeId || ''))) return 0;
+  return anchoredMonthlyDemand(country, year, referenceRotaFor(typeId, areaM2));
+}
 /* v472 step 1: product and service catalogue per venture (data only, nothing reads it yet).
    All money is USD 2026 at US prices. Local money must come from convertCurrency(usd, 'usa', S.country, S.year)
    and formatMoney, never from hand-written local prices. A venture without a catalogue says so with noCatalog,
@@ -35,13 +116,13 @@ export const VENTURE_CATALOG = [
   {
     ventureId: 'cafe',
     items: [
-      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 3.04, unitCostUsd2026: 0.54, baselineUnitsPerMonth: 520, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'americano',  label: 'Americano',  priceUsd2026: 3.54, unitCostUsd2026: 0.66, baselineUnitsPerMonth: 260, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 4.17, unitCostUsd2026: 0.96, baselineUnitsPerMonth: 300, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'latte',      label: 'Latte',      priceUsd2026: 4.55, unitCostUsd2026: 1.08, baselineUnitsPerMonth: 220, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 4.93, unitCostUsd2026: 1.26, baselineUnitsPerMonth: 110, prepMinutes: 3,   elasticity: -1.0, prepRole: 'barista' },
-      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 3.67, unitCostUsd2026: 1.32, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
-      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 5.31, unitCostUsd2026: 1.92, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
+      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 3.04, unitCostUsd2026: 0.87, legacyUnitCostUsd2026: 0.54, baselineUnitsPerMonth: 520, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'americano',  label: 'Americano',  priceUsd2026: 3.54, unitCostUsd2026: 1.07, legacyUnitCostUsd2026: 0.66, baselineUnitsPerMonth: 260, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 4.17, unitCostUsd2026: 1.55, legacyUnitCostUsd2026: 0.96, baselineUnitsPerMonth: 300, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'latte',      label: 'Latte',      priceUsd2026: 4.55, unitCostUsd2026: 1.75, legacyUnitCostUsd2026: 1.08, baselineUnitsPerMonth: 220, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 4.93, unitCostUsd2026: 2.04, legacyUnitCostUsd2026: 1.26, baselineUnitsPerMonth: 110, prepMinutes: 3,   elasticity: -1.0, prepRole: 'barista' },
+      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 3.67, unitCostUsd2026: 2.14, legacyUnitCostUsd2026: 1.32, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
+      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 5.31, unitCostUsd2026: 3.11, legacyUnitCostUsd2026: 1.92, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
     ],
     fixedMonthlyUsd2026: 2343.5
   },
@@ -59,12 +140,12 @@ export const VENTURE_CATALOG = [
   {
     ventureId: 'restaurant',
     items: [
-      { id: 'lunch_entree', label: 'Lunch entree', priceUsd2026: 16, unitCostUsd2026: 4.5, baselineUnitsPerMonth: 220, prepMinutes: 12, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'dinner_entree', label: 'Dinner entree', priceUsd2026: 24, unitCostUsd2026: 6.7, baselineUnitsPerMonth: 150, prepMinutes: 15, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'starter', label: 'Starter', priceUsd2026: 9, unitCostUsd2026: 2.4, baselineUnitsPerMonth: 130, prepMinutes: 6, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'dessert', label: 'Dessert', priceUsd2026: 8, unitCostUsd2026: 1.9, baselineUnitsPerMonth: 60, prepMinutes: 4, elasticity: -0.9, prepRole: 'chef' },
-      { id: 'soft_drink', label: 'Soft drink', priceUsd2026: 4, unitCostUsd2026: 0.5, baselineUnitsPerMonth: 220, prepMinutes: 1, elasticity: -0.8, prepRole: 'waiter' },
-      { id: 'wine_glass', label: 'Glass of wine', priceUsd2026: 11, unitCostUsd2026: 3.0, baselineUnitsPerMonth: 30, prepMinutes: 1, elasticity: -0.9, prepRole: 'waiter' }
+      { id: 'lunch_entree', label: 'Lunch entree', priceUsd2026: 16, unitCostUsd2026: 6.53, legacyUnitCostUsd2026: 4.5, baselineUnitsPerMonth: 220, prepMinutes: 12, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'dinner_entree', label: 'Dinner entree', priceUsd2026: 24, unitCostUsd2026: 9.73, legacyUnitCostUsd2026: 6.7, baselineUnitsPerMonth: 150, prepMinutes: 15, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'starter', label: 'Starter', priceUsd2026: 9, unitCostUsd2026: 3.48, legacyUnitCostUsd2026: 2.4, baselineUnitsPerMonth: 130, prepMinutes: 6, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'dessert', label: 'Dessert', priceUsd2026: 8, unitCostUsd2026: 2.76, legacyUnitCostUsd2026: 1.9, baselineUnitsPerMonth: 60, prepMinutes: 4, elasticity: -0.9, prepRole: 'chef' },
+      { id: 'soft_drink', label: 'Soft drink', priceUsd2026: 4, unitCostUsd2026: 0.73, legacyUnitCostUsd2026: 0.5, baselineUnitsPerMonth: 220, prepMinutes: 1, elasticity: -0.8, prepRole: 'waiter' },
+      { id: 'wine_glass', label: 'Glass of wine', priceUsd2026: 11, unitCostUsd2026: 4.36, legacyUnitCostUsd2026: 3.0, baselineUnitsPerMonth: 30, prepMinutes: 1, elasticity: -0.9, prepRole: 'waiter' }
     ],
     fixedMonthlyUsd2026: 1379.0
   },
@@ -119,6 +200,13 @@ export const NO_CATALOG_VENTURE_IDS = [
   'enterprise_farming', 'enterprise_logistics', 'enterprise_clinic', 'enterprise_hospitality', 'enterprise_facility', 'enterprise_education'
 ];
 
+/* v653b - A SHOP ALREADY ON THE BOOKS KEEPS ITS OLD GOODS COSTS. v653 raised the cafe's and the restaurant's unit costs to the
+   trade's filed goods share; a shop opened before it has no goodsV653 flag and reads legacyUnitCostUsd2026 (the figure it was
+   launched on), so no saved shop's goods line moves. A caller with no shop (a launch card, the baseline) reads the new cost. */
+export function unitCostOf(line, biz) {
+  if (biz && biz.goodsV653 !== true && Number(line && line.legacyUnitCostUsd2026) > 0) return line.legacyUnitCostUsd2026;
+  return line.unitCostUsd2026;
+}
 export function getVentureCatalog(ventureId) {
   return VENTURE_CATALOG.find(c => c.ventureId === ventureId) || null;
 }
