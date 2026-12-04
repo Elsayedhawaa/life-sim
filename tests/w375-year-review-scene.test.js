@@ -14,10 +14,15 @@ assert.ok(
   !/S\.year > yearBefore && !res\.pausedForScene/.test(main),
   'the year is queued even when the crossing advance opened a scene'
 );
+/* Opening pass: a childhood step IS the year, and its Gazette already reports
+   it, so the review card is queued for adult (monthly) crossings only. The
+   condition is still the calendar and a living player, plus "not a yearly
+   step" — nothing about scenes. */
 assert.ok(
-  /if \(S\.year > yearBefore && !S\.gameOver\) \{/.test(main),
-  'the crossing condition is the calendar and a living player, nothing else'
+  /if \(S\.year > yearBefore && !S\.gameOver && !yearlyStep\) \{/.test(main),
+  'the crossing condition is the calendar, a living player and an adult step'
 );
+assert.ok(/const yearlyStep = S\.pacing === 'yearly';/.test(main), 'the yearly step is read before the turn runs');
 
 // 2. The card still never covers a waiting scene: it renders only with no scene.
 assert.ok(

@@ -34,7 +34,9 @@ assert.ok(!/\.nl-sheet \.form-field \{ display: none/.test(css), 'no field is hi
 const views = fs.readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8');
 const step3 = views.slice(views.indexOf('data-step="3"'), views.indexOf('class="nl-nav"'));
 const fields = (step3.match(/class="form-field/g) || []).length;
-assert.equal(fields, 6, 'step 3 still has all six fields');
+/* Opening pass: step 3 asks name, family name, gender and ambition. The two
+   portrait pickers were removed, so the count is four, not six. */
+assert.equal(fields, 4, 'step 3 holds its four fields');
 assert.ok(/COUNTRY_IDS\.map/.test(views), 'the country list still comes from COUNTRY_IDS');
 
 console.log('w377 new-life-spacing ok');

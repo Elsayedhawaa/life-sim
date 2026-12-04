@@ -169,12 +169,12 @@ function buildGameShopScene(S) {
   return {
     key: 'childhood_game_shop',
     category: 'life',
-    title: 'The corner game shop',
-    text: 'The shop on the corner has a row of game consoles and a boy who watches the clock. Every child you know has a few coins and an opinion about which game is best. You have your pocket money.',
+    title: 'The corner arcade',
+    text: 'The shop on the corner has a row of arcade cabinets and a boy behind the counter who watches the clock. Every child you know has a few coins and an opinion about which cabinet is best. You have your pocket money.',
     choices: [
-      { label: 'Spend it at the shop with your friends, every Thursday.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); bumpVital(st, 'smarts', -1); recordJournal(st, 'Your pocket money went on the corner game shop. You were never the best player, but you were always there.', 'life'); } },
+      { label: 'Spend it at the shop with your friends, every Thursday.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); bumpVital(st, 'smarts', -1); recordJournal(st, 'Your pocket money went on the corner arcade. You were never the best player, but you were always there.', 'life'); } },
       { label: 'Keep it in the tin and count it on Fridays.', effect: st => { bumpSkill(st, 'financialIq', 4); bumpVital(st, 'happiness', -1); recordJournal(st, 'You kept your pocket money in a tin and counted it every Friday. Your friends called you the bank.', 'life'); } },
-      { label: 'Spend half there and keep half.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'financialIq', 2); recordJournal(st, 'You split your pocket money between the game shop and the tin, and told yourself it was a system.', 'life'); } }
+      { label: 'Spend half there and keep half.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'financialIq', 2); recordJournal(st, 'You split your pocket money between the arcade and the tin, and told yourself it was a system.', 'life'); } }
     ]
   };
 }

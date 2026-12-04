@@ -28,6 +28,8 @@ while ((S.year < 1988 || (S.year === 1988 && S.month < 7)) && guard++ < 2000) {
   if (S.activeScene) { try { resolveActiveSceneChoice(S, 0); } catch (e) { S.activeScene = null; } }
   else advanceSingleTurn(S);
 }
+/* The offer waits for a quiet month, so answer any scene the last advance opened. */
+for (let q = 0; q < 20 && S.activeScene; q++) { try { resolveActiveSceneChoice(S, 0); } catch (e) { S.activeScene = null; } }
 S.familyFortune.homeGifted = false;
 const offer = offerFirstHome(S) || (S.familyFortune.homeOffer);
 ok(!!offer, 'no first-home gift was offered to a very wealthy family by age 22');

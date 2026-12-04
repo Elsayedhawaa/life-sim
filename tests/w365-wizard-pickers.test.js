@@ -47,10 +47,15 @@ const html = renderNewLifeModalHtml({});
 
 {
   const pv = renderNewLifePreviewInnerHtml({ country: 'egy', birthYear: 1998, familyTier: 'middle' });
-  assert.match(pv, /Era: modern/, 'the era tile is labelled as the era');
+  /* Opening pass: the tile names the era the life starts in, never "modern"
+     over a 1990s screen. 1998 is the nineties. */
+  assert.match(pv, /Era: the nineties/, 'the era tile names the era of the birth year');
   assert.match(pv, /Home: Middle-Class Family/, 'the family tile is labelled as the home');
   const pvOld = renderNewLifePreviewInnerHtml({ country: 'egy', birthYear: 1970, familyTier: 'middle' });
-  assert.match(pvOld, /Era: older/);
+  assert.match(pvOld, /Era: the seventies/);
+  /* A year with no painted scene still gets a year card, never the wrong decade. */
+  assert.ok(!/era_modern_city_ink/.test(pv), 'no 2010s skyline under a 1998 birth year');
+  assert.ok(/nl-era-card/.test(pv), '1998 draws the plain year card');
 }
 
 {

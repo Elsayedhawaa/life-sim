@@ -10,7 +10,10 @@ ensureExtendedState(S);
 /* Child life: no work/visa/licence items; card present with chapter + beat. */
 let html = renderLifeTabHtml(S);
 assert.ok(html.includes('glance-card'), 'dashboard card renders');
-assert.ok(html.includes('Needs your decision'), 'decision slot renders');
+/* Opening pass: a child at birth has nothing waiting, so the slot is not drawn
+   at all rather than drawn empty with "Nothing waiting" under it. */
+assert.ok(!html.includes('Needs your decision'), 'no decision slot when nothing waits');
+assert.ok(html.includes('glance-solo'), 'the card collapses to one column when nothing waits');
 assert.ok(html.includes('Next:'), 'next beat shown');
 assert.ok(!html.includes('undefined') && !html.includes('NaN'), 'no undefined/NaN');
 

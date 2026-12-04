@@ -11,8 +11,14 @@ const s3 = renderNewLifeModalHtml({ country: 'egy', birthYear: 1998, gender: 'm'
 /* Every field is present in the DOM at every step (progressive disclosure
    over one form — the main.js draft sync reads the whole FormData). */
 for (const html of [s1, s2, s3]) {
-  for (const f of ['name="country"', 'name="birthYear"', 'name="familyTier"', 'name="gender"', 'name="firstName"', 'name="familyName"', 'name="skinToneIdx"', 'name="faceShapeIdx"', 'name="ambition"']) {
+  for (const f of ['name="country"', 'name="birthYear"', 'name="familyTier"', 'name="gender"', 'name="firstName"', 'name="familyName"', 'name="ambition"']) {
     assert.ok(html.includes(f), `field ${f} present at every step`);
+  }
+  /* Opening pass: the start screen asks only what a life needs. Complexion and
+     face shape were two more fields on the last step and were cut; the portrait
+     is drawn from the life, not picked at birth. */
+  for (const gone of ['name="skinToneIdx"', 'name="faceShapeIdx"']) {
+    assert.ok(!html.includes(gone), `field ${gone} is gone from the wizard`);
   }
 }
 
