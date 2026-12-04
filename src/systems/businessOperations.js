@@ -975,16 +975,20 @@ export function renderSuppliersSectionHtml(S, biz, extras = {}) {
   const beanRows = supplierOptions('beans').map(sup => {
     const cur = beanNow && beanNow.id === sup.id;
     const price = sup.priceMult < 1 ? `${Math.round((1 - sup.priceMult) * 100)}% cheaper` : sup.priceMult > 1 ? `${Math.round((sup.priceMult - 1) * 100)}% dearer` : 'the usual price';
+    /* how often it lets you down, in plain words: one delivery in N, not a percentage to work out */
+    const misses = Math.max(1, Math.round(100 / Math.max(1, 100 - (Number(sup.reliabilityPct) || 100))));
+    const late = misses >= 50 ? 'almost never late' : `misses about 1 delivery in ${misses}`;
     return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 0;">
-      <span><strong>${escHtml(sup.name)}</strong> · ${escHtml(price)} · quality ${Math.round(sup.quality)} of 100 · arrives ${Math.round(sup.reliabilityPct)} months in 100</span>
-      <span>${cur ? '<span class="muted">Buys here now</span>' : `<button class="btn btn-sm" data-action="biz-input-supplier" data-biz="${escHtml(biz.id)}" data-input="beans" data-supplier="${escHtml(sup.id)}">Buy beans here</button>`}</span>
+      <span><strong>${escHtml(sup.name)}</strong> · ${escHtml(price)} · quality ${Math.round(sup.quality)} of 100 · ${escHtml(late)}</span>
+      <span>${cur ? '<span class="muted">Buys here now</span>' : `<button class="btn btn-sm" data-action="biz-input-supplier" data-biz="${escHtml(biz.id)}" data-input="beans" data-supplier="${escHtml(sup.id)}">Choose</button>`}</span>
     </div>`;
   }).join('');
   return `
   <details class="biz-ops-suppliers" style="margin:6px 0;">
     <summary><strong>Suppliers</strong>, <span class="muted">buying from ${escHtml(biz.supplier.name)} · ${Math.round((Number(biz.supplier.reliability) || 0) * 100)}% of deliveries arrive</span></summary>
     <div class="muted" style="margin:4px 0;">Switching supplier is free. A cheap supplier can fail to deliver. Then nothing arrives, nothing is charged, and the shelves stay empty.${biz.lastSupplierOutcome ? ` <strong>Last failure:</strong> ${escHtml(biz.lastSupplierOutcome.text)}` : ''}</div>
-    ${beanNow ? `<div style="margin:8px 0 2px;"><strong>Coffee beans</strong>, <span class="muted">bought from ${escHtml(beanNow.name)}</span></div>${beanRows}` : ''}
+    ${beanNow ? `<div style="margin:8px 0 2px;"><strong>Beans</strong>, <span class="muted">bought from ${escHtml(beanNow.name)}</span></div>${beanRows}` : ''}
+    <div style="margin:8px 0 2px;"><strong>Shop stock</strong>, <span class="muted">who delivers what you sell off the shelf</span></div>
     ${rows}
     ${extras.groupSupplyHtml || ''}
   </details>`;
