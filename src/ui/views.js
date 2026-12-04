@@ -3463,6 +3463,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Who is hiring in ${esc(cObj.name)}`}</h3>
         <span class="muted">${jailed ? 'Closed to you' : (showAll ? `${allJobs.length} roles` : `${openJobs.length} you can apply for today`)}</span>
       </div>
+      ${S.career.retired && !jailed ? `<p class="muted">Taking a post ends your pension.</p>` : ''}
       ${(() => {
         /* THE APPLICATION LINE SAYS WHAT HAPPENED AFTER IT. Hired is the outcome of the application, not the state of the
            man: read alone it contradicted a header that said he was between jobs. It carries its date and whether he is

@@ -54,7 +54,7 @@ export function storyLines(S) {
       });
     }
   }
-  if (lines.length < 3 && S.education?.schoolId && (S.player.age ?? 99) < 18) {
+  if (lines.length < 3 && S.education?.schoolId && (S.player.age ?? 99) >= 6 && (S.player.age ?? 99) < 18) {
     const school = getSchoolsFor(S.country, S.year).find(sc => sc.id === S.education.schoolId);
     if (school) {
       lines.push({

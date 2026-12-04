@@ -146,11 +146,18 @@ export function tickEducationYearly(S) {
   if (age === 6 && edu.stage === 'infancy') {
     edu.stage = 'primary';
     const schools = getSchoolsFor(S.country, S.year);
-    const chosen = schools.find(s => s.id === edu.schoolId) || schools[0];
-    edu.schoolId = chosen.id;
-    edu.schoolName = chosen.name;
-    edu.schoolTier = chosen.tier;
-    if (chosen.tier === 'international' && !edu.languages.includes('English (Fluent)')) {
+    /* v711: ONE SCHOOL PER LIFE. This used to fall back to schools[0] whenever the stored
+       school was not in this year's list, so a life whose school was chosen at 5 silently
+       started primary at the neighbourhood state school while the Education tab still
+       named the one he picked. A stored school is kept; the default is used only when
+       there is no school at all. */
+    const chosen = schools.find(s => s.id === edu.schoolId) || (edu.schoolId ? null : schools[0]);
+    if (chosen) {
+      edu.schoolId = chosen.id;
+      edu.schoolName = chosen.name;
+      edu.schoolTier = chosen.tier;
+    }
+    if (chosen && chosen.tier === 'international' && !edu.languages.includes('English (Fluent)')) {
       edu.languages = edu.languages.filter(l => l !== 'English (Basic)');
       edu.languages.push('English (Fluent)');
     }
@@ -2081,6 +2088,9 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
   S.career.employed = true;
   S.career.unemployedMonths = 0;
   S.career.unemployment = null; /* v2.38 — re-employment ends the benefit */
+  /* A retired man who takes a post comes out of retirement, by design, and the pension is paid only while retired is set. Say so in the
+     journal where it happens, so no hire path (an application, the family company's post, the analyst offer) ends a pension unannounced. */
+  if (S.career.retired) recordJournal(S, 'You came out of retirement to take a post. Your pension stops while you work.', 'career');
   S.career.retired = false;
   S.career.job = {
     id: jobOffer.id, /* v2.45.x - keep the offer id: the family company post marker and the country_track_level ids used to be dropped here */

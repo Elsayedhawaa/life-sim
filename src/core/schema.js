@@ -497,22 +497,36 @@ export function createNewLifeState(opts = {}) {
     S.relations.siblingIds.push(sib.id);
   }
 
-  /* Assign default primary bank for adulthood */
-  const banks = getBanksFor(countryId, birthYear);
-  if (banks.length) {
-    S.money.bankId = banks[0].id;
-    S.money.bankName = banks[0].name;
+  /* A BANK AND A SCHOOL BELONG TO AN AGE (v711). A newborn was being given both: the
+     country's first bank and a school "preference", so "Your world" listed a school, a
+     teacher and a bank for a child who cannot read, and the timeline said his studies
+     were growing before he had started. The seed now follows the person: no bank before
+     he is old enough to hold an account, and no school before the school decision can be
+     taken. A life that starts at school age still gets its school, so an older start is
+     never left unenrolled. */
+  const startAge = Number(S.player?.age) || 0;
+  {
+    const banks = getBanksFor(countryId, birthYear);
+    if (banks.length) {
+      S.money.bankId = banks[0].id;
+      S.money.bankName = banks[0].name;
+      /* A child does not hold an account of his own. Until he is 18 the record is his
+         parents' account and every screen says so, rather than printing a bank next to
+         a newborn's name as if he opened it. */
+      S.money.bankChildAccount = startAge < 18;
+    }
   }
 
-  /* Assign initial school preference */
-  const schools = getSchoolsFor(countryId, birthYear + 6);
-  const localSchools = schools.filter(s => String(s.city || '').toLowerCase() === String(S.city || '').toLowerCase());
-  const schoolPool = localSchools.length ? localSchools : schools;
-  const chosenSchool = schoolPool.find(s => s.tier === tier.schoolPref) || schoolPool[0];
-  if (chosenSchool) {
-    S.education.schoolId = chosenSchool.id;
-    S.education.schoolName = chosenSchool.name;
-    S.education.schoolTier = chosenSchool.tier;
+  if (startAge >= 5) {
+    const schools = getSchoolsFor(countryId, birthYear + 6);
+    const localSchools = schools.filter(s => String(s.city || '').toLowerCase() === String(S.city || '').toLowerCase());
+    const schoolPool = localSchools.length ? localSchools : schools;
+    const chosenSchool = schoolPool.find(s => s.tier === tier.schoolPref) || schoolPool[0];
+    if (chosenSchool) {
+      S.education.schoolId = chosenSchool.id;
+      S.education.schoolName = chosenSchool.name;
+      S.education.schoolTier = chosenSchool.tier;
+    }
   }
 
   /* Initialize Starter Goals */

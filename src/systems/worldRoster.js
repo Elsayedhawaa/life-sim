@@ -133,10 +133,13 @@ export function syncWorld(S) {
   // 4. The bank (canonical row in the BANKS data table)
   if (S.money?.bankId || S.money?.bankName) {
     const key = S.money.bankId || S.money.bankName;
+    const childAccount = (S.player?.age ?? 99) < 18 || S.money.bankChildAccount === true;
     const e = putEntity(world, `bank:${key}`, {
       kind: 'bank', refId: key,
       name: S.money.bankName || 'Bank',
       country: S.country,
+      /* v711: a minor's bank row is his parents' account, and the row says whose it is. */
+      holderLabel: childAccount ? 'Held in a parent\'s name' : null,
       alive: true,
     });
     setLink(e, 'bank', null);
@@ -345,7 +348,9 @@ export function castMembers(S) {
     if (t) push(t.id, 'graduation', 'Your teacher', t.temperament ? `${Math.max(0, S.year - (t.bornYear ?? S.year))} · ${t.temperament}` : null, 'education');
   }
   if (S.money?.bankId || S.money?.bankName) {
-    push(`bank:${S.money.bankId || S.money.bankName}`, 'finance', 'Your bank', null, 'finance');
+    /* v711: a minor's row is his parents' account, and the row says whose it is. */
+    const childBank = (S.player?.age ?? 99) < 18;
+    push(`bank:${S.money.bankId || S.money.bankName}`, 'finance', 'Your bank', childBank ? 'Held in a parent\'s name' : null, 'finance');
   }
   if (S.housing?.mode === 'rent' && (S.housing.monthlyRent || 0) > 0) {
     const homeKey = S.housing.currentHomeId || S.housing.currentHomeName || 'home';
