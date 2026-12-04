@@ -31,7 +31,7 @@
    ========================================================================== */
 
 import { rand, clamp } from '../core/rng.js';
-import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState } from '../core/schema.js';
+import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState, companyStakeWorth } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { settleBusinessExitDebt, businessValuation, computeBusinessTax, normalizeBusiness, resolveBusiness, syncBusinessMirror, monthsInBusiness, consecutiveProfitableMonths } from './businessEngine.js';
 
@@ -415,7 +415,7 @@ export function ipoBusiness(S, bizRef, opts = {}) {
   biz.equityOwned = Math.max(0, (biz.equityOwned ?? 100) - IPO_FLOAT_PCT);
   biz.publicFloat = IPO_FLOAT_PCT;
   biz.ipo = { stage: 'listed', year: S.year, month: S.month, costsPaid: totalCost, totalCost, payout, chance: Number(chance.toFixed(2)) };
-  recordJournal(S, `${biz.name} listed on the stock market, ${IPO_FLOAT_PCT}% sold to the public for ${money(S, payout)} (costs ${money(S, totalCost)} in underwriting and legal fees). You still run the business, now with ${IPO_FLOAT_PCT}% of it owned by public shareholders.`, 'milestone');
+  recordJournal(S, `${biz.name} listed on the stock market, ${IPO_FLOAT_PCT}% sold to the public for ${money(S, payout)} (costs ${money(S, totalCost)} in underwriting and legal fees). You still run the business, now with ${IPO_FLOAT_PCT}% of it owned by public shareholders. Your stake is ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'milestone');
   return {
     ok: true, outcome: 'listed', success: true, chance: Number(chance.toFixed(2)),
     costsPaid: totalCost, totalCost, payout, publicFloat: IPO_FLOAT_PCT,

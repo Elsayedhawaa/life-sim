@@ -1009,6 +1009,11 @@ export function businessLineLabel(biz) {
   return city ? parent + ' - ' + city : parent;
 }
 
+/* ONE FIGURE FOR WHAT HIS SHARE OF A COMPANY IS WORTH. The company line of the net-worth list and every sentence that says
+   "you own N%" read this, so a stake named in a journal line equals the net-worth line to the unit. Whole household units. */
+export function companyStakeWorth(S, biz) {
+  return convertCurrency(ownedCompanyNetValue(biz, businessValuation({ ...biz, equityOwned: 100 }, S)), biz.figuresCurrency || biz.country || S.country, S.country, S.year);
+}
 export function netWorthLines(S) {
   const lines = [];
   if (!S) return lines;
@@ -1059,7 +1064,7 @@ export function netWorthLines(S) {
     if (!biz || seenBusinesses.has(biz.id)) continue;
     seenBusinesses.add(biz.id);
     /* v624 - S goes in: a construction company is valued on its gear, brand, goodwill and its own account, the same parts its card and every sale read, so money moved into it is still his money. */
-    put('company:' + biz.id, businessLineLabel(biz), convertCurrency(ownedCompanyNetValue(biz,businessValuation({...biz,equityOwned:100},S)),biz.figuresCurrency||biz.country||S.country,S.country,S.year));
+    put('company:' + biz.id, businessLineLabel(biz), companyStakeWorth(S, biz));
   }
   for(const t of S.companyTrusts||[]){if(t.status!=='active')continue;const fraction=t.beneficiaries.filter(x=>x.personId==='player').reduce((n,x)=>n+x.fraction,0);put('trust:' + (t.id || t.company?.id), (t.company && t.company.name) || 'A company trust', convertCurrency((ownedCompanyNetValue(t.company,businessValuation({...t.company,equityOwned:100},S))+t.cash-(t.estateDebt||0))*fraction,t.currency,S.country,S.year));}
   { let owed = 0; for(const order of S.marriage?.divorceOrders||[])if(order.payer==='player')owed+=convertCurrency(Math.max(0,order.arrears||0),order.country,S.country,S.year); put('divorceArrears','Divorce payments you owe',-owed); }

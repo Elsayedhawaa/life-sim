@@ -111,7 +111,7 @@
    ========================================================================== */
 
 import { rand, clamp } from '../core/rng.js';
-import { nextId, recordJournal, walletMove } from '../core/schema.js';
+import { nextId, recordJournal, walletMove, companyStakeWorth } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 import { settlesFromCatalog } from './businessCatalog.js';
 import { demandChain, CONVERSION } from './companyDemandChain.js';
@@ -897,8 +897,8 @@ const DEFS = [
       if (fee > 0) walletMove(S, -fee, `${biz.name}, ${round.label} legal fees`, 'business');
       markUsed(S, biz, id);
       addSlice(S, biz, id, round.label, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.10), monthlyRepeat: 0.03 });
-      const promised = `${fmt(S, raise)} cash in, your share now ${Math.round(biz.equityOwned)}%, +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months, repeat customers +3%.`;
-      logDecision(S, biz, id, round.label, `Raised a ${round.label} for ${biz.name}: ${fmt(S, raise)} in, ${round.dilution}% of the company given away. You now own ${Math.round(biz.equityOwned)}%. Legal fees ${fmt(S, fee)}.`);
+      const promised = `${fmt(S, raise)} cash in, your share now ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}, +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months, repeat customers +3%.`;
+      logDecision(S, biz, id, round.label, `Raised a ${round.label} for ${biz.name}: ${fmt(S, raise)} in, ${round.dilution}% of the company given away. You now own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}. Legal fees ${fmt(S, fee)}.`);
       return { ok: true, msg: `${round.label} closed for ${biz.name}. ${promised}`, promised, promisedNumbers: { cashIn: raise, legalFee: fee, equityOwned: biz.equityOwned, dilution: round.dilution, revenueDelta: pct(rev(S, biz), 0.10), months: 6 } };
     }
   })),
@@ -918,8 +918,8 @@ const DEFS = [
       biz.cofounder = { id: nextId(S, 'cof'), name, equityPct: 20, skill: 55 + Math.floor(rand(S) * 35), joinedYear: S.year, joinedMonth: S.month };
       biz.equityOwned = Math.max(0, Math.round((biz.equityOwned ?? 100) - 20));
       markUsed(S, biz, 'tech_add_cofounder');
-      logDecision(S, biz, 'tech_add_cofounder', 'Bring in a co-founder', `${name} joined ${biz.name} as co-founder with 20% of the company. You now own ${Math.round(biz.equityOwned)}%. The agreement cost ${fmt(S, c)}.`);
-      return { ok: true, msg: `${name} is now your co-founder at ${biz.name} (20% equity). You own ${Math.round(biz.equityOwned)}%.`, promised: `${name} holds 20% and works beside you; they may disagree with you, and that will be a real decision.`, promisedNumbers: { equityOwned: biz.equityOwned, cofounderEquity: 20 } };
+      logDecision(S, biz, 'tech_add_cofounder', 'Bring in a co-founder', `${name} joined ${biz.name} as co-founder with 20% of the company. You now own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}. The agreement cost ${fmt(S, c)}.`);
+      return { ok: true, msg: `${name} is now your co-founder at ${biz.name} (20% equity). You own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, promised: `${name} holds 20% and works beside you; they may disagree with you, and that will be a real decision.`, promisedNumbers: { equityOwned: biz.equityOwned, cofounderEquity: 20 } };
     }
   },
   {

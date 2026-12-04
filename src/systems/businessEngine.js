@@ -35,7 +35,7 @@ export { businessValuation } from '../data/businessValuation.js';
 
 import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
-import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm } from '../core/schema.js';
+import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
@@ -1534,7 +1534,6 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     biz.registeredOwnerId = frontedBy.id;
     biz.equityOwned = 49;
     biz.familyCoOwners = (biz.familyCoOwners || []).concat([{ personId: frontedBy.id, equityPercent: 51 }]);
-    recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed.`, 'business');
   }
   S.career.businesses.push(biz);
   /* v572 - A SHOP OPENED IN A UNIT OPENS THERE. The unit he picked on the launch card sets the premises and the rent, and
@@ -1585,6 +1584,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   if (!managerOpt && !businessIsManaged(S, biz)) {
     recordJournal(S, `${name} has nobody with hours to run it. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time, and revenue and staff morale will slip each month it stays unmanaged.`, 'money');
   }
+  if (frontedBy) recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed. You hold ${Math.round(biz.equityOwned)}% of it, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'business');
   return { ok: true, msg: `Launched ${name} (${hoursNote})!`, biz };
 }
 
