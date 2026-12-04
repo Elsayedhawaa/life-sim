@@ -26,6 +26,10 @@ export function sendToPrison(S, months, charge) {
   const m = Math.max(0, Math.round(Number(months) || 0));
   if (!m) return null;
   const end = monthsLater(S, m);
+  /* A sentence ends the job in the same turn, and repairs any save where the two
+     were both set: prison and employment must never be true together, or the
+     screens end up offering a job to a man who is inside. */
+  if (S.career && S.career.employed) { S.career.employed = false; S.career.job = null; }
   S.legal.jail = {
     charge: charge || 'the charge',
     months: m, monthsLeft: m,
@@ -39,6 +43,7 @@ export function sendToPrison(S, months, charge) {
 export function tickJail(S) {
   if (!isInJail(S)) return;
   const j = S.legal.jail;
+  if (S.career && S.career.employed) { S.career.employed = false; S.career.job = null; }
   j.monthsLeft = Math.max(0, j.monthsLeft - 1);
   const v = S.player.vitals;
   v.health = clamp((Number(v.health) || 60) - 2);

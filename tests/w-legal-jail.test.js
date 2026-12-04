@@ -9,6 +9,7 @@ import { commitRiskyCrime, crimeSentenceFor, crimeConvictionPreview, CRIME_SENTE
 import { isInJail, jailMonthsLeft, sendToPrison, tickJail } from '../src/systems/jail.js';
 import { resolveActiveSceneChoice } from '../src/core/gameLoop.js';
 import { applyForJob } from '../src/systems/careerEducationEngine.js';
+import { renderCourtsAndCrimeSubtabHtml } from '../src/ui/views.js';
 
 const ORDER = ['shoplift', 'pickpocket', 'bike', 'burgle', 'deal', 'car', 'fraud', 'hack', 'smuggle', 'assault', 'robbery'];
 
@@ -83,6 +84,27 @@ for (let seed = 1; seed <= 60 && !gotAway; seed++) {
   assert.equal((A.ledger || []).filter(e => /Illicit proceeds/.test(e.label || '')).length, 0, 'no proceeds line for assault');
 }
 assert.equal(gotAway, 1, 'saw an assault that was not caught');
+
+/* 8. Prison and employment cannot coexist, and the card never offers a job to a man
+   who is inside. The capture that showed "inside for 36 more months" next to "your
+   job goes too" was a state the conviction path cannot produce, so this pins the
+   path and then forces the bad state to prove the screen survives it. */
+const S3 = life(11); S3.money.cash = 50;
+commitRiskyCrime(S3, 'robbery');
+if (S3.activeScene) resolveActiveSceneChoice(S3, 2);
+assert.equal(isInJail(S3), true, 'the sentence starts');
+assert.equal(S3.career.employed, false, 'the job ends the same turn the sentence starts');
+assert.equal(S3.career.job, null, 'and the job record is cleared');
+const card = renderCourtsAndCrimeSubtabHtml(S3);
+assert.doesNotMatch(card, /Your job goes too/, 'no job line for a man inside');
+assert.doesNotMatch(card, /costs you your job/, 'and the intro does not claim one either');
+assert.match(card, /inside for 36 more months/i, 'the card says how long');
+
+const S4 = life(12); sendToPrison(S4, 6, 'armed robbery');
+S4.career.employed = true; S4.career.job = { title: 'Accountant' }; /* a save the engine no longer writes */
+const card4 = renderCourtsAndCrimeSubtabHtml(S4);
+assert.doesNotMatch(card4, /Your job goes too/, 'even a contradictory save prints no job line');
+assert.doesNotMatch(card4, /costs you your job/, 'nor the intro');
 
 /* 7. The screens say so: months on the card, prison in the Career tab, and the
    money statement explains the missing pay. */

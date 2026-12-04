@@ -3361,12 +3361,6 @@ export function renderWorkTabHtml(S, uiState = {}) {
   return `
     ${careerBanner}
     ${nav}
-    ${withheldHtml}
-    ${unemploymentBenefitHtml}
-    ${renderSecondLossNoteHtml(S)}
-    ${currentJobHtml}
-    ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Ground duty</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
-    ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { const pv = retirementIncomePreview(S); return 'Next pension: '+esc(formatMoney(pv.monthly,S.country))+'/mo'+(pv.private>0?`<br><span class="muted">${esc(formatMoney(pv.state,S.country))} from the state and ${esc(formatMoney(pv.private,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`:''}
     ${jailed ? `<div class="card">
       <div class="section-head">
         <h3>In prison</h3>
@@ -3374,6 +3368,12 @@ export function renderWorkTabHtml(S, uiState = {}) {
       </div>
       <p>Inside for ${esc(S.legal.jail.charge || 'the charge')}, until month ${S.legal.jail.untilMonth} of ${S.legal.jail.untilYear}. You cannot work or apply while you are in here.</p>
     </div>` : ''}
+    ${withheldHtml}
+    ${unemploymentBenefitHtml}
+    ${renderSecondLossNoteHtml(S)}
+    ${currentJobHtml}
+    ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Ground duty</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
+    ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { const pv = retirementIncomePreview(S); return 'Next pension: '+esc(formatMoney(pv.monthly,S.country))+'/mo'+(pv.private>0?`<br><span class="muted">${esc(formatMoney(pv.state,S.country))} from the state and ${esc(formatMoney(pv.private,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`:''}
     <div class="card">
       <div class="section-head">
         <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Local Job Market, ${esc(cObj.name)} (${filteredJobs.length}/${allJobs.length})`}</h3>
@@ -3394,6 +3394,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         const mv = vacationRuleFor(S.country);
         const base = vacationEntitlementDays(S.country, 0);
         const rise = (mv.steps || []).length ? `, rising to ${mv.steps[mv.steps.length - 1][1]} days after ${mv.steps[mv.steps.length - 1][0]} years` : '';
+        if (jailed) return ''; /* no leave entitlement is worth printing to a man inside */
         return `<p class="muted">Annual leave: ${base} days · Sick leave: ${mc.sickDaysPaid} paid days · Medical insurance: ${esc(mc.note)}</p>`;
       })()}
       ${jailed ? '<p class="muted">No listings while you are inside.</p>' : filteredJobs.slice(0, 35).map(j => renderMarketListingHtml(S, j)).join('')}
@@ -6673,7 +6674,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
   `;
 }
 
-function renderCourtsAndCrimeSubtabHtml(S) {
+export function renderCourtsAndCrimeSubtabHtml(S) {
   return `
     <div class="card card-elevated">
       <div class="section-head">
@@ -6722,7 +6723,7 @@ function renderCourtsAndCrimeSubtabHtml(S) {
         <span class="muted">${(() => {
           /* The intro has to match the character too: a retired or jobless player
              loses no job, and a player with no family left has nobody to shake. */
-          const hasJob = !!S.career.employed;
+          const hasJob = !!S.career.employed && !isInJail(S);
           const fam = [S.relations?.fatherId, S.relations?.motherId, ...(S.relations?.spouseIds || [])].some(id => id && S.people?.[id]?.alive);
           const head = hasJob ? 'A conviction costs you your job' : 'A conviction goes on your record';
           return `${head}${fam ? ', makes visas harder and shakes your family' : ' and makes visas harder'}.`;
@@ -6740,7 +6741,7 @@ function renderCourtsAndCrimeSubtabHtml(S) {
               /* Fine and months in one sentence, before the button: nobody presses
                  this without seeing both halves of the sentence. (Deploy 17.) */
               const inside = price.months > 0 ? ` and ${price.months} months inside` : '';
-              return `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))}${inside}, and a criminal record on file.${S.career.employed ? ' Your job goes too.' : ''}</span>`;
+              return `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))}${inside}, and a criminal record on file.${S.career.employed && !isInJail(S) ? ' Your job goes too.' : ''}</span>`;
             })()}
           </div>
           <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) && !isInJail(S) ? '' : 'disabled'}>Do it</button>
