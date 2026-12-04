@@ -1070,6 +1070,9 @@ export function netWorthLines(S) {
      cars itself. A car's id is its own; a duplicate id (two gifts in one year share 'car_gift_<year>') takes its position. */
   { const seenCar = new Set(); (S.cars || []).forEach((car, i) => { let id = 'car:' + (car.id != null ? car.id : i); if (seenCar.has(id)) id += '#' + i; seenCar.add(id); put(id, car.name || 'A car', Math.max(0, Number(car.valueLocal) || 0)); }); }
   put('collectibles', 'Collectibles', (S.inventory || []).reduce((n, item) => n + (item.appreciates ? Math.max(0, Number(item.valueLocal) || 0) : 0), 0));
+  /* P4 item 4 - MONEY HELD FOR A TENANT IS NOT THE PLAYER'S. The deposit sits in cash, so without this line net worth counted it as
+     his own; the liability makes the cash and the debt cancel, and it leaves when the deposit is returned or kept. */
+  { let heldDeposits = 0; for (const prop of (S.housing?.properties || [])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += convertCurrency(Number(dep.amountLocal), prop.country || S.country, S.country, S.year); } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
   put('loans', 'Loans owed', -S.money.loans.reduce((n, loan) => n + Math.max(0, Number(loan.balance) || 0), 0));
   /* The stake you own in the family company (service shares or inheritance) is yours; siblings' and parents' stakes are not, so nothing is counted twice. */
   { const ff = S.familyFortune; if (ff && ff.own && ff.company && !ff.company.sold) put('familyStake', 'Family company stake', Math.max(0, Math.round((Number(ff.companyLocal) || 0) * (Number(ff.own.player) || 0) / 100))); }
@@ -1107,7 +1110,7 @@ export function netWorthComponentOf(id) {
   if (key === 'savings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold') return 'savings';
   if (key === 'receivables') return 'owedToYou';
   if (key === 'gamiya') return 'gamiya';
-  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentArrears' || key === 'divorceArrears') return 'debt';
+  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits') return 'debt';
   if (key === 'deposit' || key === 'collectibles' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:')) return 'property';
   if (key === 'familyStake' || key.startsWith('company:') || key.startsWith('trust:')) return 'companies';
   return 'everythingElse';

@@ -1511,6 +1511,13 @@ export function settleHouseholdMonth(S) {
         for (const mv of (ll.pending || [])) {
           if (mv.bucket === 'income' && mv.amount > 0) {
             netDelta += addIncome(mv.amount, mv.label);
+          } else if (mv.bucket === 'deposit' && mv.amount > 0) {
+            /* P4 item 4 - the money lands in cash, but it is not income: it is held for the tenant and owed back. It keeps its own
+               line in the statement and its own liability in net worth, so the cash and the liability cancel. */
+            netDelta += mv.amount;
+            summary.depositHeld = Math.round((Number(summary.depositHeld) || 0) + mv.amount);
+            summary.depositLines = Array.isArray(summary.depositLines) ? summary.depositLines : [];
+            summary.depositLines.push({ label: mv.label, amount: Math.round(mv.amount) });
           } else if (mv.bucket === 'housing') {
             netDelta += mv.amount;
             summary.housing += -mv.amount;
@@ -1917,6 +1924,8 @@ export function settleHouseholdMonth(S) {
       walletMove(S, -bk.toHome(pl.tax), `${pl.taxLabel}, ${pl.name} (${S.month}/${S.year})${rn}`, 'monthly_settlement');
     }
   }
+  /* P4 item 4 - the deposit lands in cash here, on its own line, and never as income. The buckets still sum to summary.net. */
+  if (summary.depositHeld) for (const d of (summary.depositLines || [])) walletMove(S, Math.round(Number(d.amount) || 0), `${d.label} (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.service) walletMove(S, -summary.service, `Home service charges (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.autoIns) { const _t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]; walletMove(S, -summary.autoIns, S.autoInsFined ? `Car insurance + uninsured-driving fine (${S.month}/${S.year})` : `Car insurance, ${_t ? _t.label : 'No insurance'} on ${S.cars.length} car${S.cars.length > 1 ? 's' : ''} (${S.month}/${S.year})`, 'monthly_settlement'); S.autoInsFined = false; }

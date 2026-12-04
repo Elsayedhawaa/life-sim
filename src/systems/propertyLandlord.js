@@ -400,7 +400,9 @@ export function findTenant(S, prop, opts = {}) {
   if (opts.postNow) {
     walletMove(S, depositLocal, depositLabel, 'housing');
   } else {
-    L.pendingMoves.push({ amount: depositLocal, label: depositLabel, bucket: 'income' });
+    /* P4 item 4 - A HELD DEPOSIT IS NOT INCOME. It arrived in the settlement's income bucket, so it printed inside Total income and
+       read as money earned: it is the tenant's money, held and owed back. Its own bucket, its own row, and a liability in net worth. */
+    L.pendingMoves.push({ amount: depositLocal, label: depositLabel, bucket: 'deposit' });
   }
   recordJournal(S, `${person.fullName} moved into ${prop.name} as your tenant, ${jobTitle} at ${employer}, earning ${formatMoney(incomeLocal, S.country)}/month. They paid ${formatMoney(depositLocal, S.country)} deposit (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent) and the lease runs 12 months at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
   return {

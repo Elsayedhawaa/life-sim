@@ -511,9 +511,11 @@ export function renderMonthlyCashflowSlipHtml(S) {
   const serviceCharge = Math.round(Number(sum.service) || 0);
   /* v225 - the cost side carries the full running costs, and the credit above carries what came back: the two cancel, so
      the net below does not move by a unit. A statement without the flag adds nothing here. */
+  /* P4 item 4 - a held deposit is cash in, and it is not income: it has its own row and it is counted in the net cashflow. */
+  const depositHeld = Math.round(Number(sum.depositHeld) || 0);
   const printedOut = (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0) + (bizTruth ? bizTruth.credit : 0)
     + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge;
-  const printedNet = Math.round(incomeTotal - printedOut);
+  const printedNet = Math.round(incomeTotal + depositHeld - printedOut);
   const remainder = isMinor ? 0 : Math.round((Number(sum.net) || 0) - printedNet);
   const netTotal = printedNet + remainder;
   // v2.7: every income line names its source in plain words — never a bare
@@ -528,6 +530,12 @@ export function renderMonthlyCashflowSlipHtml(S) {
       : '');
   /* v225 - MONEY THAT CAME BACK IS INCOME, NOT A COST. */
   const incomeRowsAll = incomeRows + (bizTruth && bizTruth.credit > 0 ? `<div class="doc-slip-row"><span>Company money that came back to you this month</span><strong class="figs text-good">+${formatMoney(bizTruth.credit, S.country)}</strong></div>` : '');
+  /* P4 item 4 - THE DEPOSIT IS NOT INCOME. It is the tenant's money, held and owed back; it prints as its own row, after the income
+     lines and outside Total income, and it is named as a deposit rather than a payment. */
+  const depositRows = depositHeld > 0
+    ? `<div class="doc-slip-row"><span>Deposit held from a tenant, you owe this back</span><strong class="figs">+${formatMoney(depositHeld, S.country)}</strong></div>`
+      + `<div class="muted" style="margin:-2px 0 6px">Held, not earned: it is in your cash and it is a debt to the tenant until the tenancy ends.</div>`
+    : '';
   /* v422: nothing came in and nothing was charged (a young adult still at home with no pay): say so once instead of three zero lines beside a living-basket figure. Design call mine. */
   const nothingSettled = !isMinor && !(incomeTotal > 0) && !(sum.housing > 0) && !(sum.living > 0) && !(sum.debt > 0) && !(sum.support > 0) && !(sum.businessTax > 0) && !(sum.payrollDeductions > 0) && sum.net === 0 && !(sum.tax > 0);
   if (nothingSettled) {
@@ -550,6 +558,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
       </div>
       ${isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: your parents cover housing, food and school. The money below is your own. Pocket money from your parents, gifts and anything you earned.</div>` : ''}
       ${incomeRowsAll}
+      ${depositRows}
       ${incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${sum.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="figs text-good">+${formatMoney(incomeTotal, S.country)}</strong></div>` : (isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(S.country).currency}</span></div>` : '')}
       ${sum.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="figs">${formatMoney(sum.payrollDeductions, S.country)}</span></div>` : ''}
       ${sum.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">−${formatMoney(sum.businessTax, S.country)}</strong></div>` : ''}
