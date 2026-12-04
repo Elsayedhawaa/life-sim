@@ -7,6 +7,7 @@
    street. Nothing is written to the player's state; the copy is thrown away after one month. */
 import { cloneWorld } from '../core/cloneWorld.js';
 import { computeBusinessMonthFull } from './businessMonthly.js';
+import { TICKET } from './companyDemandChain.js';
 import { listCommercialPremises } from './businessPremises.js';
 
 const CACHE = new Map();
@@ -53,16 +54,14 @@ function quoteUncached(S, biz, unitId, district) {
     lastReviewMonth: null,
     pendingReview: null
   };
-  /* A MOVE COSTS A MONTH OF TRADE FIRST. The month after a lease is the fit-out: rent and wages run, nothing sells, and the
-     shelf it draws down is the one the trading month then sells from. The quote plays that month out too, so the figure it
-     prints is the first month the shop actually trades at the new address, not a month that never happens. */
-  const step = () => {
-    temp.month = Number(temp.month) + 1;
-    if (temp.month > 12) { temp.month = 1; temp.year = Number(temp.year) + 1; }
-    return computeBusinessMonthFull(temp, b);
-  };
+  /* v597 - THE ROW IS ONE MONTH ON THE SAME BASIS AS THE SHOP'S OWN MONTH.
+     The quote used to play a fit-out month first and quote the month after it, so the shelf the trading month sold from
+     had already been drawn down: his own address quoted 23,415 where the real month paid 33,893, and every district
+     landed on that same drawn-down figure, which made the whole table read as one number. The row is now the single month
+     the engine settles at that address, on the shop as it stands, so the address he is already in lands on the figure his
+     own month pays. The fit-out is a separate cost and is not a month of trade, so it is not priced here. */
   let pl = null;
-  try { step(); pl = step(); } catch (e) { return null; }
+  try { pl = computeBusinessMonthFull(temp, b); } catch (e) { return null; }
   if (!pl) return null;
   const num = v => Math.round(Number(v) || 0);
   return {
@@ -81,8 +80,30 @@ function quoteUncached(S, biz, unitId, district) {
     net: num(pl.net),
     tax: num(pl.tax),
     notes: Array.isArray(pl.monthEffectNotes) ? pl.monthEffectNotes.slice(0, 6) : [],
+    /* v598 - THE STREET THAT BRINGS MORE PEOPLE THAN THE TEAM CAN SERVE SAYS SO, in the month's own figures. The row still
+       quotes his shop at his size, because that is the decision he is making; this is the one line that tells him a busy
+       street is not useless. No estimate of what a bigger shop would earn, and nothing printed on a street his team can
+       already serve. */
+    unservedLine: unservedStreetLine(pl),
     goodsShortfall: pl.goodsShortfall || null,
     year: Number(pl.year),
     month: Number(pl.month)
   };
+}
+
+/* One plain line, only when the street brings meaningfully more people a day than the team serves. Both numbers come from
+   the month that was just settled on the copy: the door it counted and the units the rota could serve. */
+function unservedStreetLine(pl) {
+  const ch = (pl && pl.chain) || {};
+  const visitsDay = Math.round(Number(ch.visitsDay) || 0);
+  const servedUnits = Math.min(Number(ch.unitsMonth) || 0, Number(ch.serviceUnits) || 0);
+  const perVisit = Number(TICKET && TICKET.unitsPerVisit) || 1.4;
+  const servedDay = Math.round(servedUnits / perVisit / 30.4);
+  if (!(visitsDay > 0) || !(servedDay > 0)) return null;
+  /* The line is for a street that brings MEANINGFULLY more than the team can serve: twice what it serves or more. A street
+     that merely runs a little ahead of the rota is not a growth story worth a sentence. */
+  if (visitsDay < servedDay * 2) return null;
+  const shown = Math.round(servedDay / 10) * 10;
+  const n = v => v.toLocaleString('en-US');
+  return `${n(visitsDay)} people walk past here a day and your team serves about ${n(shown)}. A bigger shop on this street would use the rest.`;
 }
