@@ -642,8 +642,25 @@ export function statutoryRetirementAge(countryId, gender = 'm') {
    EGY: 7,000 EGP from Mar 2025; 8,500 EGP from 1 Jan 2027 (National Council
    for Wages, 16 Nov 2026). TUR: 33,030 TRY gross from 1 Jan 2026.
    Countries not listed have no floor modeled. */
+/* v670 - THE FLOOR BEFORE 2010. Law 53 of 1984 set the national minimum at 35 EGP a month and left it there for
+   twenty-six years; the National Wages Council raised it to 400 in October 2010, after the Administrative Court
+   ordered a floor in line with prices (ecesr.org, 28 October 2010; egypttelegraph, 7 February 2024, for the same
+   400 and the 700 that followed). The private sector's own floor starts in 2022 at 2,400 (the Council's own record,
+   mped.gov.eg, 7 April 2024): 2,700 January 2023, 3,000 July 2023, 3,500 January 2024, 6,000 May 2024, then 7,000
+   from 1 March 2025 (mped.gov.eg, 9 February 2025). Between 2010 and 2022 the sources name no private-sector floor,
+   so the 2010 figure is carried: a payslip checked against an old floor is better than one checked against none. */
 const STATUTORY_MIN_WAGE_ROWS = {
-  egy: [{ year: 2025, month: 3, monthly: 7000 }, { year: 2027, month: 1, monthly: 8500 }],
+  egy: [
+    { year: 1984, month: 7, monthly: 35 },
+    { year: 2010, month: 10, monthly: 400 },
+    { year: 2022, month: 1, monthly: 2400 },
+    { year: 2023, month: 1, monthly: 2700 },
+    { year: 2023, month: 7, monthly: 3000 },
+    { year: 2024, month: 1, monthly: 3500 },
+    { year: 2024, month: 5, monthly: 6000 },
+    { year: 2025, month: 3, monthly: 7000 },
+    { year: 2027, month: 1, monthly: 8500 },
+  ],
   tur: [{ year: 2026, month: 1, monthly: 33030 }],
 };
 /* options.month (1-12) makes the effective date month-precise; options.datedOnly

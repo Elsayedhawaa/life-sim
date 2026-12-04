@@ -3,7 +3,7 @@ import { statutoryMinMonthlyGross as F } from '../src/data/economy.js';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { settleHouseholdMonth } from '../src/systems/economyEngine.js';
 // dated, month-precise rows
-assert.equal(F('egy', 2025, { month: 2 }), 0); assert.equal(F('egy', 2025, { month: 3 }), 7000);
+assert.equal(F('egy', 2025, { month: 2 }), 6000); /* v670: the ladder now carries the May 2024 floor, so February 2025 is 6,000 rather than nothing */ assert.equal(F('egy', 2025, { month: 3 }), 7000);
 assert.equal(F('egy', 2026, { month: 12 }), 7000); assert.equal(F('egy', 2027, { month: 1 }), 8500);
 assert.equal(F('tur', 2025, { month: 12 }), 0); assert.equal(F('tur', 2026, { month: 1 }), 33030);
 assert.equal(F('gbr', 2030, { month: 5 }), 0);
