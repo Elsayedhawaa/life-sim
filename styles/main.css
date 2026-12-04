@@ -2510,6 +2510,7 @@ h1, h2, h3,
 #app[data-theme="dark"] .sb-hero-kicker,
 #app[data-theme="dark"] .scene-kicker,
 #app[data-theme="dark"] .glance-kicker,
+#app[data-theme="dark"] .shelf-open-kicker,
 #app[data-theme="dark"] .scene-choices .choice-btn::before {
   filter: brightness(1.55) saturate(1.1);
 }
@@ -3804,7 +3805,18 @@ div.bd-alert{cursor:default}
 #app[data-theme="dark"] .bd-tile strong,#app[data-theme="dark"] .bd-row-value,#app[data-theme="dark"] .bd-biz-name,#app[data-theme="dark"] .bd-start-name,#app[data-theme="dark"] .bd-item-top strong,#app[data-theme="dark"] .bd-person strong,#app[data-theme="dark"] .bd-menu-row>span,#app[data-theme="dark"] .bd-head h2{color:#F3EFE6}
 #app[data-theme="dark"] .bd-row-label,#app[data-theme="dark"] .bd-way>span,#app[data-theme="dark"] .bd-note{color:#CFC6B8}
 #app[data-theme="dark"] .bd-note{background:#242220}
-#app[data-theme="dark"] .bd-cta.is-ghost{color:#A9C3E8;border-color:#A9C3E8}
+/* THE CTA OWNS ITS BACKGROUND. .bd-cta fills with var(--brand-navy) and prints
+   #FFFDF9 on it, but the dark theme redefines --brand-navy to a light tint so it
+   can be used as TEXT on dark cards. The button inherited that tint and became
+   white on pale blue, about 2.05:1, on the primary action of the Enterprises
+   screen and every other .bd-cta in dark. In dark the CTA takes its own navy,
+   dark enough for the white label (about 8.9:1) and still a step off the page. */
+/* :not() on both, because this rule carries an id and would otherwise beat
+   .bd-cta.is-ghost and .bd-cta:disabled on specificity and paint a secondary
+   action and a dead control as the primary button. */
+#app[data-theme="dark"] .bd-cta:not(.is-ghost):not(:disabled){background:#2E5288;border-color:#2E5288;color:#FFFDF9}
+#app[data-theme="dark"] .bd-cta.is-ghost{background:transparent;border-color:#A9C3E8;color:#A9C3E8}
+#app[data-theme="dark"] .bd-cta:disabled{background:var(--bg-subtle);border-color:var(--line-strong);color:var(--ink-muted)}
 #app[data-theme="dark"] .bd-link{color:#A9C3E8}
 #app[data-theme="dark"] .bd-mini,#app[data-theme="dark"] .bd-picker select,#app[data-theme="dark"] .bd-search input{background:#26241f;border-color:rgba(243,239,230,.18);color:#F3EFE6}
 #app[data-theme="dark"] .bd-name-input{background:#26241f;border-color:rgba(243,239,230,.18);color:#F3EFE6}
