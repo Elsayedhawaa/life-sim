@@ -908,6 +908,9 @@ function renderChapterShelfHtml(S, chapter) {
      chapter lines. */
   const counts = new Map(LIFE_CHAPTERS.map(c => [c.id, 0]));
   const anyBegin = journal.some(j => BEGIN.test(j.text));
+  const begunIds = new Set();
+  let firstBeginId = null;
+  for (const j of [...journal].reverse()) { const m = BEGIN.exec(j.text); if (m && nameToId.has(m[1])) { begunIds.add(nameToId.get(m[1])); if (!firstBeginId) firstBeginId = nameToId.get(m[1]); } }
   let bucket = anyBegin ? LIFE_CHAPTERS[0].id : chapter.id;
   for (const j of [...journal].reverse()) {
     const m = BEGIN.exec(j.text);
@@ -937,7 +940,9 @@ function renderChapterShelfHtml(S, chapter) {
              split across past chapters, so only the current chapter prints
              a count; a spine never claims a zero the record cannot prove. */
           /* v223 S15 - a chapter this life passed without living (no spouse or children, so no Family Years) holds no pages; "0 pages" under it is a statement about nothing. Past chapters print a count only when they have pages. */
-          const showCount = anyBegin ? (state === 'current' || (state === 'past' && pages > 0)) : state === 'current';
+          /* v223 shelf ruling (on top of S15) - a past chapter also needs the record to place it: a begin line names it, or it is the first chapter and the first begin line is for the second (so everything before it really was childhood). Entries before a later first begin line sit in the first bucket only by the fallback, and "349 pages" under Early Childhood is false. */
+          const provable = begunIds.has(c.id) || (i === 0 && firstBeginId === LIFE_CHAPTERS[1].id);
+          const showCount = anyBegin ? (state === 'current' || (state === 'past' && provable && pages > 0)) : state === 'current';
           return `<div class="shelf-spine spine-${state} spine-h${i % 4}">
             <span class="spine-name">${esc(c.name)}</span>
             ${showCount ? `<span class="spine-pages">${pages} page${pages === 1 ? '' : 's'}</span>` : ''}
