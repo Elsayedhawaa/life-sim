@@ -157,7 +157,10 @@ const RUNWAY_HORIZON_MONTHS = 120;
 function rowNote(m, rw) {
   if (m.net >= 0) return 'profit last month';
   /* v586 — a company under a month of money is not "0 months left": the row says the same thing the company card says */
-  if (rw && rw.losing && rw.months !== null && rw.months <= RUNWAY_HORIZON_MONTHS) return rw.months < 1 ? 'under a month left' : `${rw.months} month${rw.months === 1 ? '' : 's'} left`;
+  /* v223 T9b - THE LEAD NEVER FLIPS. A losing row read "99 months left" on one shop and "losing money" on the next, and a row
+     changed its first words as the months passed. Every loss leads with "losing money"; the countdown follows it only
+     inside the horizon. */
+  if (rw && rw.losing && rw.months !== null && rw.months <= RUNWAY_HORIZON_MONTHS) return rw.months < 1 ? 'losing money, under a month left' : `losing money, ${rw.months} month${rw.months === 1 ? '' : 's'} left`;
   return 'losing money';
 }
 
