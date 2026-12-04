@@ -1617,6 +1617,26 @@ html[data-theme="dark"],
 #app[data-theme="dark"] .shape-card:hover { background: var(--bg-card); }
 #app[data-theme="dark"] .shape-card.active { background: var(--bg-accent-warm); }
 #app[data-theme="dark"] .editorial-banner-caption { background: rgba(38, 34, 29, 0.92); }
+/* Dark mode, the painted plates. The art is the same painted plate in both themes; only the light it is seen in
+   changes, so the cream paper stops reading as a glowing block on near-black. Each decade keeps the tint it has in
+   light mode (see the era filters above) and the whole plate comes down a stop or so. No new art, no drawn art, and
+   nothing is applied to the caption: it keeps its own dark pill. */
+#app[data-theme="dark"] .editorial-banner { background: #17130f; border-color: rgba(242, 237, 227, 0.16); }
+#app[data-theme="dark"] .editorial-banner img,
+#app[data-theme="dark"] .chapter-one-art img,
+#app[data-theme="dark"] .year-review-art img { filter: brightness(0.58) saturate(0.95); }
+#app[data-theme="dark"].era-1960s .editorial-banner img { filter: sepia(0.55) saturate(0.6) contrast(0.92) brightness(0.58); }
+#app[data-theme="dark"].era-1970s .editorial-banner img { filter: sepia(0.38) saturate(0.72) contrast(0.95) brightness(0.6); }
+#app[data-theme="dark"].era-1980s .editorial-banner img { filter: saturate(1.02) contrast(1.03) brightness(0.56); }
+#app[data-theme="dark"].era-1990s .editorial-banner img { filter: saturate(0.96) brightness(0.58); }
+#app[data-theme="dark"].era-2000s .editorial-banner img { filter: saturate(0.94) contrast(1.01) brightness(0.6); }
+#app[data-theme="dark"].era-2010s .editorial-banner img,
+#app[data-theme="dark"].era-2020s .editorial-banner img { filter: brightness(0.6) saturate(0.95); }
+/* The small painted tiles on the tab strip are the same plates, so they follow too, with the active one left a
+   shade brighter than its neighbours. */
+#app[data-theme="dark"] .nav-tabs-illustrated .nav-tile-art { filter: saturate(0.85) brightness(0.74); }
+#app[data-theme="dark"] .nav-tab-btn:hover:not(.active) .nav-tile-art { filter: brightness(0.84); }
+#app[data-theme="dark"] .nav-tab-btn.active .nav-tile-art { filter: brightness(0.8); }
 #app[data-theme="dark"] .color-swatch-btn.active { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 3.5px var(--brand-terracotta); }
 #app[data-theme="dark"] .subtab-pill:hover { background: rgba(242, 237, 227, 0.08); }
 #app[data-theme="dark"] .card-elevated { border-color: rgba(242, 237, 227, 0.28); }
