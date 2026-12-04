@@ -405,6 +405,7 @@ export function tickLandlordMonth(S, prop) {
      prints a stored rent the lease does not charge. */
   /* v645 - the stored figure is the rent the tenant is charged: written from effectiveMonthlyRentNative, the one owner, so no screen or
      income line can read a pre-condition, pre-cycle number as "the rent". */
+  const storedRentBefore = Number(prop.nativeMonthlyRent) || 0; /* the rent the tenant was being charged before this tick rewrote it */
   prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
 
   /* v646 - A CHANGE IN THE RENT THAT PAYS THE PLAYER IS ALWAYS TOLD. A let property's rent moved by a third in one tick on a save that
@@ -419,13 +420,15 @@ export function tickLandlordMonth(S, prop) {
       const pct = Math.round(((effNative - prevNative) / prevNative) * 100);
       recordJournal(S, `The rent on ${prop.name} ${effNative > prevNative ? 'rose' : 'fell'} from ${formatMoney(toLocal(prevNative), S.country)} to ${formatMoney(toLocal(effNative), S.country)} a month (${pct > 0 ? '+' : ''}${pct}%).`, 'money');
     }
-    /* a tenancy let before the record kept its signing rent: the deposit is that many months' rent, so it gives the same figure */
-    const atSigning = Number(L.deposit?.rentAtSigningLocal) || (Number(L.deposit?.months) > 0 ? Math.round((Number(L.deposit?.amountLocal) || 0) / Number(L.deposit.months)) : 0);
-    if (L.tenant && atSigning > 0 && !L.rentSigningNoted) {
+    /* v650 - THE NOTICE QUOTES THE RENT BEING REPLACED, NOT THE RENT AT SIGNING. The old line quoted the deposit's one month (the
+       rent at signing) against today's, skipping every rise in between, so it read "let at 93,715" for a home that had been paying
+       130,881. The figure a landlord wants is the one that is being replaced: the stored rent the tenant was charged until now. */
+    if (L.tenant && storedRentBefore > 0 && !L.rentSigningNoted) {
       L.rentSigningNoted = true;
+      const was = toLocal(storedRentBefore);
       const nowLocal = toLocal(effNative);
-      if (Math.abs(nowLocal - atSigning) / atSigning >= LET_RENT_NOTE_PCT / 100) {
-        recordJournal(S, `${L.tenant.name} was let ${prop.name} at ${formatMoney(atSigning, S.country)} a month. The rent this home prices at now is ${formatMoney(nowLocal, S.country)}, and the rent you receive follows that figure from this month.`, 'money');
+      if (was > 0 && Math.abs(nowLocal - was) / was >= LET_RENT_NOTE_PCT / 100) {
+        recordJournal(S, `The rent on ${prop.name} changes from ${formatMoney(was, S.country)} a month, what ${L.tenant.name} was being charged, to ${formatMoney(nowLocal, S.country)}, and the rent you receive follows that figure from this month.`, 'money');
       }
     }
     L.lastRentNative = effNative;
@@ -619,7 +622,7 @@ export function landlordRentForMonth(S, prop) {
   if (prop.tenantMode === 'short_term') return null;
   const L = normalizeLandlordState(S, prop);
   const pending = L.pendingMoves.splice(0, L.pendingMoves.length);
-  const result = { amount: 0, label: null, voidCost: 0, pending, tenantName: null, late: false, partial: false };
+  const result = { amount: 0, arrearsPaid: 0, arrearsLabel: null, label: null, voidCost: 0, pending, tenantName: null, late: false, partial: false };
 
   if (!L.tenant) {
     /* Void: no rent, and the empty home still costs its bills. */
@@ -672,7 +675,8 @@ export function landlordRentForMonth(S, prop) {
   let paid = rentLocal;
   if ((t.arrearsLocal || 0) > 0 && (t.reliability > 70 || t.paymentPlan)) {
     const catchUp = Math.min(t.arrearsLocal, Math.round(rentLocal * 0.5));
-    paid += catchUp;
+    result.arrearsPaid = catchUp; /* v650 - arrears paid back is its own line, not folded into the rent line */
+    result.arrearsLabel = `Arrears paid back on ${prop.name} by ${t.name}`;
     t.arrearsLocal = Math.round(t.arrearsLocal - catchUp);
     if (t.arrearsLocal <= 0) { t.arrearsNoted = false; t.paymentPlan = false; t.arrearsOffers = 0; }
     recordJournal(S, `${t.name} paid the rent on ${prop.name} and caught up ${formatMoney(catchUp, S.country)} of the arrears.`, 'money');

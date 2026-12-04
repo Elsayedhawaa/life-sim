@@ -26,3 +26,33 @@ for (const prop of S.housing.properties) {
 }
 assert.equal(n, 2);
 console.log('rent-net-of-management ok');
+
+/* v650 - arrears paid back are their own ledger line, and the rent line carries only rent. */
+{
+  const prop = S.housing.properties[0]; const L = normalizeLandlordState(S, prop);
+  L.tenant.reliability = 100; L.tenant.arrearsLocal = 100000; L.tenant.lateMonths = 0;
+  const net = rentNetOfManagement(S, prop).net;
+  const r = landlordRentForMonth(S, prop);
+  assert.equal(r.amount, net, 'the rent line is rent only');
+  assert.equal(r.arrearsPaid, Math.round(net * 0.5), 'the catch-up is half a month of net rent');
+  assert.ok(/^Rent from/.test(r.label) && !/rrears/.test(r.label));
+  assert.ok(/^Arrears paid back/.test(r.arrearsLabel));
+  assert.equal(L.tenant.arrearsLocal, 100000 - r.arrearsPaid, 'arrears fall by exactly what the second line shows');
+}
+/* v650 - the change notice quotes the stored rent being replaced, not the rent at signing. */
+{
+  const { tickLandlordMonth } = await import('../src/systems/propertyLandlord.js');
+  const prop = S.housing.properties[1]; const L = normalizeLandlordState(S, prop);
+  L.deposit = { months: 1, amountLocal: 4308, rentAtSigningLocal: 4308 };
+  prop.nativeMonthlyRent = 5902; L.rentSigningNoted = false; L.lastRentNative = 0;
+  const before = S.journal.length;
+  tickLandlordMonth(S, prop);
+  const lines = S.journal.slice(0, S.journal.length - before).concat(S.journal.slice(0, 6)).map(j => j.text || j);
+  const note = lines.find(t => /changes from/.test(t) && t.includes(prop.name));
+  assert.ok(note, 'the notice is written');
+  const { convertCurrency } = await import('../src/data/economy.js');
+  const stored = Math.round(convertCurrency(5902, 'gbr', S.country, S.year)).toLocaleString('en-US');
+  assert.ok(note.includes(stored), 'it quotes the stored rent ' + stored + ': ' + note);
+  assert.ok(!/4,308/.test(note), 'it does not quote the signing rent');
+}
+console.log('rent notice and arrears split ok');

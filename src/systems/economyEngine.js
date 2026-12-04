@@ -1404,6 +1404,7 @@ export function settleHouseholdMonth(S) {
       const ll = landlordRentForMonth(S, prop);
       if (ll) {
         if (ll.amount > 0) netDelta += addIncome(ll.amount, ll.label);
+        if (ll.arrearsPaid > 0) netDelta += addIncome(ll.arrearsPaid, ll.arrearsLabel);
         if (ll.voidCost > 0) {
           netDelta -= ll.voidCost;
           summary.housing += ll.voidCost;
