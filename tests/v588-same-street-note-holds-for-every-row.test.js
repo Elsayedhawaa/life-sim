@@ -12,6 +12,7 @@ import { rentBusinessPremises } from '../src/systems/businessPremises.js';
 import { shelfOrder, catalogItemIds } from '../src/systems/businessCatalog.js';
 import { hireBusinessEmployee } from '../src/systems/businessStaff.js';
 import { renderBusinessWorkspace } from '../src/ui/businessScreens.js';
+import { districtMonthQuote } from '../src/systems/districtQuote.js';
 
 function shop(seed, hires) {
   const S = createNewLifeState({ country: 'egy', seed });
@@ -27,14 +28,32 @@ function shop(seed, hires) {
   return { S, biz };
 }
 
-const takings = html => [...html.matchAll(/would take ([0-9,]+)/g)].map(m => Number(m[1].replace(/,/g, '')));
+/* v640 - THE NOTE IS CHECKED AGAINST THE TAKINGS IT IS ABOUT, NOT AGAINST THE ROWS. The rows used to print "would take X"
+   and the test scraped those; the desk now prints each district's net for the month, and equal nets do not imply equal
+   takings (each street carries its own rent), so scraping the rows could never prove the sentence true. The districts the
+   screen shows are read off the markup, and each one's takings come from the model's own quote for that district. */
+const shownDistricts = (html) => {
+  const block = html.slice(html.indexOf('What each district would take'));
+  return [...block.matchAll(/<div class="bd-person"><span><strong>([^<]+)<\/strong>/g)]
+    .map(m => m[1].replace(/ · best net$/, '').trim())
+    .filter(name => name !== 'Where it is now');
+};
+const takingsFor = (S, biz, names) => {
+  const unitId = String(biz.premises?.unitId || '');   /* the unit the shop occupies, the id the desk quotes each street at */
+  return names
+    .map(district => districtMonthQuote(S, biz, { unitId, district }))
+    .filter(Boolean)
+    .map(q => Math.round(q.revenue));
+};
 
 let sawDiffering = false;
 for (const [seed, hires] of [[588, 2], [589, 6], [590, 12]]) {
   const { S, biz } = shop(seed, hires);
   const html = renderBusinessWorkspace(S, biz, 'places');
-  const rows = takings(html);
-  assert.ok(rows.length > 1, `the desk prints more than one street (${rows.length})`);
+  const names = shownDistricts(html);
+  assert.ok(names.length > 1, `the desk prints more than one street (${names.length})`);
+  const rows = takingsFor(S, biz, names);
+  assert.ok(rows.length > 1 && rows.every(n => Number.isFinite(n)), `the model prices every shown street (${rows.length} of ${names.length})`);
   assert.ok(!/something other than the address/.test(html), 'no note claims a cap it cannot name');
   const generalises = /Every street pays the same/.test(html);
   if (generalises) {

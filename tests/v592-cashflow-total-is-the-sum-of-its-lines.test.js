@@ -18,7 +18,7 @@ const nums = html => [...html.matchAll(/[+−-]?([\d,]+) EGP/g)].map(m => Number
 const april = { income: 444012, tax: 13403, businessTax: 13403, housing: 106, living: 260976, debt: 19990, support: 0, service: 971, net: 148566,
   incomeParts: [{ label: 'Business revenue: Hawaa Tech', amount: 1176 }, { label: 'Rent from Newtown', amount: 442836 }] };
 const html = slip(april);
-assert.match(html, /Home service charges<\/span><strong class="mono">−971 EGP/, 'the service charge has its own row');
+assert.match(html, /Home service charges<\/span><strong class="[^"]*">−971 EGP/, 'the service charge has its own row');
 assert.match(html, /Monthly Net Cashflow<\/span>[\s\S]*?\+148,566 EGP/, 'the net is the figure the month settled');
 const lines = [444012, 13403, 106, 260976, 19990, 971];
 const out = 13403 + 106 + 260976 + 19990 + 971;

@@ -872,7 +872,7 @@ function teamHtml(S, biz, pl) {
     ${sectionHead('On the payroll')}
     ${staff.length ? `${row('Wages to the roster', money(S, payWages, country))}
     ${row('Benefits on the wages', money(S, payBenefits, country))}
-    ${row('Manager', money(S, payManager, country), '', settledPay && payManager !== mgrWage ? `what ${monthName(pl.year, pl.month)} charged; he is on ${money(S, mgrWage, country)} now` : '')}
+    ${row('Manager', money(S, payManager, country), '', settledPay && payManager !== mgrWage ? `what the month charged, not his wage: he is on ${money(S, mgrWage, country)} now` : '')}
     ${row('Payroll a month', money(S, wages, country), 'total')}` : ''}
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
     ${postsHtml}

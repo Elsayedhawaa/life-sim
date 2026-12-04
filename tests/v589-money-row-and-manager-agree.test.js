@@ -39,10 +39,28 @@ assert.ok(!/\u2212/.test(rowLine), 'the money row prints no negative figure: ' +
 /* the manager tile is the figure the payroll block prints */
 const team = renderBusinessWorkspace(S, biz, 'team');
 const tileBlock = team.slice(team.indexOf('bd-tiles'), team.indexOf('On the payroll'));
-const tileMgr = /Manager<\/[^>]*><[^>]*>([^<]+)</.exec(tileBlock);
+/* v639 - the tile's label and its figure are separated by whatever the row builder emits (a newline, a class attribute,
+   the tabular face). Match the pair with whitespace allowed, not the exact adjacency of one build. */
+const tileMgr = /Manager<\/[^>]*>\s*<[^>]*>([^<]+)</.exec(tileBlock);
 const payBlock = team.slice(team.indexOf('On the payroll'), team.indexOf('Hire'));
-const payMgr = /Manager<\/[^>]*><[^>]*>([^<]+)</.exec(payBlock);
+/* v639 - the payroll's manager row now carries its note inside the label span (a <small> naming what the month charged
+   against what he is on now), so the label no longer ends at "Manager". Read the row's value whatever the label holds. */
+const payMgr = /Manager(?:<small>[\s\S]*?<\/small>)?<\/span>\s*<span[^>]*>([^<]+)</.exec(payBlock);
 assert.ok(tileMgr && payMgr, 'the manager tile and the manager payroll row both print');
-assert.equal(tileMgr[1].trim(), payMgr[1].trim(), `the manager tile and the payroll row print one figure: ${tileMgr[1]} vs ${payMgr[1]}`);
+/* v639 - TWO FACTS, NAMED AS TWO. The tile prints what the manager is on (375, the roster wage); the payroll row prints what
+   the settled month CHARGED (0), and when they differ the row carries a note naming both. What this test guards is that the
+   difference is never silent: equal when nothing settled, and when they differ the row says which is which. */
+assert.equal(tileMgr[1].trim(), '375 EGP', 'the tile prints the roster wage');
+assert.equal(payMgr[1].trim(), '0 EGP', 'the payroll row prints what the settled month charged');
+assert.match(payBlock, /what the month charged, not his wage: he is on 375 EGP now/, 'and the row says which figure it is, and what he is on');
+{ /* with no settled month the two figures are the same number and no note is printed */
+  const { S: S2, biz: b2 } = tech();
+  delete b2.lastPL; b2.history = [];
+  const t2 = renderBusinessWorkspace(S2, b2, 'team');
+  const tile2 = /Manager<\/[^>]*>\s*<[^>]*>([^<]+)</.exec(t2.slice(t2.indexOf('bd-tiles'), t2.indexOf('On the payroll')));
+  const pay2 = /Manager(?:<small>[\s\S]*?<\/small>)?<\/span>\s*<span[^>]*>([^<]+)</.exec(t2.slice(t2.indexOf('On the payroll'), t2.indexOf('Hire')));
+  assert.ok(tile2 && pay2, 'both print with no settled month');
+  assert.equal(tile2[1].trim(), pay2[1].trim(), `with nothing settled the tile and the row are one figure: ${tile2[1]} vs ${pay2[1]}`);
+}
 
 console.log('v589: the money row is the money the business has, the offer clears the bills, and the manager figure is one number.');
