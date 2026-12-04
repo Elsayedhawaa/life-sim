@@ -93,6 +93,8 @@ export const BRAND_START_VALUE = 1000;
 export const BRAND_PROFIT_BASE = 50;
 export const BRAND_PROFIT_SHARE = 0.02;
 export const BRAND_LOSS_BASE = 25;
+export const BRAND_CUSTOMER_BASE = 50;
+export const BRAND_CUSTOMER_SHARE = 0.02;
 export const BRAND_LOSS_SHARE = 0.01;
 export const BRAND_REVENUE_DIVISOR = 100000; /* +1% revenue per 1,000 brand above the start */
 export const BRAND_REVENUE_CAP_ABOVE_START = 50000; /* revenue effect caps at +50% */
@@ -267,7 +269,29 @@ export function brandMoneyUnit(S, biz) {
     return Number.isFinite(unit) && unit > 0 ? unit : 1;
   } catch (e) { return 1; }
 }
+/* v664 - BRAND IS RECOGNITION, AND RECOGNITION FOLLOWS THE CUSTOMERS THE SHOP ACTUALLY SERVED, WITH SATISFACTION AS THE
+   MODIFIER. Parent ruling, 4 Dec 2026: a shop can make a lot of money from a few customers at high prices and must not look
+   famous for it. The old rule grew brand by 2 per cent of the month's net, so a high-price, low-volume year in Japan earned
+   four times Turkey's profit and twice its brand (measured: jpn 3,630 against tur 7,691 on the same fixture).
+   THE NEW RULE, for a shop launched with brandCustomersV664: the month's brand gain is BRAND_CUSTOMER_BASE plus
+   BRAND_CUSTOMER_SHARE of the items it handed over, multiplied by a satisfaction modifier read off the shop's own quality
+   (50 is neutral, 1.5 caps a superb shop, 0.5 floors a poor one). Money is not in the figure at all, so an expensive shop
+   with few customers gains slowly, which is the point. A month that loses money does not shrink the name: recognition does
+   not un-happen because a month was unprofitable; a scandal still takes its chunk through brandHit, and the old profit rule
+   still governs every shop that was on the books before this change, so no existing save moves.
+   CALIBRATION, design estimate (mine, 4 Dec 2026): base 50 and share 0.02 put a 3,000-item month at about 110 a month,
+   against the roughly 115 the old rule gave a shop netting 3,269 - the same pace at the same scale, moved onto customers. */
 export function applyBrandMonth(S, biz, pl) {
+  if (biz && biz.brandCustomersV664 === true) {
+    const served = Array.isArray(pl?.items)
+      ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0)
+      : (Number(pl?.unitsMonth) || 0);
+    const quality = Number(biz.quality ?? 50);
+    const sat = Math.max(0.5, Math.min(1.5, (Number.isFinite(quality) ? quality : 50) / 50));
+    const delta = Math.round((BRAND_CUSTOMER_BASE + Math.max(0, served) * BRAND_CUSTOMER_SHARE) * sat);
+    biz.brandValue = Math.max(0, Math.round((Number(biz.brandValue ?? BRAND_START_VALUE)) + delta));
+    return delta;
+  }
   const net = (Number(pl?.net) || 0) / brandMoneyUnit(S, biz);
   let delta = 0;
   if (net > 0) delta = BRAND_PROFIT_BASE + net * BRAND_PROFIT_SHARE;

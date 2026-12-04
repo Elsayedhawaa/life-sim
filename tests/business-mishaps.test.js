@@ -20,7 +20,8 @@ function setup(staff, managed = false) {
   for (const [role, n] of Object.entries(staff)) for (let i = 0; i < n; i++) biz.staff.push({ id: role + i, name: role + i, role, skill: 70, wageLocal: 3000, morale: 80 });
   /* the shop is busy enough that the counter is what stops the month, which is the case a sick rota has to hurt */
   biz.monthlyRev = 4e6;
-  if (managed) { biz.manager = { name: 'Test manager', skill: 70, wage: 5000, loyalty: 60, policy: 'safe' }; biz.ownerManaged = false; biz.ownerHoursPerWeek = 0; }
+  /* v656: the door of a shop launched now is the anchor for its heads, which one barista cannot be stopped by. A signed contract is the one lift allowed above that ceiling, bounded by the rota limit (parent ruling 4 Dec 2026), so the fixture signs one large enough that the counter binds; the test below still asserts chain.limit is 'service' */
+  if (managed) { biz.standingClient = { mult: 40, fromIdx: 0, untilIdx: 1e9 }; biz.manager = { name: 'Test manager', skill: 70, wage: 5000, loyalty: 60, policy: 'safe' }; biz.ownerManaged = false; biz.ownerHoursPerWeek = 0; }
   for (const id of catalogItemIds(biz.typeId)) shelfOrder(s, biz, id, 45);
   return { s, biz };
 }
