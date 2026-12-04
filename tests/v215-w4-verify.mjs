@@ -7,7 +7,7 @@
 
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
-import { settleHouseholdMonth, buyProperty } from '../src/systems/economyEngine.js';
+import { settleHouseholdMonth, buyProperty, bankRateFactor } from '../src/systems/economyEngine.js';
 import { launchSmallBusiness } from '../src/systems/careerEducationEngine.js';
 import { computeBusinessMonthFull } from '../src/systems/businessMonthly.js';
 import {
@@ -17,7 +17,7 @@ import {
 } from '../src/systems/worldEvents.js';
 import { renderFinanceTabHtml } from '../src/ui/views.js';
 import { renderWorldMarketPanelHtml } from '../src/ui/worldEvents.js';
-import { priceFactor, eraDepositRates } from '../src/data/economy.js';
+import { priceFactor, housePriceFactor, eraDepositRates } from '../src/data/economy.js';
 import { getHousingFor } from '../src/data/institutions.js';
 
 let pass = 0, fail = 0; const failures = [];
@@ -94,8 +94,11 @@ console.log('--- §2 2008 crisis moves a house price (measured) ---');
   console.log(`bought ${item.name}: 2007 nativeValue ${vA} vs 2009 nativeValue ${vB}`);
   check('buyProperty succeeds in both years', rA.ok && rB.ok, `${rA.msg} / ${rB.msg}`);
   // Normalise out plain inflation so the crisis itself is what is measured.
-  const normA = vA / priceFactor('usa', 2007);
-  const normB = vB / priceFactor('usa', 2009);
+  /* Re-pinned: since v2.45 (74292ed1) a property is priced on the house-price factor (BIS series), not the consumer price level, so plain
+     inflation is removed with housePriceFactor. Dividing by priceFactor left the 2007 to 2009 fall in house prices inside the ratio
+     (0.543) and measured the crisis twice. The crisis multiplier itself is checked at 0.75 in section 2. */
+  const normA = vA / housePriceFactor('usa', 2007);
+  const normB = vB / housePriceFactor('usa', 2009);
   console.log(`inflation-normalised values: 2007 ${Math.round(normA)} vs 2009 ${Math.round(normB)} (ratio ${(normB / normA).toFixed(3)})`);
   check('bought house is ~25% cheaper in 2009 after inflation is removed', normB < normA * 0.8 && normB > normA * 0.7, `ratio ${(normB / normA).toFixed(3)}`);
 }
@@ -213,8 +216,8 @@ console.log('--- §7 salary, savings and business wires (measured) ---');
   };
   const j07 = mkJob(2007); settleHouseholdMonth(j07);
   const j09 = mkJob(2009); settleHouseholdMonth(j09);
-  const sal07 = (j07.ledger || []).find((l) => /Salary — Test Bank/.test(l.label || ''));
-  const sal09 = (j09.ledger || []).find((l) => /Salary — Test Bank/.test(l.label || ''));
+  const sal07 = (j07.ledger || []).find((l) => /^(Salary: |Pay from )Test Bank/.test(l.label || ''));
+  const sal09 = (j09.ledger || []).find((l) => /^(Salary: |Pay from )Test Bank/.test(l.label || ''));
   console.log(`salary ledger: 2007 ${sal07?.delta} vs 2009 ${sal09?.delta} — ${sal09?.label}`);
   check('salary lands in the ledger both years', !!sal07 && !!sal09);
   check('crisis-year pay is lower than the quiet year', sal09.delta < sal07.delta, `${sal09?.delta} vs ${sal07?.delta}`);
@@ -230,8 +233,11 @@ console.log('--- §7 salary, savings and business wires (measured) ---');
   settleHouseholdMonth(sv07); settleHouseholdMonth(sv09);
   const int09 = sv09.money.savingsInterestTotal || 0;
   const base09 = eraDepositRates('egy', 2009).savings;
-  const expected09 = Math.round((1_000_000 * (Math.max(0.001, base09 - 0.01) / 12)) * 100) / 100;
-  const noShift09 = Math.round((1_000_000 * (base09 / 12)) * 100) / 100;
+  /* Re-pinned: since v2.48 a saver earns the named bank's own rate, the policy anchor times the bank's factor, then the world shift
+     (playerSavingsRate in economyEngine.js). The old expectation used the bare anchor, which only matches a bank at the country average. */
+  const bankFactor09 = bankRateFactor(sv09);
+  const expected09 = Math.round((1_000_000 * (Math.max(0.001, base09 * bankFactor09 - 0.01) / 12)) * 100) / 100;
+  const noShift09 = Math.round((1_000_000 * ((base09 * bankFactor09) / 12)) * 100) / 100;
   console.log(`one month savings interest on 1,000,000 in 2009: actual ${int09}, expected with crisis shift ${expected09}, without shift ${noShift09} (base rate ${(base09 * 100).toFixed(2)}%)`);
   check('savings interest equals the era rate plus the crisis shift', Math.abs(int09 - expected09) < 0.02, `${int09} vs ${expected09}`);
   check('the crisis shift itself lowers savings interest', int09 < noShift09, `${int09} vs ${noShift09}`);
@@ -261,8 +267,8 @@ console.log('--- §7 salary, savings and business wires (measured) ---');
   launchSmallBusiness(sA, 'cafe', 'Settle Café', { mode: 'part_time' });
   launchSmallBusiness(sB, 'cafe', 'Settle Café', { mode: 'part_time' });
   settleHouseholdMonth(sA); settleHouseholdMonth(sB);
-  const revA = (sA.ledger || []).find((l) => /Business revenue — Settle Café/.test(l.label || ''))?.delta || 0;
-  const revB = (sB.ledger || []).find((l) => /Business revenue — Settle Café/.test(l.label || ''))?.delta || 0;
+  const revA = (sA.ledger || []).find((l) => /Business revenue: Settle Café/.test(l.label || ''))?.delta || 0;
+  const revB = (sB.ledger || []).find((l) => /Business revenue: Settle Café/.test(l.label || ''))?.delta || 0;
   // Era-scaled pricing grows nominal takings with inflation, so the raw
   // 2009/2007 ratio is not the crisis factor. Normalise by each year's
   // base revenue (same café, worldRevenueMult 1 on a fresh twin): the

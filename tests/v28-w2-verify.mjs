@@ -99,7 +99,12 @@ check('(a) ledger salary = net WITH real overtime pay', salaryPart && salaryPart
    (living costs etc.), so the overtime-tick deltas are measured after it. */
 const perf1 = job.performance, stress1 = S.player.vitals.stress;
 tickCareerMonthly(S); tickCareerActionsMonthly(S);
-check('(a) overtime month: perf +1.5, stress +3', Math.abs(job.performance - (perf1 + 1.5)) < 0.01 && S.player.vitals.stress === stress1 + 3, `perf ${perf1}->${job.performance} stress ${stress1}->${S.player.vitals.stress} (pre-settle ${perf0}/${stress0})`);
+/* Re-pinned: since v706 (ab67e85f) the month also prices the contract's hours against the country's standard week, -1 stress per 16 hours
+   under it (capped at -2) or +1 per 8 over (capped at +4). The tick writes both figures on the job, so the expectation is overtime's +3
+   plus that hours term, not +3 alone. For this job: 43 hours against 48 is -0.3125. */
+const weekDelta = job.weekHours - job.standardWeek;
+const hoursStress = weekDelta > 0 ? Math.min(4, weekDelta / 8) : -Math.min(2, -weekDelta / 16);
+check('(a) overtime month: perf +1.5, stress +3 plus the hours term', Math.abs(job.performance - (perf1 + 1.5)) < 0.01 && Math.abs(S.player.vitals.stress - (stress1 + 3 + hoursStress)) < 1e-9, `perf ${perf1}->${job.performance} stress ${stress1}->${S.player.vitals.stress} (pre-settle ${perf0}/${stress0})`);
 setWorkMode(S, 'normal');
 
 // --- (b) TRAINING: costs money, recorded on the licence ---
@@ -188,7 +193,9 @@ tickCareerMonthly(S2); tickCareerActionsMonthly(S2);
    dismissal lands on the next monthly tick (played-defect fix in
    careerActions.js), so the dismissal needs a second actions tick. */
 tickCareerActionsMonthly(S2);
-const expectedSev = Math.round(j2.monthlyGross * 4); // Egypt: 2 months/yr x 2 yrs
+/* Re-pinned: since v2.40 (92a3da73) a dismissal after warnings also pays the notice period in lieu (Egypt: 2 months by law), on top of the
+   severance of 2 months a year over 2 years. Expected cash is 4 + 2 months of gross, not 4. */
+const expectedSev = Math.round(j2.monthlyGross * 4) + Math.round(j2.monthlyGross * 2); // Egypt: severance 2 months/yr x 2 yrs, plus 2 months notice in lieu
 check('(9) 3rd warning dismisses with Egypt severance 4 months pay', !S2.career.employed && S2.money.cash === cash2 + expectedSev, `employed=${S2.career.employed} cash ${cash2}->${S2.money.cash} expectedSev=${expectedSev} ref=${JSON.stringify(S2.career.lastReference)}`);
 
 saveCkpt('l2');

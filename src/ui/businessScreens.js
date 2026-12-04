@@ -1979,14 +1979,14 @@ export function renderLaunchScreen(S, bp, uiState) {
     const openHeads = r.open && r.open.biz ? (r.open.biz.staff || []).length : 0;
     const pl = r.run && r.run.pl;
     const full = pl && r.run && r.run.staffed > openHeads
-      ? `<small>full rota of ${r.run.staffed}: ${signed(S, Math.round(pl.net), country)}, wages ${money(S, Math.round(pl.wages), country)}</small>` : '';
+      ? `<small>full rota of ${r.run.staffed}: ${signed(S, Math.round(pl.net), country)}, payroll ${money(S, Math.round(pl.wages), country)}</small>` : '';
     return `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
       <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day</small></span>
       <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>a month, as it opens</small>${full}</span>
     </button>`;
   }).join('');
   const staffNote = firstStaff > 0
-    ? `<div class="bd-note">Hiring the team: ${money(S, firstStaff, country)}, one month's wage for ${(districtQuote.roles || []).length} of its ${preview && preview.biz ? (preview.biz.staff || []).length : (districtQuote.roles || []).length} people, paid when it opens, included in what it costs to open. The month's Wages below are all ${preview && preview.biz ? (preview.biz.staff || []).length : (districtQuote.roles || []).length}.</div>`
+    ? `<div class="bd-note">Hiring the team: ${money(S, firstStaff, country)}, one month's wage for ${(districtQuote.roles || []).length} of its ${preview && preview.biz ? (preview.biz.staff || []).length : (districtQuote.roles || []).length} people, paid when it opens, included in what it costs to open. The month's Payroll below is all ${preview && preview.biz ? (preview.biz.staff || []).length : (districtQuote.roles || []).length}.</div>`
     : '';
   const rentNote = firstRent > 0
     ? `<div class="bd-note">First month's rent: ${money(S, firstRent, country)} for ${esc(districtQuote.unit.label)}, paid when it opens, included in what it costs to open.</div>`
@@ -2001,7 +2001,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   const headMonth = head ? head.m : null;
   const ways = [
     ['full_time', 'self', `Myself, full-time · ${BUSINESS_FULL_TIME_HOURS} h/week`],
-    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week · the shop sells ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)}% of what it would full-time · wages follow the hours, ${Math.round(BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS * 100)}% of the full-time bill`],
+    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week · takings ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)}% of full-time · wages ${Math.round(BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS * 100)}% of the full-time bill`],
     ['full_time', 'manager', 'A manager runs it']
   ];
   const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };
@@ -2043,7 +2043,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   const districtMonth = pm ? `
       ${row('Takings, first month', money(S, pm.revenue, country), 'strong', districtQuote.district ? `${Math.round(100 * pm.revenue / Math.max(1, districtQuote.door))}% of the ${money(S, districtQuote.door, country)} the street trades once it knows the shop` : '')}
       ${row('Goods for what it sells', money(S, pm.goods, country))}
-      ${row('Wages', money(S, pm.wages, country), '', `${(preview.biz.staff || []).length} on the payroll`)}
+      ${row('Payroll', money(S, pm.wages, country), '', `${(preview.biz.staff || []).length} on the payroll`)}
       ${(pm.manager || 0) > 0 ? row('Manager', money(S, pm.manager, country)) : ''}
       ${row('Rent', money(S, pm.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
       ${pmSafety ? row('Robbery loss', money(S, pmSafety, country), '', 'taken, after what security stopped') : ''}
@@ -2054,7 +2054,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${districtQuote.district ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : ''}` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
-      ${row('Wages', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
+      ${row('Payroll', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
       ${(m.rent || 0) > 0 ? row('Rent', money(S, m.rent, country)) : ''}
       ${(m.manager || 0) > 0 ? row('Manager', money(S, m.manager, country)) : ''}
       ${row('Other costs', money(S, Math.max(0, (m.costs || 0) - (m.wages || 0) - (m.rent || 0) - (m.manager || 0) - (m.courier || 0)), country))}
