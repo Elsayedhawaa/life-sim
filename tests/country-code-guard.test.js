@@ -19,7 +19,7 @@ assert.equal(s.career.businesses[0].country,'egy');
 assert.equal(s.legal.passports[0].country,'egy');
 const line=s.journal[0].text;
 assert.match(line,/could not be priced/);
-assert.match(line,/one of your businesses/);
+assert.doesNotMatch(line,/business|document|property|your own country/); /* v627 the line never names the place; the record does */
 assert.match(line,/Egypt/);
 assert.doesNotMatch(line,/zzz|qqq/); /* the player is not handed the bad code */
 /* after the repair every settlement path converts without throwing */

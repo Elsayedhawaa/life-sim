@@ -842,7 +842,7 @@ export function guardStoredCountries(S) {
   /* The player reads plain words; the dead codes stay in S.countryRepairs for a bug report. */
   const where = [...new Set(repairs.map(r => countryFieldWords(r.path)))].join(' and ');
   const written = getCountry(fallback).name;
-  recordJournal(S, `The country named here could not be priced, so it has been set to ${written} in ${where}. `
+  recordJournal(S, `A country in your record could not be priced, so it has been set to ${written}. `
     + `Everything priced there now uses that country's money.`, 'money');
   return repairs.length;
 }

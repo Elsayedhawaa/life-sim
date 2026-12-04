@@ -599,6 +599,18 @@ export function renderMonthlyCashflowSlipHtml(S) {
         <span>Monthly Net Cashflow</span>
         <strong class="figs ${netTotal >= 0 ? 'text-good' : 'text-bad'}">${netTotal >= 0 ? '+' : ''}${formatMoney(netTotal, S.country)}</strong>
       </div>
+      ${(() => {
+        /* v719 THE YEAR'S SCHOOL FEE HAS A LINE ON THE MONTH IT LANDS. It was charged once a year
+           with nothing on this statement, so a family paying it saw its savings fall and the record
+           said nothing. One row per charge, naming the school, the school year and the pocket that
+           paid; the amount is the year's fee as charged, never a twelfth of it. */
+        const charges = (Array.isArray(S?.education?.feeCharges) ? S.education.feeCharges : [])
+          .filter(c => Number(c.year) === Number(S.year) && Number(c.month) === Number(S.month));
+        if (!charges.length) return '';
+        return `<div class="doc-slip-total" style="border-top:none"><span>School fees this month</span><span></span></div>`
+          + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : 'paid from your own money'}</span><strong class="figs">${formatMoney(Math.round(Number(c.amount) || 0), c.country || S.country)}</strong></div>`).join('')
+          + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
+      })()}
     </div>
   `;
 }

@@ -232,8 +232,14 @@ export function tickEducationYearly(S) {
   if(['primary','middle','high'].includes(edu.stage)&&edu.schoolPaidYear!==S.year){
     const school=getSchoolsFor(S.country,S.year).find(sc=>sc.id===edu.schoolId);const fee=school?schoolAnnualFee(S,school):0;
     if(fee>0){
-      if(familyCanAffordSchool(S,fee))chargeFamilyEducation(S,fee);
-      else if(S.money.cash>=fee)walletMove(S,-fee,`Annual school fees: ${school.name}`,'education');
+      /* v719 THE CHARGE LEAVES A RECORD. The fee used to be taken with nothing written down: the
+         family's savings fell and no journal line, statement line or receipt said why. The charge
+         now names the pocket that paid, and the return of chargeFamilyEducation is read, so a
+         family that cannot actually cover the fee no longer has it marked as paid. */
+      let payer=null;
+      if(familyCanAffordSchool(S,fee)&&chargeFamilyEducation(S,fee))payer='family';
+      else if(S.money.cash>=fee){walletMove(S,-fee,`Annual school fees: ${school.name}`,'education');payer='self';}
+      if(payer)recordSchoolFeeCharge(S,school,fee,payer);
       else{const free=getSchoolsFor(S.country,S.year).find(sc=>!(sc.annualTuition2026>0));if(free){edu.schoolId=free.id;edu.schoolName=free.name;edu.schoolTier=free.tier;edu.trackId=null;recordJournal(S,`Fees at ${school.name} could not be renewed. You moved to ${free.name}.`,'career');}}
     }
     edu.schoolPaidYear=S.year;
@@ -576,6 +582,22 @@ export function ensureEduExtras(S) {
   if (!Array.isArray(edu.internships)) edu.internships = [];
   if (edu.awardedScholarship === undefined) edu.awardedScholarship = null;
   return edu;
+}
+
+/* v719 - one charge, one record. The amount is the year's fee taken once, in the month the school
+   year rolls over; nothing here turns it into a monthly figure. The row and the journal line name
+   the school, the school year and the pocket it came from, so money that moves is never invisible. */
+function recordSchoolFeeCharge(S, school, fee, payer) {
+  const edu = S.education;
+  const amount = Math.round(Number(fee) || 0);
+  const month = Math.max(1, Math.min(12, Number(S.month) || 1));
+  if (!Array.isArray(edu.feeCharges)) edu.feeCharges = [];
+  edu.feeCharges.push({ year: S.year, month, amount, payer, school: school?.name || edu.schoolName || 'your school', schoolYear: S.year, country: S.country });
+  edu.feeCharges = edu.feeCharges.slice(-12);
+  const money = formatMoney(amount, S.country);
+  recordJournal(S, payer === 'family'
+    ? `School fees: ${money} for ${edu.schoolName} (school year ${S.year}), paid from your family's savings.`
+    : `School fees: ${money} for ${edu.schoolName} (school year ${S.year}), paid from your own money.`, 'money');
 }
 
 export function schoolAnnualFee(S, school) {
