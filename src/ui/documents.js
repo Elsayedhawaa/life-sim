@@ -94,9 +94,15 @@ function buildMrzLines(passCountryCode, player, docNo, issuedYear, expiresYear, 
   const line1Body = `P<${cc}${fam}<<${giv}`;
   const line1 = line1Body.padEnd(44, '<').slice(0, 44);
 
+  /* THE STRIP READS THE PLAYER'S OWN BIRTH DATE. It used to invent a month and a day from the seed, so the strip
+     said 20 August 1970 while the printed line above it said 25 December 1970: one record, two answers, on one
+     page. The printed line reads birthYear/birthMonth/birthDay, so the strip reads them too, and the seed only
+     stands in when the state genuinely holds no month or day. */
   const yyBirth = String(player.birthYear || 1998).slice(-2);
-  const mmBirth = String(((seed % 12) + 1)).padStart(2, '0');
-  const ddBirth = String(((seed % 27) + 1)).padStart(2, '0');
+  const bm = Number(player.birthMonth);
+  const bd = Number(player.birthDay);
+  const mmBirth = (bm >= 1 && bm <= 12) ? String(bm).padStart(2, '0') : String(((seed % 12) + 1)).padStart(2, '0');
+  const ddBirth = (bd >= 1 && bd <= 31) ? String(bd).padStart(2, '0') : String(((seed % 27) + 1)).padStart(2, '0');
   const sex = player.gender === 'f' ? 'F' : 'M';
   const yyExp = String(expiresYear || 2030).slice(-2);
   const cleanDoc = String(docNo).replace(/[^A-Z0-9]/g, '').padEnd(9, '0').slice(0, 9);
