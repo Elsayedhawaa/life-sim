@@ -671,8 +671,9 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
     visitsNow: nowDoor.visitsDay, visitsThere: thereDoor.visitsDay,
     payroll, curAfter, newAfter, perVisit,
     ceilingKnown, curCeil: lastCeil, newCeil,
-    /* the month it is fitted out trades nothing: the same number the door says it would take, lost once */
-    fittedOut: true, fittedOutCost: thereDoor.takingsMonth,
+    /* the month it is fitted out trades nothing: the same number the door says it would take, lost once. A business coming
+       out of home opens its first shopfront and trades from it, so it loses nothing (v624). */
+    fittedOut: !(!cur || String(cur.kind || 'home') === 'home'), fittedOutCost: thereDoor.takingsMonth,
     sameDistrict: !!(cur && district && cur.district === district), districtRows, districtPicked: !!districtPick,
     shelfHeld, stockNeeded, stockWeeks, stockShort: stockNeeded > 0 && shelfHeld < stockNeeded,
     /* kept for the older panels: the same verdict, expressed the new way */
@@ -729,7 +730,13 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
   /* v572 - A MOVE IS A FIT-OUT WHATEVER IT MOVES INTO. Moving into a unit set the premises and never marked the month, so a
      shop was promised a street door and kept trading through the refit. The month that settles next trades nothing, exactly
      as the preview says. */
-  const nextMoveIdx = S.year * 12 + S.month + 1;
+  /* v624 - A BUSINESS LEAVING HOME HAS NO CUSTOMERS TO LOSE. The launch path already holds that a first opening in a unit has
+     no fit-out month ("There is no fit-out month for a first opening"); a business healed back to home and then signed into
+     its first unit was charged one anyway, so the month it opened its shopfront took nothing against 6,390 of rent, and the
+     panel could only promise "about 0 of takings" because a home has no door to price. The fitted-out month stays for a move
+     between units, where a street of customers is really left behind. */
+  const wasHomed = !biz.premises || String(biz.premises.kind || 'home') === 'home';
+  const nextMoveIdx = wasHomed ? null : S.year * 12 + S.month + 1;
   if (unit.kind === 'rented') {
     walletMove(S, -rentCharge, `First month's rent, ${unit.label} for ${biz.name}`, 'business');
   }
@@ -768,8 +775,8 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     pendingReview: null,
     /* the month that will settle next is the fit-out: no trade, rent and wages still running */
     moveMonthIdx: nextMoveIdx,
-    moveYear: Math.floor((nextMoveIdx - 1) / 12),
-    moveMonth: ((nextMoveIdx - 1) % 12) + 1,
+    moveYear: nextMoveIdx ? Math.floor((nextMoveIdx - 1) / 12) : null,
+    moveMonth: nextMoveIdx ? ((nextMoveIdx - 1) % 12) + 1 : null,
   });
   recordJournal(S, oldLabel
     ? `${biz.name} moved out of ${oldLabel} and into ${unit.label}${unit.kind === 'rented' ? ` at ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month` : ' (a property you own, so no rent)'}.`
@@ -1274,7 +1281,7 @@ export function renderBusinessPremisesSection(S, biz) {
         ${pv.districtRows.length ? `<div class="muted" style="margin:6px 0 2px">Where it trades sets the door. Rent is the unit's: ${money(pv.newRent)} a month wherever in ${esc(biz.city || S.city)} it stands.</div>
         ${pv.districtRows.map(r => `<button class="btn btn-sm ${pv.district === r.district ? 'btn-navy' : ''}" data-action="biz-premises-move-district" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" data-district="${esc(r.district)}" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal">${esc(r.district)}: would take ${money(r.takings)}, and a month after the rent and the payroll ${r.after < 0 ? '−' : '+'}${money(Math.abs(r.after))}</button>`).join('')}` : ''}
         ${pv.district ? '' : `<div class="muted" style="margin:4px 0">Pick the district above and the door is priced by it.</div>`}
-        ${pv.district ? `<div class="muted" style="margin:4px 0">The month it is fitted out trades nothing: about ${money(pv.fittedOutCost)} of takings, with the rent and the wages still running.</div>` : ''}
+        ${pv.fittedOut && pv.district ? `<div class="muted" style="margin:4px 0">The month it is fitted out trades nothing: about ${money(pv.fittedOutCost)} of takings, with the rent and the wages still running.</div>` : ''}
         ${pv.stockShort ? `<div class="muted" style="margin:4px 0">That door needs a shelf of about ${stockUnits(pv.stockNeeded)} units a month. You carry ${stockUnits(pv.shelfHeld)}, about ${pv.stockWeeks} weeks of your old trade, so the first month there sells out.</div>` : ''}
         <div class="muted" style="margin:4px 0">Your stock, your staff and your manager move with the shop.</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
