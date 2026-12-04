@@ -12,13 +12,13 @@ assert.equal(basicTrafficTaxFor(1600).amount, 45, 'basic tax 30 plus the 50 perc
 assert.equal(smartTransportFeeFor(1600).amount, 75, 'smart transport fee at the law table');
 const car = registrationRenewalFor({ engineCc: 1600, priceLocal: 1280000, modelYear: 2026, year: 2026 });
 assert.equal(car.complete, true);
-assert.equal(car.lines.find(l => l.id === 'development').amount + car.lines.find(l => l.id === 'traffic').amount + car.lines.find(l => l.id === 'smart').amount, 870, 'subtotal before insurance is 870');
+assert.equal(car.lines.find(l => l.id === 'licence').amount + car.lines.find(l => l.id === 'traffic').amount + car.lines.find(l => l.id === 'smart').amount, 870, 'subtotal before insurance is 870');
 assert.ok(car.total > 870 && car.total < 1500, 'all in, a 1600cc car lands in the sheet\'s 1,100 to 1,500 band');
 
 // 2) a small car is cheap to keep: the whole receipt is far below the 1600cc one
 const hatch = registrationRenewalFor({ engineCc: 1000, priceLocal: 600000, modelYear: 2026, year: 2026 });
 assert.ok(hatch.total < car.total / 2, 'a 1000cc hatch costs less than half the 1600cc renewal');
-assert.equal(hatch.lines.find(l => l.id === 'development').amount, 225, 'up to 1030cc: 225');
+assert.equal(hatch.lines.find(l => l.id === 'licence').amount, 225, 'up to 1030cc: 225');
 
 // 3) the top bands fall 10 percent a year after the model year, down to the floor
 const big = devResourceFeeFor(2000, 2000000, 2016, 2026);

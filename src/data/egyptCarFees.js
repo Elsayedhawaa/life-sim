@@ -1,4 +1,5 @@
 import { compulsoryPremiumFor, COMPULSORY_COVER_NOTE } from './egyptCarCosts.js';
+import { egyVehicleLicenceFor } from './egyVehicleLicence.js';
 /* v494 REGISTRATION AND LICENCE CHARGES, EGYPT (sourced sheet, 2 Dec 2026).
    Egypt has no single "registration fee": renewal is one bundled receipt with three statutory layers by engine capacity,
    plus compulsory insurance. The plate fee is charged only when plates are issued, and inspection runs every three years.
@@ -32,6 +33,25 @@ export function devResourceFeeFor(engineCc, priceLocal, modelYear, year) {
     source: 'published',
     note: halved ? 'Law 147/1984 as amended by Law 153/2018, halved because the car is 15 years or older' : 'Law 147/1984 as amended by Law 153/2018'
   };
+}
+
+/* v670 - ONE LICENCE, TWO ERAS. Item 8(a) of Law 147 of 1984 prices the private car's operating licence. Before the 2018
+   amendment it is a flat band by engine capacity and nothing else: no model-year reduction and no 15-year halving, because
+   the law has neither. From 2018 (Law 153 of 2018) the same item is the table above, which does both. It is one charge
+   either way, so the card prints one line and never both. */
+export function egyLicenceForYear({ engineCc, priceLocal, modelYear, year }) {
+  const y = Math.floor(Number(year) || 0);
+  const flat = egyVehicleLicenceFor(engineCc, y, modelYear);
+  if (flat) {
+    return { amount: flat.amount, source: flat.source, era: 'flat',
+      note: `${flat.note}. Item 8(a): a flat band by engine capacity, with no model-year reduction` };
+  }
+  if (y >= 2018) {
+    const dev = devResourceFeeFor(engineCc, priceLocal, modelYear, y);
+    return { amount: dev.amount, source: dev.source, era: '2018',
+      note: `${dev.note}. Item 8(a)(2) as amended by Law 153 of 2018` };
+  }
+  return null;
 }
 
 /* 2. Basic traffic tax, Traffic Law 66 of 1973 Article 51, petrol. The table has no 2001 to 2500 band, so that range
@@ -108,18 +128,65 @@ export function lapsePenaltyFor(annualTax, yearsLapsed) {
   return { years, amount: Math.round(tax * years * (1 + EGY_LAPSE.additionalShare)), capped: years >= EGY_LAPSE.capYears, source: 'published', note: EGY_LAPSE.note };
 }
 
-/* One renewal receipt: the three statutory layers plus compulsory insurance, each line keeping its own law. */
+/* One renewal receipt. Each line keeps its own law and its own year, and a line whose own figure is not published for
+   this year says so instead of borrowing the 2026 sheet. */
 export function registrationRenewalFor({ engineCc, priceLocal, modelYear, year, diesel = false }) {
-  const dev = devResourceFeeFor(engineCc, priceLocal, modelYear, year);
+  const y = Math.floor(Number(year) || 0);
   const tax = basicTrafficTaxFor(engineCc, { isPrivate: true, diesel });
   const smart = smartTransportFeeFor(engineCc);
   const insurance = compulsoryPremiumFor(engineCc);
+  const licence = egyLicenceForYear({ engineCc, priceLocal, modelYear, year });
+  const layer = (id, label, res, amount, extra = {}) => {
+    const from = EGY_RENEWAL_LAYER_FROM[id];
+    if (from && y && y < from) {
+      return { id, label, amount: null, source: 'unpublished', ...extra,
+        note: `No ${EGY_RENEWAL_LAYER_LABEL[id]} is published for ${y}: the figure on the 2026 sheet carries no year of effect before ${from}` };
+    }
+    return { id, label, amount, source: res.source, note: res.note, ...extra };
+  };
+  /* the smart transport fee was created by Law 1 of 2021, so before it there is nothing to charge: zero is a fact here,
+     not a missing figure */
+  const smartLine = y && y < EGY_RENEWAL_LAYER_FROM.smart
+    ? { id: 'smart', label: 'Smart transport fee', amount: 0, source: 'published', dated: true, note: 'Created by Law 1 of 2021, so it is not charged before that year' }
+    : { id: 'smart', label: 'Smart transport fee', amount: smart.amount, source: smart.source, baseOnly: smart.baseOnly, note: smart.note };
   const lines = [
-    { id: 'development', label: 'Development resource fee', amount: dev.amount, source: dev.source, note: dev.note },
-    { id: 'traffic', label: 'Basic traffic tax', amount: tax.amount, source: tax.source, note: tax.note },
-    { id: 'smart', label: 'Smart transport fee', amount: smart.amount, source: smart.source, baseOnly: smart.baseOnly, note: smart.note },
-    { id: 'insurance', label: 'Compulsory third-party insurance', amount: insurance.premium, source: insurance.source, note: COMPULSORY_COVER_NOTE }
+    ...(licence ? [{ id: 'licence', label: 'Vehicle operating licence', amount: licence.amount, source: licence.source, note: licence.note, dated: true, era: licence.era }] : []),
+    layer('traffic', 'Basic traffic tax', tax, tax.amount),
+    smartLine,
+    layer('insurance', 'Compulsory third-party insurance', insurance, insurance.premium, { note: COMPULSORY_COVER_NOTE })
   ];
-  const known = lines.every(l => Number.isFinite(l.amount));
-  return { lines, total: known ? lines.reduce((a, l) => a + l.amount, 0) : null, complete: known };
+  const published = lines.filter(l => Number.isFinite(l.amount));
+  const missing = lines.length - published.length;
+  return {
+    lines,
+    total: published.length ? published.reduce((a, l) => a + l.amount, 0) : null,
+    complete: missing === 0,
+    partial: published.length > 0 && missing > 0,
+    unpublished: missing,
+    licenceEra: licence ? licence.era : null
+  };
+}
+
+/* v670 - EACH LAYER KEEPS ITS OWN YEAR. The receipt is not one schedule. The licence is the 1984 law's flat band before
+   2018 and the 2018 table after it; the smart transport fee was created by Law 1 of 2021; the basic tax and the
+   compulsory premium are read from the 2026 sheet with no year of effect published before 2018. */
+export const EGY_RENEWAL_LAYER_FROM = { traffic: 2018, insurance: 2018, smart: 2021 };
+const EGY_RENEWAL_LAYER_LABEL = {
+  traffic: 'basic traffic tax',
+  insurance: 'compulsory third-party insurance premium'
+};
+
+/* The receipt in one year's money. A dated line is already that year's figure and is left as it stands; only the lines
+   read from the modern sheet are converted. The card and the charge both come through here, so they cannot drift apart. */
+export function renewalLinesInEra(renewal, feeFactor) {
+  const f = Number.isFinite(feeFactor) ? feeFactor : 1;
+  const conv = (v) => (f === 1 ? v : Math.round(v * f * 100) / 100);
+  const lines = renewal.lines.map(l => (Number.isFinite(l.amount) ? { ...l, amount: l.dated ? l.amount : conv(l.amount) } : l));
+  const published = lines.filter(l => Number.isFinite(l.amount));
+  return {
+    lines,
+    total: published.length ? Math.round(published.reduce((a, l) => a + l.amount, 0) * 100) / 100 : null,
+    complete: lines.every(l => Number.isFinite(l.amount)),
+    unpublished: lines.length - published.length
+  };
 }

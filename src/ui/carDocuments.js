@@ -4,7 +4,7 @@ import { EGY_LICENCE_RENEWAL, egyLicenceScheduleFor, egyLicenceCounterTotal } fr
    every render, and a car sold on keeps the plate it was issued. */
 import { getCountry } from '../data/countries.js';
 import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
-import { registrationRenewalFor, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
+import { registrationRenewalFor, renewalLinesInEra, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
 import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
 import { eraLocalCost, priceFactor } from '../data/economy.js';
 
@@ -200,12 +200,24 @@ export function renderRegistrationCostsHtml(S, car) {
   const ccLine = ccRow.inferred
     ? `Engine ${ccRow.cc} cc, the first engine the maker's page lists for this model, not confirmed as its standard engine`
     : `Engine ${ccRow.cc} cc, the maker's standard engine for this model`;
-  /* v496: the fee sheet is published in today's pounds; the life's year decides the equivalent it pays. */
+  /* v496: the fee sheet is published in today's pounds; the life's year decides the equivalent it pays. A dated line is
+     already the law's figure for its own year and is printed as it stands. */
   const money = (v) => { const x = eraFee(v, S.country, S.year); return `${x < 10 ? x.toFixed(2) : x.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`; };
-  const rows = renewal.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="mono" style="float:right">${esc(Number.isFinite(l.amount) ? money(l.amount) : 'not published')}</strong></div>`).join('');
-  const total = renewal.complete && renewal.total != null
-    ? `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal<strong class="mono" style="float:right">${esc(money(renewal.total))}</strong></div>`
-    : `<div style="${FIELD}">No total: one layer is unpublished.</div>`;
+  const egp = (v) => `${v < 10 ? v.toFixed(2) : v.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`;
+  const shown = renewalLinesInEra(renewal, priceFactor(S.country, S.year));
+  const rows = shown.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="mono" style="float:right">${esc(Number.isFinite(l.amount) ? egp(l.amount) : 'not published')}</strong></div>`).join('');
+  const total = shown.total == null
+    ? `<div style="${FIELD}">No total: no layer of this receipt has a published figure for ${esc(String(S.year))}.</div>`
+    : `<div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">${shown.complete ? 'Total renewal' : 'Total of the published layers'}<strong class="mono" style="float:right">${esc(egp(shown.total))}</strong></div>`;
+  /* v670: the receipt says in its own words what it does and does not include this year, so no one has to infer it from
+     the rows. */
+  const charged = shown.lines.filter(l => Number.isFinite(l.amount) && l.amount > 0).map(l => l.label.toLowerCase());
+  const absent = shown.lines.filter(l => !Number.isFinite(l.amount)).map(l => l.label.toLowerCase());
+  const receiptLine = [
+    `This year's receipt is the ${charged.join(', the ')}.`,
+    absent.length ? `The ${absent.join(' and the ')} ${absent.length === 1 ? 'has' : 'have'} no published figure for ${esc(String(S.year))}, so ${absent.length === 1 ? 'it is' : 'they are'} not charged rather than filled with the 2026 sheet.` : '',
+    Number(S.year) < 2021 ? 'There is no smart transport fee: the fee was created by Law 1 of 2021.' : '',
+  ].filter(Boolean).join(' ');
   /* v494: three charges, three different clocks. The annual renewal is yearly; the plate fee is paid once when the car is
      first registered; the inspection runs every three years. Each gets its own line and its own next-due year, so a first
      year that costs more than a renewal is explained rather than mysterious. */
@@ -221,11 +233,15 @@ export function renderRegistrationCostsHtml(S, car) {
   return wrap(`
     <div style="${FIELD}">${esc(dueLine)}</div>
     ${rows}${total}
+    <div style="${FIELD};font-size:0.66rem">${receiptLine}</div>
     <div style="${FIELD};margin-top:6px">Plate fee ${plate ? esc(money(plate.amount)) : 'not published'}, once, at first registration.</div>
     <div style="${FIELD}">Inspection ${esc(`${money(EGY_INSPECTION.min)} to ${money(EGY_INSPECTION.max)}`)}, every ${EGY_INSPECTION.everyYears} years, next due ${esc(String(inspectionDue))}.</div>
     ${whyPanel([
       esc(ccLine) + '.',
-      'The development resource fee is charged on the price you paid where the top band applies.',
+      'Each layer keeps its own law and its own year: the operating licence is the 1984 law\'s band for this engine size, and a layer whose own figure is not published for this year says so instead of borrowing the 2026 figure.',
+      renewal.licenceEra === 'flat'
+        ? 'The licence is the flat band by engine capacity from item 8(a) of Law 147 of 1984, the text in force until 2018: no model-year reduction and no 15-year halving, because the law has neither.'
+        : 'The licence is item 8(a)(2) as amended by Law 153 of 2018: the 2018 table, with its 10 percent a year reduction and its halving at fifteen years.',
       plate ? 'The plate fee is charged once when the car is first registered, not again on renewal.' : 'No published plate fee for this year.',
       `The inspection is due every ${EGY_INSPECTION.everyYears} years and is paid separately from the renewal${inspectionDue < S.year ? ', and it is overdue' : ''}.`,
     ])}`);

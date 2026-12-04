@@ -2,7 +2,7 @@ import { carResaleLocal } from './carResale.js';
 import { engineCcForCar } from '../data/carEngineCc.js';
 import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
 import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egyptRepairCosts.js';
-import { registrationRenewalFor } from '../data/egyptCarFees.js';
+import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.js';
 import { plateFor } from '../ui/carDocuments.js';
 import { lenderCreditScore } from './familyName.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
@@ -2593,12 +2593,14 @@ export function renewCarRegistration(S, carId) {
   const ccRow = engineCcForCar(car);
   if (!ccRow) return { ok: false, msg: `No Egyptian engine figure for the ${car.name}, so the registration charge cannot be worked out.` };
   const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
-  if (!renewal.complete || renewal.total == null) return { ok: false, msg: 'One registration layer has no published figure for this car, so it cannot be charged.' };
-  /* v496: the fee sheet is published in today's pounds; the charge is the life's year equivalent, the same figure the card shows. */
-  const feeFactor = priceFactor(S.country, S.year);
-  const era = (v) => (feeFactor === 1 ? v : Math.round(v * feeFactor * 100) / 100);
-  renewal.lines = renewal.lines.map(l => ({ ...l, amount: Number.isFinite(l.amount) ? era(l.amount) : l.amount }));
-  renewal.total = era(renewal.total);
+  /* v670: the receipt is priced in the life's year by the same function the card renders, so the charge and the card can
+     never show two numbers. A dated line keeps the law's own figure; a layer with no published figure for this year is
+     left out of the charge and named in the message rather than filled with a scaled modern one. */
+  const shown = renewalLinesInEra(renewal, priceFactor(S.country, S.year));
+  if (shown.total == null) return { ok: false, msg: 'No registration layer has a published figure for this car in this year, so it cannot be charged.' };
+  renewal.lines = shown.lines;
+  renewal.total = shown.total;
+  const missing = shown.unpublished;
   const cash = Number(S.money?.cash) || 0;
   if (cash < renewal.total) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(renewal.total, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
   walletMove(S, -renewal.total, `Registration renewal, ${car.name}`, 'lifestyle');
@@ -2606,8 +2608,8 @@ export function renewCarRegistration(S, carId) {
   car.registration.totalPaid = Math.round((car.registration.totalPaid || 0) + renewal.total);
   car.registration.renewals = (car.registration.renewals || 0) + 1;
   car.registration.paidYear = S.year;
-  recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(renewal.total, S.country)}: ${renewal.lines.map(l => `${l.label} ${formatMoney(l.amount, S.country)}`).join(', ')}.`, 'money');
-  return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(renewal.total, S.country)}.` };
+  recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(renewal.total, S.country)}: ${renewal.lines.filter(l => Number.isFinite(l.amount)).map(l => `${l.label} ${formatMoney(l.amount, S.country)}`).join(', ')}${missing ? ` (${missing} layer${missing === 1 ? '' : 's'} not published for ${S.year}, not charged)` : ''}.`, 'money');
+  return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(renewal.total, S.country)}${missing ? `, with ${missing} layer${missing === 1 ? '' : 's'} of the receipt not published for ${S.year}` : ''}.` };
 }
 
 export function sellVehicle(S, carId) {
