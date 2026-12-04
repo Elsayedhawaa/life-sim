@@ -1092,7 +1092,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                 offPlanProp.finishing = 'super_lux';
                 offPlanProp.nativeValue = Math.round((offPlanProp.nativeValue || 100000) * 1.09);
                 offPlanProp.valueLocal = Math.round((offPlanProp.valueLocal || 100000) * 1.09);
-                recordJournal(st, `Negotiated a complimentary Super-Lux finishing upgrade on ${offPlanProp.name} in lieu of handover delay penalties.`, 'money');
+                recordJournal(st, `Negotiated a free upgrade to the top finish on ${offPlanProp.name} in lieu of handover delay penalties.`, 'money');
               }
             }
           ]

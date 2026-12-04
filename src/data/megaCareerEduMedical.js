@@ -1872,7 +1872,7 @@ export const V1_CAREER_TRACKS = [
       },
       {
         "level": 5,
-        "title": "Turnkey Industrial Contractor",
+        "title": "Industrial building contractor",
         "baseSalaryEGP": 720000,
         "requirements": {
           "years": 19
