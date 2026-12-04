@@ -25,7 +25,20 @@ const month = (mode) => {
 const full = month('full_time'), part = month('part_time');
 const ratio = be.BUSINESS_PART_TIME_HOURS / be.BUSINESS_FULL_TIME_HOURS;
 const wageRow = (pl) => businessCostLines(pl).find(l => l.id === 'wages').amount;
-assert.ok(Math.abs(wageRow(part) - Math.round(wageRow(full) * ratio)) <= 1, `part-time wage row ${wageRow(part)} is ${wageRow(full)} x ${ratio}`);
+/* TEST UPDATED FOR THE ONE-CUT RULING, NOT A FAULT FIXED (parent, 4 Dec 2026, v669). The old assertion said the part-time wage row is the
+   full-time row x 18/40. Since the launch rota is priced by mode (launchOpeningRoster: 3 heads part time against 5 full time, the
+   same 18/40 on the coverage side), that was a second cut on a roster that already shrank: 13,275 = 3 heads x 18/40. Part time is
+   cut once, by the rota, so the assertions are re-derived line by line:
+     1. the part-time roster is smaller than the full-time one (3 heads against 5), which is where the cut lives;
+     2. the part-time wage row is exactly the wages of the heads it hired, with no hours factor on top (29,500, three heads);
+     3. so it sits between the 18/40 share of the full bill (22,590) and the full bill (50,200): fewer hours, fewer heads, not a
+        third cut and not no cut. */
+const heads = (m) => { const S = createNewLifeState({ country: 'egy', seed: 7, birthYear: 1990 }); ensureExtendedState(S); S.player.age = 30; S.year = 2026; S.month = 3; S.money.cash = 5e7;
+  const u = listCommercialPremises(S, S.city, 'egy', 'egy', { typeId: 'cafe', city: S.city, country: 'egy' }, 'Nasr City').filter(x => x.family === 'shop').find(x => x.sizeKey === 'small');
+  return be.createBusiness(S, 'cafe', 'Corner', { mode: m, unitId: u.unitId, district: 'Nasr City' }).biz.staff.length; };
+assert.ok(heads('part_time') < heads('full_time'), 'the part-time rota is smaller than the full-time one');
+assert.equal(wageRow(part), 29500, 'part-time wages are the three heads as hired, with no hours factor on top');
+assert.ok(wageRow(part) > Math.round(wageRow(full) * ratio) && wageRow(part) < wageRow(full), `part-time wages ${wageRow(part)} are cut once: between ${Math.round(wageRow(full) * ratio)} and ${wageRow(full)}`);
 for (const [label, pl] of [['full time', full], ['part time', part]]) {
   assert.equal(businessCostTotal(pl), pl.costs, `${label}: the printed cost lines add to the month's costs`);
   assert.equal(pl.revenue - pl.profit, pl.costs, `${label}: revenue minus profit is the costs`);

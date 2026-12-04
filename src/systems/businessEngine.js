@@ -85,7 +85,14 @@ export const BUSINESS_STRETCHED_HOURS = OWNER_STRETCHED_HOURS;
 export const BUSINESS_PART_TIME_REV_MULT = 0.6;
 
 /* The share of a full-time wage bill an owner-run part-time shop pays: the hours ratio, from the two constants. */
+/* v669 RULING (parent, 4 Dec 2026): PART TIME IS CUT ONCE. A footfall shop launched now already opens a smaller rota in part time
+   (launchOpeningRoster scales the coverage by the same 18/40), so its roster is the part-time roster and paying it at 18/40 again
+   cut the wage bill twice (egy cafe part time: 13,275 = 3 heads x 18/40, where one cut gives 22,590 for 5 heads x 0.45 or the
+   3-head roster at full pay). Shops launched with demandAnchorV656 (the footfall trades: cafe, roastery, bakery, restaurant, salon,
+   retail) pay their roster as hired; every other trade and every shop already on the books keeps the factor, because their
+   rosters are not priced by mode. */
 export function partTimeWageFactor(biz) {
+  if (biz && biz.demandAnchorV656 === true) return 1;
   return (biz && biz.mode === 'part_time' && !biz.manager) ? BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS : 1;
 }
 export const BUSINESS_HOME_REV_MULT = 0.8;
@@ -542,7 +549,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   /* Part-time other costs run at BUSINESS_PART_TIME_COST_MULT (the P&L
      charges other ×0.75 part-time — some of it is fixed) — the warning
      tests the same numbers the P&L charges, not the full-time figure. */
-  const monthlyCostPartTimeHomeSelf = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + Math.round(wageEstimateLocal * partTimeWageFactor({ mode: 'part_time' }));
+  const monthlyCostPartTimeHomeSelf = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + Math.round(wageEstimateLocal * partTimeWageFactor({ mode: 'part_time', demandAnchorV656: FOOTFALL_TRADES.has(String(bp.id)) }));
   const monthlyCostPartTimeHomeManagerRun = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + wageEstimateLocal + managerWageEstimateLocal;
   const monthlyCostFullTimeHomeSelf = costLocal + wageEstimateLocal;
   /* Manager-run: the part-time cuts do not apply, so the estimate is the full-rate revenue against full-rate costs plus the manager. */
