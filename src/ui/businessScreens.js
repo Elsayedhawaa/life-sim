@@ -1018,7 +1018,7 @@ function leaseCardHtml(S, biz, pl) {
     const after = Math.round(q.net);
     /* v598 - a street that brings more people than the team can serve carries one plain line under its row, built from the
        month's own figures in the quote. Nothing is printed where the team already serves the street. */
-    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 ? ' · best net' : ''}</strong><small>rent ${money(S, rowRent, country)}</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
+    return `<div class="bd-person"><span><strong>${esc(r.district)}${i === 0 ? ' · best net' : ''}</strong><small>going rate ${money(S, rowRent, country)} a month</small></span><span class="bd-person-pay ${after < 0 ? 'neg' : 'pos'}">${after < 0 ? '−' : '+'}${money(S, Math.abs(after), country)}</span></div>`;
   }).join('');
   /* v580 - WHY THE STREETS PAY THE SAME: THE TEAM IS THE LIMIT. Two districts with the same takings are not a bug, the rota is
      the cap, and a player reading four rows of takings cannot know that unless the desk says it. */
@@ -1054,7 +1054,7 @@ function leaseCardHtml(S, biz, pl) {
     <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly and the street moves it.</div>
     ${sizes.map(u => `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, rentOf(u), country)} a month</small></span><button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button></div>`).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
-    <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the rent, so the ${esc(unit.label)} costs ${money(S, rent, country)} on an average ${esc(city)} street.</div>
+    <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the going rate, and each row prints the rate that street asks a month. Your own lease is the rent you signed, which is the rent the month charges.</div>
     ${line}
     ${rotaNote}
     <div class="bd-note">Each row is a month played out on a copy: takings, rent, wages, goods and bills, with this shop and this staff at that address. The last column is what that month pays him.</div>`;
