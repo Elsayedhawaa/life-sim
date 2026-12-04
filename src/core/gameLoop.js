@@ -615,6 +615,16 @@ function closeUnanswerableScene(S, scene) {
   return { ok: true, noticeOnly: true };
 }
 
+/* An action pressed on any tab can open a card on the Timeline. The card is the thing the player has to answer, so the
+   app moves to it instead of leaving them on the screen they pressed, with a toast, a disabled month and no card. This
+   is how the charge card looked like it never mounted: the crime was pressed on the Courts screen. (Play-test, deploy 17.) */
+export function focusOpenedScene(uiState, S) {
+  if (!uiState || !S || !S.activeScene) return false;
+  if (uiState.activeTab === 'life') return false;
+  uiState.activeTab = 'life';
+  return true;
+}
+
 /* Resolve the player's choice on an open scene cleanly — NEVER logs raw button labels! */
 export function resolveActiveSceneChoice(S, choiceIdx) {
   if (!S || !S.activeScene) return { ok: false };

@@ -60,6 +60,7 @@ import {
   advanceSingleTurn,
   fastForwardTurns,
   resolveActiveSceneChoice,
+  focusOpenedScene,
   saveGameToStorage,
   loadGameFromStorage
 } from './core/gameLoop.js';
@@ -641,6 +642,10 @@ function handleActionResult(res) {
      full-time self-run launch while employed is refused instead —
      but any path that ever does must carry it here. */
   if (res && res.msg) showToast(res.leftJob ? `${res.msg} You left your job at ${res.leftJob} to run it.` : res.msg);
+  /* A decision that has just opened belongs on screen. Pressing a crime on the Courts screen opened the charge card on
+     the Timeline and left the player looking at the courts with a toast, a disabled month and no card: the card looked
+     like it never mounted. Any action, on any tab, now lands on the card it opened. (Play-test, deploy 17.) */
+  focusOpenedScene(uiState, S);
   try { evaluateProgress(S); } catch (_) {}
   saveGameToStorage(S);
   renderApp();
