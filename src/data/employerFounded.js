@@ -370,6 +370,14 @@ export const EMPLOYER_FOUNDED = [
   ['Berlin International School', 1998], // era-c1 0043: "Berlin International School (B.I.S.) was established in 1998", the school's own parent handbook, berlin-international-school.de
   ['British International School Cairo', 1976], // era-c1 0043: "Founded in 1976, The British International School, Cairo is a not-for-profit school", bisc.edu.eg
   ['New Cairo British International', 1978], // era-c1 0043: the pool name is New Cairo British International and employerDisplayName shows it as Heliopolis British International School before 1998, so the row sits on the pool name. "NCBIS was established in 1978", and "Originally founded in 1978 as the Heliopolis British International School", ncbis.co.uk/about-us/history-of-the-school/
+  ['Walmart', 1962], // era-c1 0046: "Since the first Walmart opened in 1962 in Rogers, Arkansas", corporate.walmart.com/about/history
+  ['Target', 1962], // era-c1 0046: "1962 First Target store opened in Roseville, Minnesota", corporate.target.com/about/purpose-history (the Dayton company behind it is older, the Target store and brand start in 1962, so 1962 is the brand-existence bound)
+  ['Home Depot', 1978], // era-c1 0046: "When The Home Depot was founded in 1978", corporate.homedepot.com/page/about-us
+  ['Jarir Bookstore', 1974], // era-c1 0046: "was established in Riyadh in 1974 as a small bookshop", jarir.com/sa-en/about-jarir/company-profile
+  ['Decathlon', 1976], // era-c1 0046: "It was on July 27, 1976, that Decathlon first opened in Northern France", decathlon.com/blogs/inside-decathlon/our-sports-startup-turns-45-years-old
+  ['FairPrice', 1973], // era-c1 0046: "Founded by the labour movement in 1973", fairprice.com.sg/our-retail-formats/
+  ['Sheng Siong', 1985], // era-c1 0046: "Sheng Siong Supermarket ... was founded in 1985 by the Lim brothers", corporate.shengsiong.com.sg/about/
+  ['PepsiCo', 1965], // era-c1 0046: "In 1965, when the ..." (the merger of Pepsi-Cola and Frito-Lay that created PepsiCo, and PepsiCo's 50th year in 2015), pepsico.com 2014 annual report (the Pepsi drink itself is 1890s, the company PepsiCo is 1965)
   ['BCG', 1963], // era-c1 0041: "Bruce Henderson founded BCG in 1963", bcg.com/about/overview/our-history and the BCG Introduction PDF, media-publications.bcg.com/pdf/BCG_Introduction_EN.pdf
   ['Bain', 1973], // era-c1 0041: "Founded in 1973 by Bill Bain", bain.com/offices/boston/
   ['Wachtell', 1965], // era-c1 0041: "Wachtell Lipton was founded on a handshake in 1965", wlrk.com/Firm/
