@@ -58,6 +58,11 @@ export const BASE_CREWS = [1, 1, 2, 4];
 export const BASE_LABELS = ['Small unit', 'Medium unit', 'Large unit', 'Very large unit'];
 /* the names older saves carry, so a base already built at one of those rungs keeps its level and its crews */
 export const LEGACY_BASE_LABELS = ['Home office', 'Trade workshop', 'Contractor yard', 'Regional depot'];
+/* v624 - ONLY A WORD THAT NO LONGER MEANS ANYTHING IS REWRITTEN. A legacy label still tells the loader which rung the base
+   is, which is all the loader needs; renaming it also overwrote what the player saved. "Regional depot" and "Contractor
+   yard" are good English and describe a real unit, so they stay. "Home office" is the one word v562 made false: home is not
+   an address a business trades from, so that label (and an empty one) is brought up to the current words. */
+export const RENAMED_LEGACY_LABELS = ['Home office'];
 
 /* Supplier terms. Price index moves the materials bill around the sourced construction cost; reliability is the
    chance a month's delivery arrives late, which holds the build up for that month. */
@@ -162,7 +167,9 @@ export function siteBase(b) {
   /* v624 - THE UNIT KEEPS ITS OWN NAME. A unit rented as "Small yard" is not renamed into the rung's words: only a
      label written by an older build (a legacy word) or an empty one is brought up to the current words. The rung
      decides the crew allowance; it does not rename the place the player rented. */
-  if (b && b.premises && (legacy >= 0 || !b.premises.label)) b.premises.label = BASE_LABELS[level];
+  const legacyWord = legacy >= 0 ? String(LEGACY_BASE_LABELS[legacy]).toLowerCase() : '';
+  const labelIsFalse = !b?.premises?.label || RENAMED_LEGACY_LABELS.some(l => l.toLowerCase() === legacyWord);
+  if (b && b.premises && labelIsFalse) b.premises.label = BASE_LABELS[level];
   return {
     level,
     label: String(b?.premises?.label || BASE_LABELS[level]),
