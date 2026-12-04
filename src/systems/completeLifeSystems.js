@@ -730,7 +730,7 @@ export function householdStaffQuote(S,roleKey){
  roleKey=roleKey==='chauffeur'?'driver':roleKey;const cat=HOUSEHOLD_STAFF_CATALOG[roleKey==='driver'?'chauffeur':roleKey];if(!cat)return{ok:false,msg:'Unknown household role.'};
  const baseUsd=roleKey==='driver'?420:roleKey==='nanny'?480:roleKey==='chef'?650:280;
  const monthlyLocal=eraLocalCost(Math.round(convertCurrency(baseUsd,'usa',S.country,2026)),S.country,S.year);
- return{ok:true,roleKey,label:cat.variants?.[0]?.name||cat.label,monthlyLocal};
+ return{ok:true,roleKey,label:cat.variants?.[0]?.name||cat.label,catalogLabel:cat.label||cat.variants?.[0]?.name||roleKey,monthlyLocal};
 }
 export function hireHouseholdStaff(S,roles){
  ensureExtendedState(S);const unique=[...new Set(roles.map(role=>role==='chauffeur'?'driver':role))];if(!unique.length)return{ok:false};
@@ -739,13 +739,25 @@ export function hireHouseholdStaff(S,roles){
  const total=quotes.reduce((sum,q)=>sum+q.monthlyLocal,0);
  if(S.money.cash<total)return{ok:false,msg:'Not enough cash to cover one month of the added wages.'};
  for(const q of quotes)S.housing.staff.push({id:nextId(S,'stf'),roleKey:q.roleKey,name:q.label,monthlyCostLocal:q.monthlyLocal});
- if(quotes.length){S.player.vitals.stress=clamp(S.player.vitals.stress-6);recordJournal(S,'Hired household help. Wages join the monthly household bill; dismiss roles under Real Estate > Staff.','life');}
+ if(quotes.length){
+   S.player.vitals.stress=clamp(S.player.vitals.stress-6);
+   /* P4 item 8 - THE HIRE LINE NAMES THE ROLE, THE WAGE, AND A PLACE THAT EXISTS. It said "Hired household help" with no role and no
+      money, and pointed at "Real Estate > Staff", which is not a label anywhere in the game: the section is the Household Staff card
+      inside the Real Estate tab, and a role is ended with its own button there, the one that reads the role's name and its monthly
+      wage. The labels below are the ones the buttons print. */
+   const hired=quotes.map(q=>`${q.catalogLabel||q.label} at ${formatMoney(q.monthlyLocal,S.country)} a month`);
+   const list=hired.length===1?hired[0]:hired.slice(0,-1).join(', ')+' and '+hired[hired.length-1];
+   recordJournal(S,`You hired ${list}. ${hired.length===1?'The wage joins':'The wages join'} the monthly household bill; ${hired.length===1?'the role\u2019s own button':'each role\u2019s own button'} under Household Staff, in the Real Estate tab, ends ${hired.length===1?'it':'them'}.`,'life');
+ }
  return{ok:true,totalMonthlyAdded:total,msg:quotes.length?'Household roles hired; monthly wages start at next settlement.':'Already hired.'};
 }
 export function toggleHouseholdStaff(S,roleKey){
  ensureExtendedState(S);roleKey=roleKey==='chauffeur'?'driver':roleKey;if(!householdStaffQuote(S,roleKey).ok)return{ok:false,msg:'Unknown household role.'};
  const idx=S.housing.staff.findIndex(x=>x.roleKey===roleKey);
- if(idx>=0){const[removed]=S.housing.staff.splice(idx,1);recordJournal(S,'Ended household employment for '+removed.name+'.','money');return{ok:true,msg:'Household role dismissed.'};}
+ if(idx>=0){const[removed]=S.housing.staff.splice(idx,1);
+  /* the same fault on the way out: the role and the wage that stops are named, so the player can tie the bill to the decision. */
+  recordJournal(S,`You ended the ${removed.name} role, and its ${formatMoney(Number(removed.monthlyCostLocal)||0,S.country)} a month wage stops from next month.`,'money');
+  return{ok:true,msg:'Household role dismissed.'};}
  return hireHouseholdStaff(S,[roleKey]);
 }
 
