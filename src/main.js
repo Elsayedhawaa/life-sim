@@ -391,6 +391,7 @@ import { normaliseSpec, defaultSpec } from './systems/landSpec.js';
 import { backupCurrent, getSaveStatus } from './core/saveSafety.js';
 import { initSaveUi, renderSaveNotice } from './ui/saveUi.js';
 let S = loadGameFromStorage();
+
 let _initSaveUiDone = false;
 /* Recovery: the old build saved a placeholder life (fixed seed 20261118, never advanced) on first visit. Real lives use a random seed, so that exact seed at age 0 is only ever the placeholder: show the setup screen again instead of treating it as the player's life. */
 const PLACEHOLDER_SEED = 20261118;
