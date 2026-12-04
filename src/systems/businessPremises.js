@@ -182,6 +182,21 @@ export function premisesMonthlyRentLocal(biz) {
   if (!biz || !biz.premises) return 0;
   return Number(biz.premises.monthlyRentLocal || 0);
 }
+/* v607 - ONE PLACE OWNS "WHAT UNIT IS THIS BUSINESS IN, AND WHAT DOES IT COST". A lease taken in a month the shop has already
+   settled is held for one month (v605) and the premises go back to home until it starts. Every screen that named the unit read
+   biz.premises alone, so in that month the Places tab printed Rent a month 0 EGP and drew no Where tile over a save that holds
+   a signed Small shop at 3,195: the stored lease was there, the screen could not see it. The facts come from here, so the card
+   and the tiles read one record. */
+export function premisesFactsFor(biz) {
+  const p = biz && biz.premises ? biz.premises : null;
+  const held = biz && biz.pendingPremises && biz.pendingPremises.label ? biz.pendingPremises : null;
+  const rented = !!(p && p.kind === 'rented');
+  const unitLabel = rented ? (p.label || '') : (held ? held.label : '');
+  const district = rented ? (p.district || '') : '';
+  const rentNow = rented ? Math.round(Number(p.monthlyRentLocal) || 0) : 0;
+  const rentHeld = !rented && held ? Math.round(Number(held.monthlyRentLocal) || 0) : 0;
+  return { held: !!held, unitLabel, district, rentNow, rentHeld, place: district || unitLabel || '' };
+}
 
 /* Yearly decay, -5/yr like cars. Called once per game year per business
    (Worker 1 / the yearly tick owns the call); it catches up if years
