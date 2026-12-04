@@ -2778,6 +2778,14 @@ export function getMacroEconomicRegime(country, year) {
 function sittingTenantRentNote(prop) {
   return prop && prop.landlord && prop.landlord.tenant && prop.tenantMode !== 'short_term' ? ' It raises the rent you can ask at renewal; your tenant keeps the rent signed.' : '';
 }
+/* v223 A - THE RENOVATION PRICE HAS ONE OWNER. The property card's button and the charge that press
+   actually makes both read this: the old button said only "Renovate (+5.5%)", so the price arrived
+   after the press (317,749 EGP for 136,965 of value on the tester's villa). The formula is unchanged. */
+export function renovationCost(prop) {
+  const deficit = 100 - (Number(prop?.conditionPct ?? 85));
+  return Math.max(250, Math.round((Number(prop?.valueLocal) || 0) * (deficit * 0.0022)));
+}
+
 export function renovateProperty(S, propId) {
   ensureExtendedState(S);
   const found = ownedPropertyOrRefusal(S, propId, 'No owned property found.');
@@ -2785,8 +2793,7 @@ export function renovateProperty(S, propId) {
   const prop = found.prop;
   if ((prop.conditionPct ?? 100) >= 98) return { ok: false, msg: `${prop.name} is already in pristine 100% structural condition.` };
 
-  const deficit = 100 - (prop.conditionPct ?? 85);
-  const repairCost = Math.max(250, Math.round(prop.valueLocal * (deficit * 0.0022)));
+  const repairCost = renovationCost(prop);
   if (S.money.cash < repairCost) {
     return { ok: false, msg: `Need ${formatMoney(repairCost, S.country)} for structural MEP, facade & waterproofing restoration.` };
   }
@@ -2796,7 +2803,7 @@ export function renovateProperty(S, propId) {
   const reno = scalePropertyValue(S, prop, 1.055);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
   recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100%. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).${sittingTenantRentNote(prop)}`, 'housing');
-  return { ok: true, msg: `Restored ${prop.name} to 100% (+5.5% equity)!` };
+  return { ok: true, msg: `Restored ${prop.name} to 100% for ${formatMoney(repairCost, S.country)}. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).` };
 }
 
 export function sellOwnedProperty(S, propId, {complete=false}={}) {
