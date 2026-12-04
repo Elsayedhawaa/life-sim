@@ -354,7 +354,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     const perVisit = visits !== null && visits > 0 && took > 0 ? took / (visits * 30.4) : 0;
     /* NO HOME IN THE HIRE NOTE. It said "This shop runs from home with N on the payroll. A home carries 2", which named
        the house as the reason for the cap. The cap is real and stays; the house does not get a name on the screen. */
-    const rows = [`This shop runs with ${num(staff)} on the payroll. The unit carries ${HOME_STAFF_CAP}.`];
+    const rows = [`This shop runs with ${num(staff)} on the payroll. A home carries ${HOME_STAFF_CAP}.`];
     if (visits !== null) rows.push(perVisit > 0
       ? `${num(visits)} customers a day out of ${num(passed)} who pass, ${perVisit.toFixed(2)} EGP a visit: ${cash(took)} last month.`
       : `${num(visits)} customers a day out of ${num(passed)} who pass.`);
