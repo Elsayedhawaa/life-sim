@@ -2447,6 +2447,13 @@ export function moveIntoOwnedProperty(S, propId) {
   if (!prop || prop.country !== S.country) return { ok: false, msg: 'Property is in another country.' };
   /* v2.15 W1 — moving in ends the tenancy: the tenant leaves and the
      deposit is settled against any real damage. */
+  /* A let home is not ours to enter until the lease ends: moving in used to send the tenant away mid-lease with the deposit
+     refunded and no word. Stop Lease is the explicit way to end it. */
+  const let_ = prop.landlord && prop.landlord.tenant ? prop.landlord : null;
+  if (let_ && Number(let_.lease && let_.lease.monthsLeft) > 0) {
+    const n = Math.round(Number(let_.lease.monthsLeft));
+    return { ok: false, msg: `${let_.tenant.name} has ${n} month${n === 1 ? '' : 's'} left on the lease. Move in when it ends, or stop the lease first.` };
+  }
   if (prop.landlord && prop.landlord.tenant) endTenancy(S, prop, 'you moved in');
   prop.rentedOut = false;
   closePlayerLease(S);

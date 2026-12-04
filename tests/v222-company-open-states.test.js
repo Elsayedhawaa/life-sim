@@ -1,0 +1,25 @@
+// A company's overview names what stops it opening, opens it when it can, and says when a trading company has no stock.
+import assert from 'node:assert/strict';
+const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+const { createBusiness } = await import('../src/systems/businessEngine.js');
+const { companyAction, companyOpenBlocker } = await import('../src/systems/companyLifecycle.js');
+const { renderBusinessWorkspace } = await import('../src/ui/businessScreens.js');
+const s = createNewLifeState({ country: 'usa', seed: 5 }); ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e8; s.education.degrees = ['pharmacy'];
+const b = createBusiness(s, 'enterprise_pharmacy', 'P', { mode: 'full_time' }).biz; companyAction(s, b, 'niche', 0);
+const overview = () => renderBusinessWorkspace(s, b, 'overview');
+const text = () => overview().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+assert.ok(!/Cannot open yet|Open for business|Out of stock/.test(text()), 'preparing: nothing to open yet');
+b.enterprise.progress = 100; b.enterprise.stage = 'ready';
+assert.ok(text().includes('Cannot open yet: ' + companyOpenBlocker(b)), 'ready, no premises: the engine\'s blocker is printed: ' + text());
+assert.ok(!/data-kind="open"/.test(overview()), 'no Open button while something blocks it');
+companyAction(s, b, 'premises');
+assert.match(text(), /Cannot open yet: hire a pharmacist/i, 'then the missing role');
+b.staff = [...(b.staff || []), { id: 'x', name: 'A Pharmacist', role: 'pharmacist', wageLocal: 1 }];
+assert.equal(companyOpenBlocker(b), null);
+assert.match(overview(), /data-kind="open"[^>]*>Open for business</, 'ready with nothing blocking: the Open button');
+b.enterprise.stage = 'trading'; b.enterprise.stock = 0;
+assert.ok(/Out of stock/.test(text()) && /data-kind="order"/.test(overview()), 'trading with no stock says so and orders');
+b.enterprise.stock = 10;
+assert.ok(!/Out of stock/.test(text()), 'stock on hand: quiet');
+console.log('PASS v222-company-open-states');

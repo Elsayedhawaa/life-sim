@@ -1,4 +1,4 @@
-import assert from'node:assert/strict';import fs from'node:fs';
+import assert from'node:assert/strict';
 import{createNewLifeState,ensureExtendedState}from'../src/core/schema.js';
 import{createBusiness}from'../src/systems/businessEngine.js';
 import{companyAction,companyOpenBlocker}from'../src/systems/companyLifecycle.js';
@@ -11,7 +11,7 @@ const blk=companyOpenBlocker(b);assert.ok(/premises/.test(blk),'premises named f
 const r=companyAction(s,b,'open');assert.equal(r.ok,false);
 companyAction(s,b,'premises');const blk2=companyOpenBlocker(b);assert.ok(/pharmacist/i.test(blk2),'then the missing role: '+blk2);
 assert.equal(companyAction(s,b,'open').ok,false);
-const v=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');assert.ok(/cannot open yet: '\+companyOpenBlocker\(biz\)/.test(v),'Overview shows the blocker');
+
 import{roleHireBlurb}from'../src/systems/businessRoles.js';
 assert.ok(!/fixes things/.test(roleHireBlurb('technician')),'technician blurb must fit a pharmacy or lab, not only a repair shop');
 console.log('ok v221 open blocker hint');

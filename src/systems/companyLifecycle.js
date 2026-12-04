@@ -60,7 +60,7 @@ export function companyPrepMonths(S,b,managed=null){
   const left=Math.max(0,100-(Number(t.progress)||0));
   return left<=0?0:Math.ceil(left/per);
 }
-export function companyOpenBlocker(b){const t=b?.enterprise,p=COMPANY_SECTORS[t?.sector];if(!t||!p||t.stage!=='ready')return null;if(t.office<(p.minPremises||0))return'move into suitable premises (Operations tab)';if(p.core&&!(b.staff||[]).some(w=>w.role===p.core))return`hire a ${p.core} (Team tab)`;return null;}
+export function companyOpenBlocker(b){const t=b?.enterprise,p=COMPANY_SECTORS[t?.sector];if(!t||!p||t.stage!=='ready')return null;if(t.office<(p.minPremises||0))return'move into suitable premises (More, Premises)';if(p.core&&!(b.staff||[]).some(w=>w.role===p.core))return`hire a ${p.core} (Team)`;return null;}
 export function companyOutOfStock(b){const t=b?.enterprise,p=COMPANY_SECTORS[t?.sector];return !!(t&&p&&p.stock&&t.stage==='trading'&&(Number(t.stock)||0)<=0);}
 export function companyAction(S,b,kind,value){const t=b?.enterprise,p=COMPANY_SECTORS[t?.sector];if(!p||b.dead)return{ok:false,msg:'Choose a live company.'};const base=companyBase(S,b),now=S.year*12+S.month;
 if(kind==='niche'){const n=p.choices[Number(value)];if(!n||t.niche!==null)return{ok:false,msg:'Choose an uncommitted product brief.'};t.niche=Number(value);t.product=n[0];/* v554 — A BUILDING JOB IS PRICED BY THE SQUARE METRE. The multiplier of a monthly salary gave a renovation at 28,000, which

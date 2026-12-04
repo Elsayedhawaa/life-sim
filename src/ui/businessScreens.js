@@ -48,6 +48,7 @@ import { renderDecisionsHtml, leverSpec, leverPhrase } from '../systems/business
 import { renderBrandHtml } from '../systems/businessGrowth.js';
 import { renderMarketingSectionHtml } from '../systems/businessOperations.js';
 import { renderOperating } from '../systems/companyOperatingContent.js';
+import { companyOpenBlocker, companyOutOfStock } from '../systems/companyLifecycle.js';
 import { renderCatalog } from '../systems/companyCatalog.js';
 import { renderInputs } from '../systems/companyInputUI.js';
 import { renderEquipment, equipmentPlan, equipmentQuote } from '../systems/companyEquipment.js';
@@ -397,11 +398,9 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     const chargeMonth = monthPayroll(pl);
     const charge = chargeMonth != null ? chargeMonth : (w + b + m);
     const rows = [`Payroll a month: wages to the roster ${cash(w)}, benefits ${cash(b)}, manager ${cash(m)}.`];
-    rows.push(legacy
-      ? `Last month predates the item record, so it carries no wage bill of its own. Takings were ${cash(took)}.`
-      : chargeMonth != null
-        ? `Payroll charged last month ${cash(chargeMonth)} against takings ${cash(took)}.`
-        : `Payroll a month ${cash(w + b + m)}. This month's record carries no wage bill of its own.`);
+    /* A month with no charge on record prints only the plan line above: a second "Payroll a month" line repeated it. */
+    if (legacy) rows.push(`Last month predates the item record, so it carries no wage bill of its own. Takings were ${cash(took)}.`);
+    else if (chargeMonth != null) rows.push(`Payroll charged last month ${cash(chargeMonth)} against takings ${cash(took)}.`);
     return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
   })();
   const next = !hasPL
@@ -457,10 +456,11 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${payrollNote}
     ${row('Branches', num(branches.length))}
     ${row('Run by', (() => { const m = rosterManager(biz); return m ? esc(m.name) : (biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody')); })())}
-    ${row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
+    ${rosterManager(biz) || biz.manager ? '' : row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
     ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
     ${shelfEmpty ? `<button class="bd-alert" data-action="biz-tab" data-area="products">The shelf is empty: this month sells nothing and costs you about ${money(S, shelfMonthWorth, country)} of takings. Order stock on Products before the month ends.</button>` : stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
     ${expiredLine}
+    ${companyStateHtml(biz)}
     <button class="bd-cta" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>`;
 }
 
@@ -1497,6 +1497,17 @@ function gearBusiness(biz) {
 
 /* ---- more: the deep desks, one screen each */
 
+/* A company that is ready says what stops it opening, or opens it; a trading company with no stock says so and orders. The words are the engine's own
+   (companyOpenBlocker), not a second copy. */
+function companyStateHtml(biz) {
+  const t = biz && biz.enterprise;
+  if (!t || biz.catalog) return '';
+  const blocker = companyOpenBlocker(biz);
+  if (blocker) return `<div class="bd-alert">Cannot open yet: ${esc(blocker)}</div>`;
+  if (t.stage === 'ready') return `<button class="bd-cta" data-action="company-action" data-biz="${esc(biz.id)}" data-kind="open" data-value="">Open for business</button>`;
+  if (companyOutOfStock(biz)) return `<div class="bd-alert">Out of stock</div><button class="bd-cta" data-action="company-action" data-biz="${esc(biz.id)}" data-kind="order" data-value="full">Order stock</button>`;
+  return '';
+}
 /* A marketing screen is the marketing. The actions live in the operations marketing section (radio, local paper, flyers),
    each already carrying its price and the revenue it brings next month; the brand number is one row, not a paragraph.
    The breakout conditions the growth section writes as bullets become rows, one per condition, so the screen is figures

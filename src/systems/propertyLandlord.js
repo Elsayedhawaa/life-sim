@@ -340,13 +340,13 @@ export function findTenant(S, prop, opts = {}) {
   L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
   L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false };
   L.voidMonths = 0;
-  const depositLabel = `Deposit from ${person.fullName}, ${prop.name} (${depositMonths} months' rent, held)`;
+  const depositLabel = `Deposit from ${person.fullName}, ${prop.name} (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent, held)`;
   if (opts.postNow) {
     walletMove(S, depositLocal, depositLabel, 'housing');
   } else {
     L.pendingMoves.push({ amount: depositLocal, label: depositLabel, bucket: 'income' });
   }
-  recordJournal(S, `${person.fullName} moved into ${prop.name} as your tenant, ${jobTitle} at ${employer}, earning ${formatMoney(incomeLocal, S.country)}/month. They paid ${formatMoney(depositLocal, S.country)} deposit (${depositMonths} months' rent) and the lease runs 12 months at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
+  recordJournal(S, `${person.fullName} moved into ${prop.name} as your tenant, ${jobTitle} at ${employer}, earning ${formatMoney(incomeLocal, S.country)}/month. They paid ${formatMoney(depositLocal, S.country)} deposit (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent) and the lease runs 12 months at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
   return {
     ok: true,
     msg: `${person.fullName} moved in, ${jobTitle} at ${employer}. Deposit ${formatMoney(depositLocal, S.country)} held.`,

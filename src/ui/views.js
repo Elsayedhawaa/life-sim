@@ -2472,7 +2472,7 @@ function renderNpcCardHtml(S, p) {
           }
           const rq = retirementSupportQuote(S, p.id);
           if (!rq.ok) return rq.canStopAlone && p.age >= 58 ? `<div class="muted" style="font-size:0.8rem;margin-top:4px">${esc(rq.reason)}${p.age < 60 ? ' They keep working until 60 at the earliest.' : ''}</div>` : '';
-          return `<div class="muted" style="font-size:0.8rem;margin-top:4px">Still working at ${p.age} (${esc(formatMoney(rq.incomeLocal, rq.country))}/mo there). The pension would pay about half; you can pledge the other half, <strong>${esc(formatMoney(rq.monthlyPlayer, S.country))}/month</strong> from your money, every month, so they can stop.${rq.retiresNow ? '' : ' They keep working until 60 at the earliest.'} ${personSpendPending === `fund:${p.id}`
+          return `<div class="muted" style="font-size:0.8rem;margin-top:4px">Still working at ${p.age} (${esc(formatMoney(rq.incomeLocal, rq.country))}/mo there). The pension would pay ${rq.pensionPercent}%; you can pledge the other ${rq.pledgePercent}%, <strong>${esc(formatMoney(rq.monthlyPlayer, S.country))}/month</strong> from your money, every month, so they can stop.${rq.retiresNow ? '' : ' They keep working until 60 at the earliest.'} ${personSpendPending === `fund:${p.id}`
             ? `<button class="btn btn-sm btn-primary" data-action="fund-parent-retirement-confirm" data-id="${p.id}">Confirm ${esc(formatMoney(rq.monthlyPlayer, S.country))} a month</button> <button class="btn btn-sm" data-action="fund-parent-retirement-cancel">Cancel</button>`
             : `<button class="btn btn-sm ${S.money.cash >= rq.monthlyPlayer ? 'btn-primary' : ''}" data-action="fund-parent-retirement" data-id="${p.id}" ${S.money.cash >= rq.monthlyPlayer ? '' : 'disabled'}>Fund their retirement, ${esc(formatMoney(rq.monthlyPlayer, S.country))} a month</button>`}</div>`;
         })()}
@@ -4356,7 +4356,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
       <p style="font-size:0.92rem;line-height:1.55;margin:6px 0">${whereOwnerLine} ${whereCostLine}</p>
       ${/* v3 S5a, the rent answers what caused it: regime, reviews, landlord. */ (S.housing.mode === 'rent' && S.housing.monthlyRent > 0) ? `<details class="cause-block"><summary>What this rent is made of</summary>${rentCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Rent is an estimate inside the country's rent regime; a review is the landlord's choice each year, not automatic.</p></details>` : ''}
       ${S.housing.mode === 'parents' ? `<p class="muted" style="font-size:0.85rem;line-height:1.55">Family-owned · Furnishing unavailable</p>` : ''}
-      ${S.housing.properties.length ? `<p style="font-size:0.85rem;line-height:1.55">${S.housing.properties.length} properties owned</p>` : ''}
+      ${S.housing.properties.length ? `<p style="font-size:0.85rem;line-height:1.55">${S.housing.properties.length} ${S.housing.properties.length === 1 ? 'property' : 'properties'} owned</p>` : ''}
       `}
     </div>
 
@@ -4378,7 +4378,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
             <div style="display:flex;flex-wrap:wrap;gap:5px">
               ${(pr.incidents||[]).some(d=>d.kind==='ceiling_water'&&d.status==='open')?`<button class="btn btn-sm" data-action="repair-ceiling-water" data-id="${pr.id}">Repair ceiling · ${esc(formatMoney(pr.incidents.find(d=>d.kind==='ceiling_water').quote.paid,S.country))}</button>`:''}
               ${(pr.conditionPct ?? 100) < 98 ? `<button class="btn btn-sm" data-action="renovate-prop" data-id="${pr.id}">Renovate (+5.5%)</button>` : ''}
-              ${(pr.country === S.country && S.housing.currentHomeId !== pr.id) ? `<button class="btn btn-primary btn-sm" data-action="move-into-prop" data-id="${pr.id}">Move In</button>` : ''}
+              ${(pr.country === S.country && S.housing.currentHomeId !== pr.id) ? ((pr.landlord && pr.landlord.tenant && Number(pr.landlord.lease && pr.landlord.lease.monthsLeft) > 0) ? `<button class="btn btn-sm" disabled>Let for ${Math.round(Number(pr.landlord.lease.monthsLeft))} more ${Math.round(Number(pr.landlord.lease.monthsLeft)) === 1 ? 'month' : 'months'}</button>` : `<button class="btn btn-primary btn-sm" data-action="move-into-prop" data-id="${pr.id}">Move In</button>`) : ''}
               ${S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-rent-prop" data-id="${pr.id}">${pr.rentedOut ? 'Stop Lease' : 'Lease Out'}</button>` : ''}
               ${S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-tenant-mode" data-id="${pr.id}">${pr.tenantMode === 'short_term' ? 'Switch Long-Term' : 'Holiday Let (+36%)'}</button>` : ''}
               ${/* v2.45: the home you live in used to show NO lease button at all —

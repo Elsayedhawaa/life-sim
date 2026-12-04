@@ -60,6 +60,7 @@ export function retirementSupportQuote(S, parentId) {
   return {
     ok: true, parentId, parentName: p.firstName, role: p.role, age: p.age, country: R,
     monthlyNative, monthlyPlayer,
+    pledgePercent: Math.round(RETIREMENT_TOPUP_SHARE * 100), pensionPercent: Math.round((1 - RETIREMENT_TOPUP_SHARE) * 100),
     retiresNow: p.age >= 60,
     incomeLocal: c.monthlyIncomeLocal,
   };
