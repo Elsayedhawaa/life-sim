@@ -622,7 +622,9 @@ export function renderHudHtml(S, flashKeys) {
     ? `${MONTH_NAMES[(S.month - 1) % 12].slice(0, 3)} ${S.year}`
     : `Year ${S.year}`;
 
-  const statusPill = S.legal.military.status === 'active_duty'
+  const statusPill = isInJail(S)
+    ? `In prison until ${S.legal.jail.untilYear}`
+    : S.legal.military.status === 'active_duty'
     ? `Military Service (${S.legal.military.monthsRemaining}m left)`
     : S.career.employed && S.career.job
     ? `${S.career.job.title} · ${S.career.job.employer}`
@@ -3234,8 +3236,10 @@ export function renderWorkTabHtml(S, uiState = {}) {
      goes with it; school, university, IELTS and boards live on the
      Education tab itself. */
   const nav = renderSubtabs('work', [
-    { id: 'jobs', label: `Job Market (${allJobs.length} Tracks)` },
-    { id: 'ventures', label: `Enterprises (${allVentures.length})` },
+    /* A count is a promise of listings, so the counts come off every tab while
+       he is inside and the market is closed. (Deploy 17.) */
+    { id: 'jobs', label: jailed ? 'Job Market' : `Job Market (${allJobs.length} Tracks)` },
+    { id: 'ventures', label: jailed ? 'Enterprises' : `Enterprises (${allVentures.length})` },
     { id: 'gigs', label: 'Part-Time & Cash Gigs' }
   ], sub);
 

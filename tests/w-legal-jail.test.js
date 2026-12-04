@@ -9,7 +9,7 @@ import { commitRiskyCrime, crimeSentenceFor, crimeConvictionPreview, CRIME_SENTE
 import { isInJail, jailMonthsLeft, sendToPrison, tickJail } from '../src/systems/jail.js';
 import { resolveActiveSceneChoice } from '../src/core/gameLoop.js';
 import { applyForJob } from '../src/systems/careerEducationEngine.js';
-import { renderCourtsAndCrimeSubtabHtml } from '../src/ui/views.js';
+import { renderCourtsAndCrimeSubtabHtml, renderHudHtml, renderWorkTabHtml } from '../src/ui/views.js';
 
 const ORDER = ['shoplift', 'pickpocket', 'bike', 'burgle', 'deal', 'car', 'fraud', 'hack', 'smuggle', 'assault', 'robbery'];
 
@@ -105,6 +105,17 @@ S4.career.employed = true; S4.career.job = { title: 'Accountant' }; /* a save th
 const card4 = renderCourtsAndCrimeSubtabHtml(S4);
 assert.doesNotMatch(card4, /Your job goes too/, 'even a contradictory save prints no job line');
 assert.doesNotMatch(card4, /costs you your job/, 'nor the intro');
+
+/* 8b. The header and the tab strip say what is true while he is inside: no
+   "Seeking Next Step" over a sentence, and no listing counts on a closed market. */
+const SJ = life(21); sendToPrison(SJ, 36, 'armed robbery');
+const hud = renderHudHtml(SJ, {});
+assert.match(hud, /In prison until \d{4}/, 'the pill says he is inside, with the year he is out');
+assert.doesNotMatch(hud, /Seeking Next Step/, 'and never that he is seeking a next step');
+const work = renderWorkTabHtml(SJ, {});
+assert.doesNotMatch(work, /Job Market \(\d+ Tracks\)/, 'no listing count on the job market tab');
+assert.doesNotMatch(work, /Enterprises \(\d+\)/, 'no count on the enterprises tab');
+assert.match(work, /Job Market/, 'the tab is still there, without the promise');
 
 /* 7. The screens say so: months on the card, prison in the Career tab, and the
    money statement explains the missing pay. */
